@@ -78,11 +78,11 @@ system Debug2 {
   resource billingState { for: Billing, kind: state, use: pg }
   api OrdersApi has routes(of: Sales)
   api BillingApi has routes(of: Finance)
-  ui SalesUi has scaffold(subdomains: [Sales], api: [OrdersApi]) { }
-  ui FinanceUi has scaffold(subdomains: [Finance], api: [BillingApi]) { }
+  ui SalesUi has pages(of: [OrdersApi]), home { }
+  ui FinanceUi { page Home { route: "/" body: Heading { "Finance" } } }
   deployable pyApi      { platform: python contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 8000 }
-  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Billing] dataSources: [billingState] ui: FinanceUi { BillingApi: phoenixApi } port: 4000 serves: BillingApi }
-  deployable webApp     { platform: web design: mantine targets: pyApi ui: SalesUi { OrdersApi: pyApi } port: 3001 }
+  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Billing] dataSources: [billingState] ui: FinanceUi port: 4000 serves: BillingApi }
+  deployable webApp     { platform: web design: shadcn targets: pyApi ui: SalesUi { OrdersApi: pyApi } port: 3001 }
 }
 `;
 

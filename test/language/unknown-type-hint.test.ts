@@ -3,12 +3,12 @@
 // The hint's candidate set used to be `streamAllContents(root)` — every named
 // node in the document.  That walk runs over the MACRO-EXPANDED tree, so it
 // also swept up the operations `has crud` synthesises and the page state
-// `has scaffold` synthesises.  The result was a confidently wrong suggestion
+// `has pages` synthesises.  The result was a confidently wrong suggestion
 // pointing at something that can never stand in a type position:
 //
 //   aggregate A has crud { occurredOn: moment }
 //     → Unknown type 'date'. Did you mean 'update'?     (a crud operation)
-//   … plus a scaffolded `ui`
+//   … plus a `ui has pages`
 //     → Unknown type 'date'. Did you mean 'data'?       (a page state variable)
 //
 // Following either replaces one error with another.  The candidates are now
@@ -25,7 +25,7 @@ const hintFor = (errors: string[]): string | undefined =>
 describe("unknown-type hint candidates are declared types, not every named node", () => {
   it("does not suggest a macro-synthesised operation (`has crud` → 'update')", async () => {
     const { errors } = await parseString(`
-      context C {
+      context C has handlers {
         aggregate A has crud { occurredOn: moment }
       }
     `);
@@ -36,13 +36,14 @@ describe("unknown-type hint candidates are declared types, not every named node"
     expect(msg).not.toContain("Did you mean 'destroy'");
   });
 
-  it("does not suggest a scaffold-synthesised page state variable ('data')", async () => {
+  it("does not suggest a macro-synthesised page state variable ('data')", async () => {
     const { errors } = await parseString(`
       system S {
         context C has handlers {
           aggregate A is optimisticallyConcurrent, has crud { occurredOn: moment  name: string }
         }
-        ui U has scaffold(contexts: [C]) { }
+        api CApi has routes(of: C)
+        ui U has pages(of: [CApi]) { }
         storage primary { type: postgres }
         resource st { for: C, kind: state, use: primary }
         deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
@@ -56,7 +57,7 @@ describe("unknown-type hint candidates are declared types, not every named node"
 
   it("still suggests the user's own value object on a near miss", async () => {
     const { errors } = await parseString(`
-      context C {
+      context C has handlers {
         valueObject Cost { amount: decimal }
         aggregate A has crud { m: Cosst  name: string }
       }
@@ -66,7 +67,7 @@ describe("unknown-type hint candidates are declared types, not every named node"
 
   it("still suggests the user's own enum on a near miss", async () => {
     const { errors } = await parseString(`
-      context C {
+      context C has handlers {
         enum Status { Open, Closed }
         aggregate A has crud { s: Staus  name: string }
       }
@@ -76,7 +77,7 @@ describe("unknown-type hint candidates are declared types, not every named node"
 
   it("still suggests a primitive on a near miss", async () => {
     const { errors } = await parseString(`
-      context C {
+      context C has handlers {
         aggregate A has crud { n: strng  name: string }
       }
     `);

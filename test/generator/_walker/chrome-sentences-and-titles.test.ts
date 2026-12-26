@@ -2,14 +2,12 @@
 //
 //   * `CreateForm` success toast — `chrome.created.<Agg>` ("Order created"),
 //     not a `${name} created` frame; `WorkflowForm` likewise (`completed`).
-//   * The dynamic-row "Add <item>" button on Angular and Feliz is the
-//     `chrome.addItem.<ValueObject>` sentence, not raw `Add ${label}`.
+//     Forms write through an api, which React on the shadcn pack renders.
 //   * An interpolated page `title:` is an ICU catalog entry, translated on every
 //     target; a literal root title also keys the static `index.html` <title>.
 
 import { describe, expect, it } from "vitest";
 import { messageKey } from "../../../src/generator/_walker/i18n-extract.js";
-import { forReferencePair } from "../../_helpers/api-reads.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
@@ -51,48 +49,20 @@ const catalogOf = (files: Map<string, string>): Record<string, string> =>
 // Two pages — a page may host one form of each shape only once — and a literal
 // `Text` so the ui has translatable strings (the catalog gate).
 const FORMS = `
-      page New { route: "/new" body: Stack { Text { "New" }, CreateForm { of: Order } } }
-      page Run { route: "/run" body: Stack { Text { "Run" }, WorkflowForm { runs: Fulfil } } }`;
+      page New { route: "/new" body: Stack { Text { "New" }, CreateForm { ShopApi.createOrder } } }
+      page Run { route: "/run" body: Stack { Text { "Run" }, WorkflowForm { ShopApi.startFulfil } } }`;
 
 describe("form success sentences are catalog messages", () => {
-  // [framework, pack, create page, run page]
-  const PACKS: ReadonlyArray<[string, string, string, string]> = [
-    ["react", "mantine", "pages/new.tsx", "pages/run.tsx"],
-    ["react", "shadcn", "pages/new.tsx", "pages/run.tsx"],
-    ["vue", "vuetify", "pages/new.vue", "pages/run.vue"],
-    ["svelte", "flowbite", "new/+page.svelte", "run/+page.svelte"],
-  ];
-  for (const [framework, pack, createPage, runPage] of PACKS) {
-    it(`${framework}/${pack}: created + completed are keyed sentences`, async () => {
-      const files = await generateSystemFiles(forReferencePair(system(framework, pack, FORMS)));
-      const catalog = catalogOf(files);
-      expect(catalog["chrome.created.Order"]).toBe("Order created");
-      expect(catalog["chrome.completed.Fulfil"]).toBe("Fulfil completed");
-      const created = [...files].find(([p]) => p.endsWith(createPage))?.[1] ?? "";
-      const run = [...files].find(([p]) => p.endsWith(runPage))?.[1] ?? "";
-      expect(created).toContain('t("chrome.created.Order", "Order created")');
-      expect(run).toContain('t("chrome.completed.Fulfil", "Fulfil completed")');
-    });
-  }
-});
-
-describe("the dynamic-row Add button is a catalog sentence on every hand-built form", () => {
-  for (const [framework, pack, suffix] of [
-    ["angular", "angularMaterial", "pages/new.component.ts"],
-    ["feliz", "", "src/App.fs"],
-  ] as const) {
-    it(`${framework}: chrome.addItem.Line`, async () => {
-      const files = await generateSystemFiles(forReferencePair(system(framework, pack, FORMS)));
-      expect(catalogOf(files)["chrome.addItem.Line"]).toBe("Add Line");
-      const page = [...files].find(([p]) => p.endsWith(suffix))?.[1] ?? "";
-      // The button text IS the runtime call — not a bare `Add Line` literal.
-      expect(page).toMatch(
-        framework === "feliz"
-          ? /prop\.text \(I18n\.t "chrome\.addItem\.Line" "Add Line"\)/
-          : />\{\{ t\("chrome\.addItem\.Line", "Add Line"\) \}\}<\/button>/,
-      );
-    });
-  }
+  it("react/shadcn: created + completed are keyed sentences", async () => {
+    const files = await generateSystemFiles(system("react", "shadcn", FORMS));
+    const catalog = catalogOf(files);
+    expect(catalog["chrome.created.Order"]).toBe("Order created");
+    expect(catalog["chrome.completed.Fulfil"]).toBe("Fulfil completed");
+    const created = [...files].find(([p]) => p.endsWith("pages/new.tsx"))?.[1] ?? "";
+    const run = [...files].find(([p]) => p.endsWith("pages/run.tsx"))?.[1] ?? "";
+    expect(created).toContain('t("chrome.created.Order", "Order created")');
+    expect(run).toContain('t("chrome.completed.Fulfil", "Fulfil completed")');
+  });
 });
 
 describe("interpolated page titles", () => {
@@ -108,7 +78,7 @@ describe("interpolated page titles", () => {
     ["flutter", ""],
   ] as const) {
     it(`${framework}: the title is an ICU catalog entry the page resolves`, async () => {
-      const files = await generateSystemFiles(forReferencePair(system(framework, pack, PAGE)));
+      const files = await generateSystemFiles(system(framework, pack, PAGE));
       expect(catalogOf(files)[KEY]).toMatch(/^Hello \{\w+\}$/);
       const emitted = [...files.values()].join("\n");
       expect(emitted).toContain(KEY);
@@ -125,7 +95,7 @@ describe("the static index.html <title>", () => {
     ["vue", "vuetify"],
   ] as const) {
     it(`${framework}: the <title> carries its catalog key and the runtime re-spells it`, async () => {
-      const files = await generateSystemFiles(forReferencePair(system(framework, pack, PAGE)));
+      const files = await generateSystemFiles(system(framework, pack, PAGE));
       const index =
         files.get("web/index.html") ??
         [...files].find(([p]) => p.endsWith("index.html"))?.[1] ??

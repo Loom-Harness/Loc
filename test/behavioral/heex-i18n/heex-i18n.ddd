@@ -4,9 +4,7 @@
 // Phoenix runtime makes, shipped with a `fr` translator tree (`locales/fr/`) so
 // the leg can read the TRANSLATED text off the rendered DOM:
 //   - the nav      a titled page (`title:`), and a menu section;
-//   - /invoices/:id  a `money` ICU hole `{amount, number, ::currency/EUR}`, a
-//                  `DateDisplay`, a `ProvenanceInfo` disclosure and an
-//                  `Action { x.op }` label.
+//   - /bill      a number ICU hole `{amount, number, ::currency/EUR}`.
 // No auth: the page `requires` Forbidden view is a SPA-only claim (a refused
 // LiveView gate navigates home), so it has no Phoenix probe.
 system Ledgerfront {
@@ -36,19 +34,10 @@ system Ledgerfront {
       body: Heading { "Pricing page" }
     }
     page Plain { route: "/plain" body: Heading { "Plain Page" } }
-    page Invoice(id: Invoice id) {
-      route: "/invoices/:id"
-      body: QueryView {
-        of: BillingApi.Invoice.byId(id),
-        single: true,
-        data: i => Stack {
-          Text { i.label },
-          Text { `Total {i.amount, number, ::currency/EUR}` },
-          DateDisplay { i.issuedOn },
-          ProvenanceInfo(of: i, field: "total"),
-          Action { i.reprice }
-        }
-      }
+    page Bill {
+      route: "/bill"
+      state { amount: decimal = 12.50 }
+      body: Text { `Total {amount, number, ::currency/EUR}`, testid: "bill-total" }
     }
   }
 
@@ -58,7 +47,7 @@ system Ledgerfront {
     contexts: [Invoicing]
     dataSources: [invoiceState]
     serves: BillingApi
-    ui: WebApp { BillingApi: phoenixApp }
+    ui: WebApp
     port: 4000
   }
 }

@@ -1,0 +1,4 @@
+{
+  "test/ir/member-unresolved.test.ts#cacc0d534d :: nobody-knows": {"n": 1, "why": "`o.totl`, the misspelled member the test is about"},
+  "test/ir/member-unresolved.test.ts#cacc0d534d :: unknown{unresolved-member}": {"n": 1, "why": "`o.totl`, the misspelled member the test is about"}
+}

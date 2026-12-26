@@ -104,16 +104,12 @@ describe("has home", () => {
     expect(some.names).toContain("WorkflowsIndex");
   });
 
-  it("keeps the author's own page at `/`, and adds no second Home beside `scaffold`", async () => {
+  it("keeps the author's own page at `/`", async () => {
     const own = await parsed(`ui Web has pages(of: [SalesApi]), home {
     framework: react
     page Start { route: "/" body: Heading { "Start" } }
   }`);
     expect(own.home).toEqual([]);
-    const both = await parsed(
-      "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]), home { framework: react }",
-    );
-    expect(both.home).toHaveLength(1);
   });
 });
 
@@ -136,7 +132,7 @@ describe("has home, and the scaffolded frame", () => {
 
   it("lists the workflows index `home` writes", async () => {
     const { ui, names } = await parsed(
-      "ui Web has scaffoldWorkflow(of: Dispatch, api: [SalesApi]), pages(of: [SalesApi]), home { framework: react }",
+      "ui Web has pages(of: [SalesApi]), home { framework: react }",
     );
     expect(names).toContain("WorkflowsIndex");
     expect(frameOf(ui)).toContain("NavLink { WorkflowsIndex()");

@@ -1,6 +1,6 @@
 // Sub-form showcase — exercises dynamic array-of-value-object form rows
 // end-to-end so the React build matrix tsc-validates them across every
-// design pack (mantine / shadcn / mui / chakra).
+// design pack (shadcn).
 //
 // An `X[]` field whose element is a `valueobject` (`items: LineItem[]`)
 // renders as a repeatable RHF `useFieldArray` row group — one text/number
@@ -92,7 +92,7 @@ system SubformShowcase {
     httpStatus NotDispatchable -> 409
   }
 
-  ui WebApp has scaffold(subdomains: [Sales], api: [ShopApi]) {
+  ui WebApp has pages(of: [ShopApi]), home {
     page Home {
       route: "/"
       body: Heading { "Sub-form showcase", level: 1 }
@@ -102,13 +102,13 @@ system SubformShowcase {
       route: "/orders/:id/dispatch"
       state { message: string = "" }
       action ship() {
-        match await ShopApi.Order.dispatch() {
+        match await ShopApi.dispatchOrder(id: id) {
           Dispatched d => { message := d.tracking.code }
           NotDispatchable e => { message := e.reason }
         }
       }
       action again() {
-        match await ShopApi.Order.redispatch() {
+        match await ShopApi.redispatchOrder(id: id) {
           Dispatched d => { message := d.tracking.code }
           NotDispatchable e => { message := e.reason }
         }
@@ -134,7 +134,7 @@ system SubformShowcase {
 
   deployable webApp {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     ui: WebApp { ShopApi: api }
     port: 3001

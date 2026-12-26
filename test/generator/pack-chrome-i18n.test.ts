@@ -30,7 +30,6 @@ import { angularTarget } from "../../src/generator/angular/walker/angular-target
 import { tsxTarget } from "../../src/generator/react/walker/tsx-target.js";
 import { svelteTarget } from "../../src/generator/svelte/walker/svelte-target.js";
 import { vueTarget } from "../../src/generator/vue/walker/vue-target.js";
-import { forReferencePair } from "../_helpers/api-reads.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
@@ -55,7 +54,7 @@ const SYSTEM = (frontend: string, design: string, body: string) =>
     }
     api SalesApi has routes(of: Sales)
     ui Web {${frameworkClause(frontend)}
-      page Home { route: "/" state { status: string = "" } body: ${body} }
+      page Home { route: "/" state { status: string = "", rows: Order[] = [] } body: ${body} }
     }
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
@@ -129,9 +128,7 @@ describe("pack-chrome i18n — error-boundary heading", () => {
   it("stays byte-identical (raw heading, both positions) with i18n off", async () => {
     const mantine = await generateSystemFiles(SYSTEM("react", "mantine", `Text { status }`));
     expect(appOf(mantine)).toContain(`<Alert color="red" title="Something went wrong">`);
-    const shadcn = await generateSystemFiles(
-      forReferencePair(SYSTEM("react", "shadcn", `Text { status }`)),
-    );
+    const shadcn = await generateSystemFiles(SYSTEM("react", "shadcn", `Text { status }`));
     expect(appOf(shadcn)).toContain(`<AlertTitle>Something went wrong</AlertTitle>`);
     const vuetify = await generateSystemFiles(SYSTEM("vue", "vuetify", `Text { status }`));
     expect(shellOf(vuetify, "src/App.vue")).toContain(
@@ -148,9 +145,7 @@ describe("pack-chrome i18n — nav-toggle aria", () => {
   it("stays byte-identical (raw aria, both wordings) with i18n off", async () => {
     const chakra = await generateSystemFiles(SYSTEM("react", "chakra", `Text { status }`));
     expect(appOf(chakra)).toContain(`aria-label="Open menu"`);
-    const shadcn = await generateSystemFiles(
-      forReferencePair(SYSTEM("react", "shadcn", `Text { status }`)),
-    );
+    const shadcn = await generateSystemFiles(SYSTEM("react", "shadcn", `Text { status }`));
     expect(appOf(shadcn)).toContain(`aria-label="Toggle navigation"`);
     const shadcnVue = await generateSystemFiles(SYSTEM("vue", "shadcnVue", `Text { status }`));
     expect(shellOf(shadcnVue, "src/App.vue")).toContain(
@@ -171,7 +166,7 @@ describe("pack-chrome i18n — loader aria-label", () => {
     // translatable: the extractor yields `chrome.loading`, the runtime ships, and
     // the spinner aria binds through t().  Chrome + emission stay in lockstep.
     const files = await generateSystemFiles(
-      forReferencePair(SYSTEM("react", "shadcn", `Stack { Text { status }, Loader() }`)),
+      SYSTEM("react", "shadcn", `Stack { Text { status }, Loader {} }`),
     );
     const page = pageOf(files, "home.tsx");
     expect(page).toContain(`aria-label={t("chrome.loading", "Loading")}`);
@@ -181,9 +176,7 @@ describe("pack-chrome i18n — loader aria-label", () => {
   it("stays byte-identical (no runtime) for a page with neither strings nor chrome", async () => {
     // No authored literal and no chrome-bearing primitive → nothing to extract →
     // no runtime, no t import.  The pre-i18n output is unchanged.
-    const files = await generateSystemFiles(
-      forReferencePair(SYSTEM("react", "shadcn", `Text { status }`)),
-    );
+    const files = await generateSystemFiles(SYSTEM("react", "shadcn", `Text { status }`));
     const page = pageOf(files, "home.tsx");
     expect(page).not.toContain("import { t }");
     expect([...files].some(([p]) => p.endsWith("locales/en.json"))).toBe(false);
@@ -197,7 +190,7 @@ describe("pack-chrome i18n — loader aria-label", () => {
     // carries, or a locale-less app would render one thing and the catalog
     // would document another.
     const files = await generateSystemFiles(
-      forReferencePair(SYSTEM("react", "shadcn", `Stack { Heading { "Welcome" }, Loader() }`)),
+      SYSTEM("react", "shadcn", `Stack { Heading { "Welcome" }, Loader {} }`),
     );
     const catalog = catalogOf(files);
     const chromeKeys = Object.keys(catalog).filter((k) => k.startsWith("chrome."));
@@ -237,16 +230,16 @@ describe("pack-chrome i18n — loader aria-label", () => {
 // member too (templates resolve names against the instance).  That wiring is
 // what these tests pin: the binding AND the thing it resolves against.
 
-/** A one-page system whose body is a `DataGrid` inside a `QueryView`.
+/** A one-page system whose body is a `DataGrid` over rows the page holds.
  *  `filterable` drives the per-column filter input — and therefore whether the
  *  "Filter" placeholder is chrome this UI actually renders. */
 const GRID_BODY = (filterable: boolean) => `Stack {
   Heading { "Orders" },
-  QueryView { of: SalesApi.Order.all, data: rows => DataGrid {
+  DataGrid {
     Column { "Status", o => o.status, sortable: true${filterable ? ", filterable: true" : ""} },
     rows: rows,
     testid: "orders-data-grid"
-  } }
+  }
 }`;
 
 /** The hoisted grid child, wherever this frontend puts it.  On React it is the
@@ -336,10 +329,10 @@ describe("pack-chrome i18n — DataGrid pager", () => {
       SYSTEM(
         "react",
         "mantine",
-        `QueryView { of: SalesApi.Order.all, data: rows => DataGrid {
+        `DataGrid {
            Column { "Status", o => o.status },
            rows: rows
-         } }`,
+         }`,
       ),
     );
     const page = pageOf(files, "home.tsx");
@@ -546,13 +539,18 @@ describe("pack-chrome i18n — back-to-home + root error boundary", () => {
 describe("pack-chrome i18n — select placeholder", () => {
   const SELECT_BODY = `Stack {
     Heading { "Pick one" },
-    SelectField { "Choice", bind: status, options: ["a", "b"] }
+    SelectField { "Choice", bind: choice, options: ["a", "b"] }
   }`;
 
-  it("React (shadcn): binds the placeholder through t() keyed to the catalog", async () => {
-    const files = await generateSystemFiles(
-      forReferencePair(SYSTEM("react", "shadcn", SELECT_BODY)),
+  /** The one-page system, with a `choice` state field for the picker to bind. */
+  const SELECT_SYSTEM = (frontend: string, design: string) =>
+    SYSTEM(frontend, design, SELECT_BODY).replace(
+      `status: string = ""`,
+      `status: string = "", choice: string = ""`,
     );
+
+  it("React (shadcn): binds the placeholder through t() keyed to the catalog", async () => {
+    const files = await generateSystemFiles(SELECT_SYSTEM("react", "shadcn"));
     const page = pageOf(files, "home.tsx");
     expect(page).toContain(`placeholder={t("chrome.selectPlaceholder", "Select…")}`);
     // Renders into the PAGE, so `t` must be on the page's own import block —
@@ -593,7 +591,7 @@ describe("pack-chrome i18n — select placeholder", () => {
     // Heading).  Both halves answer the same question, so the binding can never
     // outrun the key.
     const files = await generateSystemFiles(
-      forReferencePair(PICKER_FORM(`Stack { Heading { "New order" }, CreateForm { of: Order } }`)),
+      PICKER_FORM(`Stack { Heading { "New order" }, CreateForm { SalesApi.createOrder } }`),
     );
     const page = pageOf(files, "home.tsx");
     expect(page).toContain(`placeholder={t("chrome.selectPlaceholder", "Select…")}`);
@@ -607,9 +605,7 @@ describe("pack-chrome i18n — select placeholder", () => {
     // shipping `src/i18n.ts`, `locales/en.json` and the `intl-messageformat`
     // dependency into an app with nothing to translate.  `FORM_CHROME` is merged
     // only for an ALREADY-enabled UI precisely so this case stays untouched.
-    const files = await generateSystemFiles(
-      forReferencePair(PICKER_FORM(`CreateForm { of: Order }`)),
-    );
+    const files = await generateSystemFiles(PICKER_FORM(`CreateForm { SalesApi.createOrder }`));
     const page = pageOf(files, "home.tsx");
     expect(page).toContain(`placeholder="Select…"`);
     expect(page).not.toContain("chrome.selectPlaceholder");
@@ -624,8 +620,10 @@ describe("pack-chrome i18n — select placeholder", () => {
     // for the aggregate the `DestroyForm` names, merged for an app that is
     // ALREADY i18n-enabled rather than flipping i18n on for a form-only page.
     const files = await generateSystemFiles(
-      forReferencePair(
-        SYSTEM("react", "shadcn", `Stack { Heading { "Welcome" }, DestroyForm { of: Order } }`),
+      SYSTEM(
+        "react",
+        "shadcn",
+        `Stack { Heading { "Welcome" }, DestroyForm { SalesApi.destroyOrder } }`,
       ),
     );
     const catalog = catalogOf(files);
@@ -653,15 +651,12 @@ describe("pack-chrome i18n — select placeholder", () => {
 // walk-context fact the target-agnostic extraction pass cannot see.  The last
 // two tests are that gate in both directions.
 
-/** A one-page system whose body is a client-paged `Table` (`Customer` is
- *  `shape: document`, so its `all` is an unpaged list the Table pages).
+/** A one-page system whose body is a client-paged `Table` over rows the page
+ *  holds.
  *
- *  The column header is a STATE ref rather than the literal `"Name"` it used to
- *  be: a `Column` header became a user-visible slot (`columnHeader`, M-T1.11),
- *  so a literal there is authored prose and would turn i18n on by itself —
- *  which is exactly the switch the last three cases here need OFF.  A dynamic
- *  header has no source string, so the fixture is string-less again and the
- *  merge-gate assertions still test the gate rather than the header. */
+ *  The column header is a STATE ref, not a literal: a `Column` header is a
+ *  user-visible slot (`columnHeader`), so a literal there would turn i18n on by
+ *  itself — which is exactly the switch the last case here needs OFF. */
 const PAGED_TABLE = (frontend: string, design: string, extra = "") =>
   bindUiApis(`
   system S {
@@ -672,17 +667,17 @@ const PAGED_TABLE = (frontend: string, design: string, extra = "") =>
     }
     api SalesApi has routes(of: Sales)
     storage pg { type: postgres }
-    resource ordersState { for: Orders, kind: state, use: pg, shape: { Customer: document } }
+    resource ordersState { for: Orders, kind: state, use: pg }
     ui WebApp {${frameworkClause(frontend)}
       page X {
         route: "/x"
-        state { pageNum: int = 1 colHeader: string = "Name" }
-        body: Stack { ${extra}QueryView { of: SalesApi.Customer.all, data: rows => Table(
-          Column(colHeader, o => o.name),
+        state { pageNum: int = 1 colHeader: string = "Name" rows: string[] = [] }
+        body: Stack { ${extra}Table {
+          Column { colHeader, o => o },
           rows: rows,
           page: pageNum,
           pageSize: 5
-        ) } }
+        } }
       }
     }
     deployable api {
@@ -770,14 +765,14 @@ describe("pack-chrome i18n — per-column control ARIA", () => {
       ui Web {${frameworkClause(frontend)}
         page Home {
           route: "/"
-          state { picked: string[] = [] }
+          state { picked: string[] = [], rows: Order[] = [] }
           body: Stack {
-            QueryView { of: SalesApi.Order.all, data: rows => DataGrid {
+            DataGrid {
               Column { "Status", o => o.status },
               rows: rows,
               selection: picked,
               testid: "orders-data-grid"
-            } }
+            }
           }
         }
       }
@@ -798,13 +793,13 @@ describe("pack-chrome i18n — per-column control ARIA", () => {
 
   /** A grid whose single column opts into sorting and/or filtering. */
   const ARIA_GRID = (sortable: boolean, filterable: boolean) => `Stack {
-    QueryView { of: SalesApi.Order.all, data: rows => DataGrid {
+    DataGrid {
       Column { "Status", o => o.status${sortable ? ", sortable: true" : ""}${
         filterable ? ", filterable: true" : ""
       } },
       rows: rows,
       testid: "orders-data-grid"
-    } }
+    }
   }`;
 
   it.each([
@@ -875,10 +870,10 @@ describe("pack-chrome i18n — per-column control ARIA", () => {
 });
 
 describe("pack-chrome i18n — non-literal column header fallback", () => {
-  const TABLE = `Stack { Heading { "Orders" }, Table { rows: SalesApi.Order.all, Column { "Code", o => o.status }, Column { status, o => o.status } } }`;
+  const TABLE = `Stack { Heading { "Orders" }, Table { rows: rows, Column { "Code", o => o.status }, Column { status, o => o.status } } }`;
 
   it("React: the `Column N` header binds through t() and is catalogued", async () => {
-    const files = await generateSystemFiles(forReferencePair(SYSTEM("react", "shadcn", TABLE)));
+    const files = await generateSystemFiles(SYSTEM("react", "shadcn", TABLE));
     expect(pageOf(files, "home.tsx")).toContain(`t("chrome.column.2", "Column 2")`);
     expect(catalogOf(files)["chrome.column.2"]).toBe("Column 2");
     // The literal header is content-keyed, so it takes no positional key.
@@ -887,13 +882,7 @@ describe("pack-chrome i18n — non-literal column header fallback", () => {
 
   it("stays the raw `Column N` text when the app carries no translatable string", async () => {
     const files = await generateSystemFiles(
-      forReferencePair(
-        SYSTEM(
-          "react",
-          "shadcn",
-          `Table { rows: SalesApi.Order.all, Column { status, o => o.status } }`,
-        ),
-      ),
+      SYSTEM("react", "shadcn", `Table { rows: rows, Column { status, o => o.status } }`),
     );
     expect(pageOf(files, "home.tsx")).toContain("Column 1");
     expect(pageOf(files, "home.tsx")).not.toContain("chrome.column");

@@ -1,3 +1,0 @@
-{
-  "test/generator/svelte/svelte-extern-functions.test.ts#c9c2928fbd :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

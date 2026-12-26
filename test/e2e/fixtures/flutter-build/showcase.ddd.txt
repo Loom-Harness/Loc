@@ -1,73 +1,32 @@
 system Storefront {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
+    // `lib/models.dart` carries one Dart class per wire record of this context,
+    // whatever the pages show, so `flutter analyze` compiles every field kind
+    // below: enum, value object, value-object list, optional, id, money, file.
     context Cat has handlers {
       enum Status { active inactive archived }
       valueObject Cost { amount: int  currency: string }
       valueObject LineItem { sku: string  qty: int }
-      aggregate Category is optimisticallyConcurrent {
+      aggregate Category is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
-        create(name: string) { name := name }
-      }
-      workflow addCategory transactional {
-        create(label: string) { send CreateCategory { name: label } }
       }
       error OutOfStock { detail: string }
-      // `has crud` gives Product the create NewProduct's
-      // CreateForm submits (a CreateForm over an aggregate with no
-      // create is refused, `loom.create-form-no-create`) and the
-      // canonical destroy ProductAdmin's DestroyForm submits.
       aggregate Product is optimisticallyConcurrent, has crud {
         name: string  price: int  inStock: bool  status: Status  note: string?  cost: Cost
-        // The `money` PRIMITIVE (M-T1.21).  Until this landed, the
-        // whole class was unwitnessed here: `price` is an `int` and
-        // `cost` is a hand-rolled VALUE OBJECT, so no gate ever put a
-        // money primitive through the Flutter emitter — which is
-        // exactly how a decode that threw on every money read stayed
-        // green.  Money is a Dart `String` (the wire's own digits)
-        // with a `LoomMoney` runtime behind its arithmetic, so this
-        // pair now compiles the model field, the CreateForm input,
-        // the operation-form input, the projection column, the chart
-        // series, the `Money { }` display and the intrinsics below.
+        // `money` is a Dart `String` (the wire's own digits), beside the
+        // `int` price and the value-object cost.
         unitPrice: money  discount: money?
         category: Category id  tags: string[]  lines: LineItem[]
-        // File as an AGGREGATE FIELD (not just page state).  `File`
-        // already spells the NULLABLE `FileRef?` in Dart, so the model
-        // emitter used to double the marker (`final FileRef?? spec;`,
-        // `FileRef?? manual` in copyWith) and call `.toJson()` on a
-        // nullable receiver — Dart that does not parse.  Both
-        // optionalities are here because they took DIFFERENT wrong
-        // turns.  The in-FORM half rides along: NewProduct's
-        // CreateForm now hosts two `file` inputs (pick -> multipart
-        // POST /files -> FileRef), which `flutter analyze` is what
-        // proves compiles.  The old fixture had File only in page
-        // state, so this whole class was unguarded.
+        // `File` spells the nullable `FileRef?` in Dart already, so a required
+        // and an optional one take different paths through the emitter.
         manual: File  spec: File?
         operation rename(newName: string) { name := newName }
         operation reprice(newPrice: money) { unitPrice := newPrice }
         operation restock(): Product or OutOfStock { inStock := true }
-        // CLIENT-SIDE INVARIANT VALIDATION (M-T1.16).  Until these
-        // landed no case in this workflow carried a single
-        // `invariant`, so the whole Flutter validation fork — the
-        // block-bodied `validator:` closures with their `s.runes`
-        // code-point counts, parsed-number guards and `RegExp` raw
-        // strings — had never been compiled by any gate.  Four
-        // shapes, one per renderer arm: a length RANGE, an inclusive
-        // numeric MIN, an EXCLUSIVE bound on a non-integer (which
-        // renders `<=`, not `<`), and a REGEX carrying an authored
-        // `message` (which wins over the derived sentence).
-        invariant name.length >= 2 && name.length <= 60
-        invariant price >= 1
-        invariant unitPrice > 0
-        invariant nameMayOnlyContainLettersDigitsAndSpaces: name.matches("^[A-Za-z0-9 ]+$")
       }
-      // M-T1.3 Phase 1 — query-time PROJECTION reads, both shapes:
-      // a SINGLETON (one object, `FutureProvider<Row?>`) and a
-      // GROUPED one (one row per group, `FutureProvider<List<Row>>`).
-      // Both are id-less and paramless, so neither is a `.family` —
-      // and `flutter analyze` is what proves the emitted Dart types
-      // line up, which no assertion on emitted text can.
+      // A singleton and two grouped projections: a row class each.
       criterion InStock of Product as p = p.inStock == true
       projection CatalogSize {
         products: int
@@ -83,9 +42,6 @@ system Storefront {
         group by p.status
         select status = p.status, n = count
       }
-      // A MONEY projection column, charted below: the chart's series
-      // coercion has to be total over the wire string, which an
-      // `as num` cast is not.
       projection RevenueByStatus {
         status: Status
         revenue: money
@@ -113,11 +69,10 @@ system Storefront {
     }
     page Home {
       route: "/"
-      // `budget` is a money-typed STATE cell seeded from a bare
-      // decimal literal — the spelling that used to emit a `double`
-      // into a `String` field.  `raise()` adds a money LITERAL to it
-      // (string concatenation if the operator seam is missing), and
-      // the display + intrinsic below read it back.
+      // `budget` is a money-typed STATE cell seeded from a bare decimal
+      // literal, which has to land in a Dart `String` field.  `raise()` adds a
+      // money LITERAL to it (string concatenation if the operator seam is
+      // missing), and the display + intrinsic below read it back.
       state { count: int = 0  budget: money = 12.5 }
       action inc() { count := count + 1 }
       action raise() { budget := budget + money("2.50") }
@@ -136,23 +91,18 @@ system Storefront {
     }
     page Products {
       route: "/products"
+      state { names: string[] }
+      action load() { names := ["Kettle", "Teapot"] }
       body: Stack {
         Heading { "Products", level: 1 },
-        QueryView {
-          of: ShopApi.Product.all,
-          loading: Text { "Loading…" }, error: Text { "Failed" }, empty: Text { "No products yet." },
-          data: rows => Stack { For { each: rows, p => Card { p.name, Text { p.price } } } }
-        },
-        Button { "Add product", to: "/products/new" }
+        Button { "Load names", onClick: load },
+        Stack { For { each: names, n => Card { n, Text { n.toUpper() } } } },
+        Button { "Preferences", to: "/preferences" }
       }
     }
-    // EVERY page primitive renders on Flutter: the controlled inputs
-    // (Field / MultilineField / PasswordField / NumberField / Toggle /
-    // SelectField) + FileUpload via the flutter pack, Tabs as a
-    // container, and Forms (Create/Operation/Workflow/Destroy) + Modal
-    // via the flutterTarget walker SEAMS.  The Preferences page below
-    // exercises the pack inputs + Tabs + FileUpload in one place.
-    page NewProduct { route: "/products/new"  body: Stack { Heading { "New", level: 1 }, CreateForm { of: Product } } }
+    // The controlled inputs (Field / MultilineField / PasswordField /
+    // NumberField / Toggle / SelectField) and FileUpload through the flutter
+    // pack, with Tabs as their container.
     page Preferences {
       route: "/preferences"
       state { notify: bool = false  displayName: string = ""  about: string = ""  secret: string = ""  themePref: string = "system"  perPage: int = 20  avatar: File }
@@ -173,65 +123,34 @@ system Storefront {
         }
       }
     }
+    // A `:id` route: the page binds the route argument, and its action writes
+    // page state.
     page RestockProduct {
       route: "/products/:id/restock"
       state { note: string = "" }
-      action restock() {
-        match await ShopApi.Product.restock() {
-          Product p    => { note := p.name }
-          OutOfStock e => { note := e.detail }
-        }
+      action restock() { note := "requested" }
+      body: Stack {
+        Heading { "Restock", level: 1 },
+        Text { id },
+        Text { note },
+        Button { "Restock", onClick: restock }
       }
-      body: Stack { Heading { "Restock", level: 1 }, Text { note }, Button { "Restock", onClick: restock } }
     }
-    // M-T1.3 Phase 1 — the projection reads.  Their own page so the
-    // existing pages' assertions stay untouched.
     page Insights {
       route: "/insights"
+      state { stock: int = 3  revenue: money = 40.0 }
       body: Stack {
         Heading { "Insights", level: 1 },
-        QueryView {
-          of: ShopApi.CatalogSize,
-          loading: Text { "Loading…" }, error: Text { "Failed" }, empty: Text { "No data." },
-          data: t => Card { "Catalog", Text { t.products }, Text { t.stockValue } }
-        },
-        QueryView {
-          of: ShopApi.ProductsByStatus,
-          loading: Text { "Loading…" }, error: Text { "Failed" }, empty: Text { "No groups." },
-          data: rows => Stack { For { each: rows, g => Text { g.n } } }
-        },
-        // M-T1.3 Phase 4 — `Chart` on Flutter: a `CustomPainter` over
-        // the rows the page already watches, no charting package.
-        // Both kinds are here because the CALL SITES differ (`isBar`,
-        // and the series coercion over an int vs a money column), and
-        // `flutter analyze` is what proves the emitted Dart is real.
-        Chart { kind: "bar",  of: ShopApi.ProductsByStatus, x: r => r.status, y: r => r.n },
-        Chart { kind: "line", of: ShopApi.ProductsByStatus, x: r => r.status, y: r => r.n },
-        QueryView {
-          of: ShopApi.RevenueByStatus,
-          loading: Text { "Loading…" }, error: Text { "Failed" }, empty: Text { "No revenue." },
-          data: rows => Stack { For { each: rows, g => Money { g.revenue } } }
-        },
-        // A MONEY series — the coercion the `as num` cast broke.
-        Chart { kind: "bar", of: ShopApi.RevenueByStatus, x: r => r.status, y: r => r.revenue }
+        Card { "Catalog", Text { stock }, Money { revenue } }
       }
     }
-    page NewCategory { route: "/categories/new"  body: Stack { Heading { "New category", level: 1 }, WorkflowForm { runs: addCategory } } }
-    page ProductAdmin { route: "/products/:id"  body: Stack {
-      Heading { "Admin", level: 1 },
-      OperationForm { of: Product, op: rename },
-      OperationForm { of: Product, op: reprice },
-      Modal { OperationForm { of: Product, op: rename }, trigger: Button { "Rename…" }, title: "Rename product" },
-      DestroyForm { of: Product }
-    } }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState, catFiles] serves: ShopApi port: 3000 }
-  deployable app { platform: flutter targets: api ui: MobileApp { ShopApi: api } port: 3006 }
+  deployable app { platform: flutter targets: api ui: MobileApp port: 3006 }
 }
 
 language Domain {
   term Category { plural: Categories }
-  term addCategory { plural: addCategories }
   term Product { plural: Products }
   term CatalogSize { plural: CatalogSizes }
   term ProductsByStatus { plural: ProductsByStatuses }

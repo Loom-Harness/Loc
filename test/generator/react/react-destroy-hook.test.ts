@@ -26,14 +26,14 @@ const FIXTURE = `
         route: "/widgets"
         body: Stack {
           Heading { "Widgets" },
-          Text { OpsApi.Widget.all.isLoading }
+          Text { OpsApi.listWidgets().isLoading }
         }
       }
     }
     storage loomDb { type: postgres }
     resource opsState { for: Ops, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [Ops], dataSources: [opsState], serves: OpsApi, port: 3000 }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp { OpsApi: api }, port: 3001 }
+    deployable web { platform: web design: shadcn, targets: api, ui: WebApp { OpsApi: api }, port: 3001 }
   }
 `;
 
@@ -50,7 +50,7 @@ describe("React canonical-destroy → useDelete hook", () => {
     const files = await generateSystemFiles(withPlurals(FIXTURE));
     const client = files.get("web/src/api/client.ts");
     // Routes through `request` — same shape as get/post.
-    expect(client).toContain('delete: (path: string) => request(path, { method: "DELETE" })');
+    expect(client).toContain('delete: (path: string) => request(path, { method: "DELETE"');
   });
 
   it("does NOT emit useDelete for a plain aggregate (gating)", async () => {

@@ -33,9 +33,9 @@ system SortShop {
   api SalesApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: Orders, kind: state, use: db }
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  ui WebApp has pages(of: [SalesApi]), home { }
   deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 8080, auth: required }
-  deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3000 }
+  deployable web { platform: web design: shadcn, targets: api, ui: WebApp { SalesApi: api }, port: 3000 }
 }`;
 
 describe("scaffold list sortable columns = server sort whitelist (F4)", () => {

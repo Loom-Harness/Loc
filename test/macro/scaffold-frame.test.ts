@@ -1,9 +1,9 @@
-// The `frame:` that `scaffold(…)` / `pages(of: …)` write around their pages
+// The `frame:` that `pages(of: …)` writes around their pages
 // (`src/macros/stdlib/scaffold/_frame.ts`).
 //
 // What this proves: which regions, links and controls the macro writes for a
 // model, that the result is source (it prints, re-parses, and renders the same
-// app), and where nothing is written: an author's own frame, a frozen ui.  What
+// app), and where nothing is written: an author's own frame.  What
 // the frame does in a browser is `test/behavioral/scaffold-frame-ui.ddd`.
 
 import { describe, expect, it } from "vitest";
@@ -220,9 +220,16 @@ describe("the scaffolded frame", () => {
   });
 
   it("leaves out a page no typed link can name", async () => {
-    // `Card()` is the primitive, so no link opens the page.
+    // `Desk()` is the component, so no link opens the page.
+    const page = `page Desk { route: "/desk" title: "Desk" body: Text { "x" } }`;
+    expect(await frameOf({ body: page })).toContain("Desk()");
+    const body = `component Desk() { body: Text { "x" } } ${page}`;
+    expect(await frameOf({ body })).not.toContain("Desk()");
+  });
+
+  it("links a page that shares an element's name", async () => {
     const body = `page Card { route: "/card" title: "Card" body: Text { "x" } }`;
-    expect(await frameOf({ body })).not.toContain("/card");
+    expect(await frameOf({ body })).toContain("Card()");
   });
 
   it("writes one frame that links what every macro of the header wrote", async () => {
@@ -230,14 +237,5 @@ describe("the scaffolded frame", () => {
     expect(frame.match(/frame:/g)).toHaveLength(1);
     expect(frame).toContain("nav-orders");
     expect(frame).toContain("nav-workflow-place_order");
-  });
-
-  it("writes nothing for a frozen ui", async () => {
-    expect(
-      await frameOf({
-        design: "mantine",
-        header: "has scaffold(subdomains: [Sales], api: [SalesApi])",
-      }),
-    ).toBe("");
   });
 });

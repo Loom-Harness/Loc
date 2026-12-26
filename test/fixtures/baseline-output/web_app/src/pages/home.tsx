@@ -1,31 +1,35 @@
 // Auto-generated.  Do not edit by hand.
 import { Link as RouterLink } from "react-router";
 import { t } from "../i18n";
-import { Anchor, Card, Stack, Text, Title } from "@mantine/core";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function Home() {
   return (
-    <Stack gap="md" data-testid="home">
-      <Title order={2}>{t("WebApp.page.Home.heading.okelqr", "Welcome")}</Title>
-      <Text>{t("WebApp.page.Home.text.je8653", "Pick a section from the sidebar to start, or jump straight in below.")}</Text>
-      <Stack gap="md">
-        <Card withBorder padding="md">
-          <Title order={4}>{t("Products.Product.name.other", "Products")}</Title>
-          <Anchor component={RouterLink} to="/products">{t("WebApp.page.Home.anchor.zzscfl", "Open products →")}</Anchor>
+    <div className="flex flex-col gap-4" data-testid="home">
+      <h2 className="text-2xl font-semibold tracking-tight">{t("WebApp.page.Home.heading.okelqr", "Welcome")}</h2>
+      <p className="text-sm leading-relaxed">{t("WebApp.page.Home.text.je8653", "Pick a section from the sidebar to start, or jump straight in below.")}</p>
+      <div className="flex flex-col gap-4">
+        <Card>
+          <CardContent><h4 className="text-lg font-medium">{t("Products.Product.name.other", "Products")}</h4>
+          <RouterLink to="/products" className="text-primary hover:underline">{t("WebApp.page.Home.anchor.zzscfl", "Open products →")}</RouterLink>
+    </CardContent>
         </Card>
-        <Card withBorder padding="md">
-          <Title order={4}>{t("Orders.Order.name.other", "Orders")}</Title>
-          <Anchor component={RouterLink} to="/orders">{t("WebApp.page.Home.anchor.9q5sic", "Open orders →")}</Anchor>
+        <Card>
+          <CardContent><h4 className="text-lg font-medium">{t("Orders.Order.name.other", "Orders")}</h4>
+          <RouterLink to="/orders" className="text-primary hover:underline">{t("WebApp.page.Home.anchor.9q5sic", "Open orders →")}</RouterLink>
+    </CardContent>
         </Card>
-        <Card withBorder padding="md">
-          <Title order={4}>{t("Customers.Customer.name.other", "Customers")}</Title>
-          <Anchor component={RouterLink} to="/customers">{t("WebApp.page.Home.anchor.ovrhvu", "Open customers →")}</Anchor>
+        <Card>
+          <CardContent><h4 className="text-lg font-medium">{t("Customers.Customer.name.other", "Customers")}</h4>
+          <RouterLink to="/customers" className="text-primary hover:underline">{t("WebApp.page.Home.anchor.ovrhvu", "Open customers →")}</RouterLink>
+    </CardContent>
         </Card>
-        <Card withBorder padding="md">
-          <Title order={4}>{t("WebApp.page.Home.heading.qrue75", "Workflows")}</Title>
-          <Anchor component={RouterLink} to="/workflows">{t("WebApp.page.Home.anchor.l9bem9", "Open workflows →")}</Anchor>
+        <Card>
+          <CardContent><h4 className="text-lg font-medium">{t("WebApp.page.Home.heading.qrue75", "Workflows")}</h4>
+          <RouterLink to="/workflows" className="text-primary hover:underline">{t("WebApp.page.Home.anchor.l9bem9", "Open workflows →")}</RouterLink>
+    </CardContent>
         </Card>
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   );
 }

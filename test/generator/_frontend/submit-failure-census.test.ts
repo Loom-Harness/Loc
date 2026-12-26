@@ -1,6 +1,5 @@
-// Census: a React, Vue, Svelte or Angular form answers a failed submit through
-// the submit-failure rule (`src/generator/_frontend/submit-failure.ts`) and
-// nowhere else.
+// Census: a form answers a failed submit through the submit-failure rule
+// (`src/generator/_frontend/submit-failure.ts`) and nowhere else.
 //
 // A refusal that is not a field error (403, 409, 5xx) and a call that got no
 // answer at all show ONE message inside the form (`<form>-error`); they never
@@ -10,70 +9,41 @@
 // catch notifies, rethrows or logs.  No compile or booted tier observes an
 // absence, so it is a string-tier claim by nature.  The VALUES are held
 // elsewhere: the rule's table by `submit-failure.test.ts`, the booted forms by
-// the behavioural UI legs over `test/behavioral/form-spec-ui.ddd`
+// the behavioural UI leg over `test/behavioral/form-spec-ui.ddd`
 // (`judgeTransportFailure`), and each runtime's decisions by its
 // `server-error-localizer.test.ts`.
 //
-// The census runs over GENERATED output for every design pack whose format is
-// one of the four frameworks, so a new pack is in scope the day it is
-// registered.  Per pack it asserts:
+// The census runs over GENERATED output:
 //
-//   1. the emitted runtime carries the status table the rule names, the same
-//      JSON the emitter interpolates from `STATUS_PROBLEM_CODE`;
-//   2. every catch block in a page or component is a bare call into the
-//      runtime: no toast / snackbar / notification, no `throw`, no `console`;
-//   3. every page that runs the runtime renders the form's message element.
+//   1. for every pack of the four TypeScript frameworks, the emitted runtime
+//      carries the status table the rule names, the same JSON the emitter
+//      interpolates from `STATUS_PROBLEM_CODE`;
+//   2. for every pack whose pages hold forms (`PACK_FAMILY_FACTS`), every catch
+//      block in a page or component is a bare call into the runtime (no toast,
+//      no `throw`, no `console`), and every page that runs the runtime renders
+//      the form's message element.
 
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   FALLBACK_PROBLEM_CODE,
   LIVE_STATUS_PROBLEM_CODE,
   STATUS_PROBLEM_CODE,
 } from "../../../src/generator/_frontend/submit-failure.js";
+import { PACK_FAMILY_FACTS } from "../../../src/platform/target-facts.js";
+import { packFormatForBuiltin } from "../../../src/util/builtin-formats.js";
 import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { applyFrontend } from "../../behavioral/frontend-fixture.mjs";
 
 const FIXTURE = readFileSync("test/behavioral/form-spec-ui.ddd", "utf8");
 
-interface Framework {
-  /** The runtime module the forms call into. */
-  readonly runtime: string;
-  /** Where the framework's pages and components live. */
-  readonly sources: RegExp;
-  /** What a file that runs the runtime must also carry: the message element. */
-  readonly element: RegExp;
-  /** The runtime call a submit's catch makes. */
-  readonly call: RegExp;
-}
-
-const FRAMEWORKS: Record<string, Framework> = {
-  react: {
-    runtime: "src/lib/apply-server-errors.ts",
-    sources: /^web_app\/src\/(pages|components)\/.*\.tsx$/,
-    element: /<FormFailure /,
-    call: /applyServerErrors\(/,
-  },
-  vue: {
-    runtime: "src/lib/form.ts",
-    sources: /^web_app\/src\/(pages|components)\/.*\.vue$/,
-    element: /\.failure\b/,
-    call: /\.handleSubmit\(/,
-  },
-  svelte: {
-    runtime: "src/lib/forms.svelte.ts",
-    sources: /^web_app\/src\/(routes|lib)\/.*\.svelte$/,
-    element: /\.failure\b/,
-    call: /applyServerErrors\(/,
-  },
-  angular: {
-    runtime: "src/lib/server-errors.ts",
-    sources: /^web_app\/src\/app\/(pages|components)\/.*\.ts$/,
-    element: /Failure\(\); as failure/,
-    call: /placeServerErrors\(/,
-  },
+/** The runtime module a form calls into, per framework. */
+const RUNTIME: Record<string, string> = {
+  react: "src/lib/apply-server-errors.ts",
+  vue: "src/lib/form.ts",
+  svelte: "src/lib/forms.svelte.ts",
+  angular: "src/lib/server-errors.ts",
 };
 
 /** The framework a design pack's `format` renders. */
@@ -84,25 +54,27 @@ const FORMAT_FRAMEWORK: Record<string, string | undefined> = {
   angular: "angular",
 };
 
-interface Case {
-  name: string;
-  framework: string;
-  pack: string;
-}
+const PACKS = Object.entries(PACK_FAMILY_FACTS).flatMap(([pack, { frozen }]) => {
+  const framework = FORMAT_FRAMEWORK[packFormatForBuiltin(pack) ?? ""];
+  return framework ? [{ name: `${framework}/${pack}`, framework, pack, frozen }] : [];
+});
 
-function cases(): Case[] {
-  const out: Case[] = [];
-  for (const family of readdirSync("designs")) {
-    for (const version of readdirSync(join("designs", family))) {
-      const manifest = JSON.parse(
-        readFileSync(join("designs", family, version, "pack.json"), "utf8"),
-      ) as { format?: string };
-      const framework = FORMAT_FRAMEWORK[manifest.format ?? "tsx"];
-      if (framework) out.push({ name: `${framework}/${family}`, framework, pack: family });
-    }
+/** One served aggregate and a static page: the runtime a frontend ships does not
+ *  depend on what its pages hold. */
+const staticApp = (framework: string, pack: string) => `
+system Runtime {
+  subdomain S { context C has handlers { aggregate Item has crud { name: string } } }
+  api ItemApi has routes(of: S)
+  ui WebApp {
+    framework: ${framework}
+    page Home { route: "/" body: Heading { "Items" } }
   }
-  return out;
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: ItemApi port: 3000 }
+  deployable webApp { platform: web design: ${pack} targets: api ui: WebApp port: 3001 }
 }
+`;
 
 /** The catch blocks of a source: each `catch (x) { … }` up to its closing
  *  brace on a line of its own (every emitted catch is flat). */
@@ -115,10 +87,8 @@ const FORBIDDEN =
   /\b(toast|toaster|notifications|enqueueSnackbar|pushToast|snackBar|console|AppErrorHandler|handleError)\b|\bthrow\b/;
 
 describe("submit failure census", () => {
-  const all = cases();
-
   it("covers a pack of every framework", () => {
-    expect([...new Set(all.map((c) => c.framework))].sort()).toEqual([
+    expect([...new Set(PACKS.map((c) => c.framework))].sort()).toEqual([
       "angular",
       "react",
       "svelte",
@@ -126,26 +96,31 @@ describe("submit failure census", () => {
     ]);
   });
 
-  it.each(all.map((c) => [c.name, c] as const))(
-    "%s answers a failed submit inside the form only",
+  it.each(PACKS.map((c) => [c.name, c] as const))(
+    "%s: the runtime carries the rule's status table",
     async (_name, c) => {
-      const spec = FRAMEWORKS[c.framework]!;
-      const source = applyFrontend(FIXTURE, c.framework, c.pack || undefined);
-      const files = await generateSystemFiles(forReferencePair(source));
-
-      // 1. The runtime carries the rule's table.
-      const runtime = files.get(`web_app/${spec.runtime}`);
-      expect(runtime, `${c.name}: ${spec.runtime} is not emitted`).toBeDefined();
+      const files = await generateSystemFiles(staticApp(c.framework, c.pack));
+      const runtime = files.get(`web_app/${RUNTIME[c.framework]}`);
+      expect(runtime, `${c.name}: ${RUNTIME[c.framework]} is not emitted`).toBeDefined();
       expect(runtime).toContain(
         `const STATUS_PROBLEM_CODE: Readonly<Record<number, string>> = ${JSON.stringify(c.framework === "react" ? LIVE_STATUS_PROBLEM_CODE : STATUS_PROBLEM_CODE)};`,
       );
       expect(runtime).toContain(
         `const FALLBACK_PROBLEM_CODE = ${JSON.stringify(FALLBACK_PROBLEM_CODE)};`,
       );
+    },
+    120_000,
+  );
 
-      // 2 + 3. Every submit's catch only calls the runtime; its page renders the
-      // message element.
-      const sources = [...files].filter(([p]) => spec.sources.test(p));
+  it.each(PACKS.filter((c) => !c.frozen).map((c) => [c.name, c] as const))(
+    "%s answers a failed submit inside the form only",
+    async (_name, c) => {
+      const files = await generateSystemFiles(
+        forReferencePair(applyFrontend(FIXTURE, c.framework, c.pack)),
+      );
+      const sources = [...files].filter(([p]) =>
+        /^web_app\/src\/(pages|components)\/.*\.tsx$/.test(p),
+      );
       expect(sources.length, `${c.name}: no page or component emitted`).toBeGreaterThan(0);
       let runs = 0;
       for (const [path, src] of sources) {
@@ -155,10 +130,10 @@ describe("submit failure census", () => {
             `${path}: a catch block reaches a toast, a rethrow or the console`,
           ).not.toMatch(FORBIDDEN);
         }
-        if (spec.call.test(src)) {
+        if (/applyServerErrors\(/.test(src)) {
           runs++;
           expect(src, `${path}: runs the submit runtime but renders no form message`).toMatch(
-            spec.element,
+            /<FormFailure /,
           );
         }
       }

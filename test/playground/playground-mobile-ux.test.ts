@@ -32,8 +32,8 @@ const buildFiles = (file: string): Promise<Map<string, string>> =>
 
 describe("mobile menu auto-close — App.tsx app-shell", () => {
   it("mantine: useEffect on location.pathname calls close()", async () => {
-    const files = await buildFiles("examples/acme.ddd");
-    const app = files.get("web_app/src/App.tsx")!;
+    const files = await buildFiles("web/src/examples/storybook-mantine.ddd");
+    const app = [...files].find(([p]) => p.endsWith("/src/App.tsx"))![1];
     expect(app).toMatch(/useDisclosure\(\)\s*;/);
     // Destructure `close` from useDisclosure so the effect has
     // something to call.

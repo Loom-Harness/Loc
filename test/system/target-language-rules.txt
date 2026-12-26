@@ -124,7 +124,7 @@ loom.projection-param-type @ 10-repositories-and-queries.md#projection--the-read
 loom.target-frozen-unsupported @ 13-workflows.md#body-vocabulary <= A frozen backend refuses the handler read.
 nothing to write @ 13-workflows.md#workflow--state <= `has handlers` serves only `has crud` aggregates, its warning for any other names `has crud`, and an aggregate with only hand-written operations gets its handlers by hand; an event-log or `shape: document` aggregate gets an unpaged List handler and route, where the bare read is allowed; the scaffolded handlers answer any inline `or` union, with or without an `error` variant (`classify(): int or string`, `int or Unsettled or string`), on the tagged `type` wire of unions, and gates that read a repository (`requires !exists …`); a history or event-stream scaffold (`Account.events(id)`) prints on every host, and a frozen backend does not serve the scaffolded `GET /…/{id}/events` read, a listed known difference like the scaffolded query-time projection reads it already drops; an `events(id)` the author writes is still refused on a frozen host.
 nothing to write @ 14-apis-storage-resources-channels.md#api <= An api's callable surface is exactly the routes written in it, by hand or by the macros (`routes(of:)`, `handlers`), and `unfold` prints them; the compiler derives no second list.
-loom.can-args loom.api-call-unrouted-probe @ 22-macros.md#scaffold-family--application--transport <= A `can` probe names the api write and passes arguments by name, any subset (`can SalesApi.shipOrder(id: o.id, carrier: c)`): an argument a gate reads must be present (the error names the missing one), and one no gate reads may be given or left out.
+loom.can-args loom.api-call-unrouted-probe @ 22-macros.md#handler-and-route-macros <= A `can` probe names the api write and passes arguments by name, any subset (`can SalesApi.shipOrder(id: o.id, carrier: c)`): an argument a gate reads must be present (the error names the missing one), and one no gate reads may be given or left out.
 nothing to write @ 17-auth.md#anonymous-routes--requires-true <= Admits an anonymous caller on an authenticated deployable: the per-route allowlist, and how a public webhook is served.
 nothing to write @ 06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422 <= Absence `T?`; validation 422;
 loom.fail-undeclared @ 06-behavior-and-statements.md#fail--the-declared-error <= Answers a declared error, in handlers and workflows alike, and may sit inside a `match` arm;
@@ -139,7 +139,7 @@ loom.handler-return-untyped @ 06-behavior-and-statements.md#handler-bodies--comm
 tool @ 14-apis-storage-resources-channels.md#serves-and-the-openapi-document <= `ddd diff` reads it: a removed operation is breaking.
 tool @ 14-apis-storage-resources-channels.md#serves-and-the-openapi-document <= There is no separate `wire-spec.json`.
 nothing to write @ 14-apis-storage-resources-channels.md#serves-and-the-openapi-document <= `/metrics`, `/info` and `/openapi.json` answer only with the scrape token.
-nothing to write @ 22-macros.md#scaffold-family--application--transport <= A record is named for its operation, with no `Command` or `Query` suffix, scaffolded or hand-written:
+nothing to write @ 22-macros.md#handler-and-route-macros <= A record is named for its operation, with no `Command` or `Query` suffix, scaffolded or hand-written:
 loom.removed-route-arrow @ 14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record <= One verb, `send`, issues a command or a query, in routes and in bodies; the record's kind says whether it writes or reads.
 nothing to write @ 09-payloads-and-unions.md#record-forms--the-five-intents <= `id` is an ordinary record field name; a route's `{id}` placeholder binds to it by name.
 loom.workflow-send-outbox-unsupported loom.query-send-cycle @ 13-workflows.md#send <= A query to another deployable is refused, and a cycle of queries is a compile error.
@@ -151,12 +151,12 @@ nothing to write @ 07-invariants-derived-functions.md#naming-a-rule <= `loom.*` 
 loom.workflow-mutation-result-unmatched loom.unhandled-result @ 06-behavior-and-statements.md#return--the-exception-less-outcome <= A union result must be matched:
 loom.return-error @ 06-behavior-and-statements.md#return--the-exception-less-outcome <= `let r = o.close()  return r` is refused, and each arm says `return` or `fail`.
 nothing to write @ 14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record <= A webhook's raw body is `application/octet-stream` in the OpenAPI document.
-nothing to write @ 22-macros.md#scaffold-family--application--transport <= Request and response records come from the context's `handlers` scaffold or are written by hand; nothing adds them to a hosted context out of sight, and the diagnostic for a missing one names the context.
+nothing to write @ 22-macros.md#handler-and-route-macros <= Request and response records come from the context's `handlers` scaffold or are written by hand; nothing adds them to a hosted context out of sight, and the diagnostic for a missing one names the context.
 nothing to write @ 02-systems-and-topology.md#published-declarations <= `published` governs only what one context may use of another: an api routes any record of a context it serves, published or not, provided the record uses only types the wire can carry.
-nothing to write @ 22-macros.md#scaffold-family--application--transport <= The scaffolded create record carries every client-writable field, defaulted ones optional; managed, internal, token, derived and capability-stamped fields stay out.
+nothing to write @ 22-macros.md#handler-and-route-macros <= The scaffolded create record carries every client-writable field, defaulted ones optional; managed, internal, token, derived and capability-stamped fields stay out.
 run time @ 03-domain-modeling.md#fields-property <= Every backend applies create defaults when the create runs; there is no `prepare` route, and form pre-fill is the ui's job (section 9).
 nothing to write @ 14-apis-storage-resources-channels.md#request-dedupe-idempotency-key <= The request-dedupe table's rows are kept for a retention period and then purged.
-loom.target-frozen-unsupported @ 22-macros.md#scaffold-family--application--transport <= A frozen target refuses a union result it cannot render.
+loom.target-frozen-unsupported @ 22-macros.md#handler-and-route-macros <= A frozen target refuses a union result it cannot render.
 nothing to write @ 13-workflows.md#transactional--isolation <= One; joins an open one
 nothing to write @ 13-workflows.md#transactional--isolation <= One: the state write, every `send` into the same database and the outbox rows of its `emit`s commit together;
 nothing to write @ 13-workflows.md#send <= Joins the block's transaction; returns the handler's result now
@@ -351,7 +351,8 @@ loom.page-route-invalid loom.page-route-params @ 15-ui-pages-structure.md#page--
 nothing to write @ 15-ui-pages-structure.md#state--derived--action <= Local reactive fields of a page or a component.
 nothing to write @ 15-ui-pages-structure.md#component--reusable-region-tree <= A reusable piece of a page with its own `state`, `derived` and `action`s.
 nothing to write @ 15-ui-pages-structure.md#component--reusable-region-tree <= The caller hands over a named action and the component fires it (`onClick: onDone`).
-nothing to write @ 16-ui-walker-primitives.md#the-inventory <= A closed library, listed under *The primitives* below.
+loom.unknown-page-element @ 16-ui-walker-primitives.md#arity-argument-and-placement-gates <= On React with the `shadcn` pack, a page that cannot be rendered completely is an error in `ddd generate system`: the model is refused until the missing piece renders.
+loom.page-element-parentheses @ 16-ui-walker-primitives.md#arity-argument-and-placement-gates <= A page element is written with braces, `Button { "Go", onClick: go }`; the spelling with parentheses is an error that shows the braces form (`loom.page-element-parentheses`).
 loom.effect-in-lambda @ 15-ui-pages-structure.md#state--derived--action <= A lambda in a body is a pure projection: it reads anything and writes nothing (`loom.effect-in-lambda`).
 loom.design-required @ 02-systems-and-topology.md#design-packs <= Every ui names its pack on the deployable that renders it; there is no default pack, and a deployable that omits it is `loom.design-required`.
 nothing to write @ 15-ui-pages-structure.md#store--shared-client-state-with-a-lifetime <= Client state shared by every page and component of the ui, read by dotted name (`Cart.count`) with no import.

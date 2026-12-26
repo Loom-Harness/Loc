@@ -150,7 +150,8 @@ system SalesSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp {
+    page Home { route: "/" body: Heading { "Sales", level: 1 } }
   }
 
   storage primary { type: postgres }
@@ -176,7 +177,7 @@ system SalesSystem {
   deployable webApp {
     platform: flutter
     targets: api
-    ui: WebApp { SalesApi: api }
+    ui: WebApp
     port: 3001
   }
 

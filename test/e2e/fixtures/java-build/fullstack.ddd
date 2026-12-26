@@ -8,12 +8,12 @@ system FS {
     }
   }
   api A has routes(of: D)
-  ui Admin has scaffold(subdomains: [D], api: [A]) { }
+  ui Admin has pages(of: [A]), home { }
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable fsApp {
     platform: java
-    design: mantine
+    design: shadcn
     contexts: [Shop]
     dataSources: [st]
     serves: A

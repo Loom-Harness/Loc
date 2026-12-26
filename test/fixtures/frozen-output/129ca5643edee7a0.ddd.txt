@@ -8,23 +8,7 @@ system TwoReads {
   }
   api ShopApi has routes(of: Core)
   ui Web {
-    page Both {
-      route: "/both"
-      title: "Both"
-      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
-      body: Stack {
-        QueryView {
-          of: ShopApi.Customer.all(pageNum, 20, sortKey, sortDir),
-          paged: true,
-          data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages, Column { "Name", c => Text { c.name }, sortable: true, field: "name" } }
-        },
-        QueryView {
-          of: ShopApi.Order.all(pageNum, 20, sortKey, sortDir),
-          paged: true,
-          data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages, Column { "Code", o => Text { o.code }, sortable: true, field: "code" } }
-        }
-      }
-    }
+    page Home { route: "/" body: Heading { "Web", level: 1 } }
   }
   storage primary { type: postgres }
   resource s { for: Shop, kind: state, use: primary }
@@ -34,7 +18,7 @@ system TwoReads {
     contexts: [Shop]
     dataSources: [s]
     serves: ShopApi
-    ui: Web { ShopApi: app }
+    ui: Web
     port: 4000
   }
 }

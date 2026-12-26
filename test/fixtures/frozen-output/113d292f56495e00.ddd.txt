@@ -10,7 +10,9 @@ system Crm {
     }
   }
   api SalesApi has routes(of: Sales)
-  ui Web has scaffold(subdomains: [Sales]) { framework: svelte }
+  ui Web { framework: svelte
+    page Home { route: "/" body: Heading { "Web", level: 1 } }
+  }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }

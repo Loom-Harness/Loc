@@ -1,12 +1,12 @@
-// Two backends may each declare an aggregate `Note`.  A ui scaffolded over one
-// subdomain writes bare names, and reads the `Note` of the backend it targets,
+// Two backends may each declare an aggregate `Note`.  A ui whose pages
+// come from one api reads the `Note` of the backend it targets,
 // in either declaration order.
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
-const source = (_subdomain: string, api: string, target: string): string =>
+const source = (api: string, target: string): string =>
   bindUiApis(`
 system M {
   subdomain D2 { context C2 has handlers { aggregate Note has crud { body: string } } }
@@ -24,12 +24,12 @@ system M {
 language Domain { term Note { plural: Notes } }
 `);
 
-describe("a scaffold over one of two same-named aggregates", () => {
+describe("the pages of one of two same-named aggregates", () => {
   it.each([
     ["D1", "X1", "b1", "title", "body"],
     ["D2", "X2", "b2", "body", "title"],
-  ])("renders %s's fields", async (subdomain, api, target, own, other) => {
-    const files = await generateSystemFiles(source(subdomain, api, target));
+  ])("renders %s's fields", async (_subdomain, api, target, own, other) => {
+    const files = await generateSystemFiles(source(api, target));
     const form = files.get("web/src/pages/notes/new.tsx") ?? "";
     expect(form).toContain(`name="${own}"`);
     expect(form).not.toContain(`name="${other}"`);

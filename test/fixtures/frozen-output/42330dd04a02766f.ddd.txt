@@ -8,7 +8,9 @@ system Shop {
   api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  ui App has scaffold(aggregates: [Provider]) { }
+  ui App {
+    page Home { route: "/" body: Heading { "App", level: 1 } }
+  }
   deployable api { platform: node contexts: [Orders] dataSources: [st] serves: ShopApi port: 3000 }
   deployable app { platform: flutter targets: api ui: App port: 3006 }
 }

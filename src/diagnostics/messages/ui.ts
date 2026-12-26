@@ -352,7 +352,7 @@ export const messages = {
     `client to read through: generate either fails on the generated page or emits an import of ` +
     `an api module that is never written. Fix one of: add '${p.ctx}' to '${p.targetName}' ` +
     `(its 'contexts:' and a served api); drop '${p.subdomain}' from the ui's ` +
-    `'scaffold(subdomains: …)' or remove the pages reading it; or host those pages in a ` +
+    `'pages(of: …)' or remove the pages reading it; or host those pages in a ` +
     `separate ui on a frontend deployable whose 'targets:' serves '${p.ctx}'. One frontend ` +
     `reading several backends is not supported yet.`,
   "loom.ui-aggregate-unserved#picker": (p: Record<string, unknown>) =>

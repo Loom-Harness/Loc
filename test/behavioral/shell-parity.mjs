@@ -64,18 +64,18 @@ export const WAIVERS = [
   {
     target: "feliz",
     kind: "landmark-diff",
-    observed: "main\n",
+    observed: "navigation\nmain\n",
     issue: "#6667",
     expires: "2027-01-31",
-    reason: "the navbar is landmark-less divs and no sign-out control renders",
+    reason: "the menu is a navigation outside any banner, and no sign-out control renders",
   },
   {
     target: "flutter",
     kind: "landmark-diff",
-    observed: "banner\n",
+    observed: "\n",
     issue: "#6668",
     expires: "2027-01-31",
-    reason: "only the page's own actions bar is a banner; no navigation, main or sign-out in the semantics tree",
+    reason: "no banner, navigation, main or sign-out in the semantics tree",
   },
   {
     target: "heex",
@@ -112,18 +112,15 @@ export function judgeShell(target, actual, golden, today, waivers = WAIVERS) {
   return { ok: false, problem: `${target}: landmark tree differs from the golden.\ngolden:\n${golden}\nactual:\n${actual}` };
 }
 
-/** The showcase every target renders: the signed-in customer CRUD frontend of
- *  `oidc-login-ui.ddd` (a `__FRONTEND__` / `__FRAMEWORK__` fixture). */
-export const SHOWCASE = "oidc-login-ui.ddd";
+/** The showcase every target renders: the signed-in static pages of
+ *  `oidc-login-shell-ui.ddd` (a `__FRONTEND__` / `__FRAMEWORK__` fixture). */
+export const SHOWCASE = "oidc-login-shell-ui.ddd";
 
 /** The LiveView form of the showcase: `platform: elixir` is fullstack, so the ui
- *  rides the Phoenix deployable (and has no test block). */
+ *  rides the Phoenix deployable. */
 export function heexShowcase(source) {
-  const system = source.slice(source.indexOf("system "));
-  const noTest = system.slice(0, system.indexOf("  test e2e")).trimEnd();
-  const ui = noTest
-    .replace("{ __FRAMEWORK__ }", "{ }")
-    .replace(/  deployable api \{[\s\S]*$/, "");
+  const system = source.slice(source.indexOf("\nsystem ") + 1);
+  const ui = system.replace("    __FRAMEWORK__\n", "").replace(/  deployable api \{[\s\S]*$/, "");
   return `${ui}
   deployable phoenixApp {
     platform: elixir
@@ -131,7 +128,7 @@ export function heexShowcase(source) {
     contexts: [Customers]
     dataSources: [customerState]
     serves: SalesApi
-    ui: Shop { SalesApi: phoenixApp }
+    ui: Shop
     port: 4000
     auth: required
   }

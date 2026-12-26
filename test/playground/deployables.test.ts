@@ -34,11 +34,11 @@ const SHOP = `system Shop {
   api SalesApi has routes(of: Sales)
   api PricingApi has routes(of: Pricing)
   api CatalogApi has routes(of: Catalog)
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  ui WebApp has pages(of: [SalesApi]), home { }
   deployable api { platform: dotnet, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
   deployable catalogApi { platform: dotnet, contexts: [Prices], dataSources: [pricesState], serves: PricingApi, port: 8081 }
   deployable catalogWeb { platform: node, contexts: [Products], dataSources: [productsState], serves: CatalogApi, port: 3000 }
-  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
+  deployable webApp { platform: web design: shadcn, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
 }`;
 
 /** The generated tree as the build worker hands it over: path-sorted. */
@@ -69,14 +69,11 @@ describe("analyzeDeployables", () => {
     // The frontend scaffolds `catalogWeb`'s Catalog so it can read every page
     // from it, then targets it.
     const source = SHOP.replaceAll("platform: dotnet", "platform: node")
-      .replace(
-        "scaffold(subdomains: [Sales], api: [SalesApi])",
-        "scaffold(subdomains: [Catalog], api: [CatalogApi])",
-      )
+      .replace("pages(of: [SalesApi]), home", "pages(of: [CatalogApi]), home")
       .replace("targets: api", "targets: catalogWeb")
       .replace("{ SalesApi: api }", "{ CatalogApi: catalogWeb }");
     expect(source).toContain("targets: catalogWeb");
-    expect(source).toContain("scaffold(subdomains: [Catalog], api: [CatalogApi])");
+    expect(source).toContain("pages(of: [CatalogApi]), home");
     const out = analyzeDeployables(await tree(source));
     expect(out.backends).toEqual([
       "catalog_web/host/app.ts",
@@ -115,10 +112,10 @@ describe("analyzeDeployables lists every frontend", () => {
       aggregate Bin is optimisticallyConcurrent, has crud { label: string }
     }
   }
-  ui WebApp has scaffold(subdomains: [Core]) { }
-  ui ShopApp has scaffold(subdomains: [Back]) { framework: vue }
-  ui KioskApp has scaffold(subdomains: [Back]) { framework: svelte }
-  ui OpsApp has scaffold(subdomains: [Core]) { framework: angular }
+  ui WebApp has pages(of: [CoreApi]), home { }
+  ui ShopApp { framework: vue page Home { route: "/" body: Text { "Shop" } } }
+  ui KioskApp { framework: svelte page Home { route: "/" body: Text { "Kiosk" } } }
+  ui OpsApp { framework: angular page Home { route: "/" body: Text { "Ops" } } }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   resource bt { for: Stock, kind: state, use: primary }
@@ -129,7 +126,7 @@ describe("analyzeDeployables lists every frontend", () => {
   deployable reader { platform: node, contexts: [Stock], dataSources: [bt], port: 3002, serves: BackApi
 }
   deployable shopWeb { platform: web design: vuetify, targets: reader, ui: ShopApp, port: 3003 }
-  deployable adminWeb { platform: web design: mantine, targets: writer, ui: WebApp, port: 3001 }
+  deployable adminWeb { platform: web design: shadcn, targets: writer, ui: WebApp { CoreApi: writer }, port: 3001 }
   deployable kiosk { platform: web design: shadcnSvelte, targets: reader, ui: KioskApp, port: 3004 }
   deployable ops { platform: web design: angularMaterial, targets: writer, ui: OpsApp, port: 3005 }
 }`;
@@ -186,8 +183,8 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
       aggregate Bin is optimisticallyConcurrent, has crud { label: string }
     }
   }
-  ui WebApp has scaffold(subdomains: [Core]) { }
-  ui BackApp has scaffold(subdomains: [Back]) { }
+  ui WebApp { page Home { route: "/" body: Text { "Web" } } }
+  ui BackApp { page Home { route: "/" body: Text { "Back" } } }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   resource bt { for: Stock, kind: state, use: primary }

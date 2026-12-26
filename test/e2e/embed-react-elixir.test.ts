@@ -14,7 +14,8 @@ import { installGeneratedProject } from "./support/npm-install.js";
 // ---------------------------------------------------------------------------
 // Phoenix-embeds-React and Phoenix-embeds-Vue — runtime end-to-end guard
 // (D-PHOENIX-SURFACE).  The Vue case is the React fixture with its ui on
-// `framework: vue` and a Vue design pack, so both bundles are proven against
+// `framework: vue` and a Vue design pack, and a static shelf in place of the
+// product table (Vue renders no api call), so both bundles are proven against
 // the same backend and the same root component.
 //
 // The mix-compile gate (test/e2e/generated-elixir-vanilla-build.test.ts +
@@ -58,7 +59,12 @@ const CASES: readonly { framework: string; source: () => string; mount: string }
       fs
         .readFileSync(fixture, "utf8")
         .replaceAll("framework: react", "framework: vue")
-        .replace("design: mantine", "design: vuetify"),
+        .replace("design: shadcn", "design: vuetify")
+        .replace("ui: Storefront { CatalogApi: phoenixApp }", "ui: Storefront")
+        .replace(
+          /QueryView \{.*testid: "products-list" \}/,
+          'Empty { "No products yet." }, testid: "products-list" }',
+        ),
     mount: "app",
   },
 ];

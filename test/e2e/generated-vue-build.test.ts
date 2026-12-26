@@ -11,18 +11,14 @@ import {
   externUserPathSource,
   seedExternUserModules,
 } from "./support/extern-user-path.js";
-import { maskedFieldsSource } from "./support/masked-fields.js";
 import { installGeneratedProjectAsync } from "./support/npm-install.js";
 import { limiter, PARALLELISM, sh } from "./support/parallel.js";
 
 // ---------------------------------------------------------------------------
-// Generator build gate for the Vue frontend (vue-frontend-plan.md
-// Slice 3): generate a system with a vue deployable, npm-install the
-// emitted project, `vue-tsc --noEmit` it, and `vite build` it.
-// Mirrors `generated-react-build.test.ts`'s harness shape; the
-// example matrix (examples × vuetify@v3 + shadcnVue@v1) grows with
-// the walker + second-pack slices — Slice 3 gates the minimal and
-// scaffold-free shells.
+// Generator build gate for the Vue frontend: generate a system with a vue
+// deployable, npm-install the emitted project, `vue-tsc --noEmit` it, and
+// `vite build` it.  Mirrors `generated-react-build.test.ts`'s harness shape.
+// Vue renders no api call, so every page holds page state.
 //
 // Run modes:
 //   1. `LOOM_VUE_BUILD=1 npx vitest run …` (or `npm run test:vue-build`).
@@ -53,8 +49,7 @@ interface Case {
   userModules?: Readonly<Record<string, string>>;
 }
 
-/** Minimal vue system — one aggregate (create+destroy so the api
- *  module carries the full hook surface), one explicit page. */
+/** Minimal vue system — one aggregate and one explicit static page. */
 const MINIMAL: Case = {
   name: "minimal",
   vueDir: "web",
@@ -84,45 +79,21 @@ const MINIMAL: Case = {
   `,
 };
 
-/** Scaffolded ui — exercises the stub-page emitter + router across
- *  the scaffold-synthesised page set (list / new / detail / home).
+/** The page set of a CRUD app, over page state: a `Home` page and one `area`
+ *  per aggregate with its own `List`, `New` and `Detail` page, so the router and
+ *  the per-area file names compile together.  Vue renders no api call, so the
+ *  pages hold their own data.
  *
- *  It also carries every FORM-BINDING shape the 2026-09-10 e-shop audit (§P4)
- *  measured `vue-tsc` red on — all of them scaffold-emitted, none of them
- *  previously in this corpus, which is why `npm run build` failed on the
- *  generated Vue app of any real model:
+ *  It also carries the binding shapes `vue-tsc` is strict about:
  *
- *    shipping: Address?      an optional VALUE OBJECT dereferenced by its own
- *                            op-form group (`values.shipping.line1` — TS18049)
- *    Address.line2: string?  an optional field INSIDE that value object, one
- *                            level below where the null-strip used to stop
- *    price: money            a `money` field on a form: the input model is a
- *                            `Decimal`, and the pack template wrote a bare
- *                            `string` into it (TS2322)
- *    LineItem.price: money   the SAME money slot one level down, inside an
- *                            array of value objects — the repeatable row group
- *                            routed its cell through the generic string arm and
- *                            seeded a fresh row with the string `"0"`, both
- *                            against a `Decimal` slot (§P8).  `items:
- *                            LineItem[]` was already here; only the money
- *                            sub-field was missing, which is why the row half
- *                            of the defect outlived the field half's fix
- *    description: string?    an optional scalar bound to a typed input, which
- *                            rejects `string | null | undefined` (TS2322)
- *    tier: Tier?             the same, through the enum-select arm
- *
- *  Plus the PARAMETERLESS PAGED read (the aggregate's paged `all`), whose
- *  page calls its hook with no argument — the Vue twin of the
- *  Svelte arity defect (§P5), kept here so both frontends gate the shape.
- *
- *  `placedBy` is an OPTIONAL cross-aggregate reference, and it is here because
- *  this gate is the one that would have caught M-T1.33 and did not: every
- *  reference in the case was required, so no scaffolded page ever had to render
- *  a reference that might be absent — and the unguarded link the packs emit for
- *  one binds `:title="row.placedBy"`, which `vue-tsc` rejects with TS2345
- *  because `RouterLink`'s `title` does not accept `null`.  The generated app
- *  did not build.  `customer` beside it stays REQUIRED so the case still covers
- *  the unguarded emission too. */
+ *    shipping: Address?      an optional VALUE OBJECT read by a component
+ *                            (`customer.shipping.line1` is TS18049 unguarded)
+ *    Address.line2: string?  an optional field INSIDE that value object
+ *    tier: Tier?             an optional enum, read through its label lookup
+ *    spend: money            a `Decimal` cell of page state, displayed and passed
+ *                            into a row
+ *    keyExpr: "idx"          a sorted, filtered and paged `Table` over rows that
+ *                            carry no `id` */
 const SCAFFOLD: Case = {
   name: "scaffold",
   vueDir: "web",
@@ -132,94 +103,149 @@ const SCAFFOLD: Case = {
         context Orders has handlers {
           valueObject Address { line1: string  line2: string?  city: string }
           enum Tier { Bronze, Silver, Gold }
+          valueObject CustomerRow { name: string  spend: money  tier: Tier?  shipping: Address? }
+          valueObject LineItem { sku: string  qty: int  price: money }
           aggregate Customer is optimisticallyConcurrent, has crud {
             name: string
-            email: string
             shipping: Address?
             tier: Tier?
-            // Required by loom.ui-id-ref-no-display once anything references
-            // 'Customer id': the scaffolded form's <Select> picker needs a
-            // label for its options.
             derived display: string = name
           }
-          valueObject LineItem { sku: string  qty: int  price: money }
           aggregate Order is optimisticallyConcurrent, has crud {
             total: int
             items: LineItem[]
             placedBy: Customer id?
             customer: Customer id
           }
-          aggregate Product is optimisticallyConcurrent, has crud {
-            name: string
-            price: money
-            description: string?
-            sellable: bool
-            derived display: string = name
-          }
         }
       }
       api SalesApi has routes(of: Sales)
-      ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+      ui WebApp {
         framework: vue
-        page ShopPage {
-          route: "/shop"
-          title: "Shop"
-          state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
+        component CustomerFacts(customer: CustomerRow) {
+          body: Card {
+            customer.name,
+            KeyValueRow { "Spend", Money { customer.spend } },
+            KeyValueRow { "Tier", EnumBadge { customer.tier } },
+            KeyValueRow { "Line 1", Text { customer.shipping.line1 } },
+            KeyValueRow { "Line 2", Text { customer.shipping.line2 } }
+          }
+        }
+        page Home {
+          route: "/"
           body: Stack {
-            QueryView {
-              of: SalesApi.Product.all(pageNum, 20, sortKey, sortDir),
-              paged: true,
-              data: rows => Table {
-                rows: rows.items,
-                page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
-                Column { "Name", o => Text { o.name }, sortable: true, field: "name" }
+            Heading { "Welcome", level: 1 },
+            Anchor { "Orders", to: "/orders" },
+            Anchor { "Customers", to: "/customers" }
+          }
+        }
+        area Orders {
+          page List {
+            route: "/orders"
+            state {
+              codes: string[]  codesPage: int = 1
+              pageNum: int = 1  sortKey: string = ""  sortDir: string = "asc"  q: string = ""
+              first: string = "A-1"  second: string = "A-2"  third: string = "A-3"  price: money = 12.5
+            }
+            action load() { codes := ["A-1", "A-2", "A-3"] }
+            body: Stack {
+              Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Orders" } },
+              Toolbar { Heading { "Orders", level: 1 }, Button { "Load", onClick: load } },
+              Paper {
+                Table {
+                  Column { "Code", c => c },
+                  Column { "Lower", c => c.toLower() },
+                  rows: codes, keyExpr: "idx",
+                  page: codesPage, pageSize: 2, testid: "orders-codes"
+                }
+              },
+              Table {
+                Column { "Sku", l => l.sku, sortable: true },
+                Column { "Quantity", l => l.qty, sortable: true },
+                Column { "Price", l => Money { l.price } },
+                rows: [LineItem(first, 30, price), LineItem(second, 10, price), LineItem(third, 20, price)],
+                keyExpr: "idx",
+                sortKey: sortKey, sortDir: sortDir, filter: q,
+                page: pageNum, pageSize: 2, testid: "orders-list"
+              },
+              Empty { "No drafts." },
+              Skeleton { count: 2 }
+            }
+          }
+          page Detail {
+            route: "/orders/:id"
+            body: Stack {
+              Heading { "Order", level: 1 },
+              Paper { KeyValueRow { "Id", Text { id } }, KeyValueRow { "Placed", DateDisplay { "2026-01-01" } } },
+              Alert { "This order is a sample." }
+            }
+          }
+        }
+        area Customers {
+          page List {
+            route: "/customers"
+            state { spend: money = 12.5  tier: Tier?  shipping: Address? }
+            body: Stack {
+              Heading { "Customers", level: 1 },
+              Button { "New customer", to: "/customers/new" },
+              For {
+                each: [
+                  CustomerRow("Ada", spend, Gold, Address("1 Road", "Floor 2", "Oslo")),
+                  CustomerRow("Bob", spend, tier, shipping)
+                ],
+                c => CustomerFacts { customer: c }
               }
             }
+          }
+          page New {
+            route: "/customers/new"
+            state { name: string = ""  about: string = ""  secret: string = ""  visits: int = 0  active: bool = false  tier: string = "gold" }
+            body: Card {
+              "New customer",
+              Field { "Name", bind: name },
+              MultilineField { "About", bind: about },
+              PasswordField { "Secret", bind: secret },
+              NumberField { "Visits", bind: visits },
+              Toggle { "Active", bind: active },
+              SelectField { "Tier", bind: tier, options: ["gold", "silver"] },
+              Text { \`{name}: {visits} {tier}\` }
+            }
+          }
+          page Detail {
+            route: "/customers/:id"
+            body: Stack { Heading { "Customer", level: 1 }, Text { id } }
           }
         }
       }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-      deployable web {
-        platform: web
-        design: vuetify
-        targets: api
-        ui: WebApp { SalesApi: api }
-        port: 3003
-      }
+      deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3003 }
     }
   `,
 };
 
-/** Showcase-scale example (vue-frontend-plan.md Slice 5): the acme
- *  system with the frontend on `platform: web` — three modules,
- *  views, workflows, money, enums, value objects, id-selects. */
+/** Showcase-scale example: three modules, two backends, traceability, enums and
+ *  value objects behind a static vue ui. */
 const SHOWCASE: Case = {
   name: "showcase",
   vueDir: "web_app",
   fromFile: "examples/vue-showcase.ddd",
 };
 
-/** Store showcase (named-actions-and-stores.md §3, Stage 5): a `store Cart`
- *  shared client-side container read/written by a page AND a component — the
- *  Vue sibling of `store-showcase.ddd`.  Validates the `reactive()` singleton
- *  module + the per-member store wiring (field → `computed`, action → bound
- *  callable) compiles under each vue pack. */
+/** Store showcase: a `store Cart` shared client-side container read/written by a
+ *  page AND a component — the Vue sibling of `store-showcase.ddd`.  Validates the
+ *  `reactive()` singleton module + the per-member store wiring (field →
+ *  `computed`, action → bound callable) compiles under each vue pack. */
 const STORE: Case = {
   name: "store",
   vueDir: "web",
   fromFile: "web/src/examples/vue-store-showcase.ddd",
 };
 
-/** The vue pack matrix.  Mirrors the React harness's
- *  `{example × pack}` sweep: every case runs against each pack via a
- *  `design:` injection into the vue deployable. */
-/** File upload (M-T1.2 slice 4b) — a `File` aggregate field in a CreateForm
- *  (`field-input-file`) + a standalone `FileUpload(bind:)` over a `File` state
- *  field (`primitive-file-upload`).  Guards both surfaces compiling under each
- *  vue pack (the `api.uploadFile` call, the FileRef import, the nullable
- *  request field, the typed `ref<FileRef | null>` state). */
+/** File upload — a standalone `FileUpload(bind:)` over a `File` state field
+ *  (`primitive-file-upload`): the `api.uploadFile` call, the FileRef import and
+ *  the typed `ref<FileRef | null>` state under each vue pack. */
 const FILE: Case = {
   name: "file",
   vueDir: "web",
@@ -230,8 +256,6 @@ const FILE: Case = {
       } }
       ui WebApp {
         framework: vue
-        page NewDoc { route: "/new"  title: "New"
-          body: Stack { CreateForm { of: Attachment } } }
         page Up { route: "/up"  title: "Up"
           state { doc: File }
           body: Stack { FileUpload { "Doc", bind: doc } } }
@@ -247,19 +271,15 @@ const FILE: Case = {
   `,
 };
 
-/** DataGrid (M-T1.1 slice 10) — the TanStack-backed grid, whose markup the
- *  walker renders into a HOISTED SIBLING SFC (`src/components/<Name>.vue`)
- *  rather than the page.  That child is the one emitted file no other case
- *  reaches: it carries its own pack imports, its own `../lib/format` import,
- *  its own `t` import for the pager's translated chrome, and the walker-built
- *  header/cell fragments — none of which the page's own type-check covers.
+/** DataGrid — the TanStack-backed grid, whose markup the walker renders into a
+ *  HOISTED SIBLING SFC (`src/components/<Name>.vue`) rather than the page.  That
+ *  child carries its own pack imports, its own `../lib/format` import, its own
+ *  `t` import for the pager's translated chrome, and the walker-built header/cell
+ *  fragments — none of which the page's own type-check covers.
  *
- *  React has had a DataGrid build case since the primitive landed
- *  (`react-build-cases.ts`); Vue, Svelte and Angular never did, so every
- *  change to their grid children rode on hand-run builds.  Filterable +
- *  computed-cell + selection on purpose: those three switch on the branches
- *  (`hasFilters`, the template cell branch, the `selectionChange` emit) that a
- *  bare grid leaves unemitted. */
+ *  The page writes the rows, from cells of its own state.  Filterable + computed-cell + selection on purpose:
+ *  those three switch on the branches (`hasFilters`, the template cell branch,
+ *  the `selectionChange` emit) that a bare grid leaves unemitted. */
 const GRID: Case = {
   name: "grid",
   vueDir: "web",
@@ -267,11 +287,9 @@ const GRID: Case = {
     system VGrid {
       subdomain Sales { context Orders has handlers {
         enum Tier { Bronze, Silver, Gold }
+        valueObject CustomerRow { name: string  tier: Tier  sequence: int  spend: money }
         aggregate Customer {
           name: string
-          tier: Tier
-          sequence: int
-          spend: money
         }
       } }
       api SalesApi has routes(of: Sales)
@@ -280,35 +298,34 @@ const GRID: Case = {
         page CustomerGrid {
           route: "/customers"
           title: "Customers"
-          state { selectedIds: string[] }
+          state {
+            selectedIds: string[]
+            ada: string = "Ada"  bob: string = "Bob"
+            high: Tier = Gold  low: Tier = Bronze
+            spend: money = 12.5
+          }
           body: Stack {
             Heading { "Customers", level: 1 },
             Text { \`Selected: {selectedIds.length}\` },
-            QueryView { of: SalesApi.Customer.all, data: rows => DataGrid {
+            DataGrid {
               Column { "Name", o => o.name, sortable: true, filterable: true },
               Column { "Sequence", o => o.sequence, sortable: true },
               Column { "Spend", o => o.spend, sortable: true },
               Column { "Tier", o => EnumBadge { o.tier } },
-              rows: rows,
+              rows: [CustomerRow(ada, high, 1, spend), CustomerRow(bob, low, 2, spend)],
               selection: selectedIds,
               multiSort: true,
               columnVisibility: true,
               pageSize: 25,
               testid: "customer-data-grid"
-            } }
+            }
           }
         }
       }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-      deployable web {
-        platform: web
-        design: vuetify
-        targets: api
-        ui: WebApp { SalesApi: api }
-        port: 3003
-      }
+      deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3003 }
     }
   `,
 };
@@ -324,14 +341,8 @@ const EXTERN_USER_PATH: Case = {
   userModules: externUserModules("vue"),
 };
 
-/** Masked fields read null-safely on every scaffolded page
- *  (`support/masked-fields.ts`). */
-const MASKED_FIELDS: Case = {
-  name: "masked-fields",
-  vueDir: "web",
-  source: maskedFieldsSource("vue"),
-};
-
+/** The vue pack matrix: every case runs against each pack via a `design:`
+ *  injection into the vue deployable. */
 const PACKS = ["vuetify@v3", "shadcnVue@v1"] as const;
 
 interface MatrixCase extends Case {
@@ -340,7 +351,7 @@ interface MatrixCase extends Case {
 }
 
 const allCases: MatrixCase[] = [
-  ...[MINIMAL, SCAFFOLD, SHOWCASE, STORE, FILE, GRID, MASKED_FIELDS].flatMap((c) =>
+  ...[MINIMAL, SCAFFOLD, SHOWCASE, STORE, FILE, GRID].flatMap((c) =>
     PACKS.map((pack) => ({ ...c, pack, label: `${c.name}:${pack}` })),
   ),
   // Pack-independent: one pack is enough to prove the shims resolve.

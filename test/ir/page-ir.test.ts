@@ -40,7 +40,7 @@ describe("page metamodel — IR shape", () => {
   it("attaches `uis` to SystemIR (empty when none declared)", async () => {
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
       }
     `);
     expect(firstSystem(loom).uis).toEqual([]);
@@ -55,9 +55,8 @@ describe("page metamodel — IR shape", () => {
     const ui = uiByName(loom, "WebApp");
     expect(ui.pages).toEqual([]);
     expect(ui.components).toEqual([]);
-    // `ui.scaffolds` was removed when `scaffold` migrated to a
-    // stdlib macro — see Phase 4 of the macro plan.  Pages and
-    // components are the only first-class UI members now.
+    // Page macros expand before lowering: pages and
+    // components are the only first-class UI members.
   });
 
   it("preserves source order of multiple ui blocks", async () => {
@@ -71,17 +70,16 @@ describe("page metamodel — IR shape", () => {
     expect(firstSystem(loom).uis.map((u) => u.name)).toEqual(["A", "B", "C"]);
   });
 
-  it("`has scaffold(subdomains: [...])` synthesises pages by AST time", async () => {
-    // The `scaffold` macro splices Page AST nodes into the ui's
+  it("`has pages(of: […]), home` synthesises pages by AST time", async () => {
+    // The page macros splice Page AST nodes into the ui's
     // members at the IndexedContent phase; by the time we lower
     // to IR, every page is a regular PageIR with no special
-    // provenance flag.  The original macro call has no IR-level
-    // residue (was previously kept on `ui.scaffolds`, removed in
-    // the Phase 4 finalisation commit).
+    // provenance flag.
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context A { aggregate Order is optimisticallyConcurrent, has crud { x: int } } }
-        ui WebApp has scaffold(subdomains: [M]) {
+        subdomain M { context A has handlers { aggregate Order is optimisticallyConcurrent, has crud { x: int } } }
+        api MApi has routes(of: M)
+        ui WebApp has pages(of: [MApi]), home {
         }
       }
     `);
@@ -135,7 +133,7 @@ describe("page metamodel — IR shape", () => {
     // route param is exercised end-to-end.
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context C { aggregate Customer is optimisticallyConcurrent { name: string } } }
+        subdomain M { context C has handlers { aggregate Customer is optimisticallyConcurrent { name: string } } }
         ui WebApp {
           page CustomerDetail(id: Customer id) {
             route: "/customers/:id"
@@ -177,7 +175,7 @@ describe("page metamodel — IR shape", () => {
   it("lowers a `component` declaration with params + body + state", async () => {
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context C { aggregate Order is optimisticallyConcurrent { x: int } } }
+        subdomain M { context C has handlers { aggregate Order is optimisticallyConcurrent { x: int } } }
         ui WebApp {
           component OrderPanel(order: Order) {
             state { tab: string = "summary" }
@@ -241,7 +239,7 @@ describe("page metamodel — IR shape", () => {
     const loom = await buildLoom(`
       system Acme {
         subdomain M {
-          context C {
+          context C has handlers {
             enum Status { Draft, Confirmed }
             aggregate Order is optimisticallyConcurrent {
               status: Status
@@ -267,7 +265,7 @@ describe("page metamodel — IR shape", () => {
     const _loom = await buildLoom(`
       system Acme {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Order is optimisticallyConcurrent { x: int }
             criterion OrdersExpensive(min: int) of Order = x > min
           }
@@ -279,7 +277,7 @@ describe("page metamodel — IR shape", () => {
     const loom2 = await buildLoom(`
       system Acme {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Bag is optimisticallyConcurrent {
               x: int
               contains items: Item[]
@@ -315,11 +313,11 @@ describe("page metamodel — IR shape", () => {
     // `uiName` and `uiFramework` undefined.
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui WebApp { }
         deployable api {
           platform: dotnet
-          design: mantine
+          design: shadcn
           ui: WebApp
           port: 8080
           serves: none
@@ -337,11 +335,11 @@ describe("page metamodel — IR shape", () => {
     // `ui:` sugar — the declared framework flows onto the deployable IR.
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui WebApp { framework: react }
         deployable web {
           platform: web
-          design: mantine
+          design: shadcn
           targets: api
           ui: WebApp
           port: 3001
@@ -398,10 +396,10 @@ describe("page metamodel — IR shape", () => {
   it("Platform enum accepts 'web'", async () => {
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         deployable api { platform: dotnet, port: 8080, serves: none
 }
-        deployable web { platform: web design: mantine, targets: api, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, port: 3001 }
       }
     `);
     const platforms = firstSystem(loom).deployables.map((d) => d.platform);
@@ -463,9 +461,9 @@ describe("page metamodel — IR shape", () => {
     it("lowers hosts: to hostedUiNames (a list)", async () => {
       const loom = await buildLoom(`
         system Acme {
-          subdomain M { context C { } }
+          subdomain M { context C has handlers { } }
           ui WebApp { framework: react }
-          deployable api { platform: dotnet design: mantine, contexts: [C], hosts: WebApp, port: 8080, serves: none
+          deployable api { platform: dotnet design: shadcn, contexts: [C], hosts: WebApp, port: 8080, serves: none
 }
         }
       `);
@@ -475,7 +473,7 @@ describe("page metamodel — IR shape", () => {
     it("hostedUiNames is empty when the deployable uses no hosts:", async () => {
       const loom = await buildLoom(`
         system Acme {
-          subdomain M { context C { } }
+          subdomain M { context C has handlers { } }
           deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         }
@@ -486,7 +484,7 @@ describe("page metamodel — IR shape", () => {
     it("uiName/uiFramework fall back to the hosted ui's own declared framework", async () => {
       const loom = await buildLoom(`
         system Acme {
-          subdomain M { context C { } }
+          subdomain M { context C has handlers { } }
           ui Admin { framework: phoenixLiveView }
           deployable app { platform: elixir design: coreComponents, contexts: [C], hosts: Admin, port: 4000, serves: none
 }
@@ -501,10 +499,10 @@ describe("page metamodel — IR shape", () => {
     it("supports multiple hosts: entries via the bracketed form (one-ui-many-frameworks ready)", async () => {
       const loom = await buildLoom(`
         system Acme {
-          subdomain M { context C { } }
+          subdomain M { context C has handlers { } }
           ui Web { framework: react }
           ui Admin { framework: phoenixLiveView }
-          deployable app { platform: elixir design: mantine, contexts: [C], hosts: [Web, Admin], port: 4000, serves: none
+          deployable app { platform: elixir design: shadcn, contexts: [C], hosts: [Web, Admin], port: 4000, serves: none
 }
         }
       `);
@@ -535,7 +533,7 @@ describe("page metamodel — IR shape", () => {
     it("the hosted ui's liveview framework flows to the deployable's uiFramework as phoenixLiveView", async () => {
       const loom = await buildLoom(`
         system Acme {
-          subdomain M { context C { } }
+          subdomain M { context C has handlers { } }
           ui Admin { framework: phoenixLiveView }
           deployable app { platform: elixir design: coreComponents, contexts: [C], hosts: Admin, port: 4000, serves: none
 }
@@ -547,10 +545,10 @@ describe("page metamodel — IR shape", () => {
     it("bracketed multi-host parses and lowers (hosts: [Web, Admin])", async () => {
       const loom = await buildLoom(`
         system Acme {
-          subdomain M { context C { } }
+          subdomain M { context C has handlers { } }
           ui Web { framework: react }
           ui Admin { framework: phoenixLiveView }
-          deployable app { platform: elixir design: mantine, contexts: [C], hosts: [Web, Admin], port: 4000, serves: none
+          deployable app { platform: elixir design: shadcn, contexts: [C], hosts: [Web, Admin], port: 4000, serves: none
 }
         }
       `);

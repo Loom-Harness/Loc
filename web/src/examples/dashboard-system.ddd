@@ -19,15 +19,15 @@
 //   * HAND-WRITTEN — the `page Dashboard` below declares its own projections
 //     and binds each tile explicitly.
 //   * SCAFFOLDED — `context Orders has dashboard` emits one singleton
-//     projection per aggregate (`OrderTotals`, `CustomerTotals`), and the ui
-//     scaffold grows the `Home` page a matching row of KPI tiles.  Both halves
+//     projection per aggregate (`OrderTotals`, `CustomerTotals`), and
+//     `has home` grows the `Home` page a matching row of KPI tiles.  Both halves
 //     derive the projection name the same way, so a tile can never bind a
 //     projection the other half didn't emit.
 //
 // The hand-written pages live inside NESTED `area { … }` blocks, which is the
 // second thing this example is here to pin.  Until this file grew them, not one
 // `.ddd` in the repo hand-authored an `area` — every area came from
-// `has scaffold(..., api: [SalesApi])`, which only ever emits flat single-level ones — so the
+// `has pages(of: [SalesApi])`, which only ever emits flat single-level ones — so the
 // whole area code path shipped uncovered.  It was broken: a page inside an area
 // lands at `src/pages/<area-path>/<page>.tsx`, but React's router reconstructed
 // its import as `./pages/<page>` by convention, so the generated app did not
@@ -89,7 +89,7 @@ system DashboardShop {
     storage primarySql { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primarySql }
 
-    ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+    ui WebApp has pages(of: [SalesApi]), home {
         area Ops {
             page Dashboard {
                 route: "/dashboard"
@@ -97,7 +97,7 @@ system DashboardShop {
                 body: Stack {
                     Heading { "Sales dashboard", level: 1 },
                     QueryView {
-                        of: SalesApi.SalesTotals,
+                        of: SalesApi.getSalesTotals(),
                         loading: Skeleton { count: 3 },
                         error: Alert { "Couldn't load sales totals" },
                         empty: Empty { "No confirmed orders yet." },
@@ -122,7 +122,7 @@ system DashboardShop {
                     },
                     Divider { },
                     QueryView {
-                        of: SalesApi.OrderVolume,
+                        of: SalesApi.getOrderVolume(),
                         data: v => Group {
                             Stat { "All orders", v.total },
                             Stat { "Avg lines", v.avgLines },
@@ -162,7 +162,7 @@ system DashboardShop {
 
     deployable web_app {
         platform: web
-        design: mantine
+        design: shadcn
         targets: api
         ui: WebApp { SalesApi: api }
         port: 3000

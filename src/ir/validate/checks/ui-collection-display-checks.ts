@@ -741,11 +741,14 @@ export function checkPrimitiveArgForms(
         diags.push({
           severity: "error",
           code: "loom.page-primitive-arg-form",
-          message: diagMessage("loom.page-primitive-arg-form", {
-            name: e.name,
-            arg: name,
-            form: argFormWords(form),
-          }),
+          message:
+            e.name === "Icon" && (name === "name" || name === "svg")
+              ? diagMessage("loom.page-primitive-arg-form#icon", { arg: name })
+              : diagMessage("loom.page-primitive-arg-form", {
+                  name: e.name,
+                  arg: name,
+                  form: argFormWords(form),
+                }),
           source: where,
           origin: host.origin,
         });

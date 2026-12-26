@@ -25,7 +25,7 @@ system Demo {
     }
   }
   ui Web {
-    page Home { body: Text("hi") }
+    page Home { body: Text { "hi" } }
   }
   api AccountsApi has routes(of: M)
   storage loomDb { type: postgres }

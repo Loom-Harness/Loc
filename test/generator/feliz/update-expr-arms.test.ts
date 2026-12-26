@@ -61,7 +61,7 @@ const DETAIL_PAGE = `
       route: "/o/:id"
       state { sel: string = "" }
       action pick() { sel := string(id) }
-      body: Button("go", onClick: pick)
+      body: Button { "go", onClick: pick }
     }`;
 
 describe("feliz update path — the route `id`", () => {
@@ -88,7 +88,7 @@ describe("feliz update path — the route `id`", () => {
 
   it("adds the wildcard arm when some page carries no route param", async () => {
     const fs = await app(`
-    page Home { route: "/"  body: Text("home") }
+    page Home { route: "/"  body: Text { "home" } }
     ${DETAIL_PAGE}`);
     expect(fs).toContain('  | Detail id -> id\n  | _ -> ""');
   });
@@ -98,15 +98,15 @@ describe("feliz update path — the route `id`", () => {
     page Detail {
       route: "/o/:id"
       state { sel: string = string(id) }
-      body: Text(sel)
+      body: Text { sel }
     }`);
     expect(fs).toContain("Sel = (string (routeId (parseUrl (Router.currentPath ()))))");
   });
 
   it("does NOT emit the accessor for a routed ui that never reads `id`", async () => {
     const fs = await app(`
-    page Home { route: "/"  body: Text("home") }
-    page About { route: "/about"  body: Text("about") }`);
+    page Home { route: "/"  body: Text { "home" } }
+    page About { route: "/about"  body: Text { "about" } }`);
     expect(fs).toContain("let parseUrl (segments: string list) : Page =");
     expect(fs).not.toContain("let routeId (page: Page)");
   });
@@ -119,7 +119,7 @@ describe("feliz update path — `duration`", () => {
       route: "/s"
       state { until: datetime = now() }
       action push() { until := now() + days(7) }
-      body: Button("go", onClick: push)
+      body: Button { "go", onClick: push }
     }`);
     // A duration is a `System.TimeSpan` on this target (the `exprDuration`
     // walker seam → `FS_LEAVES.duration`), spanning the same

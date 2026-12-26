@@ -17,7 +17,7 @@ system Shop {
     page Home {
       route: "/"
       state { count: int = 3 }
-      body: Text(Cost(9.99, "USD").currency)
+      body: Text { Cost(9.99, "USD").currency }
     }
   }
   deployable app {

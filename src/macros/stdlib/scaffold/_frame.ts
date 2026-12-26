@@ -1,4 +1,4 @@
-// The frame a `pages(…)` / `scaffold(…)` writes around its pages, as visible
+// The frame a `pages(…)` writes around its pages, as visible
 // source (`unfold` ejects it):
 //
 //   component SessionMenu() { action leave() { signOut() }  body: Button { … } }
@@ -8,8 +8,7 @@
 //     nav: Nav { NavSection { "Ordering", NavLink { Orders.List(), label: plural(Order) } } }
 //   }
 //
-// It is written where `frame:` renders: a ui every host of which is React on the
-// shadcn pack.  A frozen ui keeps its generated shell.  An author's own `frame:`
+// An author's own `frame:`
 // stands, and nothing is written.
 //
 // The menu lists the pages the generated shell lists, a section per context (its
@@ -45,12 +44,11 @@ import {
 import { constantPageTitle, pageRoute } from "../../../language/page-link.js";
 import { apiContexts } from "../../../language/scaffold-api.js";
 import { apisInScope } from "../../../language/ui-apis.js";
-import { uiHosts, uiReadsThroughApis } from "../../../language/ui-hosts.js";
+import { uiHosts } from "../../../language/ui-hosts.js";
 import { humanize, plural, snake, upperFirst } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { MEMBERSHIP_FEED_HANDLER } from "../../../util/principal.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { isWalkerPrimitive } from "../../../util/walker-primitive-names.js";
 import type { Expression, MacroFacts, Ui } from "../../api/index.js";
 import {
   builderCall,
@@ -78,13 +76,12 @@ interface SitePage {
 
 /** The `frame:` of `ui` over its own members and the ones being added (`added`),
  *  with the `SessionMenu` component it places; nothing where the ui has a frame
- *  of its own or no frame renders. */
+ *  of its own. */
 export function defaultFrame(
   ui: Ui,
   added: readonly UiMember[],
   opts: { apis: readonly Api[]; facts?: MacroFacts },
 ): UiMember[] {
-  if (!uiReadsThroughApis(ui)) return [];
   if (ui.members.some((m) => isFrameClause(m) && !originOf(m))) return [];
   dropMenuMeta(added);
   const own = [...ui.members, ...added];
@@ -330,13 +327,12 @@ function opens({ page }: SitePage): boolean {
   return !!route && !route.includes(":") && (page.params ?? []).length === 0;
 }
 
-/** Whether a typed link can name the page: the ui, or the primitive library,
- *  gives its name no other meaning (`resolvePageLink`, `src/language/page-link.ts`). */
+/** Whether a typed link can name the page: the ui gives its name no other
+ *  meaning (`resolvePageLink`, `src/language/page-link.ts`). */
 function nameable(ui: Ui, { path }: SitePage): boolean {
   const head = path[0]!;
   return path.length === 1
-    ? !isWalkerPrimitive(head) &&
-        !ui.members.some((m) => (isComponent(m) || isUiFunction(m)) && m.name === head)
+    ? !ui.members.some((m) => (isComponent(m) || isUiFunction(m)) && m.name === head)
     : !ui.members.some((m) => isStore(m) && m.name === head) &&
         !apisInScope(ui).some((a) => a.name === head);
 }

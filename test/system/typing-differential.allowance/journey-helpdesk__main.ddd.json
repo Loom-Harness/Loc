@@ -1,0 +1,3 @@
+{
+  "journey-helpdesk/main.ddd :: ir-differs": {"n": 5, "why": "`null` literals (the pass types them never?): the IR, which has no type for \"no value\", carries its string placeholder"}
+}

@@ -12,10 +12,7 @@ system InvApp {
   storage db { type: postgres }
   resource cState { for: C, kind: state, use: db }
   ui WebApp {
-    page Home {
-      route: "/"
-      body: Stack { CreateForm { of: Product } }
-    }
+    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
   }
   api SApi has routes(of: S)
   deployable api { platform: node contexts: [C] dataSources: [cState] port: 3000  serves: SApi }

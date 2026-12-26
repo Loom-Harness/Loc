@@ -23,12 +23,12 @@ const model = (opts: { order: string; ctx?: string; field?: string; migration?: 
       }
     }
     api MApi has routes(of: M)
-    ui WebApp has scaffold(subdomains: [M]) { }
+    ui WebApp has pages(of: [MApi]), home { }
     storage pg { type: postgres }
     resource stSales { for: Sales, kind: state, use: pg }
     resource stBilling { for: Billing, kind: state, use: pg }
     deployable api { platform: node, contexts: [Sales, Billing], dataSources: [stSales, stBilling], port: 3000, serves: MApi }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+    deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
   }
   ${opts.migration ?? ""}
 `;

@@ -23,13 +23,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
   ui WebApp {
-    page Dash {
-      route: "/dash"
-      title: "Dashboard"
-      body: Stack {
-        QueryView { of: SupportApi.TicketTotals, data: t => Stat { "Tickets", t.tickets } }
-      }
-    }
+    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
   }
   deployable web {
     platform: elixir
@@ -37,7 +31,7 @@ system Helpdesk {
     contexts: [Tickets]
     dataSources: [ticketState]
     serves: SupportApi
-    ui: WebApp { SupportApi: web }
+    ui: WebApp
     auth: required
     port: 4000
   }

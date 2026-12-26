@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { forReferencePair } from "../_helpers/api-reads.js";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
+import { REFUSED_CELL } from "./react-build-cases.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { installPlaywrightChromium } from "./support/playwright-install.js";
 
@@ -104,6 +105,17 @@ describe.skipIf(!ENABLED)("generated react project runs (vite preview + Playwrig
     const work = fs.mkdtempSync(path.join(os.tmpdir(), "loom-react-e2e-"));
     const src = fs.readFileSync(path.join(repoRoot, EXAMPLE), "utf-8");
     fs.writeFileSync(path.join(work, "main.ddd"), forReferencePair(injectDesign(src, PACK)));
+    if (!PACK.startsWith("shadcn")) {
+      // Only the shadcn pack renders a page that calls an api: this cell's
+      // contract is the refusal.
+      expect(() =>
+        execSync(`node ${cli} generate system ${work}/main.ddd -o ${work}/out`, {
+          cwd: repoRoot,
+          stdio: "pipe",
+        }),
+      ).toThrow(REFUSED_CELL);
+      return;
+    }
     run(
       `node ${cli} scaffold ${work}/main.ddd -o ${work}/out && node ${cli} generate system ${work}/main.ddd -o ${work}/out`,
       repoRoot,

@@ -63,8 +63,8 @@ wider — these are the productions in `src/language/ddd.langium` today.
 | `action` | Named, typed effect handler — the only place a body may write state or call a mutation (§8). |
 | `api` / `on` / `function` | `ui`-level members: a handle on a system `api`, an `on <Context>.<Event>(e) { … }` live-event handler, and an `extern` frontend function. |
 
-`scaffold` is **not** a keyword.  It is a macro applied through the universal
-`has` clause (`ui WebApp has scaffold(aggregates: [Order]) { … }`) — see §10
+`pages` is **not** a keyword.  It is a macro applied through the universal
+`has` clause (`ui WebApp has pages(of: [SalesApi]), home { … }`) — see §10
 and [`scaffold-macros.md`](scaffold-macros.md).  Mix it with hand-written pages
 via override-by-name / unfold — see
 [`customization-gradient.md`](customization-gradient.md).
@@ -162,7 +162,9 @@ system Acme {
   theme { primary: "#3b82f6"  neutral: "#9ca3af" }
   user  { id: string  permissions: string[] }
 
-  ui SalesAdmin has scaffold(subdomains: [Sales]) {
+  api SalesApi has routes(of: Sales)
+
+  ui SalesAdmin has pages(of: [SalesApi]), home {
     framework: react
     page OrderConsole(customerId: Customer id) { ... }
   }
@@ -170,8 +172,8 @@ system Acme {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
 
-  deployable api    { platform: dotnet, contexts: [Orders], dataSources: [ordersState], port: 8080, serves: none }
-  deployable webApp { platform: web design: mantine,  targets: api, ui: SalesAdmin, port: 3001 }
+  deployable api    { platform: dotnet, contexts: [Orders], dataSources: [ordersState], port: 8080, serves: SalesApi }
+  deployable webApp { platform: web design: shadcn,  targets: api, ui: SalesAdmin { SalesApi: api }, port: 3001 }
 }
 ```
 
@@ -205,11 +207,11 @@ both, since the primitives are framework-neutral.
   that serves bundles (`loom.ui-framework-unhostable`).
 - The deployables that mount one `ui` render it in the same framework
   (`loom.ui-several-frameworks`).
-- Every aggregate a page (or component) of the `ui` reads — bare (`Task.all`,
-  `CreateForm { of: Task }`) or through an api (`NotesApi.Task.all`) — must
+- Every aggregate a page (or component) of the `ui` reads through an api
+  (`NotesApi.listTasks()`) must
   belong to a context the frontend deployable's `targets:` backend serves
   (`loom.ui-aggregate-unserved`, phase ⑦).  The frontend is generated against
-  that ONE backend, so a `scaffold(subdomains: [A, B])` whose target serves only
+  that ONE backend, so a `pages(of: [AApi, BApi])` whose target serves only
   `A` is refused at `parse` rather than failing on the generated `B` pages.
 
 ---
@@ -224,7 +226,7 @@ page OrderDetail(id: Order id) {
   route: "/orders/:id"
   title: "Order detail"
   body: QueryView {
-    of: SalesApi.Order.byId(id),
+    of: SalesApi.getOrderById(id: id),
     single: true,
     loading: Loader {},
     empty: Empty { "Order not found" },
@@ -233,8 +235,7 @@ page OrderDetail(id: Order id) {
 }
 ```
 
-List/detail pages are normally produced wholesale by `has scaffold(aggregates:
-[…])` (§10).  **There is no `scaffoldList { … }` / `scaffoldDetails { … }` body
+List/detail pages are normally produced wholesale by `has pages(of: […])` (§10).  **There is no `scaffoldList { … }` / `scaffoldDetails { … }` body
 sentinel** — earlier drafts of this doc described one, but the macro emits each
 page's *full* walker body up front (so `unfold` ejects real `.ddd`), and a page
 body naming `scaffoldList` is now a parse-level error:
@@ -634,8 +635,8 @@ Three boundaries to know:
 
   ```ddd
   // ✓ renders on all six frontends and on Phoenix LiveView
-  body: QueryView { of: Orders.Order.all, data: rows =>
-    Stat("open", rows.where(o => o.open).count) }
+  body: QueryView { of: OrdersApi.listOrders(), data: rows =>
+    Stat { "open", rows.where(o => o.open).count } }
   ```
 
   | `.ddd` | React / Vue / Svelte | Angular | Feliz | Flutter | Phoenix |
@@ -651,7 +652,7 @@ Three boundaries to know:
 
   ```ddd
   // ✗ loom.frontend-collection-op-unsupported
-  body: QueryView { of: Orders.Order.all, data: rows => Stat("total", rows.sum(o => o.total)) }
+  body: QueryView { of: OrdersApi.listOrders(), data: rows => Stat { "total", rows.sum(o => o.total) } }
   ```
 
   They are refused because the frontends disagree on how the **result** is
@@ -700,7 +701,7 @@ intrinsic means the same thing wherever you write it:
 
 ```ddd
 state { code: string = "" }
-body: Text(code.toUpper())
+body: Text { code.toUpper() }
 ```
 
 ```tsx
@@ -745,7 +746,7 @@ Split the problem by where the rule lives:
   `precondition`). Loom already lowers each to a zod `.refine((data) => …, {
   path, message })` on the form's request schema **and** to every backend's
   validator **and** to the live RFC-7807 `errors[]` surface — so a
-  `CreateForm { of: T }` shows the error inline, with no per-form wiring.
+  `CreateForm` shows the error inline, with no per-form wiring.
   See [`docs/language.md`](language.md) (invariants) and the shipped
   `validation-error-extension.md`.
 
@@ -856,7 +857,7 @@ page OrderDetail(id: Order id) {
 }
 ```
 
-It renders the same form as `OperationForm { of: Order, op: ship }`. Inside a `QueryView` whose `data`
+It renders the same form as `OperationForm { SalesApi.shipOrder }`. Inside a `QueryView` whose `data`
 is a record of the write's aggregate, the form acts on that record and opens on its current values, as
 `OperationForm { data.ship }` does. In a `Modal`, the trigger's `disabled: !can SalesApi.shipOrder(id: id)` is
 the form's gate; a form that names an api write adds no probe of its own. Naming an operation without
@@ -980,17 +981,17 @@ the table below is the map.
 
 | Component | Purpose |
 |---|---|
-| `CreateForm { of: T }`, `OperationForm { of: <record>.<op> }`, `WorkflowForm { runs: <wf> }`, `DestroyForm { of: T }` | The four named-leaf forms (the old polymorphic `Form { creates: \| runs: \| into: }` split into these). `DestroyForm`'s `of:` names the **aggregate**, not a loaded record — the emitter resolves it through the aggregate map, and anything else degrades to a comment on every target with no diagnostic (an honest gap to know about). |
-| `CreateForm { of: T, then: navigate("/ts") }` | What happens after the create, in place of opening the new record (the effects `DestroyForm`'s `then:` takes). React with `shadcn` only; other targets refuse it (`loom.target-frozen-unsupported`). The scaffold writes it on the tenant registry's New page, which also says that the new organization is separate and is opened only by its members. |
+| `CreateForm { <Api>.create<T> }`, `OperationForm { <Api>.<op><T> }`, `WorkflowForm { <Api>.start<Wf> }`, `DestroyForm { <Api>.destroy<T> }` | The four named-leaf forms (the old polymorphic `Form { creates: \| runs: \| into: }` split into these). `DestroyForm` names the api's delete, not a loaded record — the emitter resolves it through the aggregate map, and anything else degrades to a comment on every target with no diagnostic (an honest gap to know about). |
+| `CreateForm { <Api>.create<T>, then: navigate(Ts.List) }` | What happens after the create, in place of opening the new record (the effects `DestroyForm`'s `then:` takes). React with `shadcn` only; other targets refuse it (`loom.target-frozen-unsupported`). The scaffold writes it on the tenant registry's New page, which also says that the new organization is separate and is opened only by its members. |
 | `Stack`, `Group`, `Grid`, `Tabs` (+ `Tab`), `Card`, `Toolbar`, `Container`, `Paper`, `Breadcrumbs`, `Divider`, `Section`, `Sticky` | Layout primitives. `Section` is a semantic anchor target; `Sticky` a sticky-position wrapper; `Tab` is the sub-element of `Tabs` — `Tab { <label>, …children }`, a children container like `Card`: every positional after the label renders in the panel. |
 | `Heading`, `Text`, `Bold`, `Italic`, `InlineCode`, `Badge`, `Stat`, `Empty`, `Anchor`, `Image`, `Avatar`, `Loader`, `Skeleton`, `Alert`, `KeyValueRow`, `Icon`, `Slot` | Display primitives. `Bold`/`Italic`/`InlineCode` are inline-emphasis spans, and a `Text` may interleave strings, `` `{hole}` `` templates and those spans as ONE sentence — `Text { "Read the ", Bold { "terms" }, " first" }` is the single catalog message `Read the <b>terms</b> first`, so a translator can reorder the parts (the tags are `<b>`, `<i>`, `<code>`; any other child is `loom.page-primitive-extra-children`); `Slot { }` renders the children a caller passed (component bodies only — `loom.slot-outside-component`); `Icon` is a builtin-name or `svg:` literal, decorative-by-default (`aria-hidden`) unless `label:` gives it meaning — which makes it a named `role="img"` and makes that name a user-visible slot, translated through the message catalog. |
 | `Field`, `NumberField`, `PasswordField`, `MultilineField`, `Toggle`, `SelectField { label, bind, options }`, `FileUpload` | Bindable inputs, each `bind:`-bound to a `state` field. `MultilineField` is the textarea twin of `Field`; `SelectField` is a controlled single-select over a string-array `options:` expression; `FileUpload` binds a `File` state field (`loom.file-upload-not-file-field`). All accept an optional `error:` expression rendered in the pack's inline error slot (§8.2). |
 | `Chart { of:, kind:, x:, y: }` | Line / bar series over a **grouped** query-time `projection` — `kind:` is `"line"` or `"bar"` (`loom.chart-kind-invalid`), `of:` must be a grouped projection (`loom.chart-of-not-grouped`), and the accessors must be simple row fields (`loom.chart-accessor-not-field`). Ships on every frontend, LiveView included (inline SVG there — no JS charting library). |
 | `Timeline { of: <entries> }` | A change-audited aggregate's history (the `AuditEntry` records served at `GET /<agg>/{id}/history`) as an ordered action / time / actor / field-change list. |
-| `Action(operation, then?)`, `Button { label, on? }` | Action primitives. |
+| `Action { operation, then? }`, `Button { label, on? }` | Action primitives. |
 | `Modal { trigger, … }` | Disclosure surface — hosts an `OperationForm` (scaffold detail pages) or a state-controlled `open:` body. The state-controlled form ships on **all six frontends**. Flutter's dialogs are imperative (`showDialog` pushes a route), so there is no widget to conditionally render: it bridges through a generated `AppModalHost` that drives `showDialog` on the flag's rising edge and reports dismissal back, keeping the page's state the single source of truth. `title:` is a user-visible slot on both shapes — it is the dialog's title, translated through the message catalog. The two shapes do not COMBINE on every target: `Modal { open: <stateBool>, OperationForm { … } }` renders on Angular, Feliz and HEEx (which drive the dialog from their own trigger) and collapses the whole modal to a comment on React/Vue/Svelte/Flutter, so it is a compile error there (`loom.modal-controlled-op-form-unsupported`) — use the trigger shape, which drives the dialog itself. |
-| `Money(value, currency?, decimals?, format?)`, `DateDisplay`, `EnumBadge`, `IdLink`, `FileLink` | Formatter primitives. `Money` renders the wire value **verbatim** by default — its own digits, locale-neutral, with no `Number()` coercion, no grouping separators, no currency symbol and no re-scaling, so a `NUMERIC(19,4)` value's 4th decimal is visible (Loom `money` has no currency dimension, so nothing may be invented for it). `decimals: n` re-scales the digit string to exactly *n* fraction digits, half-even — the backends' own rounding mode, never through a float. `currency: "EUR"` prefixes **the code you passed**, verbatim (`EUR 12.3456`). The contract is one shared implementation across all 15 design packs (`src/generator/_frontend/money-format.ts`; [design-packs.md](design-packs.md) § the money-display contract). Feliz renders the raw string and prefixes only a declared currency, so it matches by construction — it ignores `decimals:` on the verbatim path; Flutter follows the same contract through `Money.display` on the wire string. **`format: "locale"`** (or bare `format: locale`) is the opt-in locale mode: the same digits in the active locale's number conventions and currency placement (`1 234,50 €` in fr), formatted from the decimal string, never a float (`Intl.NumberFormat` on the JS frontends and Feliz, `intl`'s pattern on Flutter). Phoenix LiveView refuses it (`loom.target-unsupported#money-locale-format`). `Money(m)` over a built-in `Money` (`i.total`) shows `m.amount` with the code `m.currency`, a dash when an optional one is absent, and `format: "locale"` formats with `m.currency`; it renders on react + shadcn and a frozen design pack refuses it (`loom.target-frozen-unsupported`, `expr:moneyDisplay@ui`). |
-| `ProvenanceInfo(of:, field:)` | A "?" disclosure over a `provenanced` field's lineage (a native `<details>`/`<summary>`; [provenance.md](provenance.md)). Reads the co-located `<field>_provenance` lineage; scaffolded onto a provenanced field's detail row. Renders on **five of the six frontends** (all but Flutter) plus the Phoenix/HEEx server render — React/Vue/Svelte/Angular/Feliz off the JSON wire sibling; HEEx reads the string-keyed jsonb struct field server-side (`<%= if … %>`/`<%= for … %>`). |
+| `Money { value, currency?, decimals?, format? }`, `DateDisplay`, `EnumBadge`, `IdLink`, `FileLink` | Formatter primitives. `Money` renders the wire value **verbatim** by default — its own digits, locale-neutral, with no `Number()` coercion, no grouping separators, no currency symbol and no re-scaling, so a `NUMERIC(19,4)` value's 4th decimal is visible (Loom `money` has no currency dimension, so nothing may be invented for it). `decimals: n` re-scales the digit string to exactly *n* fraction digits, half-even — the backends' own rounding mode, never through a float. `currency: "EUR"` prefixes **the code you passed**, verbatim (`EUR 12.3456`). The contract is one shared implementation across all 15 design packs (`src/generator/_frontend/money-format.ts`; [design-packs.md](design-packs.md) § the money-display contract). Feliz renders the raw string and prefixes only a declared currency, so it matches by construction — it ignores `decimals:` on the verbatim path; Flutter follows the same contract through `Money.display` on the wire string. **`format: "locale"`** (or bare `format: locale`) is the opt-in locale mode: the same digits in the active locale's number conventions and currency placement (`1 234,50 €` in fr), formatted from the decimal string, never a float (`Intl.NumberFormat` on the JS frontends and Feliz, `intl`'s pattern on Flutter). Phoenix LiveView refuses it (`loom.target-unsupported#money-locale-format`). `Money { m }` over a built-in `Money` (`i.total`) shows `m.amount` with the code `m.currency`, a dash when an optional one is absent, and `format: "locale"` formats with `m.currency`; it renders on react + shadcn and a frozen design pack refuses it (`loom.target-frozen-unsupported`, `expr:moneyDisplay@ui`). |
+| `ProvenanceInfo { of:, field: }` | A "?" disclosure over a `provenanced` field's lineage (a native `<details>`/`<summary>`; [provenance.md](provenance.md)). Reads the co-located `<field>_provenance` lineage; scaffolded onto a provenanced field's detail row. Renders on **five of the six frontends** (all but Flutter) plus the Phoenix/HEEx server render — React/Vue/Svelte/Angular/Feliz off the JSON wire sibling; HEEx reads the string-keyed jsonb struct field server-side (`<%= if … %>`/`<%= for … %>`). |
 | `CodeBlock` | Syntax-highlighted code block. The highlighter is **vendored, not CDN-loaded**: a deployable with at least one `CodeBlock` gains a `highlight.js` dependency plus an emitted `src/lib/highlight.ts` (the 36-language `lib/common` bundle), so the app builds and runs air-gapped. It is loaded **lazily**: the module dynamic-imports the highlighter the first time an unhighlighted `pre code` appears, so it ships as its own chunk and a page with no code block never fetches it. An app without a `CodeBlock` gains neither, and a `language:` outside the bundled set degrades to plain text. `title:` is a user-visible slot — a caption above the sample, translated through the message catalog. The code SOURCE deliberately is not: translating code breaks it, so an untitled block leaves a page string-less. |
 | `Table`, `Column` | Tabular display (data lambda accessors). `Column` is the sub-element of `Table`/`DataGrid`. `filter: <state>` binds a client-side search box above the table; it renders on the six `walkBody` frontends and on a CLIENT-paged table only. On HEEx there is no filter seam (`loom.table-filter-unsupported`), and a server-paged table's rows are one server window, so a client filter there would narrow that page rather than the result set (`loom.table-filter-server-paged`) — and a `Table { rows: rows, filter: q }` over a paged `.all` has no pager, which is refused (`loom.table-paged-read`). |
 | `DataGrid` | **React, Vue, Svelte, Angular, Feliz.** Interactive grid over the same `Column` children — multi-column sort, per-column filters, column-visibility toggles, client pagination, optional row selection. Backed by [TanStack Table](https://tanstack.com/table); see §9.1 below. Sort, filter and pagination all run over the `rows:` it was handed — the grid issues no server read of its own. Using it on HEEx or Flutter is a permanent compile error (`loom.target-unsupported#datagrid`) — use `Table`, which sorts and pages on every frontend (its client `filter:` is the six `walkBody` frontends, client-paged only — see the `Table` row). |
@@ -1082,7 +1083,7 @@ page CustomerList {
   state { picked: string[] }
   body: Stack {
     Button { "Delete selected ({picked.length})", onClick: bulkDelete },
-    QueryView { of: SalesApi.Customer.all, data: rows => DataGrid {
+    QueryView { of: SalesApi.listCustomers(), data: rows => DataGrid {
       Column { "Name", o => o.name, sortable: true, filterable: true },
       Column { "Tier", o => o.tier, sortable: true },
       rows: rows, selection: picked, multiSort: true, columnVisibility: true,
@@ -1094,7 +1095,7 @@ page CustomerList {
 | Arg | Meaning |
 |---|---|
 | `rows:` | The collection to render (usually a `QueryView` `data:` lambda param). |
-| `Column(header, accessor, sortable?, filterable?)` | Same children as `Table`. A column whose accessor isn't a simple member has no value to sort or filter *by*, so both flags are forced off rather than emitted and silently ignored. |
+| `Column { header, accessor, sortable?, filterable? }` | Same children as `Table`. A column whose accessor isn't a simple member has no value to sort or filter *by*, so both flags are forced off rather than emitted and silently ignored. |
 | `multiSort:` | Shift-click accumulates sort columns instead of replacing. |
 | `columnVisibility:` | Renders a per-column show/hide toggle row. |
 | `pageSize:` | Client page size (default 25). |
@@ -1210,7 +1211,7 @@ label:
 
 ```ddd
 QueryView {
-  of: SalesApi.Order.all,
+  of: SalesApi.listOrders(),
   data: rows => Stack {
     Text { rows.total },                     // 1 284 — across ALL pages
     For { each: rows, o => Text { o.id } }   // this page's rows
@@ -1311,148 +1312,92 @@ HEEx renderer, and the Feliz and Flutter read collectors alike:
 | **single** | the read is `byId`, or the find returns `T` / `T?` | nothing the fact doesn't already say; kept as an override |
 
 Writing neither flag works: a hand-written
-`QueryView { of: X.all, data: rows => For { each: rows, … } }` iterates records,
-reports the true `rows.total`, and — on Phoenix — asks emptiness of the rows
-rather than of the envelope map. Taking these from the flags alone is what made
-the same page render blank on the JSX frontends and raise on LiveView.
+`QueryView { of: SalesApi.listOrders(), data: rows => For { each: rows, … } }` iterates records,
+reports the true `rows.total`, and asks emptiness of the rows rather than of the envelope.
 
 ### 9.3 What an `of:` read may name — and what happens if it names nothing
 
-A read primitive's `of:` (`QueryView`, `Chart`) resolves against a **closed** set
-of operations on the aggregate:
+A read primitive's `of:` (`QueryView`, `Chart`) resolves against the operations the
+api routes:
 
 | `of:` | the read |
 |---|---|
-| `X.all` (optionally `(page, size, sortKey, sortDir)`) | the auto-`findAll` — paged by default (§9.2) |
-| `X.byId(id)` | the by-id fetch |
-| `X.history(id)` | the derived entity trail, on a **change-audited** aggregate ([`audit.md`](audit.md)) |
-| `X.<read>(args…)` | a paged read a `queryHandler` runs — including the paged `findAllBy<Criterion>` that `pagedHandler` synthesizes |
-| `<apiHandle>.<Projection>` | a readable query-time projection ([`projections`](language.md)) |
+| `<Api>.list<Aggs>(page:, pageSize:, sortKey:, sortDir:)` | the list read — paged by default (§9.2) |
+| `<Api>.get<Agg>ById(id: id)` | the by-id fetch |
+| `<Api>.get<Agg>History(id: id)` | the derived entity trail, on a **change-audited** aggregate ([`audit.md`](audit.md)) |
+| `<Api>.<operation>(args…)` | any other read the api routes, such as the one `pagedHandler` / `pagedRoute` give a criterion |
+| `<Api>.get<Projection>()` / `<Api>.list<Projection>()` | a readable query-time projection ([`projections`](language.md)) |
 
-Anything else names no declaration, and is refused with
+An aggregate, workflow or projection named directly (`X.all`, `X.byId(id)`) is refused with the api call to write
+(`loom.ui-read-api-shaped`, `loom.ui-call-api-shaped`).  Anything else names no declaration, and is refused with
 **`loom.ui-read-unresolved`** — which lists what the aggregate does expose.
 
-The gate is target-agnostic because the failure is not. Left to codegen, an
-unresolved read fails *differently* on each frontend: the JSX / Feliz / Flutter clients import
-a hook the api emitter never wrote (a build error — loud, but late), while
-Phoenix LiveView substitutes `list_<agg>s()`, **the unfiltered table**, and
-renders every row with no error at all. Same `.ddd`, two meanings.
-
-```ddd
-criterion Sellable of Product = status == Active && stockOnHand > 0
-page Storefront { route: "/shop"
-  body: QueryView { of: Product.findAllBySellable(), data: rows => Table { rows: rows, Column { "Name", p => p.name } } } }
-```
-
-```elixir
-# lib/api_web/live/storefront_live.ex — the read the page NAMED
-case Catalog.page_products_sellable() do
-  {:ok, items} -> assign(socket, :items, items)
-  _ -> assign(socket, :items, :error)
-end
-```
-
-`page_products_sellable/4` is the `defdelegate` the context module emits
-beside `list_products/4`; a parameterised find (`of: Item.byState(Live)`) reaches
-`find_items_by_state/1` with the filter in its own parameter, not in `list/4`'s `page`
-slot.
+Left to codegen, an unresolved read would import a hook the api client never
+wrote, a build error that names the wrong place.
 
 ---
 
-## 10. `scaffold` — the macro family
+## 10. `pages(of: …)` and `home` — the page macros
 
-On React with `shadcn` a ui builds its pages with `has pages(of: [SalesApi]), home`
-([scaffold-macros.md](scaffold-macros.md#pagesof-api-and-home--pages-built-from-the-apis-a-ui-calls)); the
-`scaffold` family below is for a ui a frozen target renders.
-
-Scaffolding is **not** a `ui` member keyword.  It is a macro applied through the
-universal `has` clause, expanded in AST phase ② — either on the `ui`
-declaration or as a `with …` line inside it:
+Page macros are applied through the universal `has` clause and expanded in AST
+phase ②:
 
 ```ddd
-ui SalesAdmin has scaffold(aggregates: [Customer], workflows: [placeOrder]) {
-  page Home { route: "/"  body: Heading { "Welcome", level: 1 } }
-}
+ui SalesAdmin has pages(of: [SalesApi]), home { }
 ```
 
-The four selector arguments are `subdomains:`, `contexts:`, `aggregates:`,
-`workflows:` (ref-lists; a wrong-kind ref is `loom.macro-arg-kind-mismatch`, a
-wrong host is `loom.macro-target-mismatch`).  There is no `modules:` selector —
-the subdomain-level spelling is `subdomains:`.  It fans out hierarchically:
+`pages(of: [...])` takes the apis the ui calls: every aggregate an api routes
+gets `area Orders { page List, page New, page Detail }`, and every workflow the
+form that starts it and the pages of its instances.  `home` writes the landing
+page and the `WorkflowsIndex`.  A frozen ui renders no api call and refuses both
+(`loom.target-frozen-unsupported`); its pages are the static ones you write.
 
-```
-scaffold(subdomains: [A])   →  scaffoldSubdomain(of: A)  → one scaffoldContext per context
-scaffold(contexts:   [X])   →  scaffoldContext(of: X)    → scaffoldAggregate / scaffoldWorkflow per member
-scaffold(aggregates: [Order]) →  area Order { page List, page New, page Detail }
-scaffold(workflows: [placeOrder]) → page PlaceOrderWorkflow (+ the shared WorkflowsIndex)
-```
-
-Siblings in the family, documented in [`scaffold-macros.md`](scaffold-macros.md):
-`scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow`
-(the ui-side composers and leaves), `routes` / `handlers` /
-`pagedHandler` / `pagedRoute` (the api/context side), and
+Beside them, documented in [`scaffold-macros.md`](scaffold-macros.md#the-page-macros-pagesof-api-and-home):
+`routes` / `handlers` / `pagedHandler` / `pagedRoute` (the api/context side), and
 **`dashboard`** (target `context`), which emits one singleton query-time
 `projection` per aggregate — a row count plus a sum per numeric/money field,
-aggregated in SQL — while the ui-side `scaffold` grows `Home` a matching row of
-`Stat` tiles bound to it (a money tile through `Money`).  Both halves derive the
-projection name in `_dashboard-shared.ts`.
+aggregated in SQL — while `home` shows a matching row of `Stat` tiles (a money
+tile through `Money`).  Both halves derive the projection name in
+`_dashboard-shared.ts`.
 
 Read models are `projection`s.
 
 ### What each scaffolded page contains
 
-Scaffold is sugar: the `has scaffold(...)` macro emits each page with a
+The macros are sugar: they emit each page with a
 walker-stdlib body (built by `src/macros/stdlib/scaffold/_body-builders.ts`)
 identical to one the user could hand-write. The contract per page:
 
 | Page | Body |
 |---|---|
-| `<Agg>List` | Breadcrumbs · Toolbar (heading + "New" button) · `QueryView { of: api.<Agg>.all(page, size, sortKey, sortDir), paged: true }` → server-paged `Table`.  The first column names the row and links to its Detail page — the aggregate's `derived display: string`, as `Anchor { row.display, to: "/<plural>/" + row.id }` (an aggregate with no `display` keeps a raw-id `IdLink` column instead).  Then up to **six** non-collection scalar columns in declaration order (`IdLink` / `EnumBadge` / `DateDisplay` / text by type), leaving out the fields `display` already reads and `timestamped` / `attributed`'s `updatedAt` / `createdBy` / `updatedBy`; Detail shows every field.  Per-row testid. |
-| `<Agg>New` | Breadcrumbs · heading · `Card { CreateForm { of: <Agg> } }` — RHF + Zod + `useCreate<Agg>`, one input per required field. A field's declared default (`field: T = <expr>`) seeds that input when it is client-evaluable (constant / enum member); a default the server would otherwise fill (`now()`, `currentUser.<claim>`) is computed when the form opens and sent as shown (D-FORM-PREFILL); otherwise the input starts at the type-zero placeholder. |
-| `<Agg>Detail` | Breadcrumbs · heading · `QueryView { of: api.<Agg>.byId(id), single: true }` whose data card holds **three** sections: ① `KeyValueRow` per scalar field, then one read-only `KeyValueRow` per scalar `derived` value; ② one **operation control** per `public operation` — a button that opens a `Modal` hosting an auto-generated `OperationForm { data.<operation> }` (the operation referenced through the loaded record) bound to the `use<Op><Agg>` mutation hook (params dispatched by the same type rules as `CreateForm { of: }`).  A `when` gate disables the button while the state forbids the op; on an `auth: ui` frontend a `requires` that reads only `currentUser` hides it for a principal it refuses (an instance- or param-reading gate leaves it visible — the backend still answers 403); ③ one **related-entity list** per `contains` collection — a titled `Card { Table }` over `data.<containment>` with a `Column` per part field. |
+| `<Agg>List` | Breadcrumbs · Toolbar (heading + "New" button) · `QueryView { of: <Api>.list<Aggs>(page: …, pageSize: …, sortKey: …, sortDir: …), paged: true }` → server-paged `Table`.  The first column names the row and links to its Detail page — the aggregate's `derived display: string`, as `Anchor { row.display, to: <Aggs>.Detail(row.id) }` (an aggregate with no `display` keeps a raw-id `IdLink` column instead).  Then up to **six** non-collection scalar columns in declaration order (`IdLink` / `EnumBadge` / `DateDisplay` / text by type), leaving out the fields `display` already reads and `timestamped` / `attributed`'s `updatedAt` / `createdBy` / `updatedBy`; Detail shows every field.  Per-row testid. |
+| `<Agg>New` | Breadcrumbs · heading · `Card { CreateForm { <Api>.create<Agg> } }` — RHF + Zod + `useCreate<Agg>`, one input per required field. A field's declared default (`field: T = <expr>`) seeds that input when it is client-evaluable (constant / enum member); a default the server would otherwise fill (`now()`, `currentUser.<claim>`) is computed when the form opens and sent as shown (D-FORM-PREFILL); otherwise the input starts at the type-zero placeholder. |
+| `<Agg>Detail` | Breadcrumbs · heading · `QueryView { of: <Api>.get<Agg>ById(id: id), single: true }` whose data card holds **three** sections: ① `KeyValueRow` per scalar field, then one read-only `KeyValueRow` per scalar `derived` value; ② one **operation control** per `public operation` — a button that opens a `Modal` hosting an auto-generated `OperationForm { <Api>.<operation><Agg> }` bound to the `use<Op><Agg>` mutation hook (params dispatched by the same type rules as `CreateForm`).  A `when` gate disables the button while the state forbids the op; on an `auth: ui` frontend a `requires` that reads only `currentUser` hides it for a principal it refuses (an instance- or param-reading gate leaves it visible — the backend still answers 403); ③ one **related-entity list** per `contains` collection — a titled `Card { Table }` over `data.<containment>` with a `Column` per part field. |
 | `Home` | Welcome text, any dashboard KPI tiles, and one launcher card per aggregate whose List page is ungated — a gated List is reachable from the role-filtered sidebar, which Home (a static body) cannot mirror. |
-| `<Workflow>Workflow` | Breadcrumbs · heading · `Card { WorkflowForm { runs: <wf> } }`.  On React with the `shadcn` pack, a sent form of a workflow that has instance pages opens that instance's page (`/workflows/<wf>/instances/<key>`, the key being the field the form sends). |
+| `<Workflow>Workflow` | Breadcrumbs · heading · `Card { WorkflowForm { <Api>.start<Wf> } }`.  A sent form of a workflow that has instance pages opens that instance's page (`/workflows/<wf>/instances/<key>`, the key being the field the form sends). |
 
 The Detail page's operations + related-entity lists are the
 platform-completeness proof for the modal/disclosure and nested-table
-primitives: if `scaffold` can emit them, an explicit `page` can too
+primitives: if the macro can emit them, an explicit `page` can too
 (see `examples/acme-order-explicit.ddd`).
-
-Multiple `scaffold` calls stack (`has a(...), b(...)`, or several `has` items).
-No `except` clause — list what you want, not what you don't.
-
-```ddd
-ui SalesAdmin has scaffold(subdomains: [Catalog]),
-                   scaffold(aggregates: [Customer, Product], workflows: [placeOrder]) {
-  page OrderList   { ... }                   // custom
-  page OrderDetail(id: Order id) { ... }
-}
-```
 
 ### Override-by-name
 
-Three layered scales of override, all the same mechanism — explicit
-`page <Name>` replaces the scaffolded page with the matching name.
-
-| Granularity | Override |
-|---|---|
-| Whole context | Don't list it in `has scaffold(contexts: [X])` — list its aggregates, omit some |
-| Whole aggregate | Leave it out of `has scaffold(aggregates: [X])` — write its pages explicitly |
-| Single page | `scaffold` it but declare a `page <Name>` with the matching name |
+An explicit `page <Name>` replaces the generated page with the matching name in
+the same scope (`area Orders { page List { … } }`), and only that one.  To leave
+a whole aggregate out, unfold the macro and delete its area.
 
 ### Validator obligations
 
-- Each selector entry resolves to an existing declaration of that kind
-  (`loom.macro-arg-kind-mismatch`).
+- Each api named in `of:` exists (`loom.macro-arg-unresolved-ref`).
 - Every aggregate the scaffolded pages read must be served by the hosting
   frontend deployable's `targets:` backend (`loom.ui-aggregate-unserved` — the
   check is on the pages' reads after expansion, so it covers hand-written pages
   too; see §3).
-- A `has scaffold(...)` clause that survives into lowering unexpanded is
+- A macro clause that survives into lowering unexpanded is
   `loom.scaffold-unexpanded`.
-- Stacked `scaffold` directives may not double-scaffold the same construct.
-- Two `scaffold` directives may not produce pages with identical generated
-  names; explicit `page <Name>` overrides exactly one source.
+- No two pages share a generated name; an explicit `page <Name>` overrides exactly
+  one.
 
 ---
 
@@ -1562,7 +1507,7 @@ page PlaceOrderWizard {
 Note the `Stack { match { … } }` wrapper — a bare top-level `match` body is
 currently dropped by the React and Svelte emitters (§7).  A real remote submit
 would go through `match await` (§8) on a page that has the route id, or through
-`CreateForm { of: Order }`.
+`CreateForm { SalesApi.createOrder }`.
 
 ### Multi-page wizard (URL-encoded state, deep-linkable)
 
@@ -1590,7 +1535,7 @@ page ReviewStep(customerId: string, note: string) {
   body: Stack {
     KeyValueRow { "Customer", customerId },
     KeyValueRow { "Note", note },
-    WorkflowForm { runs: placeOrder }
+    WorkflowForm { SalesApi.startPlaceOrder }
   }
 }
 ```
@@ -1611,13 +1556,13 @@ defaults — every `.ddd` file with a frontend deployable declares a `ui` block.
 The minimum is a one-liner that recovers the old behaviour:
 
 ```ddd
-ui WebApp has scaffold(subdomains: [Catalog, Sales, CustomerMgmt]) { }
+ui WebApp has pages(of: [CatalogApi, SalesApi]), home { }
 
 deployable webApp {
     platform: web
-    design: mantine
+    design: shadcn
     targets:  api
-    ui: WebApp
+    ui: WebApp { CatalogApi: api, SalesApi: api }
     port:     3001
 }
 ```
@@ -1799,8 +1744,9 @@ ActionType: name='action' ('(' arg=TypeRef ')')?;
 `navigate(<Page>, { params })` and `toast(<msg>)` are ordinary calls — resolved
 in the page-language standard library at lowering time and lowered to typed
 router calls / notifications (the walker's `navigate` arm,
-`src/generator/_walker/walker-core.ts`).  A primitive call also parses in the
-paren form (`Action(order.confirm)`); the brace form is the documented spelling.
+`src/generator/_walker/walker-core.ts`).  A primitive is
+written with braces, `Action { order.confirm }`; the paren form `Action { order.confirm }`
+is refused (`loom.page-element-parentheses`).
 
 ---
 
@@ -1854,7 +1800,7 @@ real sort + pagination on HEEx).
 
 - [`language-reference/15-ui-pages-structure.md`](language-reference/15-ui-pages-structure.md)
   — `ui` / `page` / `component` / `state` / `derived` / `action` / `area` / `menu` /
-  `has scaffold(...)`, each with generated output.
+  `has pages(of: …)`, each with generated output.
 - [`language-reference/16-ui-walker-primitives.md`](language-reference/16-ui-walker-primitives.md)
   — the full primitive inventory (slots, named args, per-target coverage) and the
   arity / argument / placement gates.

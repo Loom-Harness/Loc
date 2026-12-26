@@ -47,7 +47,7 @@ system Acme {
     // System-wide visual identity — design tokens consumed by every
     // React deployable in this system (slice 19).  Tokens are
     // semantic so the same source applies whether the React
-    // generator targets Mantine (today) or shadcn/ui (future).
+    // generator targets the design pack.
     theme {
         primary: "#3b82f6"
         neutral: "#64748b"
@@ -237,12 +237,6 @@ system Acme {
     // - `ui WebApp { api X: Y }` declares the UI's api dependencies.
     // - Deployables compose: backends `serves:` contracts + bind
     //   modules to storages; frontends bind UI params to backends.
-    //
-    // The legacy `scaffold modules: Catalog, Sales, CustomerMgmt`
-    // below in `ui WebApp` keeps emitting via the archetype path —
-    // these declarations are the explicit-form scaffolding that
-    // future `page` declarations on the same UI can use directly
-    // (e.g. `body: Sales.Customer.all.data`).
     // ──────────────────────────────────────────────────────────────
 
     api CatalogApi has routes(of: Catalog)
@@ -266,8 +260,8 @@ system Acme {
         port: 8080
     }
 
-    // Page metamodel — explicit and concise.  One-liner scaffold per
-    // module set produces today's CRUD shape verbatim; richer pages
+    // Page metamodel — explicit and concise.  `has pages(of: …)`
+    // builds the CRUD pages of every aggregate its apis route; richer pages
     // (master-detail, wizards, dashboards) are added as further `page`
     // declarations inside this block.  See examples/sales-ui.ddd for
     // the rich form.
@@ -277,18 +271,18 @@ system Acme {
     // through the legacy path and don't reference these params yet;
     // future explicit `page` declarations on the same UI can use
     // them directly (e.g. `body: Sales.Customer.all.data`).
-    ui WebApp has scaffold(subdomains: [Catalog, Sales, CustomerMgmt], api: [CatalogApi]) {
+    ui WebApp has pages(of: [CatalogApi, SalesApi, CustomerMgmtApi]), home {
     }
 
-    // React + React Query + Zod + Mantine frontend.  References the
+    // React + React Query + Zod + shadcn frontend.  References the
     // `WebApp` ui above; inherits its module set from the `api`
     // backend, so pages cover Catalog + Sales + CustomerMgmt
     // aggregates against the same wire shape.
     deployable webApp {
         platform: web
-        design: mantine
+        design: shadcn
         targets: api
-        ui: WebApp { CatalogApi: api }
+        ui: WebApp { CatalogApi: api, SalesApi: api, CustomerMgmtApi: api }
         port: 3001
     }
 

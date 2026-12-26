@@ -1,6 +1,6 @@
 # 15. UI: pages & structure
 
-The frontend surface: a `ui` block bound to a frontend deployable, holding `page`s (route + body), `component`s (reusable region trees), `store`s (shared client state with a lifetime), reactive `state` / `derived` / `action` members, live-event handlers, page-grouping `area`s, and the `has scaffold(...)` macro that synthesises CRUD pages from the domain. Reach for this chapter to learn exactly what a page or component emits — and where the frontends diverge.
+The frontend surface: a `ui` block bound to a frontend deployable, holding `page`s (route + body), `component`s (reusable region trees), `store`s (shared client state with a lifetime), reactive `state` / `derived` / `action` members, live-event handlers, page-grouping `area`s, and the `has pages(of: …)` macro that synthesises CRUD pages from the apis the ui calls. Reach for this chapter to learn exactly what a page or component emits — and where the frontends diverge.
 
 > **Grammar:** `Ui`, `UiMember`, `UiNotification`, `UiFunction`, `Page`, `PageProp`, `Component`, `ComponentDecl`, `Store`, `StoreDecl`, `StateBlock`, `StateField`, `DerivedProp`, `ActionDecl`, `Area`, `FrameClause`, `SubframeClause` · **Validators:** `loom.web-deployable-missing-ui` (+ `feliz`/`flutter` siblings) · `loom.ui-framework-unhostable` · `loom.ui-binding-unmountable-platform` · `loom.ui-page-path-collision` · `loom.ui-page-slot-collision` · `loom.unresolved-page-ref` · `loom.component-missing-body` · `loom.slot-out-of-position` · `loom.slot-outside-component` · `loom.component-prop-type` · `loom.user-component-deferred-target` · `loom.ui-duplicate-area` · `loom.store-lifetime-invalid` · `loom.store-url-field-invalid` · `loom.store-state-inline-write` · `loom.missing-effect-marker` · `loom.effect-in-lambda` · `loom.instance-effect-needs-route-id` · `loom.op-form-needs-route-id` · **Docs:** [`../page-metamodel.md`](../page-metamodel.md), [`../actions.md`](../actions.md), [`../scaffold-macros.md`](../scaffold-macros.md)
 
@@ -33,7 +33,7 @@ system Frontends {
 
   api SalesApi has routes(of: Sales)
 
-  ui WebApp has scaffold(aggregates: [Order]) {
+  ui WebApp has pages(of: [SalesApi]), home {
     page Home { route: "/" title: "Action showcase" body: Heading { "Action showcase", level: 1 } }
   }
 
@@ -49,9 +49,9 @@ system Frontends {
   }
 
   deployable webApp {
-    platform: web design: mantine       // ← swap for vue | svelte | angular | feliz | flutter
+    platform: web design: shadcn
     targets: api
-    ui: WebApp
+    ui: WebApp { SalesApi: api }
     port: 3001
   }
 }
@@ -298,7 +298,7 @@ export default function Counter() {
 | `loom.ui-find-call-arity` | a find read called with a different number of arguments than the find declares |
 | `loom.unresolved-action-ref` | a bare call in a page, component **or store** action that names no sibling action, ui function or view effect |
 
-A few shapes render on some frontends only; `loom.ui-body-feature-unsupported` refuses them where they don't, from one table (`UI_BODY_FEATURE_RENDERERS` in `src/ir/validate/checks/ui-body-vocabulary-checks.ts`). Feliz does not render a block lambda or an action named as a value inside an action, a `match await` nested in an arm / in a store action / beside other statements. Flutter does not render a nested or store-action `match await`. The string regex `.matches(…)` renders on Phoenix LiveView only.
+A few shapes render on some frontends only; `loom.ui-body-feature-unsupported` refuses them where they don't, from one table (`UI_BODY_FEATURE_RENDERERS` in `src/ir/validate/checks/ui-body-vocabulary-checks.ts`). Feliz does not render a block lambda or an action named as a value inside an action, a `match await` nested in an arm or beside other statements. Flutter does not render a nested `match await`. No frontend renders a `match await` in a store action: await the operation in the page action and call the store action from its arm. The string regex `.matches(…)` renders on Phoenix LiveView only.
 
 ### Effect markers and `match await`
 
@@ -608,7 +608,7 @@ function AppShellLayout() {
 </nav>
 ```
 
-A ui built by `scaffold(…)` or `pages(of: …)` gets its frame from the macro: a menu of its pages, and a banner with the brand, the tenant and locale switches and sign-out ([Scaffold macros](../scaffold-macros.md#the-scaffolded-frame)). A `frame:` you write replaces it whole.
+A ui built by `pages(of: …)` gets its frame from the macro: a menu of its pages, and a banner with the brand, the tenant and locale switches and sign-out ([Scaffold macros](../scaffold-macros.md#the-scaffolded-frame)). A `frame:` you write replaces it whole.
 
 A `NavLink` is the current one on its page and on the pages below its route, except where another link of the same `Nav` lies below it: beside `/workflows/ship`, a link to `/workflows` is current on `/workflows` alone. A `NavSection` whose links are all gated renders its heading only while one of those gates passes.
 
@@ -782,84 +782,14 @@ Anchor { "Export", href: SalesApi.exportOrders(since: d) }
 
 ## `has pages(of: [Api])` and `has home`
 
-`ui Web has pages(of: [SalesApi]), home { … }` is compile-time sugar that synthesises full pages from the apis a ui calls. `pages(of:)` takes apis and gives every aggregate they route an `area` with List, New and Detail pages, and each workflow the form that starts it and the list and detail of its instances; `home` adds the landing page at `/`; both write the ui's `frame:`. The bodies are **walker-stdlib bodies identical to hand-written ones**, so `unfold` ejects real `.ddd`. An unknown or mistyped argument is a `loom.macro-arg-*` error.
+`ui WebApp has pages(of: [SalesApi]), home { … }` is compile-time sugar that synthesises full pages from the apis the ui calls: a list, a new and a detail page per aggregate an api routes, the form that starts each workflow, and the list and detail of its instances. `home` writes the landing page. The pages call the api's operations (`SalesApi.listOrders(…)`), and `unfold` prints them as source. See [22. Macros](22-macros.md#pagesof-api-and-home--ui).
 
-```ddd
-ui Web has pages(of: [SalesApi]), home { framework: react }
-```
+`has scaffold(…)` is `loom.removed-scaffold`, which prints the line to write instead. Per aggregate `pages` writes three pages with bodies like hand-written ones:
 
 | Page | Body |
 |---|---|
-| List | Breadcrumbs · Toolbar (heading + "New") · `QueryView { of: SalesApi.listOrders(page: …, pageSize: …, sortKey: …, sortDir: …) }` → `Table`, one `Column` per non-collection scalar field. |
-| New | Breadcrumbs · heading · `Card { CreateForm { SalesApi.createOrder } }` — one input per writable field, client-side validation. |
-| Detail | Breadcrumbs · heading · `QueryView { of: SalesApi.getOrderById(id: id), single: true }` → field rows + one operation control per `public operation` + a related-entity list per `contains`. |
+| `<Agg>List` | Breadcrumbs · Toolbar (heading + "New") · `QueryView { of: <Api>.list<Aggs>(…) }` → `Table`, one `Column` per non-collection scalar field. |
+| `<Agg>New` | Breadcrumbs · heading · `Card { CreateForm { <Api>.create<Agg> } }` — one input per writable field, client-side validation. |
+| `<Agg>Detail` | Breadcrumbs · heading · `QueryView { of: <Api>.get<Agg>ById(id: id), single: true }` → field rows + one operation control per `public operation` + a related-entity list per `contains`. |
 
-A frozen ui renders no api call, so it builds the same pages from the domain with `has scaffold(subdomains:, contexts:, aggregates:, workflows:)`, which fans out to `scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow`, so `unfold` drills in one level at a time. On React with `shadcn` that form is refused (`loom.removed-scaffold`), and the message prints the line to write instead. The List page (React, shadcn), with no `language` block declaring a plural:
-
-```tsx
-// src/pages/order/list.tsx (excerpt) — synthesised by the scaffold macro
-export default function OrderList() {
-  const navigate = useNavigate();
-  // sortKey / sortDir / pageNum state …
-  const order = useOrderList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
-  return (
-    <div className="flex flex-col gap-4" data-testid="order-list">
-      {/* Breadcrumbs */}
-      <div className="flex flex-row items-center justify-between gap-4" role="toolbar" aria-label={t("chrome.toolbarActions", "Actions")}>
-        <h2 className="text-2xl font-semibold tracking-tight">{t("Ordering.Order.name.other", "Order")}</h2>
-        <Button onClick={() => navigate("/order/new")} data-testid="order-list-create">{t("Web.page.List.button.i38a1x", "New order")}</Button>
-      </div>
-      {/* QueryView arms: Skeleton / Alert / Empty / Table … */}
-      { order.data && order.data.items.length > 0 && (
-        <Table>
-          {/* sortable header, one column per field */}
-          <TableBody>
-            { order.data.items.map((row) => (
-              <TableRow key={ row.id } data-testid={ ("order-row-" + row.id) }>
-                <TableCell><RouterLink to={`/order/${ row.id }`}><IdValue id={ row.id } /></RouterLink></TableCell>
-                <TableCell><p className="text-sm leading-relaxed">{row.code}</p></TableCell>
-              </TableRow>
-            )) }
-          </TableBody>
-        </Table>
-      ) }
-    </div>
-  );
-}
-```
-
-The same scaffold lowers across every frontend — Vue (`<v-table>`/Vuetify), Svelte (`{#each}` over `app-table`), Angular (`@for (… ; track …)` over `app-table`), plus Feliz and Flutter:
-
-::: tabs frontend
-== angular
-```ts
-// src/app/pages/order-list.component.ts (excerpt) — same scaffold, Angular idiom
-template: `
-  <div class="app-stack" data-testid="orders-list">
-    <nav class="app-breadcrumbs"><a [routerLink]='"/"'>Home</a><div>Orders</div></nav>
-    <div class="app-toolbar">
-      <h2>Orders</h2>
-      <button mat-button (click)='router.navigateByUrl("/orders/new")' data-testid="orders-list-create">New order</button>
-    </div>
-    @if ((orders.data() ?? []).length > 0) {
-      <table class="app-table app-table-striped">
-        <thead><tr><th>ID</th><th>Customer Id</th><th>Status</th></tr></thead>
-        <tbody>
-          @for (row of (orders.data() ?? []); track row.id) {
-            <tr [attr.data-testid]='("orders-row-" + row.id)'>
-              <td><a [routerLink]='"/orders/" + row.id'>{{ shortId(row.id) }}</a></td>
-              <td>{{ row.customerId }}</td><td>{{ row.status }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    }
-  </div>`,
-```
-::: end
-
-A scaffolded `WorkflowForm` shows a payload-typed `create` parameter as a nested field group (`dest.street`, `dest.city`).
-
-Pairing the ui-side `scaffold` with a context-side `dashboard` grows the `Home` page a row of `Stat` tiles bound to that context's singleton dashboard projection (a row count plus a sum per numeric/money field, aggregated in SQL) — both halves derive the projection name from one place, so a tile can't bind a projection the other didn't emit.
-
-**Override by name:** declare an explicit `page <Name>` matching a scaffolded page's name *in the same scope* and it replaces exactly that one — the three layered scales (whole context / whole aggregate / single page) are the same mechanism. Stacked `scaffold` directives may not double-scaffold the same construct, and may not produce two pages with the same generated name or archetype slot (`loom.ui-page-path-collision` / `loom.ui-page-slot-collision`). The macro stdlib (`scaffold` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow` / `dashboard` / `pagedHandler` / …) is documented in [22. Macros](22-macros.md) and [`../scaffold-macros.md`](../scaffold-macros.md); the primitive library each body is built from is [16. UI: walker primitives](16-ui-walker-primitives.md).
+**Override by name:** a `page <Name>` you write in the same scope replaces the generated page of that name, and only that one. Two pages may not take the same generated name or slot (`loom.ui-page-path-collision` / `loom.ui-page-slot-collision`). Beside a context that `has dashboard`, `home` shows a row of `Stat` tiles from that context's projection. The macros are documented in [22. Macros](22-macros.md) and [`../scaffold-macros.md`](../scaffold-macros.md); the primitives each body is built from in [16. UI: walker primitives](16-ui-walker-primitives.md).

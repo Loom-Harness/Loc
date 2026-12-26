@@ -1,13 +1,8 @@
 // Frontend ACL emission — verifies that the React generator writes the
 // two shared utility files (`src/lib/strict-field-map.ts` and
-// `src/lib/apply-server-errors.ts`) into every generated React project,
-// regardless of pack or example.  See https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/frontend-acl.md
-// and https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/frontend-acl-implementation.md (Phase 1, Steps 1.1–1.2).
-//
-// These files are pack-agnostic — Mantine and shadcn projects must emit
-// byte-identical copies — and behaviourally inert in Phase 1 (no
-// generated code calls into them yet; Phase 2 wires the form walker's
-// catch block through `applyServerErrors`).
+// `src/lib/apply-server-errors.ts`) into the generated React project, and that
+// every generated form's catch block calls `applyServerErrors`.  The files are
+// pack-agnostic: they name no component library.
 
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -102,7 +97,7 @@ describe("frontend ACL shared files — content", () => {
   });
 });
 
-describe("frontend ACL — wired into emitted form catch blocks (Phase 2)", () => {
+describe("frontend ACL — wired into emitted form catch blocks", () => {
   // Verifies the ACL loop is live in the generated React project — every
   // generated form's submit handler calls applyServerErrors with setError
   // and switches on the outcome.  Independent of fixture snapshots so
@@ -119,13 +114,13 @@ describe("frontend ACL — wired into emitted form catch blocks (Phase 2)", () =
     );
     expect(src).toMatch(/setError/);
     expect(src).toMatch(
-      /applyServerErrors\(\{\s*error:\s*e,\s*setError,\s*fieldMap:\s*\{\}\s*as const\s*\}\)/,
+      /applyServerErrors\(\{\s*error:\s*e,\s*setError:\s*form\.setError,\s*fieldMap:\s*\{\}\s*as const,\s*fields:\s*Object\.keys\(form\.getValues\(\)\)\s*\}\)/,
     );
     // The failure message is one element inside the form; the catch block
     // switches on nothing and notifies nothing.
     expect(src).not.toMatch(/outcome\.kind/);
     expect(src).toMatch(
-      /<FormFailure error=\{errors\.root\?\.submit\} testid="orders-new-error" \/>/,
+      /<FormFailure error=\{form\.formState\.errors\.root\?\.submit\} testid="orders-new-error" \/>/,
     );
     expect(src).toMatch(/import \{ FormFailure \} from "\.\.\/\.\.\/lib\/form-failure"/);
   });
@@ -142,13 +137,9 @@ describe("frontend ACL — wired into emitted form catch blocks (Phase 2)", () =
     // all should be wired.
     const calls = src.match(/applyServerErrors\(\{/g) ?? [];
     expect(calls.length).toBe(3);
-    // setError is destructured from useForm in every op-form component.
-    // The destructure can carry a nested `formState: { errors }` (the
-    // crud `update` form does), so match the field list with `[^=]`
-    // rather than `[^}]` — `[^}]` stops at the first inner `}` and
-    // under-counts forms with nested destructuring.
-    const setErrorDestructures = src.match(/\{[^=]*\bsetError\b[^=]*\}\s*=\s*useForm</g) ?? [];
-    expect(setErrorDestructures.length).toBe(3);
+    // Each dialog owns its form and hands that form's setError over.
+    expect(src.match(/= useForm</g) ?? []).toHaveLength(3);
+    expect(src.match(/applyServerErrors\(\{ error: e, setError: form\.setError,/g)).toHaveLength(3);
   });
 
   it("workflows/place_order.tsx (form-runs) imports and uses applyServerErrors", async () => {
@@ -164,16 +155,14 @@ describe("frontend ACL — wired into emitted form catch blocks (Phase 2)", () =
   });
 
   it("a failed submit never reaches a pack toast; the success toast is untouched", async () => {
-    // Mantine pack — the catch block calls applyServerErrors and nothing else.
+    // The catch block calls applyServerErrors and nothing else.
     // Successful-path notification is untouched.
     const files = await buildAcme();
     const mainKey = [...files.keys()].find((k) => k.endsWith("/src/main.tsx"))!;
     const reactRoot = mainKey.slice(0, -"/src/main.tsx".length);
     const src = files.get(`${reactRoot}/src/pages/orders/new.tsx`)!;
-    expect(src).not.toMatch(/notifications\.show\(\{ color: "red"/);
-    expect(src).toMatch(
-      /notifications\.show\(\{ color: "green", message: t\("chrome\.created\.Order", "Order created"\) \}\)/,
-    );
+    expect(src).not.toMatch(/sonnerToast\.error\(/);
+    expect(src).toMatch(/sonnerToast\.success\(t\("chrome\.created\.Order", "Order created"\)\)/);
   });
 });
 

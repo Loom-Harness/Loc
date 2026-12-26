@@ -17,7 +17,7 @@
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
-import { generateSystemFiles } from "../../_helpers/index.js";
+import { generateSystemResult } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 type Framework = "react" | "vue" | "svelte" | "angular";
@@ -77,7 +77,7 @@ const CASES: ReadonlyArray<{ framework: Framework; rel: string }> = [
 describe("extern component shims stay off the user's module path", () => {
   for (const { framework, rel } of CASES) {
     it(`${framework}: from "./${rel}"`, async () => {
-      const files = await generateSystemFiles(source(framework, `./${rel}`));
+      const { files } = await generateSystemResult(source(framework, `./${rel}`));
       expect(filesAtModule(files, rel)).toEqual([]);
       const shims = [...files.entries()].filter(
         ([p, c]) => p.endsWith(`/_extern/RiskBadge${SHIM_EXT[framework]}`) && shimTarget(p, c),
@@ -92,7 +92,7 @@ describe("extern component shims stay off the user's module path", () => {
 describe("extern function shims stay off the user's module path", () => {
   for (const framework of ["react", "vue", "svelte", "angular"] as const) {
     it(`${framework}: from "./lib/fmt"`, async () => {
-      const files = await generateSystemFiles(
+      const { files } = await generateSystemResult(
         source(framework, "./components/RiskBadge", "./lib/fmt"),
       );
       expect(filesAtModule(files, "lib/fmt")).toEqual([]);

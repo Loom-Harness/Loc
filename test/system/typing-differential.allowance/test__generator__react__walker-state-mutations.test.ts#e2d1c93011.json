@@ -1,3 +1,0 @@
-{
-  "test/generator/react/walker-state-mutations.test.ts#e2d1c93011 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge"}
-}

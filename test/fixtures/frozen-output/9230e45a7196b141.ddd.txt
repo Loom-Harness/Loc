@@ -16,8 +16,9 @@ system RtFelizShop {
   storage primary { type: postgres }
   resource st { for: Fulfillment, kind: state, use: primary }
   api FulfillmentApi has routes(of: Shipping)
-  ui WebApp has scaffold(subdomains: [Shipping]) {
+  ui WebApp {
     on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }
+    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
   }
   deployable backend {
     platform: node

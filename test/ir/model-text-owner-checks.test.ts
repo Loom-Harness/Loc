@@ -15,11 +15,14 @@ async function codes(source: string): Promise<{ code?: string; message: string }
   return validateLoomModel(enrichLoomModel(lowerModel(model))).filter((d) => d.code === CODE);
 }
 
-const system = (home: string, ui = "ui WebApp has scaffold(subdomains: [D]) { }") => `
+const system = (
+  home: string,
+  ui = "api DApi has routes(of: D) ui WebApp has pages(of: [DApi]), home { }",
+) => `
 system S {
   subdomain D {
-    context Alpha { aggregate Widget has crud { n: int } enum Status { On, Off } }
-    context Beta { aggregate Gadget has crud { n: int } enum Status { Up, Down } }
+    context Alpha has handlers { aggregate Widget has crud { n: int } enum Status { On, Off } }
+    context Beta has handlers { aggregate Gadget has crud { n: int } enum Status { Up, Down } }
     ${home}
   }
   ${ui}
@@ -27,7 +30,9 @@ system S {
 
 describe("implicit model-text owner ambiguity", () => {
   it("a context referencing a type two other contexts declare is reported once, naming them", async () => {
-    const d = await codes(system("context Home { aggregate Hub has crud { s: Status } }"));
+    const d = await codes(
+      system("context Home has handlers { aggregate Hub has crud { s: Status } }"),
+    );
     expect(d).toHaveLength(1);
     expect(d[0]!.message).toContain("'Home'");
     expect(d[0]!.message).toContain("Alpha, Beta");
@@ -35,7 +40,9 @@ describe("implicit model-text owner ambiguity", () => {
 
   it("the home context declaring the type settles it", async () => {
     const d = await codes(
-      system("context Home { aggregate Hub has crud { s: Status } enum Status { Lo, Hi } }"),
+      system(
+        "context Home has handlers { aggregate Hub has crud { s: Status } enum Status { Lo, Hi } }",
+      ),
     );
     expect(d).toEqual([]);
   });
@@ -44,16 +51,18 @@ describe("implicit model-text owner ambiguity", () => {
     const d = await codes(`
 system S {
   subdomain D {
-    context Alpha { aggregate Widget is optimisticallyConcurrent, has crud { n: int } enum Status { On, Off } }
-    context Home { aggregate Hub is optimisticallyConcurrent, has crud { s: Status } }
+    context Alpha has handlers { aggregate Widget is optimisticallyConcurrent, has crud { n: int } enum Status { On, Off } }
+    context Home has handlers { aggregate Hub is optimisticallyConcurrent, has crud { s: Status } }
   }
-  ui WebApp has scaffold(subdomains: [D]) { }
+  ui WebApp has pages(of: [DApi]), home { }
 }`);
     expect(d).toEqual([]);
   });
 
   it("a system without a ui renders no implicit label", async () => {
-    const d = await codes(system("context Home { aggregate Hub has crud { s: Status } }", ""));
+    const d = await codes(
+      system("context Home has handlers { aggregate Hub has crud { s: Status } }", ""),
+    );
     expect(d).toEqual([]);
   });
 });

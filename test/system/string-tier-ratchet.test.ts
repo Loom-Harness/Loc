@@ -115,18 +115,18 @@ const CEILINGS: Record<string, number> = {
   _stmt: 200,
   _walker: 600,
   _workflow: 200,
-  angular: 63,
-  dotnet: 574,
+  angular: 20,
+  dotnet: 577,
   // The Ecto delta-migration pins assert the emitted create/rename/key-move per
   // step (runtime proof is migration-evolution-elixir).  The outbox-relay pins
   // assert the relay, broker publishers and cron scheduler rescue a transient
   // DB/broker failure (no runtime leg injects an outage).  The #3593 wave-2 pins
   // assert elixir's event-log and fold-row tenant scope, RS-48 overflow guards
   // and the union-money arm — per-site predicates that compile cleanly when absent.
-  elixir: 502,
+  elixir: 474,
   "elixir-vanilla": 98,
-  feliz: 307,
-  flutter: 381,
+  feliz: 170,
+  flutter: 285,
   frontend: 200,
   hono: 500,
   i18n: 200,
@@ -137,9 +137,9 @@ const CEILINGS: Record<string, number> = {
   java: 458,
   python: 211,
   react: 1600,
-  svelte: 119,
+  svelte: 60,
   typescript: 1600, // the node pins for numeric criterion binding, run-method local renames and post-save version advance assert the emitted TS (the generated-project tsc leg is their runtime proof)
-  vue: 85,
+  vue: 50,
   walker: 200,
 };
 
@@ -211,7 +211,7 @@ describe("string-tier ratchet", () => {
     // Loose on purpose: this count is meant to fall as string assertions are
     // replaced by stronger gates, so the floor only catches a scan that lost
     // most of test/generator.
-    expectReach("string-tier assertions", total, 9000);
+    expectReach("string-tier assertions", total, 8900);
     expect(
       "expect(x).not.toContain(y); expect(x).toMatch(/z/);".match(STRING_ASSERTION),
     ).toHaveLength(2);

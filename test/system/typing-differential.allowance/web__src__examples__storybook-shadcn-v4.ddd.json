@@ -1,3 +1,0 @@
-{
-  "web/src/examples/storybook-shadcn-v4.ddd :: ir-differs": {"n": 18, "why": "the frame `scaffold` writes on React/shadcn: its builder calls (Frame / Nav / NavSection / NavLink / Anchor / Group / LocaleSwitcher, and SessionMenu's Button under `auth: ui`) lower to a component record rec:<Primitive> where the pass types a slot"}
-}

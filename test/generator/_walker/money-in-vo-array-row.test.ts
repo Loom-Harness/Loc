@@ -1,31 +1,19 @@
 // A `money` cell inside a REPEATABLE ROW — `valueObject LineItem { sku: string
 // price: money }` + `items: LineItem[]` on a form.
 //
-// A money row is a SECOND money renderer per pack: the flat field goes through
-// `field-input-money.hbs`, a row cell through `field-input-array.hbs`'s row
-// arms, which render the same single-field template at the row path.  The
+// A money row is a SECOND money renderer in the pack: the flat field goes
+// through `field-input-money.hbs`, a row cell through `field-input-array.hbs`'s
+// row arms, which render the same single-field template at the row path.  The
 // contract is the flat field's: the cell holds the TEXT the user typed (seeded
 // `"0"` on a fresh row) and the request schema parses it by the form text rule
 // (`src/ir/plan/form-text.ts`) — no `Decimal` is built in the template, and the
 // cell never falls through to the generic string arm.
-//
-// Angular builds its controls in `src/generator/angular/form-fields.ts`, where a
-// money control holds the typed string too; the last case pins it.
 
 import { describe, expect, it } from "vitest";
-import { forReferencePair } from "../../_helpers/api-reads.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const PAGE_OF: Record<string, RegExp> = {
-  react: /\/src\/pages\/new-order\.tsx$/,
-  vue: /\/src\/pages\/new-order\.vue$/,
-  svelte: /\+page\.svelte$/,
-  angular: /\/src\/app\/pages\/new-order\.component\.ts$/,
-};
-
-const SYSTEM = (framework: string, design: string): string =>
-  bindUiApis(`
+const SYSTEM = bindUiApis(`
 system S {
   subdomain D {
     context C has handlers {
@@ -40,45 +28,28 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ui W {
-    framework: ${framework}
+    framework: react
     page NewOrder {
       route: "/new"
-      body: Stack { CreateForm { of: Order } }
+      body: Stack { CreateForm { Api.createOrder } }
     }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-  deployable web { platform: web, targets: api, ui: W, port: 3001, design: "${design}" }
+  deployable web { platform: web, targets: api, ui: W, port: 3001, design: shadcn }
 }
 `);
 
-async function page(framework: string, design: string): Promise<string> {
-  const files = await generateSystemFiles(forReferencePair(SYSTEM(framework, design)));
-  const found = [...files].find(([k]) => PAGE_OF[framework]!.test(k))?.[1];
-  expect(
-    found,
-    `no page emitted for ${framework}/${design}: ${[...files.keys()].join(", ")}`,
-  ).toBeDefined();
+async function page(): Promise<string> {
+  const files = await generateSystemFiles(SYSTEM);
+  const found = [...files].find(([k]) => /\/src\/pages\/new-order\.tsx$/.test(k))?.[1];
+  expect(found, `no page emitted: ${[...files.keys()].join(", ")}`).toBeDefined();
   return found!;
 }
 
-/** Every pack whose `field-input-array` template renders row cells, with the
- *  frontend it belongs to.  The React list is `reactBuildPacks`; the Vue and
- *  Svelte lists are their build matrices' pack axes. */
-const PACKS: { framework: string; design: string }[] = [
-  { framework: "react", design: "mantine@v9" },
-  { framework: "react", design: "shadcn@v4" },
-  { framework: "react", design: "mui@v7" },
-  { framework: "react", design: "chakra@v3" },
-  { framework: "vue", design: "vuetify@v3" },
-  { framework: "vue", design: "shadcnVue@v1" },
-  { framework: "svelte", design: "shadcnSvelte@v1" },
-  { framework: "svelte", design: "flowbite@v1" },
-];
-
-describe.each(PACKS)("money in a row group — $framework/$design", ({ framework, design }) => {
+describe("money in a row group — react/shadcn", () => {
   it('seeds a fresh row\'s money cell with the text "0"', async () => {
-    const src = await page(framework, design);
-    // The `append(...)` / `push(...)` seed.
+    const src = await page();
+    // The `append(...)` seed.
     expect(src).toContain('price: "0"');
     // Non-money cells keep their own seeds.
     expect(src).toContain('sku: ""');
@@ -86,14 +57,12 @@ describe.each(PACKS)("money in a row group — $framework/$design", ({ framework
   });
 
   it("routes the money cell through the money arm, holding the typed text", async () => {
-    const src = await page(framework, design);
-    if (framework === "react") {
-      // The pack's `field-input-money` input bound at the row path.
-      expect(src).toContain("name={`items.${index}.price`}");
-      expect(src).not.toContain("register(`items.${index}.price`");
-    }
+    const src = await page();
+    // The pack's `field-input-money` input bound at the row path.
+    expect(src).toContain("name={`items.${index}.price`}");
+    expect(src).not.toContain("register(`items.${index}.price`");
     // The money arm's decimal keyboard; no Decimal is built from the text.
-    expect(src).toMatch(/inputMode="decimal"|inputmode="decimal"|inputMode: "decimal"/);
+    expect(src).toContain('inputMode="decimal"');
     expect(src).not.toContain("new Decimal(");
     // A money cell is never a JS number: no `valueAsNumber` registration.
     expect(src).not.toMatch(/items\.\$\{index\}\.price`?, \{ valueAsNumber/);

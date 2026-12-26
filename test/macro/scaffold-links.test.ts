@@ -1,15 +1,14 @@
-// The links a scaffold writes: typed page links on the reference pair, paths on
-// any other host.
+// The links the page macros write: typed page links.
 
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
 import { isUi, type Ui } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
-import { livePages } from "../_helpers/live-pages.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
 const system = (o: { header?: string; body?: string; design?: string; aggregates?: string } = {}) =>
-  livePages(`system S {
+  bindUiApis(`system S {
   subdomain Sales {
     context Shop has handlers {
       ${o.aggregates ?? ""}
@@ -21,9 +20,9 @@ const system = (o: { header?: string; body?: string; design?: string; aggregates
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
-  ui Web ${o.header ?? "has scaffold(subdomains: [Sales], api: [SalesApi])"} { ${o.body ?? ""} }
+  ui Web ${o.header ?? "has pages(of: [SalesApi]), home"} { ${o.body ?? ""} }
   deployable svc { platform: node contexts: [Shop] dataSources: [st] serves: SalesApi port: 3000 }
-  deployable fe { platform: web design: ${o.design ?? "shadcn"} targets: svc ui: Web { SalesApi: svc } port: 3001 }
+  deployable fe { platform: web design: ${o.design ?? "shadcn"} targets: svc ui: Web port: 3001 }
 }
 language Domain { term Order { plural: Orders }  term Ship { plural: Ships } }`);
 
@@ -35,7 +34,7 @@ async function links(o: Parameters<typeof system>[0]) {
 }
 
 describe("scaffolded links", () => {
-  it("name the pages on the reference pair", async () => {
+  it("name the pages", async () => {
     const { errors, ui } = await links({});
     expect(errors).toEqual([]);
     expect(ui).not.toMatch(/\bto: "/);
@@ -62,20 +61,26 @@ describe("scaffolded links", () => {
     expect(ui).not.toContain("Open party");
   });
 
-  it("keep paths on a frozen host", async () => {
-    const { errors, ui } = await links({ design: "mantine" });
-    expect(errors).toEqual([]);
-    expect(ui).toContain('to: "/orders"');
-    expect(ui).toContain("page Detail {");
+  it("name the workflows index only where `home` or the author writes one", async () => {
+    const bare = await links({ header: "has pages(of: [SalesApi])" });
+    expect(bare.errors).toEqual([]);
+    expect(bare.ui).toContain("page ShipWorkflow");
+    expect(bare.ui).not.toContain("WorkflowsIndex");
+    const own = await links({
+      header: "has pages(of: [SalesApi])",
+      body: 'page WorkflowsIndex { route: "/flows" body: Text { "Flows" } }',
+    });
+    expect(own.errors).toEqual([]);
+    expect(own.ui).toContain("to: WorkflowsIndex()");
   });
 
   it("lead Home to the author's landing page, and nowhere without one", async () => {
     const own = await links({ body: 'page Start { route: "/" body: Text { "x" } }' });
     expect(own.errors).toEqual([]);
-    expect(own.ui).toContain('Anchor("Home", to: Start())');
+    expect(own.ui).toContain('Anchor { "Home", to: Start() }');
     const none = await links({ header: "has pages(of: [SalesApi])" });
     expect(none.errors).toEqual([]);
-    expect(none.ui).toContain('Breadcrumbs(Text("Home")');
+    expect(none.ui).toContain('Breadcrumbs { Text { "Home" }');
   });
 });
 

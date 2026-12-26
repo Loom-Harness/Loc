@@ -28,7 +28,7 @@ const SYSTEM = (body: string) =>
       }
     }
     ui WebApp {
-      page ShipmentOps {
+      page ShipmentOps(id: Shipment id) {
         route: "/shipments/:id/ops"
         body:  ${body}
       }
@@ -38,13 +38,13 @@ const SYSTEM = (body: string) =>
     api MApi has routes(of: M)
     deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+    deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
   }
 `);
 
 describe("OperationForm param-default seeding", () => {
   it("seeds constant/enum param defaults into the operation form", async () => {
-    const files = await generateSystemFiles(SYSTEM(`OperationForm { of: Shipment, op: cancel }`));
+    const files = await generateSystemFiles(SYSTEM(`OperationForm { MApi.cancelShipment }`));
     const tsx = files.get("web/src/pages/shipment-ops.tsx")!;
     expect(tsx).toBeDefined();
     const defaults = tsx.match(/defaultValues:\s*(\{[^}]*\})/)?.[1] ?? "";
@@ -53,9 +53,7 @@ describe("OperationForm param-default seeding", () => {
   });
 
   it("falls back to type-zero for a this-relative param default (deferred)", async () => {
-    const files = await generateSystemFiles(
-      SYSTEM(`OperationForm { of: Shipment, op: reschedule }`),
-    );
+    const files = await generateSystemFiles(SYSTEM(`OperationForm { MApi.rescheduleShipment }`));
     const tsx = files.get("web/src/pages/shipment-ops.tsx")!;
     expect(tsx).toBeDefined();
     const defaults = tsx.match(/defaultValues:\s*(\{[^}]*\})/)?.[1] ?? "";

@@ -12,7 +12,9 @@ system Shop {
   }
   storage db { type: postgres }
   resource ordState { for: Ordering, kind: state, use: db }
-  ui WebApp has scaffold(subdomains: [Sales]) { framework: angular, }
+  ui WebApp { framework: angular,
+    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
+  }
   deployable api { platform: node contexts: [Ordering] dataSources: [ordState] serves: ShopApi port: 3000 }
   deployable web { platform: web targets: api ui: WebApp port: 3005 design: primeng }
 }

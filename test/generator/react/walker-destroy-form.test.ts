@@ -1,5 +1,5 @@
-// `DestroyForm { of: <Agg> }` — the confirmation-only named-leaf form for
-// the aggregate's CANONICAL destroy (loom-forms.md).  Renders a destructive
+// `DestroyForm { <Api>.destroy<Agg> }` — the confirmation-only named-leaf form for
+// the aggregate's CANONICAL destroy.  Renders a destructive
 // button that window.confirm()s, dispatches `useDelete<Agg>` with the route
 // id, and navigates to the aggregate's list route on success (overridable
 // via `then: navigate(<Page>)`).
@@ -17,7 +17,7 @@ const sys = (body: string, aggExtras = ""): string =>
     } }
     api A has routes(of: M)
     ui WebApp {
-      page OrderAdmin {
+      page OrderAdmin(id: Order id) {
         route: "/orders/:id/admin"
         body: Stack { ${body} }
       }
@@ -25,7 +25,7 @@ const sys = (body: string, aggExtras = ""): string =>
     storage pg { type: postgres }
     resource s { for: C, kind: state, use: pg }
     deployable api { platform: node, contexts: [C], dataSources: [s], serves: A, port: 3000 }
-    deployable web { platform: web design: mantine
+    deployable web { platform: web design: shadcn
       targets: api
       ui: WebApp
       port: 3001 }
@@ -34,7 +34,7 @@ const sys = (body: string, aggExtras = ""): string =>
 
 describe("DestroyForm — canonical destroy confirmation", () => {
   it("hoists useDelete<Agg>, confirms, deletes the route id, navigates to the list", async () => {
-    const files = await generateSystemFiles(withPlurals(sys(`DestroyForm { of: Order }`)));
+    const files = await generateSystemFiles(withPlurals(sys(`DestroyForm { A.destroyOrder }`)));
     const page = files.get("web/src/pages/order-admin.tsx")!;
     expect(page).toContain('import { useDeleteOrder } from "../api/order";');
     // DestroyForm reads the route id, so the shell imports + types useParams.
@@ -50,17 +50,21 @@ describe("DestroyForm — canonical destroy confirmation", () => {
     );
     expect(page).toContain(">Delete Order</Button>");
     expect(page).toContain('data-testid="orders-destroy"');
-    expect(page).toContain("loading={deleteOrder.isPending}");
+  });
+
+  it("disables the button while the delete runs", async () => {
+    const files = await generateSystemFiles(withPlurals(sys(`DestroyForm { A.destroyOrder }`)));
+    const page = files.get("web/src/pages/order-admin.tsx")!;
+    expect(page).toContain("disabled={deleteOrder.isPending}");
   });
 
   it("…and DOES translate once the ui has authored strings", async () => {
     // The other half of the FORM_CHROME rule: form chrome must not FLIP i18n on,
     // but it must ride the catalog once the ui is enabled by an authored string.
     // Otherwise the destroy button and its prompt would be the one English
-    // island left in a fully translated app — which is how they shipped before
-    // `chrome.deleteEntity`/`deleteConfirm` existed.
+    // island left in a fully translated app.
     const files = await generateSystemFiles(
-      withPlurals(sys(`Stack { Heading { "Danger zone" }, DestroyForm { of: Order } }`)),
+      withPlurals(sys(`Stack { Heading { "Danger zone" }, DestroyForm { A.destroyOrder } }`)),
     );
     const page = files.get("web/src/pages/order-admin.tsx")!;
     expect(page).toContain('t("chrome.deleteConfirm.Order", "Delete this order?")');
@@ -69,8 +73,7 @@ describe("DestroyForm — canonical destroy confirmation", () => {
 
   it("renders a visible placeholder for an aggregate without a canonical destroy", async () => {
     // Emitting from a REJECTED model on purpose: `loom.destroy-form-of-unresolved`
-    // (M-T1.31) now rejects `DestroyForm { of: <no canonical destroy> }` at
-    // phase ⑦, and this leg's subject is precisely what the walker does when it
+    // rejects `DestroyForm { of: <no canonical destroy> }` at phase ⑦, and this leg's subject is precisely what the walker does when it
     // is reached anyway — the give-up comment is the belt to that brace, so it
     // must keep being asserted.  (Same pattern as `flutter/store.test.ts`'s
     // `genUnchecked`.)
@@ -81,7 +84,7 @@ describe("DestroyForm — canonical destroy confirmation", () => {
           aggregate Note is optimisticallyConcurrent { text: string }
         } }
         ui WebApp {
-          page NoteAdmin {
+          page NoteAdmin(id: Note id) {
             route: "/notes/:id/admin"
             body: Stack { DestroyForm { of: Note } }
           }
@@ -90,7 +93,7 @@ describe("DestroyForm — canonical destroy confirmation", () => {
         resource cState { for: C, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
-        deployable web { platform: web design: mantine
+        deployable web { platform: web design: shadcn
           targets: api
           ui: WebApp
           port: 3001 }

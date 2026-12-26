@@ -39,6 +39,18 @@ describe("typed page links — validation", () => {
         } action go() { navigate(Admin.Users()) } }`),
     ).toEqual([]);
   });
+  it("links to a page that shares an element's name", async () => {
+    const model = await parseValid(
+      sys(`page Empty { route: "/e"  body: Text { "e" } }
+        page P { route: "/p"  body: Anchor { "x", to: Empty() } }`),
+    );
+    const page = toLoomModel(model).systems[0]!.uis[0]!.pages.find((p) => p.name === "P")!;
+    const strings: string[] = [];
+    walkExprDeep(page.body!, (e: ExprIR) => {
+      if (e.kind === "literal" && e.lit === "string") strings.push(e.value);
+    });
+    expect(strings).toContain("/e");
+  });
   it("refuses a wrong argument count and a wrong argument type", async () => {
     expect(
       await codes(`${DETAIL} page P { route: "/p"  body: Anchor { "x", to: Detail() } }`),

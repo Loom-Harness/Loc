@@ -13,10 +13,7 @@
         }
         api DemoApi has routes(of: M)
         ui DemoUi {
-          page NewOrder {
-            route: "/orders/new"
-            body: CreateForm { of: Order }
-          }
+          page Home { route: "/" body: Heading { "DemoUi", level: 1 } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }

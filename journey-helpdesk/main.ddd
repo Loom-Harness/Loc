@@ -262,7 +262,7 @@ system Helpdesk {
     }
   }
 
-  ui Desk has scaffold(subdomains: [Support]) {
+  ui Desk has pages(of: [SupportApi]), home {
   }
 
   storage primary { type: postgres }
@@ -284,9 +284,9 @@ system Helpdesk {
   deployable web {
     platform: web,
     targets: api,
-    ui: Desk,
+    ui: Desk { SupportApi: api },
     port: 3001,
-    design: mantine,
+    design: shadcn,
     auth: ui
   }
 }

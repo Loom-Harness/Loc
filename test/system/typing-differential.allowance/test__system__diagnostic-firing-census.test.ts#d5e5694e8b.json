@@ -1,0 +1,4 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#d5e5694e8b :: nobody-knows": {"n": 1, "why": "`this` where there is none, which the model writes to be refused"},
+  "test/system/diagnostic-firing-census.test.ts#d5e5694e8b :: unknown{unresolved-name}": {"n": 1, "why": "`this` where there is none, which the model writes to be refused"}
+}

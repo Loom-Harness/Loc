@@ -37,11 +37,12 @@ describe("menu emitter", () => {
     const loom = await buildLoom(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Order is optimisticallyConcurrent { x: int }
           }
         }
-        ui WebApp has scaffold(aggregates: [Order]) { }
+        api MApi has routes(of: M)
+        ui WebApp has pages(of: [MApi]), home { }
       }
     `);
     const sidebar = deriveSidebarFromUi(uiOf(loom, "WebApp"), nameCtxOf(loom));
@@ -63,11 +64,11 @@ describe("menu emitter", () => {
       const loom = await buildLoom(`
         system S {
           subdomain M {
-            context C {
+            context C has handlers {
               aggregate Order is optimisticallyConcurrent { x: int }
             }
           }
-          ui WebApp has scaffold(aggregates: [Order]) {
+          ui WebApp has pages(of: [MApi]), home {
             page Board {
               route: "/board"
               body: Stack { Heading { "Board" } }
@@ -86,11 +87,11 @@ describe("menu emitter", () => {
       const loom = await buildLoom(`
         system S {
           subdomain M {
-            context C {
+            context C has handlers {
               aggregate Order is optimisticallyConcurrent { x: int }
             }
           }
-          ui WebApp has scaffold(aggregates: [Order]) {
+          ui WebApp has pages(of: [MApi]), home {
             page Board {
               route: "/orders"
               title: "Board"

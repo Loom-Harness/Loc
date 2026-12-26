@@ -1,5 +1,0 @@
-{
-  "test/language/parsing/parse-error-reporting.test.ts#00ac43734c :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
-  "test/language/parsing/parse-error-reporting.test.ts#00ac43734c :: nobody-knows": {"n": 4, "why": "an unknown type written on purpose; `has handlers` copies the field into the context's records"},
-  "test/language/parsing/parse-error-reporting.test.ts#00ac43734c :: unknown{unresolved-type}": {"n": 4, "why": "an unknown type written on purpose; `has handlers` copies the field into the context's records"}
-}

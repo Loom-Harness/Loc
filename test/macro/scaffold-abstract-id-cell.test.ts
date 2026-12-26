@@ -20,7 +20,7 @@ const SRC = (policyDecl: string) => `
       }
     }
     api A has routes(of: S)
-    ui W has scaffold(subdomains: [S], api: [A]) { }
+    ui W has pages(of: [A]), home { }
   }
 `;
 
@@ -35,7 +35,7 @@ describe("scaffold cell for a `<Base> id`", () => {
     const out = await expanded(
       SRC("abstract aggregate Policy { policyNo: string  derived display: string = policyNo }"),
     );
-    expect(out).not.toMatch(/IdLink\([^)]*of: Policy\)/);
+    expect(out).not.toMatch(/IdLink \{[^}]*of: Policy \}/);
   });
 
   it("keeps the link for a concrete aggregate's id", async () => {
@@ -44,6 +44,6 @@ describe("scaffold cell for a `<Base> id`", () => {
         .replace("aggregate AutoPolicy extends Policy has crud { plate: string }", "")
         .replace("", ""),
     );
-    expect(out).toMatch(/IdLink\([^)]*of: Policy\)/);
+    expect(out).toMatch(/IdLink \{[^}]*of: Policy \}/);
   });
 });

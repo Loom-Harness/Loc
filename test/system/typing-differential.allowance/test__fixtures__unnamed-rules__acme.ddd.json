@@ -1,3 +1,0 @@
-{
-  "test/fixtures/unnamed-rules/acme.ddd :: ir-differs": {"n": 5, "why": "the frozen unnamed-rule copy of examples/acme.ddd, carrying the counts its legacy entry carries: scaffold-synthesised page member chains (no source text) the pass types differently from lowering"}
-}

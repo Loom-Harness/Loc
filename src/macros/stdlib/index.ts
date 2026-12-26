@@ -17,11 +17,6 @@ import pagedHandler from "./scaffold/pagedHandler.macro.js";
 import pagedRoute from "./scaffold/pagedRoute.macro.js";
 import pages from "./scaffold/pages.macro.js";
 import routes from "./scaffold/routes.macro.js";
-import scaffold from "./scaffold/scaffold.macro.js";
-import scaffoldAggregate from "./scaffold/scaffoldAggregate.macro.js";
-import scaffoldContext from "./scaffold/scaffoldContext.macro.js";
-import scaffoldSubdomain from "./scaffold/scaffoldSubdomain.macro.js";
-import scaffoldWorkflow from "./scaffold/scaffoldWorkflow.macro.js";
 import sharing from "./sharing/sharing.js";
 import softDelete from "./softDelete/softDelete.macro.js";
 import softDeleteContext from "./softDelete/softDeleteContext.macro.js";
@@ -44,17 +39,9 @@ const SHIPPED: readonly MacroDefinition[] = [
   crud,
   // Tenancy: `has multitenancy` applies `tenantOwned` to a context.
   multitenancy,
-  // Scaffold family: leaves + composers + top-level dispatcher.
-  // Composability all the way: scaffold → scaffoldSubdomain →
-  // scaffoldContext → scaffoldAggregate / Workflow.
-  scaffoldAggregate,
-  scaffoldWorkflow,
   disclosuresHandler,
   disclosuresRoute,
-  scaffoldContext,
-  scaffoldSubdomain,
-  scaffold,
-  // The live target's pages, built from the apis a ui calls.
+  // A ui's pages, built from the apis a ui calls.
   pages,
   home,
   // Explicit application/transport scaffolds (unfoldable-api-derivation.md, A3):
@@ -74,7 +61,7 @@ const SHIPPED: readonly MacroDefinition[] = [
   getHandler,
   getRoute,
   // Dashboard read models (M-T1.3): one SINGLETON query-time projection
-  // per aggregate, aggregating the whole table in SQL.  The ui-side scaffold
+  // per aggregate, aggregating the whole table in SQL.  The ui-side `home`
   // renders the matching `Stat` cards from the same derivation
   // (`_dashboard-shared.ts`), so a card can't bind a projection this didn't
   // emit — the `pagedHandler`/`pagedRoute` split, applied again.

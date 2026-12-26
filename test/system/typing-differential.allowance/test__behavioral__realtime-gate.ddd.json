@@ -1,3 +1,0 @@
-{
-  "test/behavioral/realtime-gate.ddd :: ir-differs": {"n": 2, "why": "page-body builder calls lower to component records where the pass types a slot"}
-}

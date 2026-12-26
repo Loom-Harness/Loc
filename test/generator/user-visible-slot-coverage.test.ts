@@ -70,7 +70,6 @@ import {
   uiCapabilityOfFrameworkOrPlatform,
 } from "../../src/util/target-capabilities.js";
 import { USER_VISIBLE_SLOTS } from "../../src/util/user-visible-slots.js";
-import { forReferencePair } from "../_helpers/api-reads.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
@@ -344,12 +343,10 @@ const PROBES: readonly Probe[] = [
     // `Column` is shared by `Table` and `DataGrid`; the Table path is the one
     // every target renders (Flutter has no grid), so it is what the probe
     // authors.  The grid path has its own per-slot test in the walker suite.
+    // The rows are page state, which every target renders.
     primitive: "Column",
-    body: `QueryView {
-      of: ShopApi.Product.all,
-      paged: true,
-      data: rows => Table { rows: rows.items, Column { "SlotColumnHeader", o => Text { o.name } } }
-    }`,
+    body: `Table { rows: names, Column { "SlotColumnHeader", o => Text { o } } }`,
+    state: `state { names: string[] = ["a"] }`,
     sentinels: { columnHeader: "SlotColumnHeader" },
   },
 ];
@@ -475,9 +472,7 @@ describe("user-visible slots — every extracted slot is rendered by every pack"
       for (const probe of PROBES.filter((p) => admits(t, p))) {
         it(`renders ${probe.primitive}`, async () => {
           const build = t.platform === "elixir" ? phoenixSystem : system;
-          const files = await generateSystemFiles(
-            forReferencePair(build(t, probe.body, probe.state ?? "")),
-          );
+          const files = await generateSystemFiles(build(t, probe.body, probe.state ?? ""));
           const page = pageSourceOf(files, t);
           // De-vacuuming guard: a page that came back empty (or a pageSuffix
           // that matched the wrong file) would pass every `toContain` below by
@@ -503,9 +498,7 @@ describe("user-visible slots — every extracted slot is rendered by every pack"
 
         it(`translates ${probe.primitive}`, async () => {
           const build = t.platform === "elixir" ? phoenixSystem : system;
-          const files = await generateSystemFiles(
-            forReferencePair(build(t, probe.body, probe.state ?? "")),
-          );
+          const files = await generateSystemFiles(build(t, probe.body, probe.state ?? ""));
           const page = pageSourceOf(files, t);
           const catalog = catalogOf(files);
           for (const [role, sentinel] of Object.entries(probe.sentinels)) {

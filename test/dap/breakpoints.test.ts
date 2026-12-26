@@ -452,7 +452,7 @@ system SourceMapDemo {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   api SalesApi has routes(of: Sales)
-  ui SalesUi has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  ui SalesUi has pages(of: [SalesApi]), home { }
 
   deployable honoApi { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }
 }

@@ -505,6 +505,17 @@ const PROVIDERS: Record<string, FixHintProvider> = {
     return replaceNode(host, source, `Link to the page: \`${link}\`.`);
   },
 
+  // `Button("Go")` → `Button { "Go" }`.
+  "loom.page-element-parentheses": (d, doc, node) => {
+    const braces = (d.data as { suggestion?: unknown } | undefined)?.suggestion;
+    const host = enclosingMember(node);
+    if (typeof braces !== "string" || !host) return undefined;
+    const r = flagged(d, doc, host);
+    if (!r || r.start === r.end) return undefined;
+    const source = `${r.text.slice(0, r.start)}${braces}${r.text.slice(r.end)}`;
+    return replaceNode(host, source, "Write the page element with braces.");
+  },
+
   // A bare name that resolves to nothing, where the validator already computed
   // a did-you-mean candidate and handed it over on the diagnostic's `data`
   // channel → swap the typo for the suggestion.

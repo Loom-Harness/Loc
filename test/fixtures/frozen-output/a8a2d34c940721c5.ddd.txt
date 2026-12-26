@@ -11,7 +11,9 @@
           }
         }
         api DemoApi has routes(of: M)
-        ui DemoUi has scaffold(subdomains: [M]) {}
+        ui DemoUi {
+          page Home { route: "/" body: Heading { "DemoUi", level: 1 } }
+        }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         deployable phoenixApp {

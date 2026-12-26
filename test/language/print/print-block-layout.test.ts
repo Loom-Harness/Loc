@@ -103,10 +103,10 @@ describe("printExpr — lambda block bodies", () => {
     page P {
       route: "/p"
       state { count: int = 0 }
-      body: Button("Go", onClick: e => {
+      body: Button { "Go", onClick: e => {
         count := count + 1
         let t = count
-      })
+      } }
     }
   }
 }
@@ -121,13 +121,13 @@ describe("printExpr — lambda block bodies", () => {
         "  state {",
         "    count: int = 0",
         "  }",
-        "  body: Button(",
+        "  body: Button {",
         '    "Go",',
         "    onClick: e => {",
         "      count := count + 1",
         "      let t = count",
         "    }",
-        "  )",
+        "  }",
         "}",
       ].join("\n"),
     );

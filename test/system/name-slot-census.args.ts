@@ -9,31 +9,10 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
-  scaffold: {
-    resolves: "loom.macro-arg-unknown",
-    fixture: fx(
-      `system S { subdomain D { context C has handlers { aggregate T is optimisticallyConcurrent, has crud { name: string } } } ui U has scaffold(aggregates: [T], zzzNotAParam: 1) { } }`,
-      "zzzNotAParam",
-    ),
-  },
-  scaffoldAggregate: {
-    resolves: "loom.macro-arg-unknown",
-    fixture: fx(
-      `system S { subdomain D { context C has handlers { aggregate T is optimisticallyConcurrent, has crud { name: string } } } ui U has scaffoldAggregate(of: T, zzzNotAParam: 1) { } }`,
-      "zzzNotAParam",
-    ),
-  },
   routes: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
       `system S { subdomain D { context C has handlers { aggregate T is optimisticallyConcurrent, has crud { name: string } } } api A has routes(of: D, zzzNotAParam: 1) }`,
-      "zzzNotAParam",
-    ),
-  },
-  scaffoldContext: {
-    resolves: "loom.macro-arg-unknown",
-    fixture: fx(
-      `system S { subdomain D { context C has handlers { aggregate T is optimisticallyConcurrent, has crud { name: string } } } ui U has scaffoldContext(of: C, zzzNotAParam: 1) { } }`,
       "zzzNotAParam",
     ),
   },
@@ -103,20 +82,6 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
   home: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(`system S { ui U has home(zzzNotAParam: 1) { } }`, "zzzNotAParam"),
-  },
-  scaffoldSubdomain: {
-    resolves: "loom.macro-arg-unknown",
-    fixture: fx(
-      `system S { subdomain D { context C has handlers { aggregate T is optimisticallyConcurrent, has crud { name: string } } } ui U has scaffoldSubdomain(of: D, zzzNotAParam: 1) { } }`,
-      "zzzNotAParam",
-    ),
-  },
-  scaffoldWorkflow: {
-    resolves: "loom.macro-arg-unknown",
-    fixture: fx(
-      `system S { subdomain D { context C has handlers { aggregate T is optimisticallyConcurrent, has crud { name: string } workflow w { x: string } } } ui U has scaffoldWorkflow(of: w, zzzNotAParam: 1) { } }`,
-      "zzzNotAParam",
-    ),
   },
   shareable: {
     resolves: "loom.macro-arg-unknown",

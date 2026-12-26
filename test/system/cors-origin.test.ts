@@ -43,7 +43,7 @@ system Shop {
       aggregate Order is optimisticallyConcurrent { code: string }
     }
   }
-  ui Web has scaffold(aggregates: [Order], api: [OrdersApi]) {
+  ui Web has pages(of: [OrdersApi]), home {
   }
   api OrdersApi has routes(of: Sales)
   storage pg { type: postgres }
@@ -57,7 +57,7 @@ system Shop {
   }
   deployable web {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     ui: Web { OrdersApi: api }
     port: 5173

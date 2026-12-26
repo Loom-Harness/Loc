@@ -1,3 +1,0 @@
-{
-  "test/system/diagnostic-firing-census.test.ts#ca2fdc515e :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

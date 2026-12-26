@@ -1,12 +1,9 @@
 // ---------------------------------------------------------------------------
 // `loom.ui-aggregate-unserved` — a ui page reading an aggregate its frontend's
-// `targets:` backend does not serve (eval-closure item #18 / G8-02).
+// `targets:` backend does not serve.
 //
-// Two node backends: `api` serves Notes, `tasksApi` serves Tasks.  The ui
-// scaffolds BOTH subdomains, but the frontend `web` targets only `api`.  Before
-// the gate this parsed with 0 errors and then:
-//   `generate` exited 0 and `pages/tasks/list.tsx` imported `../../api/task`,
-//   a module never written (TS2307).
+// Two node backends: `api` serves Notes, `tasksApi` serves Tasks, and the
+// frontend `web` targets only `api`.
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
@@ -23,7 +20,7 @@ const selfHosted = (frontend?: string): frontend is string =>
   frontend === "feliz" || frontend === "flutter";
 
 const system = (opts: {
-  scaffold: string;
+  macros: string;
   uiMembers?: string;
   apiContexts?: string;
   apiServes?: string;
@@ -62,7 +59,7 @@ system S {
     serves: TasksApi
     port: 3002
   }
-  ui Web ${opts.scaffold} {
+  ui Web ${opts.macros} {
     ${selfHosted(opts.frontend) ? "" : `framework: ${opts.frontend ?? "react"}`}
     ${opts.uiMembers ?? ""}
   }
@@ -85,43 +82,37 @@ async function diags(src: string) {
 const hits = async (src: string) => (await diags(src)).filter((d) => d.code === CODE);
 
 describe(CODE, () => {
-  it("fires for a scaffolded subdomain the targets: backend does not serve ", async () => {
-    const found = await hits(
-      system({ scaffold: "has scaffold(subdomains: [Notes, Tasks], api: [NotesApi])" }),
-    );
-    // Once per unserved context — not once per page.
-    expect(found).toHaveLength(1);
-    const [d] = found;
-    expect(d.severity).toBe("error");
-    expect(d.source).toBe("web/Web");
-    // Names the ui, the subdomain, the context, the targets: deployable, the
-    // pages, and the fixes.
-    expect(d.message).toContain("ui 'Web'");
-    expect(d.message).toContain("subdomain 'Tasks'");
-    expect(d.message).toContain("context 'TasksCtx'");
-    expect(d.message).toContain("frontend deployable 'web'");
-    expect(d.message).toContain("against 'api' (its 'targets:')");
-    expect(d.message).toContain("page List (/tasks)");
-    expect(d.message).toContain("scaffold(subdomains: …)");
-    expect(d.message).not.toContain("NoteCtx'");
-  });
-
   it("fires for a hand-written page reading an unserved aggregate", async () => {
     const found = await hits(
       system({
-        scaffold: "",
+        macros: "",
         uiMembers: `page Board { route: "/board"
           body: Stack { CreateForm { of: Task } } }`,
       }),
     );
     expect(found).toHaveLength(1);
-    expect(found[0].message).toContain("page Board (/board)");
+    const [d] = found;
+    expect(d.severity).toBe("error");
+    expect(d.source).toBe("web/Web");
+    // Names the ui, the subdomain, the context, the targets: deployable, the
+    // page, and the fixes.
+    expect(d.message).toContain("ui 'Web'");
+    expect(d.message).toContain("subdomain 'Tasks'");
+    expect(d.message).toContain("context 'TasksCtx'");
+    expect(d.message).toContain("frontend deployable 'web'");
+    expect(d.message).toContain("against 'api' (its 'targets:')");
+    expect(d.message).toContain("page Board (/board)");
+    expect(d.message).toContain("'pages(of: …)'");
   });
 
   it("fires on every frontend, not just a react web bundle", async () => {
     for (const frontend of ["react", "vue", "svelte", "angular", "feliz", "flutter"]) {
       const found = await hits(
-        system({ scaffold: "has scaffold(subdomains: [Notes, Tasks], api: [NotesApi])", frontend }),
+        system({
+          macros: "",
+          uiMembers: `page Board { route: "/board" body: CreateForm { of: Task } }`,
+          frontend,
+        }),
       );
       expect(
         found.map((d) => d.source),
@@ -130,17 +121,15 @@ describe(CODE, () => {
     }
   });
 
-  it("stays silent when the scaffold selects only served subdomains", async () => {
-    expect(
-      await hits(system({ scaffold: "has scaffold(subdomains: [Notes], api: [NotesApi])" })),
-    ).toEqual([]);
+  it("stays silent when the pages read only served apis", async () => {
+    expect(await hits(system({ macros: "has pages(of: [NotesApi]), home" }))).toEqual([]);
   });
 
-  it("stays silent when the targets: backend serves every scaffolded subdomain", async () => {
+  it("stays silent when the targets: backend serves every api", async () => {
     expect(
       await hits(
         system({
-          scaffold: "has scaffold(subdomains: [Notes, Tasks], api: [NotesApi])",
+          macros: "has pages(of: [NotesApi]), home",
           apiContexts: "[NotesCtx, TasksCtx]",
           apiServes: "[NotesApi, TasksApi]",
           apiDataSources: "[notesState, tasksState]",
@@ -154,7 +143,7 @@ describe(CODE, () => {
     expect(
       await hits(
         system({
-          scaffold: "",
+          macros: "",
           uiMembers: `page Board { route: "/board"
             body: QueryView {
               of: Note.all,
@@ -196,7 +185,7 @@ language Domain { term Note { plural: Notes } }
 describe(`${CODE} — the target serves no covering api`, () => {
   // A page that names no api: one that does is refused at its binding first.
   const notes = {
-    scaffold: "",
+    macros: "",
     uiMembers: `page New { route: "/new" body: Stack { CreateForm { of: Note } } }`,
   };
 
@@ -213,6 +202,6 @@ describe(`${CODE} — the target serves no covering api`, () => {
   });
 
   it("is quiet for a ui that reads no aggregate", async () => {
-    expect(await hits(system({ scaffold: "", apiServes: "none" }))).toEqual([]);
+    expect(await hits(system({ macros: "", apiServes: "none" }))).toEqual([]);
   });
 });

@@ -1,3 +1,0 @@
-{
-  "test/generator/react/walker-call-method.test.ts#03b6f4673b :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge"}
-}

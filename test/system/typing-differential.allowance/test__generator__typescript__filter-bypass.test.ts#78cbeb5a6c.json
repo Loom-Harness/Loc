@@ -1,4 +1,4 @@
 {
-  "test/generator/typescript/filter-bypass.test.ts#78cbeb5a6c :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
-  "test/generator/typescript/filter-bypass.test.ts#78cbeb5a6c :: unknown{unresolved-name}": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+  "test/generator/typescript/filter-bypass.test.ts#4147db25e1 :: ir-differs": {"n": 1, "why": "`null` literals (the pass types them never?): the IR, which has no type for \"no value\", carries its string placeholder"},
+  "test/generator/typescript/filter-bypass.test.ts#4147db25e1 :: unknown{unresolved-name}": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
 }

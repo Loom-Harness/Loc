@@ -1,3 +1,0 @@
-{
-  "test/system/diagnostic-firing-census.test.ts#a33acfd48a :: ir-differs": {"n": 1, "why": "the page body (InstanceView): a UI builder call lowers to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"}
-}

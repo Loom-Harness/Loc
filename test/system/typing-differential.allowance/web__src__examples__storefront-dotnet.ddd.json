@@ -1,3 +1,3 @@
 {
-  "web/src/examples/storefront-dotnet.ddd :: ir-differs": {"n": 10, "why": "the legacy count of 9 (page and expression chains typed differently), plus a bare `null` literal in an optional-field guard (`x == null || …`): the pass types it never?, the IR's untyped null literal carries the field-type placeholder"}
+  "web/src/examples/storefront-dotnet.ddd :: ir-differs": {"n": 1, "why": "`null` literals (the pass types them never?): the IR, which has no type for \"no value\", carries its string placeholder"}
 }

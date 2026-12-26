@@ -100,7 +100,9 @@ describe.skipIf(!ENABLED)("gateway — one sign-in over the parts it gathers", (
     const { loom } = await generateGatewayFilesAndLoom(source);
     // A German tree with one translation: the gateway's label for the console.
     const catalog = buildMessageCatalog(loom.systems[0]!);
-    const opsKey = Object.keys(catalog).find((k) => catalog[k] === "Operations");
+    const opsKey = Object.keys(catalog).find(
+      (k) => k.startsWith("site.apps.") && catalog[k] === "Operations",
+    );
     expect(opsKey).toBeDefined();
     const translations = new Map([["de", { [opsKey as string]: "Betrieb" }]]);
     writeGenerated(out, await generateGatewayFiles(source, { translations }));
@@ -158,7 +160,7 @@ describe.skipIf(!ENABLED)("gateway — one sign-in over the parts it gathers", (
       page.on("requestfailed", (r) => trail.push(`FAILED ${r.url()} ${r.failure()?.errorText}`));
       try {
         // Signed out, a console page shows only the Sign in screen.
-        await page.goto(`${GATEWAY}/ops/products`);
+        await page.goto(`${GATEWAY}/ops/apps`);
         const signIn = page.getByRole("button", { name: "Sign in" });
         await signIn.waitFor({ timeout: 60_000 });
         expect((await page.request.get(`${GATEWAY}/api/auth/me`)).status()).not.toBe(200);
@@ -169,7 +171,7 @@ describe.skipIf(!ENABLED)("gateway — one sign-in over the parts it gathers", (
         await page.fill("#username", "demo");
         await page.fill("#password", "demo");
         await page.click("#kc-login");
-        await page.waitForURL(`${GATEWAY}/ops/products`, { timeout: 60_000 });
+        await page.waitForURL(`${GATEWAY}/ops/apps`, { timeout: 60_000 });
         await expect
           .poll(async () => (await page.request.get(`${GATEWAY}/api/auth/me`)).status(), {
             timeout: 30_000,

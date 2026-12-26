@@ -52,7 +52,7 @@ async function closesTheLoop(
   return applied.text;
 }
 
-const BAD = `context Sales {
+const BAD = `context Sales has handlers {
   aggregate Order {
     customer: Customer
     lines: OrderLine[]
@@ -107,7 +107,7 @@ describe("fix-hints", () => {
   });
 
   it("reserved-derived-on-vo: dropping 'derived' fixes it (round-trip clean)", async () => {
-    const VO = `context Sales {
+    const VO = `context Sales has handlers {
   valueObject Cost {
     amount: int
     derived display: string = "x"
@@ -135,7 +135,7 @@ describe("fix-hints", () => {
   });
 
   it("token-nullable: dropping '?' makes the token field non-optional (round-trip clean)", async () => {
-    const TOK = `context Sales {
+    const TOK = `context Sales has handlers {
   aggregate Order {
     etag: string? token
     total: int
@@ -169,14 +169,14 @@ describe("fix-hints", () => {
   it("web-deployable-missing-ui: appends `ui: <Name>` (single ui, round-trip clean)", async () => {
     const SYS = `system S {
   context Sales has handlers { aggregate Order is optimisticallyConcurrent { total: int } }
-  ui Web has scaffold(subdomains: [Sales]) {}
+  ui Web has pages(of: [ShopApi]), home {}
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] dataSources: [st] port: 3000   serves: none
 }
   deployable web {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     port: 3001
   }
@@ -214,11 +214,11 @@ describe("fix-hints", () => {
   subdomain D { context Sales has handlers { aggregate Order has crud { total: int } } }
   api SalesApi has routes(of: D)
   api AdminApi has routes(of: D)
-  ui Web { page P { route: "/" body: Stack { Text { SalesApi.Order.all.isLoading }, Text { AdminApi.Order.all.isLoading } } } }
+  ui Web { page P { route: "/" body: Stack { Text { SalesApi.listOrder().isLoading }, Text { AdminApi.listOrder().isLoading } } } }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] dataSources: [st] serves: [SalesApi, AdminApi] port: 3000 }
-  deployable web { platform: web design: mantine targets: api ${mount} port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ${mount} port: 3001 }
 }`;
     const { doc, model, diagnostics } = await parseString(src);
     const report = buildValidateReport({
@@ -239,13 +239,13 @@ describe("fix-hints", () => {
   it("deployable-missing-ui: offers a `choose` when several ui blocks exist", async () => {
     const SYS = `system S {
   context Sales has handlers { aggregate Order is optimisticallyConcurrent { total: int } }
-  ui Web has scaffold(subdomains: [Sales]) {}
-  ui Admin has scaffold(subdomains: [Sales]) {}
+  ui Web has pages(of: [ShopApi]), home {}
+  ui Admin has pages(of: [ShopApi]), home {}
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] dataSources: [st] port: 3000   serves: none
 }
-  deployable web { platform: web design: mantine targets: api port: 3001 }
+  deployable web { platform: web design: shadcn targets: api port: 3001 }
 }`;
     const { doc, model, diagnostics } = await parseString(SYS);
     const report = buildValidateReport({
@@ -273,7 +273,7 @@ describe("fix-hints", () => {
   // back out of the message prose).
   // -------------------------------------------------------------------------
 
-  const TYPO = `context Sales {
+  const TYPO = `context Sales has handlers {
   aggregate Order {
     qty: int
     operation bump(by: int) { qty := qtyy + by }
@@ -318,7 +318,7 @@ describe("fix-hints", () => {
   // repair that ui land actually gained.)
   it("unknown-name: fixes a typo inside a value object member (was unaddressable)", async () => {
     const fixed = await closesTheLoop(
-      `context Sales {
+      `context Sales has handlers {
   valueObject Cost {
     amount: int
     derived doubled: int = amountt * 2
@@ -354,7 +354,7 @@ describe("fix-hints", () => {
     }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [st] serves: ShopApi port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: Admin port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: Admin port: 3001 }
 }
 `,
       "loom.bindable-input-value-arg",
@@ -390,10 +390,24 @@ describe("fix-hints", () => {
     expect(fixed).toContain('to: Back.Board("one")');
   });
 
+  it("page-element-parentheses: the call becomes the element with braces", async () => {
+    const fixed = await closesTheLoop(
+      `system Shop {
+  ui Admin {
+    page Home { route: "/" body: Stack { Heading("Orders (all)", level: 2), Text { "x" } } }
+  }
+}
+`,
+      "loom.page-element-parentheses",
+      { kind: "replace-text", op: "replace" },
+    );
+    expect(fixed).toContain('Heading { "Orders (all)", level: 2 }');
+  });
+
   it("unknown-name: no hint when the validator computed no suggestion", async () => {
     // `zzzzzzzz` is nowhere near an in-scope name, so `suggest` returns
     // undefined, no `data` is attached, and the provider stays silent.
-    const report = await reportFor(`context Sales {
+    const report = await reportFor(`context Sales has handlers {
   aggregate Order {
     qty: int
     operation bump(by: int) { qty := zzzzzzzz + by }
@@ -410,7 +424,7 @@ describe("fix-hints", () => {
 
   it("entity-field-optional-collection: drops the '?' (round-trip clean)", async () => {
     const fixed = await closesTheLoop(
-      `context Sales {
+      `context Sales has handlers {
   aggregate Order {
     entity Line { qty: int }
     lines: Line[]?
@@ -425,7 +439,7 @@ describe("fix-hints", () => {
 
   it("entity-field-modifier: drops a flag modifier (round-trip clean)", async () => {
     const fixed = await closesTheLoop(
-      `context Sales {
+      `context Sales has handlers {
   aggregate Order {
     entity Line { qty: int }
     line: Line provenanced
@@ -444,7 +458,7 @@ describe("fix-hints", () => {
     // companion "default has type int but the field is declared Line" error is
     // the same defect seen by the type checker; it clears with the same fix.)
     const fixed = await closesTheLoop(
-      `context Sales {
+      `context Sales has handlers {
   aggregate Order {
     entity Line { qty: int }
     line: Line = 1
@@ -459,7 +473,7 @@ describe("fix-hints", () => {
 
   it("entity-field-modifier: drops a named `check name: …` whole (round-trip clean)", async () => {
     const fixed = await closesTheLoop(
-      `context Sales {
+      `context Sales has handlers {
   aggregate Order {
     entity Line { qty: int }
     line: Line check lineValid: 1 > 0
@@ -474,7 +488,7 @@ describe("fix-hints", () => {
 
   it("test-redundant-for: drops the redundant `for` head (round-trip clean)", async () => {
     const fixed = await closesTheLoop(
-      `context Sales {
+      `context Sales has handlers {
   aggregate Order {
     qty: int
     test "keeps qty" for Order { expect(1).toBe(1) }
@@ -490,7 +504,7 @@ describe("fix-hints", () => {
     // A `test` sitting beside its aggregate in the context is not in the patch
     // applier's address space, so the provider declines rather than emitting a
     // target `applyPatches` would reject.
-    const report = await reportFor(`context Sales {
+    const report = await reportFor(`context Sales has handlers {
   aggregate Order { qty: int }
   test "hoisted" for Sales { expect(1).toBe(1) }
 }`);
@@ -504,7 +518,7 @@ describe("fix-hints", () => {
     // of OTHER aggregates out of every bare-name type position, so the
     // reference fails linking and `checkTypeReferences` never sees a resolved
     // foreign part.  Pinned so the drop is a fact, not an assumption.
-    const { diagnostics } = await parseString(`context Sales {
+    const { diagnostics } = await parseString(`context Sales has handlers {
   aggregate Order {
     line: Line
   }
@@ -524,7 +538,7 @@ describe("fix-hints", () => {
 
   it("applier-on-non-event-sourced: inserts `persistedAs: eventLog` (round-trip clean)", async () => {
     const fixed = await closesTheLoop(
-      `context Core {
+      `context Core has handlers {
   event Bumped { counter: Counter id, by: int }
   aggregate Counter {
     total: int
@@ -541,7 +555,7 @@ describe("fix-hints", () => {
   it("applier-on-non-event-sourced: no hint when a `with` clause holds the header slot", async () => {
     // `header-end` splices just before the `{`, which would land AFTER the
     // trailing `with …` clause and no longer parse.
-    const report = await reportFor(`context Core {
+    const report = await reportFor(`context Core has handlers {
   event Bumped { counter: Counter id, by: int }
   aggregate Counter is timestamped, attributed {
     total: int
@@ -556,7 +570,7 @@ describe("fix-hints", () => {
 
   it("workflow-applier-on-non-event-sourced: inserts `persistedAs: eventLog` (round-trip clean)", async () => {
     const fixed = await closesTheLoop(
-      `context Core {
+      `context Core has handlers {
   aggregate Job persistedAs: eventLog {
     label: string
     create start() { emit Started { job: id } }

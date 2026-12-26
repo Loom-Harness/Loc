@@ -57,7 +57,7 @@ describe("feliz — the `now()` literal", () => {
     page Sched {
       route: "/s"
       state { until: datetime = now() }
-      body: Text(string(until))
+      body: Text { string(until) }
     }`);
     expect(fs).toContain("Until: System.DateTime");
     expect(fs).toContain("Until = System.DateTime.UtcNow");
@@ -71,7 +71,7 @@ describe("feliz — the `now()` literal", () => {
       route: "/s"
       state { until: datetime = now() }
       action push() { until := now() }
-      body: Button("go", onClick: push)
+      body: Button { "go", onClick: push }
     }`);
     expect(fs).toContain("{ model with Until = System.DateTime.UtcNow }");
     expect(fs).not.toMatch(/Until = now\b/);
@@ -83,8 +83,8 @@ describe("feliz — the `now()` literal", () => {
       route: "/s"
       state { until: datetime = now() }
       body: match {
-        until < now() => Text("late")
-        else          => Text("ok")
+        until < now() => Text { "late" }
+        else          => Text { "ok" }
       }
     }`);
     expect(fs).toContain("(model.Until < System.DateTime.UtcNow)");

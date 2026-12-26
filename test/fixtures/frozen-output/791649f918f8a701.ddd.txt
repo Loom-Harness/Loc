@@ -17,19 +17,7 @@ system Shop {
   // denyByDefault default an ungated list read refuses the build (M-T3.19).
   auth { enforcement: opt oidc { issuer: "https://issuer.example", clientId: "web" } }
   ui WebApp {
-    page OrderList {
-      route: "/orders"
-      title: "Orders"
-      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
-      body: Stack {
-        QueryView {
-          of: SalesApi.Order.all(pageNum, 20, sortKey, sortDir),
-          paged: true,
-          empty: Text { "none" },
-          data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages, Column { "Display", o => o.display, sortable: true, field: "display" } }
-        }
-      }
-    }
+    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
   }
   deployable d {
     platform: elixir
@@ -37,7 +25,7 @@ system Shop {
     contexts: [Orders]
     dataSources: [ordersState]
     serves: SalesApi
-    ui: WebApp { SalesApi: d }
+    ui: WebApp
     port: 4000
     auth: required
   }

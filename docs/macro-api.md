@@ -184,7 +184,7 @@ Used by the context- and api-target scaffold macros.
 |---|---|
 | `page(name, props)` | A `Page` declaration. |
 | `routeProp(s)` / `bodyProp(expr)` / `pageMenuMeta(entries)` | Props inside a page. |
-| `callExpr(target, args)` | A call expression — used to invoke builtin primitives like `Stack(...)`, `Heading(...)`. |
+| `callExpr(target, args)` | A page element with braces when `target` is a built-in primitive (`Stack { … }`, `Heading { … }`), else a call expression. |
 | `stringLit(s)` / `boolLit(b)` | Literal expressions. |
 | `nameRefExpr(name)` | A bare-name reference expression. |
 | `area(name, members)` | An `area` grouping pages. |

@@ -7,23 +7,15 @@
 //
 // The entity-history read is none of those: it is SYNTHESIZED at phase ⑥
 // (`ensureHistoryFind`, src/ir/util/audit-history.ts) onto every `audited`
-// aggregate that will serve one.  The allowlist could not see it, so exactly
-// one of the two spellings of the SAME call validated:
+// aggregate that will serve one.  The allowlist could not see it.
 //
-//     QueryView { of: Product.history(id), … }         // bare — accepted
-//     QueryView { of: SalesApi.Product.history(id), … }   // api handle — REFUSED
-//
-// …and the refused one is the spelling `scaffoldDetails` itself emits whenever
-// the ui declares an api handle (`queryRoot()` in `_body-builders.ts`).  So a
-// hand-written page could not say what the scaffold says, which is the whole
-// promise of the customization gradient.
-//
-// The fix derives allowlist membership from the `audited` AST flag, through the
-// one shared predicate the scaffold macro uses (`src/util/audit-ast.ts`), so
-// "the macro emits the section" and "the validator accepts the call" cannot
-// disagree.  These cases pin BOTH halves: that the two spellings validate, that
-// they lower to the same read, and that the allowlist did not just go blanket-
-// permissive (a non-audited aggregate still refuses `history`).
+// Allowlist membership derives from the `audited` AST flag, through the one
+// shared predicate the page macros use (`src/util/audit-ast.ts`).  A page of any
+// target refuses the aggregate-shaped read later, at phase ⑦
+// (`loom.ui-read-api-shaped`), and names the api read to write instead; these
+// cases pin that the AST check does not answer first with a wrong reason, and
+// that the allowlist is not blanket-permissive (a non-audited aggregate still
+// refuses `history`).
 
 import { NodeFileSystem } from "langium/node";
 import { parseHelper } from "langium/test";
@@ -31,7 +23,6 @@ import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { diagText } from "../_helpers/diagnostics.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
 
 /** `of:` subject of the page's `QueryView`, with the api-handle root — when
  *  present — stripped, so the two spellings are compared on what they actually
@@ -74,22 +65,6 @@ async function errorsFor(source: string): Promise<string[]> {
   return (doc.diagnostics ?? []).filter((d) => d.severity === 1).map(diagText);
 }
 
-/** The generated Detail page component — the observable end of "lowers to the
- *  same read".  The two spellings do NOT produce identical IR (the api-handle
- *  form keeps its `<handle>.` root as a member access, the bare form does not),
- *  and they are not supposed to: `isEntityHistoryRead`
- *  (`src/generator/_walker/history-read.ts`) accepts both receiver shapes on
- *  purpose.  What must not differ is what comes OUT — same hook, same
- *  `Timeline`, same file. */
-async function detailPageSource(source: string): Promise<string> {
-  const files = await generateSystemFiles(source);
-  const entry = [...files].find(([p]) => /pages\/detail\.tsx$/.test(p));
-  if (!entry) {
-    throw new Error(`no generated Detail page among: ${[...files.keys()].join(", ")}`);
-  }
-  return entry[1];
-}
-
 const AUDITED = "Product is changeAudited";
 const PLAIN = "Product";
 
@@ -99,21 +74,10 @@ describe("the derived history(id) read in the phase-④ api-body allowlist", () 
     expect(errors.filter((e) => /history/.test(e))).toEqual([]);
   });
 
-  it("accepts the API-HANDLE spelling — the one the scaffold itself emits", async () => {
+  it("accepts the API-HANDLE spelling", async () => {
     const errors = await errorsFor(SYS("SalesApi.Product.history(id)", AUDITED));
     expect(errors.filter((e) => /history/.test(e))).toEqual([]);
   });
-
-  it("generates the same page from both spellings", async () => {
-    const bare = await detailPageSource(SYS("Product.history(id)", AUDITED));
-    const viaApi = await detailPageSource(SYS("SalesApi.Product.history(id)", AUDITED));
-    expect(viaApi).toBe(bare);
-    // …and it really is the history read that was rendered, not two identically
-    // empty pages: the derived `useHistory<Agg>` hook has to be bound to the
-    // route id, and the `Timeline` primitive expanded into its markup.
-    expect(bare).toMatch(/useHistoryProduct\(id\)/);
-    expect(bare).toMatch(/app-timeline/);
-  }, 120_000);
 
   it("still refuses history on an aggregate that serves no history read", async () => {
     // The allowlist must stay DERIVED, not blanket-permissive: a non-audited

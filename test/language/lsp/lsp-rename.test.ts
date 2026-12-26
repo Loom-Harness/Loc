@@ -363,7 +363,7 @@ describe("RenameProvider — system-scoped declarations", () => {
   }
   deployable web {
     platform: web
-    design: mantine
+    design: shadcn
     targets: backend
     ui: WebUi
     port: 3000
@@ -398,13 +398,13 @@ describe("RenameProvider — macro arguments", () => {
     bindUiApis(`
 system S {
   api SalesApi has routes(of: ${at("routes")}Sales)
-  ui Web has scaffold(subdomains: [${at("list")}Sales], api: [SalesApi]) { }
+  ui Web has pages(of: [SalesApi]), home { }
   subdomain ${at("decl")}Sales {
     context Orders has handlers { aggregate Order has crud { n: int } }
   }
 }`);
 
-  it.each(["decl", "routes", "list"])("renames a subdomain from the %s site", async (spot) => {
+  it.each(["decl", "routes"])("renames a subdomain from the %s site", async (spot) => {
     const result = await renameAt(
       source((s) => (s === spot ? "<|>" : "")),
       "Selling",
@@ -420,6 +420,6 @@ system S {
       position: doc.textDocument.positionAt(text.indexOf("Sales {")),
       context: { includeDeclaration: true },
     });
-    expect(refs.map((r) => doc.textDocument.getText(r.range))).toEqual(["Sales", "Sales", "Sales"]);
+    expect(refs.map((r) => doc.textDocument.getText(r.range))).toEqual(["Sales", "Sales"]);
   });
 });

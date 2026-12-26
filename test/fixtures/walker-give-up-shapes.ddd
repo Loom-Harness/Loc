@@ -6,7 +6,7 @@
 // warning(s)` on this file — that is the point of it.  Each one reaches a
 // give-up in the frontend body walker, and before M-T9.55's third slice each
 // left only a sentence of emitter prose in a generated comment: findable (the
-// `loom:unrendered` sentinel, #2843) but not explicable, with no code to look
+// `codegen:unrendered` sentinel, #2843) but not explicable, with no code to look
 // up and nothing for a census or a future `generate system` pass to group on.
 //
 //   Timeline { }                  no `of:`/positional entries

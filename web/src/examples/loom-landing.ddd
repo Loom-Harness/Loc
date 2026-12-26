@@ -36,7 +36,6 @@ component Hero(
   eyebrow:        string,
   titleLine1:     string,
   titleLine2:     string,
-  titleGradient:  string,
   subtitle:       string
 ) {
   body: Container {
@@ -44,16 +43,16 @@ component Hero(
     Stack {
       Badge { eyebrow },
       Heading { titleLine1, level: 1 },
-      Heading { titleLine2, level: 1, gradient: titleGradient },
+      Heading { titleLine2, level: 1, gradient: "linear-gradient(120deg, #b58cff 0%, #6fd1ff 50%, #ffb98a 100%)" },
       Text { subtitle }
     },
     size: "xl"
   }
 }
 
-component FeatureCard(iconName: string, title: string, body: string) {
+component FeatureCard(icon: slot, title: string, body: string) {
   body: Card {
-    Group { Icon { name: iconName, size: "md" }, Heading { title, level: 4 } },
+    Group { icon, Heading { title, level: 4 } },
     Text { body }
   }
 }

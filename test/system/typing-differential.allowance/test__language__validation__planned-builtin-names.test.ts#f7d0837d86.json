@@ -1,3 +1,0 @@
-{
-  "test/language/validation/planned-builtin-names.test.ts#f7d0837d86 :: ir-differs": {"n": 1, "why": "a model written to be refused (a reserved or retired built-in name): its typing is not the subject"}
-}

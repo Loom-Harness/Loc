@@ -28,11 +28,11 @@ const DOMAIN = `
   storage pg { type: postgres }
 `;
 
-const GRID = `QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
-  Column("Name", o => o.name, sortable: true, filterable: true),
-  Column("Tier", o => o.tier, sortable: true),
+const GRID = `QueryView { of: SalesApi.listCustomer(), data: rows => DataGrid {
+  Column { "Name", o => o.name, sortable: true, filterable: true },
+  Column { "Tier", o => o.tier, sortable: true },
   rows: rows, multiSort: true, columnVisibility: true, pageSize: 25,
-  testid: "customers-grid") }`;
+  testid: "customers-grid" } }`;
 
 async function genPage(body: string, state = ""): Promise<string> {
   const files = await generateSystemFiles(
@@ -45,7 +45,7 @@ async function genPage(body: string, state = ""): Promise<string> {
       storage loomDb { type: postgres }
       resource ordersState { for: Orders, kind: state, use: loomDb }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-      deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+      deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
     }
   `),
   );
@@ -84,7 +84,7 @@ describe("DataGrid — child-component emission", () => {
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
     `),
     );
@@ -146,9 +146,9 @@ describe("DataGrid — TanStack wiring", () => {
 describe("DataGrid — feature gating", () => {
   it("omits filter state and the filtered row model when no column is filterable", async () => {
     const page = await genPage(
-      `QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
-        Column("Name", o => o.name, sortable: true),
-        rows: rows, testid: "plain-grid") }`,
+      `QueryView { of: SalesApi.listCustomer(), data: rows => DataGrid {
+        Column { "Name", o => o.name, sortable: true },
+        rows: rows, testid: "plain-grid" } }`,
     );
     expect(page).not.toContain("getFilteredRowModel");
     expect(page).not.toContain("ColumnFiltersState");
@@ -162,10 +162,10 @@ describe("DataGrid — feature gating", () => {
     // It shipped because the sort/filter assertions below never compiled the
     // emitted file — the generated-project `tsc` gate has no computed-cell grid.
     const page = await genPage(
-      `QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
-        Column("Name", o => Badge(o.name)),
-        Column("Tier", o => o.tier, sortable: true),
-        rows: rows, testid: "computed-grid") }`,
+      `QueryView { of: SalesApi.listCustomer(), data: rows => DataGrid {
+        Column { "Name", o => Badge { o.name } },
+        Column { "Tier", o => o.tier, sortable: true },
+        rows: rows, testid: "computed-grid" } }`,
     );
     expect(page).toContain(
       "cell: ({ row }) => { const record = row.original as CellRow; " +
@@ -182,9 +182,9 @@ describe("DataGrid — feature gating", () => {
     // accessorKey to sort or filter BY VALUE — the flags must not be emitted
     // as `true` and then silently ignored by TanStack.
     const page = await genPage(
-      `QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
-        Column("Name", o => Badge(o.name), sortable: true, filterable: true),
-        rows: rows, testid: "computed-grid") }`,
+      `QueryView { of: SalesApi.listCustomer(), data: rows => DataGrid {
+        Column { "Name", o => Badge { o.name }, sortable: true, filterable: true },
+        rows: rows, testid: "computed-grid" } }`,
     );
     expect(page).toContain("enableSorting: false");
     expect(page).toContain("enableColumnFilter: false");
@@ -203,11 +203,11 @@ describe("DataGrid — feature gating", () => {
 
 const SEL_STATE = "state { picked: string[] }";
 
-const SEL_GRID = `Stack(
-  Text("count: {picked.length}"),
-  QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
-    Column("Name", o => o.name, sortable: true),
-    rows: rows, selection: picked, testid: "sel-grid") })`;
+const SEL_GRID = `Stack {
+  Text { "count: {picked.length}" },
+  QueryView { of: SalesApi.listCustomer(), data: rows => DataGrid {
+    Column { "Name", o => o.name, sortable: true },
+    rows: rows, selection: picked, testid: "sel-grid" } } }`;
 
 describe("DataGrid — row selection", () => {
   it("threads the page's state setter in as a prop", async () => {
@@ -284,8 +284,8 @@ describe("DataGrid — row selection", () => {
 describe("DataGrid — Table is untouched", () => {
   it("a plain Table still renders inline, with no child component", async () => {
     const page = await genPage(
-      `QueryView { of: SalesApi.Customer.all, data: rows => Table(
-        Column("Name", o => o.name), rows: rows) }`,
+      `QueryView { of: SalesApi.listCustomer(), paged: true, data: rows => Table {
+        Column { "Name", o => o.name }, rows: rows.items } }`,
     );
     expect(page).not.toContain("useReactTable");
     expect(page).not.toContain("@tanstack/react-table");
@@ -299,11 +299,11 @@ describe("DataGrid — money columns get a numeric comparator", () => {
     // decimal TEXT: an ascending sort comes out [10, 100, 9].  Verified against
     // real table-core + decimal.js before the fix.
     const page = await genPage(
-      `QueryView { of: SalesApi.Invoice.all, data: rows => DataGrid(
-        Column("Ref", o => o.ref, sortable: true),
-        Column("Amount", o => o.amount, sortable: true),
-        Column("Qty", o => o.qty, sortable: true),
-        rows: rows, testid: "invoice-grid") }`,
+      `QueryView { of: SalesApi.listInvoice(), data: rows => DataGrid {
+        Column { "Ref", o => o.ref, sortable: true },
+        Column { "Amount", o => o.amount, sortable: true },
+        Column { "Qty", o => o.qty, sortable: true },
+        rows: rows, testid: "invoice-grid" } }`,
     );
     // Only the money column — a string and an int compare correctly already,
     // and overriding them would FORK TanStack's `text`/`alphanumeric` choice.
@@ -319,9 +319,9 @@ describe("DataGrid — money columns get a numeric comparator", () => {
 
   it("omits the helper entirely when no column needs it", async () => {
     const page = await genPage(
-      `QueryView { of: SalesApi.Invoice.all, data: rows => DataGrid(
-        Column("Ref", o => o.ref, sortable: true),
-        rows: rows, testid: "plain-grid") }`,
+      `QueryView { of: SalesApi.listInvoice(), data: rows => DataGrid {
+        Column { "Ref", o => o.ref, sortable: true },
+        rows: rows, testid: "plain-grid" } }`,
     );
     expect(page).not.toContain("compareDecimal");
     expect(page).not.toContain("type Row");

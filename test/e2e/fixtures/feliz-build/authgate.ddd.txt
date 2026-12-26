@@ -22,24 +22,19 @@ system GateShop {
       requires currentUser.role == admin
       body: Heading { "Admin Console", level: 1 }
     }
-    // A gated ONE-CLICK action: the byId detail hosts Action { p.activate },
-    // whose op requires currentUser.role == admin — a native F# dispatch
-    // (POST /{id}/activate) hidden from non-admins via the decoded claims.
-    // Proves the Action primitive + action-button gating.
-    page ProductDetail {
-      route: "/products/:id"
-      body: QueryView {
-        of: ShopApi.Product.byId(id), single: true,
-        loading: Text { "Loading…" }, error: Text { "err" }, empty: Text { "none" },
-        data: p => Stack {
-          Heading { p.name, level: 1 },
-          Action { p.activate }
-        }
+    // The gate reads the same claims as a value: a signed-in caller sees their
+    // role on an ungated page.
+    page Account {
+      route: "/account"
+      body: Stack {
+        Heading { "Account", level: 1 },
+        Text { `Role: {currentUser.role}` },
+        Text { currentUser.role == admin ? "may activate" : "may only look" }
       }
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 auth: ui }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 auth: ui }
 }
 
 language Domain {

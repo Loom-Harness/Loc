@@ -1,5 +1,4 @@
 {
-  "test/generator/_packs/state-fields.test.ts#41bde3130a :: ir-differs": 1,
   "test/generator/_packs/state-fields.test.ts#41bde3130a :: nobody-knows": 1,
   "test/generator/_packs/state-fields.test.ts#41bde3130a :: unknown{unresolved-name}": 1
 }

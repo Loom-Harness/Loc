@@ -30,11 +30,11 @@ const SRC = `
       aggregate Tag is optimisticallyConcurrent, has crud { label: string }
     } }
     api SalesApi has routes(of: Sub)
-    ui WebApp has scaffold(subdomains: [Sub], api: [SalesApi]) { }
+    ui WebApp has pages(of: [SalesApi]), home { }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [Sales], dataSources: [salesState], serves: SalesApi, port: 3000 }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
+    deployable web { platform: web design: shadcn, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
   }
 `;
 

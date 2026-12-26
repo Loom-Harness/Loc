@@ -16,8 +16,37 @@ const repoRoot = path.resolve(here, "..", "..", "..");
 const buildFiles = (file: string): Promise<Map<string, string>> =>
   generateSystemFilesFromProject(path.join(repoRoot, file));
 
+/** A Mantine ui of static pages: the shell and the theme module are the pack's own,
+ *  and a frozen pack renders no api call. */
+const MANTINE_SHELL = (theme = ""): string => `
+  system Shell {
+    ${theme}
+    subdomain M {
+      context C has handlers {
+        aggregate Thing is optimisticallyConcurrent { name: string }
+      }
+    }
+    api MApi has routes(of: M)
+    ui WebApp {
+      page Orders { route: "/orders"  body: Heading { "Orders" } }
+      page Reports { route: "/reports"  body: Heading { "Reports" } }
+    }
+    storage loomDb { type: postgres }
+    resource cState { for: C, kind: state, use: loomDb }
+    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
+    deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+  }
+`;
+
+const ACME_THEME = `theme {
+      primary: "#3b82f6"
+      neutral: "#64748b"
+      radius: "md"
+      fontFamily: "Inter, system-ui, sans-serif"
+    }`;
+
 describe("react generator", () => {
-  it("emits a Vite + React + RQ + Zod + Mantine shell for a react deployable", async () => {
+  it("emits a Vite + React + RQ + Zod + shadcn shell for a react deployable", async () => {
     const files = await buildFiles("examples/acme.ddd");
     const keys = [...files.keys()];
 
@@ -36,11 +65,11 @@ describe("react generator", () => {
     const pkg = JSON.parse(files.get("web_app/package.json")!);
     expect(pkg.dependencies.react).toBeTruthy();
     expect(pkg.dependencies["@tanstack/react-query"]).toBeTruthy();
-    expect(pkg.dependencies["@mantine/core"]).toBeTruthy();
+    expect(pkg.dependencies["@radix-ui/react-slot"]).toBeTruthy();
     expect(pkg.dependencies.zod).toBeTruthy();
     expect(pkg.dependencies["react-hook-form"]).toBeTruthy();
     expect(pkg.dependencies["@hookform/resolvers"]).toBeTruthy();
-    expect(pkg.dependencies["@mantine/form"]).toBeFalsy();
+    expect(pkg.dependencies["@mantine/core"]).toBeFalsy();
     // `.npmrc` pins `legacy-peer-deps` so `npm install` stays deterministic
     // against `@hookform/resolvers` 5.x's contradictory optional-peer graph.
     expect(files.get("web_app/.npmrc")).toContain("legacy-peer-deps=true");
@@ -86,35 +115,29 @@ describe("react generator", () => {
     expect(newOrder).toMatch(/from "react-hook-form"/);
     expect(newOrder).toMatch(/from "(\.\.\/)+lib\/zod-resolver"/);
     expect(newOrder).toMatch(/zodResolver\(CreateOrderRequest\)/);
-    expect(newOrder).toMatch(/notifications\.show/);
+    expect(newOrder).toMatch(/sonnerToast\.success\(/);
     expect(newOrder).toMatch(/useCreateOrder/);
-    // No @mantine/form / mantine-form-zod-resolver, no `as never` cast.
-    expect(newOrder).not.toMatch(/@mantine\/form/);
-    expect(newOrder).not.toMatch(/mantine-form-zod-resolver/);
+    // One form library, and no `as never` cast.
+    expect(newOrder).not.toMatch(/@mantine\//);
     expect(newOrder).not.toMatch(/as never/);
   });
 
   it("datetime fields use native input at minute precision (datetime-local without step)", async () => {
-    // This originally swapped to Mantine's <DateTimePicker> via
-    // Controller, but Mantine's picker renders as a button (not a
-    // typeable input) and resists Playwright's `.fill()` even with
-    // valueFormat pinned.  Walked back to native datetime-local.
+    // A native control takes Playwright's `.fill()`; a picker rendered as a button
+    // does not.
     //
     // A `<input type="datetime-local">` with no `step` is
     // MINUTE-precision: Chromium rejects a value carrying seconds
     // (`YYYY-MM-DDTHH:mm:ss`) as "Malformed value", so the page object
-    // must fill 16 chars (`YYYY-MM-DDTHH:mm`), NOT 19.  The headless UI
-    // behavioral tier (test/behavioral/run-ui.mjs) caught the 19-char
-    // fill hanging the real browser; the backend accepts the
-    // minute-precision value (UTC-implicit), so the round-trip stays
-    // correct.
+    // must fill 16 chars (`YYYY-MM-DDTHH:mm`), NOT 19.
     const files = await buildFiles("examples/acme.ddd");
     const newOrder = files.get("web_app/src/pages/orders/new.tsx")!;
     expect(newOrder).toMatch(
-      /<TextInput label=\{ t\("Orders\.Order\.field\.placedAt", "Placed At"\) \}[^>]*type="datetime-local"/,
+      /<FormLabel>\{ t\("Orders\.Order\.field\.placedAt", "Placed At"\) \}<\/FormLabel>\s*<FormControl>\s*<DateTimeInput data-testid="orders-new-input-placedAt"/,
     );
-    expect(newOrder).not.toMatch(/DateTimePicker/);
-    expect(newOrder).not.toMatch(/@mantine\/dates/);
+    const dateTimeInput = files.get("web_app/src/components/ui/datetime-input.tsx")!;
+    expect(dateTimeInput).toMatch(/type="datetime-local"/);
+    expect(dateTimeInput).not.toMatch(/step=/);
     const orderPo = files.get("web_app/e2e/pages/order.ts")!;
     // Page object fills minute precision (the input's accepted format).
     expect(orderPo).toMatch(/\.slice\(0, 16\)/);
@@ -151,16 +174,18 @@ describe("react generator", () => {
     expect(vite).toMatch(/preview: \{.*proxy:/);
   });
 
-  it("value-object fieldsets render as filled-variant grouped sub-forms", async () => {
+  it("value-object fieldsets render as tinted grouped sub-forms", async () => {
     const files = await buildFiles("examples/acme.ddd");
     // Product.unitPrice is a Money value object — `new` form wraps
-    // its inputs in a styled <Fieldset variant="filled" radius="md">.
+    // its inputs in one bordered, tinted group under the field's label.
     const productNew = files.get("web_app/src/pages/products/new.tsx")!;
     expect(productNew).toMatch(
-      /<Fieldset legend=\{ t\("Products\.Product\.field\.price", "Price"\) \} variant="filled" radius="md" data-testid="products-new-input-price">/,
+      /<div data-testid="products-new-input-price" className="[^"]*rounded-lg border bg-muted\/30[^"]*">\s*<p className="[^"]*">\{ t\("Products\.Product\.field\.price", "Price"\) \}<\/p>/,
     );
-    // Children render inside a <Stack gap="sm">.
-    expect(productNew).toMatch(/<Stack gap="sm">/);
+    // The component inputs render inside the group.
+    expect(productNew).toMatch(
+      /products-new-input-price"[\s\S]*data-testid="products-new-input-price-amount"[\s\S]*data-testid="products-new-input-price-currency"/,
+    );
   });
 
   it("emits Playwright page-object classes per aggregate under e2e/pages/", async () => {
@@ -242,10 +267,10 @@ describe("react generator", () => {
     expect(dbInit).not.toMatch(/CREATE DATABASE web_app/);
   });
 
-  describe("AppShell.Navbar + NavLink sidebar redesign", () => {
-    it("App.tsx mounts AppShell.Navbar with Burger toggle + grouped NavLinks", async () => {
-      const files = await buildFiles("examples/acme.ddd");
-      const app = files.get("web_app/src/App.tsx")!;
+  describe("app shell and sidebar", () => {
+    it("mantine mounts AppShell.Navbar with Burger toggle + NavLinks", async () => {
+      const files = await generateSystemFiles(MANTINE_SHELL());
+      const app = files.get("web/src/App.tsx")!;
       // AppShell carries a navbar config.
       expect(app).toMatch(
         /navbar=\{\{ width: 240, breakpoint: "sm", collapsed: \{ mobile: !opened \} \}\}/,
@@ -255,28 +280,26 @@ describe("react generator", () => {
       expect(app).toMatch(/data-testid="nav-burger"/);
       // Sidebar Stack uses Mantine NavLinks (not bare Anchors); the
       // navbar carries an accessible name so the <nav> landmark is
-      // distinguishable (accessibility.md Phase 2).  The label is pack-chrome:
-      // bound through `t("chrome.primaryNav", …)` under i18n (acme has authored
-      // strings, so i18n is on), M-T1.11.
+      // distinguishable.  The label is pack chrome, bound through
+      // `t("chrome.primaryNav", …)`.
       expect(app).toMatch(
         /<AppShell\.Navbar p="md" aria-label=\{t\("chrome\.primaryNav", "Primary navigation"\)\}>/,
       );
       expect(app).toMatch(/data-testid="nav-sidebar"/);
       expect(app).toMatch(/from "@mantine\/core"[\s\S]*?NavLink/);
       // The error boundary's heading is pack-chrome too — Mantine spells it as a
-      // `title=` PROP on <Alert>, so it binds in ATTRIBUTE form (M-T1.11).
+      // `title=` PROP on <Alert>, so it binds in ATTRIBUTE form.
       expect(app).toContain(
         `<Alert color="red" title={t("chrome.somethingWentWrong", "Something went wrong")}>`,
       );
     });
 
-    // accessibility.md Phase 2 — bypass-blocks skip link + named landmarks.
-    it("App.tsx emits a skip link targeting the <main> landmark", async () => {
-      const files = await buildFiles("examples/acme.ddd");
-      const app = files.get("web_app/src/App.tsx")!;
+    // Bypass-blocks skip link + named landmarks.
+    it("mantine's App.tsx emits a skip link targeting the <main> landmark", async () => {
+      const files = await generateSystemFiles(MANTINE_SHELL());
+      const app = files.get("web/src/App.tsx")!;
       // Skip link is present and points at the main-content anchor.  The label
-      // is pack-chrome: bound through `t("chrome.skipToContent", …)` under i18n
-      // (acme has authored strings, so i18n is on), M-T1.11.
+      // is pack chrome, bound through `t("chrome.skipToContent", …)`.
       expect(app).toMatch(
         /<a href="#main-content" className="app-skip-link">\{t\("chrome\.skipToContent", "Skip to content"\)\}<\/a>/,
       );
@@ -286,30 +309,42 @@ describe("react generator", () => {
       expect(app).toMatch(/\.app-skip-link:focus/);
     });
 
+    it("shadcn's frame carries the skip link, the <main> landmark and the nav toggle", async () => {
+      const files = await buildFiles("examples/acme.ddd");
+      const app = files.get("web_app/src/App.tsx")!;
+      expect(app).toContain(`skipLabel={ t("chrome.skipToContent", "Skip to content") }`);
+      expect(app).toMatch(
+        /<nav aria-label=\{ t\("chrome\.primaryNav", "Primary navigation"\) \} data-testid="nav-sidebar">/,
+      );
+      const frame = files.get("web_app/src/components/ui/frame.tsx")!;
+      expect(frame).toMatch(/<a\s+href="#main-content"\s+className="sr-only focus:not-sr-only/);
+      expect(frame).toContain('<main id="main-content"');
+      expect(frame).toContain('data-testid="nav-burger"');
+      expect(app).toContain(
+        `<AlertTitle>{t("chrome.somethingWentWrong", "Something went wrong")}</AlertTitle>`,
+      );
+    });
+
     it("sidebar groups pages under their context's name, with active highlighting", async () => {
       const files = await buildFiles("examples/acme.ddd");
       const app = files.get("web_app/src/App.tsx")!;
-      // Section headers (the one cross-pack section-label style).
-      // Headings and labels the scaffold's page `menu:` metadata authors read
-      // through their catalog keys (acme is i18n-enabled).
+      // Headings and labels read through their catalog keys.
       // The context `Orders` is named like its aggregate's plural, so the heading shares that key.
-      expect(app).toContain(
-        `<div className="app-nav-section">{t("Orders.Order.name.other", "Orders")}</div>`,
-      );
+      expect(app).toContain(`<NavSection label={<>{t("Orders.Order.name.other", "Orders")}</>}>`);
       // The workflow entries stand under their context's heading.
       expect(app).not.toMatch(/section\.\w+", "(Aggregates|Workflows)"/);
-      // Per-aggregate NavLink with active prop wired through useLocation.
-      expect(app).toMatch(
-        /<NavLink component=\{RouterLink\} to="\/orders" label=\{t\("Orders\.Order\.name\.other", "Orders"\)\} active=\{isActive\("\/orders"\)\}/,
+      expect(app).toContain(
+        `<NavLink to="/orders" data-testid="nav-orders">{ t("Orders.Order.name.other", "Orders") }</NavLink>`,
       );
-      // Index-page NavLinks use exact-match so /workflows doesn't
-      // shadow /workflows/<slug>.
+      // The index link matches exactly, so /workflows is not marked current on
+      // /workflows/<slug>.
       expect(app).toMatch(
-        /to="\/workflows" label=\{t\("[\w.]+", "All workflows"\)\} active=\{isActive\("\/workflows", \{ exact: true \}\)\}/,
+        /<NavLink to="\/workflows" exact data-testid="nav-workflows">\{ t\("[\w.]+", "All workflows"\) \}/,
       );
-      // useLocation + useDisclosure wired up.
-      expect(app).toMatch(/import \{ useDisclosure \} from "@mantine\/hooks"/);
-      expect(app).toMatch(/useLocation/);
+      // The link to the current page is marked, through the router's location.
+      const frame = files.get("web_app/src/components/ui/frame.tsx")!;
+      expect(frame).toMatch(/const \{ pathname \} = useLocation\(\)/);
+      expect(frame).toContain('aria-current={active ? "page" : undefined}');
     });
 
     it("sidebar omits a section when the deployable has no entries of that kind", async () => {
@@ -322,22 +357,22 @@ describe("react generator", () => {
               aggregate Thing is optimisticallyConcurrent { name: string  derived display: string = name }
             }
           }
-          ui WebApp has scaffold(subdomains: [M]) { }
+          ui WebApp has pages(of: [MApi]), home { }
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
           api MApi has routes(of: M)
           deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
-          deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+          deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
         }
       `,
       );
       const app = files.get("web/src/App.tsx")!;
       expect(app).toMatch(
-        /<div className="app-nav-section">\{t\("WebApp\.page\.List\.menu\.section\.\w+", "C"\)\}</,
+        /<NavSection label=\{<>\{t\("WebApp\.frame\.navSection\.\w+", "C"\)\}<\/>\}>/,
       );
       // No workflows section emitted.
-      expect(app).not.toMatch(/label="Workflows"/);
+      expect(app.match(/<NavSection /g)).toHaveLength(1);
       expect(app).not.toMatch(/data-testid="nav-workflows"/);
     });
   });
@@ -351,7 +386,7 @@ describe("react generator", () => {
     expect(app).toMatch(/<AppErrorBoundary>/);
     // 404 catch-all route after every aggregate route.
     expect(app).toMatch(/function NotFound\(\) \{/);
-    expect(app).toMatch(/<Route path="\*" element={<NotFound \/>} \/>/);
+    expect(app).toMatch(/<Route path="\*" element=\{ <NotFound \/> \} \/>/);
   });
 
   describe("explicit page routing", () => {
@@ -368,7 +403,7 @@ describe("react generator", () => {
             }
           }
           api SalesApi has routes(of: Sales)
-          ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+          ui WebApp has pages(of: [SalesApi]), home {
             ${page}
           }
           storage primarySql { type: postgres }
@@ -381,7 +416,7 @@ describe("react generator", () => {
           }
           deployable web_app {
             platform: web
-            design: mantine
+            design: shadcn
             targets: api
             ui: WebApp
             port: 5173
@@ -394,7 +429,7 @@ describe("react generator", () => {
       const files = await generateSystemFiles(
         buildSrc(`page Kiosk {
               route: "/kiosk"
-              body: Heading("Kiosk")
+              body: Heading { "Kiosk" }
             }`),
       );
       const app = files.get("web_app/src/App.tsx")!;
@@ -403,7 +438,7 @@ describe("react generator", () => {
       expect(app).toMatch(/function AppShellLayout\(\)/);
       // The outlet's lazy page renders behind a Suspense inside the boundary.
       expect(app).toMatch(
-        /<AppErrorBoundary>\s*<React\.Suspense fallback=\{<RouteLoading \/>\}>\s*<Outlet \/>\s*<\/React\.Suspense>\s*<\/AppErrorBoundary>/,
+        /<AppErrorBoundary>\s*<React\.Suspense fallback=\{ <RouteLoading \/> \}>\s*<Outlet \/>\s*<\/React\.Suspense>\s*<\/AppErrorBoundary>/,
       );
     });
 
@@ -412,7 +447,7 @@ describe("react generator", () => {
       const files = await generateSystemFiles(
         buildSrc(`page Console {
               route: "/console"
-              body: Heading("Console")
+              body: Heading { "Console" }
             }`),
       );
       const app = files.get("web_app/src/App.tsx")!;
@@ -423,10 +458,22 @@ describe("react generator", () => {
     });
   });
 
-  describe("design tokens (theme block → Mantine theme)", () => {
-    it("emits src/theme.ts with shade ramps + wires MantineProvider when theme is declared", async () => {
+  describe("design tokens (theme block)", () => {
+    it("shadcn projects the theme into globals.css and the token module", async () => {
       const files = await buildFiles("examples/acme.ddd");
       const theme = files.get("web_app/src/theme.ts")!;
+      // 10-shade ramps anchored at index 6, where the declared color lands.
+      expect(theme).toMatch(/"#3b82f6",\s*\n\s*"#0a56d3",/);
+      expect(theme).toMatch(/radius: "md"/);
+      expect(theme).toMatch(/fontFamily: "Inter, system-ui, sans-serif"/);
+      // The components read the brand through `--primary` ("#3b82f6" in HSL).
+      const css = files.get("web_app/src/globals.css")!;
+      expect(css).toMatch(/--primary: 217 91% 60%;/);
+    });
+
+    it("mantine emits src/theme.ts with shade ramps + wires MantineProvider when theme is declared", async () => {
+      const files = await generateSystemFiles(MANTINE_SHELL(ACME_THEME));
+      const theme = files.get("web/src/theme.ts")!;
       // 10-shade arrays for each declared color, anchored at index 6.
       expect(theme).toMatch(/const brand: MantineColorsTuple = \[/);
       expect(theme).toMatch(/const neutral: MantineColorsTuple = \[/);
@@ -443,30 +490,13 @@ describe("react generator", () => {
       expect(theme).toMatch(/headings: \{[\s\S]*?fontFamily: "Inter, system-ui, sans-serif"/);
 
       // main.tsx imports the theme + passes it to MantineProvider.
-      const main = files.get("web_app/src/main.tsx")!;
+      const main = files.get("web/src/main.tsx")!;
       expect(main).toMatch(/import \{ theme \} from "\.\/theme"/);
       expect(main).toMatch(/<MantineProvider theme=\{theme\}/);
     });
 
-    it("emits a default theme.ts even when the system declares no theme block", async () => {
-      const files = await generateSystemFiles(
-        `
-        system Untheme {
-          subdomain M {
-            context C has handlers {
-              aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
-            }
-          }
-          ui WebApp has scaffold(subdomains: [M]) { }
-          storage loomDb { type: postgres }
-          resource cState { for: C, kind: state, use: loomDb }
-          api MApi has routes(of: M)
-          deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080, serves: MApi
-}
-          deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
-        }
-      `,
-      );
+    it("mantine emits a default theme.ts even when the system declares no theme block", async () => {
+      const files = await generateSystemFiles(MANTINE_SHELL());
       // Every generated React app ships with a baseline theme so it
       // looks like a coherent product rather than untouched Mantine
       // defaults.  When the DSL declares no `theme {}`, we fall back
@@ -604,24 +634,24 @@ describe("react generator", () => {
       expect(page).toMatch(/import \{ Controller, useForm \} from "react-hook-form"/);
       expect(page).toMatch(/zodResolver\(PlaceOrderRequest\)/);
       expect(page).toMatch(/usePlaceOrderWorkflow/);
-      // String param → TextInput; X id → Select with target's display field;
+      // String param → Input; X id → Select with target's display field;
       // int → a text input with the numeric keyboard (its text is parsed by
       // the form text rule).
       expect(page).toMatch(
-        /<TextInput label=\{ t\("Orders\.placeOrder\.field\.customerId", "Customer Id"\) \}/,
+        /<FormLabel>\{ t\("Orders\.placeOrder\.field\.customerId", "Customer Id"\) \}<\/FormLabel>\s*<FormControl>\s*<Input /,
       );
       expect(page).toMatch(
-        /<Select label=\{ t\("Orders\.placeOrder\.field\.productId", "Product Id"\) \}[\s\S]+?products\.data/,
+        /<FormLabel>\{ t\("Orders\.placeOrder\.picker\.productId", "Product"\) \}<\/FormLabel>\s*<Select [\s\S]+?products\.data[\s\S]+?option\.display/,
       );
       expect(page).toMatch(
-        /<TextInput label=\{ t\("Orders\.placeOrder\.field\.quantity", "Quantity"\) \}[^>]*inputMode="numeric"/,
+        /<FormLabel>\{ t\("Orders\.placeOrder\.field\.quantity", "Quantity"\) \}<\/FormLabel>\s*<FormControl>\s*<Input\s+type="text"\s+inputMode="numeric"/,
       );
       // useProductsOptions pulled in for the Product id Select.
       expect(page).toMatch(/import \{ useProductOptions \} from "\.\.\/\.\.\/api\/product"/);
       // Submit button + success/error toast.
       expect(page).toMatch(/data-testid="workflow-place_order-submit"/);
       expect(page).toMatch(
-        /notifications\.show\(\{ color: "green", message: t\("chrome\.completed\.placeOrder", "Place Order completed"\) \}\)/,
+        /sonnerToast\.success\(t\("chrome\.completed\.placeOrder", "Place Order completed"\)\)/,
       );
       // After success navigate back to the index.
       expect(page).toMatch(/navigate\("\/workflows"\)/);
@@ -642,13 +672,12 @@ describe("react generator", () => {
       expect(app).toMatch(
         /<Route path="\/workflows\/place_order" element=\{<PlaceOrderWorkflowPage \/>\} \/>/,
       );
-      // Sidebar entry — "All workflows" parent NavLink + one
-      // NavLink per workflow (navbar redesign).
+      // Sidebar entry — "All workflows" + one NavLink per workflow.
       expect(app).toMatch(
-        /<NavLink component=\{RouterLink\} to="\/workflows" label=\{t\("[\w.]+", "All workflows"\)\}[\s\S]*?data-testid="nav-workflows"/,
+        /<NavLink to="\/workflows" exact data-testid="nav-workflows">\{ t\("[\w.]+", "All workflows"\) \}/,
       );
-      expect(app).toMatch(
-        /<NavLink component=\{RouterLink\} to="\/workflows\/place_order" label=\{t\("Orders\.placeOrder\.name\.one", "Place Order"\)\}[\s\S]*?data-testid="nav-workflow-place_order"/,
+      expect(app).toContain(
+        `<NavLink to="/workflows/place_order" data-testid="nav-workflow-place_order">{ t("Orders.placeOrder.name.one", "Place Order") }</NavLink>`,
       );
     });
   });
@@ -696,13 +725,13 @@ describe("react generator", () => {
               aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
             }
           }
-          ui WebApp has scaffold(subdomains: [M]) { }
+          ui WebApp has pages(of: [MApi]), home { }
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
           api MApi has routes(of: M)
           deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080, serves: MApi
 }
-          deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+          deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
           test e2e "bad" against web {
             ui.workflows.doesNotExist({})
           }
@@ -812,13 +841,13 @@ describe("react generator", () => {
                 }
               }
             }
-            ui WebApp has scaffold(subdomains: [M]) { }
+            ui WebApp has pages(of: [MApi]), home { }
             storage loomDb { type: postgres }
             resource authState { for: Auth, kind: state, use: loomDb }
             api MApi has routes(of: M)
             deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: MApi
 }
-            deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+            deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
           }
         `,
       );
@@ -841,13 +870,13 @@ describe("react generator", () => {
                 }
               }
             }
-            ui WebApp has scaffold(subdomains: [M]) { }
+            ui WebApp has pages(of: [MApi]), home { }
             storage loomDb { type: postgres }
             resource authState { for: Auth, kind: state, use: loomDb }
             api MApi has routes(of: M)
             deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: MApi
 }
-            deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+            deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
           }
         `,
       );
@@ -875,13 +904,13 @@ describe("react generator", () => {
                 }
               }
             }
-            ui WebApp has scaffold(subdomains: [M]) { }
+            ui WebApp has pages(of: [MApi]), home { }
             storage loomDb { type: postgres }
             resource catalogState { for: Catalog, kind: state, use: loomDb }
             api MApi has routes(of: M)
             deployable api { platform: dotnet, contexts: [Catalog], dataSources: [catalogState], port: 8080, serves: MApi
 }
-            deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+            deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
           }
         `,
       );
@@ -911,13 +940,13 @@ describe("react generator", () => {
                 }
               }
             }
-            ui WebApp has scaffold(subdomains: [M]) { }
+            ui WebApp has pages(of: [MApi]), home { }
             storage loomDb { type: postgres }
             resource acctState { for: Acct, kind: state, use: loomDb }
             api MApi has routes(of: M)
             deployable api { platform: dotnet, contexts: [Acct], dataSources: [acctState], port: 8080, serves: MApi
 }
-            deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+            deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
           }
         `,
       );

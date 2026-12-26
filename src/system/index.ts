@@ -103,7 +103,7 @@ import {
 import { type DevIdpTokenSource, type DevIdpUser, renderE2EFile } from "./e2e-render.js";
 import { signInFrontDoors } from "./front-doors.js";
 import { healthPath, renderGatewayProject } from "./gateway.js";
-import { collectGiveUps, type GiveUpReport } from "./give-up-report.js";
+import { type GiveUpReport, unrenderedIn } from "./give-up-report.js";
 import { renderHelmChart } from "./helm.js";
 import { renderMessageCatalog } from "./i18n-catalog.js";
 import { renderKubernetesManifests } from "./kubernetes.js";
@@ -163,7 +163,7 @@ export interface SystemEmission {
    *  step (the in-memory test harnesses, the playground) writes both. */
   hatches: Map<string, HatchFile>;
   /** Every construct a frontend walker declined to render, lifted out of the
-   *  emitted text (see `give-up-report.ts`).  The walkers already name a
+   *  emitted text, and every page that got no file (see `give-up-report.ts`).  The walkers already name a
    *  `loom.*` code in a comment beside each one; this is where that becomes a
    *  reportable diagnostic instead of a note in a file nobody reads. */
   giveUps: GiveUpReport[];
@@ -392,7 +392,7 @@ function generateSystemsFromLoomIn(
   return {
     files: out,
     hatches,
-    giveUps: collectGiveUps(out),
+    giveUps: unrenderedIn(loom, out),
     migrationWarnings,
     deployableMigrations,
   };

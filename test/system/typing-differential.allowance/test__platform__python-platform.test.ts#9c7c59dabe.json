@@ -1,3 +1,0 @@
-{
-  "test/platform/python-platform.test.ts#9c7c59dabe :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge"}
-}

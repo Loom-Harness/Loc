@@ -26,7 +26,6 @@ system SourceMapDemo {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   api SalesApi has routes(of: Sales)
-  ui SalesUi has scaffold(subdomains: [Sales], api: [SalesApi]) { }
 `;
 
 type Backend = "node" | "dotnet" | "python" | "java" | "elixir";
@@ -35,14 +34,17 @@ type Backend = "node" | "dotnet" | "python" | "java" | "elixir";
  *  belongs to exactly one deployable, so each backend's crash-log dialect is
  *  traced over its own generation of the same model. */
 const DEPLOYABLE: Record<Backend, string> = {
-  node: "deployable honoApi { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }",
+  // …and a React app on it, whose pages a macro writes.
+  node: `deployable honoApi { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }
+  ui SalesUi has pages(of: [SalesApi]), home { }
+  deployable web { platform: web design: shadcn targets: honoApi ui: SalesUi { SalesApi: honoApi } port: 3001 }`,
   dotnet:
     "deployable dotnetApi { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }",
   python:
     "deployable pythonApi { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 }",
   java: "deployable javaApi { platform: java contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8081 }",
   elixir:
-    "deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi { SalesApi: phoenixApi } port: 4000 serves: SalesApi }",
+    "deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] port: 4000 serves: SalesApi }",
 };
 
 const sourceOn = (platform: Backend): string => `${HEAD}\n  ${DEPLOYABLE[platform]}\n}\n`;
@@ -169,22 +171,22 @@ describe("ddd trace over a generated system's debug/sourcemap.json", () => {
     expect(annotated).toMatch(new RegExp(`:${AGGREGATE_LINE}\\)$`));
   });
 
-  it("elixir: a frame into a macro-kind (scaffolded ui) region is marked [macro scaffold]", async () => {
-    const { map, read } = await mapOn("elixir");
+  it("a frame into a page a macro wrote is marked [macro pages]", async () => {
+    const { map, read } = await mapOn("node");
 
-    const found = findRegion(map, "phoenix_api/", "macro", (p) => p.endsWith(".ex"));
-    expect(found, "no macro-kind region found under phoenix_api/*.ex").toBeDefined();
+    const found = findRegion(map, "web/", "macro", (p) => p.endsWith("list.tsx"));
+    expect(found, "no macro-kind region found under web/*.tsx").toBeDefined();
     const { path, region } = found!;
     expect(region.origin.kind).toBe("macro");
     const line = lineInside(region);
 
-    const log = `(phoenix_api 0.1.0) ${path}:${line}: PhoenixApiWeb.OrderListLive.render/1`;
+    const log = `    at OrderList (${path}:${line}:3)`;
     const annotated = annotateTrace(log, map, read);
 
-    expect(annotated).toContain("[macro scaffold]");
+    expect(annotated).toContain("[macro pages]");
     // The macro call site resolves to a real .ddd line too (the `ui
-    // SalesUi with scaffold(...)` declaration), not just a bare marker.
-    const callLine = new LineIndex(SOURCE).lineOf(
+    // SalesUi has pages(…)` declaration), not just a bare marker.
+    const callLine = new LineIndex(sourceOn("node")).lineOf(
       region.origin.kind === "macro" ? region.origin.call.span[0] : -1,
     );
     expect(annotated).toMatch(new RegExp(`:${callLine}\\)$`));

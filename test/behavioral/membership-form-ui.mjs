@@ -6,6 +6,8 @@
 // Usage:  npm ci  (in this dir, once) ; node membership-form-ui.mjs
 // Exit non-zero on any failed assertion or a boot error.
 
+import { createServer } from "node:net";
+import { startLoginIssuer } from "./oidc-mock.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -30,10 +32,22 @@ process.env.LOG_LEVEL ??= "warn";
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 const npx = process.platform === "win32" ? "npx.cmd" : "npx";
 
+/** A port nothing listens on. */
+function freePort() {
+  return new Promise((done, fail) => {
+    const probe = createServer().once("error", fail);
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address();
+      probe.close(() => done(port));
+    });
+  });
+}
+
 async function main() {
   const genDir = mkdtempSync(join(tmpdir(), "loom-membership-form-ui-"));
   mkdirSync(WORK, { recursive: true });
   let server;
+  let issuer;
   let failures = 0;
   try {
     process.stdout.write(`▶ generating ${DDD}\n`);
@@ -50,8 +64,17 @@ async function main() {
       log: (m) => process.stdout.write(`    ${m}`),
     });
 
+    // The emitted suite signs in at the provider's login page; the handshake
+    // reads its redirect URIs when the bundle loads, so the port comes first.
+    issuer = await startLoginIssuer();
+    const port = await freePort();
+    Object.assign(process.env, issuer.env, {
+      OIDC_REDIRECT_URI: `http://127.0.0.1:${port}/api/auth/callback`,
+      OIDC_POST_LOGIN_REDIRECT: `http://127.0.0.1:${port}/`,
+      SECURE_TRANSPORT: "off",
+    });
     const { startServer } = await buildServerModule(deplDir, WORK);
-    server = await startServer({ distDir });
+    server = await startServer({ distDir, port });
     const base = `http://127.0.0.1:${server.port}`;
     process.stdout.write(`    stack on :${server.port}\n`);
 
@@ -97,6 +120,7 @@ async function main() {
     }
   } finally {
     if (server) await server.close().catch(() => {});
+    await issuer?.stop();
     rmSync(genDir, { recursive: true, force: true });
   }
 

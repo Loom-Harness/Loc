@@ -106,7 +106,7 @@ export const ROWS_B: Record<string, SlotRow> = {
     resolves: "loom.macro-arg-unresolved-ref",
     fixture: fx(
       `${thing()}
-`.replace(/\}\s*$/, "  ui W has scaffold(aggregates: [Nope]) { }\n}"),
+`.replace(/\}\s*$/, "  ui W has pages(of: [Nope]) { }\n}"),
       "Nope",
     ),
   },

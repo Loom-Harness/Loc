@@ -53,8 +53,8 @@ const BANK = `
     resource promoState { for: Promo, kind: state, use: loomDb }
     deployable marketingApi { platform: node, contexts: [Promo], dataSources: [promoState], port: 3010, serves: MarketingApi
 }
-    ui WebUi has scaffold(subdomains: [Accounts]) { }
-    deployable webApp { platform: web design: mantine, targets: honoApi, ui: WebUi, port: 8080 }
+    ui WebUi has pages(of: [AccountsApi]), home { }
+    deployable webApp { platform: web design: shadcn, targets: honoApi, ui: WebUi { AccountsApi: honoApi }, port: 8080 }
 
     test e2e "create an account" against honoApi {
       let a = AccountsApi.createAccount(balance: 0)

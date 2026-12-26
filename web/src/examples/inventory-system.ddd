@@ -86,7 +86,7 @@ system InventorySystem {
       // events (every emit is folded by an apply(...), so it lands on the
       // saga's `<wf>_events` stream).  Started by ItemReserved, it re-records
       // the reservation as a folded event.  Being correlation-bearing +
-      // observable, the `scaffold(subdomains:)` above emits its read-only
+      // observable, the `pages(of: …)` above emits its read-only
       // `<Wf>InstancesList` / `<Wf>InstanceDetail` instance pages — exercising
       // the ES-workflow scaffold-instance-pages path on the generated
       // react/svelte/vue build gates.
@@ -105,7 +105,7 @@ system InventorySystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Inventory], api: [InventoryApi]) {
+  ui WebApp has pages(of: [InventoryApi]), home {
   }
 
   storage primary { type: postgres }
@@ -117,7 +117,7 @@ system InventorySystem {
     dataSources: [inventoryState] port: 3000
     serves: InventoryApi
   }
-  deployable webApp { platform: web design: mantine targets: api ui: WebApp { InventoryApi: api } port: 3001 }
+  deployable webApp { platform: web design: shadcn targets: api ui: WebApp { InventoryApi: api } port: 3001 }
 }
 
 language Domain {

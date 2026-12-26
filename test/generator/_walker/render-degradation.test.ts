@@ -15,7 +15,9 @@
 //
 // This gate closes that.  It generates `expression-showcase.ddd` — the fixture
 // that exercises the expression vocabulary — for every frontend and asserts the
-// emitted page files carry NO degradation sentinel.  The sentinels are read out
+// emitted page files carry NO degradation sentinel.  Only React on the shadcn
+// pack renders a page's api reads, so every frozen frontend gets the fixture
+// with its reads replaced by records in hand (`withoutApiReads`).  The sentinels are read out
 // of the emitter sources rather than copied here, so a newly-invented
 // placeholder is covered the moment it is added.
 //
@@ -35,11 +37,13 @@ import {
   parseString,
 } from "../../_helpers/index.js";
 import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
+import { recordMarkup } from "./record-markup.js";
 
 const FIXTURE = "web/src/examples/expression-showcase.ddd";
 
 /** Frontends the fixture is generated for, with the hosting deployable's
- *  platform and the path fragment identifying its emitted page files.
+ *  platform and the path fragment identifying its emitted page and component
+ *  files.
  *
  *  `hosting` names the deployment TOPOLOGY the frontend actually ships in,
  *  because the two are not interchangeable:
@@ -54,17 +58,42 @@ const FIXTURE = "web/src/examples/expression-showcase.ddd";
  *
  *  Getting this wrong is not cosmetic — see `retargetFixture`. */
 const TARGETS = [
-  { framework: "react", platform: "web", hosting: "spa", pages: /\/src\/pages\/.*\.tsx$/ },
-  { framework: "vue", platform: "web", hosting: "spa", pages: /\/src\/pages\/.*\.vue$/ },
-  { framework: "svelte", platform: "web", hosting: "spa", pages: /\+page\.svelte$/ },
-  { framework: "angular", platform: "web", hosting: "spa", pages: /\/src\/app\/pages\// },
+  {
+    framework: "react",
+    platform: "web",
+    hosting: "spa",
+    pages: /\/src\/(pages|components)\/.*\.tsx$/,
+  },
+  {
+    framework: "vue",
+    platform: "web",
+    hosting: "spa",
+    pages: /\/src\/(pages|components)\/.*\.vue$/,
+  },
+  {
+    framework: "svelte",
+    platform: "web",
+    hosting: "spa",
+    pages: /\+page\.svelte$|\/components\/.*\.svelte$/,
+  },
+  {
+    framework: "angular",
+    platform: "web",
+    hosting: "spa",
+    pages: /\/src\/app\/(pages|components)\//,
+  },
   { framework: "feliz", platform: "feliz", hosting: "spa", pages: /\.fs$/ },
-  { framework: "flutter", platform: "flutter", hosting: "spa", pages: /lib\/pages\// },
+  {
+    framework: "flutter",
+    platform: "flutter",
+    hosting: "spa",
+    pages: /lib\/(pages\/|components\.dart$)/,
+  },
   {
     framework: "phoenixLiveView",
     platform: "elixir",
     hosting: "self",
-    pages: /_live\.ex$|\.html\.heex$/,
+    pages: /_live\.ex$|\/ui_components\.ex$|\.html\.heex$/,
   },
 ] as const;
 
@@ -212,8 +241,8 @@ const SENTINELS: ReadonlyArray<{
   // primitive silently absent from three of the seven frontends looked
   // exactly like a primitive present on all seven.
   //
-  // Reachable at a live call site: the fixture's `ProductHistory` page renders
-  // a `Timeline`, whose `default:` arm is one deleted `case` away.
+  // Reachable at a live call site on React: the fixture's `ProductHistory` page
+  // renders a `Timeline`, whose `default:` arm is one deleted `case` away.
   {
     label: "primitive degraded on target",
     re: /not (?:yet )?supported on (\w+)/g,
@@ -313,51 +342,73 @@ const SPA_DEPLOYABLES = `  deployable api {
 
   deployable web_app {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     port: 3001
-    ui: Showcase { CatalogApi: api }
+    ui: Showcase
   }`;
 
 /** The SELF-HOSTING tail: one deployable that owns the contexts AND renders
- *  the ui — the shape a Phoenix LiveView app actually ships in.  The api
- *  handle binds to the deployable itself, since it serves `CatalogApi`. */
+ *  the ui — the shape a Phoenix LiveView app actually ships in. */
 const SELF_HOSTED_DEPLOYABLE = (platform: string): string => `  deployable web_app {
     platform: ${platformSource(platform)}
     contexts: [Products]
     dataSources: [productsState]
     serves: CatalogApi
-    ui: Showcase { CatalogApi: web_app }
+    ui: Showcase
     port: 3001
   }`;
+
+/** The fixture's members that read an api, from their first line to the start of
+ *  the next member's comment.  Each must be found, so a fixture edit cannot
+ *  leave one behind. */
+const API_MEMBERS: readonly RegExp[] = [
+  / {4}component RecentProducts\(title: string\) \{\n[\s\S]*?\n {4}\}\n/,
+  /,\n +RecentProducts \{ title: "Recent" \}/,
+  / {4}page ProductList(?:\([^)]*\))? \{\n[\s\S]*?\n {4}\}\n/,
+  / {4}page ProductHistory(?:\([^)]*\))? \{\n[\s\S]*?\n {4}\}\n/,
+  / {4}page ProductDetail(?:\([^)]*\))? \{\n[\s\S]*?\n {4}\}\n/,
+];
+
+/** The fixture for a frozen frontend: no api read, and the list's and the
+ *  detail page's expressions over records in hand instead — so the lambdas and
+ *  the intrinsic on a WIRE field are still rendered. */
+function withoutApiReads(source: string, framework: string): string {
+  let out = source;
+  for (const member of API_MEMBERS) {
+    expect(member.test(out), `the fixture has no ${member} any more — update API_MEMBERS`).toBe(
+      true,
+    );
+    out = out.replace(member, "");
+  }
+  const records = recordMarkup(framework, "Product", {
+    columns: `Column { "Name", p => p.name },
+      Column { "Shout", p => p.shoutName },
+      Column { "Sku head", p => p.skuHead },
+      Column { "Qty", p => string(p.quantity) }`,
+    record: `Heading { entry.name },
+      Stat { "Upper", entry.name.toUpper() },
+      Stat { "Qty", string(entry.quantity) }`,
+  });
+  // A ui names its framework first.
+  return out.replace("    framework: react\n", `    framework: react\n${records}\n`);
+}
 
 /**
  * Retarget the one fixture onto a frontend.
  *
- * The `hosting` axis is the load-bearing part.  This used to be a blind
- *
- *     .replace("platform: web", `platform: ${platformSource(platform)}`)
- *
- * which, for `phoenixLiveView`, produced `platform: elixir` + `targets: api`
- * — a combination the VALIDATOR REJECTS (`loom.unknown`: "'targets:' is only
- * valid on a frontend deployable").  `generateSystemFiles` did not assert
- * validation back then, so nothing said so, and the leg
- * emitted anyway — from a system where `enrichDeployables` had backfilled
- * NOTHING.  That backfill (`contextNames` inherited from `targets:`) is gated
- * on `descriptorFor(d.platform).isFrontend`, and `elixir` is correctly
- * `isFrontend: false` (Phoenix self-hosts), so the deployable resolved
- * `contextNames: []`: zero aggregates, zero value objects, zero repositories.
- *
- * The leg was therefore asserting "no degradation sentinel" over pages that
- * had never resolved a single domain reference — the "gate that never reaches
- * the thing it names" shape (experience_gathered.md §59, §63).  It is exactly
- * why the VO-construction/primitive-name collision fixed in #2484 was
- * invisible here: with no value objects in scope there was no collision to
- * have.  The companion `validates cleanly` test below is what keeps this
- * honest from now on.
+ * The `hosting` axis is the load-bearing part: a self-hosting target (Phoenix)
+ * needs a deployable that owns the contexts itself.  Swapping only the platform
+ * would leave `targets: api` on it, which the validator rejects, and a
+ * deployable that resolves no context has no aggregate or value object for a
+ * page to name.  The `validates cleanly` test below keeps this honest.
  */
 function retargetFixture(target: { framework: string; platform: string; hosting: string }): string {
-  const base = loadExample(FIXTURE).replace("framework: react", `framework: ${target.framework}`);
+  const fixture = loadExample(FIXTURE);
+  if (target.framework === "react") return fixture;
+  const base = withoutApiReads(fixture, target.platform === "elixir" ? "elixir" : target.framework)
+    .replace("framework: react", `framework: ${target.framework}`)
+    .replace("ui: Showcase { CatalogApi: api }", "ui: Showcase");
   if (target.hosting === "self") {
     expect(
       base.includes(SPA_DEPLOYABLES),
@@ -367,7 +418,7 @@ function retargetFixture(target: { framework: string; platform: string; hosting:
     return base.replace(SPA_DEPLOYABLES, SELF_HOSTED_DEPLOYABLE(target.platform));
   }
   return base.replace(
-    "platform: web\n    design: mantine",
+    "platform: web\n    design: shadcn",
     `platform: ${target.platform}\n   ${designClauseFor(target.framework)}`.trimEnd(),
   );
 }
@@ -430,16 +481,10 @@ describe("frontend render degradation — the emitted page must not give up", ()
   // retarget that produces an INVALID system would have every downstream
   // assertion running against a system the compiler refuses.
   //
-  // That is not hypothetical: the phoenixLiveView leg did exactly this until
-  // this test existed — `platform: elixir` + `targets: api`, rejected by
-  // `loom.unknown`, emitting pages whose deployable resolved `contextNames:
-  // []`.  See `retargetFixture`.
-  //
-  // `generateSystemFiles` now asserts phases ①/④/⑦ itself (M-T9.34), so the
-  // downstream legs can no longer emit from a refused model either way.  This
-  // check stays because it runs FIRST and names the fixture: a topology
-  // regression reports as itself rather than as a confusing sentinel diff
-  // buried in a generate failure.
+  // `generateSystemFiles` asserts phases ①/④/⑦ itself, so the downstream legs
+  // cannot emit from a refused model either way.  This check stays because it
+  // runs FIRST and names the fixture: a topology regression reports as itself
+  // rather than as a confusing sentinel diff buried in a generate failure.
   // -------------------------------------------------------------------------
   for (const target of TARGETS) {
     it(`${target.framework}: the retargeted fixture validates cleanly`, async () => {
@@ -558,40 +603,16 @@ describe("frontend render degradation — the emitted page must not give up", ()
 
   // -------------------------------------------------------------------------
   // A READ-BEARING user component — the api handle must resolve in the
-  // COMPONENT's own shell, not only in a page's.
+  // COMPONENT's own shell, not only in a page's.  A component walk that does not
+  // get the ui's api params leaves the handle unresolved, and the member chain
+  // is appended to `undefined`: a guaranteed `TypeError`, and code that fails
+  // `tsc --noEmit`.
   //
-  //     component RecentOrders(title: string) {
-  //       body: QueryView { of: SalesApi.Order.all, data: rows => … }
-  //     }
-  //
-  // This was a ratchet (`READ_BEARING_COMPONENT_BROKEN`) over React, Vue and
-  // Svelte, drained by #2654.  All three component-file emitters handed the
-  // component walk an EMPTY api-param list — `walkBody(…, [], …)` — where the
-  // page shell passes the ui's real `ui.apiParams`.  The handle resolved to
-  // nothing, `emitExpr`'s ref fallthrough emitted `undefined`, and the member
-  // chain was appended to it:
-  //
-  //   React →  { /* unresolved: Sales */ undefined.Order.all.isLoading && ( … ) }
-  //   Vue   →  <template v-if="/* unresolved: Sales */ undefined.Order.all.isLoading">
-  //   Svelte→  {#if /* unresolved: Sales */ undefined.Order.all.isLoading}
-  //
-  // Not a missing element: a guaranteed `TypeError`, and code that fails
-  // `tsc --noEmit` / `vue-tsc` / `svelte-check` (TS18050 ×7 on the React build
-  // gate).  It stayed invisible because no `.ddd` in the repo put a read inside
-  // a component body — the same "coverage the gate never had" this whole
-  // fixture exists to end.  `expression-showcase.ddd` now hosts the shape
-  // (`component RecentProducts`), so the per-frontend build gates COMPILE it;
-  // this leg is the string-level twin, and the one that also covers Feliz and
-  // Flutter (fixed earlier by #2568).
-  //
-  // Kept after the drain rather than deleted with the ratchet: the assertion
-  // that survives is the one worth having — every frontend resolves the handle.
-  // It scans EVERY emitted file, not just the page-path subset the sentinel
-  // loop above filters to, which is what lets it see a `src/components/` file
-  // at all.
+  // `expression-showcase.ddd` hosts the shape too (`component RecentProducts`),
+  // so the React build gate COMPILES it; this leg scans EVERY emitted file for
+  // the marker.
   // -------------------------------------------------------------------------
-  const readBearingComponent = (frontend: string): string =>
-    bindUiApis(`
+  const readBearingComponent = bindUiApis(`
     system ReadInComponent {
       subdomain M {
         context Sales has handlers {
@@ -602,11 +623,11 @@ describe("frontend render degradation — the emitted page must not give up", ()
       storage db { type: postgres }
       resource st { for: Sales, kind: state, use: db }
       ui W {
-        framework: ${frontend}
+        framework: react
         component RecentOrders(title: string) {
           body: Stack {
             Heading { title, level: 2 },
-            QueryView { of: SalesApi.Order.all, data: rows => Stack {
+            QueryView { of: SalesApi.listOrder(), data: rows => Stack {
               For { each: rows, o => Text { o.customerId } }
             } }
           }
@@ -616,32 +637,21 @@ describe("frontend render degradation — the emitted page must not give up", ()
       deployable api {
         platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 3000
       }
-      deployable web {
-        platform: ${frontend === "feliz" || frontend === "flutter" ? frontend : "web"}${designClauseFor(frontend)}
-        targets: api
-        ui: W
-        port: 3001
-      }
+      deployable web { platform: web design: shadcn targets: api ui: W port: 3001 }
     }`);
 
-  it.each([
-    "react",
-    "vue",
-    "svelte",
-    "angular",
-    "feliz",
-    "flutter",
-  ] as const)("%s: read-bearing user component — the api handle resolves", async (frontend) => {
-    const files = await generateSystemFiles(readBearingComponent(frontend));
+  it("react: read-bearing user component — the api handle resolves", async () => {
+    const files = await generateSystemFiles(readBearingComponent);
+    const component = [...files].find(([k]) => k.endsWith("components/RecentOrders.tsx"))?.[1];
+    expect(component, "the component reads the api").toContain("useOrderList(");
     const re = SENTINELS.find((s) => s.label === "unresolved name")!.re;
     const hits = [...files.entries()]
       .filter(([, v]) => new RegExp(re.source).test(v))
       .map(([k]) => k);
     expect(
       hits,
-      `${frontend}: a read-bearing user component emitted \`/* unresolved: … */ undefined\` — ` +
-        `the component-file emitter is not threading the ui's \`apiParams\` into the component ` +
-        `walk (the page shell does; make the component path match it)`,
+      "a read-bearing user component emitted `/* unresolved: … */ undefined` — the " +
+        "component-file emitter does not thread the ui's apis into the component walk",
     ).toEqual([]);
   }, 120_000);
 

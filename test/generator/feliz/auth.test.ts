@@ -25,15 +25,11 @@ system Secure {
   ui WebApp {
     page Products {
       route: "/products"
-      body: QueryView {
-        of: ShopApi.Product.all,
-        loading: Text { "…" }, error: Text { "!" }, empty: Text { "0" },
-        data: rows => Stack { For { each: rows, p => Card { p.name } } }
-      }
+      body: Heading { "Products" }
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 auth: ui }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 auth: ui }
 }
 `;
 
@@ -67,11 +63,7 @@ describe("feliz auth gate", () => {
     expect(app).toContain("Session = Checking");
     expect(app).toContain("Cmd.OfAsync.perform Auth.checkSession () SessionChecked");
     expect(app).toContain("| SessionChecked of bool");
-    // Reads wait for the session: `init` fires none, `Authed` fires them.
-    expect(app).toContain(
-      "| SessionChecked true -> (let nextModel = { model with Session = Authed } in nextModel, Cmd.OfAsync.perform Api.allProducts () ProductsLoaded)",
-    );
-    expect(app).not.toContain("Cmd.batch [\n    Cmd.OfAsync.perform Api.allProducts");
+    expect(app).toContain("| SessionChecked true -> { model with Session = Authed }, Cmd.none");
     expect(app).toContain("| SessionChecked false -> { model with Session = Anon }, Cmd.none");
   });
 

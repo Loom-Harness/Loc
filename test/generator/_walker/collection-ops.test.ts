@@ -314,7 +314,7 @@ system Demo {
       state { tags: string[]  n: int = 0 }
 ${storeBody}
     }
-    page X { route: "/x"  body: Text("x") }
+    page X { route: "/x"  body: Text { "x" } }
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }

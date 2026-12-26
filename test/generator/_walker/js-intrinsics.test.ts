@@ -78,7 +78,7 @@ async function genBoth(expr: string, framework = "react", backendDerived = false
         page X {
           route: "/x"
           state { s: string = "hi"  n: int = 1  d: decimal = 1.5 }
-          body: Text(${expr})
+          body: Text { ${expr} }
         }
       }
       resource ordersState { for: Orders, kind: state, use: pg }
@@ -118,7 +118,7 @@ describe("scalar intrinsics render on the JS frontends", () => {
       ["s.trim()", "s.trim()"],
       ['s.startsWith("a")', 's.startsWith("a")'],
       ['s.endsWith("a")', 's.endsWith("a")'],
-      ['s.split(",")', 's.split(",")'],
+      ['string(s.split(",").count)', 's.split(",")'],
     ] as const) {
       const { page } = await genBoth(expr);
       expect(page).toContain(expected);

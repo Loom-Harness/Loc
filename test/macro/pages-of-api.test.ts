@@ -40,16 +40,6 @@ language Domain { term Order { plural: Orders } term Note { plural: Notes } }
 `);
 
 const PAGES = "ui Web has pages(of: [SalesApi]), home { framework: react }";
-const SCAFFOLD = "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }";
-
-/** A Vue ui over the same backend, beside the React one. */
-const withFrozenUi = (src: string): string =>
-  src.replace(
-    "  deployable fe",
-    `  ui Old { framework: vue page P { route: "/" body: Text { "x" } } }
-  deployable old { platform: web, design: shadcnVue, targets: svc, ui: Old, port: 3002 }
-  deployable fe`,
-  );
 
 const pagesOf = (files: Map<string, string>): Map<string, string> =>
   new Map([...files].filter(([path]) => path.startsWith("fe/src/pages/")));
@@ -167,7 +157,7 @@ describe("pages(of: [Api])", () => {
     const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
     const printed = printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui);
     // Spelling of the macro's own output: the form names the write, the trigger the probe.
-    expect(printed).toContain("OperationForm(SalesApi.shipOrder");
+    expect(printed).toContain("OperationForm { SalesApi.shipOrder");
     expect(printed).toContain("disabled: !can SalesApi.shipOrder(id: id)");
     expect(printed).not.toContain("disabled: !can SalesApi.updateOrder");
     const detail = (await generateSystemFiles(gated)).get("fe/src/pages/orders/detail.tsx") ?? "";
@@ -191,7 +181,7 @@ describe("pages(of: [Api])", () => {
     const printed = printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui);
     // Spelling of the macro's own output.
     expect(printed).toMatch(
-      /OperationForm\(\s*SalesApi\.shipOrder,\s*onResult: result => match result \{\s*Order => toast\("Ship succeeded"\),\s*Rejected => toast\("Ship failed: Rejected"\)\s*\}/,
+      /OperationForm \{\s*SalesApi\.shipOrder,\s*onResult: result => match result \{\s*Order => toast\("Ship succeeded"\),\s*Rejected => toast\("Ship failed: Rejected"\)\s*\}/,
     );
     const codes = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
     expect(codes).not.toContain("loom.unhandled-result");
@@ -206,9 +196,10 @@ describe("pages(of: [Api])", () => {
 });
 
 describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
-  const audited = system(PAGES)
-    .replace("context Ordering has handlers {", "context Ordering has handlers {")
-    .replace("aggregate Order has crud {", "aggregate Order is changeAudited, has crud {");
+  const audited = system(PAGES).replace(
+    "aggregate Order has crud {",
+    "aggregate Order is changeAudited, has crud {",
+  );
 
   it("reads the history through the api's route to Get<Agg>History", async () => {
     const { model } = await parseString(audited);
@@ -247,8 +238,8 @@ describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
       return r.edits.map((e) => e.newText).join("\n");
     };
     expect(await unfolded(audited)).toContain(paged);
-    // A frozen ui over the same backend reads the list, so everyone does.
-    expect(await unfolded(withFrozenUi(audited))).toContain(list);
+    // A frozen backend answers the list it was frozen with.
+    expect(await unfolded(audited.replace("platform: node", "platform: dotnet"))).toContain(list);
   });
 
   it("reads the Home KPI row through the api's route to Get<Agg>Totals", async () => {
@@ -265,14 +256,6 @@ describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
   });
 });
 
-describe("scaffold(...) on a frozen ui", () => {
-  it("keeps the aggregate-shaped reads, whatever api it names", async () => {
-    const files = await generateSystemFiles(system(SCAFFOLD, "mantine"));
-    expect(files.get("fe/src/pages/orders/list.tsx")).toBeDefined();
-    expect(files.get("fe/src/api/routes.ts")).toBeUndefined();
-  });
-});
-
 describe("a hand-written aggregate-shaped read", () => {
   const read =
     'ui Web { framework: react page Board { route: "/board" body: QueryView { of: Order.all, data: rows => Text { "x" } } } }';
@@ -285,7 +268,7 @@ describe("a hand-written aggregate-shaped read", () => {
     expect(await codes("shadcn")).toContain("loom.ui-read-api-shaped");
   });
 
-  it("is kept on another design pack", async () => {
-    expect(await codes("mantine")).not.toContain("loom.ui-read-api-shaped");
+  it("is refused on a frozen target too", async () => {
+    expect(await codes("mantine")).toContain("loom.ui-read-api-shaped");
   });
 });

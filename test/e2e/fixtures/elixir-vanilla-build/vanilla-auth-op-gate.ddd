@@ -1,9 +1,7 @@
-// LiveView operation action-button gating under auth on the vanilla foundation —
-// a port of the former auth-op-gate fixture.  An auth-required LiveView app
-// whose Detail page hosts an `Action(c.confirm)` button on an operation carrying
-// a currentUser-only `requires` gate: the emitted LiveView wraps that button in
-// a HEEx `<%= if @current_user.role == "manager" do %> … <% end %>`.  A second
-// action on an ungated op (`cancel`) stays unwrapped.
+// An auth-required LiveView app over an aggregate whose operation carries a
+// currentUser-only `requires` gate beside an ungated one (`cancel`): the gated
+// context function takes the principal and `mix compile --warnings-as-errors`
+// checks it.  The page is static, because LiveView renders no api call.
 system Sales {
   roles { manager }
   user {
@@ -30,19 +28,7 @@ system Sales {
   api SalesApi has routes(of: Sales)
 
   ui SalesAdmin {
-    page Detail {
-      route: "/customers/:id"
-      body: QueryView {
-        of: SalesApi.Customer.byId(id),
-        single: true,
-        loading: Loader {},
-        empty: Empty { "Not found" },
-        data: c => Toolbar {
-          Action { c.confirm },
-          Action { c.cancel }
-        }
-      }
-    }
+    page Home { route: "/" body: Heading { "SalesAdmin", level: 1 } }
   }
 
   storage primary { type: postgres }
@@ -54,7 +40,7 @@ system Sales {
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
-    ui: SalesAdmin { SalesApi: phoenixApp }
+    ui: SalesAdmin
     port: 4000
     auth: required
   }

@@ -40,7 +40,7 @@ import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-/** One aggregate, scaffolded, on the named frontend framework.  The api client
+/** One aggregate and a static page on the named frontend framework.  The api client
  *  is shell boilerplate — it does not depend on the model — so the smallest
  *  system that mounts a ui is enough. */
 function systemFor(framework: string, port: number): string {
@@ -55,8 +55,9 @@ system Detail {
     }
   }
   api PeopleApi has routes(of: People)
-  ui WebApp has scaffold(subdomains: [People], api: [PeopleApi]) {
+  ui WebApp {
     framework: ${framework}
+    page Home { route: "/" body: Heading { "People" } }
   }
   storage primarySql { type: postgres }
   resource pState { for: P, kind: state, use: primarySql }

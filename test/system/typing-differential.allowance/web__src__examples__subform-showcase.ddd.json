@@ -1,3 +1,3 @@
 {
-  "web/src/examples/subform-showcase.ddd :: ir-differs": {"n": 8, "why": "walker calls of the hand-written pages (`Heading`, `Stack`, `Text`, `Button`): a builder call lowers to a record, the pass types it a slot; plus an empty list literal in a `create`: the pass types it `never[]`, the IR carries the field's element type"}
+  "web/src/examples/subform-showcase.ddd :: ir-differs": {"n": 7, "why": "empty `[]` literals (never[]); calls that answer nothing, such as an operation, `toast` or `navigate` (never); a `match` whose arms answer nothing (never): the IR, which has no type for \"no value\", carries its string placeholder"}
 }

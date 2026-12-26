@@ -113,13 +113,16 @@ const SUPPRESSION_BASELINE: Record<string, number> = {
  *  **60.9 %** (28 333 of 46 492) on the day this census landed, and at
  *  **29.3 %** (13 643 of 46 498) once names and member chains read the single
  *  typing pass (M-T5.47 cutover 3b), and at **23.8 %** (11 044) once the
- *  test e2e api handles are typed too (cutover 3f).  Pinned BOTH
+ *  test e2e api handles are typed too (cutover 3f), and at **6.8 %** (3 194 of
+ *  46 909) once the scaffold wrote its page elements with braces, and at
+ *  **10.5 %** (3 287 of 31 451) once the frozen uis wrote static pages only: as
+ *  many unknowns, over a corpus a third smaller.  Pinned BOTH
  *  ways on purpose: a rise means the validators stopped checking more of the
  *  corpus (a name-resolution or env regression), and a fall means the drain
  *  worked and the band should be lowered in the same change — the anti-slack
  *  rule that keeps a baseline believable. */
-const UNKNOWN_SHARE_MAX = 0.29;
-const UNKNOWN_SHARE_MIN = 0.19;
+const UNKNOWN_SHARE_MAX = 0.12;
+const UNKNOWN_SHARE_MIN = 0.08;
 
 function suppressionSites(rel: string): number {
   const text = fs.readFileSync(path.join(REPO_ROOT, rel), "utf8");
@@ -211,7 +214,7 @@ describe("unknown-cascade census (M-T5.16 (b))", () => {
       }
     }
 
-    expectReach("expression nodes", total, 38732);
+    expectReach("expression nodes", total, 31400);
     const share = unknown / total;
     const report =
       `${unknown} of ${total} expression nodes (${(share * 100).toFixed(2)} %) type as ` +
