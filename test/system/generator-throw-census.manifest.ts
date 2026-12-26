@@ -1697,13 +1697,13 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "Every `~@<kind>` an emitter spells comes from the layout module's own constructors (`barrel`, `aggregateModule`, …), whose kinds the resolver lists. (src/generator/typescript/layout.ts)",
   },
-  "src/generator/typescript/layout.ts#held$2": {
-    invariant:
-      "Only a built-in with `perContext` is held by two contexts, and code outside their folders that reads one is written through `inContext`, which names the context. (src/platform/hono/shared/explicit-handlers-builder.ts, src/platform/hono/shared/routes-builder.ts)",
-  },
   "src/generator/typescript/layout.ts#held": {
     invariant:
       "Emitters name `~@aggregate/<Name>` / `~@repository/<Name>` / `~@routes/<Name>` only for aggregates and parts of the contexts the deployable hosts, which the resolver is built from. (src/platform/hono/shared/emit.ts TsOutputMap)",
+  },
+  "src/generator/typescript/layout.ts#held$2": {
+    invariant:
+      "Only a built-in with `perContext` is held by two contexts, and code outside their folders that reads one is written through `inContext`, which names the context. (src/platform/hono/shared/explicit-handlers-builder.ts, src/platform/hono/shared/routes-builder.ts)",
   },
   "src/generator/typescript/layout.ts#pathFor": {
     invariant:
