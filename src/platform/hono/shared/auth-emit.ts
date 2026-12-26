@@ -177,7 +177,12 @@ export function emitAuthFiles(
       callers,
     ),
   );
-  if (callers) out.set(authFile("callers"), renderCallers(callersPlan(sys, plan, closable)));
+  if (callers) out.set(authFile("callers"), renderCallers(callersPlan(
+        sys,
+        plan,
+        closable,
+        hostedAskedRegistry(sys, hostedContextNames) !== undefined,
+      )));
   out.set(
     authFile("openapi-security"),
     renderOpenApiSecurity(
@@ -1514,11 +1519,9 @@ function renderSystemPrincipal(
     ...(asksRegistry
       ? [
           "  const state = await tenantState(target, handle);",
-          `  if (state !== "open") {`,
-          `    if (state === "closed") ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: target, status: 403", T.requestLog)}`,
-          `    else ${renderHonoStoreLogCall("orgUnknownDenied", "tenant_context: target, status: 403", T.requestLog)}`,
-          `    throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered");`,
-          "  }",
+          `  if (state === "closed") ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: target, status: 403", T.requestLog)}`,
+          `  if (state === "unknown") ${renderHonoStoreLogCall("orgUnknownDenied", "tenant_context: target, status: 403", T.requestLog)}`,
+          `  if (state !== "open") throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered");`,
         ]
       : []),
     "  const ctx = requestContext();",
@@ -1600,7 +1603,12 @@ function tenantOfUser(tenantClaim: string | undefined, operating: boolean): stri
     : "null";
 }
 
-function callersPlan(sys: SystemIR, plan: TenantContextPlan, closable: boolean): CallersPlan {
+function callersPlan(
+  sys: SystemIR,
+  plan: TenantContextPlan,
+  closable: boolean,
+  asksRegistry: boolean,
+): CallersPlan {
   const user = sys.user!;
   const claim = sys.tenancy?.claimField;
   const member = claim === undefined ? undefined : snakeToCamel(claim);
@@ -1616,6 +1624,7 @@ function callersPlan(sys: SystemIR, plan: TenantContextPlan, closable: boolean):
     membership: membershipRole(sys) !== undefined,
     grants: effectivePermissions(sys)?.source,
     closable,
+    asksRegistry,
     crossTenant: systemHasCrossOrgEmits(sys),
     principals: usesWithUser(sys) || servicePrincipals(sys).length > 0,
     keepsHome: copiesHomeTenant(principalCopy(sys)),

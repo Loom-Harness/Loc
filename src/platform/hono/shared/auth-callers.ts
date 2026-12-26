@@ -103,6 +103,9 @@ export interface CallersPlan {
   readonly grants: "membership" | "token-role" | undefined;
   /** This deployable hosts a registry whose tenants can be closed. */
   readonly closable: boolean;
+  /** This deployable asks its registry whether a tenant may be entered
+   *  (`hostedAskedRegistry`): a tenant can be closed, or a hosted body enters one. */
+  readonly asksRegistry: boolean;
   /** An event may be raised in another tenant, for a partner. */
   readonly crossTenant: boolean;
   /** A body runs as another principal, or the system declares one. */
@@ -135,9 +138,10 @@ const lookups = (plan: CallersPlan): Lookup[] =>
       signature: "roleIn(work: Work<SignedIn>, user: string): Promise<string | null>;",
     },
     {
-      when: plan.closable,
-      doc: "Is `org` closed: its registry row soft-deleted?",
-      signature: "isClosed(work: Work<Anyone>, org: string): Promise<boolean>;",
+      when: plan.asksRegistry,
+      doc: "Where `org` stands in the registry: its row is there, soft-deleted, or missing.",
+      signature:
+        'stateOf(work: Work<Anyone>, org: string): Promise<"open" | "closed" | "unknown">;',
     },
     {
       when: plan.crossTenant,
@@ -363,7 +367,7 @@ function renderMayRaise(plan: CallersPlan): string[] {
     "  const to = crosses ? String(into) : caller.tenant;",
     '  if (from === null || from === "" || to === null || to === from) return true;',
     ...(plan.closable
-      ? ["  if (crosses && (await lookups().isClosed(work, to))) return false;"]
+      ? ['  if (crosses && (await lookups().stateOf(work, to)) === "closed") return false;']
       : []),
     "  const there = crosses",
     '    ? work.as(reactionTo(delivered(null, from, to), "the partner check of an event"))',
@@ -388,7 +392,7 @@ function renderInTenant(plan: CallersPlan): string[] {
     ...(plan.membership
       ? [" *  the user's role: the one they hold there, or none."]
       : [" *  whose rows they reach."]),
-    ` *  Every entry is logged.${plan.closable ? "  A closed tenant is not entered." : ""} */`,
+    ` *  Every entry is logged.${plan.asksRegistry ? "\n *  A tenant that is closed, or has no registry row, is not entered." : ""} */`,
     "export async function inTenant<T>(",
     "  work: Work<Anyone>,",
     "  org: unknown,",
@@ -397,11 +401,13 @@ function renderInTenant(plan: CallersPlan): string[] {
     "): Promise<T> {",
     "  const { caller } = work;",
     "  const target = String(org);",
-    ...(plan.closable
+    ...(plan.asksRegistry
       ? [
-          "  if (await lookups().isClosed(work, target)) {",
-          `    ${renderHonoStoreLogCall("orgClosedDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
-          `    throw new ${T.ForbiddenError}("Forbidden: the tenant is closed");`,
+          "  const state = await lookups().stateOf(work, target);",
+          '  if (state !== "open") {',
+          `    if (state === "closed") ${renderHonoStoreLogCall("orgClosedDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
+          `    else ${renderHonoStoreLogCall("orgUnknownDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
+          `    throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered");`,
           "  }",
         ]
       : []),

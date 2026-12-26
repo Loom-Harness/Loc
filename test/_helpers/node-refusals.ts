@@ -8,11 +8,11 @@
 //   a workflow's starts   the `requires` of one an event triggers
 //   crossTenantWrites     a row of another tenant, written in a tenant's block
 //   crossOrgEmits         an event raised in a tenant that is not a partner
-//   hostedClosableRegistry  a closed tenant, entered by a block
+//   hostedAskedRegistry  a tenant that is closed or not there, entered by a block
 
 import ts from "typescript";
 import { DOMAIN_NAMES } from "../../src/generator/_symbols/plan.js";
-import { hostedClosableRegistry } from "../../src/ir/plan/closed-org.js";
+import { hostedAskedRegistry } from "../../src/ir/plan/closed-org.js";
 import { aggregateCrossOrgEmits, crossOrgEmits } from "../../src/ir/plan/cross-org-emit.js";
 import { crossTenantWrites } from "../../src/ir/plan/cross-tenant-writes.js";
 import { readLadder, readLadderGates } from "../../src/ir/plan/gate-ladder.js";
@@ -161,7 +161,7 @@ export function owedRefusals(apps: readonly NodeCalls[], model: LoomModel): Refu
 /** The bodies of the contexts one app hosts that owe something. */
 function owingIn(sys: SystemIR, hosted: readonly BoundedContextIR[]): Owing[] {
   const names = hosted.map((c) => c.name);
-  const closable = hostedClosableRegistry(sys, names) !== undefined;
+  const asked = hostedAskedRegistry(sys, names) !== undefined;
   return hosted
     .flatMap((ctx) => [
       ...baseReads(ctx),
@@ -170,7 +170,7 @@ function owingIn(sys: SystemIR, hosted: readonly BoundedContextIR[]): Owing[] {
         name: body.name,
         emittedAs: body.emittedAs,
         owes: owesOf(sys, ctx, body),
-        enters: closable && entersTenant(body),
+        enters: asked && entersTenant(body),
       })),
     ])
     .filter((o) => o.owes.length > 0 || o.enters);
@@ -263,7 +263,12 @@ function entersTenant(body: Stated): boolean {
 
 const BRIDGE = "platform/ambient-work.ts";
 
-/** Every function a body enters another tenant through refuses a closed one. */
+/** What a `with currentTenant` block is handed to.  `with currentUser` has its own door
+ *  and stays in the tenant.  A body with no door named here is a finding. */
+const TENANT_DOORS: ReadonlySet<string> = new Set(["runInOrg", "inTenant"]);
+
+/** Every function a body enters another tenant through refuses one that is closed or
+ *  not there. */
 function openDoors(calls: NodeCalls, name: string, bodies: readonly Body[]): string[] {
   const doors = bodies.flatMap((b) =>
     b.calls
@@ -271,9 +276,8 @@ function openDoors(calls: NodeCalls, name: string, bodies: readonly Body[]): str
       .filter((c) =>
         c.node.arguments.some((a) => ts.isArrowFunction(a) && a.parameters.length === 1),
       )
-      // A transaction runs its body for the same caller.
-      .filter((c) => !/\.transaction$/.test(c.node.expression.getText()))
-      .flatMap((c) => c.targets.flatMap((d) => calls.bodyOf(d) ?? [])),
+      .flatMap((c) => c.targets.flatMap((d) => calls.bodyOf(d) ?? []))
+      .filter((d) => TENANT_DOORS.has(d.label)),
   );
   if (doors.length === 0) return [`${name}: no function takes it into the tenant`];
   const refuses = (d: Body): boolean => guardsOf(d, calls).some((g) => !g.vacuous);
@@ -284,5 +288,5 @@ function openDoors(calls: NodeCalls, name: string, bodies: readonly Body[]): str
       : [];
   return doors
     .filter((d) => !refuses(d) && !through(d).some(refuses))
-    .map((d) => `${d.file}#${d.label}: enters a tenant that may be closed`);
+    .map((d) => `${d.file}#${d.label}: enters a tenant that may be closed or not there`);
 }
