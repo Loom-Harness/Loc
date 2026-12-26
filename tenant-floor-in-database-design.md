@@ -129,3 +129,4 @@ Total 60–95, three to four weeks for one lane working in trains; confidence me
 2. The semantic change for `ignoring tenantOwned` reads.
 3. Whether A to D enter `version 1`.
 4. The registry stays with the app (recommended).
+5. The name: this study writes `tenant_id`. Recommended instead: the field `tenant: <Registry> id` and the column `tenant`, like every other reference (`invoice`, `plan`, `category`, `user` are bare column names today) and like the decided rule that one word, tenant, names the concept. A share row's grantee-tenant column is called `tenant` today and needs another name (`grantee`). 149 corpus models write `tenantId`; before `version 1` they are rewritten in the same change.
