@@ -1795,6 +1795,21 @@ for await (const o of everyTenant(db)) {
 
 `with currentTenant = <tenant id> { … }` runs its body in the named tenant in any workflow or handler body, a request frame included, and wraps the emits of an aggregate operation (see "Events between partner tenants"). The caller stays the caller. A block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; otherwise it is null there, as after a delivery between two tenants. An event the block raises in another tenant reaches it without the user, and inside the block filters, stamps, gates, masks and sends read the named tenant. Each entry writes a `tenant-override` log line; replacing a tenant the frame already has warns (`loom.with-tenant-override`) unless the block only raises events across tenants, entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
 
+A refusal raised inside a `with currentTenant` block, by whatever rule, answers its
+status, code and text without `params` (node): the values its rule read may be those of the
+tenant entered, and the caller may be nobody there. A client that fills a message from
+`params` shows it unfilled. A `fail` with a declared error answers the fields the model
+gives it (`fail TooDear { price: p.price }`), so a field filled from a row of the tenant
+entered is the author's disclosure.
+
+```ddd
+with currentTenant = cmd.org { let p = Product.get(cmd.product)  p.raise(cmd.to) }   // precondition above: to > price
+```
+
+```json
+{ "status": 422, "detail": "Above", "code": "Shop.Product.rule.above" }
+```
+
 ## `currentTenant` — the operating scope and its switch gate
 
 `currentUser` is the **principal**: who is calling, their permissions, and —

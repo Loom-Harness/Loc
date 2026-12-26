@@ -52,18 +52,10 @@
           {
             "code": "Shop.Product.rule.dearer",
             "message": "Dearer",
-            "params": {
-              "cost": 412,
-              "to": 1
-            },
             "pointer": ""
           }
         ],
         "instance": "/api/products/reprice-there",
-        "params": {
-          "cost": 412,
-          "to": 1
-        },
         "status": 422,
         "title": "Unprocessable Entity",
         "type": "about:blank"
@@ -81,18 +73,10 @@
           {
             "code": "Shop.Product.rule.dearer",
             "message": "Dearer",
-            "params": {
-              "cost": 412,
-              "to": 1
-            },
             "pointer": ""
           }
         ],
         "instance": "/api/products/reprice-there-as-payroll",
-        "params": {
-          "cost": 412,
-          "to": 1
-        },
         "status": 422,
         "title": "Unprocessable Entity",
         "type": "about:blank"
@@ -110,16 +94,10 @@
           {
             "code": "Shop.Product.rule.dearer",
             "message": "Dearer",
-            "params": {
-              "to": 1
-            },
             "pointer": ""
           }
         ],
         "instance": "/api/products/reprice-as-payroll-there",
-        "params": {
-          "to": 1
-        },
         "status": 422,
         "title": "Unprocessable Entity",
         "type": "about:blank"
@@ -177,16 +155,10 @@
           {
             "code": "Shop.Product.rule.dearer",
             "message": "Dearer",
-            "params": {
-              "to": 1
-            },
             "pointer": ""
           }
         ],
         "instance": "/api/products/reprice-there",
-        "params": {
-          "to": 1
-        },
         "status": 422,
         "title": "Unprocessable Entity",
         "type": "about:blank"
@@ -204,16 +176,10 @@
           {
             "code": "Shop.Product.rule.dearer",
             "message": "Dearer",
-            "params": {
-              "to": 1
-            },
             "pointer": ""
           }
         ],
         "instance": "/api/products/reprice-there-as-payroll",
-        "params": {
-          "to": 1
-        },
         "status": 422,
         "title": "Unprocessable Entity",
         "type": "about:blank"
@@ -231,16 +197,10 @@
           {
             "code": "Shop.Product.rule.dearer",
             "message": "Dearer",
-            "params": {
-              "to": 1
-            },
             "pointer": ""
           }
         ],
         "instance": "/api/products/reprice-as-payroll-there",
-        "params": {
-          "to": 1
-        },
         "status": 422,
         "title": "Unprocessable Entity",
         "type": "about:blank"
@@ -338,16 +298,10 @@
           {
             "code": "Shop.Product.rule.dearer",
             "message": "Dearer",
-            "params": {
-              "to": 1
-            },
             "pointer": ""
           }
         ],
         "instance": "/api/products/reprice-there",
-        "params": {
-          "to": 1
-        },
         "status": 422,
         "title": "Unprocessable Entity",
         "type": "about:blank"
@@ -365,16 +319,10 @@
           {
             "code": "Shop.Product.rule.dearer",
             "message": "Dearer",
-            "params": {
-              "to": 1
-            },
             "pointer": ""
           }
         ],
         "instance": "/api/products/reprice-there-as-payroll",
-        "params": {
-          "to": 1
-        },
         "status": 422,
         "title": "Unprocessable Entity",
         "type": "about:blank"
@@ -392,16 +340,10 @@
           {
             "code": "Shop.Product.rule.dearer",
             "message": "Dearer",
-            "params": {
-              "to": 1
-            },
             "pointer": ""
           }
         ],
         "instance": "/api/products/reprice-as-payroll-there",
-        "params": {
-          "to": 1
-        },
         "status": 422,
         "title": "Unprocessable Entity",
         "type": "about:blank"

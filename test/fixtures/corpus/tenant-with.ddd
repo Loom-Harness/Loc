@@ -40,6 +40,8 @@ system TenantWith {
         Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
         Org { id: "00000000-0000-4000-8000-0000000000c3", name: "Initech" }
         Org { id: "00000000-0000-4000-8000-0000000000d4", name: "Umbrella" }
+        Org { id: "00000000-0000-4000-8000-0000000000e5", name: "Stark" }
+        Org { id: "00000000-0000-4000-8000-0000000000f6", name: "Wayne" }
       }
       // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == admin }
@@ -351,16 +353,16 @@ system TenantWith {
   }
 
   test e2e "blocks beside each other may bind one name to different rows" against d {
-    as { id: "stan", tenantId: "stark", role: "clerk" }
+    as { id: "stan", tenantId: "00000000-0000-4000-8000-0000000000e5", role: "clerk" }
     let earlier = CoreApi.createReminder(invoice: "own", note: "earlier")
-    as { id: "alice", tenantId: "acme", role: "clerk" }
-    expect(CoreApi.remindInTurnHandler(first: "stark", second: "wayne", earlier: earlier.id)).toBe(1)
-    as { id: "stan", tenantId: "stark", role: "clerk" }
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(CoreApi.remindInTurnHandler(first: "00000000-0000-4000-8000-0000000000e5", second: "00000000-0000-4000-8000-0000000000f6", earlier: earlier.id)).toBe(1)
+    as { id: "stan", tenantId: "00000000-0000-4000-8000-0000000000e5", role: "clerk" }
     let there = CoreApi.listReminders().items.where(r => r.invoice == "in turn")
     expect(there.count).toBe(2)
     expect(there.where(r => r.note == "first").count).toBe(1)
     expect(CoreApi.getReminderById(id: earlier.id).note).toBe("changed")
-    as { id: "wanda", tenantId: "wayne", role: "clerk" }
+    as { id: "wanda", tenantId: "00000000-0000-4000-8000-0000000000f6", role: "clerk" }
     let other = CoreApi.listReminders().items.where(r => r.invoice == "in turn")
     expect(other.count).toBe(1)
     expect(other.first().note).toBe("second")
@@ -376,7 +378,7 @@ system TenantWith {
     let top = links.where(l => l.label == "second").first()
     expect(links.where(l => l.label == "under second").first().above).toBe(top.id)
     // Another tenant's caller finds none of these rows to copy.
-    as { id: "bob", tenantId: "globex", role: "clerk" }
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     CoreApi.chainHandler(label: "elsewhere", over: "first")
     expect(CoreApi.listLinks().items.count).toBe(1)
     expect(CoreApi.getLinkById(id: first.id)).toThrow(404)
@@ -397,10 +399,10 @@ system TenantWith {
     expect(CoreApi.getReminderById(id: row.id).note).toBe("settled")
     expect(CoreApi.settleReminder(id: row.id)).toThrow(409)
     // Another tenant's caller reaches none of its rows.
-    as { id: "bob", tenantId: "globex", role: "clerk" }
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     expect(CoreApi.settleReminder(id: row.id)).toThrow(404)
     expect(CoreApi.remindEachHandler(subject: "x", earlier: row.id, fresh: false)).toThrow(404)
-    expect(CoreApi.remindInTurnHandler(first: "globex", second: "globex", earlier: row.id)).toThrow(404)
+    expect(CoreApi.remindInTurnHandler(first: "00000000-0000-4000-8000-0000000000b2", second: "00000000-0000-4000-8000-0000000000b2", earlier: row.id)).toThrow(404)
     as { id: "olive", tenantId: "oscorp", role: "clerk" }
     // Settled already: the arm of the error creates its own row.
     CoreApi.remindEachHandler(subject: "r3", earlier: row.id, fresh: true)
