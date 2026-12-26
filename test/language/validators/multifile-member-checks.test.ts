@@ -10,10 +10,11 @@ import { NodeFileSystem } from "langium/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { loadProject } from "../../../src/language/project-loader.js";
+import { asRoots } from "../../_helpers/versioned.js";
 
 /** `<file>:<line> <code>` for every AST error across the import graph. */
 async function errorsOf(dir: string, files: Record<string, string>): Promise<string[]> {
-  for (const [rel, content] of Object.entries(files)) {
+  for (const [rel, content] of Object.entries(asRoots(files))) {
     fs.writeFileSync(path.join(dir, rel), content, "utf8");
   }
   const services = createDddServices(NodeFileSystem);

@@ -8,6 +8,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cli = path.resolve(here, "..", "..", "bin", "cli.js");
@@ -31,7 +32,7 @@ function generate(seeded: boolean): { err: string; status: number; wrote: boolea
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-undeclared-"));
   const file = path.join(dir, "main.ddd");
   const out = path.join(dir, "out");
-  fs.writeFileSync(file, MODEL);
+  fs.writeFileSync(file, asRoot(MODEL));
   const args = [...(seeded ? ["--import", hook] : []), cli, "generate", "system", file, "-o", out];
   const r = spawnSync("node", args, { encoding: "utf8" });
   const wrote = fs.existsSync(out);

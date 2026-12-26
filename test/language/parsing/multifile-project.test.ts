@@ -10,9 +10,10 @@ import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
 import { loadProject } from "../../../src/language/project-loader.js";
 import { diagText, type LspDiagnostic } from "../../_helpers/diagnostics.js";
+import { asRoots } from "../../_helpers/versioned.js";
 
 function writeProject(rootDir: string, files: Record<string, string>): void {
-  for (const [rel, content] of Object.entries(files)) {
+  for (const [rel, content] of Object.entries(asRoots(files))) {
     const full = path.join(rootDir, rel);
     fs.mkdirSync(path.dirname(full), { recursive: true });
     fs.writeFileSync(full, content, "utf8");

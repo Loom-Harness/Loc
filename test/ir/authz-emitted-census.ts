@@ -36,7 +36,7 @@
 //     field's wire key must also carry that field's mask predicate.
 //
 // This file is the engine; the gates and the pins are in
-// `authz-emitted-census.test.ts` / `authz-emitted-census-pins.ts`.  It reads
+// `authz-emitted-census-gate.ts` / `authz-emitted-census-pins.ts`.  It reads
 // `generateSystems` output alone — text, and for node the calls the TypeScript
 // checker resolves in it.  No boot, no docker.
 

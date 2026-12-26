@@ -22,6 +22,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { systemTablesOf } from "../../src/ir/plan/system-tables.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { asRoot } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { listedRows } from "./support/listed-rows.js";
 import { mixDepsGet } from "./support/mix-retry.js";
@@ -163,7 +164,7 @@ describe.skipIf(!ENABLED).each(LEGS)(
       appPort = await freePort();
       base = `http://localhost:${appPort}`;
       dir = mkdtempSync(join(tmpdir(), `loom-saga-redelivery-${backend}-`));
-      writeFileSync(join(dir, "sys.ddd"), withPlurals(fixture(platform, crossContext)));
+      writeFileSync(join(dir, "sys.ddd"), asRoot(withPlurals(fixture(platform, crossContext))));
       sh(`node ${join(process.cwd(), "bin/cli.js")} generate system sys.ddd -o out`, dir);
       sh(
         `docker run -d --rm --name ${pg} -e POSTGRES_PASSWORD=postgres -p ${pgPort}:5432 postgres:18-alpine`,

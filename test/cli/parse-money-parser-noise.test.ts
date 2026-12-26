@@ -47,6 +47,7 @@ import { describe, expect, it } from "vitest";
 import { allAggregates } from "../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { parseString } from "../_helpers/parse.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -60,7 +61,7 @@ function parse(file: string): { stdout: string; stderr: string; status: number }
 function write(source: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-money-noise-"));
   const file = path.join(dir, "main.ddd");
-  fs.writeFileSync(file, source);
+  fs.writeFileSync(file, asRoot(source));
   return file;
 }
 

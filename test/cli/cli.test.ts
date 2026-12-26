@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -191,7 +192,10 @@ describe("CLI", () => {
   it("a source with contexts but no deployable fails with the system to add", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-nodeploy-"));
     const src = path.join(tmp, "orders.ddd");
-    fs.writeFileSync(src, "context Orders {\n  aggregate Order {\n    total: int\n  }\n}\n");
+    fs.writeFileSync(
+      src,
+      asRoot("context Orders {\n  aggregate Order {\n    total: int\n  }\n}\n"),
+    );
     const result = runCli(["generate", "system", src, "-o", path.join(tmp, "out")]);
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("No deployable declared");

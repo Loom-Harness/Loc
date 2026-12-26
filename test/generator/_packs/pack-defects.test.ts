@@ -20,12 +20,12 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import {
   fsDesignPackInspector,
   inspectPackDir,
   loadPack,
 } from "../../../src/generator/_packs/loader-fs.js";
+import { asRoot, validate } from "../../_helpers/versioned.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const cli = path.join(repoRoot, "bin", "cli.js");
@@ -369,7 +369,7 @@ describe("a relative design: path resolves against the .ddd file, not the cwd", 
     recursive: true,
   });
   const file = path.join(project, "main.ddd");
-  fs.writeFileSync(file, reactSystem("./design/mine"));
+  fs.writeFileSync(file, asRoot(reactSystem("./design/mine")));
   const elsewhere = fs.mkdtempSync(path.join(tmpRoot, "cwd-"));
 
   it("`ddd parse` reports no error from another cwd", () => {
@@ -390,7 +390,7 @@ describe("a relative design: path resolves against the .ddd file, not the cwd", 
 
   it("a pack missing beside the .ddd is reported at its .ddd-relative path", () => {
     const missing = path.join(project, "missing.ddd");
-    fs.writeFileSync(missing, reactSystem("./design/absent"));
+    fs.writeFileSync(missing, asRoot(reactSystem("./design/absent")));
     const r = spawnSync("node", [cli, "parse", missing], { cwd: elsewhere, encoding: "utf8" });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("loom.design-pack-invalid");

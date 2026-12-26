@@ -1,5 +1,5 @@
 // Pinned findings for the EMITTED-SOURCE authorization census
-// (`authz-emitted-census.test.ts`, M-T9.41).
+// (`authz-emitted-census-gate.ts`, M-T9.41).
 //
 // Every entry is a defect the census FOUND in emitted code and this packet —
 // test-only by charter (wave C3) — handed off rather than fixed.  The register

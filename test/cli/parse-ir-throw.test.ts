@@ -13,6 +13,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cli = path.resolve(here, "..", "..", "bin", "cli.js");
@@ -30,7 +31,7 @@ const VALID = `system Shop {
 function parse(withHook: boolean): { out: string; status: number } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-parse-throw-"));
   const file = path.join(dir, "main.ddd");
-  fs.writeFileSync(file, VALID);
+  fs.writeFileSync(file, asRoot(VALID));
   const args = withHook ? ["--import", hook, cli, "parse", file] : [cli, "parse", file];
   const r = spawnSync("node", args, { encoding: "utf8" });
   return { out: `${r.stdout ?? ""}${r.stderr ?? ""}`, status: r.status ?? 1 };

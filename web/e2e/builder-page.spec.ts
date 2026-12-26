@@ -4,7 +4,7 @@
 // rewritten source). Pure client-side — no network.
 
 import { expect, test, type Locator, type Page } from "./_test";
-import { readEditorSource, selectExample, waitForPlaygroundReady } from "./_helpers";
+import { asRoot, readEditorSource, selectExample, waitForPlaygroundReady } from "./_helpers";
 
 // Set the editor document in one shot via the editor's automation seam
 // (`window.__loomSetSource`), which dispatches onChange like a real edit —
@@ -12,7 +12,7 @@ import { readEditorSource, selectExample, waitForPlaygroundReady } from "./_help
 async function setSource(page: Page, source: string): Promise<void> {
   await page.getByTestId("doc-tab-source").click();
   await page.waitForFunction(() => typeof (window as unknown as { __loomSetSource?: unknown }).__loomSetSource === "function");
-  await page.evaluate((t) => (window as unknown as { __loomSetSource: (s: string) => void }).__loomSetSource(t), source);
+  await page.evaluate((t) => (window as unknown as { __loomSetSource: (s: string) => void }).__loomSetSource(t), asRoot(source));
 }
 
 // craft drag is pointer-driven, so simulate a real mouse drag (down → stepped

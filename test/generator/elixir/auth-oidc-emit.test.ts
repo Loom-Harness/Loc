@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { exGet } from "../../_helpers/elixir-layout.js";
 import { generateSystemFilesFromProject } from "../../_helpers/generate.js";
+import { asRoot } from "../../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // Phoenix OIDC verifier emission (D-AUTH-OIDC).  An `auth { oidc }` block
@@ -23,7 +24,7 @@ import { generateSystemFilesFromProject } from "../../_helpers/generate.js";
 async function build(source: string): Promise<Map<string, string>> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-ph-oidc-"));
   const file = path.join(dir, "auth.ddd");
-  fs.writeFileSync(file, source);
+  fs.writeFileSync(file, asRoot(source));
   return generateSystemFilesFromProject(file);
 }
 
