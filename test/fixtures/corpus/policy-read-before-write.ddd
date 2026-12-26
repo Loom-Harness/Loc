@@ -49,7 +49,9 @@ system PolicyReadBeforeWrite {
       aggregate Task is optimisticallyConcurrent has crud {
         name: string
         hits: int
-        operation bump() requires currentUser.role == agent || currentUser.role == clerk {
+        // The `can` query reads `isSystem` after the read gate has ruled the
+        // system principal out.
+        operation bump() requires currentUser.role == agent || currentUser.role == clerk || currentUser.isSystem when hits < 100 {
           hits := hits + 1
         }
       }
@@ -128,6 +130,7 @@ system PolicyReadBeforeWrite {
 
     as { id: "mia", tenantId: "acme", role: "agent" }
     expect(HandledApi.getTaskById(id: task.id).hits).toBe(0)
+    expect(HandledApi.canBumpTask(id: task.id).allowed).toBe(true)
     HandledApi.bumpTask(id: task.id)
     expect(HandledApi.getTaskById(id: task.id).hits).toBe(1)
 

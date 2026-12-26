@@ -348,13 +348,22 @@
     },
     {
       "seq": 27,
+      "method": "GET",
+      "path": "/api/tasks/{id}/can_bump",
+      "status": 200,
+      "body": {
+        "allowed": true
+      }
+    },
+    {
+      "seq": 28,
       "method": "POST",
       "path": "/api/tasks/{id}/bump",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 28,
+      "seq": 29,
       "method": "GET",
       "path": "/api/tasks/{id}",
       "status": 200,
@@ -366,14 +375,14 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 30,
       "method": "POST",
       "path": "/api/tasks/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 30,
+      "seq": 31,
       "method": "POST",
       "path": "/api/tasks/{id}/bump",
       "status": 404,
@@ -390,7 +399,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 32,
       "method": "DELETE",
       "path": "/api/tasks/{id}",
       "status": 404,
@@ -407,7 +416,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 33,
       "method": "PATCH",
       "path": "/api/items",
       "status": 405,
@@ -421,7 +430,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 34,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -435,7 +444,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 35,
       "method": "POST",
       "path": "/api/items",
       "status": 400,
@@ -449,7 +458,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 36,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -457,23 +466,6 @@
         "id": "<volatile:key>",
         "role": "admin",
         "tenantId": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 36,
-      "method": "POST",
-      "path": "/api/items/{id}/bump",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Item {id} not found",
-        "instance": "/api/items/{id}/bump",
-        "params": {
-          "type": "Direct.Item"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
       }
     },
     {
@@ -513,10 +505,18 @@
     {
       "seq": 39,
       "method": "POST",
-      "path": "/api/items",
-      "status": 201,
+      "path": "/api/items/{id}/bump",
+      "status": 404,
       "body": {
-        "id": "<volatile:key>"
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/bump",
+        "params": {
+          "type": "Direct.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
       }
     },
     {
@@ -530,6 +530,15 @@
     },
     {
       "seq": 41,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 42,
       "method": "GET",
       "path": "/api/items/{id}",
       "status": 403,
@@ -543,7 +552,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 43,
       "method": "GET",
       "path": "/api/items/{id}",
       "status": 404,
@@ -560,7 +569,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 44,
       "method": "GET",
       "path": "/api/items/{id}",
       "status": 200,
@@ -572,7 +581,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 45,
       "method": "GET",
       "path": "/api/items",
       "status": 403,
@@ -586,7 +595,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 46,
       "method": "GET",
       "path": "/api/items",
       "status": 200,
@@ -618,7 +627,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 47,
       "method": "POST",
       "path": "/api/items",
       "status": 201,
@@ -627,7 +636,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 48,
       "method": "POST",
       "path": "/api/items/{id}/bump",
       "status": 403,
@@ -637,23 +646,6 @@
         "instance": "/api/items/{id}/bump",
         "status": 403,
         "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 48,
-      "method": "POST",
-      "path": "/api/items/{id}/bump",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Item {id} not found",
-        "instance": "/api/items/{id}/bump",
-        "params": {
-          "type": "Direct.Item"
-        },
-        "status": 404,
-        "title": "Not Found",
         "type": "about:blank"
       }
     },
@@ -661,11 +653,28 @@
       "seq": 49,
       "method": "POST",
       "path": "/api/items/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/bump",
+        "params": {
+          "type": "Direct.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 50,
+      "method": "POST",
+      "path": "/api/items/{id}/bump",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 50,
+      "seq": 51,
       "method": "POST",
       "path": "/api/items",
       "status": 201,
@@ -674,7 +683,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 52,
       "method": "POST",
       "path": "/api/items/{id}/update",
       "status": 403,
@@ -684,23 +693,6 @@
         "instance": "/api/items/{id}/update",
         "status": 403,
         "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 52,
-      "method": "POST",
-      "path": "/api/items/{id}/update",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Item {id} not found",
-        "instance": "/api/items/{id}/update",
-        "params": {
-          "type": "Direct.Item"
-        },
-        "status": 404,
-        "title": "Not Found",
         "type": "about:blank"
       }
     },
@@ -708,11 +700,28 @@
       "seq": 53,
       "method": "POST",
       "path": "/api/items/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/update",
+        "params": {
+          "type": "Direct.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 54,
+      "method": "POST",
+      "path": "/api/items/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 54,
+      "seq": 55,
       "method": "POST",
       "path": "/api/items",
       "status": 201,
@@ -721,7 +730,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 56,
       "method": "DELETE",
       "path": "/api/items/{id}",
       "status": 403,
@@ -735,7 +744,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 57,
       "method": "DELETE",
       "path": "/api/items/{id}",
       "status": 404,
@@ -752,14 +761,14 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 58,
       "method": "DELETE",
       "path": "/api/items/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 58,
+      "seq": 59,
       "method": "POST",
       "path": "/api/tasks",
       "status": 201,
@@ -768,7 +777,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 60,
       "method": "GET",
       "path": "/api/tasks/{id}",
       "status": 403,
@@ -782,7 +791,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 61,
       "method": "GET",
       "path": "/api/tasks/{id}",
       "status": 404,
@@ -799,7 +808,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 62,
       "method": "GET",
       "path": "/api/tasks/{id}",
       "status": 200,
@@ -811,7 +820,7 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 63,
       "method": "GET",
       "path": "/api/tasks",
       "status": 403,
@@ -825,7 +834,7 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 64,
       "method": "GET",
       "path": "/api/tasks",
       "status": 200,
@@ -845,7 +854,7 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 65,
       "method": "POST",
       "path": "/api/tasks",
       "status": 201,
@@ -854,7 +863,7 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 66,
       "method": "POST",
       "path": "/api/tasks/{id}/bump",
       "status": 403,
@@ -864,23 +873,6 @@
         "instance": "/api/tasks/{id}/bump",
         "status": 403,
         "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 66,
-      "method": "POST",
-      "path": "/api/tasks/{id}/bump",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Task {id} not found",
-        "instance": "/api/tasks/{id}/bump",
-        "params": {
-          "type": "Scaffolded.Task"
-        },
-        "status": 404,
-        "title": "Not Found",
         "type": "about:blank"
       }
     },
@@ -888,11 +880,28 @@
       "seq": 67,
       "method": "POST",
       "path": "/api/tasks/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Task {id} not found",
+        "instance": "/api/tasks/{id}/bump",
+        "params": {
+          "type": "Scaffolded.Task"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 68,
+      "method": "POST",
+      "path": "/api/tasks/{id}/bump",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 68,
+      "seq": 69,
       "method": "POST",
       "path": "/api/tasks",
       "status": 201,
@@ -901,7 +910,7 @@
       }
     },
     {
-      "seq": 69,
+      "seq": 70,
       "method": "POST",
       "path": "/api/tasks/{id}/update",
       "status": 403,
@@ -911,23 +920,6 @@
         "instance": "/api/tasks/{id}/update",
         "status": 403,
         "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 70,
-      "method": "POST",
-      "path": "/api/tasks/{id}/update",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Task {id} not found",
-        "instance": "/api/tasks/{id}/update",
-        "params": {
-          "type": "Scaffolded.Task"
-        },
-        "status": 404,
-        "title": "Not Found",
         "type": "about:blank"
       }
     },
@@ -935,11 +927,28 @@
       "seq": 71,
       "method": "POST",
       "path": "/api/tasks/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Task {id} not found",
+        "instance": "/api/tasks/{id}/update",
+        "params": {
+          "type": "Scaffolded.Task"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 72,
+      "method": "POST",
+      "path": "/api/tasks/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 72,
+      "seq": 73,
       "method": "POST",
       "path": "/api/tasks",
       "status": 201,
@@ -948,7 +957,7 @@
       }
     },
     {
-      "seq": 73,
+      "seq": 74,
       "method": "DELETE",
       "path": "/api/tasks/{id}",
       "status": 403,
@@ -962,7 +971,7 @@
       }
     },
     {
-      "seq": 74,
+      "seq": 75,
       "method": "DELETE",
       "path": "/api/tasks/{id}",
       "status": 404,
@@ -979,7 +988,7 @@
       }
     },
     {
-      "seq": 75,
+      "seq": 76,
       "method": "DELETE",
       "path": "/api/tasks/{id}",
       "status": 204,

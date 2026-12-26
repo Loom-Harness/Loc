@@ -153,6 +153,21 @@ export interface DispatchBlock {
   onDatabase(database: string): string[];
 }
 
+/** The guard of a gate that only a signed-in caller passes
+ *  (`!currentUser.isSystem && …`, `gateForAnyPrincipal`). */
+const REFUSES_SYSTEM = /if \(!\(+!currentUser\.isSystem\) && /;
+
+/** Past such a guard TypeScript has narrowed the slot to `false` and refuses a
+ *  comparison with `true`, so a later positive read converts it instead. */
+function rereadIsSystem(lines: readonly string[]): string[] {
+  const guard = lines.findIndex((l) => REFUSES_SYSTEM.test(l));
+  return lines.map((line, i) =>
+    guard < 0 || i <= guard
+      ? line
+      : line.replaceAll("(currentUser.isSystem === true)", "Boolean(currentUser.isSystem)"),
+  );
+}
+
 /** `dispatch<Record>` — the one generated entry a request record is
  *  dispatched through: the handler's body (its repositories, transaction,
  *  saves, events and result) with the HTTP edge left to the caller.  The
@@ -166,7 +181,8 @@ export function dispatchFunction(
   routeBody: readonly string[],
   usingMikro: boolean,
 ): DispatchBlock {
-  const body = routeBody.map((l) => (l.startsWith("  ") ? l.slice(2) : l));
+  const dedented = routeBody.map((l) => (l.startsWith("  ") ? l.slice(2) : l));
+  const body = rereadIsSystem(dedented);
   const text = body.join("\n");
   const usesUser = readsLocalName(text, "currentUser");
   const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${DOMAIN_NAMES.ts.field(f.field)}${f.patched ? "?" : ""}: ${renderModuleType(f.type)}${f.patched ? " | undefined" : ""}`).join("; ")} };`;
