@@ -10,7 +10,6 @@
     "uncalled": {
       "route:GET /api/requests/{id}": "getById",
       "route:GET /api/entries/{id}": "getById",
-      "route:POST /api/entries": "create",
       "route:GET /api/requests": "autoFindAll"
     }
   },
