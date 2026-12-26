@@ -7,7 +7,11 @@ import { forReferencePair } from "../_helpers/api-reads.js";
 import type { AnyBackendPlatform } from "../_helpers/backend-system.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { repoRoot } from "../_helpers/examples.js";
-import { generateSystemFiles, generateSystemFilesOnBackends } from "../_helpers/generate.js";
+import {
+  generateSystemFiles,
+  generateSystemFilesOnBackends,
+  generateSystemFilesUnchecked,
+} from "../_helpers/generate.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -284,8 +288,9 @@ describe("frontend showcase render matrix", () => {
   // asserts the scan sees it.
   // -------------------------------------------------------------------------
   it("the give-up scan can still fire — an unrenderable construct carries the sentinel", async () => {
-    const emitted = await generateSystemFiles(
+    const emitted = await generateSystemFilesUnchecked(
       base.replace('Icon { name: "arrow-right" }', 'Icon { name: "no-such-icon-in-the-registry" }'),
+      "an icon that is not in the set is refused on a live ui; that the emitter marks it is the subject",
     );
     const hit = [...emitted].some(
       ([, content]) => typeof content === "string" && content.includes(GIVE_UP_SENTINEL),
