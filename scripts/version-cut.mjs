@@ -34,6 +34,7 @@ const RECORDED = [
   /^src\/language\/generated\//,
   /^test\/behavioral\/wire-golden/,
   /^test\/system\/frozen-output\//,
+  /^test\/system\/node-api-unit-import-census\.allowlist\//,
   /^test\/system\/typing-differential\.(allowance|legacy)\//,
 ];
 /** The codemods a model written before a merged branch may still need. */
