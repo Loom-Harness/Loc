@@ -483,7 +483,7 @@ export function pageCells(): Cell[] {
       body: `error Taken { why: string } aggregate H is optimisticallyConcurrent has crud { name: string ${field} operation rename(to: string): H or Taken { if to == "" { fail Taken { why: "empty" } } name := to return this } }`,
     })}\nlanguage L { term H { plural: Hs } }`,
   });
-  const at = (body: string): string => `page P { route: "/p/:id" ${body} }`;
+  const at = (body: string): string => `page P(id: H id) { route: "/p/:id" ${body} }`;
   const slots = Object.entries(PAGE_SLOTS).flatMap(([slot, body]) =>
     Object.entries({ text: '"plain"', read: "a" }).map(([what, x]) =>
       cell(

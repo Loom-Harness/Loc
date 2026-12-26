@@ -39,16 +39,11 @@
 // exact reason the defect survived.  A find with no principal in its predicate
 // sits beside it so the threading stays scoped to the finds that need it.
 //
-// RUNTIME + COMPILE (wave C3 packet 3a, M-T9.13).  This header used to say a
-// behavioural block was impossible because the dev-claim surface cannot SET a
-// `guid` principal id.  True, and beside the point: it does not need to.  The
-// claim is not a generated ROW id — it is `user.id: guid`, and every backend's
-// dev-stub principal carries the SAME built-in value for it, the zero guid
-// (`src/generator/_auth/dev-stub-id.ts`, and each stub table's `guid` arm).  So
-// a row whose `technicianUserId` is the zero guid is the caller's own, and a
-// row with any other guid is somebody else's — which is all a "my records"
-// filter needs.  The block at the bottom seeds both and reads the COUNTS: a
-// backend that drops the author-written predicate answers every row, one that
+// The block at the bottom runs as the default test principal, whose id is fixed
+// (`src/ir/plan/test-principal.ts`): a row whose `technicianUserId` is that id
+// is the caller's own, and a row with any other is somebody else's.  The block
+// seeds both and reads the COUNTS:
+// a backend that drops the author-written predicate answers every row, one that
 // binds the principal to null answers none.  (The `retrieval` is not a route —
 // it is consumed server-side — so its half stays with the compile tier.)
 system FieldOps {
@@ -118,9 +113,9 @@ system FieldOps {
   }
 
   test e2e "an author-written currentUser predicate returns the caller's own rows" against d {
-    // The dev-stub principal's id — the zero guid on all five backends.
-    let own = WorkApi.createWorkOrder(technicianUserId: "00000000-0000-0000-0000-000000000000", title: "Boiler", done: false)
-    let ownDone = WorkApi.createWorkOrder(technicianUserId: "00000000-0000-0000-0000-000000000000", title: "Pump", done: true)
+    // The default test principal's id.
+    let own = WorkApi.createWorkOrder(technicianUserId: "00000000-0000-0000-0000-000000000001", title: "Boiler", done: false)
+    let ownDone = WorkApi.createWorkOrder(technicianUserId: "00000000-0000-0000-0000-000000000001", title: "Pump", done: true)
     let other = WorkApi.createWorkOrder(technicianUserId: "7b0c1c7e-0000-4000-8000-000000000001", title: "Boiler", done: false)
 
     // THE SUBJECT: two of three rows are the caller's.
@@ -134,13 +129,13 @@ system FieldOps {
     // The principal-free find beside it sees BOTH "Boiler" rows.
     expect(WorkApi.listWorkOrdersByTitle(t: "Boiler").count()).toBe(2)
     // The single-row read reads the same principal.
-    expect(WorkApi.getWorkOrderByMineTitled(t: "Boiler").technicianUserId).toBe("00000000-0000-0000-0000-000000000000")
+    expect(WorkApi.getWorkOrderByMineTitled(t: "Boiler").technicianUserId).toBe("00000000-0000-0000-0000-000000000001")
     expect(WorkApi.getWorkOrderByMineTitled(t: "Pump").done).toBe(true)
 
     // The caller claims the other technician's row: the operation body writes
     // the principal's id, and every filter follows.
     WorkApi.claimWorkOrder(id: other.id)
-    expect(WorkApi.getWorkOrderById(id: other.id).technicianUserId).toBe("00000000-0000-0000-0000-000000000000")
+    expect(WorkApi.getWorkOrderById(id: other.id).technicianUserId).toBe("00000000-0000-0000-0000-000000000001")
     expect(WorkApi.listWorkOrdersMine().count()).toBe(3)
     // The generic update hands it back: the filter follows that write too.
     WorkApi.updateWorkOrder(id: other.id, technicianUserId: "7b0c1c7e-0000-4000-8000-000000000001", title: "Boiler", done: false)

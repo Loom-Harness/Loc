@@ -520,28 +520,25 @@
       "seq": 42,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin",
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 43,
-      "method": "POST",
-      "path": "/api/invoices/{id}/owed",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Invoice {id} not found",
-        "instance": "/api/invoices/{id}/owed",
-        "params": {
-          "type": "Billing.Invoice"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "role": "agent",
+        "tenantId": "<volatile:key>"
       }
     },
     {
@@ -581,6 +578,23 @@
     {
       "seq": 46,
       "method": "POST",
+      "path": "/api/invoices/{id}/owed",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
+        "instance": "/api/invoices/{id}/owed",
+        "params": {
+          "type": "Billing.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "POST",
       "path": "/api/invoices/{id}/defer",
       "status": 422,
       "body": {
@@ -600,7 +614,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 48,
       "method": "POST",
       "path": "/api/invoices",
       "status": 201,
@@ -609,36 +623,17 @@
       }
     },
     {
-      "seq": 48,
-      "method": "GET",
-      "path": "/api/invoices",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "amountDue": 100,
-            "id": "<volatile:key>",
-            "number": "LADDER-1",
-            "rowVersion": 1
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
-      }
-    },
-    {
       "seq": 49,
       "method": "GET",
       "path": "/api/invoices",
-      "status": 200,
+      "status": 401,
       "body": {
-        "items": [],
-        "page": 1,
-        "pageSize": 20,
-        "total": 0,
-        "totalPages": 0
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/invoices",
+        "instance": "/api/invoices",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
@@ -664,6 +659,53 @@
     {
       "seq": 51,
       "method": "GET",
+      "path": "/api/invoices",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 52,
+      "method": "GET",
+      "path": "/api/invoices",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "amountDue": 100,
+            "id": "<volatile:key>",
+            "number": "LADDER-1",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/invoices/{id}",
+        "instance": "/api/invoices/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 54,
+      "method": "GET",
       "path": "/api/invoices/{id}",
       "status": 200,
       "body": {
@@ -674,7 +716,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 55,
       "method": "GET",
       "path": "/api/invoices/{id}",
       "status": 404,
@@ -691,7 +733,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 56,
       "method": "GET",
       "path": "/api/invoices/{id}",
       "status": 200,
@@ -703,7 +745,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 57,
       "method": "POST",
       "path": "/api/invoices",
       "status": 201,
@@ -712,14 +754,28 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 58,
+      "method": "POST",
+      "path": "/api/invoices/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/invoices/{id}/update",
+        "instance": "/api/invoices/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 59,
       "method": "POST",
       "path": "/api/invoices/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 56,
+      "seq": 60,
       "method": "POST",
       "path": "/api/invoices/{id}/update",
       "status": 404,
@@ -736,14 +792,14 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 61,
       "method": "POST",
       "path": "/api/invoices/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 58,
+      "seq": 62,
       "method": "POST",
       "path": "/api/invoices",
       "status": 201,
@@ -752,7 +808,21 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 63,
+      "method": "POST",
+      "path": "/api/invoices/{id}/defer",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/invoices/{id}/defer",
+        "instance": "/api/invoices/{id}/defer",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 64,
       "method": "POST",
       "path": "/api/invoices/{id}/defer",
       "status": 200,
@@ -762,7 +832,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 65,
       "method": "POST",
       "path": "/api/invoices/{id}/defer",
       "status": 404,
@@ -779,7 +849,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 66,
       "method": "POST",
       "path": "/api/invoices/{id}/defer",
       "status": 200,
@@ -789,7 +859,7 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 67,
       "method": "POST",
       "path": "/api/invoices",
       "status": 201,
@@ -798,14 +868,28 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 68,
+      "method": "POST",
+      "path": "/api/invoices/{id}/owed",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/invoices/{id}/owed",
+        "instance": "/api/invoices/{id}/owed",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 69,
       "method": "POST",
       "path": "/api/invoices/{id}/owed",
       "status": 200,
       "body": 50
     },
     {
-      "seq": 64,
+      "seq": 70,
       "method": "POST",
       "path": "/api/invoices/{id}/owed",
       "status": 404,
@@ -822,14 +906,14 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 71,
       "method": "POST",
       "path": "/api/invoices/{id}/owed",
       "status": 200,
       "body": 50
     },
     {
-      "seq": 66,
+      "seq": 72,
       "method": "POST",
       "path": "/api/invoices",
       "status": 201,
@@ -838,7 +922,21 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 73,
+      "method": "DELETE",
+      "path": "/api/invoices/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/invoices/{id}",
+        "instance": "/api/invoices/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 74,
       "method": "DELETE",
       "path": "/api/invoices/{id}",
       "status": 404,
@@ -855,14 +953,14 @@
       }
     },
     {
-      "seq": 68,
+      "seq": 75,
       "method": "DELETE",
       "path": "/api/invoices/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 69,
+      "seq": 76,
       "method": "POST",
       "path": "/api/invoices",
       "status": 201,
@@ -871,7 +969,21 @@
       }
     },
     {
-      "seq": 70,
+      "seq": 77,
+      "method": "POST",
+      "path": "/api/invoices/{id}/write_off",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/invoices/{id}/write_off",
+        "instance": "/api/invoices/{id}/write_off",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 78,
       "method": "POST",
       "path": "/api/invoices/{id}/write_off",
       "status": 403,
@@ -885,7 +997,7 @@
       }
     },
     {
-      "seq": 71,
+      "seq": 79,
       "method": "POST",
       "path": "/api/invoices/{id}/write_off",
       "status": 404,
@@ -902,7 +1014,7 @@
       }
     },
     {
-      "seq": 72,
+      "seq": 80,
       "method": "POST",
       "path": "/api/invoices/{id}/write_off",
       "status": 204,

@@ -11,7 +11,7 @@
 // - a projection that reads it only in `select` — the route binds it, and the
 //   source read takes no principal.
 //
-// The dev-stub principal's id is the zero guid and its `name` is "admin".
+// The default test principal's id ends in 1, and its `name` is "name".
 system PrincipalRoutes {
   user { id: guid  name: string }
   subdomain Field {
@@ -72,8 +72,8 @@ system PrincipalRoutes {
   }
 
   test e2e "a paged read and a projection reach the request principal" against d {
-    WorkApi.createJob(owner: "00000000-0000-0000-0000-000000000000", title: "Boiler")
-    WorkApi.createJob(owner: "00000000-0000-0000-0000-000000000000", title: "Pump")
+    WorkApi.createJob(owner: "00000000-0000-0000-0000-000000000001", title: "Boiler")
+    WorkApi.createJob(owner: "00000000-0000-0000-0000-000000000001", title: "Pump")
     WorkApi.createJob(owner: "7b0c1c7e-0000-4000-8000-000000000001", title: "Boiler")
 
     expect(WorkApi.byArgument().total).toBe(2)
@@ -85,7 +85,7 @@ system PrincipalRoutes {
 
     let readers = WorkApi.listJobReaders()
     expect(readers.items.count()).toBe(3)
-    expect(readers.items.first().reader).toBe("admin")
+    expect(readers.items.first().reader).toBe("name")
   }
 }
 

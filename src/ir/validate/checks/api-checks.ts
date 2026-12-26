@@ -9,10 +9,12 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
+import { API_BASE_PATH } from "../../../util/api-base.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { RESERVED_WIRE_HEADERS } from "../../../util/runtime-wire-names.js";
 import { handlersOf, sentRecord } from "../../plan/command-bus.js";
+import { entrySurface, httpEntries } from "../../plan/entry-surface.js";
 import {
   routeContext,
   routeHandler,
@@ -22,12 +24,14 @@ import {
 import { ROUTE_CREATED_STATUS } from "../../plan/route-success.js";
 import { variantTag } from "../../stdlib/unions.js";
 import type {
+  ApiIR,
   BoundedContextIR,
   CommandHandlerIR,
   DeclaredSystemIR,
   EnrichedLoomModel,
   QueryHandlerIR,
   RouteIR,
+  SystemIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
@@ -191,6 +195,30 @@ export function validateApplicationHandlers(ctx: BoundedContextIR, diags: LoomDi
  *  `loom.read-context-repo-write`). */
 const READ_ROUTE_METHODS = new Set(["GET"]);
 
+const isReadRoute = (route: RouteIR): boolean => READ_ROUTE_METHODS.has(route.method.toUpperCase());
+
+/** `loom.route-get-command`: browsers, proxies and crawlers repeat a GET at
+ *  will, so it reads.  A handler that is seen to write is
+ *  `loom.read-context-repo-write`'s. */
+function refuseReadRouteCommand(
+  api: ApiIR,
+  route: RouteIR,
+  command: string,
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  diags.push({
+    severity: "error",
+    code: "loom.route-get-command",
+    message: diagMessage("loom.route-get-command", {
+      name: api.name,
+      path: route.path,
+      command: `${routeContext(route)}.${command}`,
+    }),
+    source,
+  });
+}
+
 /** The record a declared route sends: every one has the `send` form. */
 function sendBinding(route: RouteIR): Extract<RouteIR["binding"], { kind: "send" }> {
   if (route.binding.kind === "send") return route.binding;
@@ -222,7 +250,11 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
         const binding = sendBinding(route);
         if (!validateSendRoute(ctx, route, label, `${sys.name}/${api.name}`, diags)) continue;
         // The workflow's command route answers a positional start's route.
-        if (startedWorkflow(route, ctx)) continue;
+        if (startedWorkflow(route, ctx)) {
+          if (isReadRoute(route))
+            refuseReadRouteCommand(api, route, binding.record, `${sys.name}/${api.name}`, diags);
+          continue;
+        }
         // `validateSendRoute` refused a record with no one handler.
         const routed = routeHandler(route, ctx);
         if (!routed) continue;
@@ -249,7 +281,7 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
         // WRITE face, so a GET/HEAD bound to one lets a
         // read save — exactly what the `reading`-tier gate forbids in a service
         // body, generalised here to the transport edge.
-        if (READ_ROUTE_METHODS.has((route.method ?? "").toUpperCase())) {
+        if (isReadRoute(route)) {
           const cmd = routed.kind === "command" ? routed.handler : undefined;
           if (cmd && !cmd.extern && handlerWrites(ctx, cmd)) {
             diags.push({
@@ -264,7 +296,8 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
               }),
               source: `${sys.name}/${api.name}`,
             });
-          }
+          } else if (cmd)
+            refuseReadRouteCommand(api, route, binding.record, `${sys.name}/${api.name}`, diags);
         }
       }
     }
@@ -443,8 +476,21 @@ export function validateApiHttpStatuses(loom: EnrichedLoomModel, diags: LoomDiag
           source,
         });
       }
-      for (const name of Object.keys(api.errorStatuses)) {
-        if (errorRecords.has(name) || isStdlibError(name)) continue;
+      for (const [name, code] of Object.entries(api.errorStatuses)) {
+        if (errorRecords.has(name) || isStdlibError(name)) {
+          if (code < 400 || code > 599)
+            diags.push({
+              severity: "error",
+              code: "loom.api-status-error-code",
+              message: diagMessage("loom.api-status-error-code", {
+                name: api.name,
+                record: name,
+                code,
+              }),
+              source,
+            });
+          continue;
+        }
         diags.push({
           severity: "error",
           code: "loom.api-status-unknown",
@@ -770,6 +816,46 @@ function mountKey(route: { method: string; path: string }): string {
 function routeTarget(route: RouteIR, contexts: ReadonlyMap<string, BoundedContextIR>): string {
   const ctx = contexts.get(routeContext(route));
   return (ctx && routeHandlerName(route, ctx)) ?? `${routeContext(route)}:${route.path}`;
+}
+
+/** `loom.route-path-builtin`: a route of a served api at a path the deployable
+ *  serves itself.  Under the api's base (the session routes, the live stream, the
+ *  file store) it is never reached; the names beside it (`/health`)
+ *  are reserved. */
+export function validateRouteBuiltinPaths(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  const all = sys.subdomains.flatMap((sd) => sd.contexts);
+  for (const d of sys.deployables) {
+    if (descriptorFor(d.platform).isFrontend) continue;
+    const contexts = all.filter((c) => d.contextNames.includes(c.name));
+    const builtin = new Set(
+      httpEntries(entrySurface({ deployable: d, contexts, sys }))
+        .filter((e) => e.role !== "api")
+        .map((e) => mountKey(e.trigger)),
+    );
+    for (const api of sys.apis) {
+      if (!d.serves.includes(api.name)) continue;
+      for (const route of api.routes) {
+        const under = builtin.has(mountKey({ ...route, path: `${API_BASE_PATH}${route.path}` }));
+        if (!under && !builtin.has(mountKey(route))) continue;
+        diags.push({
+          severity: "error",
+          code: "loom.route-path-builtin",
+          message: under
+            ? diagMessage("loom.route-path-builtin", {
+                method: route.method,
+                path: route.path,
+                deployable: d.name,
+              })
+            : diagMessage("loom.route-path-builtin#beside", {
+                method: route.method,
+                path: route.path,
+                deployable: d.name,
+              }),
+          source: `${sys.name}/${api.name}`,
+        });
+      }
+    }
+  }
 }
 
 /** `loom.serves-route-duplicate`: a backend deployable mounts every route of

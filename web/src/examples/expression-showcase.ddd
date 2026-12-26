@@ -288,7 +288,7 @@ system ExpressionShowcase {
     // The bare form is the same one the scaffold emits and the walker's
     // `isEntityHistoryRead` explicitly accepts; teaching the AST allowlist
     // about the derived read is its own slice.
-    page ProductHistory {
+    page ProductHistory(id: Product id) {
       route: "/products/:id/history"
       body: QueryView {
         of: Product.history(id),
@@ -315,7 +315,7 @@ system ExpressionShowcase {
     }
 
     // ---- route `id` + detail scope ---------------------------------------
-    page ProductDetail {
+    page ProductDetail(id: Product id) {
       route: "/products/:id"
       body: QueryView { of: CatalogApi.Product.byId(id), single: true, data: p => Stack {
         Heading { p.name },

@@ -104,7 +104,7 @@ const pages = {
       on Accounts.InvoicePaid(e) { }
       on Paid.updated(k) { refetch(Paid) }
       area Main {
-        page Home { route: "/x/:id"
+        page Home(id: string) { route: "/x/:id"
           action pay() {
             match await SalesApi.payInvoice(id: id) {
               int n => { }
@@ -116,6 +116,7 @@ const pages = {
     }`,
   deploy: `
     user { id: guid  tenantId: string }
+    auth { provider: keycloak  enforcement: opt }
     storage pg { type: postgres }
     resource s1 { for: Accounts, kind: state, use: pg }
     api SalesApi has routes(of: Billing)
@@ -164,6 +165,7 @@ const authorization = {
       auth: required tenant: user.tenantId }`,
   inSystem: `roles { admin grants [membersManage] }
     user { id: string  tenantId: string  role: string  permissions: string[] }
+    auth { provider: keycloak  enforcement: opt }
     user Janitor { role: admin }`,
 };
 

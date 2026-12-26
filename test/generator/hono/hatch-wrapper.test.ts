@@ -304,12 +304,14 @@ system S {
       operation ship(carrier: string) requires currentUser.role == agent { code := carrier }
       destroy requires currentUser.role == lead { }
     }
-    commandHandler ByHand(id: Order id) extern;
-    queryHandler Look(id: Order id): string extern;
+    command ByHand { id: Order id }
+    commandHandler ByHand(cmd: ByHand) extern;
+    query Look { id: Order id }
+    queryHandler Look(q: Look): string extern;
   } }
   api Api has routes(of: M) {
-    route POST "/by-hand/{id}" -> C.ByHand
-    route GET "/look/{id}" -> C.Look
+    route POST "/by-hand/{id}" send C.ByHand
+    route GET "/look/{id}" send C.Look
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

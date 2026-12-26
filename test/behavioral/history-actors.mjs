@@ -48,6 +48,7 @@
 //
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
@@ -70,6 +71,7 @@ const KEY = "history-actors-test-key";
 function entrySource(deplDir) {
   return `
 ${MIGRATOR_IMPORT}
+import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import { createHmac } from "node:crypto";
@@ -79,7 +81,7 @@ import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const A1 = ${J(A1)}, A2 = ${J(A2)}, B1 = ${J(B1)}, C1 = ${J(C1)}, KEY = ${J(KEY)};
 const claims = (id, tenantId, email, staff = false) =>
-  Buffer.from(JSON.stringify({ id, tenantId, ...(email ? { email } : {}), staff })).toString("base64");
+  bearer({ id, tenantId, ...(email ? { email } : {}), staff });
 
 export async function run() {
   process.env.HISTORY_PSEUDONYM_KEY = KEY;
@@ -97,13 +99,13 @@ export async function run() {
     };
     const db = drizzle(pglite, { schema });
     ${applyMigrationsStmt(deplDir)}
-    booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
+    booted = await bootApp(db, { infra: "in-process" });
     // The relay stays up: the erasure workflow is a listener, delivered from \`__outbox\`.
     const app = booted.app;
     const send = async (who, method, path, body, headers = {}) => {
       const r = await app.fetch(new Request("http://x" + path, {
         method,
-        headers: { "content-type": "application/json", "x-dev-claims": who, ...headers },
+        headers: { "content-type": "application/json", authorization: who, ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
       }));
       const text = await r.text();
@@ -302,6 +304,7 @@ export async function run() {
 function bareEntrySource(deplDir) {
   return `
 ${MIGRATOR_IMPORT}
+import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import { createHmac } from "node:crypto";
@@ -310,7 +313,7 @@ import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
 
 const A1 = ${J(A1)}, B1 = ${J(B1)}, KEY = ${J(KEY)};
 const claims = (id, tenantId, email, staff = false) =>
-  Buffer.from(JSON.stringify({ id, tenantId, role: "admin", email, staff })).toString("base64");
+  bearer({ id, tenantId, role: "admin", email, staff });
 
 export async function run() {
   process.env.HISTORY_PSEUDONYM_KEY = KEY;
@@ -321,11 +324,11 @@ export async function run() {
   try {
     const db = drizzle(pglite, { schema });
     ${applyMigrationsStmt(deplDir)}
-    booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
+    booted = await bootApp(db, { infra: "in-process" });
     const send = async (who, method, path, body, headers = {}) => {
       const r = await booted.app.fetch(new Request("http://x" + path, {
         method,
-        headers: { "content-type": "application/json", "x-dev-claims": who, ...headers },
+        headers: { "content-type": "application/json", authorization: who, ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
       }));
       const text = await r.text();
@@ -434,6 +437,7 @@ async function runModel(model, source) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runHistoryActorChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;

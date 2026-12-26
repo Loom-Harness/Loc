@@ -4,16 +4,15 @@
 // Reading any of these rows takes the `hr` role, so a file one of them holds is
 // answered to `hr` only; a file no row holds is answered to its uploader in any
 // role.  That difference tells whether the store found the holder.  `Emb` and
-// `Led` are shared data, which no role of a tenant may gate, so there a claim does.  The gate
-// of `Led` names an enum, which the store then imports.
+// `Led` are shared data, which no role of a tenant may gate, so there a claim does.
 system FileAccess {
   roles { hr staff }
-  user { id: string  tenantId: string  role: string  cleared: bool  standing: Standing? }
+  user { id: string  tenantId: string  role: string  cleared: bool }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Work has handlers {
       aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      enum Standing { trusted unknown }
       valueObject Attach { note: string  file: File }
 
       // One table per part and per list of values.
@@ -87,7 +86,7 @@ system FileAccess {
         read Rel requires currentUser.role == hr
         read Doc requires currentUser.role == hr
         read Emb requires currentUser.cleared
-        read Led requires currentUser.cleared || currentUser.standing == trusted
+        read Led requires currentUser.cleared
       }
     }
   }

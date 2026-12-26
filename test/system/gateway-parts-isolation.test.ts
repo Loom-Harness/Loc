@@ -11,7 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateGatewayFiles } from "../_helpers/generate.js";
 
 /** A page in each ui that renders the gateway's apps. */
 const LAUNCHER = `page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } }`;
@@ -70,8 +70,8 @@ const APPS_FILES = [
 
 describe("gateway parts — adding a part regenerates only the gateway", () => {
   it("leaves every already-gathered part's project byte-identical", async () => {
-    const before = await generateSystemFiles(model(false));
-    const after = await generateSystemFiles(model(true));
+    const before = await generateGatewayFiles(model(false));
+    const after = await generateGatewayFiles(model(true));
     for (const file of APPS_FILES) expect(before.has(file), file).toBe(true);
     const under = (files: Map<string, string>, part: string) =>
       new Map([...files].filter(([p]) => p.startsWith(`${part}/`)));

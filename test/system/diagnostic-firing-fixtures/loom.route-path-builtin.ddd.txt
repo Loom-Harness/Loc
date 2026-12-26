@@ -1,0 +1,21 @@
+version 0
+system S {
+  user { id: string }
+  subdomain D {
+    context C has handlers {
+      aggregate Order has crud { code: string }
+      error Closed { code: string }
+      query Total { }
+      queryHandler Total(q: Total): int { return 1 }
+      command Ping { }
+      commandHandler Ping(cmd: Ping): int { return 1 }
+    }
+  }
+  api A has routes(of: D) {
+    route GET "/auth/me" send C.Total
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+}
+language Domain { term Order { plural: Orders } }

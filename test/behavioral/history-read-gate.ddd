@@ -9,6 +9,7 @@
 system HistoryReadGate {
   roles { auditor  clerk }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Ledgers {
     sensitivity { pii }
