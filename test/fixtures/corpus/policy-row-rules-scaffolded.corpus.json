@@ -74,7 +74,7 @@
           }
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 404,
           "authorized": 200
@@ -94,7 +94,7 @@
           "name": "LADDER-CB"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 204,
           "otherTenant": 404,
           "authorized": 204
@@ -112,7 +112,7 @@
         "path": "/api/categories/{id}",
         "note": "same-tenant caller has no requires to fail - its DELETE would succeed and make the cross-tenant 404 after it meaningless",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": null,
           "otherTenant": 404,
           "authorized": 204
@@ -129,7 +129,7 @@
           }
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 404,
           "otherTenant": 404,
           "authorized": 200
@@ -149,7 +149,7 @@
           "body": "LADDER-NB"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 404,
           "otherTenant": 404,
           "authorized": 204
@@ -167,7 +167,7 @@
         "path": "/api/notes/{id}",
         "note": "same-tenant caller has no requires to fail - its DELETE would succeed and make the cross-tenant 404 after it meaningless",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": null,
           "otherTenant": 404,
           "authorized": 204
@@ -175,10 +175,9 @@
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 200,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   }
 }

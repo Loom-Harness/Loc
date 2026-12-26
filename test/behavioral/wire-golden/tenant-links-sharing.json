@@ -108,8 +108,8 @@
             "doc": "<uuid>",
             "granteeKind": "Org",
             "id": "<volatile:key>",
-            "tenant": "<uuid>",
             "revoked": false,
+            "tenant": "<uuid>",
             "user": null,
             "write": false
           }
@@ -184,16 +184,32 @@
       "seq": 14,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "permissions": [],
-        "role": "admin",
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 15,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "permissions": [
+          "ops.manage"
+        ],
+        "role": "agent",
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 16,
       "method": "POST",
       "path": "/api/partners",
       "status": 201,
@@ -202,7 +218,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 17,
       "method": "POST",
       "path": "/api/partners",
       "status": 403,
@@ -216,7 +232,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 18,
       "method": "POST",
       "path": "/api/partners",
       "status": 201,
@@ -225,7 +241,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 19,
       "method": "DELETE",
       "path": "/api/partners/{id}",
       "status": 403,
@@ -239,7 +255,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 20,
       "method": "DELETE",
       "path": "/api/partners/{id}",
       "status": 204,

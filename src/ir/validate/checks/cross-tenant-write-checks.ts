@@ -1,5 +1,6 @@
 // `loom.cross-tenant-write`: a row a body read with `ignoring tenantOwned` (or
-// `ignoring *`) is written outside a tenant block (`plan/cross-tenant-writes.ts`).
+// `ignoring *`) is written outside a tenant block, or a block removes a row it
+// cannot check, since no name holds it (`plan/cross-tenant-writes.ts`).
 // Every body that can read is held to it: a workflow's starts and reactors
 // (timers and tenant-less listeners included) and the command and query
 // handlers.
@@ -36,6 +37,19 @@ export function validateCrossTenantWrites(ctx: BoundedContextIR, diags: LoomDiag
       const key = `${w.row?.name ?? ""} ${w.what}`;
       if (reported.has(key)) continue;
       reported.add(key);
+      const at = { source: body.source, origin: ctx.origin };
+      if (w.boundOutside) {
+        diags.push({
+          severity: "error",
+          code: "loom.cross-tenant-write",
+          message: diagMessage("loom.cross-tenant-write#bound-outside", {
+            where: body.where,
+            what: w.what,
+          }),
+          ...at,
+        });
+        continue;
+      }
       diags.push({
         severity: "error",
         code: "loom.cross-tenant-write",
@@ -47,8 +61,7 @@ export function validateCrossTenantWrites(ctx: BoundedContextIR, diags: LoomDiag
                 what: w.what,
                 row: w.row.written,
               }),
-        source: body.source,
-        origin: ctx.origin,
+        ...at,
       });
     }
   }

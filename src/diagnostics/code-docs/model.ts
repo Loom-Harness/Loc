@@ -44,6 +44,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "08-inheritance-and-polymorphism.md#abstract-aggregate--the-base",
   "loom.polymorphic-id-ref-unsupported":
     "08-inheritance-and-polymorphism.md#base-id-references--tph-only",
+  "loom.extends-cross-context": "08-inheritance-and-polymorphism.md#extends--a-concrete-subtype",
   "loom.extends-non-abstract": "08-inheritance-and-polymorphism.md#extends--a-concrete-subtype",
   "loom.extends-self": "08-inheritance-and-polymorphism.md#extends--a-concrete-subtype",
   "loom.es-tph-forced-own-table":

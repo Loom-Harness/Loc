@@ -4,8 +4,8 @@
 //
 //   - `with currentUser = Payroll` runs as a principal who may read `cost`: a
 //     clerk's answer leaves the value out, an hr caller's carries it.
-//   - `with currentTenant = …` keeps the caller, under the role they hold there.
-//   - One block inside the other, either way round, shows the clerk no more.
+//   - A refusal inside `with currentTenant = …` carries no `params`, whoever asks, and
+//     neither does one block inside the other, either way round.
 //
 // What differs is in the response bodies, so the wire golden holds it.
 system RefusalParamsInBlocks {
