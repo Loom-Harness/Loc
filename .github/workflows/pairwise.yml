@@ -270,10 +270,10 @@ jobs:
   # ---------------------------------------------------------------------------
   # PER-PR (non-draft) + nightly + label + dispatch — the node compile cell.
   #
-  # Node is the one compile cell cheap enough to owe every pipeline PR (~2.8min,
-  # the cases share one `node_modules`).  Per-PR it is a REGRESSION check, not a
-  # discovery instrument: the cover is a pure function of `test/pairwise/axes.ts`
-  # and the emitters, so a red cell on a PR means the PR either changed an
+  # Node is the one compile cell that owes every pipeline PR a run (the cases
+  # share one `node_modules`; the compile sweeps take most of its time).  Per-PR
+  # it is a REGRESSION check, not a discovery instrument: the cover is a pure
+  # function of `test/pairwise/axes.ts` and the emitters, so a red cell on a PR means the PR either changed an
   # emitter (a regression it introduced) or widened the axes (and the widening
   # PR is the right place to waive what the wider cover reaches).  Either way
   # the failure lands on the PR that caused it.  A per-PR run here is what would
@@ -290,7 +290,10 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' && github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Measured 2026-12-25: 16-28m when it finishes, and five runs cut off at a 30m
+    # cap.  28m x 1.5, rounded up to 5 (docs/ci-gating.md § "Sizing a job's
+    # `timeout-minutes`").
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/docker-mirror
