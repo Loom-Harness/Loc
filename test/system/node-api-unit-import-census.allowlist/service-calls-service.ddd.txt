@@ -1,3 +1,2 @@
-service-calls-service.ddd d/members-api/member.routes.ts repository members/member.repository
-service-calls-service.ddd d/members-api/routes.ts host-schema host/schema
+service-calls-service.ddd d/members-api/routes.ts host-repository-ports host/repository-ports
 service-calls-service.ddd d/members-api/routes.ts repository members/member.repository

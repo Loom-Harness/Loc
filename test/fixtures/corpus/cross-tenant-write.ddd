@@ -14,6 +14,12 @@ system CrossTenantWrite {
         name: string
       }
       policy { write Org requires currentUser.role == root }
+      // The tenants the callers and the blocks name.
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+        Org { id: "00000000-0000-4000-8000-0000000000c3", name: "Initech" }
+      }
     }
     context Desk has handlers, multitenancy {
       aggregate Job is optimisticallyConcurrent {
@@ -67,30 +73,30 @@ system CrossTenantWrite {
   }
 
   test e2e "a row read across tenants is written only in its own tenant" against d {
-    as { id: "ann", tenantId: "acme", role: "clerk" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     let a = DeskApi.createJob(code: "x")
-    as { id: "gus", tenantId: "globex", role: "clerk" }
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     let g = DeskApi.createJob(code: "x")
 
     // A wrong tenant: refused, and the other tenant's row is not written.
-    as { id: "ann", tenantId: "acme", role: "clerk" }
-    expect(DeskApi.closeAs(c: "x", org: "initech")).toThrow(403)
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(DeskApi.closeAs(c: "x", org: "00000000-0000-4000-8000-0000000000c3")).toThrow(403)
     expect(DeskApi.getJobById(id: a.id).closed).toBe(false)
-    as { id: "gus", tenantId: "globex", role: "clerk" }
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     expect(DeskApi.getJobById(id: g.id).closed).toBe(false)
 
     // The same for the row a local held: a wrong tenant writes nothing of it.
     let s = DeskApi.createJob(code: "solo")
-    expect(DeskApi.closeFoundAs(c: "solo", org: "acme")).toThrow(403)
+    expect(DeskApi.closeFoundAs(c: "solo", org: "00000000-0000-4000-8000-0000000000a1")).toThrow(403)
     expect(DeskApi.getJobById(id: s.id).closed).toBe(false)
-    DeskApi.closeFoundAs(c: "solo", org: "globex")
+    DeskApi.closeFoundAs(c: "solo", org: "00000000-0000-4000-8000-0000000000b2")
     expect(DeskApi.getJobById(id: s.id).closed).toBe(true)
 
     // Each row in its own tenant.
-    as { id: "ann", tenantId: "acme", role: "clerk" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     DeskApi.closeEverywhere(c: "x")
     expect(DeskApi.getJobById(id: a.id).closed).toBe(true)
-    as { id: "gus", tenantId: "globex", role: "clerk" }
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     expect(DeskApi.getJobById(id: g.id).closed).toBe(true)
 
     // The scoped routes keep to the caller's own tenant.

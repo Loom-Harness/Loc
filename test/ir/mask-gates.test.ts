@@ -294,7 +294,8 @@ describe("two aggregates of one name", () => {
   it("gates a read by the one its `exists` reads", async () => {
     const ctx = `aggregate Q has crud { name: string }
       criterion Held(m: int) of Q = exists Far as f where f.name == this.name && f.pay == m
-      queryHandler H(m: int): Q[] { let r = Q.all(Held(m))  return r }`;
+      query H { m: int }
+      queryHandler H(q: H): Q[] { let r = Q.all(Held(q.m))  return r }`;
     expect(await gated({ ctx, beside })).toBe(true);
   });
 

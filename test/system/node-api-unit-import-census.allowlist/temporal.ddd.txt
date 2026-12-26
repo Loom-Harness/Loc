@@ -1,3 +1,2 @@
-temporal.ddd d/billing-api/invoice.routes.ts repository invoicing/invoice.repository
-temporal.ddd d/billing-api/routes.ts host-schema host/schema
+temporal.ddd d/billing-api/routes.ts host-repository-ports host/repository-ports
 temporal.ddd d/billing-api/routes.ts repository invoicing/invoice.repository

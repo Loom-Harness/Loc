@@ -1,2 +1,2 @@
-part-value-collection-document.ddd d/matching-api/routes.ts host-schema host/schema
-part-value-collection-document.ddd d/matching-api/ruleSet.routes.ts repository matching/ruleSet.repository
+part-value-collection-document.ddd d/matching-api/routes.ts host-repository-ports host/repository-ports
+part-value-collection-document.ddd d/matching-api/routes.ts repository matching/ruleSet.repository

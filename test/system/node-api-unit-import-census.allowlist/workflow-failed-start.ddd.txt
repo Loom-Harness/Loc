@@ -1,3 +1,1 @@
-workflow-failed-start.ddd d/crm-api/customer.routes.ts repository crm/customer.repository
-workflow-failed-start.ddd d/crm-api/routes.ts host-schema host/schema
 workflow-failed-start.ddd d/crm-api/routes.ts repository crm/customer.repository

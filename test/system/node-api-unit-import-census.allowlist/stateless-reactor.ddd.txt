@@ -1,5 +1,2 @@
-stateless-reactor.ddd d/sales-api/order.routes.ts repository sales/order.repository
-stateless-reactor.ddd d/sales-api/routes.ts host-schema host/schema
 stateless-reactor.ddd d/sales-api/routes.ts repository sales/order.repository
 stateless-reactor.ddd d/sales-api/routes.ts repository sales/shipment.repository
-stateless-reactor.ddd d/sales-api/shipment.routes.ts repository sales/shipment.repository

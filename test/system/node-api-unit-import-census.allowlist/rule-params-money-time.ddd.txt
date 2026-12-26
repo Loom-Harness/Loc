@@ -1,3 +1,1 @@
-rule-params-money-time.ddd d/desk-api/invoice.routes.ts repository billing/invoice.repository
-rule-params-money-time.ddd d/desk-api/routes.ts host-schema host/schema
 rule-params-money-time.ddd d/desk-api/routes.ts repository billing/invoice.repository

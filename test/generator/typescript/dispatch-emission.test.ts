@@ -23,17 +23,17 @@ describe("in-process event dispatch emission", () => {
     expect(wf).toMatch(/p: Events\.OrderPlaced/);
     expect(wf).toContain("export async function orderFulfillmentOnShipmentRequested(");
     expect(wf).toMatch(/s: Events\.ShipmentRequested/);
-    expect(wf).toContain("for (const ev of workflowEvents) await events.dispatch(ev);");
+    expect(wf).toContain("await work.raise(raisedBy(work.caller, workflowEvents));");
 
     // The dispatcher factory routes by event.type and passes itself (re-entrant).
     expect(wf).toContain("export function createInProcessDispatcher(");
     // Only the ephemeral `Lifecycle` carries the events, so their reactors are
     // at most once: dispatched inline, with no delivery-row destination.
     expect(wf).toMatch(
-      /case "OrderPlaced": \{\s*const raised = opts\.raise\?\.\(dispatcher\) \?\? dispatcher;\s*await runReactor\(opts, "orderFulfillmentStartOrderPlaced", event, \(\) => orderFulfillmentStartOrderPlaced\(db, raised, event\)\);/,
+      /case "OrderPlaced": \{\s*const raised = opts\.raise\?\.\(dispatcher\) \?\? dispatcher;\s*await runReactor\(opts, "orderFulfillmentStartOrderPlaced", event, \(\) => reacting\(db, raised, "OrderPlaced starts OrderFulfillment", \(work\) => orderFulfillmentStartOrderPlaced\(work, event\)\)\);/,
     );
     expect(wf).toMatch(
-      /case "ShipmentRequested": \{\s*const raised = opts\.raise\?\.\(dispatcher\) \?\? dispatcher;\s*await runReactor\(opts, "orderFulfillmentOnShipmentRequested", event, \(\) => orderFulfillmentOnShipmentRequested\(db, raised, event\)\);/,
+      /case "ShipmentRequested": \{\s*const raised = opts\.raise\?\.\(dispatcher\) \?\? dispatcher;\s*await runReactor\(opts, "orderFulfillmentOnShipmentRequested", event, \(\) => reacting\(db, raised, "ShipmentRequested continues OrderFulfillment", \(work\) => orderFulfillmentOnShipmentRequested\(work, event\)\)\);/,
     );
   });
 

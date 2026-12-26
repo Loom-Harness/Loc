@@ -88,7 +88,7 @@ describe("policy × shape: document — node (Hono/Drizzle)", () => {
     const thing = await fileContaining("node", "thing.repository");
     expect(thing).toContain("if (!((rec.tenantId === currentUser.operatingTenant))) return null;");
     // The principal is the repository's own caller, bound fail-closed.
-    expect(thing).toContain("const currentUser = userOf(this.work.caller);");
+    expect(thing).toContain("const currentUser = userOf(this.#work.caller);");
     // Visibility is flat: no tenant path is read (D-TENANCY-FLAT).
     expect(thing).not.toContain("dataKey");
   });

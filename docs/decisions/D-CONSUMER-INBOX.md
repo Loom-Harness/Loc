@@ -70,7 +70,7 @@ runs in:
 
 | Backend | Transaction |
 |---|---|
-| node | `db.transaction` (drizzle) / `em.transactional` (MikroORM), opened by the exported handler around `<handler>Apply` |
+| node | `work.transaction`, opened by the exported handler around `<handler>Apply` |
 | .NET | `IConsumerInbox.ApplyOnceAsync` (workflow handlers) and `IReadModelStore.FoldOnceAsync` (folds): the `AppDbContext` transaction on EF, the Dapper unit of work's ambient transaction on Dapper, which every repository and store enlists in |
 | python | the handler's `AsyncSession`, committed by the relay or consumer after dispatch |
 | java | the dispatcher's `@Transactional` method, claiming through its `JdbcTemplate` |

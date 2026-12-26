@@ -289,7 +289,9 @@ function renderDatasetFn(
   );
   const rows = [...repoDecls, ...saveLines];
   const connection =
-    database === undefined ? "db" : `new ${jsGlobal("Map")}([[${JSON.stringify(database)}, db]])`;
+    database === undefined
+      ? "db"
+      : `(name) => (name === ${JSON.stringify(database)} ? db : undefined)`;
   return lines(
     `async function seed${upperFirst(ident)}(db: ${DB}, requested: Set<string>): Promise<void> {`,
     `  if (!datasetEnabled(${JSON.stringify(dataset)}, requested)) return;`,

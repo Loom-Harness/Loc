@@ -115,7 +115,7 @@ describe("the limits of the emitted app", () => {
       return source.indexOf(s);
     };
     expect(at("limitBody(() => maxBody)")).toBeLessThan(at('app.use("*", emptyBodyAsEmptyObject)'));
-    expect(at("limitBody(() => maxBody)")).toBeLessThan(at("idempotencyKeys(connection, request)"));
+    expect(at("limitBody(() => maxBody)")).toBeLessThan(at("idempotencyKeys(db)"));
     expect(source).toContain(`process.env.MAX_BODY_BYTES ?? ${DEFAULT_BODY_LIMIT})`);
   });
 

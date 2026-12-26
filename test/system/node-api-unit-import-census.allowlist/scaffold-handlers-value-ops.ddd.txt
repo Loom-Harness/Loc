@@ -1,3 +1,1 @@
-scaffold-handlers-value-ops.ddd d/tally-api/counter.routes.ts repository counting/counter.repository
-scaffold-handlers-value-ops.ddd d/tally-api/routes.ts host-schema host/schema
 scaffold-handlers-value-ops.ddd d/tally-api/routes.ts repository counting/counter.repository

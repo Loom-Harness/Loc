@@ -705,7 +705,7 @@ policy { allow share on Category when currentUser.role == manager }
 or(eq(schema.categories.tenantId, requireCurrentUser().operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenantId, schema.categories.tenantId)), and(not(eq(schema.categoryShares.revoked, true)), and(eq(schema.categoryShares.user, requireCurrentUser().id), eq(schema.categoryShares.tenantId, requireCurrentUser().operatingTenant)))), /* CategoryShare's own read scope */)})`)
 // <api>/categoryShare.routes.ts — the share gate, then write access to the row
 if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: allow share on Category");
-if (!(((await new CategoryRepository(db, events).findWritableByIdAndTenantId(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenantId == organizationContext.org");
+if (!(((await new CategoryRepository(work).findWritableByIdAndTenantId(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenantId == organizationContext.org");
 ```
 ::: end
 
@@ -1118,10 +1118,10 @@ workflow closeOrder {
 == node
 ```ts
 // host/workflows.ts — the reaction binds the principal its sends run as
-export async function closeOrderStartShipped(db, events, e: Events.Shipped): Promise<void> {
-  const currentUser = systemPrincipal();          // auth/middleware.ts
+export async function closeOrderStartShipped(work: Work<StoreCaller>, e: Events.Shipped): Promise<void> {
+  const currentUser = work.caller.user;           // the system: `reacting` opened the work
   // …
-  await dispatchFinishOrder(db, events, { id: e.order }, currentUser);
+  await dispatchFinishOrder(work, { id: e.order });
 }
 // ord/dispatch.ts — the handler evaluates the gate
 if (!((currentUser.isSystem === true) || (currentUser.permissions).includes("d.close")))
@@ -1255,7 +1255,7 @@ policy {
 
 ### The `with` statement
 
-`with currentTenant = <tenant id> { … }` runs its body in another tenant, in any workflow or handler body — a request frame included. Inside the block filters, stamps, gates, masks, nested calls and sends read the new tenant; the caller stays the caller (nothing becomes the system principal); a block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; an event the block raises in the named tenant on behalf of another tenant reaches it carrying only the system and the sending tenant, never the user. With a membership aggregate, `currentUser.role` inside the block is the caller's membership role in the named tenant, or absent when they are no member there. The value is a tenant id (`o.id` of a registry row, `o.tenantId` of a tenant-owned row, a string or an id field). `with currentUser = …` runs a block as another principal ([Service principals](#service-principals)).
+`with currentTenant = <tenant id> { … }` runs its body in another tenant, in any workflow or handler body — a request frame included. Inside the block filters, stamps, gates, masks, nested calls and sends read the new tenant; the caller stays the caller (nothing becomes the system principal); a block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; an event the block raises in the named tenant on behalf of another tenant reaches it carrying only the system and the sending tenant, never the user. With a membership aggregate, `currentUser.role` inside the block is the caller's membership role in the named tenant, or absent when they are no member there. The value is a tenant id (`o.id` of a registry row, `o.tenantId` of a tenant-owned row, a string or an id field). An id with no registry row, or of a closed tenant, answers 403 and stores nothing ([`../tenancy.md`](../tenancy.md#writing-to-a-row-inside-a-tenant-block)). `with currentUser = …` runs a block as another principal ([Service principals](#service-principals)).
 
 ```ddd
 commandHandler RemindOrgHandler(cmd: RemindOrg): int {
@@ -1282,6 +1282,7 @@ Every entry writes one structured `tenant-override` log line (provider, value, s
 | `with` outside a workflow or handler body, other than `with currentTenant` around the emits of an aggregate operation | `loom.with-placement` |
 | an aggregate operation's `with currentTenant` block holding anything but `emit`, or on an aggregate whose save cannot check it (event-sourced, document or embedded rows, `persistence: mikroorm`) — [Events between partner tenants](../tenancy.md#events-between-partner-tenants) | `loom.with-operation` |
 | `with currentTenant` in a system with no tenancy | `loom.with-tenant-without-tenancy` |
+| `with currentTenant` in a deployable that does not host the tenant registry | `loom.tenancy-registry-remote-unsupported` |
 | The value is not a tenant id | `loom.with-tenant-value` |
 | The block replaces a tenant the frame has (warning) | `loom.with-tenant-override` |
 | `with` on a frozen backend | `loom.target-frozen-unsupported` |

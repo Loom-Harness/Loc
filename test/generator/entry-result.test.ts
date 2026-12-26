@@ -46,13 +46,10 @@ describe("expected-failure entry result — node", () => {
     const pay = section(wf, 'path: "/pay"', 'path: "/hold"');
     expect(pay).toContain("schema: z.union([ProblemDetails, PaymentDeclinedProblem])");
     expect(pay).toMatch(/type: "PaymentDeclined" \};\n\s+throw rollback;/);
-    expect(pay).toContain(
-      'if (!(workflowResult.type === "PaymentDeclined")) await deferredEvents.flush();',
-    );
-    const answer = pay.indexOf("return answerProblem(c, 409,");
-    const dispatch = pay.indexOf("for (const ev of workflowEvents)");
-    expect(answer).toBeGreaterThan(0);
-    expect(dispatch).toBeGreaterThan(answer);
+    // Raised behind the throw, in the transaction it rolls back.
+    const raise = pay.indexOf("await work.raise(");
+    expect(raise).toBeGreaterThan(pay.indexOf("throw rollback;"));
+    expect(pay.indexOf("return answerProblem(c, 409,")).toBeGreaterThan(raise);
     expect(pay).toMatch(/workflowResult = \{ \.\.\..*, type: "Receipt" \};/);
   });
 
@@ -76,27 +73,5 @@ describe("expected-failure entry result — Python", () => {
     const answer = pay.indexOf("status_code=409");
     expect(answer).toBeGreaterThan(0);
     expect(pay.indexOf("await dispatcher.dispatch(event)")).toBeGreaterThan(answer);
-  });
-});
-
-describe("expected-failure entry result — node on MikroORM", () => {
-  // The router's `db` is an EntityManager there, whose transaction seam is
-  // `transactional`; drizzle's `transaction` does not exist on it.
-  it("runs a routed handler's command in the EntityManager's transaction", async () => {
-    const all = await generateSystemFiles(
-      // MikroORM renders no observer, so the fixture runs here without its
-      // change trail.
-      readFileSync("test/fixtures/corpus/workflow-expected-failure.ddd", "utf8")
-        .replace("is changeAudited, ", "is ")
-        // The fixture's own tests read the trail, so they stay behind.
-        .replace(/\n {2}test e2e[\s\S]*\n}\s*$/, "\n}\n")
-        .replace("__PLATFORM__", platformSource("node { persistence: mikroorm }")),
-    );
-    const key = [...all.keys()].find(
-      (k) => k.endsWith("/dispatch.ts") && all.get(k)!.includes("handlerResult"),
-    )!;
-    const dispatch = all.get(key)!;
-    expect(dispatch).toContain("await db.transactional(async (tx) => {");
-    expect(dispatch).not.toContain("await db.transaction(async (tx) => {");
   });
 });

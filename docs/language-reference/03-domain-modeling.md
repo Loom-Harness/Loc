@@ -1161,7 +1161,7 @@ serve(app,
   async (c) => {
     const body = c.req.valid("json");
     const cmd = { orderId: Ids.OrderId(body.orderId) };
-    const orders = new OrderRepository(db, events);
+    const orders = new OrderRepository(work);
     const o = await orders.getById(cmd.orderId);
     o.close();
     await orders.save(o);

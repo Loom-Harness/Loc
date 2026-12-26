@@ -91,8 +91,8 @@ workflow Finish {
 
 ```ts
 // node — host/workflows.ts
-await db.transaction(async (tx) => {
-  await dispatchCloseOrder(tx, deferredEvents, { id: id });
+await work.transaction(async (work) => {
+  await dispatchCloseOrder(work, { id: id });
 });
 ```
 
@@ -356,7 +356,7 @@ per-backend-cased name.  The Hono/TS backend:
 // generated api/http/workflows.ts
 function fulfillOrderSlaDays(priority: number): number { return priority > 5 ? 1 : 5; }
 // … inside the create handler:
-await dispatchScheduleShipmentOrder(tx, deferredEvents, { id: orderId, days: fulfillOrderSlaDays(priority) });
+await dispatchScheduleShipmentOrder(work, { id: orderId, days: fulfillOrderSlaDays(priority) });
 ```
 
 and the Python/FastAPI backend:
@@ -430,10 +430,10 @@ responses: { 200: { description: "OK", content: { "application/json": { schema: 
 async (c) => {
   …
   let workflowResult!: number;
-  await db.transaction(async (tx) => {
-    const accounts = new AccountRepository(tx, deferredEvents);
-    await dispatchWithdrawAccount(tx, deferredEvents, { id: fromAccount, amount: amount });
-    await dispatchDepositAccount(tx, deferredEvents, { id: toAccount, amount: amount });
+  await work.transaction(async (work) => {
+    const accounts = new AccountRepository(work);
+    await dispatchWithdrawAccount(work, { id: fromAccount, amount: amount });
+    await dispatchDepositAccount(work, { id: toAccount, amount: amount });
     const source = await accounts.getById(fromAccount);
     workflowResult = source.balance;
   });
@@ -619,11 +619,10 @@ changes an aggregate; a workflow gets them through the handlers it sends to.
   an input, or a name given twice is `loom.create-args`.
 - **Aggregate-level events** (raised inside an operation via `emit`)
   drain through the aggregate's repository save.  The save writes into
-  the open transaction, so the repository *buffers* its events
-  instead (node: a `deferredDispatcher(events)` handed to every
-  repository built on `tx`; .NET: an ambient `DomainEventDeferral`
-  scope the handler opens before `BeginTransactionAsync`) and the
-  workflow dispatches the buffer only *after* commit.  On rollback
+  the open transaction, so its events are held back (node: by the
+  transaction's `work`, which every repository is opened on; .NET: by
+  an ambient `DomainEventDeferral` scope the handler opens before
+  `BeginTransactionAsync`) and go out only *after* commit.  On rollback
   the buffer is discarded, so a consumer never sees an event for a
   write that was undone.  Durable capture is unaffected: a durable
   event's outbox row is still recorded *inside* the transaction and
@@ -703,8 +702,8 @@ if (n === 0) {
   workflowResult = { type: "Refused", ...(({ reason: "nothing to settle" }) as Record<string, unknown>) };
   throw rollback;
 }
-await db.transaction(async (tx) => {
-  const after = (await dispatchCredit(tx, deferredEvents, { acct: target, n: n })) as unknown as number;
+await work.transaction(async (work) => {
+  const after = (await dispatchCredit(work, { acct: target, n: n })) as unknown as number;
   if (after > 100) {
     workflowResult = { type: "Refused", ...(({ reason: "over the limit" }) as Record<string, unknown>) };
     throw rollback;
@@ -779,13 +778,14 @@ commandHandler Reserve(cmd: Reserve): int isolation(serializable) { … }
 
 ```ts
 // node — ledger/dispatch.ts
-const result = await db.transaction(async (tx) => { … }, { isolationLevel: "serializable" });
+const result = await work.transaction(async (work) => { … }, "serializable");
 ```
 
 A sent handler runs in the block's open transaction, whose level is already
 fixed.  A handler that names another one is refused there
 (`loom.workflow-send-isolation`): declare the workflow
-`transactional(serializable)`.
+`transactional(serializable)`.  One that has its level from the data source runs at
+the block's, and the compiler warns: that level holds where the handler commits alone.
 
 A binding is a copy: it does not follow a later send.  Read the row again to see
 what a sent command did to it; the read runs in the same transaction:
@@ -802,9 +802,9 @@ workflow TouchThenCheck {
 
 ```ts
 // node — host/workflows.ts
-await db.transaction(async (tx) => {
-  const orders = new OrderRepository(tx, deferredEvents);
-  await dispatchTouchOrder(tx, deferredEvents, { id: o });
+await work.transaction(async (work) => {
+  const orders = new OrderRepository(work);
+  await dispatchTouchOrder(work, { id: o });
   const touched = await orders.getById(o);
   if (!(touched.qty < 10)) throw new DomainError(…);
 });
@@ -906,7 +906,7 @@ Generators emit explicit settings only when the keyword is
 supplied:
 
 - **.NET**: `await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct)` (etc.).
-- **Hono**: `await db.transaction(async (tx) => { ... }, { isolationLevel: "serializable" })` (etc.); under `persistence: mikroorm`, `await db.transactional(async (tx) => { ... }, { isolationLevel: IsolationLevel.SERIALIZABLE })`.
+- **Hono**: `await work.transaction(async (work) => { ... }, "serializable")` (etc.), whichever ORM the deployable uses.
 - **Python**: `await session.connection(execution_options={"isolation_level": "SERIALIZABLE"})` (etc.).
 - **Java**: `@Transactional(isolation = Isolation.SERIALIZABLE)` (etc.).
 
@@ -1013,12 +1013,12 @@ host/workflows.ts             — POST /workflows/<snake_workflow> per workflow
 host/app.ts                   — mounts the workflows router under /workflows
 ```
 
-A plain workflow's handler reads on the request's `db` handle and opens
-`db.transaction(async (tx) => {...})` at the first command it sends; each send
-is a call of the target context's `dispatch<Record>(tx, deferredEvents, {...})`, and
-the state row and the durable outbox rows are written on the same `tx`.  The
-buffered events are flushed after the commit.  A `transactional` workflow holds
-one `db.transaction` around the whole body.
+A plain workflow's handler reads on the request's `work` and opens
+`work.transaction(async (work) => {...})` at the first command it sends; each send
+is a call of the target context's `dispatch<Record>(work, {...})`, and the state
+row and the durable outbox rows are written in the same transaction.  The other
+events go out after the commit.  A `transactional` workflow holds one transaction
+around the whole body.
 
 ### Phoenix LiveView (Elixir / Ecto)
 

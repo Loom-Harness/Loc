@@ -1,0 +1,148 @@
+// A hand-written body changes the rows its caller may write, however it read them.
+// `ann` and `cat` are clerks of one tenant, who write what they made themselves; `gus`
+// works in another tenant.  The body (under
+// `hatches/extern-write-rules/node/`) reads a crate by the way `how` names, and then
+// relabels or removes it.  A letter is stored as a document, whose rules are judged in
+// the app and not by the database.
+system ExternWriteRules {
+  roles { admin clerk }
+  user { id: string  tenantId: string  role: string }
+  subdomain Core {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org { name: string  create(name: string) requires false { name := name } }
+    }
+    context Post has handlers, multitenancy {
+      aggregate Crate is attributed has sharing {
+        label: string
+        relabelled: int = 0
+        create(label: string) { label := label }
+        operation relabel() { relabelled := relabelled + 1 }
+        destroy { }
+      }
+      aggregate Letter is attributed {
+        label: string
+        relabelled: int = 0
+        create(label: string) { label := label }
+        operation relabel() { relabelled := relabelled + 1 }
+        destroy { }
+      }
+      criterion Labelled(label: string) of Crate = this.label == label
+      query CratesAnywhere { label: string }
+      queryHandler CratesAnywhere(q: CratesAnywhere): Crate[] {
+        let xs = Crate.all(Labelled(q.label)) ignoring tenantOwned
+        return xs
+      }
+      command TouchCrate { id: Crate id  label: string  how: string }
+      commandHandler TouchCrate(cmd: TouchCrate): int extern;
+      command DropCrate { id: Crate id  label: string  how: string }
+      commandHandler DropCrate(cmd: DropCrate): int extern;
+      command TouchLetter { id: Letter id  how: string }
+      commandHandler TouchLetter(cmd: TouchLetter): int extern;
+
+      policy {
+        allow write own on Crate when currentUser.role == clerk
+        allow write local on Crate when currentUser.role == admin
+        allow share on Crate when currentUser.role == clerk
+        allow write own on Letter when currentUser.role == clerk
+      }
+    }
+  }
+  api PostApi has routes(of: Core) {
+    route GET "/crates/anywhere" send Post.CratesAnywhere
+    route POST "/touch-crate" send Post.TouchCrate
+    route POST "/drop-crate" send Post.DropCrate
+    route POST "/touch-letter" send Post.TouchLetter
+  }
+  storage pg { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: pg }
+  resource postState { for: Post, kind: state, use: pg, shape: { Letter: document } }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Post]
+    dataSources: [directoryState, postState]
+    serves: PostApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a clerk changes the crate they made, however the body read it" against d {
+    as { id: "ann", tenantId: "acme", role: "clerk" }
+    let c = PostApi.createCrate(label: "mine")
+    expect(PostApi.touchCrate(id: c.id, label: "mine", how: "getById")).toBe(1)
+    expect(PostApi.touchCrate(id: c.id, label: "mine", how: "findById")).toBe(1)
+    expect(PostApi.touchCrate(id: c.id, label: "mine", how: "findManyByIds")).toBe(1)
+    expect(PostApi.touchCrate(id: c.id, label: "mine", how: "all")).toBe(1)
+    expect(PostApi.touchCrate(id: c.id, label: "mine", how: "ignoring")).toBe(1)
+    expect(PostApi.getCrateById(id: c.id).relabelled).toBe(5)
+    expect(PostApi.dropCrate(id: c.id, label: "mine", how: "all")).toBe(1)
+    expect(PostApi.getCrateById(id: c.id)).toThrow(404)
+  }
+
+  test e2e "a clerk changes no crate a colleague made, however the body read it" against d {
+    as { id: "ann", tenantId: "acme", role: "clerk" }
+    let c = PostApi.createCrate(label: "hers")
+    as { id: "cat", tenantId: "acme", role: "clerk" }
+    expect(PostApi.getCrateById(id: c.id).label).toBe("hers")
+    expect(PostApi.relabelCrate(id: c.id)).toThrow(404)
+    expect(PostApi.touchCrate(id: c.id, label: "hers", how: "getById")).toThrow(404)
+    expect(PostApi.touchCrate(id: c.id, label: "hers", how: "findById")).toThrow(404)
+    expect(PostApi.touchCrate(id: c.id, label: "hers", how: "findManyByIds")).toThrow(404)
+    expect(PostApi.touchCrate(id: c.id, label: "hers", how: "all")).toThrow(404)
+    expect(PostApi.touchCrate(id: c.id, label: "hers", how: "ignoring")).toThrow(404)
+    expect(PostApi.dropCrate(id: c.id, label: "hers", how: "getById")).toThrow(404)
+    expect(PostApi.dropCrate(id: c.id, label: "hers", how: "findById")).toThrow(404)
+    expect(PostApi.dropCrate(id: c.id, label: "hers", how: "findManyByIds")).toThrow(404)
+    expect(PostApi.dropCrate(id: c.id, label: "hers", how: "all")).toThrow(404)
+    expect(PostApi.dropCrate(id: c.id, label: "hers", how: "ignoring")).toThrow(404)
+    expect(PostApi.getCrateById(id: c.id).relabelled).toBe(0)
+    as { id: "bea", tenantId: "acme", role: "admin" }
+    expect(PostApi.touchCrate(id: c.id, label: "hers", how: "findById")).toBe(1)
+  }
+
+  test e2e "a share that lets a colleague write opens every way at once" against d {
+    as { id: "ann", tenantId: "acme", role: "clerk" }
+    let c = PostApi.createCrate(label: "lent")
+    let s = PostApi.createCrateShare(crate: c.id, user: "cat", write: true)
+    as { id: "cat", tenantId: "acme", role: "clerk" }
+    expect(PostApi.touchCrate(id: c.id, label: "lent", how: "getById")).toBe(1)
+    expect(PostApi.touchCrate(id: c.id, label: "lent", how: "findById")).toBe(1)
+    expect(PostApi.touchCrate(id: c.id, label: "lent", how: "findManyByIds")).toBe(1)
+    expect(PostApi.touchCrate(id: c.id, label: "lent", how: "all")).toBe(1)
+    expect(PostApi.touchCrate(id: c.id, label: "lent", how: "ignoring")).toBe(1)
+    expect(PostApi.getCrateById(id: c.id).relabelled).toBe(5)
+  }
+
+  test e2e "a body in another tenant changes no crate it can read" against d {
+    as { id: "ann", tenantId: "acme", role: "clerk" }
+    let c = PostApi.createCrate(label: "theirs")
+    as { id: "gus", tenantId: "globex", role: "admin" }
+    expect(PostApi.cratesAnywhere(label: "theirs").length).toBe(1)
+    expect(PostApi.touchCrate(id: c.id, label: "theirs", how: "ignoring")).toThrow(404)
+    expect(PostApi.dropCrate(id: c.id, label: "theirs", how: "ignoring")).toThrow(404)
+    as { id: "ann", tenantId: "acme", role: "clerk" }
+    expect(PostApi.getCrateById(id: c.id).relabelled).toBe(0)
+  }
+
+  test e2e "the rules hold for a letter, which is stored as a document" against d {
+    as { id: "ann", tenantId: "acme", role: "clerk" }
+    let l = PostApi.createLetter(label: "hers")
+    expect(PostApi.touchLetter(id: l.id, how: "getById")).toBe(1)
+    expect(PostApi.touchLetter(id: l.id, how: "findById")).toBe(1)
+    expect(PostApi.touchLetter(id: l.id, how: "findManyByIds")).toBe(1)
+    expect(PostApi.touchLetter(id: l.id, how: "all")).toBe(1)
+    as { id: "cat", tenantId: "acme", role: "clerk" }
+    expect(PostApi.touchLetter(id: l.id, how: "getById")).toThrow(404)
+    expect(PostApi.touchLetter(id: l.id, how: "findById")).toThrow(404)
+    expect(PostApi.touchLetter(id: l.id, how: "findManyByIds")).toThrow(404)
+    expect(PostApi.touchLetter(id: l.id, how: "all")).toThrow(404)
+    expect(PostApi.getLetterById(id: l.id).relabelled).toBe(4)
+  }
+}
+language Domain {
+  term Org { plural: Orgs }
+  term Crate { plural: Crates }
+  term Letter { plural: Letters }
+  term CrateShare { plural: CrateShares }
+}

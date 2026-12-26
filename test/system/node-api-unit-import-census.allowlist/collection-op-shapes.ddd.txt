@@ -1,3 +1,1 @@
-collection-op-shapes.ddd d/sales-api/order.routes.ts repository sales/order.repository
-collection-op-shapes.ddd d/sales-api/routes.ts host-schema host/schema
 collection-op-shapes.ddd d/sales-api/routes.ts repository sales/order.repository

@@ -1,3 +1,1 @@
-enum-collection.ddd d/dispatch-api/routes.ts host-schema host/schema
 enum-collection.ddd d/dispatch-api/routes.ts repository dispatch/tech.repository
-enum-collection.ddd d/dispatch-api/tech.routes.ts repository dispatch/tech.repository

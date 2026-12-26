@@ -185,11 +185,11 @@ export function renderMikroEventSourcedRepository(
     ...bindCaller(rowFilter, WORK_USER),
     `    const rows = await this.#query((em) => em.find(${eventRow}, { streamType: "${streamType}", streamId: id as string }, { orderBy: { version: "ASC" } }));`,
     "    if (rows.length === 0) return null;",
-    `    ${rowFilter ? "const inst =" : "return"} ${agg.name}._fromEvents(`,
+    `    const inst = ${agg.name}._fromEvents(`,
     "      id,",
     "      rows.map((r) => rowToEvent({ type: r.type, data: r.data })),",
-    `    ${markLoaded(agg, ctx, ")")};`,
-    ...(rowFilter ? [`    return ${rowFilter} ? inst : null;`] : []),
+    "    );",
+    `    return ${rowFilter ? `${rowFilter} ? (${markLoaded(agg, ctx, "inst")}) : null` : markLoaded(agg, ctx, "inst")};`,
     "  }",
     "",
     ...mikroBlobGetByIdLines(agg, ctx, `${TT.Ids}.${agg.name}Id`),
@@ -258,7 +258,7 @@ export function renderMikroEventSourcedRepository(
       ? [
           `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
           `    const stream = { streamType: "${streamType}", streamId: id as string };`,
-          "    await this.work.transaction((work) =>",
+          "    await this.#work.transaction((work) =>",
           "      this.#query(async (em) => {",
           // Two statements: the delete reads afresh, so it also removes what an
           // append the lock waited for has added.

@@ -937,22 +937,22 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     expect(wf).toMatch(/PlaceOrderRequest = z\.object\(\{[\s\S]+?customerId: UuidString/);
 
     // The body runs its precondition, sends both commands in one transaction,
-    // then dispatches its event.
+    // then raises its event.
     expect(wf).toMatch(/if \(!\(amount > 0\)\) throw new DomainError/);
     expect(wf).toMatch(
       /workflowEvents\.push\(\{ type: "OrderPlaced", order: order, at: placedAt \}\);/,
     );
-    expect(wf).toMatch(/for \(const ev of workflowEvents\) await events\.dispatch\(ev\);/);
+    expect(wf).toMatch(/await work\.raise\(raisedBy\(work\.caller, workflowEvents\)\);/);
     // The transaction opens at the first send, after the precondition.
-    expect(wf.indexOf("db.transaction(")).toBeGreaterThan(wf.indexOf("if (!(amount > 0))"));
+    expect(wf.indexOf("work.transaction(")).toBeGreaterThan(wf.indexOf("if (!(amount > 0))"));
 
     // http/index.ts mounts /workflows.
     const httpIndex = files.get("host/app.ts")!;
     expect(httpIndex).toMatch(/import \{ workflowsRoutes \} from "\.\/workflows";/);
-    expect(httpIndex).toMatch(/app\.route\("\/api\/workflows", workflowsRoutes\(db, events\)\);/);
+    expect(httpIndex).toMatch(/app\.route\("\/api\/workflows", workflowsRoutes\(\)\);/);
   });
 
-  it("emits a transactional workflow wrapped in db.transaction", async () => {
+  it("emits a transactional workflow wrapped in a transaction", async () => {
     const src = `
       context T {
         aggregate Customer {
@@ -976,11 +976,10 @@ language Domain { term Customer { plural: Customers } }
 `;
     const files = await generateBackendFromSource(src, "node");
     const wf = files.get("host/workflows.ts")!;
-    expect(wf).toMatch(/await db\.transaction\(async \(tx\) => \{/);
-    // The command runs on the transaction, and the flush follows the commit.
-    const send = wf.indexOf("dispatchAddCredit(tx");
-    expect(send).toBeGreaterThan(wf.indexOf("db.transaction(async"));
-    expect(wf.indexOf("await deferredEvents.flush();")).toBeGreaterThan(send);
+    expect(wf).toMatch(/await work\.transaction\(async \(work\) => \{/);
+    // The command runs on the transaction.
+    const send = wf.indexOf("dispatchAddCredit(work,");
+    expect(send).toBeGreaterThan(wf.indexOf("work.transaction(async"));
   });
   it("emits <Vo>Schema / <Enum>Schema declarations for value-object + enum workflow params", async () => {
     // Regression for the Banking-system "Bundle import failed:
@@ -1093,16 +1092,16 @@ language Domain { term Account { plural: Accounts } }
 language Domain { term Customer { plural: Customers } }
 `;
     const wf = (await generateBackendFromSource(src, "node")).get("host/workflows.ts")!;
-    expect(wf).toMatch(/\}, \{ isolationLevel: "serializable" \}\);/);
-    expect(wf).toMatch(/\}, \{ isolationLevel: "repeatable read" \}\);/);
-    expect(wf).toMatch(/\}, \{ isolationLevel: "read uncommitted" \}\);/);
-    expect(wf).toMatch(/\}, \{ isolationLevel: "read committed" \}\);/);
-    // Bare `transactional` doesn't emit an isolationLevel — exactly
+    expect(wf).toMatch(/\}, "serializable"\);/);
+    expect(wf).toMatch(/\}, "repeatable read"\);/);
+    expect(wf).toMatch(/\}, "read uncommitted"\);/);
+    expect(wf).toMatch(/\}, "read committed"\);/);
+    // Bare `transactional` doesn't name a level — exactly
     // four occurrences across the file (one per leveled workflow).
-    expect(wf.match(/isolationLevel/g)?.length).toBe(4);
+    expect(wf.match(/\}, "(serializable|re[^"]*)"\);/g)?.length).toBe(4);
     // The `plain` route still has the transaction wrapper, just without the option.
     expect(wf).toMatch(/operationId: "plainWorkflow"/);
-    expect(wf).toMatch(/await db\.transaction\(async \(tx\) =>/);
+    expect(wf).toMatch(/await work\.transaction\(async \(work\) =>/);
   });
 
   it("Drizzle schema emits the migration's FK indexes, not find-filter ones", async () => {
@@ -1336,11 +1335,7 @@ language Domain { term Order { plural: Orders } }
       // failed guard raises ForbiddenError, which onError maps to 403.
       const files = await generateBackendFromSource(SRC_WORKFLOW_GUARD, "node");
       const wf = files.get("host/workflows.ts")!;
-      // Read via a cast — the context Variables map has no `currentUser` key,
-      // so a bare `c.get("currentUser")` would not type-check.
-      expect(wf).toMatch(
-        /const currentUser = \(c as unknown as \{ get\(k: "currentUser"\): import\("\.\.\/platform\/auth\/user-types"\)\.User \}\)\.get\("currentUser"\);/,
-      );
+      expect(wf).toContain("const currentUser = work.caller.user;");
       expect(wf).toMatch(
         /if \(!\(\(!currentUser\.isSystem\) && \(currentUser\.role === "admin"\)\)\) throw new ForbiddenError\(/,
       );
@@ -1349,7 +1344,7 @@ language Domain { term Order { plural: Orders } }
       );
       // The binding is conditional: only the guarded workflow's handler
       // gets it — `touchOne` never references currentUser.
-      expect((wf.match(/\.get\("currentUser"\)/g) ?? []).length).toBe(1);
+      expect((wf.match(/work\.caller\.user/g) ?? []).length).toBe(1);
       // The guarded workflow DECLARES 403 in its OpenAPI responses (the
       // unguarded `touchOne` does not) — exactly one 403 across the file.
       expect(wf).toMatch(

@@ -2,6 +2,11 @@
   "leaks": [],
   "declared": [
     {
+      "app": "extern-write-rules/d",
+      "finding": "tenancy read Crate GET /api/crates/anywhere",
+      "why": "the handler reads `ignoring tenantOwned`"
+    },
+    {
       "app": "find-bypass/d",
       "finding": "tenancy read Order GET /api/orders/any_tenant",
       "why": "the handler reads `ignoring tenantOwned`"

@@ -1010,7 +1010,7 @@ commandHandler DrainAll(cmd: DrainAll): bool or Refused {
 ```ts
 // node — ledger/dispatch.ts
 await db.transaction(async (tx) => {
-  const accounts = new AccountRepository(tx, deferredEvents);
+  const accounts = new AccountRepository(work);
   const rows = await accounts.findNamed(cmd.prefix, { offset: 0, limit: 10 });
   for (const a of rows) {
     if (a.bal < 5) {

@@ -1,2 +1,2 @@
-document-update-stamp.ddd d/a/page.routes.ts repository cms/page.repository
-document-update-stamp.ddd d/a/routes.ts host-schema host/schema
+document-update-stamp.ddd d/a/routes.ts host-repository-ports host/repository-ports
+document-update-stamp.ddd d/a/routes.ts repository cms/page.repository

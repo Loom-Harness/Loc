@@ -1,3 +1,1 @@
-can-scaffold.ddd d/desk-api/routes.ts host-schema host/schema
 can-scaffold.ddd d/desk-api/routes.ts repository support/ticket.repository
-can-scaffold.ddd d/desk-api/ticket.routes.ts repository support/ticket.repository

@@ -576,7 +576,7 @@ describe.skipIf(!ENABLED)(
           // The criterion fn compares with the caller it is given, and the read
           // hands it its own — no unbound `currentUser`, and no ambient one.
           expect(repo).toContain("eq(schema.accounts.tenantId, userOf(caller).tenantId)");
-          expect(repo).toContain("myTenantCriterion(this.work.caller)");
+          expect(repo).toContain("myTenantCriterion(this.#work.caller)");
           expect(repo).not.toContain("requireCurrentUser");
           expect(repo).not.toMatch(/eq\(schema\.accounts\.tenantId, currentUser\./);
           await linkDependencies(proj);
@@ -594,7 +594,7 @@ describe.skipIf(!ENABLED)(
     // DEBT-02 Slice A: a PRINCIPAL-referencing capability filter on a
     // `shape: embedded` aggregate.  The embedded aggregate's root scalars are
     // real columns, so it reuses the relational-principal path — the embedded
-    // repository reads every embedded root through `orderScope({ by: this.work.caller })`,
+    // repository reads every embedded root through `orderScope({ by: this.#work.caller })`,
     // whose `<context>/read-scopes.ts` helper compares the row's tenant with that
     // caller's.
     // Previously gated by `loom.context-filter-no-principal`.  Generated via
@@ -618,7 +618,7 @@ describe.skipIf(!ENABLED)(
           // Every read of an order carries the scope, for the repository's own caller.
           const reads = repo.split("\n").filter((l) => l.includes(".select().from(schema.orders)"));
           expect(reads.length).toBeGreaterThan(0);
-          expect(reads.filter((l) => !l.includes("orderScope({ by: this.work.caller })"))).toEqual(
+          expect(reads.filter((l) => !l.includes("orderScope({ by: this.#work.caller })"))).toEqual(
             [],
           );
           const scopes = readGen(proj, "read-scopes.ts");
@@ -638,7 +638,7 @@ describe.skipIf(!ENABLED)(
     // DEBT-02 Slice B: a PRINCIPAL-referencing capability filter on a
     // `shape: document` aggregate.  The whole aggregate is one jsonb column, so
     // the principal can't be a static SQL predicate — each in-app document read
-    // binds `const currentUser = userOf(this.work.caller);` (fail-closed) and AND-s
+    // binds `const currentUser = userOf(this.#work.caller);` (fail-closed) and AND-s
     // the principal predicate over the rehydrated aggregate.  Previously gated by
     // `loom.context-filter-no-principal`.  Generated via `generate system` (the
     // user block + auth/middleware.ts are system-level); this gate compiles the
@@ -656,7 +656,7 @@ describe.skipIf(!ENABLED)(
           expect(hasGen(proj, "platform/auth/middleware.ts")).toBe(true);
           const repo = readGen(proj, "order.repository.ts");
           // The fail-closed principal weave is present in the document repository.
-          expect(repo).toContain("const currentUser = userOf(this.work.caller);");
+          expect(repo).toContain("const currentUser = userOf(this.#work.caller);");
           expect(repo).not.toContain("requireCurrentUser");
           expect(repo).toContain("rec.tenantId === currentUser.tenantId");
           await linkDependencies(proj);
