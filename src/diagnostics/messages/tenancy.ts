@@ -105,6 +105,10 @@ export const messages = {
     `belong to any tenant.  The row is an expression, so its tenant cannot be checked.  Give it a ` +
     `name with \`if let\` or \`for … in …\`, and remove it inside its tenant: ` +
     `\`with currentTenant = <row>.tenantId { … }\`.`,
+  "loom.cross-tenant-write#bound-outside": (p: { where: unknown; what: unknown }) =>
+    `'${p.what}' in ${p.where} removes, inside a tenant block, a row bound outside it, which may ` +
+    `belong to another tenant than the block.  The row is an expression, so its tenant cannot be ` +
+    `checked.  Give it a name with \`if let\` or \`for … in …\`, or read it inside the block.`,
   "loom.cross-tenant-rung-ungated": (p: { source: unknown }) =>
     `\`${p.source}\`: the registry rung lets the callers it admits into every tenant, so it ` +
     `must say which callers: add \`when <condition on currentUser>\`.`,
