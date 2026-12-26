@@ -1432,6 +1432,25 @@ for (const t of readTicketRepository) {
 }
 ```
 
+The variable of a `for`, an `if let` or a `match` arm may reuse a name: inside its block it hides the row the name stood for, and after the block the name is that row again (or free for a `let`). `if let n = n { … }` narrows an optional row under its own name. The generated code gives such a binding a name of its own:
+
+```ddd
+commandHandler MarkFound(t: string) {
+  let n = Note.find(Texted(t))
+  if let n = n { n.mark(1) }
+}
+```
+
+```ts
+// node
+const n = (await notes.findTexted(t, { limit: 1 }))[0] ?? null;
+const n2 = n;
+if (n2 !== null) {
+  const changedN2 = await markNote(work, n2, 1);
+  await notes.save(changedN2);
+}
+```
+
 Anywhere else both are refused (`src/language/validators/stmt-placement.ts`):
 
 ```ddd

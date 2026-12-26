@@ -92,6 +92,60 @@ system BlockBindings {
         return n.marks
       }
 
+      // The narrowed row takes the name of the optional one it came from.
+      commandHandler Narrowed(t: string): int {
+        let n = Note.find(Texted(t))
+        if let n = n {
+          n.mark(1)
+          return n.marks
+        } else { return 0 }
+      }
+
+      // Two lookups side by side, then a created row, all under one name.
+      commandHandler Beside(a: string, b: string): int {
+        if let n = Note.find(Texted(a)) { n.mark(1) } else { let n = Note.create(text: a) }
+        if let n = Note.find(Texted(b)) { n.mark(2) }
+        let n = Note.create(text: "beside")
+        n.mark(3)
+        return n.marks
+      }
+
+      // A lookup under the name of a row created ahead of it, and the created row after it.
+      commandHandler Ahead(t: string): int {
+        let n = Note.create(text: "ahead")
+        if let n = Note.find(Texted(t)) { n.destroy() }
+        n.mark(4)
+        return n.marks
+      }
+
+      // The rows a loop binds, then one bound after it.
+      commandHandler Behind(t: string): int {
+        for i in Note.all(Texted(t), page: { offset: 0, limit: 10 }) {
+          let n = Note.get(i.id)
+          n.mark(1)
+        }
+        let n = Note.create(text: "behind")
+        n.mark(5)
+        return n.marks
+      }
+
+      // The variable of an arm, and the answer of a call on the narrowed row.
+      commandHandler Answered(t: string, by: int): int {
+        let v = 1
+        let n = Note.find(Texted(t))
+        if let n = n {
+          let r = n.tryMark(by)
+          match r {
+            int v => {
+              let made = Note.create(text: "answered")
+              made.mark(v)
+            }
+            Full f => { let made = Note.create(text: "full") }
+          }
+        }
+        return v
+      }
+
       commandHandler Remove(a: Note id, b: Note id, first: bool): int {
         if first { let n = Note.get(a)  n.destroy() } else { let n = Note.get(b)  n.destroy() }
         return 1
@@ -107,6 +161,11 @@ system BlockBindings {
     route POST "/after" -> Desk.After
     route POST "/hidden" -> Desk.Hidden
     route POST "/remove" -> Desk.Remove
+    route POST "/narrowed" -> Desk.Narrowed
+    route POST "/beside" -> Desk.Beside
+    route POST "/ahead" -> Desk.Ahead
+    route POST "/behind" -> Desk.Behind
+    route POST "/answered" -> Desk.Answered
   }
   storage pg { type: postgres }
   resource directoryState { for: Directory, kind: state, use: pg }
@@ -176,6 +235,38 @@ system BlockBindings {
     expect(DeskApi.markNote(id: b.id, by: 1)).toThrow(403)
     expect(DeskApi.createNote(text: "no")).toThrow(403)
     expect(DeskApi.twice(org: "umbrella")).toThrow(403)
+  }
+
+  test e2e "a block that reuses the name of a row around it acts on its own" against d {
+    as { id: "ann", tenantId: "hooli", role: "agent" }
+    let a = DeskApi.createNote(text: "a")
+    let b = DeskApi.createNote(text: "b")
+    expect(DeskApi.narrowed(t: "a")).toBe(1)
+    expect(DeskApi.getNoteById(id: a.id).marks).toBe(1)
+    expect(DeskApi.narrowed(t: "none")).toBe(0)
+
+    expect(DeskApi.beside(a: "a", b: "b")).toBe(3)
+    expect(DeskApi.getNoteById(id: a.id).marks).toBe(2)
+    expect(DeskApi.getNoteById(id: b.id).marks).toBe(2)
+    expect(DeskApi.beside(a: "c", b: "none")).toBe(3)
+    expect(DeskApi.listNotes().items.where(x => x.text == "c" && x.marks == 0).count).toBe(1)
+    expect(DeskApi.listNotes().items.where(x => x.text == "beside" && x.marks == 3).count).toBe(2)
+
+    expect(DeskApi.behind(t: "b")).toBe(5)
+    expect(DeskApi.getNoteById(id: b.id).marks).toBe(3)
+    expect(DeskApi.listNotes().items.where(x => x.text == "behind" && x.marks == 5).count).toBe(1)
+
+    // The call's change is kept where it answered a value, and dropped where it failed.
+    expect(DeskApi.answered(t: "b", by: 2)).toBe(1)
+    expect(DeskApi.getNoteById(id: b.id).marks).toBe(5)
+    expect(DeskApi.listNotes().items.where(x => x.text == "answered" && x.marks == 5).count).toBe(1)
+    expect(DeskApi.answered(t: "b", by: 9)).toBe(1)
+    expect(DeskApi.getNoteById(id: b.id).marks).toBe(5)
+    expect(DeskApi.listNotes().items.where(x => x.text == "full" && x.marks == 0).count).toBe(1)
+
+    expect(DeskApi.ahead(t: "b")).toBe(4)
+    expect(DeskApi.getNoteById(id: b.id)).toThrow(404)
+    expect(DeskApi.listNotes().items.where(x => x.text == "ahead" && x.marks == 4).count).toBe(1)
   }
 }
 language Domain { term Org { plural: Orgs }  term Note { plural: Notes } }

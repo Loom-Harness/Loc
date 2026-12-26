@@ -3420,7 +3420,7 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   const handlerParam = local?.type.kind === "action" && env.actions?.has(name) === true;
   if (local && !handlerParam) {
     const refKind = local.kind;
-    return { kind: "ref", name, refKind, type: local.type };
+    return { kind: "ref", name: local.irName ?? name, refKind, type: local.type };
   }
   // Ambient resource handle (`files`, `jobs`, …) — a `resource X { for:
   // <thisCtx>, … }` declaration in scope, unless an inner name shadows it
