@@ -57,7 +57,6 @@ import {
   isObjectLit,
   isOperation,
   isParameter,
-  isParenExpr,
   isPayloadDecl,
   isPostfixChain,
   isProjection,
@@ -69,7 +68,6 @@ import {
   isStringLit,
   isTestBlock,
   isTestE2E,
-  isThisRef,
   isUi,
   isWithExpr,
   isWorkflow,
@@ -119,6 +117,11 @@ export function checkValueSites(model: Model, accept: ValidationAcceptor): void 
     const check = siteCheck(node);
     if (!check) continue;
     const zone = zoneOf(node);
+    if (isWithExpr(node) && AstUtils.getContainerOfType(node, isTestE2E))
+      accept("error", diagMessage("loom.copy-in-e2e-test"), {
+        node,
+        code: "loom.copy-in-e2e-test",
+      });
     if (zone === "skip") continue;
     // A page sends an id or a date as its text, as a test does.
     check(envForNode(node), accept, zone === "body" ? undefined : admitTestLiteral);
@@ -183,15 +186,6 @@ function checkConstruction(
   }
 }
 
-/** Whether `with` can read `value` once per field it keeps: a name, a path, or a value
- *  built where it stands.  Anything else is computed, and would be once per field. */
-function readsOnce(value: Expression): boolean {
-  if (isParenExpr(value)) return !value.exposed && readsOnce(value.inner);
-  if (isPostfixChain(value))
-    return readsOnce(value.head) && value.suffixes.every((s) => isMemberSuffix(s) && !s.call);
-  return isNameRef(value) || isThisRef(value) || isBuilderCall(value) || isWithExpr(value);
-}
-
 /** `x with { field: value, … }` — `x` is a value object or a payload record, and each
  *  value fits the field it replaces. */
 function checkWith(expr: WithExpr, env: Env, accept: ValidationAcceptor, admit?: ArgAdmit): void {
@@ -231,11 +225,6 @@ function checkWith(expr: WithExpr, env: Env, accept: ValidationAcceptor, admit?:
       });
     return;
   }
-  if (!readsOnce(expr.value))
-    accept("error", diagMessage("loom.copy-receiver-call", { value }), {
-      ...info,
-      code: "loom.copy-receiver-call",
-    });
   const types = recordFieldTypes(decl);
   for (const change of expr.changes) {
     const seen = new Set<string>();

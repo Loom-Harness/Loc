@@ -12,6 +12,11 @@ system WithChanges {
         spare: Addr? managed
         past: Addr[]
         derived north: Addr = addr with { geo: addr.geo with { lat: 90 } }
+        // A value that is computed is computed once.
+        function placed(lat: int): Addr = addr with { geo: Geo { lat: lat, lng: 0 } }
+        derived best: Addr = (spare ?? addr) with { street: "best" }
+        operation place(lat: int) { addr := placed(lat) with { street: "placed", zip: null } }
+        operation pick(n: int, a: Addr) { addr := (n > 0 ? a : addr) with { zip: "p" } }
         operation move(street: string) { addr := addr with { street: street } }
         operation tag(t: string) { addr := addr with { tags: addr.tags + t } }
         operation turn(lat: int) { addr := addr with { geo: addr.geo with { lat: lat } } }
@@ -35,9 +40,10 @@ system WithChanges {
       payload Quote { label: string, amount: money, note: string?, at: Addr }
       queryHandler QuoteFor(home: Home id, label: string): Quote {
         let h = Home.get(home)
-        let base = Quote { label: "base", amount: money("5"), at: h.addr }
+        let base = Quote { label: "base", amount: 5, at: h.addr }
         let named = base with { label: label, at: base.at with { street: base.label } }
-        return named with { amount: named.amount + money("1.50") }
+        let place = Home.get(home).addr with { zip: "read" }
+        return named with { amount: named.amount + money("1.50"), note: place.zip }
       }
     }
   }
@@ -92,15 +98,33 @@ system WithChanges {
     expect(A.getHomeById(id: h.id).spare.zip).toBe("9")
   }
 
+  test e2e "a computed value changes like a named one" against d {
+    let h = A.createHome(addr: { street: "a", zip: "1", tags: ["x"], geo: { lat: 1, lng: 2 } }, past: [])
+    expect(A.getHomeById(id: h.id).best.street).toBe("best")
+    A.placeHome(id: h.id, lat: 7)
+    let r = A.getHomeById(id: h.id)
+    expect(r.addr.street).toBe("placed")
+    expect(r.addr.zip).toBe(null)
+    expect(r.addr.geo.lat).toBe(7)
+    expect(r.addr.tags.join("|")).toBe("x")
+    A.pickHome(id: h.id, n: 1, a: { street: "given", tags: [], geo: { lat: 3, lng: 3 } })
+    expect(A.getHomeById(id: h.id).addr.street).toBe("given")
+    expect(A.getHomeById(id: h.id).addr.zip).toBe("p")
+    A.pickHome(id: h.id, n: 0, a: { street: "other", tags: [], geo: { lat: 3, lng: 3 } })
+    expect(A.getHomeById(id: h.id).addr.street).toBe("given")
+    expect(A.placeHome(id: h.id, lat: 91)).toThrow(422)
+  }
+
   test e2e "a payload record changes the same way" against d {
     let h = A.createHome(addr: { street: "a", tags: ["x"], geo: { lat: 1, lng: 2 } }, past: [])
     let q = A.quoteFor(home: h.id, label: "mine")
     expect(q.label).toBe("mine")
+    expect(q.note).toBe("read")
     expect(q.amount).toBe("6.5000")
     expect(q.at.street).toBe("base")
     expect(q.at.tags.join("|")).toBe("x")
     A.updateHome(id: h.id, past: [])
-    expect(A.listHomes().items.count()).toBe(5)
+    expect(A.listHomes().items.count()).toBe(6)
     A.destroyHome(id: h.id)
   }
 }

@@ -262,13 +262,42 @@ describe("mask write gate", () => {
   });
 
   it("a changed copy carries what the caller put in it, and not what it keeps", async () => {
-    const agg = (value: string) => `v: V mask unless currentUser.role == hr
+    const agg = (
+      value: string,
+    ) => `v: V mask unless currentUser.role == hr  u: V mask unless currentUser.role == hr
+      function same(of: V): V = of
       operation set(x: int, w: V) { v := ${value} }`;
     const ctx = "valueObject V { n: int  m: int }";
     const gates = (value: string) => writeGates("set", { agg: agg(value), ctx });
     expect(await gates("v with { n: x }")).toEqual(["v"]);
     expect(await gates("w with { n: 0 }")).toEqual(["v"]);
     expect(await gates("v with { n: 0 }")).toEqual([]);
+    // A computed value: what the caller sent, or chose, into it or into the copy.
+    expect(await gates("same(v) with { n: x }")).toEqual(["v"]);
+    expect(await gates("same(w) with { n: 0 }")).toEqual(["v"]);
+    expect(await gates("(x > 0 ? v : u) with { n: 0 }")).toEqual(["v"]);
+    expect(await gates("same(v) with { n: 0 }")).toEqual([]);
+  });
+
+  it("a copy of a computed value keeps the label of each field it does not name", async () => {
+    const ctx = "payload Card { a: int  b: int }  valueObject V { a: int  b: int }";
+    const gates = (from: string, read: string) =>
+      writeGates("set", {
+        agg: `function made(v: int): V = V { a: v, b: 0 }
+          operation set(x: int) { let c = Card { a: x, b: 0 }  let e = Card { a: 0, b: x }
+          let o = draft > 0 ? c : null  let d = (${from}) with { b: 1 }  pay := d.${read} }`,
+        ctx,
+      });
+    for (const from of ["draft > 0 ? c : c", "draft > 0 ? Card { a: x, b: 0 } : c", "made(x)"]) {
+      expect(await gates(from, "a"), from).toEqual(["pay"]);
+      expect(await gates(from, "b"), from).toEqual([]);
+    }
+    // Whether `o` is there is judged by all it holds, so the whole answer carries it.
+    expect(await gates("o ?? c", "a")).toEqual(["pay"]);
+    // The field that carried the caller's value is the one replaced.
+    expect(await gates("draft > 0 ? e : e", "b")).toEqual([]);
+    expect(await gates("draft > 0 ? e : e", "a")).toEqual([]);
+    expect(await gates("draft > 0 ? c : e", "a")).toEqual(["pay"]);
   });
 
   it("an event the operation raises carries the value into the fold", async () => {

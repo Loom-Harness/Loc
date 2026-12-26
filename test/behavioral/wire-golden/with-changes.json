@@ -42,6 +42,17 @@
           ],
           "zip": "1"
         },
+        "best": {
+          "geo": {
+            "lat": 5,
+            "lng": 2
+          },
+          "street": "best",
+          "tags": [
+            "x"
+          ],
+          "zip": "1"
+        },
         "id": "<volatile:key>",
         "north": {
           "geo": {
@@ -134,6 +145,18 @@
           ],
           "zip": null
         },
+        "best": {
+          "geo": {
+            "lat": 1,
+            "lng": 2
+          },
+          "street": "best",
+          "tags": [
+            "x",
+            "y"
+          ],
+          "zip": null
+        },
         "id": "<volatile:key>",
         "north": {
           "geo": {
@@ -163,6 +186,18 @@
             "lng": 2
           },
           "street": "a",
+          "tags": [
+            "x",
+            "y"
+          ],
+          "zip": null
+        },
+        "best": {
+          "geo": {
+            "lat": 1,
+            "lng": 2
+          },
+          "street": "best",
           "tags": [
             "x",
             "y"
@@ -217,6 +252,15 @@
           "tags": [],
           "zip": null
         },
+        "best": {
+          "geo": {
+            "lat": 1,
+            "lng": 2
+          },
+          "street": "best",
+          "tags": [],
+          "zip": null
+        },
         "id": "<volatile:key>",
         "north": {
           "geo": {
@@ -263,6 +307,15 @@
           "tags": [],
           "zip": "0"
         },
+        "best": {
+          "geo": {
+            "lat": 0,
+            "lng": 0
+          },
+          "street": "best",
+          "tags": [],
+          "zip": "0"
+        },
         "id": "<volatile:key>",
         "north": {
           "geo": {
@@ -299,6 +352,15 @@
             "lng": 0
           },
           "street": "new",
+          "tags": [],
+          "zip": "0"
+        },
+        "best": {
+          "geo": {
+            "lat": 0,
+            "lng": 0
+          },
+          "street": "best",
           "tags": [],
           "zip": "0"
         },
@@ -378,6 +440,15 @@
           "tags": [],
           "zip": null
         },
+        "best": {
+          "geo": {
+            "lat": 1,
+            "lng": 2
+          },
+          "street": "best",
+          "tags": [],
+          "zip": "9"
+        },
         "id": "<volatile:key>",
         "north": {
           "geo": {
@@ -415,6 +486,15 @@
           "tags": [],
           "zip": null
         },
+        "best": {
+          "geo": {
+            "lat": 1,
+            "lng": 2
+          },
+          "street": "best",
+          "tags": [],
+          "zip": "9"
+        },
         "id": "<volatile:key>",
         "north": {
           "geo": {
@@ -449,6 +529,259 @@
     {
       "seq": 23,
       "method": "GET",
+      "path": "/api/homes/{id}",
+      "status": 200,
+      "body": {
+        "addr": {
+          "geo": {
+            "lat": 1,
+            "lng": 2
+          },
+          "street": "a",
+          "tags": [
+            "x"
+          ],
+          "zip": "1"
+        },
+        "best": {
+          "geo": {
+            "lat": 1,
+            "lng": 2
+          },
+          "street": "best",
+          "tags": [
+            "x"
+          ],
+          "zip": "1"
+        },
+        "id": "<volatile:key>",
+        "north": {
+          "geo": {
+            "lat": 90,
+            "lng": 2
+          },
+          "street": "a",
+          "tags": [
+            "x"
+          ],
+          "zip": "1"
+        },
+        "past": [],
+        "spare": null
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/homes/{id}/place",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/homes/{id}",
+      "status": 200,
+      "body": {
+        "addr": {
+          "geo": {
+            "lat": 7,
+            "lng": 0
+          },
+          "street": "placed",
+          "tags": [
+            "x"
+          ],
+          "zip": null
+        },
+        "best": {
+          "geo": {
+            "lat": 7,
+            "lng": 0
+          },
+          "street": "best",
+          "tags": [
+            "x"
+          ],
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "north": {
+          "geo": {
+            "lat": 90,
+            "lng": 0
+          },
+          "street": "placed",
+          "tags": [
+            "x"
+          ],
+          "zip": null
+        },
+        "past": [],
+        "spare": null
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/homes/{id}/pick",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/homes/{id}",
+      "status": 200,
+      "body": {
+        "addr": {
+          "geo": {
+            "lat": 3,
+            "lng": 3
+          },
+          "street": "given",
+          "tags": [],
+          "zip": "p"
+        },
+        "best": {
+          "geo": {
+            "lat": 3,
+            "lng": 3
+          },
+          "street": "best",
+          "tags": [],
+          "zip": "p"
+        },
+        "id": "<volatile:key>",
+        "north": {
+          "geo": {
+            "lat": 90,
+            "lng": 3
+          },
+          "street": "given",
+          "tags": [],
+          "zip": "p"
+        },
+        "past": [],
+        "spare": null
+      }
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/homes/{id}",
+      "status": 200,
+      "body": {
+        "addr": {
+          "geo": {
+            "lat": 3,
+            "lng": 3
+          },
+          "street": "given",
+          "tags": [],
+          "zip": "p"
+        },
+        "best": {
+          "geo": {
+            "lat": 3,
+            "lng": 3
+          },
+          "street": "best",
+          "tags": [],
+          "zip": "p"
+        },
+        "id": "<volatile:key>",
+        "north": {
+          "geo": {
+            "lat": 90,
+            "lng": 3
+          },
+          "street": "given",
+          "tags": [],
+          "zip": "p"
+        },
+        "past": [],
+        "spare": null
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/homes/{id}/pick",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/homes/{id}",
+      "status": 200,
+      "body": {
+        "addr": {
+          "geo": {
+            "lat": 3,
+            "lng": 3
+          },
+          "street": "given",
+          "tags": [],
+          "zip": "p"
+        },
+        "best": {
+          "geo": {
+            "lat": 3,
+            "lng": 3
+          },
+          "street": "best",
+          "tags": [],
+          "zip": "p"
+        },
+        "id": "<volatile:key>",
+        "north": {
+          "geo": {
+            "lat": 90,
+            "lng": 3
+          },
+          "street": "given",
+          "tags": [],
+          "zip": "p"
+        },
+        "past": [],
+        "spare": null
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/homes/{id}/place",
+      "status": 422,
+      "body": {
+        "code": "field.rule",
+        "detail": "Invalid value",
+        "errors": [
+          {
+            "code": "field.rule",
+            "message": "Invalid value",
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/homes/{id}/place",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/homes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
       "path": "/api/homes/{id}/quote/mine",
       "status": 200,
       "body": {
@@ -465,18 +798,18 @@
           "zip": null
         },
         "label": "mine",
-        "note": null
+        "note": "read"
       }
     },
     {
-      "seq": 24,
+      "seq": 34,
       "method": "POST",
       "path": "/api/homes/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 25,
+      "seq": 35,
       "method": "GET",
       "path": "/api/homes",
       "status": 200,
@@ -489,6 +822,17 @@
                 "lng": 2
               },
               "street": "b",
+              "tags": [
+                "x"
+              ],
+              "zip": "1"
+            },
+            "best": {
+              "geo": {
+                "lat": 5,
+                "lng": 2
+              },
+              "street": "best",
               "tags": [
                 "x"
               ],
@@ -522,6 +866,18 @@
               ],
               "zip": null
             },
+            "best": {
+              "geo": {
+                "lat": 1,
+                "lng": 2
+              },
+              "street": "best",
+              "tags": [
+                "x",
+                "y"
+              ],
+              "zip": null
+            },
             "id": "<volatile:key>",
             "north": {
               "geo": {
@@ -545,6 +901,15 @@
                 "lng": 0
               },
               "street": "new",
+              "tags": [],
+              "zip": "0"
+            },
+            "best": {
+              "geo": {
+                "lat": 0,
+                "lng": 0
+              },
+              "street": "best",
               "tags": [],
               "zip": "0"
             },
@@ -581,6 +946,15 @@
               "tags": [],
               "zip": null
             },
+            "best": {
+              "geo": {
+                "lat": 1,
+                "lng": 2
+              },
+              "street": "best",
+              "tags": [],
+              "zip": "9"
+            },
             "id": "<volatile:key>",
             "north": {
               "geo": {
@@ -605,10 +979,53 @@
           {
             "addr": {
               "geo": {
+                "lat": 3,
+                "lng": 3
+              },
+              "street": "given",
+              "tags": [],
+              "zip": "p"
+            },
+            "best": {
+              "geo": {
+                "lat": 3,
+                "lng": 3
+              },
+              "street": "best",
+              "tags": [],
+              "zip": "p"
+            },
+            "id": "<volatile:key>",
+            "north": {
+              "geo": {
+                "lat": 90,
+                "lng": 3
+              },
+              "street": "given",
+              "tags": [],
+              "zip": "p"
+            },
+            "past": [],
+            "spare": null
+          },
+          {
+            "addr": {
+              "geo": {
                 "lat": 1,
                 "lng": 2
               },
               "street": "a",
+              "tags": [
+                "x"
+              ],
+              "zip": null
+            },
+            "best": {
+              "geo": {
+                "lat": 1,
+                "lng": 2
+              },
+              "street": "best",
               "tags": [
                 "x"
               ],
@@ -632,19 +1049,19 @@
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 5,
+        "total": 6,
         "totalPages": 1
       }
     },
     {
-      "seq": 26,
+      "seq": 36,
       "method": "DELETE",
       "path": "/api/homes/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 27,
+      "seq": 37,
       "method": "PATCH",
       "path": "/api/homes",
       "status": 405,
@@ -658,7 +1075,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 38,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -672,7 +1089,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 39,
       "method": "POST",
       "path": "/api/homes",
       "status": 400,
@@ -686,7 +1103,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 40,
       "method": "POST",
       "path": "/api/homes/{id}/reset",
       "status": 404,
@@ -703,7 +1120,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 41,
       "method": "POST",
       "path": "/api/homes/{id}/reset",
       "status": 404,
@@ -720,7 +1137,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 42,
       "method": "POST",
       "path": "/api/homes/{id}/reset",
       "status": 404,
@@ -737,7 +1154,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 43,
       "method": "POST",
       "path": "/api/homes/{id}/move",
       "status": 422,
