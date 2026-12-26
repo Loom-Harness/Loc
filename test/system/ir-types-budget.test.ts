@@ -127,9 +127,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // other forms.
   "model.ts": 11,
 
+  // `foldSharedEvents` is absent on every fold without shared events.
   // `ProjectionQueryIR.rowMasks` and `joinMasks` are absent on every projection
   // no mask nulls in part; the frozen refusal reads the first.
-  "projection.ts": 12,
+  "projection.ts": 13,
 
   "queries.ts": 0,
 

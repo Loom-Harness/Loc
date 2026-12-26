@@ -986,7 +986,10 @@ log, not an inheritance hierarchy), in the projection's database. `select` names
 every field of the projection, and an optional one that starts empty is written
 `field = null`; values are the source's scalar fields, literals, arithmetic,
 comparisons and `? :`. A tenant-scoped fold takes
-each row's tenant from its source row, which must therefore be tenant-owned. A
+each row's tenant from its source row, which must therefore be tenant-owned.
+The fields its shared events fill are left out of `select`: they are stored once
+for every tenant, start with their start value, and `ddd migrate add` says so
+(`loom.migration-projection-column-start`). A
 key two source rows share fails the migration. A `mask unless` field is copied
 only into a column with the same mask; a clear column that would take it, or the
 result of a `where` over it, is refused (`loom.mask-flow`) unless the read is

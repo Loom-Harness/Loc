@@ -323,6 +323,8 @@ export const messages = {
    *  the events stored before this deployment never reach its fold. */
   "loom.migration-projection-column-start": (p: { name: unknown; fields: unknown }) =>
     `projection '${p.name}' already holds rows, so the new field(s) '${p.fields}' are filled with their start value: that is not what the rows would hold had they folded them from the beginning. To compute them from stored rows, select them in a \`migration\` block step \`${p.name} := from … select …\` before recording the migration.`,
+  "loom.migration-projection-column-start#shared": (p: { name: unknown; fields: unknown }) =>
+    `the field(s) '${p.fields}' of projection '${p.name}' are filled by shared events, and start with their start value: the shared events raised before this deployment are not in them. No migration step fills them; raise the events again if the rows need them.`,
   "loom.migration-projection-fill": (p: { name: unknown }) =>
     `folded projection '${p.name}' is new, and its fold sees only events raised after this deployment, so it would start empty beside rows that already exist. Say what it starts with, in a migration block:\n` +
     `    migration "add-${p.name}" { ${p.name} := from <Aggregate> as x select <key> = x.id, … }\n` +

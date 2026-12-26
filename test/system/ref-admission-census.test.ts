@@ -162,6 +162,7 @@ const FOREIGN_FIXTURES = [
   "cross-context-fk",
   "unchecked-reference",
   "foreign-id-check",
+  "projection-shared-events",
   "sibling-read-policy",
   "ref-in-process-held",
   "ref-in-process-target",

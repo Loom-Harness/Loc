@@ -1,0 +1,7 @@
+projection-shared-events.ddd d/shop-api/org.routes.ts repository directory/org.repository
+projection-shared-events.ddd d/shop-api/product.routes.ts repository catalogue/product.repository
+projection-shared-events.ddd d/shop-api/routes.ts host-schema host/schema
+projection-shared-events.ddd d/shop-api/routes.ts repository catalogue/product.repository
+projection-shared-events.ddd d/shop-api/routes.ts repository directory/org.repository
+projection-shared-events.ddd d/shop-api/routes.ts repository stock/shelf.repository
+projection-shared-events.ddd d/shop-api/shelf.routes.ts repository stock/shelf.repository

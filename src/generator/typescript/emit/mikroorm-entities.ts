@@ -16,6 +16,7 @@ import {
   projectionTableName,
 } from "../../../ir/enrich/storage-names.js";
 import { DELIVERY_COLUMNS } from "../../../ir/plan/delivery.js";
+import { foldTables } from "../../../ir/plan/fold-parts.js";
 import { eventLogTable, eventSourcedWorkflows, hasStateRow } from "../../../ir/plan/index.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
@@ -31,7 +32,6 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
-import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import type { AggPool } from "../../../ir/util/inheritance.js";
 import {
@@ -1400,8 +1400,7 @@ export function renderMikroEntities(
   // The in-process dispatcher's fold helpers (http/projections.ts, usingMikro
   // branch) load/upsert these; the by-key/list read routes read them.  Query-
   // time projections have no read-model row and are skipped.
-  for (const proj of ctx.projections ?? []) {
-    if (!isMaterializedProjection(proj)) continue;
+  for (const proj of foldTables(ctx.projections ?? [])) {
     const { block, schemaName } = renderRecordRowEntity(
       mikroProjectionRowClass(proj),
       projectionTableName(proj),
