@@ -33,7 +33,6 @@ import {
   type AggregateNames,
   componentPropTsType,
   type PropValueObject,
-  paramPropTsType,
   takeMoneyPropImport,
 } from "../../_frontend/component-prop-type.js";
 import {
@@ -1340,10 +1339,15 @@ export function renderUserComponentFile(
     if (isSlotShape(p.type)) {
       return "ReactNode";
     }
-    // `action` / `action(T)` → void callback (Tier 2), its argument spelled like
-    // a data param of type `T`.
-    if (actionShape(p.type)) {
-      return paramPropTsType(p, aggregatesByName, dtoImports, valueObjects);
+    // `action` / `action(Order)` → void callback (Tier 2); the arg
+    // maps by the same wire-DTO rule as a data param.
+    const action = actionShape(p.type);
+    if (action) {
+      if (action.arg?.kind === "entity" && aggregatesByName.has(action.arg.name)) {
+        dtoImports.set(`${action.arg.name}Response`, `../api/${lowerFirst(action.arg.name)}`);
+        return `(arg: ${action.arg.name}Response) => void`;
+      }
+      return action.arg ? "(arg: string) => void" : "() => void";
     }
     // Component props carry their DECLARED type — NOT `typeRefAsTsString`,
     // whose `string` answer is right for a ROUTE param (React Router hands
@@ -1487,10 +1491,13 @@ export function renderExternComponentProps(
       return wireType(p.type);
     }
     if (isSlotShape(p.type)) return "ReactNode";
-    // `action` / `action(T)` → a void callback the component fires (Tier 2),
-    // its argument spelled like a data param of type `T`.
-    if (actionShape(p.type)) {
-      return paramPropTsType(p, aggregatesByName, dtoImports, valueObjects);
+    // `action` / `action(Order)` → a void callback the component fires
+    // (Tier 2); the arg type maps by the same wire-DTO rule as a data
+    // param, so the hand-written widget sees `(order: OrderResponse) =>
+    // void` and calls it from its own handlers.
+    const action = actionShape(p.type);
+    if (action) {
+      return action.arg ? `(arg: ${wireType(action.arg)}) => void` : "() => void";
     }
     // Same declared-type rule as the generated-component props above — the
     // hand-written widget must see `level: number`, not `level: string`.
