@@ -45,6 +45,17 @@ system S {
       commandHandler Jot(item: Item id, n: string) { let i = Item.get(item)  i.jot(n) }
       command Refill { code: string }
       workflow Refilling { create(r: Refill) { send Stock { code: r.code } } }
+      aggregate Crate is optimisticallyConcurrent, has crud {
+        label: string
+        operation mark(l: string) { label := l }
+      }
+      commandHandler Mark(crate: Crate id, l: string) { let c = Crate.get(crate)  c.mark(l) }
+      commandHandler Packed(l: string): Crate id { let c = Crate.create(label: l)  c.mark("x")  return c.id }
+      command Handled { crate: Crate id }
+      commandHandler HandledHandler(cmd: Handled) extern;
+      workflow Marking { create(crate: Crate id) { send MarkCrate { id: crate, l: "x" } } }
+      workflow Handling { create(crate: Crate id) { send Handled { crate: crate } } }
+      workflow Packing { create(l: string) { send CreateCrate { label: l } } }
     }
   }
   api A has routes(of: D) {
@@ -53,6 +64,9 @@ system S {
     route POST "/stock" send Shop.Stock
     route POST "/recode/{item}" -> Shop.Recode
     route POST "/jot/{item}" -> Shop.Jot
+    route POST "/mark/{crate}" -> Shop.Mark
+    route POST "/packed" -> Shop.Packed
+    route POST "/handled" send Shop.Handled
   }
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
@@ -62,6 +76,7 @@ language Domain {
   term Item { plural: Items }
   term Bin { plural: Bins }
   term Vendor { plural: Vendors }
+  term Crate { plural: Crates }
 }
 `;
 
@@ -140,5 +155,24 @@ describe("a masked value object", () => {
     expect(item.properties!.contact).toEqual({
       anyOf: [{ $ref: "#/components/schemas/Contact" }, { type: "null" }],
     });
+  });
+});
+
+describe("a route whose body changes a row another request may have changed", () => {
+  it.each([
+    ["a handler that loads it", "/api/mark/{crate}"],
+    ["a hand-written handler", "/api/handled"],
+    ["a workflow that sends to such a handler", "/api/workflows/marking"],
+    ["a workflow that sends to a hand-written one", "/api/workflows/handling"],
+  ])("declares the 409 of %s", async (_who, path) => {
+    expect(await statuses("post", path)).toContain("409");
+  });
+
+  it.each([
+    ["creates the row", "/api/packed"],
+    ["sends the create of one", "/api/workflows/packing"],
+    ["changes a row that keeps no version", "/api/jot/{item}"],
+  ])("declares none where the body %s", async (_what, path) => {
+    expect(await statuses("post", path)).not.toContain("409");
   });
 });

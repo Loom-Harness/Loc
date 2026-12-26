@@ -8,7 +8,8 @@
 // still-referenced refusal when the body sends to a handler that deletes a
 // row (`referenced-delete.ts`), 502 when the body calls a port or sends a mail
 // (`upstream-answer.ts`), and the taken-key refusal when it writes a row under a
-// `unique (…)` key (`unique-conflict.ts`).  The runtime answers
+// `unique (…)` key (`unique-conflict.ts`), and on a live backend the stale-row
+// refusal when it changes a loaded one (`version-conflict.ts`).  The runtime answers
 // those same statuses, so a backend that resolved the set any other way would
 // publish an OpenAPI document its own server contradicts.
 
@@ -16,7 +17,7 @@ import type { BoundedContextIR, WorkflowIR } from "../types/loom-ir.js";
 import { workflowCanAnswerNotFound, workflowIsGuarded } from "../types/queries.js";
 import { errorStatuses } from "../util/openapi-errors.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
-import { errorVariantResponse, wireStatusResolver } from "../util/wire-policy.js";
+import { errorVariantResponse, wireStatus, wireStatusResolver } from "../util/wire-policy.js";
 import { commandCreateEntryResult, commandCreateResult } from "../util/workflow-command-route.js";
 import { callGates, routedGates } from "./gate-ladder.js";
 import { UPSTREAM_FAILED } from "./ports.js";
@@ -25,6 +26,7 @@ import { referencedDeleteAnswer, workflowReachesDelete } from "./referenced-dele
 import { type RoutedHandler, sentHandler } from "./route-handler.js";
 import { bodyCanRepeatKey, uniqueConflictStatus } from "./unique-conflict.js";
 import { bodyCallsUpstream } from "./upstream-answer.js";
+import { bodyCanLoseRace } from "./version-conflict.js";
 import { sendsIn } from "./workflow-sends.js";
 
 /** The rung resolver every route of `ctx` threads into `errorStatuses`. */
@@ -88,9 +90,15 @@ export function workflowRouteErrorStatuses(
   )
     ? [uniqueConflictStatus(ctx.structuralErrorStatuses)]
     : [];
+  const stale =
+    ctx.readsBeforeWrites &&
+    wf.creates.some((c) => c.triggerKind === "command" && bodyCanLoseRace(c.statements, contexts))
+      ? [wireStatus("version-conflict")]
+      : [];
   return [
     ...new Set([
       ...base,
+      ...stale,
       ...referenced,
       ...upstream,
       ...limited,

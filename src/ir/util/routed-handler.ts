@@ -22,6 +22,7 @@ import { routeConcurrency } from "../plan/route-concurrency.js";
 import { routeHandler } from "../plan/route-handler.js";
 import { bodyCanRepeatKey, uniqueConflictStatus } from "../plan/unique-conflict.js";
 import { bodyCallsUpstream } from "../plan/upstream-answer.js";
+import { bodyCanLoseRace, handWrittenCanLoseRace } from "../plan/version-conflict.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import type {
   ApiIR,
@@ -306,8 +307,9 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
  *     `null` of a single-row `T?` result (`routedAbsenceAnswers404`);
  *   - 403 where the body refuses a caller (`routedGates`: its own
  *     `requires`, its call-site gates, a query's by-id read deny);
- *   - 409 where the route reads `If-Match` (`routeConcurrency`) and where an
- *     operation's `when` refuses;
+ *   - 409 where the route reads `If-Match` (`routeConcurrency`), on a live
+ *     backend where the body changes a loaded row (`version-conflict.ts`), and
+ *     where an operation's `when` refuses;
  *   - the context's `Referenced` status where the body reaches a delete
  *     of a row another row can still name, itself or through a `send`
  *     (`referenced-delete.ts`);
@@ -349,7 +351,12 @@ export function routedErrorStatuses(
     ...answers.saveErrors,
     ...(validates ? [wireStatus("field-invalid")] : []),
     ...(isQuery ? [] : [wireStatus("domain-floor", overrides)]),
-    ...(routeConcurrency(route, ctx, h)?.readsIfMatch ? [wireStatus("version-conflict")] : []),
+    ...(routeConcurrency(route, ctx, h)?.readsIfMatch ||
+    (ctx.readsBeforeWrites &&
+      !isQuery &&
+      (h.extern ? handWrittenCanLoseRace(ctx) : bodyCanLoseRace(h.statements, [ctx])))
+      ? [wireStatus("version-conflict")]
+      : []),
     ...(routeTakesRawBody(route) ? [RAW_BODY_TOO_LARGE] : []),
     ...(ctx.readsBeforeWrites && bodyCallsUpstream(h.statements) ? [UPSTREAM_FAILED.status] : []),
     ...(entryLimits(h, ctx).length > 0 ? [RATE_LIMITED_STATUS] : []),
