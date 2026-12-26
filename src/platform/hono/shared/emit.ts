@@ -213,7 +213,7 @@ import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js
 import { servesFiles } from "../../../ir/plan/file-columns.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
-import { chainHistories } from "../../../ir/plan/migration-chains.js";
+import { chainPasses, passHistories } from "../../../ir/plan/migration-chains.js";
 import { agedTables, tenantPurge, uncoveredPlaces } from "../../../ir/plan/ops-jobs.js";
 import {
   hostedMembershipRole,
@@ -2688,7 +2688,7 @@ export function generateTypeScriptForContexts(
   // chains leave.
   const jobs: OpsJobs | undefined = (() => {
     if (!hasMigrations) return undefined;
-    const histories = chainHistories(system.sys, system.migrations ?? []);
+    const histories = passHistories(chainPasses(system.sys, system.migrations ?? []));
     const all = databasesOf(system.sys, system.deployable);
     const aged = agedTables(histories);
     if (!closable && aged.length === 0) return undefined;

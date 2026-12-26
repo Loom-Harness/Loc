@@ -1,5 +1,5 @@
 import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
-import { chainHistories } from "../../../ir/plan/migration-chains.js";
+import { type ChainPass, chainPasses, passHistories } from "../../../ir/plan/migration-chains.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { MigrationStep, MigrationsIR } from "../../../ir/types/migrations-ir.js";
 import type { SystemIR } from "../../../ir/types/system.js";
@@ -22,7 +22,7 @@ import { T } from "../ts-symbols.js";
 // One .sql file per `MigrationsIR.steps`, with statements separated by
 // the `--> statement-breakpoint` sentinel Drizzle's runtime migrator
 // (`drizzle-orm/node-postgres/migrator`) splits on.  Every migration chain
-// the deployable hosts (`chainHistories`) is a folder of its own,
+// the deployable hosts (`chainPasses`) is a folder of its own,
 // `migrations/<contexts|deployables>/<name>/`, with its own
 // `meta/_journal.json` listing the chain's files in order, and
 // `migrations/chains.json` lists the folders in apply order with the
@@ -159,8 +159,8 @@ export function emitTypescriptMigrations(
         : MIGRATE_CLI_TS,
   );
   const root = MIGRATIONS_DIR;
-  const chains = chainHistories(sys, migrations);
-  for (const h of chains) {
+  const passes = chainPasses(sys, migrations);
+  for (const h of passHistories(passes)) {
     const units = migrationUnits(h.migrations);
     const folder = `${root}/${chainFolder(h)}`;
     for (const u of units) out.set(`${folder}/${u.tag}.sql`, u.sql);
@@ -168,9 +168,17 @@ export function emitTypescriptMigrations(
   }
   // The manifest ships even when no chain has a step, so the runner and every
   // reader of the folder find the same (empty) answer.
-  out.set(`${root}/${CHAIN_MANIFEST}`, renderChainManifest(chains));
+  out.set(
+    `${root}/${CHAIN_MANIFEST}`,
+    renderChainManifest(
+      passes.map((p) => ({
+        ...p.history,
+        ...(p.last ? {} : { through: migrationUnits(p.migrations).at(-1)!.tag }),
+      })),
+    ),
+  );
   if (persistence === "drizzle") {
-    out.set(`${root}/${RUNTIME_GRANTS_MANIFEST}`, renderRuntimeGrants(chains, sys, tables));
+    out.set(`${root}/${RUNTIME_GRANTS_MANIFEST}`, renderRuntimeGrants(passes, sys, tables));
   }
 }
 
@@ -188,13 +196,13 @@ const RUNTIME_GRANTS_MANIFEST = "runtime-grants.json";
  *  Read from the plan fact, so a `precondition onUpdate false` and
  *  `is appendOnly` revoke alike. */
 function renderRuntimeGrants(
-  chains: ReturnType<typeof chainHistories>,
+  passes: readonly ChainPass[],
   sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,
   tables: SystemTables,
 ): string {
   const schemaOf = new Map<string, string>();
-  for (const h of chains) {
-    for (const m of h.migrations) {
+  for (const p of passes) {
+    for (const m of p.migrations) {
       for (const t of m.next.tables) schemaOf.set(t.name, t.schema ?? "public");
     }
   }
@@ -294,6 +302,13 @@ function journalEntries(folder: string): Map<number, { tag: string; entry?: stri
   );
 }
 
+// Where a pass over the chain stops: at \`through\`, or at the end of the journal.
+function passEnd(chain: string, entries: Map<number, { tag: string }>, through: string | undefined): number {
+  if (through === undefined) return Number.POSITIVE_INFINITY;
+  for (const [when, entry] of entries) if (entry.tag === through) return when;
+  throw new Error(\`migrations/\${chain}: the journal has no migration "\${through}", which chains.json names.\`);
+}
+
 // The journal is applied by position, so an entry that was replaced after this
 // database applied it would never run here.
 function refuseReplaced(
@@ -327,7 +342,8 @@ function renderMigrateTs(ledgerTable: string): string {
   return `// Auto-generated.  Boot-time migration runner over the chain journals.
 //
 // ${MIGRATIONS_DIR}/${CHAIN_MANIFEST} lists the migration chains in apply order:
-// the deployable's own chain, then one chain per context.  Each chain is a
+// the deployable's own chain, then one chain per context (more than once, up to
+// \`through\`, when another chain takes over its tables in between).  Each chain is a
 // folder with its own meta/_journal.json and its own rows in the ledger
 // "<schema>".${ledgerTable}, keyed by the chain's folder — a context's in the
 // context's schema, so the context's history moves with it; the deployable's in
@@ -354,6 +370,9 @@ interface Chain {
   /** The databases the chain goes in, on a deployable with several; absent,
    *  it goes in the one. */
   databases?: string[];
+  /** The last migration of this pass over the chain.  A chain whose tables
+   *  another chain takes over or refers to in between is listed once per pass. */
+  through?: string;
 }
 
 function readChains(root: string): Chain[] {
@@ -374,7 +393,7 @@ function record(schema: string, chain: string, m: Migration, entry: string | und
 
 ${REPLACED_CHECK}
 
-async function migrateChain(db: NodePgDatabase<any>, root: string, chain: string, schema: string): Promise<void> {
+async function migrateChain(db: NodePgDatabase<any>, root: string, chain: string, schema: string, through?: string): Promise<void> {
   const migrations = readMigrationFiles({ migrationsFolder: join(root, chain) });
   const entries = journalEntries(join(root, chain));
   await db.execute(sql.raw(\`CREATE SCHEMA IF NOT EXISTS "\${schema.replace(/"/g, '""')}"\`));
@@ -387,7 +406,8 @@ async function migrateChain(db: NodePgDatabase<any>, root: string, chain: string
   );
   refuseReplaced(chain, entries, applied.rows);
   const watermark = applied.rows[0] ? Number(applied.rows[0].created_at) : undefined;
-  const pending = migrations.filter((m) => watermark === undefined || watermark < m.folderMillis);
+  const end = passEnd(chain, entries, through);
+  const pending = migrations.filter((m) => (watermark === undefined || watermark < m.folderMillis) && m.folderMillis <= end);
   for (let i = 0; i < pending.length; ) {
     const head = pending[i]!;
     if (!inTransaction(head)) {
@@ -463,7 +483,7 @@ export async function migrate(
     (c) => config.database === undefined || c.databases === undefined || c.databases.includes(config.database),
   );
   for (const chain of chains) {
-    await migrateChain(db, config.migrationsFolder, chain.folder, chain.schema);
+    await migrateChain(db, config.migrationsFolder, chain.folder, chain.schema, chain.through);
   }
   await grantRuntimeRole(db, config.migrationsFolder, chains);
 }
@@ -638,7 +658,8 @@ function renderMigrateMikroTs(ledgerTable: string): string {
   return `// Auto-generated.  Boot-time migration runner over the chain journals.
 //
 // ${MIGRATIONS_DIR}/${CHAIN_MANIFEST} lists the migration chains in apply order:
-// the deployable's own chain, then one chain per context.  Each chain is a
+// the deployable's own chain, then one chain per context (more than once, up to
+// \`through\`, when another chain takes over its tables in between).  Each chain is a
 // folder with its own meta/_journal.json and its own rows, keyed by the
 // chain's folder, in "<schema>".${ledgerTable} — the ledger the Drizzle runner
 // keeps (the same chain, hash and created_at per file), so a database either node adapter
@@ -667,6 +688,9 @@ interface Chain {
   /** The databases the chain goes in, on a deployable with several; absent,
    *  it goes in the one. */
   databases?: string[];
+  /** The last migration of this pass over the chain.  A chain whose tables
+   *  another chain takes over or refers to in between is listed once per pass. */
+  through?: string;
 }
 
 function readChains(root: string): Chain[] {
@@ -710,7 +734,7 @@ function record(schema: string, chain: string, m: Migration, entry: string | und
 
 ${REPLACED_CHECK}
 
-async function migrateChain(em: EntityManager, root: string, chain: string, schema: string): Promise<void> {
+async function migrateChain(em: EntityManager, root: string, chain: string, schema: string, through?: string): Promise<void> {
   const migrations = readMigrations(join(root, chain));
   const entries = journalEntries(join(root, chain));
   const db = em.fork();
@@ -724,7 +748,8 @@ async function migrateChain(em: EntityManager, root: string, chain: string, sche
   );
   refuseReplaced(chain, entries, applied);
   const watermark = applied[0] ? Number(applied[0].created_at) : undefined;
-  const pending = migrations.filter((m) => watermark === undefined || watermark < m.folderMillis);
+  const end = passEnd(chain, entries, through);
+  const pending = migrations.filter((m) => (watermark === undefined || watermark < m.folderMillis) && m.folderMillis <= end);
   for (let i = 0; i < pending.length; ) {
     const head = pending[i]!;
     if (!inTransaction(head)) {
@@ -755,7 +780,7 @@ export async function migrate(em: EntityManager, config: { migrationsFolder: str
     (c) => config.database === undefined || c.databases === undefined || c.databases.includes(config.database),
   );
   for (const chain of chains) {
-    await migrateChain(em, config.migrationsFolder, chain.folder, chain.schema);
+    await migrateChain(em, config.migrationsFolder, chain.folder, chain.schema, chain.through);
   }
 }
 `;

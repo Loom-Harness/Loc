@@ -22,7 +22,10 @@
 // (`chainHistorySchema`), so a context's chain can move to another
 // deployable whole.  A backend applies its deployable chain first, then its
 // context chains in declaration order, each after the chains it moves tables
-// in from (`chainHistories`).
+// in from (`chainHistories`).  Where no order of whole chains replays them (a
+// context split off and referenced again afterwards), a live backend goes
+// back and forth between the chains, a run of generations at a time
+// (`chainPasses`).
 //
 // The deployable chain is a unit whenever the deployable hosts a context,
 // whether or not it has runtime tables: which runtime tables exist is a fact
@@ -44,7 +47,7 @@ import type {
   EnrichedSubdomainIR,
   EnrichedSystemIR,
 } from "../types/loom-ir.js";
-import type { MigrationStep, MigrationsIR } from "../types/migrations-ir.js";
+import type { FKShape, MigrationStep, MigrationsIR } from "../types/migrations-ir.js";
 import type { DeclaredSystemIR, SystemIR } from "../types/system.js";
 import { contextDatabase, databaseOf, databasesOf } from "../util/databases.js";
 import { resolveContextSchema } from "../util/resolve-datasource.js";
@@ -176,17 +179,17 @@ export interface ChainHistory {
   readonly databases?: readonly string[];
 }
 
-/** Thrown when two context chains each move a table in from the other: no
- *  order applies either chain whole before the other, so a fresh database
- *  cannot replay them.  `generate system` turns it into its refusal
- *  (`MigrationMoveCycleError`, `loom.migration-move-cycle`) before any backend
- *  renders a chain. */
+/** Thrown when two context chains each need a table of the other: no order
+ *  applies either chain whole before the other, so a backend that applies its
+ *  chains whole cannot replay them on a fresh database.  Recording and
+ *  `generate system` turn it into their refusal (`MigrationMoveCycleError`,
+ *  `loom.migration-move-cycle`) before any backend renders a chain. */
 export class ChainOrderCycle extends Error {
   constructor(
     readonly first: string,
     readonly second: string,
   ) {
-    super(`the chains of contexts '${first}' and '${second}' each move a table in from the other`);
+    super(`the chains of contexts '${first}' and '${second}' each need a table of the other`);
     this.name = "ChainOrderCycle";
   }
 }
@@ -197,8 +200,8 @@ export class ChainOrderCycle extends Error {
  *  from another context's chain (a `renameTable` with a `fromSchema`) applies
  *  after that source chain, because each runner applies a chain whole before
  *  the next, and on a fresh database the move needs the table the source
- *  chain creates.  Two chains moving tables into each other have no such
- *  order: `ChainOrderCycle`.  A chain
+ *  chain creates.  Two chains that each need a table of the other have no such
+ *  order: `ChainOrderCycle` (a live backend applies them in `chainPasses`).  A chain
  *  whose generations carry no step is left out — it has nothing to apply and
  *  keeps no history.  Every backend's runner reads this one answer, so the
  *  set, the order and the history schemas cannot disagree across backends.
@@ -207,6 +210,63 @@ export class ChainOrderCycle extends Error {
  *  context chains are declared in the order of their first version and a
  *  context's history schema is the default one, `snake(<context>)`. */
 export function chainHistories(
+  sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,
+  migrations: readonly MigrationsIR[],
+): ChainHistory[] {
+  const declared = declaredHistories(sys, migrations);
+  return [
+    ...declared.filter((h) => h.kind === "deployable"),
+    ...afterTheirMoveSources(declared.filter((h) => h.kind === "context")),
+  ];
+}
+
+/** One run of consecutive generations of a chain, applied before the next
+ *  pass starts. */
+export interface ChainPass {
+  readonly history: ChainHistory;
+  /** The generations the pass applies, a slice of `history.migrations`. */
+  readonly migrations: readonly MigrationsIR[];
+  /** The chain has no later pass. */
+  readonly last: boolean;
+}
+
+/** The chains a live backend applies, as passes over them in apply order.
+ *
+ *  A chain is one pass, in `chainHistories`' order, whenever that order
+ *  replays the generations on a fresh database.  It does not when a generation
+ *  of one chain names a table under the place another chain has moved or
+ *  renamed it from, or moves it to later: `Cust` moves from A to B and A then
+ *  gains a reference to `B.Cust`, so B waits on A's first generation and A's
+ *  later one waits on B.  The generations then apply in the order they were
+ *  recorded, which is the order an evolved database applied them in, except
+ *  that one naming a table a later-numbered generation provides (two chains
+ *  recorded by one `migrate add`) follows it. */
+export function chainPasses(
+  sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,
+  migrations: readonly MigrationsIR[],
+): ChainPass[] {
+  const declared = declaredHistories(sys, migrations);
+  const whole = (h: ChainHistory): ChainPass => ({
+    history: h,
+    migrations: h.migrations,
+    last: true,
+  });
+  const deployables = declared.filter((h) => h.kind === "deployable").map(whole);
+  const contexts = declared.filter((h) => h.kind === "context");
+  const waits = generationWaits(contexts);
+  const inOrder = wholeOrder(contexts);
+  if (inOrder && replays(inOrder, waits)) return [...deployables, ...inOrder.map(whole)];
+  return [...deployables, ...recordedOrder(contexts, waits)];
+}
+
+/** Each chain once, in the order its last pass applies. */
+export function passHistories(passes: readonly ChainPass[]): ChainHistory[] {
+  return passes.filter((p) => p.last).map((p) => p.history);
+}
+
+/** Every chain with a step to apply, with its history: the deployable chain
+ *  and the context chains in declaration order, not yet in apply order. */
+function declaredHistories(
   sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,
   migrations: readonly MigrationsIR[],
 ): ChainHistory[] {
@@ -270,10 +330,153 @@ export function chainHistories(
       }
     }
   }
-  return [
-    ...declared.filter((h) => h.kind === "deployable"),
-    ...afterTheirMoveSources(declared.filter((h) => h.kind === "context")),
-  ];
+  return declared;
+}
+
+const tableKey = (schema: string | null | undefined, name: string): string =>
+  `${schema ?? ""}.${name}`;
+
+/** The tables a step provides, takes away and names, by qualified name.  Only
+ *  a name another chain can also use matters: the target of a foreign key into
+ *  another context, and a table that changes place. */
+function tablesOfStep(step: MigrationStep): { gives?: string; takes?: string; needs: string[] } {
+  const target = (fk: FKShape | undefined): string[] =>
+    fk?.refSchema ? [tableKey(fk.refSchema, fk.refTable)] : [];
+  switch (step.op) {
+    case "createTable":
+      return {
+        gives: tableKey(step.table.schema, step.table.name),
+        needs: step.table.foreignKeys.flatMap(target),
+      };
+    case "dropTable":
+      return { takes: tableKey(step.schema, step.name), needs: [] };
+    case "renameTable": {
+      const from = tableKey(
+        step.fromSchema === undefined ? step.schema : step.fromSchema,
+        step.from,
+      );
+      return { gives: tableKey(step.schema, step.to), takes: from, needs: [from] };
+    }
+    case "addColumn":
+      return { needs: [tableKey(step.schema, step.table), ...target(step.fk)] };
+    case "addForeignKey":
+      return { needs: [tableKey(step.schema, step.table), ...target(step.fk)] };
+    case "addIndex":
+      return { needs: [tableKey(step.schema, step.index.table)] };
+    case "addCheck":
+      return { needs: [tableKey(step.schema, step.check.table)] };
+    case "dropColumn":
+    case "renameColumn":
+    case "alterColumnNullable":
+    case "alterColumnType":
+    case "alterColumnDefault":
+    case "backfillColumn":
+    case "dropIndex":
+    case "dropCheck":
+    case "dropForeignKey":
+      return { needs: [tableKey(step.schema, step.table)] };
+    case "renameIndex":
+    case "sqlComment":
+    case "sqlExec":
+      return { needs: [] };
+  }
+}
+
+/** Each generation → the generations of these chains that apply before it: its
+ *  chain's previous one, the ones that put the tables it names where it names
+ *  them, and, when it takes a table away, every earlier one that names it. */
+function generationWaits(
+  contexts: readonly ChainHistory[],
+): Map<MigrationsIR, ReadonlySet<MigrationsIR>> {
+  const recorded = contexts
+    .flatMap((h) => h.migrations)
+    .sort((a, b) => compareVersions(a.version, b.version));
+  const facts = recorded.map((m) => m.steps.map(tablesOfStep));
+  const at = new Map(recorded.map((m, i) => [m, i] as const));
+  const gives = (i: number, t: string): boolean => facts[i]!.some((f) => f.gives === t);
+  const takes = (i: number, t: string): boolean => facts[i]!.some((f) => f.takes === t);
+  const names = (i: number, t: string): boolean => facts[i]!.some((f) => f.needs.includes(t));
+  const waits = new Map<MigrationsIR, Set<MigrationsIR>>(recorded.map((m) => [m, new Set()]));
+  for (const h of contexts) {
+    h.migrations.forEach((m, n) => {
+      if (n > 0) waits.get(m)!.add(h.migrations[n - 1]!);
+    });
+  }
+  for (const [m, i] of at) {
+    const wait = (j: number): void => {
+      if (j !== i) waits.get(m)!.add(recorded[j]!);
+    };
+    for (const t of new Set(facts[i]!.flatMap((f) => f.needs))) {
+      if (gives(i, t)) continue;
+      // The latest generation up to here that moved the table in or out: in,
+      // it is the provider; out, or none, the next one that provides it is
+      // (a chain of the same `migrate add`, numbered after this one).
+      let j = i - 1;
+      while (j >= 0 && !gives(j, t) && !takes(j, t)) j--;
+      if (j < 0 || !gives(j, t)) {
+        j = i + 1;
+        while (j < recorded.length && !gives(j, t)) j++;
+      }
+      if (j < recorded.length) wait(j);
+    }
+    for (const f of facts[i]!) {
+      if (f.takes === undefined) continue;
+      for (let j = 0; j < i; j++) if (names(j, f.takes) || gives(j, f.takes)) wait(j);
+    }
+  }
+  return waits;
+}
+
+/** `chainHistories`' order, or `undefined` when it has none. */
+function wholeOrder(contexts: readonly ChainHistory[]): ChainHistory[] | undefined {
+  try {
+    return afterTheirMoveSources(contexts);
+  } catch (err) {
+    if (err instanceof ChainOrderCycle) return undefined;
+    throw err;
+  }
+}
+
+/** Whether applying `order`, each chain whole, meets every wait. */
+function replays(
+  order: readonly ChainHistory[],
+  waits: ReadonlyMap<MigrationsIR, ReadonlySet<MigrationsIR>>,
+): boolean {
+  const applied = new Set<MigrationsIR>();
+  for (const m of order.flatMap((h) => h.migrations)) {
+    for (const w of waits.get(m)!) if (!applied.has(w)) return false;
+    applied.add(m);
+  }
+  return true;
+}
+
+/** The generations oldest first, each after the ones it waits on, as passes. */
+function recordedOrder(
+  contexts: readonly ChainHistory[],
+  waits: ReadonlyMap<MigrationsIR, ReadonlySet<MigrationsIR>>,
+): ChainPass[] {
+  const left = contexts
+    .flatMap((history) => history.migrations.map((m) => ({ history, m })))
+    .sort((a, b) => compareVersions(a.m.version, b.m.version));
+  const applied = new Set<MigrationsIR>();
+  const runs: { history: ChainHistory; migrations: MigrationsIR[] }[] = [];
+  while (left.length > 0) {
+    const i = left.findIndex(({ m }) => [...waits.get(m)!].every((w) => applied.has(w)));
+    if (i < 0) {
+      const { m, history } = left[0]!;
+      const on = [...waits.get(m)!].find((w) => !applied.has(w))!;
+      throw new ChainOrderCycle(on.module, history.name);
+    }
+    const [{ history, m }] = left.splice(i, 1) as [(typeof left)[number]];
+    applied.add(m);
+    const run = runs.at(-1);
+    if (run?.history === history) run.migrations.push(m);
+    else runs.push({ history, migrations: [m] });
+  }
+  return runs.map((r, i) => ({
+    ...r,
+    last: !runs.slice(i + 1).some((x) => x.history === r.history),
+  }));
 }
 
 /** The other schemas whose tables a step needs to exist already: the schema a

@@ -26,12 +26,7 @@ import { enrichLoomModel } from "../ir/enrich/enrichments.js";
 import { lowerModel } from "../ir/lower/lower.js";
 import { cacheStoragesOf } from "../ir/plan/cache.js";
 import { mountedSurfaceView } from "../ir/plan/derived-surface.js";
-import {
-  ChainOrderCycle,
-  chainHistories,
-  chainKey,
-  migrationChains,
-} from "../ir/plan/migration-chains.js";
+import { chainKey, migrationChains } from "../ir/plan/migration-chains.js";
 import { adapterSettings, portBinding } from "../ir/plan/ports.js";
 import type {
   ApiIR,
@@ -95,6 +90,7 @@ import { UndeclaredNameError } from "../util/undeclared-name.js";
 import { ARTIFACT_PATHS, messageCatalogPath, openApiPath } from "./artifact-paths.js";
 import { renderAsyncApi } from "./asyncapi.js";
 import { renderSystemBriefs } from "./briefs.js";
+import { migrationsForDeployable, refuseUnorderedChains } from "./chain-order.js";
 import { renderDataSourcesMd } from "./datasources.js";
 import {
   contextForEmission,
@@ -122,7 +118,6 @@ import {
   chainMigrations,
   type MigrationChain,
   MigrationDriftError,
-  MigrationMoveCycleError,
   unrecordedMigrations,
 } from "./migration-chain.js";
 import { migrationIntents, pendingMigrations, removedContextHosts } from "./migration-diff.js";
@@ -427,16 +422,8 @@ function emitSystem(
 
   const migrations = systemMigrations(sys, loom, options);
   // Each deployable's chains must have an apply order before any backend
-  // renders them: a move cycle between two context chains is refused here,
-  // as a migration refusal (`MigrationMoveCycleError`).
-  for (const d of sys.deployables) {
-    try {
-      chainHistories(sys, migrationsForDeployable(d, migrations, sys));
-    } catch (err) {
-      if (err instanceof ChainOrderCycle) throw new MigrationMoveCycleError(err.first, err.second);
-      throw err;
-    }
-  }
+  // renders them.
+  refuseUnorderedChains(sys, migrations);
   // One contract per tenancy view that declares a ui, built when first asked for.
   // A frozen ui's client keeps the operation list its output is locked to.
   const contractFor = (
@@ -875,26 +862,6 @@ function systemMigrations(
     if (owned.has(key)) return [m];
     const host = removed.get(key);
     return host !== undefined && hostedHere.has(host) ? [{ ...m, host }] : [];
-  });
-}
-
-/** Filter system-level migrations to the chains this deployable hosts — its
- *  deployable chain and its contexts' chains — which it applies to its own
- *  database at boot.  Frontend platforms (no DB) host none. */
-function migrationsForDeployable(
-  d: DeployableIR,
-  all: MigrationsIR[],
-  sys: EnrichedDeclaredSystemIR,
-): MigrationsIR[] {
-  const live = migrationChains(sys);
-  const hosted = new Set(
-    live.filter((c) => c.host === d.name).map((c) => chainKey(c.kind, c.name)),
-  );
-  const liveKeys = new Set(live.map((c) => chainKey(c.kind, c.name)));
-  return all.filter((m) => {
-    const key = chainKey(m.chain, m.module);
-    // A removed context's chain has no unit; it carries its rendering host.
-    return hosted.has(key) || (!liveKeys.has(key) && m.host === d.name);
   });
 }
 
