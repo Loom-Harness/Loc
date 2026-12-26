@@ -211,7 +211,9 @@ function rehearse(dir, continued, refs) {
   run(root, "npx", ["tsc", "-b"]);
   for (const { script, files } of CODEMODS) {
     if (!existsSync(join(root, "scripts", script))) continue;
-    const named = files ? git("ls-files", files).split("\n").filter(Boolean) : [];
+    const named = files
+      ? git("ls-files", files, ":!test/language-corpus/v*").split("\n").filter(Boolean)
+      : [];
     const said = run(root, "node", [`scripts/${script}`, ...named])
       .trim()
       .split("\n");
