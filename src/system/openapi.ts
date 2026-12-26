@@ -636,7 +636,10 @@ function aggregateOperations(
       continue;
     }
     doc.used.entities.add(agg.name);
-    const operation: Schema = { tags: [derivedRouteTag(agg)], operationId: operationId(op, agg, ctx) };
+    const operation: Schema = {
+      tags: [derivedRouteTag(agg)],
+      operationId: operationId(op, agg, ctx),
+    };
     const params = op.kind === "find" ? findParameters(op, agg, doc) : pathParameters(op);
     if (params.length > 0) operation.parameters = params;
     const bodyName =
@@ -718,11 +721,7 @@ function aggregateTag(op: ApiOperationIR): string {
   return op.path.split("/")[2] ?? op.aggregate;
 }
 
-function operationId(
-  op: ApiOperationIR,
-  agg: AggregateIR,
-  ctx: EnrichedBoundedContextIR,
-): string {
+function operationId(op: ApiOperationIR, agg: AggregateIR, ctx: EnrichedBoundedContextIR): string {
   switch (op.kind) {
     case "create":
       return camelId(opCreate(op.aggregate));
