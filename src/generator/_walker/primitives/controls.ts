@@ -976,23 +976,7 @@ function componentAttr(
   // dynamic-attr form (`name={expr}` JSX vs `:name="expr"` v-bind).
   // `renderAttrBinding` returns the attr with a leading separator
   // space; the open-tag assembly adds its own, so trim it here.
-  return ctx.target
-    .renderAttrBinding(name, emitArgument(asPropValue(expr, paramType), ctx))
-    .trimStart();
-}
-
-/** A numeric literal given to a `money` prop is an amount, as it is in a
- *  `money` field: `Price { due: 5 }`. */
-function asPropValue(expr: ExprIR, type: TypeIR | undefined): ExprIR {
-  const declared = type?.kind === "optional" ? type.inner : type;
-  if (declared?.kind !== "primitive" || declared.name !== "money") return expr;
-  if (expr.kind === "literal" && (expr.lit === "int" || expr.lit === "decimal"))
-    return { ...expr, lit: "money" };
-  if (expr.kind !== "unary" || expr.op !== "-" || expr.operand.kind !== "literal") return expr;
-  const { lit, value } = expr.operand;
-  return lit === "int" || lit === "decimal"
-    ? { ...expr.operand, lit: "money", value: `-${value}` }
-    : expr;
+  return ctx.target.renderAttrBinding(name, emitArgument(expr, ctx)).trimStart();
 }
 
 /** Render a lambda passed to an `action`-typed component param as a TS

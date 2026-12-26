@@ -142,7 +142,7 @@ describe("x with { … }", () => {
     expect(source).toContain(test);
     const { diagnostics } = await parseString(source, { validate: true });
     expect(diagnostics.filter((d) => d.severity === 1).map((d) => d.code)).toEqual([
-      "loom.copy-in-e2e-test",
+      "loom.copy-e2e-test-unsupported",
     ]);
   });
 

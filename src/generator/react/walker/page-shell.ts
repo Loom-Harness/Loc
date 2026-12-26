@@ -27,7 +27,7 @@ import {
   upperFirst,
 } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { coerceMoneyStateInit, usesDecimalBinding } from "../../_expr/js-intrinsics.js";
+import { usesDecimalBinding } from "../../_expr/js-intrinsics.js";
 import { forbiddenTexts } from "../../_frontend/auth-ui.js";
 import {
   type AggregateNames,
@@ -1586,12 +1586,10 @@ function renderUseState(
 ): string {
   const setter = "set" + field.name[0]!.toUpperCase() + field.name.slice(1);
   const tsType = cells ? cells.cell(field) : stateTypeAsTsString(field.type);
-  const init = coerceMoneyStateInit(
-    field.type,
+  const init =
     field.init !== undefined
       ? renderInitExpr(field.init, pack, session, model)
-      : zeroValueForType(field.type),
-  );
+      : zeroValueForType(field.type);
   return `const [${field.name}, ${setter}] = useState<${tsType}>(${init});`;
 }
 
