@@ -25,14 +25,15 @@ system CanWriteScope {
         allow local on Case when currentUser.role == auditor
       }
       payload Doors { remark: bool  close: bool }
-      queryHandler DoorsOf(id: Case id): Doors {
-        let c = Case.get(id)
+      query DoorsOf { id: Case id }
+      queryHandler DoorsOf(q: DoorsOf): Doors {
+        let c = Case.get(q.id)
         return Doors { remark: can c.remark("x"), close: can c.close() }
       }
     }
   }
   api CareApi has routes(of: Care) {
-    route GET "/cases/{id}/doors" -> Cases.DoorsOf
+    route GET "/cases/{id}/doors" send Cases.DoorsOf
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }

@@ -48,11 +48,12 @@ system Echoes {
         status: string
         operation cancel() { status := "cancelled" }
       }
-      commandHandler Echo(text: string): string { return text }
+      command Echo { text: string }
+      commandHandler Echo(cmd: Echo): string { return cmd.text }
     }
   }
   api A has routes(of: D) {
-    route POST "/echo/{text}" -> Sales.Echo
+    route POST "/echo/{text}" send Sales.Echo
   }
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
@@ -92,7 +93,7 @@ system Shop {
     route POST "/orders/{id}/cancel" send Ordering.CancelOrder
     route DELETE "/orders/{id}" send Ordering.DestroyOrder
     route GET "/orders/{id}/can_cancel" send Ordering.CanCancelOrder
-    route GET "/orders" -> Ordering.ListOrders
+    route GET "/orders" send Ordering.ListOrders
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
@@ -148,10 +149,13 @@ describe("M-T6.73 — an explicit route serves under API_BASE_PATH on every back
   it("dotnet leaves a NON-string scalar on Ok() (the formatter does not touch it)", async () => {
     const intSrc = CLEAN_SRC("dotnet")
       .replace(
-        "commandHandler Echo(text: string): string { return text }",
-        "queryHandler Sum(a: int, b: int): int { return a + b }",
+        "command Echo { text: string }\n      commandHandler Echo(cmd: Echo): string { return cmd.text }",
+        "query Sum { a: int  b: int }  queryHandler Sum(q: Sum): int { return q.a + q.b }",
       )
-      .replace('route POST "/echo/{text}" -> Sales.Echo', 'route GET "/sum/{a}/{b}" -> Sales.Sum');
+      .replace(
+        'route POST "/echo/{text}" send Sales.Echo',
+        'route GET "/sum/{a}/{b}" send Sales.Sum',
+      );
     const ctrl = await fileEndingWith(intSrc, "Api/ARoutesController.cs");
     expect(ctrl).toContain("return Ok(result);");
     expect(ctrl).not.toContain("JsonResult");
@@ -273,16 +277,16 @@ describe("D-EXPLICIT-ROUTE-WINS — an explicit route owns its slot; the derived
     // the explicit route there is nothing to name, so the path is spelled.
     const src = CLEAN_SRC("dotnet")
       .replace(
-        "commandHandler Echo(text: string): string { return text }",
-        "queryHandler Fetch(orderId: string): string { return orderId }",
+        "command Echo { text: string }\n      commandHandler Echo(cmd: Echo): string { return cmd.text }",
+        "query Fetch { orderId: string }  queryHandler Fetch(q: Fetch): string { return q.orderId }",
       )
       .replace(
         "status: string\n",
         'status: string = "new"\n        create(code: string) { code := code }\n',
       )
       .replace(
-        'route POST "/echo/{text}" -> Sales.Echo',
-        'route GET "/orders/{orderId}" -> Sales.Fetch',
+        'route POST "/echo/{text}" send Sales.Echo',
+        'route GET "/orders/{orderId}" send Sales.Fetch',
       );
     const derived = await fileEndingWith(src, "Api/OrdersController.cs");
     expect(derived).not.toContain("CreatedAtAction(");
@@ -302,13 +306,15 @@ system ExternHandlerSys {
         customerId: string
         status: string
       }
-      commandHandler PlaceOrder(customerId: string): Order id extern;
-      queryHandler   GetQuote(sku: string): string extern;
+      command PlaceOrder { customerId: string }
+      commandHandler PlaceOrder(cmd: PlaceOrder): Order id extern;
+      query GetQuote { sku: string }
+      queryHandler   GetQuote(q: GetQuote): string extern;
     }
   }
   api SalesApi has routes(of: Sales) {
-    route POST "/orders"        -> Sales.PlaceOrder
-    route GET  "/quotes/{sku}"  -> Sales.GetQuote
+    route POST "/orders"        send Sales.PlaceOrder
+    route GET  "/quotes/{sku}"  send Sales.GetQuote
   }
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }

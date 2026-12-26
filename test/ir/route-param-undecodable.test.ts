@@ -21,13 +21,22 @@ system S {
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
 }`;
 
-const handler = (type: string) => `queryHandler On(e: ${type}): string extern;`;
-const POST = `route POST "/on" -> C.On`;
+// A handler takes one request record, whose fields hold no other record, so the
+// whole records a route reads are a workflow create's parameters.
+const handler = (type: string) =>
+  `workflow On { create(e: ${type}, note: string) { precondition note != "" } }`;
+const POST = `route POST "/on" send C.StartOn`;
+
+/** What a create over an event is refused for beside its route. */
+const OF_THE_CREATE = new Set([
+  "loom.workflow-create-event-param",
+  "loom.workflow-event-create-without-by",
+]);
 
 async function refusals(src: string): Promise<string[]> {
   const report = await validate(src);
   return report.diagnostics
-    .filter((d) => d.severity === "error")
+    .filter((d) => d.severity === "error" && !OF_THE_CREATE.has(d.code ?? ""))
     .map((d) => `${d.code}: ${d.message}`);
 }
 
@@ -78,38 +87,47 @@ describe("loom.route-param-undecodable", () => {
   });
 
   it.each([
-    ["the query string", `route GET "/on" -> C.On`, "query"],
-    ["the path", `route POST "/on/{e}" -> C.On`, "path"],
+    ["the query string", `route GET "/on" send C.StartOn`, "query"],
+    ["the path", `route POST "/on/{e}" send C.StartOn`, "path"],
   ])("refuses a record on %s", async (_what, route, from) => {
-    const got = await refusals(sys(handler("Rename"), route));
+    // A GET that starts a workflow is refused for its method too.
+    const got = (await refusals(sys(handler("Rename"), route))).filter(
+      (m) => !m.startsWith("loom.route-get-command"),
+    );
     expect(got).toHaveLength(1);
     expect(got[0]).toContain(`from the ${from}`);
   });
 });
 
 describe("a path or query value is text", () => {
-  const GET = `route GET "/on" -> C.On`;
+  const GET = `route GET "/on" send C.On`;
   const vo = "valueObject Spot { x: int }";
 
-  it.each([
-    "e: Spot",
-    "e: Spot?",
-    "e: Spot[]",
-  ])("refuses a value object on the query: %s", async (param) => {
-    const got = await refusals(sys(`${vo}\n    queryHandler On(${param}): string extern;`, GET));
+  it.each(["Spot", "Spot?", "Spot[]"])("refuses a value object on the query: %s", async (type) => {
+    const decls = `${vo}\n    query On { e: ${type} }\n    queryHandler On(q: On): string extern;`;
+    const got = await refusals(sys(decls, GET));
     expect(got).toHaveLength(1);
     expect(got[0]).toMatch(/^loom\.route-param-undecodable: .*'Spot' value object, from the query/);
   });
 
   it("refuses a value object a query record holds", async () => {
     const decls = `${vo}\n    query Ask { at: Spot }\n    queryHandler On(q: Ask): string extern;`;
-    expect((await refusals(sys(decls, GET)))[0]).toContain("'Spot' value object");
+    expect((await refusals(sys(decls, `route GET "/on" send C.Ask`)))[0]).toContain(
+      "'Spot' value object",
+    );
   });
 
   it("admits a list of scalars on the query, and a value object in a body", async () => {
-    expect(await refusals(sys("queryHandler On(e: int[]): string extern;", GET))).toEqual([]);
     expect(
-      await refusals(sys(`${vo}\n    queryHandler On(e: Spot): string extern;`, POST)),
+      await refusals(sys("query On { e: int[] }  queryHandler On(q: On): string extern;", GET)),
+    ).toEqual([]);
+    expect(
+      await refusals(
+        sys(
+          `${vo}\n    query On { e: Spot }  queryHandler On(q: On): string extern;`,
+          `route POST "/on" send C.On`,
+        ),
+      ),
     ).toEqual([]);
   });
 });

@@ -13,14 +13,15 @@ system ReadAuditCache {
       aggregate Product { title: string  create(title: string) { title := title } }
 
       criterion ReadsOf(row: string) of AuditEntry = targetId == row && kind != change
-      queryHandler Trail(row: string): AuditEntryResponse paged {
-        let r = AuditEntries.all(ReadsOf(row))
+      query Trail { row: string }
+      queryHandler Trail(q: Trail): AuditEntryResponse paged {
+        let r = AuditEntries.all(ReadsOf(q.row))
         return r
       }
     }
   }
   api ShopApi has routes(of: Shop) {
-    route GET "/trail/{row}" -> Sales.Trail
+    route GET "/trail/{row}" send Sales.Trail
   }
   storage primary { type: postgres }
   storage hot { type: inMemory }

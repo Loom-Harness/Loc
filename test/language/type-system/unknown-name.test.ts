@@ -41,12 +41,15 @@ describe("loom.unknown-name — unresolved bare identifier", () => {
       unknownName(
         await errs(`payload V { a: int }
         domainService DS { operation o(n: int): int { return ${call} } }
-        queryHandler Q(n: int): int { return ${call} }
-        queryHandler R(n: int): V { return V { a: ${call} } }
-        commandHandler H(n: int): int { return n + ${call} }`),
+        query Q { n: int }
+        queryHandler Q(q: Q): int { return ${call} }
+        query R { n: int }
+        queryHandler R(q: R): V { return V { a: ${call} } }
+        command H { n: int }
+        commandHandler H(cmd: H): int { return ${call} }`),
       );
-    expect(await calls("zork(n)")).toHaveLength(4);
-    expect(await calls("(n)")).toEqual([]);
+    expect(await calls("zork(1)")).toHaveLength(4);
+    expect(await calls("(1)")).toEqual([]);
   });
 
   it("accepts a domain-service head and a param head in a member-call statement", async () => {

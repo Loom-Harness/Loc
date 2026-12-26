@@ -29,7 +29,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // Three surfaces carry a paged read's parameters: a declared `T paged` find,
 // the `findAllBy<Criterion>` find enrichment synthesizes for a paged
 // queryHandler (its parameters are the CRITERION's), and the paged
-// queryHandler itself (its parameters are the route's query keys).
+// queryHandler's query record (its fields are the route's query keys).
 // ---------------------------------------------------------------------------
 
 const PAGED_RESERVED_BY_SNAKE: ReadonlyMap<string, string> = new Map(
@@ -91,19 +91,7 @@ export function validatePagedParamNames(ctx: BoundedContextIR, diags: LoomDiagno
       // field is a query key of its own.
       const rec = requestRecordFor(p.type, ctx);
       const name = h.name;
-      if (!rec) {
-        const key = pagedReservedKey(p.name);
-        if (key)
-          report(
-            diagMessage("loom.paged-param-reserved#query-handler", {
-              name,
-              param: p.name,
-              key,
-              reserved: PAGED_RESERVED_LIST,
-            }),
-          );
-        continue;
-      }
+      if (!rec) continue;
       const declared = new Set<string>();
       for (const f of rec.fields) {
         const key = pagedReservedKey(f.name);

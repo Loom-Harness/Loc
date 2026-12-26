@@ -7,8 +7,9 @@ system S {
       create open(owner: string) { emit Opened { account: id, owner: owner } }
       apply(e: Opened) { owner := e.owner }
     }
-    queryHandler Peek(id: Account id): AccountEvent paged {
-      let e = Account.events(id)
+    query Peek { id: Account id }
+    queryHandler Peek(q: Peek): AccountEvent paged {
+      let e = Account.events(q.id)
       return e
     }
   } }

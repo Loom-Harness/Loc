@@ -37,13 +37,15 @@ system Shop {
   subdomain Sales {
     context Ordering has handlers {
       aggregate Order is optimisticallyConcurrent { code: string }
-      commandHandler PlaceOrder(code: string): Order id extern;
-      queryHandler GetQuote(orderId: Order id): string extern;
+      command PlaceOrder { code: string }
+      commandHandler PlaceOrder(cmd: PlaceOrder): Order id extern;
+      query GetQuote { orderId: Order id }
+      queryHandler GetQuote(q: GetQuote): string extern;
     }
   }
   api SalesApi has routes(of: Sales) {
-    route POST "/orders" -> Ordering.PlaceOrder
-    route GET  "/orders/{orderId}/quote" -> Ordering.GetQuote
+    route POST "/orders" send Ordering.PlaceOrder
+    route GET  "/orders/{orderId}/quote" send Ordering.GetQuote
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
@@ -107,7 +109,7 @@ system Shop {
     route GET "/orders/{id}" send Ordering.GetOrderById
     route POST "/orders" send Ordering.CreateOrder
     route POST "/orders/{id}/set_note" send Ordering.SetNote
-    route GET "/orders" -> Ordering.ListOrders
+    route GET "/orders" send Ordering.ListOrders
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
@@ -159,13 +161,14 @@ system S {
     context Orders has handlers {
       aggregate Order is optimisticallyConcurrent { code: string  region: string }
       criterion InRegion(rgn: string) of Order = region == rgn
-      queryHandler ListInRegion(rgn: string): Order paged {
-        let r = Order.all(InRegion(rgn))
+      query ListInRegion { rgn: string }
+      queryHandler ListInRegion(q: ListInRegion): Order paged {
+        let r = Order.all(InRegion(q.rgn))
         return r
       }
     }
   }
-  api A has routes(of: Sales) { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
+  api A has routes(of: Sales) { route GET "/orders/projections/in_region" send Orders.ListInRegion }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: dotnet, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }

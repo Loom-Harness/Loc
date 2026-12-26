@@ -32,13 +32,15 @@ system TenantClaimName {
         amountDue: int
         unique (tenantId, number)
       }
-      queryHandler InvoiceAmount(n: string): int {
-        let i = Invoice.getBy(number: n)
+      query InvoiceAmount { n: string }
+      queryHandler InvoiceAmount(q: InvoiceAmount): int {
+        let i = Invoice.getBy(number: q.n)
         return i.amountDue
       }
       criterion InvoicesByNumber(n: string) of Invoice = this.number == n
-      queryHandler ListInvoicesByNumber(n: string): Invoice[] {
-        let r = Invoice.all(InvoicesByNumber(n))
+      query ListInvoicesByNumber { n: string }
+      queryHandler ListInvoicesByNumber(q: ListInvoicesByNumber): Invoice[] {
+        let r = Invoice.all(InvoicesByNumber(q.n))
         return r
       }
 
@@ -78,8 +80,8 @@ system TenantClaimName {
     }
   }
   api BillingApi has routes(of: Core) {
-    route GET "/invoices/by_number/{n}" -> Billing.ListInvoicesByNumber
-    route GET "/invoices/amount" -> Billing.InvoiceAmount
+    route GET "/invoices/by_number/{n}" send Billing.ListInvoicesByNumber
+    route GET "/invoices/amount" send Billing.InvoiceAmount
   }
   storage primary { type: postgres }
   resource billingState { for: Billing, kind: state, use: primary }

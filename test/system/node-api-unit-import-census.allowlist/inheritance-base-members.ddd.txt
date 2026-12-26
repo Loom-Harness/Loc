@@ -1,3 +1,4 @@
+inheritance-base-members.ddd d/fleet-api/driver.routes.ts repository staff/driver.repository
 inheritance-base-members.ddd d/fleet-api/party.routes.ts repository staff/party.repository
-inheritance-base-members.ddd d/fleet-api/routes.ts host-repository-ports host/repository-ports
+inheritance-base-members.ddd d/fleet-api/routes.ts host-schema host/schema
 inheritance-base-members.ddd d/fleet-api/routes.ts repository staff/driver.repository

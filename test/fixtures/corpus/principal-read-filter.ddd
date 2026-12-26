@@ -69,22 +69,25 @@ system FieldOps {
       criterion MineTitled(t: string) of WorkOrder = technicianUserId == currentUser.id && title == t
       // THE SUBJECT — an author-written predicate over the principal.
       criterion WorkOrdersMine of WorkOrder = this.technicianUserId == currentUser.id
-      queryHandler ListWorkOrdersMine(): WorkOrder[] {
+      query ListWorkOrdersMine { }
+      queryHandler ListWorkOrdersMine(q: ListWorkOrdersMine): WorkOrder[] {
         let r = WorkOrder.all(WorkOrdersMine())
         return r
       }
       // …crossed with a declared parameter, so the pinned principal and the
       // pinned param share one predicate (different renderer arms).
       criterion WorkOrdersMineByState(d: bool) of WorkOrder = this.technicianUserId == currentUser.id && this.done == d
-      queryHandler ListWorkOrdersMineByState(d: bool): WorkOrder[] {
-        let r = WorkOrder.all(WorkOrdersMineByState(d))
+      query ListWorkOrdersMineByState { d: bool }
+      queryHandler ListWorkOrdersMineByState(q: ListWorkOrdersMineByState): WorkOrder[] {
+        let r = WorkOrder.all(WorkOrdersMineByState(q.d))
         return r
       }
       // A find with NO principal in its predicate — the threading must stay
       // scoped to the finds that need it, not spread aggregate-wide.
       criterion WorkOrdersByTitle(t: string) of WorkOrder = this.title == t
-      queryHandler ListWorkOrdersByTitle(t: string): WorkOrder[] {
-        let r = WorkOrder.all(WorkOrdersByTitle(t))
+      query ListWorkOrdersByTitle { t: string }
+      queryHandler ListWorkOrdersByTitle(q: ListWorkOrdersByTitle): WorkOrder[] {
+        let r = WorkOrder.all(WorkOrdersByTitle(q.t))
         return r
       }
       // The same predicate on the RETRIEVAL path, which is a separate emitter
@@ -95,9 +98,9 @@ system FieldOps {
     }
   }
   api WorkApi has routes(of: Field), getRoute(of: MineTitled) {
-    route GET "/mine_work_orders" -> Work.ListWorkOrdersMine
-    route GET "/work_orders/mine_by_state/{d}" -> Work.ListWorkOrdersMineByState
-    route GET "/work_orders/by_title/{t}" -> Work.ListWorkOrdersByTitle
+    route GET "/mine_work_orders" send Work.ListWorkOrdersMine
+    route GET "/work_orders/mine_by_state/{d}" send Work.ListWorkOrdersMineByState
+    route GET "/work_orders/by_title/{t}" send Work.ListWorkOrdersByTitle
   }
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }

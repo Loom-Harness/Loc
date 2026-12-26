@@ -232,7 +232,6 @@ export const UNDOCUMENTED_CODES: readonly string[] = [
   "loom.retrieval-sort-unknown-field",
   "loom.retrieval-where-column-column",
   "loom.retrieval-where-unknown-field",
-  "loom.route-handler-unresolved",
   "loom.saving-shape-unsupported",
   "loom.scaffold-unexpanded",
   "loom.seed-id-needs-raw",

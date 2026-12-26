@@ -149,8 +149,10 @@ describe("validator: duplicate handler names — negatives (loom.duplicate-handl
     const { errors } = await parse(`
       system S { subdomain M { context C {
         aggregate Order is optimisticallyConcurrent { code: string }
-        commandHandler Place(code: string) { }
-        commandHandler Place(code: string) { }
+        command Place { code: string }
+        commandHandler Place(cmd: Place) { }
+        command Place { code: string }
+        commandHandler Place(cmd: Place) { }
       } } }
     `);
     expect(
@@ -163,8 +165,10 @@ describe("validator: duplicate handler names — negatives (loom.duplicate-handl
     const { errors } = await parse(`
       system S { subdomain M { context C {
         aggregate Order is optimisticallyConcurrent { code: string }
-        commandHandler Foo(code: string) { }
-        queryHandler Foo(code: string): Order { }
+        command Foo { code: string }
+        commandHandler Foo(cmd: Foo) { }
+        query Foo { code: string }
+        queryHandler Foo(q: Foo): Order { }
       } } }
     `);
     expect(
@@ -186,24 +190,6 @@ describe("validator: duplicate handler names — negatives (loom.duplicate-handl
     `);
     expect(errors.join("\n")).toContain(`Duplicate parameter 'a' in ${owner}.`);
   });
-
-  it("flags a duplicate commandHandler / queryHandler parameter (loom.duplicate-parameter)", async () => {
-    const { errors } = await parse(`
-      system S { subdomain M { context C {
-        aggregate Order is optimisticallyConcurrent { code: string }
-        commandHandler Foo(x: int, x: int) { }
-        queryHandler Bar(y: int, y: int): Order { }
-      } } }
-    `);
-    expect(
-      errors.some((e) => /Duplicate parameter 'x' in commandHandler 'Foo'/.test(e)),
-      errors.join("\n"),
-    ).toBe(true);
-    expect(
-      errors.some((e) => /Duplicate parameter 'y' in queryHandler 'Bar'/.test(e)),
-      errors.join("\n"),
-    ).toBe(true);
-  });
 });
 
 describe("validator: duplicate names — positives", () => {
@@ -211,8 +197,10 @@ describe("validator: duplicate names — positives", () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
         aggregate Order is optimisticallyConcurrent { code: string }
-        commandHandler Place(code: string) { }
-        queryHandler Get(code: string): Order { }
+        command Place { code: string }
+        commandHandler Place(cmd: Place) { }
+        query Get { code: string }
+        queryHandler Get(q: Get): Order { }
       } } }
     `);
     expect(

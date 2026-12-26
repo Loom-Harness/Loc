@@ -14,14 +14,15 @@ system LeakPayload {
         salary: int mask unless currentUser.role == hr
       }
       payload EmpCard { name: string  pay: int? }
-      queryHandler Card(emp: Emp id): EmpCard {
-        let e = Emp.get(emp)
+      query Card { emp: Emp id }
+      queryHandler Card(q: Card): EmpCard {
+        let e = Emp.get(q.emp)
         return EmpCard { name: e.name, pay: e.salary }
       }
     }
   }
   api WorkApi has routes(of: Core) {
-    route GET "/cards/{emp}" -> Work.Card
+    route GET "/cards/{emp}" send Work.Card
   }
   storage pg { type: postgres }
   resource state { for: Work, kind: state, use: pg }

@@ -65,14 +65,15 @@ system CoreShop {
         }
       }
       criterion OrdersByStatus(s: Status) of Order = this.status == s
-      queryHandler ListOrdersByStatus(s: Status): Order[] {
-        let r = Order.all(OrdersByStatus(s))
+      query ListOrdersByStatus { s: Status }
+      queryHandler ListOrdersByStatus(q: ListOrdersByStatus): Order[] {
+        let r = Order.all(OrdersByStatus(q.s))
         return r
       }
     }
   }
   api OrdersApi has routes(of: Sales) {
-    route GET "/orders/by_status/{s}" -> Orders.ListOrdersByStatus
+    route GET "/orders/by_status/{s}" send Orders.ListOrdersByStatus
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }

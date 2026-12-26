@@ -13,8 +13,9 @@ system ExistsGateInTransaction {
           taken := true
         }
       }
-      commandHandler TakeSeat(seat: Seat id): string or AlreadyTaken {
-        let s = Seat.get(seat)
+      command TakeSeat { seat: Seat id }
+      commandHandler TakeSeat(cmd: TakeSeat): string or AlreadyTaken {
+        let s = Seat.get(cmd.seat)
         if s.taken { fail AlreadyTaken { name: s.name } }
         s.give()
         return s.name
@@ -23,7 +24,7 @@ system ExistsGateInTransaction {
   }
   api DesksApi has routes(of: Office) {
     httpStatus AlreadyTaken -> 409
-    route POST "/seats/take" -> Desks.TakeSeat
+    route POST "/seats/take" send Desks.TakeSeat
   }
   storage primary { type: postgres }
   resource desksState { for: Desks, kind: state, use: primary }

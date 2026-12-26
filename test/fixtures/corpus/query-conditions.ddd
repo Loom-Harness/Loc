@@ -43,80 +43,94 @@ system QueryConditions {
       criterion NickLacksAnyCase(q: string) of Order = !this.nick.toLower().contains(q.toLower())
       criterion NickNotFrom(q: string) of Order as o = !(o.nick.startsWith(q) || o.code == q)
 
-      queryHandler OrdersPicked(ids: Order id[]): string[] {
-        let r = Order.all(Picked(ids))
+      query OrdersPicked { ids: Order id[] }
+      queryHandler OrdersPicked(q: OrdersPicked): string[] {
+        let r = Order.all(Picked(q.ids))
         return r.map(o => o.code)
       }
-      queryHandler OrdersNotPicked(ids: Order id[]): string[] {
-        let r = Order.all(NotPicked(ids))
+      query OrdersNotPicked { ids: Order id[] }
+      queryHandler OrdersNotPicked(q: OrdersNotPicked): string[] {
+        let r = Order.all(NotPicked(q.ids))
         return r.map(o => o.code)
       }
-      queryHandler OrdersUnderAny(parents: Order id[]): string[] {
-        let r = Order.all(UnderAny(parents))
+      query OrdersUnderAny { parents: Order id[] }
+      queryHandler OrdersUnderAny(q: OrdersUnderAny): string[] {
+        let r = Order.all(UnderAny(q.parents))
         return r.map(o => o.code)
       }
-      queryHandler OrdersNickIn(nicks: string[]): string[] {
-        let r = Order.all(NickIn(nicks))
+      query OrdersNickIn { nicks: string[] }
+      queryHandler OrdersNickIn(q: OrdersNickIn): string[] {
+        let r = Order.all(NickIn(q.nicks))
         return r.map(o => o.code)
       }
-      queryHandler OrdersNickNotIn(nicks: string[]): string[] {
-        let r = Order.all(NickNotIn(nicks))
+      query OrdersNickNotIn { nicks: string[] }
+      queryHandler OrdersNickNotIn(q: OrdersNickNotIn): string[] {
+        let r = Order.all(NickNotIn(q.nicks))
         return r.map(o => o.code)
       }
-      queryHandler OrdersRankIn(ranks: int[]): string[] {
-        let r = Order.all(RankIn(ranks))
+      query OrdersRankIn { ranks: int[] }
+      queryHandler OrdersRankIn(q: OrdersRankIn): string[] {
+        let r = Order.all(RankIn(q.ranks))
         return r.map(o => o.code)
       }
-      queryHandler OrdersTotalIn(totals: money[]): string[] {
-        let r = Order.all(TotalIn(totals))
+      query OrdersTotalIn { totals: money[] }
+      queryHandler OrdersTotalIn(q: OrdersTotalIn): string[] {
+        let r = Order.all(TotalIn(q.totals))
         return r.map(o => o.code)
       }
-      queryHandler OrdersKindIn(kinds: Kind[]): string[] {
-        let r = Order.all(KindIn(kinds))
+      query OrdersKindIn { kinds: Kind[] }
+      queryHandler OrdersKindIn(q: OrdersKindIn): string[] {
+        let r = Order.all(KindIn(q.kinds))
         return r.map(o => o.code)
       }
-      queryHandler OrdersDayIn(days: date[]): string[] {
-        let r = Order.all(DayIn(days))
+      query OrdersDayIn { days: date[] }
+      queryHandler OrdersDayIn(q: OrdersDayIn): string[] {
+        let r = Order.all(DayIn(q.days))
         return r.map(o => o.code)
       }
-      queryHandler OrdersHasSku(skus: string[]): string[] {
-        let r = Order.all(HasSku(skus))
+      query OrdersHasSku { skus: string[] }
+      queryHandler OrdersHasSku(q: OrdersHasSku): string[] {
+        let r = Order.all(HasSku(q.skus))
         return r.map(o => o.code)
       }
-      queryHandler OrdersNickHas(q: string): string[] {
-        let r = Order.all(NickHas(q))
+      query OrdersNickHas { q: string }
+      queryHandler OrdersNickHas(request: OrdersNickHas): string[] {
+        let r = Order.all(NickHas(request.q))
         return r.map(o => o.code)
       }
-      queryHandler OrdersNickLacks(q: string): string[] {
-        let r = Order.all(NickLacks(q))
+      query OrdersNickLacks { q: string }
+      queryHandler OrdersNickLacks(request: OrdersNickLacks): string[] {
+        let r = Order.all(NickLacks(request.q))
         return r.map(o => o.code)
       }
-      queryHandler OrdersNickLacksAnyCase(q: string): string[] {
-        let r = Order.all(NickLacksAnyCase(q))
+      query OrdersNickLacksAnyCase { q: string }
+      queryHandler OrdersNickLacksAnyCase(request: OrdersNickLacksAnyCase): string[] {
+        let r = Order.all(NickLacksAnyCase(request.q))
         return r.map(o => o.code)
       }
-      queryHandler OrdersNickNotFrom(q: string): string[] {
-        let r = Order.all(NickNotFrom(q))
+      query OrdersNickNotFrom { q: string }
+      queryHandler OrdersNickNotFrom(request: OrdersNickNotFrom): string[] {
+        let r = Order.all(NickNotFrom(request.q))
         return r.map(o => o.code)
       }
     }
   }
 
   api ShopApi has routes(of: Core) {
-    route POST "/orders/picked" -> Shop.OrdersPicked
-    route POST "/orders/not-picked" -> Shop.OrdersNotPicked
-    route POST "/orders/under-any" -> Shop.OrdersUnderAny
-    route POST "/orders/nick-in" -> Shop.OrdersNickIn
-    route POST "/orders/nick-not-in" -> Shop.OrdersNickNotIn
-    route POST "/orders/rank-in" -> Shop.OrdersRankIn
-    route POST "/orders/total-in" -> Shop.OrdersTotalIn
-    route POST "/orders/kind-in" -> Shop.OrdersKindIn
-    route POST "/orders/day-in" -> Shop.OrdersDayIn
-    route POST "/orders/has-sku" -> Shop.OrdersHasSku
-    route POST "/orders/nick-has" -> Shop.OrdersNickHas
-    route POST "/orders/nick-lacks" -> Shop.OrdersNickLacks
-    route POST "/orders/nick-lacks-any-case" -> Shop.OrdersNickLacksAnyCase
-    route POST "/orders/nick-not-from" -> Shop.OrdersNickNotFrom
+    route POST "/orders/picked" send Shop.OrdersPicked
+    route POST "/orders/not-picked" send Shop.OrdersNotPicked
+    route POST "/orders/under-any" send Shop.OrdersUnderAny
+    route POST "/orders/nick-in" send Shop.OrdersNickIn
+    route POST "/orders/nick-not-in" send Shop.OrdersNickNotIn
+    route POST "/orders/rank-in" send Shop.OrdersRankIn
+    route POST "/orders/total-in" send Shop.OrdersTotalIn
+    route POST "/orders/kind-in" send Shop.OrdersKindIn
+    route POST "/orders/day-in" send Shop.OrdersDayIn
+    route POST "/orders/has-sku" send Shop.OrdersHasSku
+    route POST "/orders/nick-has" send Shop.OrdersNickHas
+    route POST "/orders/nick-lacks" send Shop.OrdersNickLacks
+    route POST "/orders/nick-lacks-any-case" send Shop.OrdersNickLacksAnyCase
+    route POST "/orders/nick-not-from" send Shop.OrdersNickNotFrom
   }
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }

@@ -393,49 +393,12 @@
     {
       "seq": 23,
       "method": "POST",
-      "path": "/api/slips",
-      "status": 500,
-      "body": {
-        "code": "problem.internal",
-        "detail": "internal",
-        "instance": "/api/slips",
-        "params": {
-          "requestId": "<volatile:key>"
-        },
-        "status": 500,
-        "title": "Internal Server Error",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 24,
-      "method": "GET",
-      "path": "/api/accounts/{id}",
-      "status": 200,
-      "body": {
-        "id": "<volatile:key>",
-        "owner": "Ada",
-        "rowVersion": 1
-      }
-    },
-    {
-      "seq": 25,
-      "method": "POST",
-      "path": "/api/accounts",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 26,
-      "method": "POST",
       "path": "/api/accounts/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 27,
+      "seq": 24,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 200,
@@ -446,17 +409,12 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 25,
       "method": "GET",
       "path": "/api/accounts",
       "status": 200,
       "body": {
         "items": [
-          {
-            "id": "<volatile:key>",
-            "owner": "Ada",
-            "rowVersion": 1
-          },
           {
             "id": "<volatile:key>",
             "owner": "Ada",
@@ -470,12 +428,12 @@
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 3,
+        "total": 2,
         "totalPages": 1
       }
     },
     {
-      "seq": 29,
+      "seq": 26,
       "method": "GET",
       "path": "/api/projections/paying",
       "status": 200,
@@ -488,7 +446,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 27,
       "method": "GET",
       "path": "/api/projections/paying/{id}",
       "status": 404,
@@ -502,14 +460,14 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 28,
       "method": "DELETE",
       "path": "/api/accounts/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 32,
+      "seq": 29,
       "method": "PATCH",
       "path": "/api/accounts",
       "status": 405,
@@ -523,7 +481,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 30,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -537,7 +495,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 31,
       "method": "POST",
       "path": "/api/accounts",
       "status": 400,
@@ -551,7 +509,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 32,
       "method": "GET",
       "path": "/api/projections/paying/{id}",
       "status": 404,
@@ -565,7 +523,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 33,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -579,7 +537,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 34,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -589,7 +547,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 35,
       "method": "POST",
       "path": "/api/accounts/{id}/update",
       "status": 404,

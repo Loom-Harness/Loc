@@ -34,23 +34,28 @@ system OptionalLet {
       criterion ByEmail(e: string) of Customer = email == e
       command Place { e: string  oid: Order id }
 
-      queryHandler CustomerName(e: string): string {
-        let c = Customer.find(ByEmail(e))
+      query CustomerName { e: string }
+      queryHandler CustomerName(q: CustomerName): string {
+        let c = Customer.find(ByEmail(q.e))
         return c != null ? c.name : "none"
       }
-      queryHandler OrderQty(oid: Order id): int {
-        let o = Order.find(oid)
+      query OrderQty { oid: Order id }
+      queryHandler OrderQty(q: OrderQty): int {
+        let o = Order.find(q.oid)
         return o != null ? o.qty : 0
       }
-      queryHandler HasProduct(sku: string): bool {
-        let p = Product.findBy(sku: sku)
+      query HasProduct { sku: string }
+      queryHandler HasProduct(q: HasProduct): bool {
+        let p = Product.findBy(sku: q.sku)
         return p != null
       }
-      commandHandler TouchById(oid: Order id) {
-        if let o = Order.find(oid) { o.touch() }
+      command TouchById { oid: Order id }
+      commandHandler TouchById(cmd: TouchById) {
+        if let o = Order.find(cmd.oid) { o.touch() }
       }
-      commandHandler TouchByCode(code: string) {
-        let x = Order.findBy(code: code)
+      command TouchByCode { code: string }
+      commandHandler TouchByCode(cmd: TouchByCode) {
+        let x = Order.findBy(code: cmd.code)
         if let o = x { o.touch() }
       }
 
@@ -90,11 +95,11 @@ system OptionalLet {
     }
   }
   api A has routes(of: D) {
-    route GET  "/customers/{e}/name" -> Sales.CustomerName
-    route GET  "/orders/{oid}/qty" -> Sales.OrderQty
-    route GET  "/products/{sku}/exists" -> Sales.HasProduct
-    route POST "/orders/{oid}/touch" -> Sales.TouchById
-    route POST "/orders/by-code/{code}/touch" -> Sales.TouchByCode
+    route GET  "/customers/{e}/name" send Sales.CustomerName
+    route GET  "/orders/{oid}/qty" send Sales.OrderQty
+    route GET  "/products/{sku}/exists" send Sales.HasProduct
+    route POST "/orders/{oid}/touch" send Sales.TouchById
+    route POST "/orders/by-code/{code}/touch" send Sales.TouchByCode
   }
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }

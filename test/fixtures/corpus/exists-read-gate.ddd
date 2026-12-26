@@ -21,17 +21,21 @@ system ExistsReadGate {
         operation held(holder: string): bool { return Desk.find(HeldBy(holder)) != null }
       }
 
-      queryHandler TakenDesks(): Desk[] { let t = Desk.all(Taken())  return t }
-      queryHandler TakenPage(): Desk paged { let t = Desk.all(Taken())  return t }
-      queryHandler AnyHeld(holder: string): bool { let h = Rooms.held(holder)  return h }
-      queryHandler OccupiedDesks(): Desk[] { let t = Desk.all(Occupied())  return t }
+      query TakenDesks { }
+      queryHandler TakenDesks(q: TakenDesks): Desk[] { let t = Desk.all(Taken())  return t }
+      query TakenPage { }
+      queryHandler TakenPage(q: TakenPage): Desk paged { let t = Desk.all(Taken())  return t }
+      query AnyHeld { holder: string }
+      queryHandler AnyHeld(q: AnyHeld): bool { let h = Rooms.held(q.holder)  return h }
+      query OccupiedDesks { }
+      queryHandler OccupiedDesks(q: OccupiedDesks): Desk[] { let t = Desk.all(Occupied())  return t }
     }
   }
   api HallsApi has routes(of: Ops) {
-    route GET "/taken" -> Halls.TakenDesks
-    route GET "/taken-page" -> Halls.TakenPage
-    route GET "/held" -> Halls.AnyHeld
-    route GET "/occupied" -> Halls.OccupiedDesks
+    route GET "/taken" send Halls.TakenDesks
+    route GET "/taken-page" send Halls.TakenPage
+    route GET "/held" send Halls.AnyHeld
+    route GET "/occupied" send Halls.OccupiedDesks
   }
   storage pg { type: postgres }
   resource hallsState { for: Halls, kind: state, use: pg }

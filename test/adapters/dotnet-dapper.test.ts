@@ -65,8 +65,9 @@ system D {
         ${body}
       }
       criterion ByCustomer(customer: string) of Order = this.customer == customer
-      queryHandler OrderByCustomer(customer: string): Order {
-        if let x = Order.find(ByCustomer(customer)) { return x } else { notFound "not_found" }
+      query OrderByCustomer { customer: string }
+      queryHandler OrderByCustomer(q: OrderByCustomer): Order {
+        if let x = Order.find(ByCustomer(q.customer)) { return x } else { notFound "not_found" }
       }
     }
   }
@@ -300,8 +301,9 @@ system D {
         tags: Tag id[]
       }
       criterion OrdersWithTag(tag: Tag id) of Order = this.tags.contains(tag)
-      queryHandler ListOrdersWithTag(tag: Tag id): Order[] {
-        let r = Order.all(OrdersWithTag(tag))
+      query ListOrdersWithTag { tag: Tag id }
+      queryHandler ListOrdersWithTag(q: ListOrdersWithTag): Order[] {
+        let r = Order.all(OrdersWithTag(q.tag))
         return r
       }
     }
@@ -704,8 +706,9 @@ system D {
         entity LineItem { sku: string }
       }
       criterion OrdersByCustomer(customer: string) of Order = this.customer == customer
-      queryHandler ListOrdersByCustomer(customer: string): Order[] {
-        let r = Order.all(OrdersByCustomer(customer))
+      query ListOrdersByCustomer { customer: string }
+      queryHandler ListOrdersByCustomer(q: ListOrdersByCustomer): Order[] {
+        let r = Order.all(OrdersByCustomer(q.customer))
         return r
       }
     }
@@ -838,8 +841,9 @@ system D {
         entity CartLine { sku: string  qty: int }
       }
       criterion CartsByCustomer(customer: string) of Cart = this.customer == customer
-      queryHandler ListCartsByCustomer(customer: string): Cart[] {
-        let r = Cart.all(CartsByCustomer(customer))
+      query ListCartsByCustomer { customer: string }
+      queryHandler ListCartsByCustomer(q: ListCartsByCustomer): Cart[] {
+        let r = Cart.all(CartsByCustomer(q.customer))
         return r
       }
     }
@@ -916,8 +920,9 @@ system D {
         entity Coupon { code: string  percent: int }
       }
       criterion CartsByCustomer(customer: string) of Cart = this.customer == customer
-      queryHandler ListCartsByCustomer(customer: string): Cart[] {
-        let r = Cart.all(CartsByCustomer(customer))
+      query ListCartsByCustomer { customer: string }
+      queryHandler ListCartsByCustomer(q: ListCartsByCustomer): Cart[] {
+        let r = Cart.all(CartsByCustomer(q.customer))
         return r
       }
     }
@@ -985,8 +990,9 @@ system D {
       }
       aggregate Vendor extends Party is optimisticallyConcurrent, has crud { rating: int }
       criterion CustomersByEmail(email: string) of Customer = this.email == email
-      queryHandler ListCustomersByEmail(email: string): Customer[] {
-        let r = Customer.all(CustomersByEmail(email))
+      query ListCustomersByEmail { email: string }
+      queryHandler ListCustomersByEmail(q: ListCustomersByEmail): Customer[] {
+        let r = Customer.all(CustomersByEmail(q.email))
         return r
       }
     }
@@ -1100,8 +1106,9 @@ system D {
       }
       aggregate Vendor extends Party is optimisticallyConcurrent, has crud { rating: int  active: bool }
       criterion CustomersByEmail(email: string) of Customer = this.email == email
-      queryHandler ListCustomersByEmail(email: string): Customer[] {
-        let r = Customer.all(CustomersByEmail(email))
+      query ListCustomersByEmail { email: string }
+      queryHandler ListCustomersByEmail(q: ListCustomersByEmail): Customer[] {
+        let r = Customer.all(CustomersByEmail(q.email))
         return r
       }
     }
@@ -1253,11 +1260,13 @@ system D {
       aggregate Org is optimisticallyConcurrent, has crud { name: string }
       criterion InvoicesMine of Invoice = this.createdBy == currentUser.id
       criterion InvoicesByNumber(n: string) of Invoice = this.number == n
-      queryHandler GetMine(): Invoice {
+      query GetMine { }
+      queryHandler GetMine(q: GetMine): Invoice {
         if let x = Invoice.find(InvoicesMine) { return x } else { notFound "not_found" }
       }
-      queryHandler ListByNumber(n: string): Invoice[] {
-        let r = Invoice.all(InvoicesByNumber(n))
+      query ListByNumber { n: string }
+      queryHandler ListByNumber(q: ListByNumber): Invoice[] {
+        let r = Invoice.all(InvoicesByNumber(q.n))
         return r
       }
       policy { write Org requires currentUser.isSystem }

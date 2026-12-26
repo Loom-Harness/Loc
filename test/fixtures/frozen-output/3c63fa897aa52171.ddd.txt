@@ -7,8 +7,9 @@ system Shop {
         derived slug: string = name.trim().toLower()
       }
       criterion ProductsByNameCi(q: string) of Product = this.name.toUpper() == q.toUpper()
-      queryHandler ListByNameCi(q: string): Product paged {
-        let r = Product.all(ProductsByNameCi(q))
+      query ListByNameCi { q: string }
+      queryHandler ListByNameCi(request: ListByNameCi): Product paged {
+        let r = Product.all(ProductsByNameCi(request.q))
         return r
       }
     }

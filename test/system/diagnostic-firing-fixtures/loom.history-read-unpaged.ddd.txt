@@ -1,8 +1,9 @@
 system S {
   subdomain Sub { context C has handlers {
     aggregate Thing is changeAudited has crud { name: string }
-    queryHandler ThingTrail(tid: Thing id): AuditEntry[] {
-      let h = Thing.history(tid)
+    query ThingTrail { tid: Thing id }
+    queryHandler ThingTrail(q: ThingTrail): AuditEntry[] {
+      let h = Thing.history(q.tid)
       return h
     }
   } }

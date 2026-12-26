@@ -6,7 +6,7 @@
 //
 //     operation close() when status == Resolved { status := Closed }
 //     criterion Stale of Ticket = this.age > 30
-//     commandHandler SweepStale() {
+//     commandHandler SweepStale(cmd: SweepStale) {
 //       let ts = Tickets.all(Stale())
 //       for t in ts { t.close() }
 //     }

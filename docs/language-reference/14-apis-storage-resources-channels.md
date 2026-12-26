@@ -2,7 +2,7 @@
 
 The infrastructure surface that sits *between* the pure domain and the deployment topology: the `api` contract a subdomain exposes, the physical `storage` instances a system declares, the `resource` bindings that wire a context's data needs to that storage, and the `channel` / `channelSource` pair that realises event pub/sub. Reach for this chapter when you're deciding *what store backs which context*, *how a backend connects to it*, and *how carried events leave the process*.
 
-> **Grammar:** `Api`, `ApiStatus`, `Route`, `HttpMethod`, `HandlerRef`, `CommandHandler` / `QueryHandler`, `Storage`, `StorageType`, `ConnectionSource`, `Resource`, `DataSourceKind`, `IndexSpec`, `Channel`, `ChannelSource` · **Validators:** `checkDataSource` / `checkChannels` (`src/language/validators/{datasource,channel}.ts`), `api-checks.ts` / `system-checks.ts` · **Codes:** `loom.removed-resource-kind`, `loom.removed-resource-knob`, `loom.route-handler-unresolved`, `loom.duplicate-handler`, `loom.command-handler-multi-aggregate`, `loom.query-handler-saves`, `loom.handler-*`, `loom.resource-index-*`, `loom.resource-api-*`, `loom.file-field-needs-object-storage`, `loom.channelsource-*`, `loom.channel-retention-missing`, `loom.channel-key-missing-field`, `loom.deployable-channel-unrelated`, `loom.channel-consumer-unwired`, `loom.relay-target-not-subscribed` · **Docs:** [`../resources.md`](../resources.md), [`../channels.md`](../channels.md), [`../architecture.md`](../architecture.md)
+> **Grammar:** `Api`, `ApiStatus`, `Route`, `HttpMethod`, `RecordRef`, `CommandHandler` / `QueryHandler`, `Storage`, `StorageType`, `ConnectionSource`, `Resource`, `DataSourceKind`, `IndexSpec`, `Channel`, `ChannelSource` · **Validators:** `checkDataSource` / `checkChannels` (`src/language/validators/{datasource,channel}.ts`), `api-checks.ts` / `system-checks.ts` · **Codes:** `loom.removed-resource-kind`, `loom.removed-resource-knob`, `loom.route-send-record`, `loom.duplicate-handler`, `loom.command-handler-multi-aggregate`, `loom.query-handler-saves`, `loom.handler-*`, `loom.resource-index-*`, `loom.resource-api-*`, `loom.file-field-needs-object-storage`, `loom.channelsource-*`, `loom.channel-retention-missing`, `loom.channel-key-missing-field`, `loom.deployable-channel-unrelated`, `loom.channel-consumer-unwired`, `loom.relay-target-not-subscribed` · **Docs:** [`../resources.md`](../resources.md), [`../channels.md`](../channels.md), [`../architecture.md`](../architecture.md)
 
 The model is a three-link chain — *storage* is the physical instance, *resource* is the configured binding, and the context's data *need* is derived from its aggregates, never authored:
 
@@ -22,9 +22,9 @@ Everything below is verbatim from two `generate system` runs over scratch models
 Api:        'api' name=ID header=DeclHeader? ('from' source=[Subdomain:ID])?
                 ('{' ('urlStyle' ':' ('literal'|'resource'))? ApiStatus* Route* '}')?
 ApiStatus:  'httpStatus' error=ID '->' code=INT
-Route:      'route' method=HttpMethod path=STRING '->' target=HandlerRef
+Route:      'route' method=HttpMethod path=STRING 'send' sends=RecordRef
 HttpMethod: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
-HandlerRef: context=[BoundedContext:ID] '.' handler=ID
+RecordRef:  context=[BoundedContext:ID] '.' record=ID
 ```
 
 An `api` is a contract over a *subdomain*: `has routes(of: Sales)` prints the routes for the operation/query/create/destroy declarations inside that subdomain's aggregates, and `has handlers` on each context prints the handlers and contract records they dispatch to. The block is optional; the bare `api OrdersApi has routes(of: Sales)` form is a whole-subdomain api. A backend deployable exposes a contract with `serves: OrdersApi`. An api needs a surface: a `has` macro (`has routes(of: Sales)`) or explicit `route` lines. An api with neither is refused with **`loom.api-no-surface`**. The older `api X from <Subdomain>` form is refused with **`loom.api-from-removed`**.
@@ -44,7 +44,7 @@ api OrdersApi {
   route POST   "/orders"             send Orders.CreateOrder
   route POST   "/orders/{id}/update" send Orders.UpdateOrder
   route DELETE "/orders/{id}"        send Orders.DestroyOrder
-  route GET    "/orders"             -> Orders.ListOrders
+  route GET    "/orders"             send Orders.ListOrders
 }
 ```
 
@@ -65,7 +65,7 @@ createRoute({ method: "get",  path: "/orders",      operationId: "listOrders",  
 
 ### `route` — the explicit transport binding
 
-The `routes` macro covers the aggregate surface; a hand-written `route` binds **one explicit path** to a context-level `commandHandler` / `queryHandler` (chapter 3, [`commandHandler` / `queryHandler`](03-domain-modeling.md#commandhandler--queryhandler)). `HandlerRef` is `<Context>.<Handler>` — an unknown context or handler name is `loom.route-handler-unresolved`.
+The `routes` macro covers the aggregate surface; a hand-written `route` binds **one explicit path** to a request record of a context. The record is a `command` or a `query`, and its one handler, the `commandHandler` / `queryHandler` that takes it as its only parameter, answers the request (chapter 3, [`commandHandler` / `queryHandler`](03-domain-modeling.md#commandhandler--queryhandler)). A handler takes nothing but one record (`loom.handler-one-record`); a read with no input takes an empty one (`query ListRates { }`).
 
 ```ddd
 context Orders {
@@ -74,18 +74,20 @@ context Orders {
     let order = Order.create(code: cmd.code, status: "Draft")
     return order.id
   }
-  queryHandler GetOrder(orderId: Order id): Order { let order = Order.get(orderId)  return order }
-  queryHandler GetQuote(sku: string): string extern;
+  query GetOrder { orderId: Order id }
+  queryHandler GetOrder(q: GetOrder): Order { let order = Order.get(q.orderId)  return order }
+  query GetQuote { sku: string }
+  queryHandler GetQuote(q: GetQuote): string extern;
 }
 
 api OrdersApi has routes(of: Sales) {
-  route POST "/orders/place"          -> Orders.PlaceOrder
-  route GET  "/orders/{orderId}/view" -> Orders.GetOrder
-  route GET  "/quotes/{sku}"          -> Orders.GetQuote     // extern → scaffolded impl file
+  route POST "/orders/place"          send Orders.PlaceOrderCommand
+  route GET  "/orders/{orderId}/view" send Orders.GetOrder
+  route GET  "/quotes/{sku}"          send Orders.GetQuote     // extern → scaffolded impl file
 }
 ```
 
-Routes emit only on a deployable that **`serves:` that api**: a deployable that hosts a context and serves no api over it answers none of its routes, and that includes history (`/{id}/history`), projection (`/projections/…`) and workflow (`/workflows/…`) routes. A hand-written route on a path `routes(of:)` would print takes that slot, and the macro leaves it out. A `{brace}` path segment binds a same-named handler parameter as a path param. On a `GET` / `DELETE` route every other parameter is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" -> C.GetOrderByCode` with a `code: string` parameter answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`getHandler`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body. A literal path is matched ahead of a `/{id}` route on every backend.
+Routes emit only on a deployable that **`serves:` that api**: a deployable that hosts a context and serves no api over it answers none of its routes, and that includes history (`/{id}/history`), projection (`/projections/…`) and workflow (`/workflows/…`) routes. A hand-written route on a path `routes(of:)` would print takes that slot, and the macro leaves it out. A `{brace}` path segment binds the record's field of that name. On a `GET` / `DELETE` route every other field is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" send C.GetOrderByCode` with a `code: string` field answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`getHandler`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body. A literal path is matched ahead of a `/{id}` route on every backend.
 
 ::: tabs backend
 == node
@@ -150,19 +152,19 @@ get "/quotes/:sku", DElixirWeb.OrdersApi.OrdersApiRoutesController, :get_quote
 ```
 ::: end
 
-Handler gates (all `src/ir/validate/checks/api-checks.ts` unless noted): a `queryHandler` may not mutate (`loom.query-handler-saves`); a `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`); a handler parameter named `id` shadows the implicit entity id, so a route `{id}` binds to it; an optional read bound in a handler body is `T?`, dereferenced only after a null test or an `if let` (`loom.nullable-receiver`); a non-`extern` handler needs a body and an `extern` one is bodyless or holds only `requires` gates (`loom.handler-missing-body` / `loom.extern-handler-has-body`); and a handler name may not collide with another handler in the same context (`loom.duplicate-handler`, `src/language/validators/duplicates.ts`) — the route reference `<Context>.<Name>` would be ambiguous.
+Handler gates (all `src/ir/validate/checks/api-checks.ts` unless noted): a `queryHandler` may not mutate (`loom.query-handler-saves`); a `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`); an optional read bound in a handler body is `T?`, dereferenced only after a null test or an `if let` (`loom.nullable-receiver`); a non-`extern` handler needs a body and an `extern` one is bodyless or holds only `requires` gates (`loom.handler-missing-body` / `loom.extern-handler-has-body`); and a handler name may not collide with another handler in the same context (`loom.duplicate-handler`, `src/language/validators/duplicates.ts`) — a `test e2e` or a page calls the operation by that name.
 
-A routed handler returning a single-row `T?` over an aggregate (`queryHandler ByCode(c: string): Order?`) answers a miss as the find-absence 404 (`not_found` ProblemDetails) on all five backends, the status a `getBy` miss and a remote api call's `T?` read treat as absence ([D-ABSENCE-MODEL](../decisions/D-ABSENCE-MODEL.md)); a hit is the `<Agg>Response` at 200. A scalar `T?` return and an `extern` handler keep their value as-is. `src/ir/util/handler-contracts.ts` (`routedAbsenceAnswers404`) is the one predicate every backend's routed route reads.
+A routed handler returning a single-row `T?` over an aggregate (`query ByCode { c: string }  queryHandler ByCode(q: ByCode): Order?`) answers a miss as the find-absence 404 (`not_found` ProblemDetails) on all five backends, the status a `getBy` miss and a remote api call's `T?` read treat as absence ([D-ABSENCE-MODEL](../decisions/D-ABSENCE-MODEL.md)); a hit is the `<Agg>Response` at 200. A scalar `T?` return and an `extern` handler keep their value as-is. `src/ir/util/handler-contracts.ts` (`routedAbsenceAnswers404`) is the one predicate every backend's routed route reads.
 
 `urlStyle` only changes the **route segment of custom operations** — `op.routeSlug` is `op.name` under `literal` and `plural(op.name)` under `resource` (`src/platform/hono/shared/routes-builder.ts`, enriched per-subdomain in `enrichments.ts`). The base CRUD paths above are identical either way; the operationId, request DTO names, and extern-handler keys always stay keyed on the op name.
 
 `httpStatus <Error> -> <Code>` overrides the HTTP status the RFC-7807 ProblemDetails translator emits for an exception-less operation returning that `error` variant. It only surfaces on an operation that actually returns the named error (`operation cancel(): Order or NotFound`); with no such operation it emits nothing, and the validator (`structural-checks.ts`) warns when a returned custom error has neither a stdlib default nor an `httpStatus` mapping (it would default to 500). The per-error → status map carries into every backend's error translator (`errorStatuses` in the IR; consumed by the .NET `[ProducesResponseType]`, Python `errors.py`, Java/Hono ProblemDetails emitters).
 
-A handler parameter may be a whole record: a `payload` / `response` / `error`, a named union (read off its tagged `type` wire), or a list of records. It rides the JSON body. A route refuses (`loom.route-param-undecodable`) an event, which a caller could otherwise forge; a union arm that no body can rebuild (an aggregate, an entity part, a nested union, a list of records); the `<Agg>Response` / `<Part>Response` projection the server answers with; and a record bound to the path, the query string or a header.
+A record's fields are scalars, ids, enums, value objects and lists of them. A value object, or a list of them, rides the JSON body. A workflow `create` may also take a whole `payload`, a named union (read off its tagged `type` wire) or a list of records; a route that starts it refuses (`loom.route-param-undecodable`) an event, which a caller could otherwise forge, a union arm that no body can rebuild, a response projection, and a record bound to the path, the query string or a header.
 
 ### `send` — a route carries a request record
 
-A route may name the request **record** instead of a handler: `route <METHOD> "<path>" send <Context>.<Record>`. The record is a `command` or `query` of that context, and its one handler catches it: the `commandHandler` / `queryHandler` whose only parameter is that record. Path placeholders, the query string (`GET` / `DELETE`) and the JSON body bind to the record's fields **by name**, so `{id}` fills the record's `id` field.
+A route names the request **record** it carries: `route <METHOD> "<path>" send <Context>.<Record>`. The record is a `command` or `query` of that context, and its one handler catches it: the `commandHandler` / `queryHandler` whose only parameter is that record. Path placeholders, the query string (`GET` / `DELETE`) and the JSON body bind to the record's fields **by name**, so `{id}` fills the record's `id` field.
 
 ```ddd
 command ShipOrder { id: Order id  carrier: string }
@@ -247,7 +249,7 @@ route POST "/signup"     send Crm.Signup  { email: form "e_mail", age: form "age
 route POST "/upload"     send Crm.Upload  { cv: part "cv", caption: form "caption" }
 ```
 
-Each named field must be on the record and bound once; a mismatch is `loom.route-send-binding`. In the `->` form, each path placeholder names a parameter of the handler or a field of the record it takes (`loom.route-send-placeholder`). A `requires true` route answers an anonymous caller, so the handler is the one that checks the signature before it keeps anything.
+Each named field must be on the record and bound once; a mismatch is `loom.route-send-binding`. A `requires true` route answers an anonymous caller, so the handler is the one that checks the signature before it keeps anything.
 
 ::: tabs backend
 == node

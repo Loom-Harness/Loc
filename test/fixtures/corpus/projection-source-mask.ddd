@@ -108,17 +108,20 @@ system ProjectionSourceMask {
         select name = d.name, bossCosts = e.slips.sum(s => s.cost)
       }
 
-      queryHandler PayPage(): PayRow paged {
+      query PayPage { }
+      queryHandler PayPage(q: PayPage): PayRow paged {
         let r = PayRow.all()
         return r
       }
       response PayrollSum { people: int  amount: int? }
-      queryHandler Payroll(): PayrollSum {
+      query Payroll { }
+      queryHandler Payroll(q: Payroll): PayrollSum {
         let t = PayTotals.get()
         return PayrollSum { people: t.people, amount: t.total }
       }
-      queryHandler WellPaidNames(min: int): WellPaid paged {
-        let rows = WellPaid(min).all()
+      query WellPaidNames { min: int }
+      queryHandler WellPaidNames(q: WellPaidNames): WellPaid paged {
+        let rows = WellPaid(q.min).all()
         return rows
       }
     }
@@ -134,9 +137,9 @@ system ProjectionSourceMask {
   }
 
   api PeopleApi has routes(of: People) {
-    route GET "/reports/pay_page" -> Staff.PayPage
-    route GET "/reports/payroll" -> Staff.Payroll
-    route GET "/reports/well_paid" -> Staff.WellPaidNames
+    route GET "/reports/pay_page" send Staff.PayPage
+    route GET "/reports/payroll" send Staff.Payroll
+    route GET "/reports/well_paid" send Staff.WellPaidNames
   }
 
   storage pg { type: postgres }

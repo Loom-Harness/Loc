@@ -1727,7 +1727,7 @@ export class Elaborator {
     if (from) return from.contexts;
     const out: BoundedContext[] = [];
     for (const r of api.routes) {
-      const name = (r.target ?? r.sends)?.context?.$refText;
+      const name = r.sends?.context?.$refText;
       const host = this.index.contexts.find((c) => c.name === name)?.$container;
       for (const c of isSubdomain(host) ? host.contexts : []) if (!out.includes(c)) out.push(c);
     }

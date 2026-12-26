@@ -889,7 +889,7 @@ arm is `Ok => toast(…)`, in `onResult:` as in `match await` ([`actions.md`](ac
 carries no `onResult:` drops the error case, which is `loom.unhandled-result`.
 
 An explicit `route` of the api is named by the handler it reaches (`route GET "/orders/by_customer/{customerId}"
--> SalesCtx.ListOrdersByCustomer` is `SalesApi.listOrdersByCustomer`), and a page reaches it as a link: only a GET
+send SalesCtx.ListOrdersByCustomer` is `SalesApi.listOrdersByCustomer`), and a page reaches it as a link: only a GET
 route, only as the `href:` of an `Anchor`, with its path and query parameters as arguments.
 
 ```ddd

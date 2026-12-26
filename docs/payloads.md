@@ -235,7 +235,8 @@ One **carrier-bounded generic payload** is built in. It is instantiated
 with **ML-postfix** syntax — the carrier keyword follows its type argument:
 
 ```
-queryHandler ListOrders(region: string): Order paged   # paged(Order) — the { items, page, … } wrapper
+query ListOrders { region: string }
+queryHandler ListOrders(q: ListOrders): Order paged   # paged(Order) — the { items, page, … } wrapper
 ```
 
 The argument must be a **carrier**: a primitive, an `X id`, an enum, a value
@@ -405,12 +406,13 @@ mapped status), and an error answer rolls the whole command back:
 ```ddd
 payload Receipt { left: int }
 error PaymentDeclined { available: int }
-commandHandler Charge(account: Account id, amt: int): Account or PaymentDeclined {
-  let a = Account.get(account)
-  let r = a.withdraw(amt)
+command Charge { account: Account id  amt: int }
+commandHandler Charge(cmd: Charge): Account or PaymentDeclined {
+  let a = Account.get(cmd.account)
+  let r = a.withdraw(cmd.amt)
   match r {
     int left => { return a }
-    Insufficient e => { fail PaymentDeclined { available: amt - e.needed } }
+    Insufficient e => { fail PaymentDeclined { available: cmd.amt - e.needed } }
   }
 }
 ```
@@ -421,9 +423,10 @@ pass on a result that already is the union, which arrives tagged; the handlers
 (`loom.union-position`): return one record, or add an `error` variant.
 
 ```ddd
-commandHandler Classify(id: Ticket id, kind: string): Repaired or Replaced {
-  let t = Ticket.get(id)
-  let r = t.resolve(kind)
+command Classify { id: Ticket id  kind: string }
+commandHandler Classify(cmd: Classify): Repaired or Replaced {
+  let t = Ticket.get(cmd.id)
+  let r = t.resolve(cmd.kind)
   return r                           // ok: the operation tagged it
   // return Repaired { notes: "" }   // refused: the handler builds the variant
 }
@@ -523,9 +526,10 @@ An arm whose variant cannot be told (a union-typed call) is refused under the
 same code.
 
 ```ddd
-queryHandler Find(code: string): string or Backorder or OutOfStock {
-  if code == "" { fail OutOfStock { code: code } }
-  let r = Shelf.reserve(code, 1)            // Reserved or Backorder
+query Find { code: string }
+queryHandler Find(q: Find): string or Backorder or OutOfStock {
+  if q.code == "" { fail OutOfStock { code: q.code } }
+  let r = Shelf.reserve(q.code, 1)            // Reserved or Backorder
   return match r {
     Reserved ok => ok.code,
     Backorder later => later

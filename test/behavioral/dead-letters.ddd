@@ -54,7 +54,8 @@ system DeadLetterSys {
         for letter in letters { letter.retry() }
         return Retried { retried: letters.count, more: letters.count == 500 }
       }
-      queryHandler StuckDeliveries(): DeadLetter paged {
+      query StuckDeliveries { }
+      queryHandler StuckDeliveries(q: StuckDeliveries): DeadLetter paged {
         let r = DeadLetter.all()
         return r
       }
@@ -68,7 +69,7 @@ system DeadLetterSys {
     }
   }
   api OpsApi has routes(of: Ops) {
-    route GET "/ops/stuck" -> Orders.StuckDeliveries
+    route GET "/ops/stuck" send Orders.StuckDeliveries
     route POST "/dead_letters/retry" send Orders.RetryDeadLettersCommand { type: query "type", destination: query "destination" }
   }
   storage pg { type: postgres }

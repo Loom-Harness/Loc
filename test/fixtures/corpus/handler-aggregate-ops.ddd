@@ -32,40 +32,45 @@ system HandlerAggregateOps {
         }
       }
 
-      commandHandler Cancel(orderId: Order id): Order id {
-        let o = Order.get(orderId)
+      command Cancel { orderId: Order id }
+      commandHandler Cancel(cmd: Cancel): Order id {
+        let o = Order.get(cmd.orderId)
         o.cancel()
         return o.id
       }
-      queryHandler Status(orderId: Order id): string {
-        let o = Order.get(orderId)
+      query Status { orderId: Order id }
+      queryHandler Status(q: Status): string {
+        let o = Order.get(q.orderId)
         return o.status
       }
-      queryHandler Fetch(orderId: Order id): Order {
-        let o = Order.get(orderId)
+      query Fetch { orderId: Order id }
+      queryHandler Fetch(q: Fetch): Order {
+        let o = Order.get(q.orderId)
         return o
       }
-      commandHandler Discount(orderId: Order id, amount: Money, reason: string): Order id {
-        let o = Order.get(orderId)
-        o.applyDiscount(amount, reason)
+      command Discount { orderId: Order id  amount: Money  reason: string }
+      commandHandler Discount(cmd: Discount): Order id {
+        let o = Order.get(cmd.orderId)
+        o.applyDiscount(cmd.amount, cmd.reason)
         return o.id
       }
       // Named `Purge`, not `Remove`: .NET emits `<Name>Handler`, and
       // `RemoveHandler` is a reserved VB keyword that CA1716 turns into a
       // `/warnaserror` build failure (the same family as `dotnet-bcl-type-
       // collision`) — not this fixture's subject.
-      commandHandler Purge(orderId: Order id) {
-        let o = Order.get(orderId)
+      command Purge { orderId: Order id }
+      commandHandler Purge(cmd: Purge) {
+        let o = Order.get(cmd.orderId)
         Order.remove(o)
       }
     }
   }
   api SalesApi has routes(of: Sales) {
-    route POST   "/orders/{orderId}/cancellations" -> Ordering.Cancel
-    route GET    "/orders/{orderId}/status"        -> Ordering.Status
-    route GET    "/orders/{orderId}/view"          -> Ordering.Fetch
-    route POST   "/orders/{orderId}/discounts"     -> Ordering.Discount
-    route DELETE "/orders/{orderId}/removal"       -> Ordering.Purge
+    route POST   "/orders/{orderId}/cancellations" send Ordering.Cancel
+    route GET    "/orders/{orderId}/status"        send Ordering.Status
+    route GET    "/orders/{orderId}/view"          send Ordering.Fetch
+    route POST   "/orders/{orderId}/discounts"     send Ordering.Discount
+    route DELETE "/orders/{orderId}/removal"       send Ordering.Purge
   }
   storage pg { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: pg }

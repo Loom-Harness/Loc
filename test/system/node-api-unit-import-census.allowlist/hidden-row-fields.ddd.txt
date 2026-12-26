@@ -1,2 +1,3 @@
-hidden-row-fields.ddd d/doors-api/routes.ts host-repository-ports host/repository-ports
+hidden-row-fields.ddd d/doors-api/door.routes.ts repository doors/door.repository
+hidden-row-fields.ddd d/doors-api/routes.ts host-schema host/schema
 hidden-row-fields.ddd d/doors-api/routes.ts repository doors/door.repository

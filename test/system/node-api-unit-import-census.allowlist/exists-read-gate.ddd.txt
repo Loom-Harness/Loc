@@ -1,3 +1,5 @@
-exists-read-gate.ddd d/halls-api/routes.ts host-repository-ports host/repository-ports
+exists-read-gate.ddd d/halls-api/booking.routes.ts repository halls/booking.repository
+exists-read-gate.ddd d/halls-api/desk.routes.ts repository halls/desk.repository
+exists-read-gate.ddd d/halls-api/routes.ts host-schema host/schema
 exists-read-gate.ddd d/halls-api/routes.ts repository halls/booking.repository
 exists-read-gate.ddd d/halls-api/routes.ts repository halls/desk.repository

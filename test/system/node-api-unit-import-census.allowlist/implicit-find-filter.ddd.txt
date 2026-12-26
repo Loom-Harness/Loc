@@ -1,2 +1,3 @@
-implicit-find-filter.ddd d/work-api/routes.ts host-repository-ports host/repository-ports
+implicit-find-filter.ddd d/work-api/routes.ts host-schema host/schema
 implicit-find-filter.ddd d/work-api/routes.ts repository work/workOrder.repository
+implicit-find-filter.ddd d/work-api/workOrder.routes.ts repository work/workOrder.repository

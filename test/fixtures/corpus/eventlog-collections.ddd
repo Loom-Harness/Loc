@@ -33,15 +33,16 @@ system Racks {
         apply(e: Paired) { notes += Note { text: e.left }  notes += Note { text: e.right } }
       }
       // Answers the instance that just folded the appended event.
-      commandHandler Shelve(rack: Rack id, text: string): Rack {
-        let r = Rack.get(rack)
-        r.jot(text)
+      command Shelve { rack: Rack id  text: string }
+      commandHandler Shelve(cmd: Shelve): Rack {
+        let r = Rack.get(cmd.rack)
+        r.jot(cmd.text)
         return r
       }
     }
   }
   api RackApi has routes(of: Core) {
-    route POST "/shelve" -> Shelving.Shelve
+    route POST "/shelve" send Shelving.Shelve
   }
   storage pg { type: postgres }
   resource rackLog { for: Shelving, kind: eventLog, use: pg }

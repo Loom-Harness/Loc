@@ -5,8 +5,9 @@ system P {
       aggregate Pokemon is optimisticallyConcurrent, has crud { name: string }
       aggregate Trainer is optimisticallyConcurrent, has crud { name: string  party: Pokemon id[] }
       criterion HasPoke(p: Pokemon id) of Trainer = this.party.contains(p)
-      queryHandler Owners(p: Pokemon id): Trainer[] {
-        let x = Trainer.all(HasPoke(p))
+      query Owners { p: Pokemon id }
+      queryHandler Owners(q: Owners): Trainer[] {
+        let x = Trainer.all(HasPoke(q.p))
         return x
       }
     }

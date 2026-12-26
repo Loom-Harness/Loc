@@ -496,7 +496,7 @@ export const messages = {
     `but deployable '${p.deployable}' renders this page with ${p.framework}, which reaches the ` +
     `read over HTTP, and its backend serves no \`GET\` route for that handler.  The find has ` +
     `no route of its own, so the client would call a path that ` +
-    `404s.  Expose it: add \`pagedRoute(of: <read>)\` (or a \`route GET … -> <handler>\` ` +
+    `404s.  Expose it: add \`pagedRoute(of: <read>)\` (or a \`route GET … send <record>\` ` +
     `with no path tokens) to an api the backend \`serves:\`.  (Feliz and Flutter do not ` +
     `reach these reads yet; read the aggregate's \`all\` there.)`,
   "loom.ui-instance-view-of": (p: { site: unknown }) =>

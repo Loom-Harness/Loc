@@ -59,14 +59,15 @@ system TphCrossings {
       // that is not `all` — and `paged`, because the carrier is where a
       // read-side concern gets dropped on the way through.
       criterion ParcelsByCourier(c: string) of Parcel = this.courier == c
-      queryHandler ListParcelsByCourier(c: string): Parcel paged {
-        let r = Parcel.all(ParcelsByCourier(c))
+      query ListParcelsByCourier { c: string }
+      queryHandler ListParcelsByCourier(q: ListParcelsByCourier): Parcel paged {
+        let r = Parcel.all(ParcelsByCourier(q.c))
         return r
       }
     }
   }
   api DepotApi has routes(of: Depot) {
-    route GET "/parcels/by_courier/{c}" -> Depot.ListParcelsByCourier
+    route GET "/parcels/by_courier/{c}" send Depot.ListParcelsByCourier
   }
   storage primary { type: postgres }
   resource depotState { for: Depot, kind: state, use: primary, inheritanceUsing: { Shipment: sharedTable } }

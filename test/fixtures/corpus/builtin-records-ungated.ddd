@@ -28,15 +28,18 @@ system UngatedBuiltinRecords {
         operation noStuck(t: string): bool { return DeadLetter.find(StuckType(t)) == null }
         operation noTrail(t: string): bool { return AuditEntries.find(TrailOf(t)) == null }
       }
-      queryHandler StuckViaService(id: string): bool {
-        return Peek.noStuck(id)
+      query StuckViaService { id: string }
+      queryHandler StuckViaService(q: StuckViaService): bool {
+        return Peek.noStuck(q.id)
       }
-      queryHandler TrailViaService(id: string): bool {
-        let none = Peek.noTrail(id)
+      query TrailViaService { id: string }
+      queryHandler TrailViaService(q: TrailViaService): bool {
+        let none = Peek.noTrail(q.id)
         return none
       }
-      queryHandler StuckDirect(id: string): bool {
-        let r = DeadLetter.find(StuckType(id))
+      query StuckDirect { id: string }
+      queryHandler StuckDirect(q: StuckDirect): bool {
+        let r = DeadLetter.find(StuckType(q.id))
         return r == null
       }
       workflow recount {
@@ -45,22 +48,24 @@ system UngatedBuiltinRecords {
           send CreateNote { body: kind }
         }
       }
-      queryHandler Stuck(): DeadLetter paged {
+      query Stuck { }
+      queryHandler Stuck(q: Stuck): DeadLetter paged {
         let r = DeadLetter.all()
         return r
       }
-      queryHandler Trail(): AuditEntryResponse paged {
+      query Trail { }
+      queryHandler Trail(q: Trail): AuditEntryResponse paged {
         let r = AuditEntries.all()
         return r
       }
     }
   }
   api OpsApi has routes(of: Ops) {
-    route GET "/audit/trail" -> Vault.Trail
-    route GET "/ops/stuck" -> Vault.Stuck
-    route GET "/ops/stuck_via/{id}" -> Vault.StuckViaService
-    route GET "/ops/stuck_direct/{id}" -> Vault.StuckDirect
-    route GET "/audit/trail_via/{id}" -> Vault.TrailViaService
+    route GET "/audit/trail" send Vault.Trail
+    route GET "/ops/stuck" send Vault.Stuck
+    route GET "/ops/stuck_via/{id}" send Vault.StuckViaService
+    route GET "/ops/stuck_direct/{id}" send Vault.StuckDirect
+    route GET "/audit/trail_via/{id}" send Vault.TrailViaService
   }
   storage pg { type: postgres }
   resource vaultState { for: Vault, kind: state, use: pg }

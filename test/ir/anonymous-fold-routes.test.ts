@@ -42,7 +42,7 @@ system Folds {
       ${extra}
     }
   }
-  api A has routes(of: S)${extra ? ` { route GET "/peek" -> Sales.Peek }` : ""}
+  api A has routes(of: S)${extra ? ` { route GET "/peek" send Sales.Peek }` : ""}
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d {
@@ -96,7 +96,7 @@ describe("anonymous routes over a fold's rows", () => {
   const PEEK = "GET /api/peek";
   const signedIn = { overview: "", glance: "" };
   const peek = (read: string) =>
-    `queryHandler Peek(): int requires true { let r = ${read}  return r.count }`;
+    `query Peek { }  queryHandler Peek(q: Peek): int requires true { let r = ${read}  return r.count }`;
 
   it.each([
     "Overview.all()",

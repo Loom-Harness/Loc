@@ -51,47 +51,60 @@ const codes = async (...model: Parameters<typeof load>): Promise<string[]> =>
 
 describe("a read shaped by a row of a read-gated aggregate", () => {
   it.each([
-    ["a list", `${TAKEN} queryHandler Q(): Desk[] { let t = Desk.all(Taken())  return t }`],
-    ["a page", `${TAKEN} queryHandler Q(): Desk paged { let t = Desk.all(Taken())  return t }`],
-    ["one row", `${TAKEN} queryHandler Q(): Desk? { let t = Desk.find(Taken())  return t }`],
+    [
+      "a list",
+      `${TAKEN} query Q { }  queryHandler Q(q: Q): Desk[] { let t = Desk.all(Taken())  return t }`,
+    ],
+    [
+      "a page",
+      `${TAKEN} query Q { }  queryHandler Q(q: Q): Desk paged { let t = Desk.all(Taken())  return t }`,
+    ],
+    [
+      "one row",
+      `${TAKEN} query Q { }  queryHandler Q(q: Q): Desk? { let t = Desk.find(Taken())  return t }`,
+    ],
     [
       "a count of them",
-      `${TAKEN} queryHandler Q(): int { let t = Desk.all(Taken())  return t.count }`,
+      `${TAKEN} query Q { }  queryHandler Q(q: Q): int { let t = Desk.all(Taken())  return t.count }`,
     ],
     [
       "a negated one",
       `criterion Free() of Desk = !(exists Booking as b where b.room == this.label)
-       queryHandler Q(): Desk[] { let t = Desk.all(Free())  return t }`,
+       query Q { }
+       queryHandler Q(q: Q): Desk[] { let t = Desk.all(Free())  return t }`,
     ],
     [
       "one inside another",
       `criterion Worn() of Desk = exists Badge as g where g.room == this.label &&
          exists Booking as b where b.room == g.room
-       queryHandler Q(): Desk[] { let t = Desk.all(Worn())  return t }`,
+       query Q { }
+       queryHandler Q(q: Q): Desk[] { let t = Desk.all(Worn())  return t }`,
     ],
     [
       "a retrieval",
       `retrieval R() of Desk { where exists Booking as b where b.room == this.label  sort: [label asc] }
-       queryHandler Q(): Desk[] { let t = Desk.all(R())  return t }`,
+       query Q { }
+       queryHandler Q(q: Q): Desk[] { let t = Desk.all(R())  return t }`,
     ],
     [
       "a domain service's read",
       `${TAKEN} domainService Rooms { operation taken(): Desk[] { return Desk.all(Taken()) } }
-       queryHandler Q(): Desk[] { return Rooms.taken() }`,
+       query Q { }
+       queryHandler Q(q: Q): Desk[] { return Rooms.taken() }`,
     ],
     [
       "a command that answers what it read",
-      `${TAKEN} commandHandler Q(): string {
+      `${TAKEN} command Q { }  commandHandler Q(cmd: Q): string {
          let t = Desk.all(Taken())  let first = t.first()  return first.label }`,
     ],
     [
       "a query that answers through a branch",
-      `error Full { n: int } ${TAKEN} queryHandler Q(): int or Full {
+      `error Full { n: int } ${TAKEN} query Q { }  queryHandler Q(q: Q): int or Full {
          if let t = Desk.find(Taken()) { fail Full { n: 1 } }  return 0 }`,
     ],
     [
       "a command that answers it in a declared error",
-      `error Full { n: int } ${TAKEN} commandHandler Q(): int or Full {
+      `error Full { n: int } ${TAKEN} command Q { }  commandHandler Q(cmd: Q): int or Full {
          let t = Desk.all(Taken())  if t.count > 0 { fail Full { n: t.count } }  return 0 }`,
     ],
   ])("takes its gate: %s", async (_, members) => {
@@ -101,29 +114,31 @@ describe("a read shaped by a row of a read-gated aggregate", () => {
   it.each([
     [
       "a command that answers something else",
-      `${TAKEN} commandHandler Q(): int { let t = Desk.find(Taken())  return 1 }`,
+      `${TAKEN} command Q { }  commandHandler Q(cmd: Q): int { let t = Desk.find(Taken())  return 1 }`,
       "",
     ],
     [
       "an `exists` over an aggregate anyone may read",
       `criterion Worn() of Desk = exists Badge as g where g.room == this.label
-       queryHandler Q(): Desk[] { let t = Desk.all(Worn())  return t }`,
+       query Q { }
+       queryHandler Q(q: Q): Desk[] { let t = Desk.all(Worn())  return t }`,
       "",
     ],
     [
       "a filter that decides whose rows the read has",
-      "queryHandler Q(): Desk[] { let t = Desk.all()  return t }",
+      "query Q { }  queryHandler Q(q: Q): Desk[] { let t = Desk.all()  return t }",
       "filter exists Booking as b where b.room == this.label",
     ],
     [
       "one written `exposed(…)`",
       `criterion Taken() of Desk = exposed(exists Booking as b where b.room == this.label)
-       queryHandler Q(): Desk[] { let t = Desk.all(Taken())  return t }`,
+       query Q { }
+       queryHandler Q(q: Q): Desk[] { let t = Desk.all(Taken())  return t }`,
       "",
     ],
     [
       "a command that only refuses",
-      `error Full { n: int } ${TAKEN} commandHandler Q(): int or Full {
+      `error Full { n: int } ${TAKEN} command Q { }  commandHandler Q(cmd: Q): int or Full {
          if let t = Desk.find(Taken()) { fail Full { n: 1 } }  return 0 }`,
       "",
     ],
@@ -132,14 +147,14 @@ describe("a read shaped by a row of a read-gated aggregate", () => {
   });
 
   it("does not repeat a gate the body leads with", async () => {
-    const own = `${TAKEN} queryHandler Q(): Desk[]
+    const own = `${TAKEN} query Q { }  queryHandler Q(q: Q): Desk[]
       requires currentUser.role == clerk { let t = Desk.all(Taken())  return t }`;
     expect((await gates("Q", own)).length).toBe(1);
   });
 });
 
 it("is asked once of a page, by its handler", async () => {
-  const page = `${TAKEN} queryHandler Q(): Desk paged { let t = Desk.all(Taken())  return t }`;
+  const page = `${TAKEN} query Q { }  queryHandler Q(q: Q): Desk paged { let t = Desk.all(Taken())  return t }`;
   const ctx = (await load(page)).systems[0]!.subdomains[0]!.contexts[0]!;
   const run = ctx.repositories.flatMap((r) => r.finds).filter((f) => f.synthesized && f.filter);
   expect(run.map((f) => f.requires)).toEqual([undefined]);
@@ -157,7 +172,8 @@ it("is taken from the context that declares the aggregate", async () => {
     context Halls has handlers {
       aggregate Desk has crud { label: string }
       ${TAKEN}
-      queryHandler Q(): Desk[] { let t = Desk.all(Taken())  return t }
+      query Q { }
+      queryHandler Q(q: Q): Desk[] { let t = Desk.all(Taken())  return t }
     }
   }
 }`);

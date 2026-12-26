@@ -1,3 +1,5 @@
-eventsourced-durable-outbox.ddd d/ledger-api/routes.ts host-repository-ports host/repository-ports
+eventsourced-durable-outbox.ddd d/ledger-api/account.routes.ts repository accounts/account.repository
+eventsourced-durable-outbox.ddd d/ledger-api/deadLetter.routes.ts repository accounts/deadLetter.repository
+eventsourced-durable-outbox.ddd d/ledger-api/routes.ts host-schema host/schema
 eventsourced-durable-outbox.ddd d/ledger-api/routes.ts repository accounts/account.repository
 eventsourced-durable-outbox.ddd d/ledger-api/routes.ts repository accounts/deadLetter.repository

@@ -18,13 +18,16 @@ system ValueObjectAnswer {
       event Recorded { offer: Offer id  terms: Terms }
       channel Agreements { carries: Agreed  delivery: broadcast  retention: ephemeral }
 
-      queryHandler TermsOf(offer: Offer id): Terms { let o = Offer.get(offer) return o.terms }
-      queryHandler FallbackOf(offer: Offer id): Window? {
-        let o = Offer.get(offer)
+      query TermsOf { offer: Offer id }
+      queryHandler TermsOf(q: TermsOf): Terms { let o = Offer.get(q.offer) return o.terms }
+      query FallbackOf { offer: Offer id }
+      queryHandler FallbackOf(q: FallbackOf): Window? {
+        let o = Offer.get(q.offer)
         return o.terms.fallback
       }
-      queryHandler QuoteOf(offer: Offer id): Quote {
-        let o = Offer.get(offer)
+      query QuoteOf { offer: Offer id }
+      queryHandler QuoteOf(q: QuoteOf): Quote {
+        let o = Offer.get(q.offer)
         return Quote { terms: o.terms, total: o.terms.price, note: null }
       }
 
@@ -38,9 +41,9 @@ system ValueObjectAnswer {
     }
   }
   api OffersApi has routes(of: Sales) {
-    route GET "/offers/{offer}/terms" -> Offers.TermsOf
-    route GET "/offers/{offer}/fallback" -> Offers.FallbackOf
-    route GET "/offers/{offer}/quote" -> Offers.QuoteOf
+    route GET "/offers/{offer}/terms" send Offers.TermsOf
+    route GET "/offers/{offer}/fallback" send Offers.FallbackOf
+    route GET "/offers/{offer}/quote" send Offers.QuoteOf
   }
   storage primary { type: postgres }
   resource offersState { for: Offers, kind: state, use: primary }

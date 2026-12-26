@@ -91,8 +91,9 @@ const PREFIX = system(`
           filter UnderRoot
         }
         criterion DocsUnder(prefix: string) of Doc = this.path.startsWith(prefix)
-        queryHandler ListDocsUnder(prefix: string): Doc[] {
-          let r = Doc.all(DocsUnder(prefix))
+        query ListDocsUnder { prefix: string }
+        queryHandler ListDocsUnder(q: ListDocsUnder): Doc[] {
+          let r = Doc.all(DocsUnder(q.prefix))
           return r
         }
 `);
@@ -142,16 +143,18 @@ const PRINCIPAL = system(`
           title: string
         }
         criterion Mine of Doc = this.owner == currentUser.tenantId
-        queryHandler ListMine(): Doc[] {
+        query ListMine { }
+        queryHandler ListMine(q: ListMine): Doc[] {
           let r = Doc.all(Mine())
           return r
         }
-        queryHandler GetMine(): Doc {
+        query GetMine { }
+        queryHandler GetMine(q: GetMine): Doc {
           if let x = Doc.find(Mine()) { return x } else { notFound "not_found" }
         }
 `).replace(
   "api A has routes(of: D)",
-  'api A has routes(of: D) {\n      route GET "/docs/mine" -> C.ListMine\n      route GET "/docs/my_one" -> C.GetMine\n    }',
+  'api A has routes(of: D) {\n      route GET "/docs/mine" send C.ListMine\n      route GET "/docs/my_one" send C.GetMine\n    }',
 );
 
 describe("a principal-referencing criterion read agrees with its caller", () => {
@@ -159,7 +162,7 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
     expect(await errors(PRINCIPAL)).toEqual([]);
   });
 
-  it("the route CALLS and the method SIGNATURE agree on arity", async () => {
+  it("the handler CALLS and the method SIGNATURE agree on arity", async () => {
     // The half neither side can check alone: a call passing more arguments
     // than the method declares, or fewer than it requires, is TS2554 in the
     // GENERATED project — green in this repo's own `tsc`, red only in the
@@ -174,17 +177,17 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
     expect(decl, "the repository declares no findMine(...)").toBeDefined();
     const params = decl!.split(/,(?![^{]*\})/).filter((x) => x.trim().length > 0);
     const required = params.filter((x) => !/^\s*\w+\?:/.test(x)).length;
-    const calls = [...pick("/a/routes.ts").matchAll(/await docs\.findMine\(([^)]*)\)/g)].map(
+    const calls = [...pick("/c/dispatch.ts").matchAll(/await docs\.findMine\(([^)]*)\)/g)].map(
       (m) => m[1]!,
     );
     // Both handlers call it: the list read and the single-row read.
     expect(calls).toHaveLength(2);
     for (const args of calls) {
       const n = args.split(/,(?![^{]*\})/).filter((x) => x.trim().length > 0).length;
-      expect(n, `route calls findMine(${args}) but it declares (${decl})`).toBeGreaterThanOrEqual(
+      expect(n, `handler calls findMine(${args}) but it declares (${decl})`).toBeGreaterThanOrEqual(
         required,
       );
-      expect(n, `route calls findMine(${args}) but it declares (${decl})`).toBeLessThanOrEqual(
+      expect(n, `handler calls findMine(${args}) but it declares (${decl})`).toBeLessThanOrEqual(
         params.length,
       );
     }
@@ -202,8 +205,9 @@ const MEMBERSHIP_SYSTEM = `
           tags: Tag id[]
         }
         criterion DocsTagged(t: Tag id) of Doc = this.tags.contains(t)
-        queryHandler ListDocsTagged(t: Tag id): Doc[] {
-          let r = Doc.all(DocsTagged(t))
+        query ListDocsTagged { t: Tag id }
+        queryHandler ListDocsTagged(q: ListDocsTagged): Doc[] {
+          let r = Doc.all(DocsTagged(q.t))
           return r
         }
     `;

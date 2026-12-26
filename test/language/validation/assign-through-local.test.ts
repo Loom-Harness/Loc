@@ -87,8 +87,9 @@ describe("a `let` binds a name once per body", () => {
     const src = `
 system R { subdomain S { context C {
   aggregate Case is optimisticallyConcurrent, has crud { title: string  operation t(n: string) { title := n } }
-  commandHandler H(c: Case id) { let k = Case.get(c)
-    let k = Case.get(c)
+  command H { c: Case id }
+  commandHandler H(cmd: H) { let k = Case.get(cmd.c)
+    let k = Case.get(cmd.c)
     k.t("a") }
   command TCase { id: Case id  n: string }
   commandHandler TCase(cmd: TCase) {

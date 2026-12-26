@@ -38,32 +38,38 @@ async function unusedLets(body: string): Promise<string[]> {
 
 describe("loom.unused-let", () => {
   it("warns on an unread `find` (by id)", async () => {
-    const w = await unusedLets(`commandHandler H(c: Customer id) { let x = Customer.find(c) }`);
+    const w = await unusedLets(
+      `command H { c: Customer id }  commandHandler H(cmd: H) { let x = Customer.find(cmd.c) }`,
+    );
     expect(w).toHaveLength(1);
     expect(w[0]).toContain("'let x' in commandHandler H is never read");
   });
 
   it("warns on an unread `findBy`", async () => {
-    const w = await unusedLets(`commandHandler H(e: string) { let x = Customer.findBy(email: e) }`);
+    const w = await unusedLets(
+      `command H { e: string }  commandHandler H(cmd: H) { let x = Customer.findBy(email: cmd.e) }`,
+    );
     expect(w).toHaveLength(1);
   });
 
   it("warns on an unread `find(<Criterion>)` and an unread `all`", async () => {
     const w = await unusedLets(
-      `commandHandler H(c: string) { let x = Order.find(ByCode(c))  let ys = Order.all(ByCode(c), page: { limit: 5 }) }`,
+      `command H { c: string }  commandHandler H(cmd: H) { let x = Order.find(ByCode(cmd.c))  let ys = Order.all(ByCode(cmd.c), page: { limit: 5 }) }`,
     );
     expect(w).toHaveLength(2);
   });
 
   it("warns on an unread expression binding", async () => {
-    const w = await unusedLets(`commandHandler H(c: string) { let n = c.length }`);
+    const w = await unusedLets(
+      `command H { c: string }  commandHandler H(cmd: H) { let n = cmd.c.length }`,
+    );
     expect(w).toHaveLength(1);
   });
 
   it("does not warn on an unread `get` / `getBy` (an existence check)", async () => {
     expect(
       await unusedLets(
-        `commandHandler H(c: Customer id, e: string) { let x = Customer.get(c)  let y = Customer.getBy(email: e) }`,
+        `command H { c: Customer id  e: string }  commandHandler H(cmd: H) { let x = Customer.get(cmd.c)  let y = Customer.getBy(email: cmd.e) }`,
       ),
     ).toEqual([]);
   });
@@ -79,9 +85,9 @@ describe("loom.unused-let", () => {
   it("does not warn on a binding an operation call mutates, or one read in a nested branch", async () => {
     expect(
       await unusedLets(
-        `commandHandler H(c: string, d: string) {
-          let o = Order.find(ByCode(c))
-          if let p = Order.find(ByCode(d)) { p.place() }
+        `command H { c: string  d: string }  commandHandler H(cmd: H) {
+          let o = Order.find(ByCode(cmd.c))
+          if let p = Order.find(ByCode(cmd.d)) { p.place() }
           if let q = o { q.place() }
         }`,
       ),
@@ -124,7 +130,8 @@ describe("loom.unused-let — each ruled exclusion keeps a sound body clean", ()
     const loom = await buildLoomModel(`
       context C {
         aggregate Note { text: string }
-        commandHandler H(text: string) { let note = Note.create(text: text) }
+        command H { text: string }
+        commandHandler H(cmd: H) { let note = Note.create(text: cmd.text) }
       }
       language Domain { term Note { plural: Notes } }`);
     expect(run(loom, { existenceReads: true, saves: true })).toEqual([]);

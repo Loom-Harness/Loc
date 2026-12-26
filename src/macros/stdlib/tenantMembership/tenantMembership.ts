@@ -52,10 +52,10 @@
 //   criterion HOfUser(u) of H = user == u
 //   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
 //   projection My<Registry> { tenant, name, role } and
-//   queryHandler MyMemberships(): My<Registry>[] — the caller's own active memberships in
+//   queryHandler MyMemberships(query: MyMemberships): My<Registry>[] — the caller's own active memberships in
 //     every tenant (`ignoring tenantOwned`: the tenant switcher's feed), both
 //     gated to a signed-in caller; `routes`
-//     mounts it tenant-less, `route GET "/me/memberships" -> Ctx.MyMemberships`
+//     mounts it tenant-less, `route GET "/me/memberships" send Ctx.MyMemberships`
 //   workflow HFounding — with `founderRole: F`, on <Registry>Founded: unless
 //     the tenant names no owner, `send HInviteFounder` inside `with
 //     currentTenant = e.tenant { … }`, so the founder's invite is a row
@@ -134,6 +134,7 @@ import {
   paren,
   preconditionStmt,
   primType,
+  query,
   queryHandler,
   queryProjection,
   repositoryDecl,
@@ -515,11 +516,17 @@ export default defineMacro({
         ],
         signedIn(),
       ),
-      queryHandler(n.feed, [], namedType(feedRow, { array: true }), [
-        requiresStmt(signedIn()),
-        letStmt("result", memberAccess(nameRef(feedRow), "all", { call: true, args: [] })),
-        returnStmt(nameRef("result")),
-      ]),
+      query(n.feed, []),
+      queryHandler(
+        n.feed,
+        [param("query", namedType(n.feed))],
+        namedType(feedRow, { array: true }),
+        [
+          requiresStmt(signedIn()),
+          letStmt("result", memberAccess(nameRef(feedRow), "all", { call: true, args: [] })),
+          returnStmt(nameRef("result")),
+        ],
+      ),
       command(n.eraseOne, [field("member", idRef(host.name))]),
       commandHandler(
         `${n.eraseOne}Handler`,

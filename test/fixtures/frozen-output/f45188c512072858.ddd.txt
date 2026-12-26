@@ -10,7 +10,8 @@ system Sys {
       }
       
       criterion Recent of Doc = this.subject != ""
-      queryHandler GetRecent(): Doc {
+      query GetRecent { }
+      queryHandler GetRecent(q: GetRecent): Doc {
         if let d = Doc.find(Recent) ignoring softDeletable {
           return d
         } else {

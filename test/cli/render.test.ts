@@ -26,7 +26,7 @@ describe("ddd render", () => {
     const rows = JSON.parse(listed.stdout) as { owner: string; path: string; state: string }[];
     expect(rows.map((r) => r.state)).toEqual(rows.map(() => "present"));
     const quote = rows.find((r) => r.owner === "Sales.GetQuote")!;
-    expect(quote).toMatchObject({ signatures: ["GetQuote(sku: string): string"] });
+    expect(quote).toMatchObject({ signatures: ["GetQuote(q: GetQuote): string"] });
 
     // A hatch stub and a generated file both come back byte-for-byte; nothing
     // is written.

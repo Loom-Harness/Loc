@@ -11,8 +11,10 @@ system S { subdomain M { context C has handlers {
   aggregate Item is optimisticallyConcurrent, has crud { name: string }
   payload Plain { a: int  note: string? }
   command Change { a: int  note: string? }
-  queryHandler P(): Plain { return Plain { a: 1 } }
-  queryHandler Q(): Change { return Change { a: 1 } }
+  query P { }
+  queryHandler P(q: P): Plain { return Plain { a: 1 } }
+  query Q { }
+  queryHandler Q(q: Q): Change { return Change { a: 1 } }
 } } }`;
 
 describe("an omitted optional field", () => {
@@ -42,8 +44,10 @@ system S { subdomain M { context C has handlers {
     entity Line { sku: string  q: int = 2 }
     operation go(b: string) { v := V { x: 1 }  lines += Line { sku: b } }
   }
-  queryHandler P(): Plain { return Plain { } }
-  queryHandler Q(): Change { return Change { } }
+  query P { }
+  queryHandler P(q: P): Plain { return Plain { } }
+  query Q { }
+  queryHandler Q(q: Q): Change { return Change { } }
 } } }`);
     const ctx = loom.systems[0]!.subdomains[0]!.contexts[0]!;
     const answer = (name: string) => ctx.queryHandlers!.find((h) => h.name === name)!.returnValue!;

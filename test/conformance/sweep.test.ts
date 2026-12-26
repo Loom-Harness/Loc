@@ -588,11 +588,12 @@ describe("the attack sweep", () => {
             commandHandler DoWrite(c: Write) { let l = Log.create(n: c.n) }
             command Relay { n: int }
             commandHandler DoRelay(c: Relay) { ${body} }
-            commandHandler Keep(n: int) { let k = Kept.create(n: n) }
+            command Keep { n: int }
+            commandHandler Keep(cmd: Keep) { let k = Kept.create(n: cmd.n) }
             workflow W { on(e: Done) { send Relay { n: 1 } } }
           }
         }
-        api A has routes(of: D) { route POST "/keep" -> C.Keep }
+        api A has routes(of: D) { route POST "/keep" send C.Keep }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
         deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required }

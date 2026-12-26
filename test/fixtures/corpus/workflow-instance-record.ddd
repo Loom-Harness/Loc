@@ -33,22 +33,27 @@ system WorkflowInstanceRecord {
 
       command CreateOrder { code: string }
       commandHandler PlaceOrder(p: CreateOrder): Order id { let o = Order.create(code: p.code)  return o.id }
-      queryHandler Shipment(order: Order id): ShipInstance { let s = Ship.instance(order)  return s }
-      queryHandler Shipments(): ShipInstance paged { let all = Ship.instances()  return all }
-      queryHandler Weight(order: Order id): WeighInstance { let w = Weigh.instance(order)  return w }
-      queryHandler Weights(): WeighInstance paged { let all = Weigh.instances()  return all }
-      queryHandler Remark(order: Order id): string { let s = Ship.instance(order)  return s.remark }
+      query Shipment { order: Order id }
+      queryHandler Shipment(q: Shipment): ShipInstance { let s = Ship.instance(q.order)  return s }
+      query Shipments { }
+      queryHandler Shipments(q: Shipments): ShipInstance paged { let all = Ship.instances()  return all }
+      query Weight { order: Order id }
+      queryHandler Weight(q: Weight): WeighInstance { let w = Weigh.instance(q.order)  return w }
+      query Weights { }
+      queryHandler Weights(q: Weights): WeighInstance paged { let all = Weigh.instances()  return all }
+      query Remark { order: Order id }
+      queryHandler Remark(q: Remark): string { let s = Ship.instance(q.order)  return s.remark }
     }
   }
   api ShippingApi {
-    route POST "/orders" -> Dispatch.PlaceOrder
+    route POST "/orders" send Dispatch.CreateOrder
     route POST "/shipments" send Dispatch.StartShip
-    route GET "/shipments" -> Dispatch.Shipments
-    route GET "/shipments/{order}" -> Dispatch.Shipment
-    route GET "/shipments/{order}/remark" -> Dispatch.Remark
+    route GET "/shipments" send Dispatch.Shipments
+    route GET "/shipments/{order}" send Dispatch.Shipment
+    route GET "/shipments/{order}/remark" send Dispatch.Remark
     route POST "/weights" send Dispatch.StartWeigh
-    route GET "/weights" -> Dispatch.Weights
-    route GET "/weights/{order}" -> Dispatch.Weight
+    route GET "/weights" send Dispatch.Weights
+    route GET "/weights/{order}" send Dispatch.Weight
   }
   storage primary { type: postgres }
   resource dispatchState { for: Dispatch, kind: state, use: primary }

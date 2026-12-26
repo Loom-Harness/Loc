@@ -35,8 +35,9 @@ const FIXTURE = `
       operation rename(to: string) { label := to }
     }
     criterion Seeds of Node = this.parent == "seed"
-    commandHandler fanOut(name: string) {
-      let b = Node.create(parent: "", label: name)
+    command FanOut { name: string }
+    commandHandler fanOut(cmd: FanOut) {
+      let b = Node.create(parent: "", label: cmd.name)
       let rows = Node.all(Seeds, page: { offset: 0, limit: 100 })
       for s in rows {
         let l = Node.create(parent: string(b.id), label: s.label)
@@ -99,7 +100,8 @@ system S {
       operation take(n: int) { stock := stock - n }
       operation tryTake(n: int): int or Short { if n > stock { fail Short { left: stock } }  stock := stock - n  return stock }
     }
-    commandHandler settle(b: Bin id, n: int) {
+    command Settle { b: Bin id  n: int }
+    commandHandler settle(cmd: Settle) {
 ${lines}
     }
   } }
@@ -116,29 +118,29 @@ language Domain { term Bin { plural: Bins } }`;
       ...(loop ? { loop: named(parentFirstSaves(loop.body, loop.savesPerIteration)) } : {}),
     };
   };
-  const GET = "let a = Bin.get(b)";
+  const GET = "let a = Bin.get(cmd.b)";
   const BLOCK = "with currentUser = Janitor { a.take(1) }";
 
   it("saves what the body changed before the block, and nothing again after it", async () => {
-    expect(await body(`${GET}\n a.take(n)\n ${BLOCK}`)).toEqual({
+    expect(await body(`${GET}\n a.take(cmd.n)\n ${BLOCK}`)).toEqual({
       before: [[2, ["a"]]],
       exit: [],
     });
   });
 
   it("saves a created row ahead of the block that changes it", async () => {
-    expect(await body(`let a = Bin.create(name: "x", stock: n)\n ${BLOCK}`)).toEqual({
+    expect(await body(`let a = Bin.create(name: "x", stock: cmd.n)\n ${BLOCK}`)).toEqual({
       before: [[1, ["a"]]],
       exit: [],
     });
   });
 
   it("keeps the exit save of a change after the block", async () => {
-    expect(await body(`${GET}\n ${BLOCK}\n a.take(n)`)).toEqual({ before: [], exit: ["a"] });
+    expect(await body(`${GET}\n ${BLOCK}\n a.take(cmd.n)`)).toEqual({ before: [], exit: ["a"] });
   });
 
   it("saves ahead of each block the row was changed before", async () => {
-    const twice = `${GET}\n a.take(n)\n ${BLOCK}\n a.take(n)\n ${BLOCK}`;
+    const twice = `${GET}\n a.take(cmd.n)\n ${BLOCK}\n a.take(cmd.n)\n ${BLOCK}`;
     expect(await body(twice)).toEqual({
       before: [
         [2, ["a"]],
@@ -149,26 +151,30 @@ language Domain { term Bin { plural: Bins } }`;
   });
 
   it("saves ahead of a branch that holds the block", async () => {
-    expect(await body(`${GET}\n a.take(n)\n if n > 1 { ${BLOCK} }`)).toEqual({
+    expect(await body(`${GET}\n a.take(cmd.n)\n if cmd.n > 1 { ${BLOCK} }`)).toEqual({
       before: [[2, ["a"]]],
       exit: [],
     });
   });
 
   it("saves at the end of a loop's body what a turn changed after the block, and not again after the loop", async () => {
-    const wf = await body(`${GET}\n let rows = Bin.all()\n for r in rows { ${BLOCK}  a.take(n) }`);
+    const wf = await body(
+      `${GET}\n let rows = Bin.all()\n for r in rows { ${BLOCK}  a.take(cmd.n) }`,
+    );
     expect(wf).toEqual({ before: [], exit: [], loop: { before: [], exit: ["a"] } });
   });
 
   it("saves a turn's change ahead of the block when it stands there", async () => {
-    const wf = await body(`${GET}\n let rows = Bin.all()\n for r in rows { a.take(n)  ${BLOCK} }`);
+    const wf = await body(
+      `${GET}\n let rows = Bin.all()\n for r in rows { a.take(cmd.n)  ${BLOCK} }`,
+    );
     expect(wf).toEqual({ before: [], exit: [], loop: { before: [[1, ["a"]]], exit: [] } });
   });
 
   it("adds no save for a row the block does not change, or a branch already saved", async () => {
-    const other = `${GET}\n a.take(n)\n with currentUser = Janitor { let c = Bin.get(b)  c.take(1) }`;
+    const other = `${GET}\n a.take(cmd.n)\n with currentUser = Janitor { let c = Bin.get(cmd.b)  c.take(1) }`;
     expect(await body(other)).toEqual({ before: [], exit: ["a"] });
-    expect((await body(`${GET}\n if n > 1 { a.take(n) }\n ${BLOCK}`)).before).toEqual([]);
+    expect((await body(`${GET}\n if cmd.n > 1 { a.take(cmd.n) }\n ${BLOCK}`)).before).toEqual([]);
   });
 });
 
@@ -180,10 +186,11 @@ describe("deferredCreates", () => {
       stock: int
       operation take(n: int) { precondition n <= stock  stock := stock - n }
     }
-    commandHandler settle(b: Bin id, n: int) {
+    command Settle { b: Bin id  n: int }
+    commandHandler settle(cmd: Settle) {
       let r = Bin.create(name: "receipt", stock: 0)
-      let bin = Bin.get(b)
-      bin.take(n)
+      let bin = Bin.get(cmd.b)
+      bin.take(cmd.n)
     }
   }
   language Domain { term Bin { plural: Bins } }`;
@@ -204,7 +211,7 @@ describe("deferredCreates", () => {
   });
 
   it("keeps the write where the body creates it when a statement reads the aggregate sooner", async () => {
-    const read = GUARD.replace("Bin.get(b)", "Bin.get(r.id)");
+    const read = GUARD.replace("Bin.get(cmd.b)", "Bin.get(r.id)");
     const wf = await handlerNamed(read, "settle");
     expect(deferredCreates(wf.statements, wf.savesAtExit)).toEqual([]);
   });

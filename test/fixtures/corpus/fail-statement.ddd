@@ -65,8 +65,9 @@ system FailStatement {
         return true
       }
 
-      queryHandler Peek(acct: Account id): Account or Refused {
-        if let a = Account.find(acct) {
+      query Peek { acct: Account id }
+      queryHandler Peek(q: Peek): Account or Refused {
+        if let a = Account.find(q.acct) {
           return a
         } else {
           fail Refused { reason: "no such account" }
@@ -103,7 +104,7 @@ system FailStatement {
     route POST "/cap/{acct}" send Ledger.Cap
     route POST "/deposit/{acct}" send Ledger.Deposit
     route POST "/drain" send Ledger.DrainAll
-    route GET "/peek/{acct}" -> Ledger.Peek
+    route GET "/peek/{acct}" send Ledger.Peek
   }
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }

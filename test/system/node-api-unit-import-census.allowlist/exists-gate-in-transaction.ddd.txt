@@ -1,3 +1,4 @@
-exists-gate-in-transaction.ddd d/desks-api/routes.ts host-repository-ports host/repository-ports
-exists-gate-in-transaction.ddd d/desks-api/routes.ts other desks/seat.gates
+exists-gate-in-transaction.ddd d/desks-api/routes.ts host-schema host/schema
 exists-gate-in-transaction.ddd d/desks-api/routes.ts repository desks/seat.repository
+exists-gate-in-transaction.ddd d/desks-api/seat.routes.ts host-schema host/schema
+exists-gate-in-transaction.ddd d/desks-api/seat.routes.ts repository desks/seat.repository

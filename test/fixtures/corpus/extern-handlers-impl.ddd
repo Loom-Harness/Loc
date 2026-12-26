@@ -22,12 +22,15 @@ system ExternHandlerImplSys {
       }
       // The impl saves an order for any caller, so a 403 that leaves the table
       // unchanged shows the gate ran before it.
-      commandHandler PlaceOrder(customerId: string): Order id extern requires customerId != "blocked";
-      queryHandler   GetQuote(sku: string): string extern requires sku != "SKU-FORBIDDEN";
+      command PlaceOrder { customerId: string }
+      commandHandler PlaceOrder(cmd: PlaceOrder): Order id extern requires cmd.customerId != "blocked";
+      query GetQuote { sku: string }
+      queryHandler   GetQuote(q: GetQuote): string extern requires q.sku != "SKU-FORBIDDEN";
       // An expected failure: the impl saves an order, then answers the
       // declared error for `sku: "none"`; the error keeps nothing.
       error OutOfStock { sku: string }
-      commandHandler Reserve(sku: string): Order id or OutOfStock extern;
+      command Reserve { sku: string }
+      commandHandler Reserve(cmd: Reserve): Order id or OutOfStock extern;
       // The same, as the one catcher of a record: dispatched through the bus.
       command HoldOrder { sku: string }
       commandHandler Hold(cmd: HoldOrder): Order id or OutOfStock extern;
@@ -35,9 +38,9 @@ system ExternHandlerImplSys {
   }
   api SalesApi has routes(of: Sales) {
     httpStatus OutOfStock -> 409
-    route POST "/orders"        -> Sales.PlaceOrder
-    route GET  "/quotes/{sku}"  -> Sales.GetQuote
-    route POST "/reservations"  -> Sales.Reserve
+    route POST "/orders"        send Sales.PlaceOrder
+    route GET  "/quotes/{sku}"  send Sales.GetQuote
+    route POST "/reservations"  send Sales.Reserve
     route POST "/holds"         send Sales.HoldOrder
   }
   storage pg { type: postgres }

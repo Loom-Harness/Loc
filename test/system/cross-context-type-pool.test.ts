@@ -144,8 +144,9 @@ system EnumXCtx {
         test "pos" { let a = Away.create(g: Grade.B, title: "abc")  expect(a.g).toBe(B) }
       }
       criterion AwaysByGrade(k: Owner.Grade) of Away = this.g == k
-      queryHandler ListAwaysByGrade(k: Owner.Grade): Away[] {
-        let r = Away.all(AwaysByGrade(k))
+      query ListAwaysByGrade { k: Owner.Grade }
+      queryHandler ListAwaysByGrade(q: ListAwaysByGrade): Away[] {
+        let r = Away.all(AwaysByGrade(q.k))
         return r
       }
     }

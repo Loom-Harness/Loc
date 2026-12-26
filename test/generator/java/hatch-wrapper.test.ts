@@ -37,12 +37,13 @@ system S {
     event Placed { code: string }
     commandHandler PlaceOrder(cmd: Place): Order id extern;
     queryHandler GetQuote(q: Quote): string extern;
-    commandHandler Bump(n: int, note: string) extern;
+    command Bump { n: int  note: string }
+    commandHandler Bump(cmd: Bump) extern;
   } }
   api Api has routes(of: M) {
     route POST "/orders" send C.Place
     route GET "/quote" send C.Quote
-    route POST "/bump" -> C.Bump
+    route POST "/bump" send C.Bump
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -89,17 +90,6 @@ describe("Java hand-written handler wrapper", () => {
     // The stub implements the port, so the body is called the same way.
     expect(file(files, "PlaceOrderHandlerImpl.java")).toContain(
       "public OrderId handle(Place request, PlaceOrderCtx ctx) {",
-    );
-  });
-
-  it("a handler declaring plain parameters receives them as one request keyed by name", async () => {
-    const files = await generateSystemFiles(SRC);
-    expect(file(files, "BumpInput.java")).toContain(
-      "public record BumpInput(int n, String note) {}",
-    );
-    expect(file(files, "BumpHandler.java")).toContain("public void handle(BumpInput request) {");
-    expect(file(files, "ApiRoutesController.java")).toContain(
-      "bumpHandler.handle(new BumpInput(body.n(), body.note()));",
     );
   });
 

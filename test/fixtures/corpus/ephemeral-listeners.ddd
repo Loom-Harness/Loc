@@ -64,14 +64,15 @@ system EphemeralListenersSys {
           shipped += 1
         }
       }
-      queryHandler Stuck(): DeadLetter paged {
+      query Stuck { }
+      queryHandler Stuck(q: Stuck): DeadLetter paged {
         let r = DeadLetter.all()
         return r
       }
     }
   }
   api ShopApi has routes(of: Shop) {
-    route GET "/ops/stuck" -> Orders.Stuck
+    route GET "/ops/stuck" send Orders.Stuck
   }
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

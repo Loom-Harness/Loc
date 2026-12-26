@@ -30,19 +30,21 @@ system HiddenDeadLetter {
         read DeadLetter requires currentUser.role == operator
         write DeadLetter requires currentUser.role == operator
       }
-      commandHandler Redrive(id: DeadLetter id) {
-        let r = DeadLetter.get(id)
+      command Redrive { id: DeadLetter id }
+      commandHandler Redrive(cmd: Redrive) {
+        let r = DeadLetter.get(cmd.id)
         r.retry()
       }
-      queryHandler Stuck(): DeadLetter paged {
+      query Stuck { }
+      queryHandler Stuck(q: Stuck): DeadLetter paged {
         let r = DeadLetter.all()
         return r
       }
     }
   }
   api HallsApi has routes(of: Ops) {
-    route GET "/stuck" -> Halls.Stuck
-    route POST "/redrive/{id}" -> Halls.Redrive
+    route GET "/stuck" send Halls.Stuck
+    route POST "/redrive/{id}" send Halls.Redrive
   }
   storage pg { type: postgres }
   resource hallsState { for: Halls, kind: state, use: pg }

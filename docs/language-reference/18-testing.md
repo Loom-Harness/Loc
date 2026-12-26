@@ -320,8 +320,8 @@ An operation is a route the api writes, by hand or through `has routes(of: …)`
 
 ```ddd
 api A has routes(of: D) {
-  route POST "/echo/{text}" -> Sales.Echo
-  route GET  "/sum/{a}/{b}" -> Sales.Sum
+  route POST "/echo/{text}" send Sales.Echo
+  route GET  "/sum/{a}/{b}" send Sales.Sum
 }
 
 test e2e "handlers and derived routes are called alike" against d {

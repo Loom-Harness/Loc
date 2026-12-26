@@ -113,7 +113,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     sweep: "mask read Note.secret GET /api/notes/titled/{t}",
     edits: [
       {
-        file: "billing-api/routes.ts",
+        file: "billing/dispatch.ts",
         find: "wireList(r.map((e) => noteWire(e, viewer)))",
         replace: 'wireList(r.map((e) => noteWire(e, { role: "agent" } as never)))',
       },

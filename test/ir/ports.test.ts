@@ -32,14 +32,14 @@ system S {
     }
     ${members}
   } }
-  api A has routes(of: D) { route POST "/pay/{token}" -> Billing.Pay }
+  api A has routes(of: D) { route POST "/pay/{token}" send Billing.Pay }
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
   deployable d { platform: ${platform}, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
 }`;
 
-const PAY = `commandHandler Pay(token: string): string {
-      let r = PaymentGateway.charge(token: token, amount: PaymentGateway.quote(amount: 5))
+const PAY = `command Pay { token: string }  commandHandler Pay(cmd: Pay): string {
+      let r = PaymentGateway.charge(token: cmd.token, amount: PaymentGateway.quote(amount: 5))
       return match r {
         ChargeRef c => c.ref,
         CardDeclined d => d.reason
@@ -112,14 +112,16 @@ describe("ports", () => {
 
   it("refuses a port effect in a query handler, not a port read", async () => {
     const effect = await codes(
-      sys(`queryHandler Peek(token: string): string {
-        let r = PaymentGateway.charge(token: token, amount: 1)
+      sys(`query Peek { token: string }  queryHandler Peek(q: Peek): string {
+        let r = PaymentGateway.charge(token: q.token, amount: 1)
         return match r { ChargeRef c => c.ref, CardDeclined d => d.reason }
       }`),
     );
     expect(effect).toContain("loom.effect-in-query");
     const read = await codes(
-      sys(`queryHandler Peek(token: string): int { return PaymentGateway.quote(amount: 1) }`),
+      sys(
+        `query Peek { token: string }  queryHandler Peek(q: Peek): int { return PaymentGateway.quote(amount: 1) }`,
+      ),
     );
     expect(read).not.toContain("loom.effect-in-query");
   });
@@ -130,8 +132,8 @@ describe("ports", () => {
 
   it("refuses a dropped `T or E` port result", async () => {
     const { errors } = await parseString(
-      sys(`commandHandler Pay(token: string): string {
-        PaymentGateway.charge(token: token, amount: 1)
+      sys(`command Pay { token: string }  commandHandler Pay(cmd: Pay): string {
+        PaymentGateway.charge(token: cmd.token, amount: 1)
         return "x"
       }`),
     );

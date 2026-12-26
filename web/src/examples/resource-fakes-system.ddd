@@ -19,20 +19,23 @@ system ResourceFakes {
         name: string
       }
 
-      commandHandler RunNote(name: string): int {
-        files.put("notes/" + name, name)
-        mail.send("ada@example.test", "smtp: " + name, "Note " + name + " via smtp")
+      command RunNote { name: string }
+      commandHandler RunNote(cmd: RunNote): int {
+        files.put("notes/" + cmd.name, cmd.name)
+        mail.send("ada@example.test", "smtp: " + cmd.name, "Note " + cmd.name + " via smtp")
         let fx = rates.get("/rate/usd")
         return 1
       }
 
-      queryHandler PeekNote(name: string): int {
-        let stored = files.get("notes/" + name)
+      query PeekNote { name: string }
+      queryHandler PeekNote(q: PeekNote): int {
+        let stored = files.get("notes/" + q.name)
         return 1
       }
 
-      queryHandler NoteLink(name: string): string {
-        let url = files.signedUrl("notes/" + name)
+      query NoteLink { name: string }
+      queryHandler NoteLink(q: NoteLink): string {
+        let url = files.signedUrl("notes/" + q.name)
         return url
       }
     }
@@ -45,9 +48,10 @@ system ResourceFakes {
         name: string
       }
 
-      commandHandler Archive(name: string): int {
-        disk.put("docs/" + name, name)
-        sesMail.send("ada@example.test", "ses: " + name, "Doc " + name + " via ses")
+      command Archive { name: string }
+      commandHandler Archive(cmd: Archive): int {
+        disk.put("docs/" + cmd.name, cmd.name)
+        sesMail.send("ada@example.test", "ses: " + cmd.name, "Doc " + cmd.name + " via ses")
         return 1
       }
     }
@@ -60,23 +64,24 @@ system ResourceFakes {
         name: string
       }
 
-      commandHandler Announce(name: string): int {
-        sgMail.send("ada@example.test", "sendgrid: " + name, "Blast " + name + " via sendgrid")
+      command Announce { name: string }
+      commandHandler Announce(cmd: Announce): int {
+        sgMail.send("ada@example.test", "sendgrid: " + cmd.name, "Blast " + cmd.name + " via sendgrid")
         return 1
       }
     }
   }
 
   api DeskApi has routes(of: Desk) {
-    route POST "/notes/{name}" -> Desk.RunNote
-    route GET  "/notes/{name}" -> Desk.PeekNote
-    route GET  "/notes/{name}/link" -> Desk.NoteLink
+    route POST "/notes/{name}" send Desk.RunNote
+    route GET  "/notes/{name}" send Desk.PeekNote
+    route GET  "/notes/{name}/link" send Desk.NoteLink
   }
   api VaultApi has routes(of: Vault) {
-    route POST "/vault/{name}" -> Vault.Archive
+    route POST "/vault/{name}" send Vault.Archive
   }
   api CampaignApi has routes(of: Campaign) {
-    route POST "/campaign/{name}" -> Campaign.Announce
+    route POST "/campaign/{name}" send Campaign.Announce
   }
 
   storage pg { type: postgres }

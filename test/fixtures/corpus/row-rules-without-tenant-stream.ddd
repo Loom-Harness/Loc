@@ -28,7 +28,8 @@ system RowRulesWithoutTenantStream {
         apply(e: Sealed) { text := e.text }
       }
       criterion AnyEntry of Entry = this.text != ""
-      queryHandler EntriesUnfiltered(): Entry[] {
+      query EntriesUnfiltered { }
+      queryHandler EntriesUnfiltered(q: EntriesUnfiltered): Entry[] {
         let xs = Entry.all(AnyEntry()) ignoring *
         return xs
       }
@@ -41,7 +42,7 @@ system RowRulesWithoutTenantStream {
     }
   }
   api ShopApi has routes(of: Shop) {
-    route GET "/entries/unfiltered" -> Journal.EntriesUnfiltered
+    route GET "/entries/unfiltered" send Journal.EntriesUnfiltered
   }
   storage primary { type: postgres }
   resource journalLog { for: Journal, kind: eventLog, use: primary }

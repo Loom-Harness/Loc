@@ -379,9 +379,18 @@ It handles `.ddd`, `.ddd.txt`, the string and template literals of `.ts` / `.js`
 ### `extern` before the gates: `scripts/codemod-extern-first.mjs`
 
 A handler writes `extern` right after its signature and the gates after it
-(`commandHandler H(c: C): R extern requires g;`). `node
+(`commandHandler H(cmd: C): R extern requires g;`). `node
 scripts/codemod-extern-first.mjs [--dry-run] <file>…` moves an `extern` written
 after the gates, in `.ddd` files, fenced blocks and template literals.
+
+### Routes that send a record: `scripts/codemod-send-routes.mjs`
+
+A route sends a request record, and a handler takes that record as its one
+parameter. `node scripts/codemod-send-routes.mjs [--dry-run] <file>…` rewrites
+`route … -> Ctx.Handler` to `send Ctx.<Record>` and gives every handler with
+loose parameters (or none) a record named after it, with those parameters as its
+fields. It reads `.ddd` files, fenced blocks and template literals, lists what it
+cannot settle, and exits 2 when anything is left.
 
 ### Paging hand-written tables: `scripts/codemod-paged-table.mjs`
 

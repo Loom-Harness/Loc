@@ -75,8 +75,9 @@ describe("loom.elixir-match-stmt-unsupported — what renders", () => {
           }
         }
       }
-      commandHandler Close(orderId: Order id) {
-        let o = Order.find(orderId)
+      command Close { orderId: Order id }
+      commandHandler Close(cmd: Close) {
+        let o = Order.find(cmd.orderId)
         match o {
           Order x => { x.touch() }
           else => { notFound }

@@ -62,21 +62,23 @@ system HandlerMatchArms {
         if cmd.wanted > 3 { fail OutOfStock { code: cmd.code } }
         return 3 - cmd.wanted
       }
-      queryHandler Pattern(code: string, wanted: int): string or Backorder or OutOfStock {
-        if wanted > 9 { fail OutOfStock { code: code } }
-        let r = Shelf.reserve(code, wanted)
+      query Pattern { code: string  wanted: int }
+      queryHandler Pattern(q: Pattern): string or Backorder or OutOfStock {
+        if q.wanted > 9 { fail OutOfStock { code: q.code } }
+        let r = Shelf.reserve(q.code, q.wanted)
         return match r {
           Reserved ok => ok.code,
           Backorder later => later
         }
       }
-      queryHandler Nested(code: string, wanted: int): string or Backorder or OutOfStock {
-        if wanted > 9 { fail OutOfStock { code: code } }
-        let r = Shelf.reserve(code, wanted)
+      query Nested { code: string  wanted: int }
+      queryHandler Nested(q: Nested): string or Backorder or OutOfStock {
+        if q.wanted > 9 { fail OutOfStock { code: q.code } }
+        let r = Shelf.reserve(q.code, q.wanted)
         return match {
-          wanted == 0 => match {
-            code == "A" => "empty",
-            else => Backorder { code: code, days: 0 }
+          q.wanted == 0 => match {
+            q.code == "A" => "empty",
+            else => Backorder { code: q.code, days: 0 }
           },
           else => match r {
             Reserved ok => ok.code,
@@ -84,27 +86,30 @@ system HandlerMatchArms {
           }
         }
       }
-      queryHandler Carry(code: string, wanted: int): Reserved or Backorder or OutOfStock {
-        if wanted > 9 { fail OutOfStock { code: code } }
-        let r = Shelf.reserve(code, wanted)
+      query Carry { code: string  wanted: int }
+      queryHandler Carry(q: Carry): Reserved or Backorder or OutOfStock {
+        if q.wanted > 9 { fail OutOfStock { code: q.code } }
+        let r = Shelf.reserve(q.code, q.wanted)
         return match {
-          wanted == 0 => Reserved { code: "held", left: 9 },
+          q.wanted == 0 => Reserved { code: "held", left: 9 },
           else => r
         }
       }
-      queryHandler Remaining(code: string, wanted: int): int or Backorder or OutOfStock {
-        if wanted > 9 { fail OutOfStock { code: code } }
-        let r = Shelf.remaining(code, wanted)
+      query Remaining { code: string  wanted: int }
+      queryHandler Remaining(q: Remaining): int or Backorder or OutOfStock {
+        if q.wanted > 9 { fail OutOfStock { code: q.code } }
+        let r = Shelf.remaining(q.code, q.wanted)
         return match r {
           int n => n,
           Backorder later => later
         }
       }
-      queryHandler Probe(code: string, wanted: int): Reserved or OutOfStock {
-        if wanted > 3 { fail OutOfStock { code: code } }
+      query Probe { code: string  wanted: int }
+      queryHandler Probe(q: Probe): Reserved or OutOfStock {
+        if q.wanted > 3 { fail OutOfStock { code: q.code } }
         return match {
-          wanted == 0 => Reserved { code: code, left: 3 },
-          else => Reserved { code: code, left: 3 - wanted }
+          q.wanted == 0 => Reserved { code: q.code, left: 3 },
+          else => Reserved { code: q.code, left: 3 - q.wanted }
         }
       }
     }
@@ -112,11 +117,11 @@ system HandlerMatchArms {
   api ShopApi has routes(of: Shop) {
     httpStatus OutOfStock -> 409
     route POST "/check/{code}" send Stock.CheckStockCommand
-    route GET "/probe/{code}/{wanted}" -> Stock.Probe
-    route GET "/pattern/{code}/{wanted}" -> Stock.Pattern
-    route GET "/nested/{code}/{wanted}" -> Stock.Nested
-    route GET "/carry/{code}/{wanted}" -> Stock.Carry
-    route GET "/remaining/{code}/{wanted}" -> Stock.Remaining
+    route GET "/probe/{code}/{wanted}" send Stock.Probe
+    route GET "/pattern/{code}/{wanted}" send Stock.Pattern
+    route GET "/nested/{code}/{wanted}" send Stock.Nested
+    route GET "/carry/{code}/{wanted}" send Stock.Carry
+    route GET "/remaining/{code}/{wanted}" send Stock.Remaining
   }
   storage primary { type: postgres }
   resource stockState { for: Stock, kind: state, use: primary }

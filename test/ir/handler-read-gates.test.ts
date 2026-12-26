@@ -35,19 +35,21 @@ const SRC = (
         aggregate Note has crud { text: string }
         criterion ByCode(code: string) of Order = this.code == code
         ${opts.policy === false ? "" : `policy { read Order requires ${GATE} }`}
-        queryHandler GetOrderByCode(code: string): Order {
-          ${opts.body ?? "if let x = Order.find(ByCode(code)) { return x } else { notFound }"}
+        query GetOrderByCode { code: string }
+        queryHandler GetOrderByCode(q: GetOrderByCode): Order {
+          ${opts.body ?? "if let x = Order.find(ByCode(q.code)) { return x } else { notFound }"}
         }
-        queryHandler GetNote(noteId: Note id): Note {
-          let n = Note.get(noteId)
+        query GetNote { noteId: Note id }
+        queryHandler GetNote(q: GetNote): Note {
+          let n = Note.get(q.noteId)
           return n
         }
         ${opts.extra ?? ""}
       }
     }
     api A has routes(of: Sales) {
-      route GET "/orders/by_code" -> Shop.GetOrderByCode
-      route GET "/notes/one" -> Shop.GetNote
+      route GET "/orders/by_code" send Shop.GetOrderByCode
+      route GET "/notes/one" send Shop.GetNote
     }
     storage pg { type: postgres }
     resource st { for: Shop, kind: state, use: pg }
@@ -75,8 +77,8 @@ describe("handler read gates — IR (phase ⑥)", () => {
     const { ctx } = await ctxIR(
       SRC("node", {
         audited: true,
-        extra: `queryHandler OrderChangeCount(orderId: Order id): int {
-          let h = Order.history(orderId)
+        extra: `query OrderChangeCount { orderId: Order id }  queryHandler OrderChangeCount(q: OrderChangeCount): int {
+          let h = Order.history(q.orderId)
           return h.count
         }`,
       }),
@@ -91,9 +93,10 @@ describe("handler read gates — IR (phase ⑥)", () => {
           orderId: Order id
           create(orderId: Order id) by orderId { let o = Order.get(orderId) }
         }
-        queryHandler TrackCount(orderId: Order id): int {
+        query TrackCount { orderId: Order id }
+        queryHandler TrackCount(q: TrackCount): int {
           let xs = Track.instances()
-          let one = Track.instance(orderId)
+          let one = Track.instance(q.orderId)
           return xs.count
         }`;
     const { ctx } = await ctxIR(
@@ -115,9 +118,10 @@ describe("handler read gates — IR (phase ⑥)", () => {
           count: int
           on(e: Placed) { count += 1 }
         }
-        queryHandler OverviewCount(orderId: Order id): int {
+        query OverviewCount { orderId: Order id }
+        queryHandler OverviewCount(q: OverviewCount): int {
           let xs = Overview.all()
-          let one = Overview.get(orderId)
+          let one = Overview.get(q.orderId)
           return xs.count
         }`;
     const { ctx } = await ctxIR(
@@ -155,7 +159,8 @@ describe("handler read gates — IR (phase ⑥)", () => {
     const { ctx } = await ctxIR(
       SRC("node", {
         extra: `retrieval Everything() of Order { where this.code != "" }
-        queryHandler ListOrders(): Order paged {
+        query ListOrders { }
+        queryHandler ListOrders(q: ListOrders): Order paged {
           let r = Order.all(Everything())
           return r
         }`,
@@ -191,8 +196,8 @@ describe("handler read gates — IR (phase ⑥)", () => {
   it("gates a commandHandler that reads", async () => {
     const { ctx } = await ctxIR(
       SRC("node", {
-        extra: `commandHandler Touch(orderId: Order id) {
-          let o = Order.get(orderId)
+        extra: `command Touch { orderId: Order id }  commandHandler Touch(cmd: Touch) {
+          let o = Order.get(cmd.orderId)
         }`,
       }),
     );
@@ -271,7 +276,8 @@ describe("handler read gates — reads through a domain service", () => {
     const { ctx } = await ctxIR(
       SRC("node", {
         extra: `${SERVICES}
-        queryHandler MayOpen(code: string): bool { return Desk.mayOpen(code) }`,
+        query MayOpen { code: string }
+        queryHandler MayOpen(q: MayOpen): bool { return Desk.mayOpen(q.code) }`,
       }),
     );
     expect(gatesOf(ctx.queryHandlers?.find((q) => q.name === "MayOpen"))).toBe(1);
@@ -285,9 +291,10 @@ describe("handler read gates — reads through a domain service", () => {
           operation mark(free: bool) { free := free }
         }
         ${SERVICES}
-        commandHandler MarkTicket(ticketId: Ticket id, code: string) {
-          let t = Ticket.get(ticketId)
-          t.mark(Codes.isFree(code))
+        command MarkTicket { ticketId: Ticket id  code: string }
+        commandHandler MarkTicket(cmd: MarkTicket) {
+          let t = Ticket.get(cmd.ticketId)
+          t.mark(Codes.isFree(cmd.code))
         }`,
       }),
     );
@@ -322,7 +329,8 @@ describe("handler read gates — a domain service reading an abstract base", () 
         domainService Fleet {
           operation isFree(plate: string): bool { return Vehicle.find(ByPlate(plate)) == null }
         }
-        queryHandler PlateFree(plate: string): bool { return Fleet.isFree(plate) }`,
+        query PlateFree { plate: string }
+        queryHandler PlateFree(q: PlateFree): bool { return Fleet.isFree(q.plate) }`,
       }),
     );
     const gates = ctx.queryHandlers

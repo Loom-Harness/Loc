@@ -271,9 +271,10 @@ system Denials3 {
         }
       }
 
-      commandHandler Echo(text: string): string {
-        precondition echoText: text != ""
-        return text
+      command Echo { text: string }
+      commandHandler Echo(cmd: Echo): string {
+        precondition echoText: cmd.text != ""
+        return cmd.text
       }
     }
   }

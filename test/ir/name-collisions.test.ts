@@ -121,7 +121,8 @@ system S {
       event Done { n: int }
       aggregate Order has crud { qty: int }
       workflow place { create(n: int) { precondition n > 0 } }
-      commandHandler bumpIt(orderId: Order id) { let o = Order.get(orderId) }
+      command BumpIt { orderId: Order id }
+      commandHandler bumpIt(cmd: BumpIt) { let o = Order.get(cmd.orderId) }
       payload Ping { a: int }
       domainService Calc { operation once(a: int): int { return a } }
     }
@@ -155,7 +156,7 @@ describe("loom.hosted-type-name-collision — one deployable, one namespace per 
     ["workflow", "workflow place { create(n: int) { precondition n > 1 } }"],
     [
       "handler",
-      "aggregate Inv has crud { z: int }\n\n commandHandler bumpIt(i: Inv id) { let o = Inv.get(i) }",
+      "aggregate Inv has crud { z: int }\n\n command Raise { i: Inv id }  commandHandler bumpIt(cmd: Raise) { let o = Inv.get(cmd.i) }",
     ],
     ["payload", "payload Ping { b: int }"],
     ["domain service", "domainService Calc { operation twice(a: int): int { return a + a } }"],
@@ -274,7 +275,7 @@ ${body("B")}
 
   it("refuses one `T or E` result answered by two contexts on a frozen backend only", async () => {
     const handler = (err: (a: string) => string) => (a: string) =>
-      `      error Bad${a} { why: string }\n      commandHandler Try${a}(n: string): string or ${err(a)} { return n }`;
+      `      error Bad${a} { why: string }\n      command Try${a} { n: string }\n      commandHandler Try${a}(cmd: Try${a}): string or ${err(a)} { return cmd.n }`;
     const shared = handler(() => "Missing");
     const ds = codes(await irDiagnostics(sharing(shared, "dotnet")));
     expect(ds).toHaveLength(1);
@@ -473,12 +474,13 @@ system S {
       qty: int
       operation bump(n: int) { qty := qty + n }
     }
-    commandHandler ${handler}(orderId: Order id, n: int) {
-      let o = Order.get(orderId)
-      o.bump(n)
+    command RaiseQty { orderId: Order id  n: int }
+    commandHandler ${handler}(cmd: RaiseQty) {
+      let o = Order.get(cmd.orderId)
+      o.bump(cmd.n)
     }
   } }
-  api A has routes(of: O) { route POST "/orders/{orderId}/bump" -> O.${handler} }
+  api A has routes(of: O) { route POST "/orders/{orderId}/bump" send O.RaiseQty }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable d { platform: dotnet  contexts: [O]  serves: A  dataSources: [s]  port: 8080 }

@@ -55,7 +55,7 @@ describe("read:eventStream@queryHandler", () => {
   ])("refuses an authored stream read on frozen %s", async (p) => {
     const authored = fixture(p).replace(
       "    context Banking has handlers {",
-      "    context Banking has handlers {\n      queryHandler ReadAccountEvents(id: Account id): AccountEvent paged {\n        let e = Account.events(id)\n        return e\n      }",
+      "    context Banking has handlers {\n      query ReadAccountEvents { id: Account id }  queryHandler ReadAccountEvents(q: ReadAccountEvents): AccountEvent paged {\n        let e = Account.events(q.id)\n        return e\n      }",
     );
     const diags: LoomDiagnostic[] = [];
     for (const sys of systemsOf(await buildLoomModel(authored)))

@@ -86,15 +86,17 @@ const PROJECTION_COLUMN_ARG = `projection MyTotals {
  *  `this.<field>` argument rather than an alias, since a criterion HAS
  *  parameters and would otherwise never produce it. */
 const CRITERION_COLUMN_ARG = `criterion Weird of Order = this.tags.contains(this.id)
-    queryHandler ListWeird(): Order[] {
+    query ListWeird { }
+    queryHandler ListWeird(q: ListWeird): Order[] {
       let r = Order.all(Weird)
       return r
     }`;
 
 /** The CONTROL — a bindable argument.  Must stay accepted on every target. */
 const CRITERION_BOUND_ARG = `criterion ByTag(t: Tag id) of Order = this.tags.contains(t)
-    queryHandler ListByTag(t: Tag id): Order[] {
-      let r = Order.all(ByTag(t))
+    query ListByTag { t: Tag id }
+    queryHandler ListByTag(q: ListByTag): Order[] {
+      let r = Order.all(ByTag(q.t))
       return r
     }`;
 

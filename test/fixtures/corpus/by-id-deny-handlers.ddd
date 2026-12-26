@@ -48,13 +48,15 @@ system ByIdDenyHandlers {
         read Secret requires false
       }
 
-      queryHandler FetchSecret(id: Secret id): Secret requires currentUser.role == agent {
-        let o = Secret.get(id)
+      query FetchSecret { id: Secret id }
+      queryHandler FetchSecret(q: FetchSecret): Secret requires currentUser.role == agent {
+        let o = Secret.get(q.id)
         return o
       }
 
-      queryHandler FetchNote(id: Note id): Note requires currentUser.role == agent {
-        let o = Note.get(id)
+      query FetchNote { id: Note id }
+      queryHandler FetchNote(q: FetchNote): Note requires currentUser.role == agent {
+        let o = Note.get(q.id)
         return o
       }
     }
@@ -80,8 +82,8 @@ system ByIdDenyHandlers {
   }
 
   api StoreApi has routes(of: Ops) {
-    route GET "/store/secrets/{id}" -> Store.FetchSecret
-    route GET "/store/notes/{id}" -> Store.FetchNote
+    route GET "/store/secrets/{id}" send Store.FetchSecret
+    route GET "/store/notes/{id}" send Store.FetchNote
   }
   storage primary { type: postgres }
   resource storeState { for: Store, kind: state, use: primary }

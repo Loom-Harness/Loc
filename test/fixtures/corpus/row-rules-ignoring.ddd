@@ -40,19 +40,23 @@ system RowRulesIgnoring {
       criterion AnyMemo of Memo = this.body != ""
       criterion Known of Refund = exists Order as o where o.id == this.order
 
-      queryHandler OrdersAnywhere(): Order[] {
+      query OrdersAnywhere { }
+      queryHandler OrdersAnywhere(q: OrdersAnywhere): Order[] {
         let xs = Order.all(AnyOrder()) ignoring tenantOwned
         return xs
       }
-      queryHandler OrdersUnfiltered(): Order[] {
+      query OrdersUnfiltered { }
+      queryHandler OrdersUnfiltered(q: OrdersUnfiltered): Order[] {
         let xs = Order.all(AnyOrder()) ignoring *
         return xs
       }
-      queryHandler MemosAnywhere(): Memo paged {
+      query MemosAnywhere { }
+      queryHandler MemosAnywhere(q: MemosAnywhere): Memo paged {
         let xs = Memo.all(AnyMemo()) ignoring tenantOwned
         return xs
       }
-      queryHandler KnownRefunds(): Refund[] {
+      query KnownRefunds { }
+      queryHandler KnownRefunds(q: KnownRefunds): Refund[] {
         let xs = Refund.all(Known())
         return xs
       }
@@ -81,10 +85,10 @@ system RowRulesIgnoring {
     }
   }
   api ShopApi has routes(of: Shop) {
-    route GET "/orders/anywhere" -> Sales.OrdersAnywhere
-    route GET "/orders/unfiltered" -> Sales.OrdersUnfiltered
-    route GET "/memos/anywhere" -> Sales.MemosAnywhere
-    route GET "/refunds/known" -> Sales.KnownRefunds
+    route GET "/orders/anywhere" send Sales.OrdersAnywhere
+    route GET "/orders/unfiltered" send Sales.OrdersUnfiltered
+    route GET "/memos/anywhere" send Sales.MemosAnywhere
+    route GET "/refunds/known" send Sales.KnownRefunds
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }

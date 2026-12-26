@@ -76,7 +76,7 @@ commandHandler Place(cmd: PlaceOrder): Order id {
   let o = Order.create(code: cmd.code, region: cmd.region)
   return o.id
 }
-api A has routes(of: D) { route POST "/place" -> Orders.Place }
+api A has routes(of: D) { route POST "/place" send Orders.PlaceOrder }
 ```
 
 ::: tabs backend
@@ -269,7 +269,7 @@ The RFC-7807 fields are derived from the name: `title` is the prettified name (`
 ```ddd
 api A has routes(of: D) {
   httpStatus OutOfStock -> 409
-  route POST "/place" -> Orders.Place
+  route POST "/place" send Orders.PlaceOrder
 }
 ```
 

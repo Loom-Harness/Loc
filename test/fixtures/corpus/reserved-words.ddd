@@ -52,8 +52,9 @@ system ReservedWords {
       // which is why the fix had to reach `whereToSql` and not just the
       // CREATE TABLE.
       criterion TicketsByGroup(g: string) of Ticket = group == g
-      queryHandler ListTicketsByGroup(g: string): Ticket[] {
-        let r = Ticket.all(TicketsByGroup(g))
+      query ListTicketsByGroup { g: string }
+      queryHandler ListTicketsByGroup(q: ListTicketsByGroup): Ticket[] {
+        let r = Ticket.all(TicketsByGroup(q.g))
         return r
       }
 
@@ -70,7 +71,7 @@ system ReservedWords {
   }
 
   api SalesApi has routes(of: Sales) {
-    route GET "/tickets/by_group/{g}" -> Orders.ListTicketsByGroup
+    route GET "/tickets/by_group/{g}" send Orders.ListTicketsByGroup
   }
   storage pg { type: postgres }
   // The reserved names in an INDEX position too — a fourth clause the

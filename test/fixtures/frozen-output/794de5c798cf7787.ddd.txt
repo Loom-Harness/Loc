@@ -13,8 +13,9 @@ system PD {
         body: string
       }
       criterion ThingsByLabel(l: string) of Thing = this.label == l
-      queryHandler ThingsLabelled(l: string): Thing paged {
-        let r = Thing.all(ThingsByLabel(l))
+      query ThingsLabelled { l: string }
+      queryHandler ThingsLabelled(q: ThingsLabelled): Thing paged {
+        let r = Thing.all(ThingsByLabel(q.l))
         return r
       }
       policy {
@@ -30,7 +31,7 @@ system PD {
     }
   }
   api MainApi has routes(of: Core) {
-    route GET "/things/by_label" -> Main.ThingsLabelled
+    route GET "/things/by_label" send Main.ThingsLabelled
   }
   storage primary { type: postgres }
   resource mainState { for: Main, kind: state, use: primary, shape: { Thing: document, Note: document } }

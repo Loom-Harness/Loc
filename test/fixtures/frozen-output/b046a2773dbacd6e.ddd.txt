@@ -40,13 +40,15 @@ system Probe {
       retrieval ByReg(case: string) of Order { where region == case }
       criterion InRegion(case: string) of Order = region == case
 
-      commandHandler BumpR(case: Order id, final: int): Order id {
-        let o = Order.get(case)
+      command BumpR { case: Order id  final: int }
+      commandHandler BumpR(cmd: BumpR): Order id {
+        let o = Order.get(cmd.case)
         let k = [1, 2].where(final => final > 0).count
-        o.bump(final + k)
+        o.bump(cmd.final + k)
         return o.id
       }
-      commandHandler Charge(case: int, do: string): int extern;
+      command Charge { case: int  do: string }
+      commandHandler Charge(cmd: Charge): int extern;
 
       workflow LetW {
         create(do: Order id, final: int) {
@@ -63,8 +65,8 @@ system Probe {
     }
   }
   api A has routes(of: O) {
-    route POST "/a/{case}" -> O.BumpR
-    route POST "/charge" -> O.Charge
+    route POST "/a/{case}" send O.BumpR
+    route POST "/charge" send O.Charge
   }
   storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }

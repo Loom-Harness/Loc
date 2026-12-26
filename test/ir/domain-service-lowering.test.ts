@@ -126,8 +126,9 @@ describe("a bare service call in a workflow / handler body", () => {
         domainService Rules {
           operation verify(a: Account) { precondition a.balance >= 0 }
         }
-        commandHandler Check(id: Account id) {
-          let a = Account.get(id)
+        command Check { id: Account id }
+        commandHandler Check(cmd: Check) {
+          let a = Account.get(cmd.id)
           Rules.verify(a)
         }
       }

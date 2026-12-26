@@ -74,12 +74,12 @@ function model(platform: Platform, v: Variant = {}): string {
         note: string
         ${v.ops ?? CONFIRM}
       }
-      ${v.noQuote ? "" : "queryHandler GetQuote(sku: string): string extern;"}
+      ${v.noQuote ? "" : "query GetQuote { sku: string }  queryHandler GetQuote(q: GetQuote): string extern;"}
       ${v.ctx ?? ""}
     }
   }
   api CApi has routes(of: M) {
-    ${v.noQuote ? "" : 'route GET "/quotes/{sku}" -> C.GetQuote'}
+    ${v.noQuote ? "" : 'route GET "/quotes/{sku}" send C.GetQuote'}
   }
   storage pg { type: postgres }
   resource ordersState { for: C, kind: state, use: pg }

@@ -480,15 +480,16 @@ system W {
         apply(e: Opened) { code := e.code }
       }
       criterion ByCode(c: string) of Ledger = this.code == c
-      queryHandler Coded(c: string): Ledger[] {
-        let xs = Ledger.all(ByCode(c))
+      query Coded { c: string }
+      queryHandler Coded(q: Coded): Ledger[] {
+        let xs = Ledger.all(ByCode(q.c))
         return xs
       }
       aggregate Org has crud { name: string }
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api MainApi has routes(of: Core) { route GET "/coded" -> Main.Coded }
+  api MainApi has routes(of: Core) { route GET "/coded" send Main.Coded }
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource es { for: Main, kind: eventLog, use: pg }
@@ -709,8 +710,9 @@ system M {
   subdomain Core { context C has handlers {
     aggregate Driver has crud { name: string  ssn: string mask unless currentUser.role == hr }
     criterion BySsn(s: string) of Driver = this.ssn == s
-    queryHandler GetDriverBySsn(s: string): Driver {
-      if let d = Driver.find(BySsn(s)) { return d } else { notFound }
+    query GetDriverBySsn { s: string }
+    queryHandler GetDriverBySsn(q: GetDriverBySsn): Driver {
+      if let d = Driver.find(BySsn(q.s)) { return d } else { notFound }
     }
   } }
   api A has routes(of: Core)

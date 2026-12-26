@@ -1679,23 +1679,6 @@ export function isGenericCtor(item: unknown): item is GenericCtor {
     return item === 'paged';
 }
 
-export interface HandlerRef extends langium.AstNode {
-    readonly $container: Route;
-    readonly $type: 'HandlerRef';
-    context: langium.Reference<BoundedContext>;
-    handler: string;
-}
-
-export const HandlerRef = {
-    $type: 'HandlerRef',
-    context: 'context',
-    handler: 'handler'
-} as const;
-
-export function isHandlerRef(item: unknown): item is HandlerRef {
-    return reflection.isInstance(item, HandlerRef.$type);
-}
-
 export interface HeaderItem extends langium.AstNode {
     readonly $container: DeclHeader;
     readonly $type: 'HeaderItem';
@@ -3548,8 +3531,7 @@ export interface Route extends langium.AstNode {
     method: HttpMethod;
     path: string;
     replies: Array<ReplyBind>;
-    sends?: RecordRef;
-    target?: HandlerRef;
+    sends: RecordRef;
 }
 
 export const Route = {
@@ -3558,8 +3540,7 @@ export const Route = {
     method: 'method',
     path: 'path',
     replies: 'replies',
-    sends: 'sends',
-    target: 'target'
+    sends: 'sends'
 } as const;
 
 export function isRoute(item: unknown): item is Route {
@@ -5167,7 +5148,6 @@ export type DddAstType = {
     FunctionDecl: FunctionDecl
     GatewayApp: GatewayApp
     GatheredPart: GatheredPart
-    HandlerRef: HandlerRef
     HeaderItem: HeaderItem
     I18nBlock: I18nBlock
     IdRef: IdRef
@@ -6643,19 +6623,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 path: {
                     name: GatheredPart.path
-                }
-            },
-            superTypes: []
-        },
-        HandlerRef: {
-            name: HandlerRef.$type,
-            properties: {
-                context: {
-                    name: HandlerRef.context,
-                    referenceType: BoundedContext.$type
-                },
-                handler: {
-                    name: HandlerRef.handler
                 }
             },
             superTypes: []
@@ -8274,12 +8241,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 },
                 sends: {
-                    name: Route.sends,
-                    optional: true
-                },
-                target: {
-                    name: Route.target,
-                    optional: true
+                    name: Route.sends
                 }
             },
             superTypes: []

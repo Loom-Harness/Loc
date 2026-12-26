@@ -33,9 +33,12 @@ system X {
     criterion CheaperThan(limit: money, offset: int) of Product = this.price < limit
     criterion HasPoke(p: Pokemon id) of Trainer = this.party.contains(p)
     criterion NamedWith(p: Pokemon id, n: string) of Trainer = this.party.contains(p) && this.name == n
-    queryHandler Cheap(limit: money, offset: int): Product[] { let r = Product.all(CheaperThan(limit, offset)) return r }
-    queryHandler Owners(p: Pokemon id): Trainer[] { let x = Trainer.all(HasPoke(p)) return x }
-    queryHandler OwnersNamed(p: Pokemon id, n: string): Trainer[] { let x = Trainer.all(NamedWith(p, n)) return x }
+    query Cheap { limit: money  offset: int }
+    queryHandler Cheap(q: Cheap): Product[] { let r = Product.all(CheaperThan(q.limit, q.offset)) return r }
+    query Owners { p: Pokemon id }
+    queryHandler Owners(q: Owners): Trainer[] { let x = Trainer.all(HasPoke(q.p)) return x }
+    query OwnersNamed { p: Pokemon id  n: string }
+    queryHandler OwnersNamed(q: OwnersNamed): Trainer[] { let x = Trainer.all(NamedWith(q.p, q.n)) return x }
   } }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
@@ -67,7 +70,8 @@ system X {
     valueObject RefId { code: string }
     aggregate Order is optimisticallyConcurrent, has crud { ref: RefId  alt: RefId? }
     criterion Q(r: RefId, c: string) of Order = ${body}
-    queryHandler H(r: RefId, c: string): Order[] { let x = Order.all(Q(r, c)) return x }
+    query H { r: RefId  c: string }
+    queryHandler H(q: H): Order[] { let x = Order.all(Q(q.r, q.c)) return x }
   } }
   storage p { type: postgres }
   resource s { for: C, kind: state, use: p }
@@ -107,7 +111,8 @@ system X {
     valueObject Meta { inner: Inner  alt: Inner?  label: string }
     aggregate Req is optimisticallyConcurrent, has crud { meta: Meta }
     criterion Q(i: Inner, c: string) of Req = ${body}
-    queryHandler H(i: Inner, c: string): Req[] { let x = Req.all(Q(i, c)) return x }
+    query H { i: Inner  c: string }
+    queryHandler H(q: H): Req[] { let x = Req.all(Q(q.i, q.c)) return x }
   } }
   storage p { type: postgres }
   resource s { for: C, kind: state, use: p }

@@ -79,6 +79,8 @@ export const messages = {
     "`versioned` is spelled `optimisticallyConcurrent`. Write `is optimisticallyConcurrent`: a write then checks the version it read, and a stale one answers 409.",
   "loom.removed-extern-last": (p: { name: unknown }) =>
     `Handler '${p.name}' writes \`extern\` after its gates. It goes right after the signature: \`extern requires <expr>;\`.`,
+  "loom.removed-route-arrow": (p: { ctx: unknown; handler: unknown }) =>
+    `A route sends a request record, it does not name a handler. Write \`send ${p.ctx}.<Record>\`, the \`command\` or \`query\` record '${p.handler}' takes as its one parameter.`,
   "loom.removed-macro-name": (p: { name: unknown; replacement: unknown }) =>
     `The macro '${p.name}' is spelled '${p.replacement}'.`,
   "loom.removed-scaffold": (p: {

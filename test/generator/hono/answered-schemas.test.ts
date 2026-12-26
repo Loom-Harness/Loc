@@ -17,28 +17,38 @@ const SOURCE = `system Answers {
     projection Codes { code: string  fee: Fee  from Order as o  select code = o.code, fee = o.fee }
     payload Quote { fee: Fee  note: string?  tones: Tone[] }
 
-    queryHandler Texts(): string[] extern;
-    queryHandler MaybeText(n: int): string? extern;
-    queryHandler MaybeQuote(n: int): Quote? extern;
-    queryHandler Quotes(): Quote[] extern;
-    queryHandler QuotePage(n: int): Quote paged extern;
-    queryHandler OrderPage(n: int): Order paged extern;
-    queryHandler Orders(c: string): Order[] extern;
-    queryHandler OneOf(n: int): int or Quote extern;
-    queryHandler Dues(): Due paged { let ds = Due.all()  return ds }
-    queryHandler AllCodes(): Codes paged { let cs = Codes.all()  return cs }
+    query Texts { }
+    queryHandler Texts(q: Texts): string[] extern;
+    query MaybeText { n: int }
+    queryHandler MaybeText(q: MaybeText): string? extern;
+    query MaybeQuote { n: int }
+    queryHandler MaybeQuote(q: MaybeQuote): Quote? extern;
+    query Quotes { }
+    queryHandler Quotes(q: Quotes): Quote[] extern;
+    query QuotePage { n: int }
+    queryHandler QuotePage(q: QuotePage): Quote paged extern;
+    query OrderPage { n: int }
+    queryHandler OrderPage(q: OrderPage): Order paged extern;
+    query Orders { c: string }
+    queryHandler Orders(q: Orders): Order[] extern;
+    query OneOf { n: int }
+    queryHandler OneOf(q: OneOf): int or Quote extern;
+    query Dues { }
+    queryHandler Dues(q: Dues): Due paged { let ds = Due.all()  return ds }
+    query AllCodes { }
+    queryHandler AllCodes(q: AllCodes): Codes paged { let cs = Codes.all()  return cs }
   } }
   api ShopApi has routes(of: Sales) {
-    route GET "/texts" -> Shop.Texts
-    route GET "/maybe-text/{n}" -> Shop.MaybeText
-    route GET "/maybe-quote/{n}" -> Shop.MaybeQuote
-    route GET "/quotes" -> Shop.Quotes
-    route GET "/quote-page/{n}" -> Shop.QuotePage
-    route GET "/order-page/{n}" -> Shop.OrderPage
-    route GET "/coded/{c}" -> Shop.Orders
-    route GET "/one-of/{n}" -> Shop.OneOf
-    route GET "/dues" -> Shop.Dues
-    route GET "/all-codes" -> Shop.AllCodes
+    route GET "/texts" send Shop.Texts
+    route GET "/maybe-text/{n}" send Shop.MaybeText
+    route GET "/maybe-quote/{n}" send Shop.MaybeQuote
+    route GET "/quotes" send Shop.Quotes
+    route GET "/quote-page/{n}" send Shop.QuotePage
+    route GET "/order-page/{n}" send Shop.OrderPage
+    route GET "/coded/{c}" send Shop.Orders
+    route GET "/one-of/{n}" send Shop.OneOf
+    route GET "/dues" send Shop.Dues
+    route GET "/all-codes" send Shop.AllCodes
   }
   storage pg { type: postgres }
   resource state { for: Shop, kind: state, use: pg }
