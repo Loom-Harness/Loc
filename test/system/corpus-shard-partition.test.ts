@@ -10,6 +10,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { createVitest } from "vitest/node";
+import { loadShardWeights } from "../_helpers/weighted-shard-sequencer.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const workflow = readFileSync(path.join(root, ".github/workflows/test.yml"), "utf8");
@@ -33,9 +34,10 @@ async function shardFiles(
   });
   try {
     const specs = await v.globTestSpecifications();
-    const Sequencer = v.config.sequence.sequencer;
-    const kept = spec ? await new Sequencer(v).shard(specs) : specs;
-    return kept.map((s) => path.relative(root, s.moduleId)).sort();
+    if (!spec) return specs.map((s) => path.relative(root, s.moduleId)).sort();
+    const sequencer = new v.config.sequence.sequencer(v);
+    const kept = await sequencer.sort(await sequencer.shard(specs));
+    return kept.map((s) => path.relative(root, s.moduleId));
   } finally {
     await v.close();
   }
@@ -74,4 +76,11 @@ describe.each(JOBS)("test.yml `$id` runs every file in exactly one shard", (row)
     for (let i = 1; i <= n; i++) per.push(await shardFiles(row.projects, `${i}/${n}`));
     expect(per.flat().sort(), "union of shards must equal the project, no duplicates").toEqual(all);
   });
+});
+
+it("a shard starts its slowest files first", { timeout: 60_000 }, async () => {
+  const weights = loadShardWeights();
+  const order = (await shardFiles(["unit"], "1/8")).map((f) => weights[f]).filter((w) => w);
+  expect(order.length).toBeGreaterThan(100);
+  expect(order).toEqual([...order].sort((a, b) => b! - a!));
 });
