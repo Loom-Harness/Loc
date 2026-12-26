@@ -12,7 +12,7 @@
 // JS targets, the wire STRING on Flutter — so the default `a < b` comparator
 // orders them wrongly), which is why the predicate lives here rather than twice.
 
-import type { ExprIR } from "../../../ir/types/loom-ir.js";
+import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import {
   containmentRowKey,
   rowShapeByKey,
@@ -96,6 +96,15 @@ export function extendRowScope(
   };
 }
 
+/** The aggregate a list declared on the page holds: `state { rows: Customer[] }`,
+ *  a component's `rows: Customer[]` param. */
+function listedAggregate(type: TypeIR | undefined, ctx: WalkContext): string | undefined {
+  const element = type?.kind === "array" ? type.element : undefined;
+  return element?.kind === "entity" && ctx.aggregatesByName.has(element.name)
+    ? element.name
+    : undefined;
+}
+
 /** The aggregate a `Table`/`DataGrid` `rows:` expression yields ROWS of, for
  *  the purpose of typing its CELLS.
  *
@@ -115,7 +124,9 @@ export function cellRowAggregate(
   ctx: WalkContext,
 ): string | undefined {
   if (!rowsArg) return undefined;
-  if (rowsArg.kind === "ref") return ctx.listRowAggregates?.get(rowsArg.name);
+  if (rowsArg.kind === "ref") {
+    return ctx.listRowAggregates?.get(rowsArg.name) ?? listedAggregate(rowsArg.type, ctx);
+  }
   // A CONTAINMENT read — `noteById.data.lines` on a detail page — yields rows
   // of the contained PART, and is the third reason a list cell walked with an
   // unknown row type (F-021).  Tried before the `rows.items` envelope shape

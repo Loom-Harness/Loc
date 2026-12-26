@@ -51,9 +51,9 @@ component Hero(
   }
 }
 
-component FeatureCard(iconName: string, title: string, body: string) {
+component FeatureCard(icon: slot, title: string, body: string) {
   body: Card {
-    Group { Icon { name: iconName, size: "md" }, Heading { title, level: 4 } },
+    Group { icon, Heading { title, level: 4 } },
     Text { body }
   }
 }

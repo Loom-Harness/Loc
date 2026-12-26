@@ -720,8 +720,8 @@ system DevPlatform {
 
         // Kitchen-sink page — the remaining walker primitives + the page
         // metadata props (description / ogImage / canonical) + Sticky.
-        page Kitchen {
-            route: "/kitchen"
+        page Kitchen(id: Project id) {
+            route: "/kitchen/:id"
             title: "Kitchen sink"
             description: "Every remaining primitive on one page"
             ogImage: "/og-kitchen.png"
@@ -749,7 +749,7 @@ system DevPlatform {
                 DestroyForm { of: Project },
                 WorkflowForm { runs: registerProject },
                 QueryView {
-                    of: ProjectsApi.Project.all,
+                    of: ProjectsApi.Project.byId(id),
                     single: true,
                     loading: Skeleton { count: 1 },
                     error: Alert { "err" },

@@ -330,38 +330,12 @@ export interface WalkResult {
 
 /** Component names the React walker accepts as the TOP-LEVEL `body:`
  *  of a page or component.  Used by `isWalkableLayoutBody` to fast-
- *  fail dispatch when a body is neither a scaffold archetype nor a
- *  layout primitive — those pages stay silent.  Exported so the
+ *  fail dispatch when a body is no page element: it renders no page, which
+ *  `src/system/give-up-report.ts` reports.  Exported so the
  *  conformance completeness guard
  *  (`test/conformance/showcase-completeness.test.ts`) can assert the
- *  showcase fixture exercises every walker primitive.
- *
- *  Note: this is a STRICT SUBSET of the registry's layout-group TSX
- *  renderers — `Action` and `For` are child primitives, not meaningful
- *  as top-level page bodies (Action is a button child of a Toolbar; For
- *  renders as JSX children).  Kept as a hand-list so editing one
- *  primitive in the registry doesn't accidentally promote it to
- *  page-body-eligible.  The completeness test
- *  (`test/language/walker-stdlib-completeness.test.ts`) pins the
- *  language-side admissibility sets against the registry; this set
- *  is a different concern (page-body eligibility) and stays here as
- *  a filtered view of `WALKER_LAYOUT_PRIMITIVES` — the exclusion list
- *  below is the load-bearing piece, not the included names. */
-const NON_PAGE_BODY_LAYOUT_PRIMITIVES: ReadonlySet<string> = new Set<string>([
-  // Action — single-button operation invocation; child of Toolbar, not
-  // a page body root.
-  "Action",
-  // For — list-comprehension; renders as JSX children, not a page body.
-  "For",
-  // (MultilineField / SelectField are NOT here: they are real controlled
-  // inputs, page-body-eligible exactly like Field / Toggle.  `Switch` is not in
-  // the stdlib at all — page-metamodel.md subsumes it under `match`, and Toggle
-  // is the bool input.)
-]);
-
-export const STDLIB_LAYOUT_COMPONENTS: ReadonlySet<string> = new Set(
-  [...WALKER_LAYOUT_PRIMITIVES].filter((n) => !NON_PAGE_BODY_LAYOUT_PRIMITIVES.has(n)),
-);
+ *  showcase fixture exercises every walker primitive. */
+export const STDLIB_LAYOUT_COMPONENTS: ReadonlySet<string> = WALKER_LAYOUT_PRIMITIVES;
 
 export function isWalkableLayoutBody(
   body: ExprIR | undefined,
