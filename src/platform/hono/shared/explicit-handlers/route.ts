@@ -10,7 +10,7 @@ import {
   EVENT_STREAM_METHOD,
   recordsEvents,
 } from "../../../../generator/typescript/event-stream-read.js";
-import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
+import { NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { openRepository, repositoryRef } from "../../../../generator/typescript/open-repository.js";
 import {
   answerHeld,

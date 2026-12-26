@@ -634,8 +634,8 @@ export interface Entry {
   /** The places a value the entry answers with leaves the service; empty for
    *  a kind whose `masks` is `none`. */
   readonly maskPoints: readonly MaskPoint[];
-  /** The route's handler judges the request's credential itself: it binds the
-   *  `Authorization` or `Cookie` header, or the raw body a signature covers. */
+  /** The route's handler judges the request itself: it binds the raw body, which
+   *  a signature covers. */
   readonly ownCredential?: true;
 }
 
@@ -665,19 +665,13 @@ export function admitsAnonymous(gates: readonly ExprIR[]): boolean {
   );
 }
 
-/** Does the route hand its handler the request's own credential: the
- *  `Authorization` or `Cookie` header, or the raw body a signature covers?  Its
- *  sender signs in to nothing here (a webhook), so the token is the handler's to
- *  judge.  Any other bound header says nothing about who is calling. */
+/** Does the route hand its handler the raw body, which a signature covers?  Its
+ *  sender signs in to nothing here (a webhook), so a credential on the request is
+ *  the handler's to judge.  A route cannot bind the `Authorization` or `Cookie`
+ *  header (`loom.route-send-binding`), and any other bound header says nothing
+ *  about who is calling. */
 function bindsCredential(route: RouteIR): boolean {
-  return (
-    route.binding.kind === "send" &&
-    route.binding.binds.some(
-      (b) =>
-        b.source === "raw-body" ||
-        (b.source === "header" && /^(authorization|cookie)$/i.test(b.wire)),
-    )
-  );
+  return route.binding.kind === "send" && route.binding.binds.some((b) => b.source === "raw-body");
 }
 
 /** The deployable requires sign-in: every backend installs its authentication

@@ -62,6 +62,7 @@ import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-o
 import { hasObservers } from "../../plan/observers.js";
 import { orgSwitchCallsOf } from "../../plan/org-switch.js";
 import { pageCallsOf } from "../../plan/page-calls.js";
+import { isPublicPage } from "../../plan/public-pages.js";
 import {
   authoredRoutesToScaffoldedQueryReads,
   isScaffoldedQueryRead,
@@ -102,6 +103,7 @@ import { hasListMembership } from "../../util/list-membership.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
 import { pagedRowRead, pagingControls, returnedListRead } from "../../util/paged-run.js";
 import { hasParamTerm } from "../../util/param-term.js";
+import { handlesVisitors } from "../../util/principal-presence.js";
 import { routedPagedRun } from "../../util/routed-handler.js";
 import { tenancySlot } from "../../util/row-scope.js";
 import { type SessionEffect, sessionEffectHosts } from "../../util/session-effects.js";
@@ -817,6 +819,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "a member named by a keyword or contract verb (`operation find()`, `enum E { type }`)",
     backend: (ctx) => keywordNamedMembers(ctx),
   },
+  "page:public@ui": {
+    label: "a page shown without sign-in (`requires true` under `auth: ui`)",
+    ui: (ui, _sys, d) =>
+      d.auth?.ui || d.auth?.required
+        ? ui.pages.filter(isPublicPage).map((p) => ({
+            what: `page '${p.name}' of ui '${ui.name}'`,
+            source: ui.name,
+            origin: p.origin,
+          }))
+        : [],
+  },
   "param:inputOnly@create": {
     label: "an input-only create param (named by no field, read by the create's body)",
     backend: (ctx) =>
@@ -1043,6 +1056,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       });
       return uses;
     },
+  },
+  "read:visitorPrincipal@handler": {
+    label: "a handler that tests whether anybody is signed in (`currentUser != null`)",
+    backend: (ctx) =>
+      [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+        .filter((h) => !h.extern && handlesVisitors(h))
+        .map((h) => ({
+          what: `handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+          origin: h.origin,
+        })),
   },
   "realtime:rowRuledNotice@channel": {
     label: "a browser notice for a row-ruled source's event (a broadcast channel carries it)",

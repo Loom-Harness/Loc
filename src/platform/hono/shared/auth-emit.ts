@@ -725,7 +725,7 @@ function renderMiddleware(
     closedOrgless === undefined
       ? []
       : [
-          `  if (${optional ? "(open || " : ""}!routes.some((r) => ORGLESS_ENTRY_ROUTES.has(routeKey(r.method, r.path)))${optional ? ")" : ""} && (await orgIsClosed(${org}))) {`,
+          `  if (${optional ? "(open || " : ""}!ORGLESS_ENTRY_ROUTES.has(route)${optional ? ")" : ""} && (await orgIsClosed(${org}))) {`,
           ...orVisitor("    "),
           `    return orgClosedForbidden(c, ${org});`,
           "  }",
@@ -1068,9 +1068,7 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
     // The miss path binds the caller's pending invites first, and so does the
     // own-memberships feed: a verified e-mail claims the invited rows addressed
     // to it, one per tenant where the caller is not already active.
-    const feed = matchedRoutes(c).some(
-      (r) => r.method !== "ALL" && MEMBERSHIP_FEED_ROUTES.has(routeKey(r.method, r.path)),
-    );
+    const feed = MEMBERSHIP_FEED_ROUTES.has(answeringRoute(c) ?? "");
     if ((role === null || feed) && user.isSystem !== true && user.${bindEmail} != null && user.${bindVerified} === true) {
       await roles.bind(String(user.${membershipIdField}), String(user.${bindEmail}), ${bindName});
       if (org !== "") role = await roles.roleOf(String(user.${membershipIdField}), org);
@@ -1084,9 +1082,7 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
       }`
         : ""
     }
-      const exempt = matchedRoutes(c).some(
-        (r) => r.method !== "ALL" && MEMBERSHIP_ROLE_EXEMPT_ROUTES.has(routeKey(r.method, r.path)),
-      );
+      const exempt = MEMBERSHIP_ROLE_EXEMPT_ROUTES.has(answeringRoute(c) ?? "");
       if (!exempt${recordsAccess && admitsMember ? ' && c.get("accessEntry") !== true' : ""}) return membershipForbidden(c);
     }
     (user as { role?: string | null }).role = role;${grants?.source === "membership" ? "\n    applyRolePermissions(user, role);" : ""}
@@ -1120,7 +1116,7 @@ const OPTIONAL_SIGN_IN_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JS
 function answersWithoutSignIn(c: Context): boolean {
   return (
     c.req.path === new URL(c.req.url).pathname &&
-    matchedRoutes(c).some((r) => r.method !== "ALL" && ANONYMOUS_ROUTES.has(routeKey(r.method, r.path)))
+    ANONYMOUS_ROUTES.has(answeringRoute(c) ?? "")
   );
 }
 
@@ -1168,6 +1164,15 @@ export function routeKey(method: string, path: string): string {
   return \`\${method.toUpperCase()} \${path.replace(/:([A-Za-z0-9_]+)/g, "{$1}")}\`;
 }
 
+/** The key of the route that answers the request, or undefined when none does:
+ *  the first the router matched, which is the one the dispatcher runs (middleware
+ *  registers under \`ALL\`).  Another route whose pattern also fits the path
+ *  (\`/api/orders/:id\` beside \`/api/orders/export\`) says nothing about it. */
+function answeringRoute(c: Context): string | undefined {
+  const first = matchedRoutes(c).find((r) => r.method !== "ALL");
+  return first === undefined ? undefined : routeKey(first.method, first.path);
+}
+
 ${tenantContextSeam}${closedOrgless === undefined ? "" : renderClosedOrgSeam(closedOrgless)}
 ${grants ? renderRoleGrantsSeam(grants, shared) : ""}
 /** Decodes the request's JWT into a User and binds it twice: to the ambient
@@ -1197,17 +1202,15 @@ export const authMiddleware = createMiddleware<{
   // the raw pathname is how the client spelled it.  An anonymous route admits
   // only its canonical spelling — an encoded spelling of one is gated like
   // any other route.
-  // The routes that answer this request, read off the router's own match (the
-  // one the dispatcher runs; middleware registers under \`ALL\`).  Routing comes
-  // before authentication (RFC 9110 §15.5.2, §15.5.4): a path nothing serves
-  // falls through to the 404 handler, and a wrong verb to the 405 one, rather
-  // than being challenged.
-  const routes = matchedRoutes(c).filter((r) => r.method !== "ALL");
+  // Routing comes before authentication (RFC 9110 §15.5.2, §15.5.4): a path
+  // nothing serves falls through to the 404 handler, and a wrong verb to the 405
+  // one, rather than being challenged.
+  const route = answeringRoute(c);
 ${
   optional
     ? `  const open = answersWithoutSignIn(c);
   if (open) {
-    const knows = routes.some((r) => OPTIONAL_SIGN_IN_ROUTES.has(routeKey(r.method, r.path)));
+    const knows = OPTIONAL_SIGN_IN_ROUTES.has(route ?? "");
     if (!knows || !presentsCredential(c.req.raw)) {
       await next();
       if (knows) markAnswerByCaller(c);
@@ -1215,15 +1218,12 @@ ${
     }
   }
 `
-    : `  if (
-    c.req.path === new URL(c.req.url).pathname &&
-    routes.some((r) => ANONYMOUS_ROUTES.has(routeKey(r.method, r.path)))
-  ) {
+    : `  if (c.req.path === new URL(c.req.url).pathname && ANONYMOUS_ROUTES.has(route ?? "")) {
     await next();
     return;
   }
 `
-}  if (routes.length === 0) {
+}  if (route === undefined) {
     await next();
     return;
   }

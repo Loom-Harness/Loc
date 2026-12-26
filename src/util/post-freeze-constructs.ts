@@ -149,6 +149,9 @@ const SORTED = [
    *  contract verb (`operation find()`, `enum E { import }`).  Only the live
    *  targets are checked to spell them. */
   "name:keyword@member",
+  /** A page that shows without sign-in, `requires true` on a ui with `auth: ui`
+   *  (`src/ir/plan/public-pages.ts`). */
+  "page:public@ui",
   /** A create param naming no field that the create's body reads: input only,
    *  carried on the request and never stored (`inputOnlyCreateParams`,
    *  `src/ir/plan/input-only-create.ts`). */
@@ -210,6 +213,10 @@ const SORTED = [
    *  membership the token role's grants join the token's
    *  (`src/ir/plan/effective-permissions.ts`). */
   "read:roleGrants@principal",
+  /** A handler that tests `currentUser` before it reads it (`handlesVisitors`,
+   *  `src/ir/util/principal-presence.ts`): on a `requires true` route it knows a
+   *  signed-in caller. */
+  "read:visitorPrincipal@handler",
   /** A broadcast event of a row-ruled source: a browser receives only its
    *  name and source id (`src/ir/plan/row-ruled-events.ts`). */
   "realtime:rowRuledNotice@channel",
