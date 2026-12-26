@@ -1,0 +1,8 @@
+{
+  "title": "A bare number written as a `money` argument, answer or `match` arm is a decimal value in the domain and on the wire",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "The conversion is in the shared lowering, so a frozen target follows it; checked on the live target only."
+}

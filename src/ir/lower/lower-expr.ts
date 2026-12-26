@@ -70,6 +70,7 @@ import {
   isWithExpr,
   type TemplateStr,
 } from "../../language/generated/ast.js";
+import { literalSlot } from "../../language/literal-slot.js";
 import {
   contextsReadBy,
   type ModelTextIndex,
@@ -1854,6 +1855,8 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
   if (!expr) return lit("null", "null");
   if (isStringLit(expr)) return lit("string", expr.value);
   if (isTemplateStr(expr)) return lowerTemplateString(expr, env);
+  const declared = declaredNumber(expr);
+  if (declared) return declared;
   if (isIntLit(expr)) return lit("int", String(expr.value));
   if (isDecLit(expr)) return lit("decimal", expr.value);
   if (isPrimitiveConversion(expr)) {
@@ -2698,7 +2701,11 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
       kind: "call",
       callKind: "page-api-op",
       name: probe.id,
-      args,
+      args: sentNumbers(
+        args,
+        passed.map((a) => a.name),
+        probe.params,
+      ),
       argNames: passed.map((a) => a.name),
       pageApiOp: {
         apiName: receiver.name,
@@ -3367,7 +3374,7 @@ export function remoteApiCall(
     kind: "call",
     callKind: "remote-api-op",
     name: operationId,
-    args,
+    args: sentNumbers(args, argNames, opDef.params),
     ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
     remoteApiOp: {
       resourceName,
@@ -3938,6 +3945,35 @@ function tryPromoteNumericLit(expr: Expression, target: PrimitiveName): ExprIR |
   return null;
 }
 
+/** A number written straight into a call argument or a `return`, as a literal of the type
+ *  declared there. */
+function declaredNumber(expr: Expression): ExprIR | null {
+  if (!isIntLit(expr) && !isDecLit(expr) && !(isUnaryExpr(expr) && expr.op === "-")) return null;
+  const slot = literalSlot(expr);
+  return slot?.kind === "primitive" ? tryPromoteNumericLit(expr, slot.name) : null;
+}
+
+/** The arguments of a call on an api, each bare number of a `money` parameter written as a
+ *  `money`: the parameters are the api's derived operation set, which has no declaration to
+ *  ask at the number (`declaredNumber`). */
+function sentNumbers(
+  args: ExprIR[],
+  argNames: readonly (string | undefined)[],
+  params: readonly { name: string; type?: TypeIR }[],
+): ExprIR[] {
+  return args.map((arg, i) => {
+    const name = argNames[i];
+    const declared = (name === undefined ? params[i] : params.find((p) => p.name === name))?.type;
+    const type = declared?.kind === "optional" ? declared.inner : declared;
+    if (type?.kind !== "primitive" || type.name !== "money") return arg;
+    const sign = arg.kind === "unary" && arg.op === "-" ? "-" : "";
+    const number = arg.kind === "unary" && sign ? arg.operand : arg;
+    return number.kind === "literal" && (number.lit === "int" || number.lit === "decimal")
+      ? { ...number, lit: "money", value: `${sign}${number.value}` }
+      : arg;
+  });
+}
+
 /** Wrap a value-IR in a `convert` IR with target=string so backends
  *  emit the same to-string form they'd produce for an explicit
  *  `string(x)` source-level call.  Used by the lowering binary
@@ -4232,7 +4268,7 @@ function routeOpCall(
     kind: "call",
     callKind: "page-api-op",
     name: route.id,
-    args,
+    args: sentNumbers(args, argNames, route.params),
     ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
     pageApiOp: {
       apiName: api,
@@ -4268,7 +4304,7 @@ export function pageApiOpCall(
     kind: "call",
     callKind: "page-api-op",
     name: operationId,
-    args,
+    args: sentNumbers(args, argNames, opDef.params),
     ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
     pageApiOp: {
       apiName: api,
