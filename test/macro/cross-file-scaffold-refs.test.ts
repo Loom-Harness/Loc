@@ -20,11 +20,9 @@ import * as path from "node:path";
 import { URI } from "langium";
 import { NodeFileSystem } from "langium/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { parseProject } from "../../src/cli/project.js";
-import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
-import { generateSystemsFromLoom } from "../../src/system/index.js";
 import { diagText } from "../_helpers/diagnostics.js";
+import { generateSystemFilesFromProject } from "../_helpers/generate.js";
 
 const UNKNOWN_SUBDOMAIN = /references unknown Subdomain/;
 
@@ -148,11 +146,7 @@ describe("a ui in a file of its own", () => {
         fs.mkdirSync(at);
         if (ui) fs.writeFileSync(path.join(at, "ui.ddd"), ui);
         fs.writeFileSync(path.join(at, "main.ddd"), main);
-        const project = await parseProject(path.join(at, "main.ddd"));
-        expect(project.diagnostics.filter((d) => d.includes(" error: "))).toEqual([]);
-        const errors = validateLoomModel(project.loom).filter((d) => d.severity === "error");
-        expect(errors).toEqual([]);
-        return generateSystemsFromLoom(project.loom).files;
+        return generateSystemFilesFromProject(path.join(at, "main.ddd"));
       };
       const one = await generate("one", model(UI));
       const split = await generate("split", `import "./ui.ddd"\n${model("")}`, UI);

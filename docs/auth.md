@@ -613,7 +613,7 @@ A request on an aggregate row is refused in one order, decided once in
 | 5 | leading `requires` that reads the row (a field, a derived, a call to the aggregate's own function); the write scope | 403 / 404 |
 | 6 | version (`If-Match`) | 409 |
 | 7 | `when` | 409 |
-| 8 | preconditions, invariants | 409 / 422 |
+| 8 | preconditions, invariants | 422; 500 for an invariant an operation body breaks |
 
 On a merge-patch `update` (RS-47 in `conformance-semantics.md`) a `requires`
 that reads a parameter reads the merged value — the stored one when the body
@@ -656,7 +656,7 @@ too.  The order is:
 | 6 | leading `requires` that reads the row | 403 |
 | 7 | version (`If-Match`) | 409 |
 | 8 | `when` | 409 |
-| 9 | preconditions, invariants | 409 / 422 |
+| 9 | preconditions, invariants | 422; 500 for an invariant an operation body breaks |
 
 ```ddd
 policy { read Item requires currentUser.role == manager }
@@ -2475,9 +2475,21 @@ contract classes those variables as `boot`, so compose and the k8s chart must
 wire them.
 <!-- gate: `test/e2e/lifecycle-e2e.test.ts` -->
 
+The one-line block binds all three to their canonical variables:
+
 ```ddd
-auth { oidc { issuer: env("OIDC_ISSUER") clientId: "gate" audience: env("OIDC_AUDIENCE") } }
+user { id: string  role: string }
+auth { provider: keycloak }
 ```
+
+| Variable | What it is |
+| -------- | ---------- |
+| `OIDC_ISSUER` | the provider's issuer URL, as it stands in a token's `iss` |
+| `OIDC_CLIENT_ID` | the client this system signs in as |
+| `OIDC_AUDIENCE` | the audience a token must name (`aud`) |
+
+The generated `docker-compose.yml` sets them for the bundled dev Keycloak.
+Without one the server does not start:
 
 ```json
 {"ts":"2026-11-13T05:30:00.000Z","level":"error","event":"config_missing","setting":"issuer","vars":"OIDC_ISSUER"}

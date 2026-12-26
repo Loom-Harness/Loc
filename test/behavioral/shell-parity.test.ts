@@ -44,12 +44,12 @@ describe("normalizeAriaSnapshot", () => {
 });
 
 describe("heexShowcase", () => {
-  it("is the showcase with the ui on a dev-stub Phoenix deployable", () => {
+  it("is the showcase with the ui on a Phoenix deployable", () => {
     const src = readFileSync(new URL(`../behavioral/${SHOWCASE}`, import.meta.url), "utf8");
     const heex = heexShowcase(src);
     expect(heex).toContain("platform: elixir");
     expect(heex).toContain("ui: Shop { SalesApi: phoenixApp }");
-    for (const gone of ["__FRAMEWORK__", "__FRONTEND__", "oidc", "test e2e", "deployable api"]) {
+    for (const gone of ["__FRAMEWORK__", "__FRONTEND__", "test e2e", "deployable api"]) {
       expect(heex).not.toContain(gone);
     }
   });
