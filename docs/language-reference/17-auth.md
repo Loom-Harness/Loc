@@ -705,7 +705,7 @@ policy { allow share on Category when currentUser.role == manager }
 or(eq(schema.categories.tenantId, requireCurrentUser().operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenantId, schema.categories.tenantId)), and(not(eq(schema.categoryShares.revoked, true)), and(eq(schema.categoryShares.user, requireCurrentUser().id), eq(schema.categoryShares.tenantId, requireCurrentUser().operatingTenant)))), /* CategoryShare's own read scope */)})`)
 // <api>/categoryShare.routes.ts — the share gate, then write access to the row
 if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: allow share on Category");
-if (!(((await new CategoryRepository(db, events).findWritableByIdAndTenantId(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenantId == organizationContext.org");
+if (!(((await new CategoryRepository(work).findWritableByIdAndTenantId(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenantId == organizationContext.org");
 ```
 ::: end
 
@@ -1117,10 +1117,10 @@ workflow closeOrder {
 == node
 ```ts
 // host/workflows.ts — the reaction binds the principal its sends run as
-export async function closeOrderStartShipped(db, events, e: Events.Shipped): Promise<void> {
-  const currentUser = systemPrincipal();          // auth/middleware.ts
+export async function closeOrderStartShipped(work: Work<StoreCaller>, e: Events.Shipped): Promise<void> {
+  const currentUser = work.caller.user;           // the system: `reacting` opened the work
   // …
-  await dispatchFinishOrder(db, events, { id: e.order }, currentUser);
+  await dispatchFinishOrder(work, { id: e.order });
 }
 // ord/dispatch.ts — the handler evaluates the gate
 if (!((currentUser.isSystem === true) || (currentUser.permissions).includes("d.close")))

@@ -432,8 +432,7 @@ operation close() requires currentUser.permissions.contains(ordersClose) { open 
 // node, auth/middleware.ts (membership system)
 const ROLE_GRANTS: Readonly<Record<string, readonly string[]>> = {"admin":["shop.membersAdd"],"manager":["shop.ordersClose","shop.ordersRead"],"clerk":["shop.ordersRead"]};
 // after the membership lookup:
-(user as { role?: string | null }).role = role;
-applyRolePermissions(user, role); // role's grants, or the token's when role is null
+const member = withRole(user, role); // role's grants, or the token's when role is null
 ```
 
 A clerk whose token carries `shop.ordersClose` is refused `close` (403); a manager whose token carries nothing is admitted (corpus `effective-permissions`, and `role-grants-token` for the system without membership). Rendered on `platform: node`; the frozen backends refuse the fixtures.
@@ -1310,9 +1309,9 @@ workflow touchLedgers {
 ```ts
 // node / Hono — the body's changes run in one transaction; each handler
 // loads its row through `getById` (the write-scope load) before the mutation
-await db.transaction(async (tx) => {
+await work.transaction(async (work) => {
   for (const l of rows) {
-    await dispatchTouchLedger(tx, deferredEvents, { id: l.id });
+    await dispatchTouchLedger(work, { id: l.id });
   }
 });
 ```

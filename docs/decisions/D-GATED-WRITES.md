@@ -24,6 +24,16 @@ change a row:
 - The gates module also records at run time what each row has passed (`kit/node/platform/gate.ts`),
   and `insert`, `save` and `remove` refuse a row without that record. An alias, an `any` or
   an array of a wider type compiles, and gets nothing stored.
+- The record belongs to one entry: a request, a reaction or a run of a timer. A row an
+  earlier entry loaded or made is refused by the acts and the stores of a later one.
+- A row that belongs to a tenant is changed and stored by a caller of that tenant only
+  (`src/ir/plan/tenant-writes.ts`). A caller with no tenant is held to none. Where a write
+  share, a `crossTenant` rung or the registry admits rows of other tenants, the row has to
+  be loaded in the tenant that changes it.
+- An act asks the write row rules (`allow write …`, `deny write`) itself, for its own
+  caller, however the body read the row: a find, a list and an `ignoring` read answer
+  rows the caller may not write. A row the rules refuse answers 404, as the generated
+  route does.
 - A row whose operation failed partway is not stored any more, since some of its fields may
   be assigned already: load it again. A refusal by the gate leaves the row as it was.
 - The repository class itself takes and answers these types, so nothing gets a row

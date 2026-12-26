@@ -1,3 +1,1 @@
-anonymous-routes.ddd d/board-api/notice.routes.ts repository board/notice.repository
-anonymous-routes.ddd d/board-api/routes.ts host-schema host/schema
 anonymous-routes.ddd d/board-api/routes.ts repository board/notice.repository

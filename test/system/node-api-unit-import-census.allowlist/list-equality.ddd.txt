@@ -1,3 +1,1 @@
-list-equality.ddd d/bags-api/bag.routes.ts repository bags/bag.repository
-list-equality.ddd d/bags-api/routes.ts host-schema host/schema
 list-equality.ddd d/bags-api/routes.ts repository bags/bag.repository

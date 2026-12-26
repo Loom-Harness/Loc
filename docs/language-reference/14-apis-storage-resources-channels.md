@@ -54,7 +54,7 @@ The routes mount under `/api`, each with its handler's name as operationId. The 
 == node
 ```ts
 // host/app.ts
-app.route("/api", ordersApiRoutes(db, events));
+app.route("/api", ordersApiRoutes());
 
 // orders-api/routes.ts — one createRoute() per listed route
 createRoute({ method: "post", path: "/orders",      operationId: "createOrder",  /* … */ });
@@ -90,7 +90,7 @@ Routes emit only on a deployable that **`serves:` that api**: a deployable that 
 ::: tabs backend
 == node
 ```ts
-// http/ordersApi-routes.ts — mounted at app.route("/api", ordersApiRoutes(db, events))
+// http/ordersApi-routes.ts — mounted at app.route("/api", ordersApiRoutes())
 createRoute({
   method: "post", path: "/orders/place", tags: ["OrdersApi"], operationId: "ordersPlaceOrder",
   request: { body: { content: { "application/json": { schema: z.object({ code: z.string() }) } } } },
@@ -99,7 +99,7 @@ createRoute({
 async (c) => {
   const body = c.req.valid("json");
   const cmd = { code: body.code };
-  const orders = new OrderRepository(db, events);
+  const orders = new OrderRepository(work);
   const order = Order.create({ code: cmd.code, status: "Draft" });
   await orders.save(order);
   return c.json(order.id as unknown, 200);
@@ -211,11 +211,11 @@ api BankApi has routes(of: Bank) { route POST "/tabs" send Ledger.OpenTab }
 ```ts
 // a/routes.ts
 const cmd = { acct: Ids.AccountId(body.acct), n: body.n };
-const result = await dispatchOpenTab(db, events, cmd);
-return c.json(result as unknown, 200);
+const result = await dispatchOpenTab(work, cmd);
+return httpCtx.json(result as unknown, 200);
 
-// host/workflows.ts — the create's body, on the caller's handle
-export async function dispatchOpenTab(db: NodePgDatabase<typeof schema>, events: DomainEventDispatcher, record: { acct: Ids.AccountId; n: number }): Promise<unknown> {
+// host/workflows.ts — the create's body, on the caller's `work`
+export async function dispatchOpenTab(work: Work<StoreCaller>, record: { acct: Ids.AccountId; n: number }): Promise<unknown> {
   const cmd = record;
   …
   return workflowResult;
@@ -304,7 +304,7 @@ The handler must return a declared `response` or `payload` record; a mismatch is
 // <api>/routes.ts
 responses: { 200: { description: "OK", headers: z.object({ "Content-Disposition": z.string() }), content: { "text/csv": { schema: z.string() } } } },
 // …
-const result = await dispatchExportOrders(db, events, q);
+const result = await dispatchExportOrders(work, q);
 return answerReplyBody(c, result, 200, { field: "content", mediaType: "text/csv", bytes: false, headers: [], attachment: "name" });
 ```
 ::: end
@@ -344,7 +344,7 @@ A handler that is the one catcher of its record is reached through one generated
 
 | backend | entry for `ShipOrder` | route call |
 |---|---|---|
-| node | `dispatchShipOrder(db, events, record, currentUser?)` in `<api>/routes.ts` | `await dispatchShipOrder(db, events, cmd)` |
+| node | `dispatchShipOrder(work, record)` in `<api>/routes.ts` | `await dispatchShipOrder(work, cmd)` |
 | .NET | the Mediator request `ShipOrderHandlerCommand`, fields in record order | `await _mediator.Send(new ShipOrderHandlerCommand(new OrderId(id), body.Carrier))` |
 | java | `OrderingMessageRouter.dispatch(ShipOrder command)` on a `@Service` bean, with `record ShipOrder(OrderId id, String carrier)` | `orderingMessageRouter.dispatch(new ShipOrder(new OrderId(id), body.carrier()))` |
 | python | `dispatch_ship_order(session, record, current_user=None)` with `@dataclass(frozen=True) class ShipOrder` in the handler module | `await dispatch_ship_order(session, ShipOrder(id=OrderId(id), carrier=body.carrier))` |

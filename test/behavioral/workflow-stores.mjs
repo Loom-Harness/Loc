@@ -105,13 +105,19 @@ function entrySource(dir, usingMikro) {
 ${adapter.imports}
 import Decimal from "decimal.js";
 import { principalScope, reactionScope, systemScope } from ${J(join(dir, "platform/store.ts"))};
-import * as W from ${J(join(dir, "host/workflows.store.ts"))};
+import { withWork } from ${J(join(dir, "platform/work.ts"))};
+import * as Stores from ${J(join(dir, "host/workflows.store.ts"))};
 import { openOutbox } from ${J(join(dir, "platform/outbox.store.ts"))};
 import { openInbox } from ${J(join(dir, "platform/inbox.store.ts"))};
 
 const BILL = "b0000000-0000-4000-8000-000000000001";
 const RULE = "c0000000-0000-4000-8000-000000000001";
 const MIKRO = ${usingMikro};
+
+const quiet = { record: async (raised) => raised, deliver: async () => {}, failed: () => {}, unwritten: () => {} };
+// Each opener takes a handle and its caller here; every member then runs on a work of its own.
+const W = Object.fromEntries(Object.entries(Stores).filter(([, open]) => typeof open === "function").map(([name, open]) =>
+  [name, (h, caller) => new Proxy({}, { get: (_, member) => (...args) => withWork(h, caller, quiet, (work) => open(work)[member](...args)) })]));
 
 export async function run() {
   const checks = [];
@@ -381,7 +387,10 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { systemScope } from ${J(join(dir, "platform/store.ts"))};
 import { openInbox } from ${J(join(dir, "platform/inbox.store.ts"))};
-import { sendOnce } from ${J(join(dir, "platform/send-once.ts"))};
+import { withWork } from ${J(join(dir, "platform/work.ts"))};
+import * as Sends from ${J(join(dir, "platform/send-once.ts"))};
+const quiet = { record: async (raised) => raised, deliver: async () => {}, failed: () => {}, unwritten: () => {} };
+const sendOnce = (db, key, send) => withWork(db, null, quiet, (work) => Sends.sendOnce(work, key, send));
 export async function run() {
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
@@ -415,7 +424,7 @@ export async function run() {
     };
     const [answered, retried] = [await sends("kept", false), await sends("undone", true)];
     check("overlap (drizzle): a send made meanwhile under one key waits, and runs only if the first one failed",
-      same([answered, retried], [[{ ran: false, result: "first" }, { ran: true, result: "first" }], [{ ran: true, result: "second" }, "no"]]), { answered, retried });
+      same([answered, retried], [["first", "first"], ["second", "no"]]), { answered, retried });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {

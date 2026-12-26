@@ -1,0 +1,60 @@
+// A workflow, a handler and a hand-written handler each raise an event that carries a
+// file: no save sends it, so the raise itself checks the file (docs/auth.md).
+// `test/behavioral/file-access.mjs` drives whose file passes; here the generated check
+// has to compile, and a key nobody uploaded is refused on each way.
+system RaisedFile {
+  subdomain Work {
+    context Desk has handlers {
+      event Kept { trail: Trail id  file: File? }
+      aggregate Trail is optimisticallyConcurrent {
+        note: string
+        // An app stores files where a row can hold one.
+        scan: File?
+        create(note: string) { note := note }
+      }
+      workflow keep {
+        create(trail: Trail id, file: File?) { emit Kept { trail: trail, file: file } }
+      }
+      workflow follow {
+        trail: Trail id
+        create(e: Kept) by e.trail { send CreateTrail { note: "kept" } }
+      }
+      commandHandler KeepIt(trail: Trail id, file: File?) isolation(serializable) { emit Kept { trail: trail, file: file } }
+      commandHandler KeepByHand(trail: Trail id, file: File?) extern;
+    }
+  }
+  api DeskApi has routes(of: Work) {
+    route POST "/keep-it" -> Desk.KeepIt
+    route POST "/keep-by-hand" -> Desk.KeepByHand
+  }
+  storage primary { type: postgres }
+  storage uploads { type: localDisk }
+  resource deskState { for: Desk, kind: state, use: primary }
+  resource deskFiles { for: Desk, kind: objectStore, use: uploads }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desk]
+    dataSources: [deskState, deskFiles]
+    serves: DeskApi
+    port: 4000
+  }
+
+  test e2e "an event without a file is raised on each way" against d {
+    let a = DeskApi.createTrail(note: "a")
+    let b = DeskApi.createTrail(note: "b")
+    let c = DeskApi.createTrail(note: "c")
+    DeskApi.startKeep(trail: a.id)
+    DeskApi.keepIt(trail: b.id)
+    DeskApi.keepByHand(trail: c.id)
+    expect(DeskApi.listTrails().items.where(t => t.note == "kept").count).toBe(3)
+    DeskApi.getTrailById(id: a.id)
+    expect(DeskApi.listFollowInstances().items.count()).toBe(3)
+    DeskApi.getFollowInstance(id: a.id)
+  }
+}
+
+language Domain {
+  term Trail { plural: Trails }
+  term keep { plural: keeps }
+  term follow { plural: follows }
+}

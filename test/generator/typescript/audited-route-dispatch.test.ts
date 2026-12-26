@@ -13,8 +13,7 @@
 // process simply stopped after `event_dispatched`. Only a runtime caller could
 // find it, and this fixture had none until it was drained.
 //
-// The workflow routes already dispatched after the callback returned; this
-// pins the aggregate routes to the same rule.
+// A `work` holds what is raised in its transaction until the commit.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
@@ -46,37 +45,15 @@ const SOURCE = `system Depot {
 }`;
 
 describe("audited routes defer dispatch past their own transaction", () => {
-  it("hands the repo a deferring dispatcher and flushes after the tx closes", async () => {
+  it("opens the repository on the transaction's work, which holds its events back", async () => {
+    // Wiring: that a `work` sends events after its commit is the kit's (`test/kit`).
     const files = await generateSystemFiles(SOURCE);
     const routes = [...files.entries()].find(([p]) => p.endsWith("yard/dispatch.ts"));
     expect(routes, "no yard/dispatch.ts emitted").toBeDefined();
     const src = routes![1];
-
-    // The transaction must exist at all — otherwise this test would pass
-    // vacuously on a non-audited aggregate (§63's empty-population shape).
-    expect(src, "expected an audited route to open a transaction").toContain(
-      "await db.transaction(async (tx) => {",
+    expect(src).toMatch(
+      /await work\.transaction\(async \(work\) => \{\n\s+const parcelRepository: HandedParcelRepository = new ParcelRepository\(work\);/,
     );
-    // The repo inside the tx gets the DEFERRING dispatcher, never the root one.
-    expect(src).toContain("const deferredEvents = deferredDispatcher(events);");
-    expect(src).toContain("const work = ambientWork(tx, deferredEvents);");
-    expect(src, "a repo built on tx must never receive the root dispatcher").not.toContain(
-      "ambientWork(tx, events)",
-    );
-    // And the buffer is flushed — a deferral that never flushes would silently
-    // drop every event instead of deadlocking, which is worse.
-    expect(src).toContain("await deferredEvents.flush();");
-  });
-
-  it("emits a deferredDispatcher whose flush runs only after commit", async () => {
-    const files = await generateSystemFiles(SOURCE);
-    const events = [...files.entries()].find(([p]) => p.endsWith("host/events.ts"));
-    expect(events, "no host/events.ts emitted").toBeDefined();
-    const src = events![1];
-    expect(src).toContain("export function deferredDispatcher(");
-    // Durable capture must still go INSIDE the transaction — the outbox row is
-    // supposed to commit atomically with the write — so it delegates through
-    // rather than being buffered.
-    expect(src).toContain("recordDurable: inner.recordDurable?.bind(inner),");
+    expect(src).not.toMatch(/\bevents\b|ambientWork/);
   });
 });

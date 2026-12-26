@@ -1,3 +1,1 @@
-managed-seeds.ddd d/desk-api/routes.ts host-schema host/schema
 managed-seeds.ddd d/desk-api/routes.ts repository desk/ticket.repository
-managed-seeds.ddd d/desk-api/ticket.routes.ts repository desk/ticket.repository

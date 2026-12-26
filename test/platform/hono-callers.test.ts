@@ -1,6 +1,6 @@
 // `platform/auth/callers.ts` (`auth-callers.ts`): who a body runs for, as a value.
-// No generated entry opens a `work` yet, so no booted tier reaches the module: it is
-// compiled here for each shape of model and run against the kit, with lookups that
+// A request's half runs in every booted app; the rest no generated entry calls yet, so
+// it is compiled here for each shape of model and run against the kit, with lookups that
 // write down which caller they were asked as.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -9,6 +9,7 @@ import ts from "typescript";
 import { afterAll, describe, expect, it } from "vitest";
 import { TsOutputMap } from "../../src/generator/typescript/ts-output.js";
 import { systemHasCrossOrgEmits } from "../../src/ir/plan/cross-org-emit.js";
+import { servicePrincipals, usesWithUser } from "../../src/ir/plan/service-principals.js";
 import { deployableView } from "../../src/ir/util/tenancy-view.js";
 import { emitWorkFiles } from "../../src/platform/hono/shared/ambient-work.js";
 import { emitAuthFiles } from "../../src/platform/hono/shared/auth-emit.js";
@@ -54,7 +55,13 @@ async function project(fixture: string): Promise<Map<string, string>> {
     true,
     refusesInBlocks,
   );
-  emitWorkFiles(auth, { signIn: true, several: false, crossTenant: systemHasCrossOrgEmits(seen) });
+  emitWorkFiles(auth, {
+    signIn: true,
+    several: false,
+    reacts: true,
+    crossTenant: systemHasCrossOrgEmits(seen),
+    principals: usesWithUser(seen) || servicePrincipals(seen).length > 0,
+  });
   for (const [p, text] of auth) app.set(p, text);
   return app;
 }
@@ -90,9 +97,10 @@ async function load(app: Map<string, string>): Promise<Loaded> {
   write(BRIDGE);
   const at = (path: string) => import(/* @vite-ignore */ pathToFileURL(join(dir, path)).href);
   return {
+    // First, because its two `with` blocks have the names of the caller module's.
+    ...(await at("platform/ambient-work.mjs")),
     ...(await at("platform/auth/callers.mjs")),
     ...(await at("platform/store.mjs")),
-    ...(await at("platform/ambient-work.mjs")),
     requestContext: (await at("platform/obs/als.mjs")).requestContext,
     principalCopy: (await at("platform/auth/principal-copy.mjs")).principalCopy,
     systemPrincipalFor: (await at("platform/auth/middleware.mjs")).systemPrincipalFor,
@@ -134,10 +142,20 @@ describe("the caller module compiles", () => {
 
 it("the bridge compiles in an app without a sign-in", () => {
   const app = new TsOutputMap("bridge");
-  emitWorkFiles(app, { signIn: false, crossTenant: false, several: false });
+  emitWorkFiles(app, {
+    signIn: false,
+    crossTenant: false,
+    several: false,
+    principals: false,
+    reacts: true,
+  });
   app.set(
     "platform/obs/als.ts",
     "export declare const requestLog: () => { info(line: object): void };\n",
+  );
+  app.set(
+    "platform/wire.ts",
+    "export interface AnswerContext { readonly req: { readonly path: string } }\n",
   );
   // What a module on the bridge writes, and a repository: the events it raises for nobody.
   app.set(
@@ -161,6 +179,7 @@ describe("a caller", async () => {
     operatingTenant: tenant,
     role: "admin",
   });
+  m.bindCallerLookups({ stateOf: async () => "open" });
   const ann = () => workOf(m.principalScope(user("ann", "acme"), "acme"));
   const enter = (work: unknown, org: string) =>
     m.inTenant(work, org, at, async (inner: Loaded) => inner);
@@ -172,7 +191,9 @@ describe("a caller", async () => {
     expect(m.requestCaller(c(abroad))).toMatchObject({ kind: "principal", tenant: "globex" });
     expect(m.requestCaller(c({ ...abroad, operatingTenant: "" })).tenant).toBeNull();
     expect(m.requestCaller(c(undefined))).toEqual({ kind: "anonymous" });
-    expect(() => m.requestWork(c(workOf(m.anonymousScope())))).toThrow(/signed in only/);
+    // Nobody gets the request's work too: what they may not do, the stores refuse.
+    const nobodys = workOf(m.anonymousScope());
+    expect(m.requestWork(c(nobodys))).toBe(nobodys);
     expect(() => m.requestWork(c(undefined))).toThrow(/no work is open/);
   });
 
@@ -303,6 +324,7 @@ describe("a refusal in a block that works as somebody else", async () => {
   };
   const work = workOf(m.principalScope({ id: "ann", tenantId: "acme" }, "acme"));
   m.ambient.bindTenantStates(async () => "open");
+  m.bindCallerLookups({ stateOf: async () => "open" });
   const params = (run: Promise<unknown>): Promise<unknown> =>
     run.then(
       () => "ran",
@@ -357,14 +379,17 @@ describe("a refusal in a block that works as somebody else", async () => {
 });
 
 describe("what a frame looks up", () => {
-  it("is a closed tenant, before anything runs", async () => {
+  it("is a tenant that is closed or not there, before anything runs", async () => {
     const m = await load(await project("tenant-closed"));
     const work = workOf(m.principalScope({ id: "ann" }, "acme"));
     const enter = () => m.inTenant(work, "globex", at, async () => "ran");
     await expect(enter()).rejects.toThrow("lookups are not bound");
-    m.bindCallerLookups({ isClosed: async (_w: unknown, org: string) => org === "globex" });
-    await expect(enter()).rejects.toThrow("Forbidden: the tenant is closed");
-    m.bindCallerLookups({ isClosed: async () => false });
+    for (const state of ["closed", "unknown"]) {
+      const stateOf = async (_w: unknown, org: string) => (org === "globex" ? state : "open");
+      m.bindCallerLookups({ stateOf });
+      await expect(enter(), state).rejects.toThrow("Forbidden: the tenant cannot be entered");
+    }
+    m.bindCallerLookups({ stateOf: async () => "open" });
     await expect(enter()).resolves.toBe("ran");
   });
 
@@ -373,7 +398,7 @@ describe("what a frame looks up", () => {
     const asked: unknown[] = [];
     let partner = true;
     m.bindCallerLookups({
-      isClosed: async () => false,
+      stateOf: async () => "open",
       isPartner: async ({ caller }: Loaded, from: string) => {
         asked.push([caller.tenant, from]);
         return partner;

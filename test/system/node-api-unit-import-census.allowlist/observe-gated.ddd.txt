@@ -1,7 +1,3 @@
-observe-gated.ddd d/shop-api/echo.routes.ts repository shop/echo.repository
-observe-gated.ddd d/shop-api/line.routes.ts repository shop/line.repository
-observe-gated.ddd d/shop-api/order.routes.ts repository shop/order.repository
-observe-gated.ddd d/shop-api/routes.ts host-schema host/schema
 observe-gated.ddd d/shop-api/routes.ts repository shop/echo.repository
 observe-gated.ddd d/shop-api/routes.ts repository shop/line.repository
 observe-gated.ddd d/shop-api/routes.ts repository shop/order.repository

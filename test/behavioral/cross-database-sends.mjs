@@ -42,7 +42,11 @@ import * as schema from ${J(join(dir, "host/schema.ts"))};
 import { createApp } from ${J(join(dir, "host/app.ts"))};
 import { registerDatabase } from ${J(join(dir, "platform/databases.ts"))};
 
-import { sendOnce } from ${J(join(dir, "platform/send-once.ts"))};
+import { withWork } from ${J(join(dir, "platform/work.ts"))};
+import * as Sends from ${J(join(dir, "platform/send-once.ts"))};
+
+const quiet = { record: async (raised) => raised, deliver: async () => {}, failed: () => {}, unwritten: () => {} };
+const sendOnce = (db, key, send) => withWork(db, null, quiet, (work) => Sends.sendOnce(work, key, send));
 
 export async function run() {
   const mainPg = new PGlite();
@@ -110,9 +114,9 @@ export async function run() {
     // store
     const ledgerDb = drizzle(ledgerPg, { schema });
     const ran = [];
-    const open1 = (ref, answer) => async (tx) => {
+    const open1 = (ref, answer) => async (work) => {
       ran.push(ref);
-      await tx.execute("insert into billing.bills select * from jsonb_populate_record((select b from billing.bills b limit 1), '{\\"id\\": \\"" + ref + "\\"}')");
+      await work.run((tx) => tx.execute("insert into billing.bills select * from jsonb_populate_record((select b from billing.bills b limit 1), '{\\"id\\": \\"" + ref + "\\"}')"));
       if (answer instanceof Error) throw answer;
       return answer;
     };
@@ -120,13 +124,13 @@ export async function run() {
     const held = async (id) => (await ledgerPg.query("select id from billing.bills where id = $1", [id])).rows.length;
     const answers = [await sendOnce(ledgerDb, "s1", open1(S1, { n: 1 })), await sendOnce(ledgerDb, "s1", open1("never", { n: 2 }))];
     check("store: a key runs its send once, then answers what it stored",
-      JSON.stringify(answers) === '[{"ran":true,"result":{"n":1}},{"ran":false,"result":{"n":1}}]' && ran.length === 1 && (await held(S1)) === 1, { answers, ran });
+      JSON.stringify(answers) === '[{"n":1},{"n":1}]' && ran.length === 1 && (await held(S1)) === 1, { answers, ran });
     const refused = await sendOnce(ledgerDb, "s2", open1(S2, new Error("no"))).catch((e) => e.message);
     const afterwards = [await held(S2), await sendOnce(ledgerDb, "s2", async () => "ok")];
     check("store: a send that throws keeps neither its rows nor its key",
-      refused === "no" && afterwards[0] === 0 && afterwards[1].ran && afterwards[1].result === "ok", { refused, afterwards });
+      refused === "no" && afterwards[0] === 0 && afterwards[1] === "ok", { refused, afterwards });
     const none = [await sendOnce(ledgerDb, "s3", async () => undefined), await sendOnce(ledgerDb, "s3", async () => "never")];
-    check("store: a send with no result replays as none", none[0].ran && !none[1].ran && none[1].result === undefined, none);
+    check("store: a send with no result replays as none", none[0] === undefined && none[1] === undefined, none);
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {

@@ -1,3 +1,1 @@
-rule-params-scalar.ddd d/desk-api/booking.routes.ts repository reservations/booking.repository
-rule-params-scalar.ddd d/desk-api/routes.ts host-schema host/schema
 rule-params-scalar.ddd d/desk-api/routes.ts repository reservations/booking.repository

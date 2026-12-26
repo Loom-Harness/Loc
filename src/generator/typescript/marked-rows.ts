@@ -10,6 +10,7 @@
 // A store holds the class instance behind each of them, and is the one place that
 // writes it.
 
+import { asksWriteRules } from "../../ir/plan/tenant-writes.js";
 import type { BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import {
@@ -21,7 +22,7 @@ import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
-import { gateNames } from "./gates-builder.js";
+import { gateNames, tenantArgs } from "./gates-builder.js";
 import { aggregateGatesModule } from "./layout.js";
 import { deletesByRowVersion } from "./repository-guarded-write.js";
 import { EXPECTED_PARAM, expectedParam } from "./save-precondition-repo.js";
@@ -46,9 +47,19 @@ export const portRowTypes = (agg: EnrichedAggregateIR, ctx: BoundedContextIR): P
   removed: rowType(agg, ctx, "removed"),
 });
 
-/** `expr`, an instance built from a stored row, marked as loaded. */
-export const markLoaded = (agg: EnrichedAggregateIR, ctx: BoundedContextIR, expr: string): string =>
-  `${expr} as unknown as ${storedRowType(agg, ctx)}`;
+/** `expr`, an instance built from a stored row, marked as loaded on `work`: outside its
+ *  entry no act takes it. */
+export const markLoaded = (
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  expr: string,
+  work = "this.#work",
+): string =>
+  `${T.asLoaded}(${work}, ${expr}${tenantArgs(agg, ctx)}) as unknown as ${storedRowType(agg, ctx)}`;
+
+/** The answer of `getById`, which has asked the write rules about the row it `found`. */
+export const markAdmitted = (agg: EnrichedAggregateIR, ctx: BoundedContextIR): string =>
+  asksWriteRules(agg, ctx) ? `    return ${T.admitted}(this.#work, found);` : "    return found;";
 
 /** `save`, and the head of the private write it shares with `insert`: `aggregate` is
  *  the instance the body writes, and `isNew` whether the row is not stored yet.  A row
@@ -67,15 +78,15 @@ export function saveOpening(
     `  async save(row: ${rowType(agg, ctx, "changed")}${params}): Promise<void> {`,
     ...(refusesAlways(agg, "update")
       ? []
-      : [`    ${T.assertPassed}(row, "changed", ${JSON.stringify(agg.name)});`]),
+      : [`    ${T.assertPassed}(this.#work, row, "changed", ${JSON.stringify(agg.name)});`]),
     `    await this.#write(row as unknown as ${agg.name}${asksNew ? ", false" : ""}${passed ? `, ${passed}` : ""});`,
     `  }`,
     "",
     `  async insert(row: ${rowType(agg, ctx, "fresh")}): Promise<${storedRowType(agg, ctx)}> {`,
-    `    ${T.assertPassed}(row, "new", ${JSON.stringify(agg.name)});`,
+    `    ${T.assertPassed}(this.#work, row, "new", ${JSON.stringify(agg.name)});`,
     `    await this.#write(row as unknown as ${agg.name}${asksNew ? ", true" : ""});`,
     `    ${T.stored}(row);`,
-    `    return ${markLoaded(agg, ctx, "row")};`,
+    `    return row as unknown as ${storedRowType(agg, ctx)};`,
     `  }`,
     "",
     asksNew
@@ -96,7 +107,7 @@ export function removeMethod(agg: EnrichedAggregateIR, ctx: BoundedContextIR): s
       : ["", ""];
   return [
     `  async remove(row: ${rowType(agg, ctx, "removed")}${param}): Promise<void> {`,
-    `    ${T.assertPassed}(row, "removed", ${JSON.stringify(agg.name)});`,
+    `    ${T.assertPassed}(this.#work, row, "removed", ${JSON.stringify(agg.name)});`,
     `    await this.#delete(row.id${version});`,
     `  }`,
   ].join("\n");

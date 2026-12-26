@@ -169,7 +169,7 @@ describe("getHandler — generated on every backend", () => {
 
   it("node: mounts the explicit routes ahead of the aggregate's `/{id}`", async () => {
     const index = (await generateSystemFiles(MACRO("node"))).get("api/host/app.ts") as string;
-    const explicit = index.indexOf('app.route("/api", salesApiRoutes(db, events));');
+    const explicit = index.indexOf('app.route("/api", salesApiRoutes());');
     const orders = index.indexOf('app.route("/api/orders", orderRoutes(');
     expect(explicit).toBeGreaterThan(-1);
     expect(orders).toBeGreaterThan(explicit);

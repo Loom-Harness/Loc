@@ -10,11 +10,8 @@
 //   const __rRow = await readSalesRow(db, q.product);
 //   const r = { total: new Decimal(…), … };
 
-import { ref } from "../../../generator/_imports/symbol.js";
-import { tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
-import { NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { answerHeld, recordsRow } from "../../../generator/typescript/read-record.js";
 import { recordMembers } from "../../../generator/typescript/record-wire.js";
 import {
@@ -28,12 +25,7 @@ import {
 import { mergedFrom } from "../../../ir/util/merge-contexts.js";
 import { walkExprDeep, walkWorkflowStmtExprsDeep } from "../../../ir/util/walk.js";
 import { needsRevival, reviveRecordTs } from "./json-revive.js";
-import {
-  projectionShownName,
-  projectionWireName,
-  recordsProjection,
-} from "./projection-builder.js";
-
+import { projectionRowWire, recordsProjection } from "./projection-builder.js";
 import { holdsProjectionRows } from "./projection-query-routes-builder.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
@@ -126,18 +118,17 @@ export function rowReads<T extends WorkflowStmtTarget>(
         const p = (ctx.projections ?? []).find((x) => x.name === st.projectionName);
         const queryTime = !!p && isQueryTimeProjection(p);
         // The body computes on the row, so nothing of it is recorded.
-        const read = { name: st.projectionName };
-        const spelled = recordsProjection(read, ctx)
-          ? projectionShownName(read)
-          : projectionWireName(read);
-        const wire = ref(tsNamed(NODE_MODULES.projections, spelled));
+        const as = recordsProjection({ name: st.projectionName }, ctx) ? "shown" : "answered";
         return inDomain(
           st.name,
           st.read.op === "all" && !st.single,
           p?.wireShape ?? [],
           !queryTime,
           queryTime && holdsProjectionRows(p, ctx),
-          (row) => (queryTime ? row : `${wire}(${row})`),
+          (row) =>
+            queryTime
+              ? row
+              : projectionRowWire(p ?? { name: st.projectionName, stateFields: [] }, row, as),
           (name) => target.projectionLet({ ...st, name }, indent),
           indent,
         );

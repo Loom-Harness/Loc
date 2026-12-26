@@ -50,11 +50,7 @@ import type {
   FieldIR,
   ReadObserverIR,
 } from "../../ir/types/loom-ir.js";
-import {
-  exprUsesCurrentUser,
-  isMaterializedProjection,
-  stmtUsesCurrentUser,
-} from "../../ir/types/loom-ir.js";
+import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import {
   responseMaskPlan,
   responseWireFor,
@@ -321,12 +317,6 @@ export function servedEventLines(
 export const recordsState = (shape: StateShape, ctx: BoundedContextIR): boolean =>
   hasReadObservers(ctx) && recordedState(shape, ctx) !== undefined;
 
-/** Whether any folded projection of `ctx` answers recorded rows. */
-export const recordsFoldedRows = (ctx: BoundedContextIR): boolean =>
-  ctx.projections.some(
-    (p) => isMaterializedProjection(p) && recordsState({ kind: "projection", name: p.name }, ctx),
-  );
-
 /** How the serializer of a kept row reads it. */
 export interface StateRowAccess {
   /** The serializer's parameter. */
@@ -588,28 +578,13 @@ export const servedArg = `, ${SERVED}`;
 export const namesServedRows = (answer: string): boolean =>
   new RegExp(`\\b${SERVED}\\b`).test(answer);
 
-/** `answer`, a value whose serializers name the rows it holds, recorded before
- *  it is handed on.  An answer that names none stays as it is. */
-export function recordedAnswer(answer: string, name: string, at: ReadsOn): string {
+/** `answer`, a value whose serializers name the rows it holds, recorded on `work`
+ *  before it is handed on: with the body's own writes, where it holds a transaction.
+ *  An answer that names none stays as it is. */
+export function recordedAnswer(answer: string, name: string, work: string): string {
   if (!namesServedRows(answer)) return answer;
-  return `await ${kit("recordingReads")}(${READS_AT[at]}, ${JSON.stringify(name)}, async (${SERVED}) => ${answer})`;
+  return `await ${kit("recordingReads")}(${work}, ${JSON.stringify(name)}, async (${SERVED}) => ${answer})`;
 }
-
-/** Where an exit answers: on the request's handle, inside the body's own
- *  transaction, or in a router that was handed the `work`. */
-export type ReadsOn = "request" | "transaction" | "handed";
-
-/** The `work` of a request's handle, which a router that records is handed. */
-export const requestWork = (): string => `${T.ambientWork}(db, events)`;
-
-const READS_AT = {
-  request: requestWork(),
-  transaction: `${T.ambientWork}(tx, __deferred)`,
-  handed: "work",
-} as const satisfies Record<ReadsOn, string>;
-
-/** The parameter of a router that records, after its own (`requestWork`). */
-export const workParam = (): string => `, work: ${STORE_WORK}`;
 
 // ---------------------------------------------------------------------------
 // The recorder
@@ -621,7 +596,13 @@ const READER = "reader";
 /** `<context>/read-recorder.ts`: what the read observers of `ctx` write for the
  *  rows of one answer, or null when it has none.  `auth`: the deployable signs
  *  callers in, so a read can have no person behind it. */
-export function renderReadRecorder(ctx: EnrichedBoundedContextIR, auth: boolean): string | null {
+export function renderReadRecorder(
+  ctx: EnrichedBoundedContextIR,
+  auth: boolean,
+  /** The context's database, on a deployable with several: a read of another
+   *  database can serve this context's rows, and their entries belong here. */
+  database?: string,
+): string | null {
   if (!hasReadObservers(ctx)) return null;
   const reach = readObserverReach(ctx);
   const observers = reach.map((r) => r.observer);
@@ -630,11 +611,12 @@ export function renderReadRecorder(ctx: EnrichedBoundedContextIR, auth: boolean)
     (o) => (o.guard ? exprUsesCurrentUser(o.guard) : false) || o.body.some(stmtUsesCurrentUser),
   );
   const raises = observers.some(emits);
-  // Under a tenancy an entry belongs to the tenant whose row it is about.
+  // Under a tenancy an entry belongs to the tenant whose row it is about.  A row that
+  // names none is one of the reader's own.
   const owner = ctx.aggregates.some(
     (a) => a.name === AUDIT_ENTRY_AGGREGATE && a.fields.some((f) => f.name === "tenantId"),
   )
-    ? `row.tenant ?? ${ref(tsNamed(obsModule("command"), "auditFrame"))}().operatingTenant ?? ""`
+    ? `row.tenant ?? work.caller.tenant ?? ""`
     : undefined;
   const rowType = appendedRowsType(targets, ctx);
   const command = (name: string): string => ref(tsNamed(obsModule("command"), name));
@@ -658,7 +640,7 @@ export function renderReadRecorder(ctx: EnrichedBoundedContextIR, auth: boolean)
           `    if (${READER} === undefined) return;`,
         ]
       : []),
-    `    const work = at as ${STORE_WORK};`,
+    `    const work = (at as ${STORE_WORK})${database === undefined ? "" : `.on(${JSON.stringify(database)})`};`,
     ...(usesUser ? [`    const currentUser = ${T.userOf}(work.caller);`] : []),
     ...(rowType ? [`    const ${OBSERVER_APPENDED}: ${rowType}[] = [];`] : []),
     ...(raises

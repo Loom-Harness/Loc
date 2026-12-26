@@ -31,9 +31,7 @@ import {
   hydrateFieldExpr,
   storedUnlikeDomain,
 } from "../../../generator/typescript/repository-find-hydrate.js";
-import { T } from "../../../generator/typescript/ts-symbols.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
-import { workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
 import type {
   BoundedContextIR,
   EnrichedBoundedContextIR,
@@ -45,7 +43,6 @@ import { declarerIn } from "../../../ir/util/merge-contexts.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { instanceRecordName } from "../../../util/instance-record.js";
 import { snake } from "../../../util/naming.js";
-import { tenantOfUser } from "./workflow/state.js";
 
 /** Which of `wf`'s two instance reads the deployable serves by themselves: an api
  *  covers the context and no explicit route owns the slot. */
@@ -113,7 +110,6 @@ export function servedInstance(
   wf: WorkflowIR,
   ctx: EnrichedBoundedContextIR,
   fields: readonly { readonly name: string }[],
-  tenantMember: string | undefined,
 ): ServedLines | undefined {
   const key = wf.correlationField;
   if (!recordsInstances(wf, ctx) || !key) return undefined;
@@ -124,9 +120,6 @@ export function servedInstance(
     lines: servedStateLines({ kind: "workflow", name: wf.name }, declarerIn(ctx, "workflows", wf), {
       row: "r",
       key,
-      tenant: workflowInstanceRowScope(wf)
-        ? tenantOfUser(wf, `${T.requireCurrentUser}()`, tenantMember)
-        : undefined,
       fields: names,
       passes: () => undefined,
       nullable: () => true,

@@ -1,0 +1,2 @@
+raised-file.ddd d/desk-api/routes.ts handler-impl desk/keep-by-hand-handler-impl
+raised-file.ddd d/desk-api/routes.ts repository desk/trail.repository

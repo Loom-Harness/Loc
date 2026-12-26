@@ -1,0 +1,97 @@
+{
+  "title": "a hand-written handler changes and removes the rows its caller may write, however it read them",
+  "doc": "extern",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the hand-written body is under hatches/extern-write-rules/node/, and the frozen backends refuse its gate with `loom.target-frozen-unsupported` (`gate:requires@extern`).",
+  "apiCaller": {
+    "//": "The registry serves no rows here; the subject is the rows a body writes.",
+    "uncalled": {
+      "route:GET /api/orgs/{id}": "getById",
+      "route:POST /api/orgs": "create",
+      "route:GET /api/orgs": "autoFindAll",
+      "route:DELETE /api/crates/{id}": "destroy",
+      "route:POST /api/letters/{id}/relabel": "domainOp",
+      "route:DELETE /api/letters/{id}": "destroy",
+      "route:GET /api/crate_shares/{id}": "getById",
+      "route:POST /api/crate_shares/{id}/revoke": "domainOp",
+      "route:GET /api/crates": "autoFindAll",
+      "route:GET /api/crate_shares": "autoFindAll",
+      "route:GET /api/letters": "autoFindAll"
+    }
+  },
+  "authzGate": {
+    "//": "The subject is the hand-written bodies, which the e2e refuses (404) for a colleague and for another tenant.  The derived routes of the same rules are policy-row-rules' and shareable's.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/crates": "sharedTenancyIdentity",
+    "find GET /api/crates": "sharedTenancyIdentity",
+    "create POST /api/letters": "sharedTenancyIdentity",
+    "find GET /api/letters": "sharedTenancyIdentity",
+    "create POST /api/crate_shares": "sharedTenancyIdentity",
+    "getById GET /api/crate_shares/{id}": "sharedTenancyIdentity",
+    "operation POST /api/crate_shares/{id}/revoke": "sharedTenancyIdentity",
+    "find GET /api/crate_shares": "sharedTenancyIdentity",
+    "destroy DELETE /api/crates/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/crates/anywhere": "tenancyProvenByFixture",
+    "destroy DELETE /api/letters/{id}": "sharedTenancyIdentity",
+    "operation POST /api/letters/{id}/relabel": "sharedTenancyIdentity",
+    "getById GET /api/letters/{id}": "sharedTenancyIdentity",
+    "getById GET /api/crates/{id}": "tenancyProvenByFixture",
+    "operation POST /api/crates/{id}/relabel": "tenancyProvenByFixture",
+    "explicitHandler DELETE /api/crates/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/letters/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/crate_shares/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/crate_shares": "sharedTenancyIdentity",
+    "explicitHandler GET /api/crates/{id}": "tenancyProvenByFixture",
+    "explicitHandler GET /api/crates": "sharedTenancyIdentity",
+    "explicitHandler GET /api/letters/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/letters": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler POST /api/crate_shares/{id}/revoke": "sharedTenancyIdentity",
+    "explicitHandler POST /api/crates/{id}/relabel": "tenancyProvenByFixture",
+    "explicitHandler POST /api/letters/{id}/relabel": "sharedTenancyIdentity"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
+        "issue": "#6842",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: an extern handler's gates render on node only"
+      },
+      "dapper": {
+        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
+        "issue": "#6842",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: an extern handler's gates render on node only"
+      },
+      "java": {
+        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
+        "issue": "#6842",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: an extern handler's gates render on node only"
+      },
+      "python": {
+        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
+        "issue": "#6842",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: an extern handler's gates render on node only"
+      },
+      "elixir": {
+        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
+        "issue": "#6842",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: an extern handler's gates render on node only"
+      }
+    }
+  }
+}
