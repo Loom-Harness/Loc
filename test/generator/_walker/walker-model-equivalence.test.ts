@@ -26,6 +26,7 @@ import {
 import type { BoundedContextIR, EnrichedSystemIR } from "../../../src/ir/types/loom-ir.js";
 import { frozenContractOperations } from "../../../src/ir/util/derived-operations.js";
 import { enumPool, findValueObjectInScope } from "../../../src/ir/util/reachable-types.js";
+import { servedPerContext } from "../../../src/util/builtin-aggregates.js";
 import { expectReach } from "../../_helpers/census-reach.js";
 import { CONTRACT_FRAMEWORKS, trackedFrontendModels } from "../../_helpers/frontend-models.js";
 import { systemsOf } from "../../_helpers/system-view.js";
@@ -238,7 +239,13 @@ describe("WalkerModel adapters answer alike", () => {
     for (const c of all) {
       const names = c.contexts.map((x) => x.name);
       const aggregateNames = [
-        ...new Set(c.contexts.flatMap((x) => x.aggregates.map((a) => a.name))),
+        ...new Set(
+          c.contexts.flatMap((x) =>
+            // Pages read a per-context built-in through its written routes, so the
+            // walker holds none of its operations or finds.
+            x.aggregates.filter((a) => !servedPerContext(a)).map((a) => a.name),
+          ),
+        ),
       ];
       const p = probes(c.contract, c.contexts);
       for (const reach of ["aggregates", "contexts"] as const) {
