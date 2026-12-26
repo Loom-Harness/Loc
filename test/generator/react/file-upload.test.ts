@@ -61,8 +61,8 @@ describe("react FileUpload — surface (a): in-form File field", () => {
     // Uploads through the multipart helper and binds the returned FileRef.
     expect(tsx).toContain('api.upload("/files", fd)');
     expect(tsx).toContain("field.onChange(await api.upload");
-    // The null default (no file yet) seeds the RHF form.
-    expect(tsx).toContain("attachment: null");
+    // A required file starts with nothing chosen: its schema refuses `null`.
+    expect(tsx).toContain("attachment: undefined");
   });
 });
 
