@@ -75,13 +75,20 @@ const TS_EMITTER_NAMES: ReadonlySet<string> = new Set([
   "result",
   "state",
   "tx",
+  "x",
 ]);
+
+/** The functions a repository module builds from a name of the model:
+ *  `titledCriterion`, `orderFromDoc`. */
+const TS_EMITTER_BUILT = /(?:Criterion|FromDoc)$/;
 
 /** An author's binding as the node backend writes it, at its declaration and at
  *  every read: escaped where it is a reserved word, and marked where an emitter
  *  writes the same name, for `spellLocals` to settle per scope. */
 export function tsBinding(name: string): string {
-  return TS_EMITTER_NAMES.has(name) ? authorLocal(name) : escapeTsIdent(name);
+  return TS_EMITTER_NAMES.has(name) || TS_EMITTER_BUILT.test(name)
+    ? authorLocal(name)
+    : escapeTsIdent(name);
 }
 
 /** How one target spells a `.ddd` name in each identifier position.  Each

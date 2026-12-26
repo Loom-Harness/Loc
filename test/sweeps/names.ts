@@ -28,12 +28,24 @@ interface Slot {
   readonly unit?: string;
   /** Declarations every name of the slot shares. */
   readonly shared: string;
+  /** How the host is stored, where that decides the modules the name lands in. */
+  readonly stored?: Pick<Partial<Point>, "platform" | "resource">;
   /** One name's own declaration; `i` keeps two of them apart. */
   readonly one: (name: string, i: number) => { readonly body: string; readonly route?: string };
 }
 
 const HOST =
   "event E { h: H id } aggregate H is optimisticallyConcurrent has crud { name: string operation go() { emit E { h: id } } operation rename(v: string) { name := v } } command Ren { h: H id v: string } commandHandler RenH(c: Ren) { let o = H.get(c.h) o.rename(c.v) } criterion By(v: string) of H = name == v";
+
+const criterionParam = (stored?: Slot["stored"]): Slot => ({
+  shared: HOST,
+  ...(stored ? { stored } : {}),
+  one: (n, i) => ({
+    body: `criterion Cr${i}(${n}: string) of H = this.name == ${n} && this.name != "" queryHandler V${i}(q8: string): int { return H.all(Cr${i}(q8)).count }`,
+    route: `route GET "/v${i}/{q8}" -> C.V${i}`,
+  }),
+});
+const DOCUMENT = "shape: { H: document }";
 
 export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
   workflowLet: {
@@ -97,6 +109,13 @@ export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
       route: `route GET "/l${i}" -> C.L${i}`,
     }),
   },
+  criterionParam: criterionParam(),
+  criterionParamDocument: criterionParam({ resource: DOCUMENT }),
+  criterionParamMikro: criterionParam({ platform: "node { persistence: mikroorm }" }),
+  criterionParamMikroDocument: criterionParam({
+    platform: "node { persistence: mikroorm }",
+    resource: DOCUMENT,
+  }),
   joinAlias: {
     shared: "aggregate H has crud { name: string } aggregate J has crud { one: H id two: H id }",
     one: (n, i) => ({
@@ -322,9 +341,10 @@ export const slotTakes = (slot: string, name: string): boolean =>
   slot !== "joinAlias" || !isGrammarKeyword(name);
 
 export function nameModel(slot: string, names: readonly string[]): string {
-  const { shared, one } = NAME_SLOTS[slot]!;
+  const { shared, stored, one } = NAME_SLOTS[slot]!;
   const parts = names.map((n, i) => one(n, i));
   return system({
+    ...stored,
     body: [shared, ...parts.map((p) => p.body)].join("\n    "),
     routes: parts.flatMap((p) => p.route ?? []).join("\n"),
     user: true,
