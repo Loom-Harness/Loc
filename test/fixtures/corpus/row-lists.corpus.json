@@ -1,0 +1,56 @@
+{
+  "title": "A list taken from a value object, a part or a parameter is the row's own: appending to one changes no other, in a relational, an embedded and a document row",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "node assigned the list itself, so `notes := labels.tags  notes += \"x\"` stored the element in both.  The only fixture that stores a list of scalars inside a value object and inside a part; the frozen backends' legs boot it as a tracked expected failure",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8679",
+        "expect": "error",
+        "match": "loom.dotnet-name-collision",
+        "reason": "frozen target: an operation `line` beside a part `Line` is refused, so whether its lists are shared is not known"
+      },
+      "dapper": {
+        "issue": "#8679",
+        "expect": "error",
+        "match": "loom.dotnet-name-collision",
+        "reason": "frozen target: an operation `line` beside a part `Line` is refused, so whether its lists are shared is not known"
+      },
+      "java": {
+        "issue": "#8679",
+        "expect": "fail",
+        "tests": {
+          "a list taken from a value object, a part or a parameter is its own": "expected \"p\\|kept\\|lined\" to be \"p\\|kept\"",
+          "a list chosen by a condition is its own as well": "POST .*/api/allChosen → 500",
+          "so it is in an embedded and in a document row": "expected \"n\\|lined\" to be \"n\""
+        },
+        "reason": "a list assigned from another list is shared with it"
+      },
+      "python": {
+        "issue": "#8679",
+        "expect": "fail",
+        "tests": {
+          "a list taken from a value object, a part or a parameter is its own": "expected \"a\\|b\\|taken\" to be \"a\\|b\"",
+          "a list chosen by a condition is its own as well": "expected \"a\\|swapped\\|swapped\\|picked\" to be \"a\\|swapped\\|swapped\"",
+          "so it is in an embedded and in a document row": "expected \"n\\|lined\" to be \"n\""
+        },
+        "reason": "a list assigned from another list is shared with it"
+      },
+      "elixir": {
+        "issue": "#8679",
+        "expect": "error",
+        "match": "loom.vanilla-document-unsupported",
+        "reason": "frozen target: a named operation on a document row that appends a part is refused"
+      }
+    }
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "a bare `null` literal: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  }
+}

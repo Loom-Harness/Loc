@@ -90,11 +90,11 @@ commandHandler Pay(id: Account id, amt: int) {
 ```ts
 // node — d/a/routes.ts, inside the handler's transaction
 const a = await accountRepository.getById(id);
-const r = a.withdraw(amt);
+const { row, result: r } = await withdrawAccount(work, a, amt);
 switch (r.type) {
   case "int": {
     const left = r.value;
-    await accountRepository.save(a);
+    await accountRepository.save(row);
     break;
   }
   case "Insufficient": {

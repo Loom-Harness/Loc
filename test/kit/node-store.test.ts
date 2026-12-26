@@ -93,7 +93,9 @@ describe("whose rows a store opens over", () => {
     const weaker: Caller<User> = { ...principalScope(ana, "acme"), kind: "reaction", why: "x" };
     expect([made.tenant, moved.tenant, weaker.kind]).toEqual(["acme", "globex", "reaction"]);
     const scope = tenantScope("acme", "x");
-    // @ts-expect-error the tenant of a scope does not change
-    scope.tenant = "globex";
+    expect(() => {
+      // @ts-expect-error the tenant of a scope does not change
+      scope.tenant = "globex";
+    }).toThrow(TypeError);
   });
 });

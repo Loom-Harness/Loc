@@ -196,7 +196,7 @@ describe("Hono ERP-bundle generator regressions", () => {
       }
     `);
     const repo = nodeFile(files, "db/repositories/personContact-repository.ts") ?? "";
-    const del = repo.match(/async delete\([\s\S]*?\n {2}\}/)?.[0] ?? "";
+    const del = repo.match(/async #delete\([\s\S]*?\n {2}\}/)?.[0] ?? "";
     expect(del, "delete method located").not.toEqual("");
     // The shared table is the base name pluralised (`contacts`), not the
     // subtype's own pluralisation (`personContacts`, which has no schema export).
@@ -242,7 +242,7 @@ describe("Hono ERP-bundle generator regressions", () => {
       "from(schema.products)",
     );
     expect(baseReader, "base reader dispatches on kind").toContain(
-      'case "Car": return [storedRow(Car._rehydrate(',
+      'case "Car": return [Car._rehydrate(',
     );
     expect(baseReader, "inline hydration of a VO's money uses Decimal").toContain("new Decimal(");
     expect(baseReader, "and the reader imports decimal.js").toContain(
