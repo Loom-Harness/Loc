@@ -1,0 +1,8 @@
+d: concurrency on GET /api/orgs/{id} :: no claim values satisfy false
+d: requires on POST /api/after :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/after looks for
+d: requires on POST /api/arms :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/arms looks for
+d: requires on POST /api/either :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/either looks for
+d: requires on POST /api/orgs :: no claim values satisfy false
+d: requires on POST /api/remove :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/remove looks for
+d: tenancy-floor on GET /api/orgs :: no claim values satisfy false
+d: tenancy-floor on GET /api/orgs/{id} :: no claim values satisfy false

@@ -87,7 +87,6 @@ export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
   { name: "loom", group: "comment", step: 6, note: "prose" },
   { name: "loom-", group: "comment", step: 6, note: "prose" },
   { name: "Loom-generated", group: "comment", step: 6, note: "prose" },
-  { name: "Loom-derived", group: "comment", step: 6, note: "prose" },
 
   // ── pending ─────────────────────────────────────────────────────
   {

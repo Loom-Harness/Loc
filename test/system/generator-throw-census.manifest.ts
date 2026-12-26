@@ -1514,6 +1514,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.target-frozen-unsupported", "loom.workflow-send-handler"],
     note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher (a workflow start) is refused on a frozen backend as loom.target-frozen-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
+  "src/generator/react/attempt-key.ts#withAttemptKeys": {
+    invariant:
+      "`withAttemptKeys` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
+  },
   "src/generator/react/from-contract.ts#generateReactFromContract": {
     guardedBy: ["loom.web-deployable-missing-ui"],
     note: "A react deployable without ui:/hosts: is rejected (verified: parse reports the error).",
@@ -1635,6 +1639,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "A MikroORM value of a kind the queryable oracle refuses (lambda, call, new, …). Every shape the target-neutral predicate oracle admits renders here: test/system/predicate-position-census.test.ts measures each position × adapter × shape and fails on a crash.",
   },
   "src/generator/typescript/emit/mikroorm-filter.ts#predicateEntry": {
+    invariant:
+      "A `<list>.contains(x)` whose value is no column of the row. `firstNonQueryableNode` (src/ir/validate/checks/shared.ts) admits a list membership only on a column, and an `exists` or a quantifier renders through the raw-SQL arm instead.",
+  },
+  "src/generator/typescript/emit/mikroorm-filter.ts#predicateEntry$2": {
     invariant:
       "A `this.<refColl>.contains(x)` the queryable oracle admits names an aggregate root's own non-optional `X id[]` (loom.collection-field-unpersisted refuses the other positions), which always has an AssociationIR, and every whereToMikroFilter caller \u2014 context filters and the write-scope guard included \u2014 passes agg.associations, so containsMembershipFragment resolves it; every other shape is measured by test/system/predicate-position-census.test.ts.",
   },
@@ -1782,7 +1790,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
   "src/platform/hono/shared/body-acts.ts#save": {
     invariant:
-      "`saves-at-exit` plans a save only for a row the body created or called an operation on, and either one leaves a result here.",
+      "The caller renders only a save with a write behind it, and a write is the row's create or an operation on it: the create is found among the save's writes, and an operation leaves a result here.",
   },
   "src/platform/hono/shared/explicit-handlers-builder.ts#buildExplicitRoutesFile": {
     invariant:
@@ -1806,6 +1814,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/handler-answer.ts#owned": {
     invariant:
       "a handler's result names an aggregate, a part of one or a projection; a workflow's rows go out through `answersRaw`",
+  },
+  "src/platform/hono/shared/handler-history.ts#saveLines": {
+    invariant:
+      "`parentFirstSaves` saves a row that a statement of the list created or changed since its last save, which `announcementPlan` records as a write of that save, or a created row a domain service was handed since, which `handedOnly` names and this function leaves out.",
   },
   "src/platform/hono/shared/paged-list-route.ts#pagedListCall": {
     invariant:

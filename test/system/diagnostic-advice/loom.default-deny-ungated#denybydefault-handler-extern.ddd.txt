@@ -1,8 +1,8 @@
-// advice: requires <expr> extern;
+// advice: extern requires <expr>;
 system S { user { id: guid  role: string } roles { admin } auth { enforcement: denyByDefault oidc { issuer: "https://i" clientId: "a" audience: "x" } } subdomain D { context C has handlers {
   aggregate T { n: int }
  policy { read T requires true }
- commandHandler H(x: int) requires true extern;
+ commandHandler H(x: int) extern requires true;
 } }
  api A has routes(of: D) { route POST "/h" -> C.H }
  storage pg { type: postgres } resource st { for: C, kind: state, use: pg } 

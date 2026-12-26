@@ -64,6 +64,9 @@ const SORTED = [
    *  the subquery and the in-app gate read that context's rows inside its read
    *  scope (`src/ir/validate/checks/exists-checks.ts`). */
   "expr:existsCrossContext@query",
+  /** A query `where` testing a column against a list parameter
+   *  (`ids.contains(this.id)`, `src/ir/util/list-membership.ts`). */
+  "expr:listMembership@query",
   /** `list + item`: a new list, one item longer (`LIST_PLUS_ITEM`,
    *  `src/util/collection-ops.ts`). */
   "expr:listPlusItem@body",
@@ -86,6 +89,10 @@ const SORTED = [
   /** `x with { field: value }`: a value object or a payload record with some
    *  fields replaced (`lowerWithExpr`, `src/ir/lower/lower-expr.ts`). */
   "expr:with@body",
+  /** A paging field in a paged query handler's own record (`query ListBig
+   *  { page: int  pageSize: int }`): it declares the route's paging parameter
+   *  (`pagingControls`, `src/ir/util/paged-run.ts`). */
+  "field:pagingControl@queryRecord",
   /** A command a workflow sends whose handler creates or removes a row behind
    *  the aggregate's own `requires`: the handler, and the route it answers,
    *  run that gate (`callGates` at the `request` door,
@@ -175,8 +182,9 @@ const SORTED = [
    *  aggregate: each entry's actor is resolved when the trail is read, from the
    *  viewed tenant's memberships (`src/ir/plan/history-actor.ts`). */
   "read:historyActors@context",
-  /** A projection whose \`from\` source carries a \`mask unless\` field it does
-   *  not read (\`projectionMaskReads\`, \`src/ir/plan/projection-mask-reads.ts\`). */
+  /** A projection whose `from` source carries a `mask unless` field, or whose
+   *  row a mask nulls in part (`projectionReadMasks`,
+   *  `src/ir/enrich/projection-read-masks.ts`). */
   "read:maskedSource@projection",
   /** A `tenantMembership` aggregate: every request into a tenant needs the
    *  caller's active membership there, and `currentUser.role` is that

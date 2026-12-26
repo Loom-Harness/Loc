@@ -192,6 +192,27 @@ describe("removed forms", () => {
   });
 });
 
+describe("`extern` after a handler's gates", () => {
+  const src = (tail: string): string => `
+    system S { subdomain M { context C {
+      command Ping { n: int }
+      commandHandler OnPing(cmd: Ping): int ${tail}
+    } } }
+  `;
+  it("is refused on the word, with the order to write", async () => {
+    for (const tail of ["requires cmd.n > 0 extern;", "requires true requires cmd.n > 0 extern;"]) {
+      const { diagnostics } = await parseString(src(tail));
+      expect(codes(diagnostics)).toEqual(["loom.removed-extern-last"]);
+      expect(diagnostics[0]!.message).toContain("extern requires <expr>;");
+    }
+  });
+
+  it("the signature, then `extern`, then the gates", async () => {
+    const { diagnostics } = await parseString(src("extern requires true requires cmd.n > 0;"));
+    expect(codes(diagnostics)).toEqual([]);
+  });
+});
+
 describe("removed `repository` declaration", () => {
   const src = (decl: string): string => `
     system S { subdomain M { context C {

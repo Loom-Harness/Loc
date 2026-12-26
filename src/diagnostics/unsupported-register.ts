@@ -292,9 +292,9 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     site: "src/ir/validate/checks/projection-backend-checks.ts#validateCrossContextRepositoryProjections",
     what:
       "a per-row (repository-sourced) query-time projection reading an aggregate declared in " +
-      "ANOTHER context, on node / python / .NET: their repository emitters synthesise the source " +
+      "ANOTHER context, on python / .NET: their repository emitters synthesise the source " +
       "find only from projections in the aggregate's own context, so the route called a method " +
-      "never emitted.  java and elixir resolve the home context and emit it; the direct-table " +
+      "never emitted.  node, java and elixir resolve the home context and emit it; the direct-table " +
       "arms work everywhere.",
     mission: "#4595",
   },

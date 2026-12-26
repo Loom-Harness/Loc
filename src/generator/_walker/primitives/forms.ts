@@ -31,6 +31,7 @@ import { rowBinderFor } from "../../_frontend/form-row-binding.js";
 import { clientPrefilled, formFieldSpec, operationFormSpec } from "../../_frontend/form-spec.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
+import { instancePageRoute } from "../../_frontend/workflow-landing.js";
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
@@ -592,6 +593,11 @@ interface FieldArraySpec {
 /** Whether this target's enum inputs start with nothing chosen (the reference
  *  frontend and pack; a frozen one keeps its pre-selected first value). */
 function blanksEnums(ctx: WalkContext): boolean {
+  return isReferencePair(ctx);
+}
+
+/** Whether the walk renders React on a live pack. */
+function isReferencePair(ctx: WalkContext): boolean {
   return ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
 }
 
@@ -1035,7 +1041,17 @@ function emitFormRuns(
   );
   ctx.collectedTestids.add(`${testidNamespace}-submit`);
   const onSubmitJs = emitFormOnSubmit(ctx, call, prepared.idTargets, "run");
-  const resultSegment = workflow.resultSegment;
+  // A started instance has a page of its own; otherwise a run that answers the
+  // created record's id opens that record.
+  const instanceRoute = isReferencePair(ctx)
+    ? instancePageRoute(workflow, ctx.pageRoutes)
+    : undefined;
+  const resultSegment = instanceRoute ? undefined : workflow.resultSegment;
+  const redirectStmt = instanceRoute
+    ? `navigate(\`${instanceRoute.replace("/:id", `/\${encodeURIComponent(String(values.${workflow.instanceKey}))}`)}\`)`
+    : resultSegment
+      ? `navigate(\`/${resultSegment}/\${result}\`)`
+      : `navigate("/workflows")`;
   const wfFormStateType = formStateTypeFor(wfPascalForImport, fields, home);
   if (wfFormStateType) addTypeImport(ctx, "../api/workflows", wfFormStateType);
   ctx.formOfs.push({
@@ -1054,8 +1070,6 @@ function emitFormRuns(
     onSubmitJs,
   });
   return renderFormOfPrimitive(ctx, call, depth, testidNamespace, prepared.fieldHtmls, onSubmitJs, {
-    // A run that answers the created record's id opens it; otherwise the
-    // workflows index.
     mutationCall: resultSegment
       ? "const result = await run.mutateAsync(values);"
       : "await run.mutateAsync(values);",
@@ -1063,9 +1077,7 @@ function emitFormRuns(
       onSubmitJs === null
         ? localizedPageChromeValue(ctx, sentenceChromeName("completed", workflow.name))
         : "",
-    redirectStmt: resultSegment
-      ? `navigate(\`/${resultSegment}/\${result}\`)`
-      : `navigate("/workflows")`,
+    redirectStmt,
     submitPendingExpr: "run.isPending",
     submitLabel: workflowRunModelText(ctx, home, workflow.name) ?? "Run",
   });

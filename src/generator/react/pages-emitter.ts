@@ -39,6 +39,7 @@ import {
   pageEmitName,
 } from "../../ir/util/page-kind.js";
 import { emissionSink } from "../../util/emission-sink.js";
+import { hatchStub } from "../../util/hatch.js";
 import type { FrontendAggregateResolver } from "../_frontend/aggregate-model.js";
 import type { PropValueObject } from "../_frontend/component-prop-type.js";
 import {
@@ -46,14 +47,17 @@ import {
   externComponentShimPath,
   externFunctionShimPath,
   externFunctionSignaturePath,
+  externTsxUserFile,
 } from "../_frontend/extern-shim.js";
 import { pageEmitPath, pageModuleSpecifier } from "../_frontend/page-identity.js";
 import type { WorkflowPageObjectResolver } from "../_frontend/workflow-page-object.js";
 import type { LoadedPack } from "../_packs/loader.js";
+import { isBuiltinFrozenPack } from "../_packs/pack-defects.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { componentKeyPrefix, pageKeyPrefix } from "../_walker/i18n-extract.js";
 import { type WalkerModel, walkerWorkflowsOf } from "../_walker/walker-model.js";
 import { isWalkableLayoutBody } from "./body-walker.js";
+import { renderExternComponentStub } from "./component-stub.js";
 import {
   buildExternFunctionShim,
   buildExternFunctionSignature,
@@ -315,6 +319,17 @@ export function emitPagesForUi(ui: UiIR, ctx: PageEmitContext): Map<string, stri
         originOf(ctx, componentConstruct, c.origin),
         componentConstruct,
       );
+      // The hand-written module itself, on a live pack: written by `ddd
+      // scaffold`, and missing it refuses generation.
+      if (!isBuiltinFrozenPack(ctx.pack.manifest.name)) {
+        out.set(
+          externTsxUserFile(c.externPath ?? ""),
+          hatchStub(
+            renderExternComponentStub(c.name, c.externPath ?? "", c.params),
+            componentConstruct,
+          ),
+        );
+      }
       continue;
     }
     const componentPath = `src/components/${c.name}.tsx`;

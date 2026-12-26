@@ -125,6 +125,13 @@ system ReadAuditSys {
         return v.findings
       }
 
+      projection VisitNotes {
+        ward: string
+        notes: string?
+        from Visit as v
+        select ward = v.ward, notes = v.notes
+      }
+
       projection VisitTotals { visits: int  from Visit as v  select visits = count() }
       queryHandler CardCount(): int {
         let totals = VisitTotals.get()
@@ -293,6 +300,29 @@ system ReadAuditSys {
     expect(street.count).toBe(1)
   }
 
+  test e2e "a projection's masked field of its own source is disclosed to whom it is shown" against d {
+    as { id: "mia", role: "medic" }
+    let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
+    let v = CareApi.createVisit(patient: ada.id, relative: null, notes: "a", ward: "north")
+    as { id: "cleo", role: "clerk" }
+    let hidden = CareApi.listVisitNotes().items.where(n => n.ward == "north").first()
+    expect(hidden.notes).toBeNull()
+    as { id: "ann", role: "auditor" }
+    let clerk = CareApi.trail(row: v.id).items
+    expect(clerk.where(e => e.kind == read).count).toBe(1)
+    expect(clerk.where(e => e.kind == disclosure).count).toBe(0)
+
+    as { id: "mia", role: "medic" }
+    let shown = CareApi.listVisitNotes().items.where(n => n.ward == "north").first()
+    expect(shown.notes).toBe("a")
+    as { id: "ann", role: "auditor" }
+    let medic = CareApi.trail(row: v.id).items.where(e => e.kind == disclosure)
+    // The projection's own row, and the visit it was read from.
+    expect(medic.map(e => e.targetType).distinct.count).toBe(2)
+    expect(medic.count).toBe(2)
+    expect(medic.where(e => e.subjectId == ada.id).count).toBe(2)
+  }
+
   test e2e "a folded row, an instance and a reaction" against d {
     as { id: "mia", role: "medic" }
     let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
@@ -364,6 +394,7 @@ language Domain {
   term VisitCard { plural: VisitCards }
   term VisitCity { plural: VisitCities }
   term VisitHome { plural: VisitHomes }
+  term VisitNotes { plural: VisitNoteses }
   term Stay { plural: Stays }
   term Greeter { plural: Greeters }
   term Opened { plural: Openings }

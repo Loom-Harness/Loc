@@ -33,11 +33,10 @@ import { gatesReadParam, type HoistedGate } from "../../../ir/plan/gate-ladder.j
 import { lookupOp } from "../../../ir/plan/operation-lookup.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
 import { namesBound } from "../../../ir/plan/workflow-names.js";
-import type { SaveEntry } from "../../../ir/plan/workflow-saves.js";
+import { nestedSaveScopes, type SaveEntry } from "../../../ir/plan/workflow-saves.js";
 import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
 import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
 import type { RequiresStmtIR } from "../../../ir/util/op-gates.js";
-import { walkWorkflowStmtsDeep } from "../../../ir/util/walk.js";
 import { upperFirst } from "../../../util/naming.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -45,6 +44,14 @@ const N = DOMAIN_NAMES.ts;
 type Create = Extract<WorkflowStmtIR, { kind: "factory-let" }>;
 type Call = Extract<WorkflowStmtIR, { kind: "op-call" }>;
 type Remove = Extract<WorkflowStmtIR, { kind: "repo-delete" }>;
+
+/** The name `st` binds in the `i`th of its bodies (`nestedSaveScopes`): it hides a row
+ *  of the same name there, and only there. */
+function boundBy(st: WorkflowStmtIR, i: number): string | undefined {
+  if (st.kind === "for-each") return st.var;
+  if (st.kind === "if-let") return i === 0 ? st.var : undefined;
+  return st.kind === "variant-match" ? st.arms[i]?.binding : undefined;
+}
 
 /** What the body around the acts knows. */
 export interface ActEnv {
@@ -91,7 +98,7 @@ export interface BodyActs {
   call(st: Call, args: readonly string[], indent: string): string[];
   remove(st: Remove, row: string, indent: string): string[];
   /** The save `entry` with what `at` says it persists. */
-  save(entry: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[];
+  save(entry: SaveEntry, at: AnnouncingSave, indent: string): string[];
 }
 
 export function bodyActs(env: ActEnv): BodyActs {
@@ -130,18 +137,32 @@ export function bodyActs(env: ActEnv): BodyActs {
   const type = (agg: string, name: string): string =>
     refType(tsNamed(aggregateGatesModule(agg), name));
 
-  const creates = new Map<string, Create>();
   const calls: Call[] = [];
-  for (const top of statements)
-    walkWorkflowStmtsDeep(top, (s) => {
-      if (s.kind === "factory-let") creates.set(s.name, s);
-      if (s.kind === "op-call") calls.push(s);
-    });
-  /** Whether the save `at` is the one that first stores the created row `name`. */
-  const inserts = (at: AnnouncingSave | undefined, name: string): boolean => {
-    const create = creates.get(name);
-    return create !== undefined && (at === undefined || at.writes.includes(create));
+  /** The create each act's row came from.  Two blocks beside each other may bind one
+   *  name to two rows, so a name says which row only inside its statement list. */
+  const createOf = new Map<Call, Create>();
+  const collect = (list: readonly WorkflowStmtIR[], outer: ReadonlyMap<string, Create>): void => {
+    const visible = new Map(outer);
+    for (const st of list) {
+      if (st.kind === "factory-let") visible.set(st.name, st);
+      if (st.kind === "op-call") {
+        calls.push(st);
+        const create = visible.get(st.target);
+        if (create) createOf.set(st, create);
+      }
+      nestedSaveScopes(st).forEach((nested, i) => {
+        const inside = new Map(visible);
+        const own = boundBy(st, i);
+        if (own !== undefined) inside.delete(own);
+        collect(nested.body, inside);
+      });
+    }
   };
+  collect(statements, new Map());
+  /** The create of the row `name` that the save `at` first stores.  A create is always
+   *  among the writes of the save that stores its row (`announcementPlan`). */
+  const inserted = (at: AnnouncingSave, name: string): Create | undefined =>
+    at.writes.find((w): w is Create => w.kind === "factory-let" && w.name === name);
 
   /** The variable that holds the row an act returned, for the acts a save names: the
    *  last one it persists.  When that one stands in a block the save is outside of, it
@@ -160,20 +181,23 @@ export function bodyActs(env: ActEnv): BodyActs {
     const n = names(last.aggName);
     shared.set(at, {
       name,
-      type: type(last.aggName, inserts(at, last.target) ? n.fresh : n.changed),
+      type: type(last.aggName, inserted(at, last.target) ? n.fresh : n.changed),
     });
     for (const st of acts) results.set(st, name);
   }
   /** A created row that is stored and then changed again: acts after its insert take
    *  the stored one. */
-  const stored = new Map<string, string>();
-  for (const st of calls)
-    if (creates.has(st.target) && plan.savesOf(st).some((s) => !inserts(s, st.target)))
-      if (!stored.has(st.target))
-        stored.set(st.target, free(`stored${upperFirst(N.binding(st.target))}`));
+  const stored = new Map<Create, string>();
+  const changesStored = (st: Call): boolean =>
+    plan.savesOf(st).some((s) => !inserted(s, st.target));
+  for (const st of calls) {
+    const create = createOf.get(st);
+    if (create && !stored.has(create) && changesStored(st))
+      stored.set(create, free(`stored${upperFirst(N.binding(st.target))}`));
+  }
   const rowOf = (st: Call): string => {
-    const later = plan.savesOf(st).some((s) => !inserts(s, st.target));
-    return (later ? stored.get(st.target) : undefined) ?? N.binding(st.target);
+    const create = createOf.get(st);
+    return (create && changesStored(st) ? stored.get(create) : undefined) ?? N.binding(st.target);
   };
 
   /** Each top-level act that directly follows the load by id of its row, with the
@@ -312,12 +336,13 @@ export function bodyActs(env: ActEnv): BodyActs {
     save: (entry, at, indent) => {
       const repo = env.handleOf(entry.repoName);
       const own = N.binding(entry.name);
-      const last = [...(at?.writes ?? [])].reverse().find((w) => w.kind === "op-call");
+      const last = [...at.writes].reverse().find((w) => w.kind === "op-call");
       const held = last ? results.get(last as Call) : undefined;
-      const maybe = at !== undefined && shared.has(at);
-      if (inserts(at, entry.name)) {
+      const maybe = shared.has(at);
+      const create = inserted(at, entry.name);
+      if (create) {
         const row = held === undefined ? own : maybe ? `${held} ?? ${own}` : held;
-        const keep = stored.get(entry.name);
+        const keep = stored.get(create);
         return [`${indent}${keep ? `const ${keep} = ` : ""}await ${repo}.insert(${row});`];
       }
       if (held === undefined)
