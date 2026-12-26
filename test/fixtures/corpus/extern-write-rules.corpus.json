@@ -10,8 +10,36 @@
     "uncalled": {
       "route:GET /api/orgs/{id}": "getById",
       "route:POST /api/orgs": "create",
-      "route:GET /api/orgs": "autoFindAll"
+      "route:GET /api/orgs": "autoFindAll",
+      "route:DELETE /api/crates/{id}": "destroy",
+      "route:POST /api/letters/{id}/relabel": "domainOp",
+      "route:DELETE /api/letters/{id}": "destroy",
+      "route:GET /api/crate_shares/{id}": "getById",
+      "route:POST /api/crate_shares/{id}/revoke": "domainOp",
+      "route:GET /api/crates": "autoFindAll",
+      "route:GET /api/crate_shares": "autoFindAll",
+      "route:GET /api/letters": "autoFindAll"
     }
+  },
+  "authzGate": {
+    "//": "The subject is the hand-written bodies, which the e2e refuses (404) for a colleague and for another tenant.  The derived routes of the same rules are policy-row-rules' and shareable's.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/crates": "sharedTenancyIdentity",
+    "find GET /api/crates": "sharedTenancyIdentity",
+    "create POST /api/letters": "sharedTenancyIdentity",
+    "find GET /api/letters": "sharedTenancyIdentity",
+    "create POST /api/crate_shares": "sharedTenancyIdentity",
+    "getById GET /api/crate_shares/{id}": "sharedTenancyIdentity",
+    "operation POST /api/crate_shares/{id}/revoke": "sharedTenancyIdentity",
+    "find GET /api/crate_shares": "sharedTenancyIdentity",
+    "destroy DELETE /api/crates/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/letters/{id}": "sharedTenancyIdentity",
+    "operation POST /api/letters/{id}/relabel": "sharedTenancyIdentity",
+    "getById GET /api/letters/{id}": "sharedTenancyIdentity",
+    "getById GET /api/crates/{id}": "tenancyProvenByFixture",
+    "operation POST /api/crates/{id}/relabel": "tenancyProvenByFixture"
   },
   "behavioural": {
     "xfail": {

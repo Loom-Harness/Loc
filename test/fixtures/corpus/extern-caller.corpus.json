@@ -61,7 +61,6 @@
     "explicitHandler GET /api/parcels/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/parcels": "sharedTenancyIdentity",
     "explicitHandler POST /api/put": "requestDataGate",
-    "explicitHandler POST /api/ship-from": "tenancyProvenByFixture",
     "find GET /api/orgs": "sharedTenancyIdentity",
     "find GET /api/parcels": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",

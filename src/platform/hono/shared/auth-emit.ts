@@ -177,12 +177,18 @@ export function emitAuthFiles(
       callers,
     ),
   );
-  if (callers) out.set(authFile("callers"), renderCallers(callersPlan(
-        sys,
-        plan,
-        closable,
-        hostedAskedRegistry(sys, hostedContextNames) !== undefined,
-      )));
+  if (callers)
+    out.set(
+      authFile("callers"),
+      renderCallers(
+        callersPlan(
+          sys,
+          plan,
+          closable,
+          hostedAskedRegistry(sys, hostedContextNames) !== undefined,
+        ),
+      ),
+    );
   out.set(
     authFile("openapi-security"),
     renderOpenApiSecurity(
