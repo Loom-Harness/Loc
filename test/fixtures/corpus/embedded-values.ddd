@@ -38,7 +38,7 @@ system EmbeddedValues {
     expect(read.charges.first().waived).toBe(false)
 
     // A change to something else keeps the list, in order.
-    ShopApi.addLineOrder(id: o.id, sku: "A1")
+    ShopApi.addLine(id: o.id, sku: "A1")
     let lined = ShopApi.getOrderById(id: o.id)
     expect(lined.lines.length).toBe(1)
     expect(lined.charges.length).toBe(2)

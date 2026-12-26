@@ -22,7 +22,7 @@ system ChannelsBrokerMixedDurableSys {
       aggregate Note is optimisticallyConcurrent {
         orderRef: string
       }
-      event OrderPlaced { order: Order id, at: datetime }
+      published event OrderPlaced { order: Order id, at: datetime }
       event OrderNoted { order: Order id }
       channel Lifecycle {
         carries: OrderPlaced

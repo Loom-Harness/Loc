@@ -24,6 +24,8 @@ export const messages = {
     `\`${p.spelling}\` calls an aggregate, a workflow or a projection by name, which this ui's ` +
     `target does not render.  A page calls an api: write \`${p.form}\`, with \`SalesApi\` the api ` +
     `that routes it.`,
+  "loom.ui-listener-tagged-field": (p: { ui: unknown; event: unknown; field: unknown }) =>
+    `ui '${p.ui}' listens to '${p.event}', whose field '${p.field}' is \`sensitive(…)\`. A push to a browser is no audited read, so it may not carry the value. Drop the field from the event, and let the page read it (\`refetch(<Aggregate>)\`).`,
   "loom.ui-listener-row-ruled-field": (p: { ui: unknown; event: unknown; field: unknown }) =>
     `ui '${p.ui}' reads '${p.field}' of '${p.event}', whose source not every signed-in user may read (a row rule, or a read gate on an event no tenant owns), so the browser receives a notice with no payload. Show text that reads no field, or \`refetch(<Aggregate>)\` and read the row through the page.`,
   "loom.ui-slot-type": (p: {
@@ -235,6 +237,9 @@ export const messages = {
   // src/ir/validate/checks/ui-body-vocabulary-checks.ts — the frontend body
   // vocabulary.  The first three are modelling errors no frontend can render;
   // the fourth is the per-target table (`UI_BODY_FEATURE_RENDERERS`).
+  "loom.ui-effect-in-body": (p: { name: unknown }) =>
+    `\`${p.name}(…)\` stands where the page is rendered, which happens any number of times.  ` +
+    `Put it in an \`action\` and name the action where it runs (\`onClick: open\`).`,
   "loom.ui-assign-not-state": (p: {
     where: unknown;
     uiName: unknown;
@@ -465,7 +470,7 @@ export const messages = {
   // declines to render a construct.  They are unusual in this catalog:
   // today they are attached at the EMISSION site (`giveUp()` in
   // `src/generator/_walker/give-up.ts` renders the code into the
-  // `loom:unrendered [<code>] …` comment) rather than raised as a
+  // `unrendered: [<code>] …` comment) rather than raised as a
   // diagnostic, because codegen has no diagnostic channel.  The wording
   // still lives here, for the one reason the catalog exists: the text a
   // user reads about a `loom.*` code must have exactly one home, whichever
@@ -490,7 +495,7 @@ export const messages = {
     `but deployable '${p.deployable}' renders this page with ${p.framework}, which reaches the ` +
     `read over HTTP, and its backend serves no \`GET\` route for that handler.  The find has ` +
     `no route of its own, so the client would call a path that ` +
-    `404s.  Expose it: add \`pagedRoute(of: <read>)\` (or a \`route GET … -> <handler>\` ` +
+    `404s.  Expose it: add \`pagedRoute(of: <read>)\` (or a \`route GET … send <record>\` ` +
     `with no path tokens) to an api the backend \`serves:\`.  (Feliz and Flutter do not ` +
     `reach these reads yet; read the aggregate's \`all\` there.)`,
   "loom.ui-instance-view-of": (p: { site: unknown }) =>

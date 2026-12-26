@@ -1,0 +1,31 @@
+// A failed call on a resource answers 502, and a read of something that is not
+// there answers absent (resources.md).  The store is `localDisk`: a key longer
+// than a file name may be makes the filesystem refuse the call, where a
+// missing key only answers nothing.
+system ResourceCallFails {
+  subdomain Sales {
+    context Orders has handlers {
+      command Peek { key: string }
+      commandHandler Peek(cmd: Peek): int {
+        orderFiles.get(cmd.key)
+        return 1
+      }
+    }
+  }
+  api OrdersApi has routes(of: Sales) {
+    route POST "/peek/{key}" send Orders.Peek
+  }
+  storage disk { type: localDisk }
+  resource orderFiles { for: Orders, kind: objectStore, use: disk }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    dataSources: [orderFiles]
+    serves: OrdersApi
+    port: 4000
+  }
+  test e2e "a missing object is absent and a failed call is a 502" against d {
+    expect(OrdersApi.peek(key: "nothing-here")).toBe(1)
+    expect(OrdersApi.peek(key: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")).toThrow(502)
+  }
+}

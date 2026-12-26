@@ -5,8 +5,9 @@
 // event's own fields, then `occurredAt` and `version` from the log row.
 //
 // The scaffold prints the stream read for every event-sourced aggregate:
-//   queryHandler AccountEvents(id: Account id): AccountEvent paged {
-//     let e = Accounts.events(id)
+//   query AccountEvents { id: Account id }
+//   queryHandler AccountEvents(q: AccountEvents): AccountEvent paged {
+//     let e = Accounts.events(q.id)
 //     return e
 //   }
 //   route GET "/accounts/{id}/events" send Banking.AccountEvents

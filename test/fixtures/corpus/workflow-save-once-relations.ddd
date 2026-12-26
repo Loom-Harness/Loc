@@ -87,8 +87,8 @@ system WorkflowSaveOnceRelations {
     // a caller.  Each operation route writes on its own.
     BlogApi.tagPost(id: p.id, t: a.id)
     BlogApi.untagPost(id: p.id, t: a.id)
-    BlogApi.addNotePost(id: p.id, s: "fourth")
-    BlogApi.dropNotePost(id: p.id, s: "third")
+    BlogApi.addNote(id: p.id, s: "fourth")
+    BlogApi.dropNote(id: p.id, s: "third")
     let direct = BlogApi.getPostById(id: p.id)
     expect(direct.rowVersion).toBe(v0 + 6)
     expect(direct.notes.length).toBe(1)

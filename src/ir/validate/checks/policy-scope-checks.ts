@@ -25,6 +25,7 @@
 //                                         other through `exists`
 //   loom.policy-share-not-shareable       `allow share on X` where X is not
 //                                         `shareable`
+//   loom.shareable-no-share              `shareable` with no share aggregate
 //   loom.shareable-not-tenant-owned       `shareable` on an aggregate whose rows
 //                                         every caller already reads
 //   loom.share-host-bypass                a projection on another deployable
@@ -34,6 +35,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformOwnsBackend } from "../../../language/validators/data/platform-rules.js";
+import { shareAggregateName } from "../../../util/builtin-type-names.js";
 import { provesWriteOf, type ShareProofFailure, shareProof } from "../../plan/share-record.js";
 import type {
   AggregateIR,
@@ -43,6 +45,7 @@ import type {
   PolicyReadLevelIR,
   SystemIR,
 } from "../../types/loom-ir.js";
+import { loweredAggregate } from "../../types/lowered.js";
 import { principalMembership, principalTerm } from "../../util/principal-term.js";
 import { OWN_CREATOR_FIELD } from "../../util/row-scope.js";
 import {
@@ -145,7 +148,10 @@ function checkRowRules(
       );
       continue;
     }
-    if (!hasTenantOwned(agg) && !agg.contextFilterOrigins.includes(TENANCY_SELF_SCOPE_ORIGIN)) {
+    if (
+      !hasTenantOwned(agg) &&
+      !loweredAggregate(agg).contextFilterOrigins.includes(TENANCY_SELF_SCOPE_ORIGIN)
+    ) {
       push(
         diags,
         ctx,
@@ -353,6 +359,17 @@ function checkSharing(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
         "loom.shareable-not-tenant-owned",
         diagMessage("loom.shareable-not-tenant-owned", { name: agg.name }),
       );
+    const share = shareAggregateName(agg.name);
+    if (
+      agg.capabilities.includes("shareable") &&
+      !ctx.aggregates.some((a) => a.name === share && a.operations.some((o) => o.name === "revoke"))
+    )
+      push(
+        diags,
+        ctx,
+        "loom.shareable-no-share",
+        diagMessage("loom.shareable-no-share", { name: agg.name, share }),
+      );
   }
   for (const rule of ctx.policyShareGates ?? []) {
     const agg = ctx.aggregates.find((a) => a.name === rule.aggregate);
@@ -424,8 +441,8 @@ function checkScopeCycles(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void 
   for (const agg of ctx.aggregates) {
     const out = new Set<string>();
     for (const f of [
-      ...(agg.contextFilters ?? []),
-      ...(agg.writeScopeFilter ? [agg.writeScopeFilter] : []),
+      ...loweredAggregate(agg).contextFilters,
+      ...(loweredAggregate(agg).writeScopeFilter ? [loweredAggregate(agg).writeScopeFilter] : []),
     ]) {
       walkExprDeep(f, (x) => {
         if (x.kind === "exists") out.add(x.aggregate);

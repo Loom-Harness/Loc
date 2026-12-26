@@ -20,8 +20,8 @@ system SaveOutboxSys {
           emit WishlistTouched { wishlist: id }
         }
       }
-      event CartTouched { cart: Cart id }
-      event WishlistTouched { wishlist: Wishlist id }
+      published event CartTouched { cart: Cart id }
+      published event WishlistTouched { wishlist: Wishlist id }
       channel Lifecycle { carries: [CartTouched, WishlistTouched]  delivery: queue  retention: work }
     }
   }

@@ -24,8 +24,9 @@ system S {
     context Shop has handlers {
       aggregate Thing is optimisticallyConcurrent, has crud { name: string  rank: int }
       criterion Ranked(${criterionParam}: int) of Thing = rank == ${criterionParam}
-      queryHandler ListRanked(${handlerParam}: int): ${ret} {
-        let r = Thing.all(Ranked(${handlerParam}))
+      query ListRanked { ${handlerParam}: int }
+      queryHandler ListRanked(q: ListRanked): ${ret} {
+        let r = Thing.all(Ranked(q.${handlerParam}))
         return r
       }
     }
@@ -92,16 +93,55 @@ describe("loom.paged-param-reserved", () => {
     expect(diags[0]!.message).toContain("parameter 'sort'");
   });
 
-  it("refuses a field of a paged queryHandler's query record that is a paging key", async () => {
-    const src = handlerModel("min", "min")
+  /** A paged handler over a `query` record with these further fields. */
+  const recordModel = (fields: string, arg = "query.min") =>
+    handlerModel("min", "min")
       .replace(
         "queryHandler ListRanked(min: int)",
-        "query ListRankedQuery { dir: int }\n      queryHandler ListRanked(query: ListRankedQuery)",
+        `query ListRankedQuery { min: int  ${fields} }\n      queryHandler ListRanked(query: ListRankedQuery)`,
       )
-      .replace("Things.all(Ranked(min))", "Things.all(Ranked(query.dir))");
+      .replace("Thing.all(Ranked(min))", `Thing.all(Ranked(${arg}))`);
+
+  it.each([
+    "page: int  pageSize: int",
+    "page: int?  pageSize: int?  sort: string?  dir: string?",
+  ])("takes `%s` in the query record as the paging parameters themselves", async (fields) => {
+    expect(await reserved(recordModel(fields))).toEqual([]);
+  });
+
+  it.each([
+    ["a field that only spells like one", "page_size: int", "Write it as 'pageSize'"],
+    ["another type", "page: string", "Declare it 'page: int'"],
+    ["a default", "pageSize: int = 50", "with no default"],
+  ])("refuses %s", async (_label, fields, text) => {
+    const diags = await reserved(recordModel(fields));
+    expect(diags.map((d) => d.message)).toEqual([expect.stringContaining(text)]);
+  });
+
+  it("refuses a body that reads a paging field of its record", async () => {
+    const diags = await reserved(recordModel("page: int", "query.page"));
+    expect(diags.map((d) => d.message)).toEqual([expect.stringContaining("reads 'query.page'")]);
+  });
+
+  it("refuses a sort field on a read that answers in its own order", async () => {
+    const src = recordModel("page: int  sort: string")
+      .replace("Thing paged", "Totals paged")
+      .replace("let r = Thing.all(Ranked(query.min))", "let r = Totals.all()")
+      .replace(
+        "criterion Ranked",
+        "projection Totals { name: string  n: int  from Thing as t group by t.name select name = t.name, n = count() }\n      criterion Ranked",
+      );
     const diags = await reserved(src);
-    expect(diags).toHaveLength(1);
-    expect(diags[0]!.message).toContain("field 'dir' of its query record 'ListRankedQuery'");
+    expect(diags.map((d) => d.message)).toEqual([expect.stringContaining("would sort nothing")]);
+  });
+
+  it("leaves the parameters of a hand-written body alone", async () => {
+    const src = handlerModel("page", "min").replace(
+      / \{\s*let r = Thing\.all\(Ranked\(page\)\)\s*return r\s*\}/,
+      " extern",
+    );
+    expect(src).toContain("Thing paged extern");
+    expect(await reserved(src)).toEqual([]);
   });
 
   it("refuses a criterion parameter a paged queryHandler threads into its synthesized find", async () => {

@@ -135,7 +135,7 @@ system Acme {
     test e2e "create then confirm an order with one line" against api {
         let prod = CatalogApi.createProduct(sku: "WIDGET-2", price: { amount: money("5.00"), currency: USD })
         let ord = SalesApi.createOrder(customerId: "cust-001", status: Draft, placedAt: "2024-01-01T00:00:00Z")
-        SalesApi.addLineOrder(id: ord.id, productId: prod.id, qty: 3)
+        SalesApi.addLine(id: ord.id, productId: prod.id, qty: 3)
         SalesApi.confirmOrder(id: ord.id)
         let read = SalesApi.getOrderById(id: ord.id)
         expect(read.status).toBe(Confirmed)

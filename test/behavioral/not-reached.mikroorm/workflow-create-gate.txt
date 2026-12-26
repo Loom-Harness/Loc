@@ -1,1 +1,2 @@
+d GET /api/workflows/grant_on_submit/instances/{id} (no row)
 d POST /api/workflows/both (refused)

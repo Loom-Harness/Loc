@@ -40,7 +40,7 @@ system EmbSys {
   // root scalar (customer) both round-trip across every backend.
   test e2e "embedded aggregate folds its containment collection into the jsonb row" against d {
     let o = ShopApi.createOrder(customer: "acme", total: "99.50")
-    ShopApi.addLineOrder(id: o.id, sku: "A1", qty: 3)
+    ShopApi.addLine(id: o.id, sku: "A1", qty: 3)
     let read = ShopApi.getOrderById(id: o.id)
     expect(read.customer).toBe("acme")
     expect(read.lines.length).toBe(1)

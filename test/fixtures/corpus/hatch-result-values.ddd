@@ -3,7 +3,8 @@
 // without a fraction, a value object as its fields without the `secret` one, an
 // absent optional as null, a declared error's fields encoded, and a projection row
 // with its masked field withheld.  The bodies live under
-// `hatches/hatch-result-values/node/`.
+// `hatches/hatch-result-values/node/`.  A body that answers a page is handed the
+// paging controls beside its own request.
 system HatchResultValues {
   roles { hr staff }
   user { id: string  role: string }
@@ -27,6 +28,8 @@ system HatchResultValues {
       queryHandler MaybeQuote(q: MaybeQuote): Quote? extern;
       query QuotePage { n: int }
       queryHandler QuotePage(q: QuotePage): Quote paged extern;
+      query QuotesUpTo { most: int }
+      queryHandler QuoteList(q: QuotesUpTo): Quote paged extern;
       query Priced { n: int }
       queryHandler Priced(q: Priced): money extern;
       query Dated { n: int }
@@ -49,6 +52,7 @@ system HatchResultValues {
     route GET "/quotes/{n}" send Ledger.Quotes
     route GET "/maybe/{n}" send Ledger.MaybeQuote
     route GET "/page/{n}" send Ledger.QuotePage
+    route GET "/up-to/{most}" send Ledger.QuotesUpTo
     route GET "/priced/{n}" send Ledger.Priced
     route GET "/dated/{n}" send Ledger.Dated
     route GET "/fees/{n}" send Ledger.Fees
@@ -86,6 +90,22 @@ system HatchResultValues {
     expect(MoneyApi.quoteOr(n: 0)).toThrow(409)
     expect(MoneyApi.amountOr(n: 2).value).toBe("2.5000")
     expect(MoneyApi.amountOr(n: 0)).toThrow(409)
+  }
+
+  test e2e "a hand-written page is handed the page its caller asked for" against d {
+    as { id: "s", role: "staff" }
+    let first = MoneyApi.quoteList(most: 5)
+    expect(first.page).toBe(1)
+    expect(first.pageSize).toBe(20)
+    expect(first.items.length).toBe(5)
+    let last = MoneyApi.quoteList(most: 5, page: 3, pageSize: 2)
+    expect(last.items.length).toBe(1)
+    expect(last.items.first().total).toBe("5.5000")
+    expect(last.total).toBe(5)
+    expect(last.totalPages).toBe(3)
+    let down = MoneyApi.quoteList(most: 5, pageSize: 1, sortKey: "total", sortDir: "desc")
+    expect(down.items.first().total).toBe("5.5000")
+    expect(MoneyApi.quoteList(most: 5, page: 0)).toThrow(422)
   }
 
   test e2e "a projection row a hand-written handler builds is masked for its caller" against d {

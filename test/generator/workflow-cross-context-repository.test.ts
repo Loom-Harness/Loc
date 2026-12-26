@@ -59,7 +59,6 @@ system CrossContextTest {
           let tech = Technician.get(assignTo)
           let wo = WorkOrder.get(workOrderId)
           precondition tech.skills.count > 0
-          wo.assign()
         }
       }
     }

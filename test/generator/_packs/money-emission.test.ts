@@ -120,7 +120,7 @@ describe("money emission — Hono lib/schemas.ts helper", () => {
     const schemas = files.get("platform/lib/schemas.ts");
     expect(schemas).toBeDefined();
     expect(schemas!).toContain("export const moneySchema");
-    expect(schemas!).toContain("z.string().transform");
+    expect(schemas!).toContain('z.string().openapi({ format: "decimal" }).transform');
     // Defensive parse: failures are typed Zod issues, not uncaught
     // throws.  The shared helper is the seam every route inherits.
     expect(schemas!).toContain("ctx.addIssue");
@@ -156,15 +156,13 @@ describe("money emission — Hono lib/schemas.ts helper", () => {
 });
 
 describe("money emission — repository persist drops redundant parens", () => {
-  it("emits `invoice.subtotal.toFixed(4, Decimal.ROUND_HALF_EVEN)` (no wrapping parens)", async () => {
+  it("emits `storedMoney(invoice.subtotal)` (no wrapping parens)", async () => {
     const { generateBackendFromFile } = await import("../../_helpers/generate.js");
     const files = await generateBackendFromFile("examples/money-primitive.ddd", "node");
     const repo = files.get("billing/invoice.repository.ts");
     expect(repo).toBeDefined();
-    // Defensive (value).toString() is gone — money persists as plain
-    // <expr>.toFixed(4, ROUND_HALF_EVEN).  Method-call already binds tightly enough
-    // for the receiver shape repository-builder constructs.
-    expect(repo!).toContain("invoice.subtotal.toFixed(4, Decimal.ROUND_HALF_EVEN)");
-    expect(repo!).not.toContain("(invoice.subtotal).toFixed(4, Decimal.ROUND_HALF_EVEN)");
+    // Money persists through the one stored-number check, its argument bare.
+    expect(repo!).toContain("storedMoney(invoice.subtotal)");
+    expect(repo!).not.toContain("storedMoney((invoice.subtotal))");
   });
 });

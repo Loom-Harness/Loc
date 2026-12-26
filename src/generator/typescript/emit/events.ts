@@ -76,7 +76,7 @@ export function renderEventDispatch(keepFrame: boolean, ormTransactionContext = 
       "export interface DomainEventDispatcher {",
       "  dispatch(event: DomainEvent): Promise<void>;",
       "  /**",
-      "   * Transactional-outbox capture (docs/channels.md).",
+      "   * Transactional-outbox capture.",
       "   * Called by a repository from INSIDE its save transaction, with that",
       "   * transaction's handle, so a durable event's outbox row commits",
       "   * atomically with the aggregate write.  Returns the events that still",

@@ -1,6 +1,6 @@
 // F-019 — the broker CONSUMER boundary decodes the envelope, it does not cast it.
 //
-// A `LoomEventEnvelope.data` came off `JSON.parse`.  A domain event's fields
+// A `EventEnvelope.data` came off `JSON.parse`.  A domain event's fields
 // did not: `datetime` is a host `Date`, `money` a `Decimal`, an `X id` a
 // branded string.  Node's consumer loop used to spread the JSON straight into
 // a `DomainEvent` behind `as unknown as DomainEvent` — the one double cast in
@@ -33,7 +33,7 @@ system Ops {
       // Carried by the same channel, subscribed by NOBODY.  A broadcast
       // channel delivers everything it carries to every subscriber, so this
       // is the shape the consumer must still be able to decode.
-      event WorkOrderCancelled {
+      published event WorkOrderCancelled {
         workOrder: WorkOrder id
         at: datetime
         reason: string

@@ -59,11 +59,11 @@ system ContainedPartRebuild {
 
   test e2e "a nested child removed by rebuilding its parent is gone, its siblings stay" against d {
     let c = CartsApi.createCart(name: "c")
-    CartsApi.addLineCart(id: c.id, sku: "B", qty: 2)
+    CartsApi.addLine(id: c.id, sku: "B", qty: 2)
     // No read of the two-note line: two notes inserted by ONE command have no
     // order every backend agrees on (the Dapper adapter read them back as b, a),
     // so only the one-note result is observed.
-    CartsApi.dropNoteCart(id: c.id, sku: "B", text: "a")
+    CartsApi.dropNote(id: c.id, sku: "B", text: "a")
     let after = CartsApi.getCartById(id: c.id)
     expect(after.lines.length).toBe(1)
     expect(after.lines.first().notes.length).toBe(1)

@@ -616,7 +616,7 @@ language Domain { term Order { plural: Orders } }
       expect(dispatch).toMatch(
         /requestLog\(\)\.info\(\{ event: "aggregate_created", aggregate: "Order", id: order\.id as string \}\)/,
       );
-      expect(dispatch).toMatch(
+      expect([...files].find(([p]) => p.endsWith("sales/order.gates.ts"))![1]).toMatch(
         /requestLog\(\)\.info\(\{ event: "operation_invoked", aggregate: "Order", op: "[^"]+", id: order\.id as string \}\)/,
       );
       // onError: client/domain faults → warn; system faults → error.
@@ -645,7 +645,7 @@ language Domain { term Order { plural: Orders } }
     expect(orderRoutes).toMatch(/createRoute\(\{/);
     expect(orderRoutes).toMatch(/operationId: "createOrder"/);
     expect(orderRoutes).toMatch(/operationId: "getOrderById"/);
-    expect(orderRoutes).toMatch(/operationId: "addLineOrder"/);
+    expect(orderRoutes).toMatch(/operationId: "addLine"/);
     const httpIndex = files.get("host/app.ts")!;
     expect(httpIndex).toMatch(/app\.doc31\("\/openapi\.json"/);
     expect(httpIndex).toMatch(/openapi: "3\.1\.0"/);
@@ -798,7 +798,7 @@ language Domain { term Order { plural: Orders } }
     const routes = [...files].find(([p]) => p.endsWith("sales/dispatch.ts"))![1];
     expect(routes).not.toMatch(/order-extern/);
     expect(routes).not.toMatch(/externHandlers/);
-    expect(routes).toMatch(/order\.confirm\(\);/);
+    expect(routes).toContain("await confirmOrder(work, order");
 
     // 5. No boot-time registry verify — a missing impl is a COMPILE error now.
     const httpIndex = files.get("host/app.ts")!;
@@ -837,10 +837,10 @@ language Domain { term Order { plural: Orders } }
       const files = await generateBackendFromSource(src, "node");
       const routes = nodeFile(files, "http/order.routes.ts")!;
       const dispatch = [...files].find(([p]) => p.endsWith("sales/dispatch.ts"))![1];
-      // The op is aggregate-owned now: the handler just calls it (preconditions →
-      // hook → invariants run inside the method).  No editor, no registry, no
+      // The op is aggregate-owned now: the handler calls its gated function
+      // (preconditions → hook → invariants run inside the method).  No editor, no registry, no
       // per-op ExternHandlerError wrap.
-      expect(dispatch).toMatch(/order\.confirm\(\);/);
+      expect(dispatch).toContain("await confirmOrder(work, order");
       expect(dispatch).not.toMatch(/_externEditor|externHandlers|throw new ExternHandlerError\(/);
       expect(routes).not.toMatch(/_externEditor/);
       expect(routes).not.toMatch(/externHandlers/);
@@ -885,9 +885,9 @@ language Domain { term Order { plural: Orders } }
 `;
       const files = await generateBackendFromSource(src, "node");
       const handlers = files.get("sales/dispatch.ts")!;
-      // The op is aggregate-owned: the handler just calls it (preconditions →
-      // hook → invariants run inside the method).
-      expect(handlers).toMatch(/order\.confirm\(\);/);
+      // The op is aggregate-owned: the gated function just calls it
+      // (preconditions → hook → invariants run inside the method).
+      expect(handlers).toContain("await confirmOrder(work, order");
       expect(handlers).not.toMatch(/order-extern/);
       expect(handlers).not.toMatch(/externHandlers/);
     });
@@ -921,7 +921,7 @@ language Domain { term Order { plural: Orders } }
         workflow placeOrder {
       create(customerId: Customer id, amount: decimal, placedAt: datetime) {
           precondition amount > 0
-          send DeductCreditCustomer { id: customerId, amount: amount }
+          send DeductCredit { id: customerId, amount: amount }
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }
           emit OrderPlaced { order: order, at: placedAt }
         }
@@ -967,7 +967,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
         workflow topUp transactional {
       create(customerId: Customer id, amount: decimal) {
           precondition amount > 0
-          send AddCreditCustomer { id: customerId, amount: amount }
+          send AddCredit { id: customerId, amount: amount }
         }
     }
       }
@@ -978,7 +978,7 @@ language Domain { term Customer { plural: Customers } }
     const wf = files.get("host/workflows.ts")!;
     expect(wf).toMatch(/await db\.transaction\(async \(tx\) => \{/);
     // The command runs on the transaction, and the flush follows the commit.
-    const send = wf.indexOf("dispatchAddCreditCustomer(tx");
+    const send = wf.indexOf("dispatchAddCredit(tx");
     expect(send).toBeGreaterThan(wf.indexOf("db.transaction(async"));
     expect(wf.indexOf("await deferredEvents.flush();")).toBeGreaterThan(send);
   });
@@ -1065,27 +1065,27 @@ language Domain { term Account { plural: Accounts } }
         }
         workflow ser transactional(serializable) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomer { id: customerId, amount: amount }
+          send AddCredit { id: customerId, amount: amount }
         }
     }
         workflow rr transactional(repeatableRead) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomer { id: customerId, amount: amount }
+          send AddCredit { id: customerId, amount: amount }
         }
     }
         workflow ru transactional(readUncommitted) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomer { id: customerId, amount: amount }
+          send AddCredit { id: customerId, amount: amount }
         }
     }
         workflow rc transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomer { id: customerId, amount: amount }
+          send AddCredit { id: customerId, amount: amount }
         }
     }
         workflow plain transactional {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomer { id: customerId, amount: amount }
+          send AddCredit { id: customerId, amount: amount }
         }
     }
       }
@@ -1278,7 +1278,7 @@ language Domain { term Order { plural: Orders } }
       // read goes through a cast (`(c as unknown as { get(k: "currentUser") … })`)
       // — a bare `c.get("currentUser")` fails to type-check (key never).
       expect(route).toMatch(/const currentUser = \(c as unknown as \{ get\(k: "currentUser"\)/);
-      expect(dispatch).toMatch(/order\.cancel\(currentUser\)/);
+      expect(dispatch).toMatch(/cancelOrder\(work, order/);
     });
 
     const SRC_WORKFLOW_GUARD = `
@@ -1445,16 +1445,14 @@ language Domain { term Order { plural: Orders } }
     it("the handler evaluates a row-free hoisted gate before the load and the call", async () => {
       const files = await emitForAuthSystem(SRC_REQUIRES);
       const route = [...files].find(([p]) => p.endsWith("orders/dispatch.ts"))![1];
-      const gate = route.indexOf('throw new ForbiddenError("Forbidden: currentUser.role');
+      const gate = route.indexOf("await mayCancelOrder(work);");
       const load = route.indexOf("await orders.getById(");
-      const call = route.indexOf("order.cancel(");
+      const call = route.indexOf("await cancelOrder(work, order");
       expect(gate).toBeGreaterThan(-1);
       // The gate reads no row, so the gate ladder runs it before the load (a
       // refused caller learns nothing about the row) and so before the call.
       expect(gate).toBeLessThan(load);
       expect(load).toBeLessThan(call);
-      // The aggregate method no longer takes the principal.
-      expect(route).toMatch(/order\.cancel\(\);/);
     });
 
     it("errors.ts exports ForbiddenError", async () => {
@@ -1499,12 +1497,12 @@ language Domain { term Order { plural: Orders } }
 
     it("403 precedes 409 — an unauthorized caller never learns the row's state", async () => {
       const files = await emitForAuthSystem(SRC_GATE_ORDER);
-      const dispatch = [...files].find(([p]) => p.endsWith("orders/dispatch.ts"))![1];
-      const forbidden = dispatch.indexOf("throw new ForbiddenError(");
-      // The `when` state gate runs inside the aggregate method the handler
-      // calls after its gate ladder, so it can only answer 409 once the 403
-      // ladder passed.
-      const call = dispatch.indexOf("order.cancel(");
+      const gates = [...files].find(([p]) => p.endsWith("orders/order.gates.ts"))![1];
+      const forbidden = gates.indexOf("throw new ForbiddenError(");
+      // The `when` state gate runs inside the aggregate method the gated
+      // function calls after its gates, so it can only answer 409 once they
+      // passed.
+      const call = gates.indexOf("writable(order).cancel(");
       expect(forbidden).toBeGreaterThan(-1);
       expect(call).toBeGreaterThan(-1);
       expect(forbidden).toBeLessThan(call);
@@ -1513,13 +1511,11 @@ language Domain { term Order { plural: Orders } }
 
     it("an arg-aware gate reads the same wire value the call is about to pass", async () => {
       const files = await emitForAuthSystem(SRC_GATE_ORDER);
-      const route = [...files].find(([p]) => p.endsWith("orders/dispatch.ts"))![1];
-      // `reason` is an operation PARAMETER: inside the method it was a local,
-      // but at the handler it is only reachable at `cmd.reason` — a bare
-      // `reason` here would not even compile.
-      expect(route).toMatch(/cmd\.reason !== ""/);
-      // A row-aware term still resolves against the loaded aggregate.
-      expect(route).toMatch(/order\.amount > 0/);
+      // One parameter is both: the gated function judges it and hands it on.
+      const gates = [...files].find(([p]) => p.endsWith("orders/order.gates.ts"))![1];
+      expect(gates).toMatch(/reason !== ""/);
+      expect(gates).toMatch(/order\.amount > 0/);
+      expect(gates).toMatch(/writable\(order\)\.cancel\(reason\)/);
       expect(nodeFile(files, "domain/order.ts")!).not.toMatch(/ForbiddenError/);
     });
 
@@ -1563,14 +1559,8 @@ language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
 
     it("a sent command's handler evaluates the gate the op no longer runs itself", async () => {
       const files = await generateBackendFromSource(SRC_WF_CALLS_GATED_OP, "node");
-      const wf = files.get("orders/dispatch.ts")!;
-      const gate = wf.indexOf("throw new ForbiddenError(");
-      const call = wf.indexOf("order.abandon(");
-      expect(gate).toBeGreaterThan(-1);
-      expect(gate).toBeLessThan(call);
-      // The parameter resolves to the argument THIS call passes, not a name
-      // that happens to be in scope.
-      expect(wf).toMatch(/currentUser\.role === "manager"/);
+      expect(files.get("orders/dispatch.ts")!).toContain("abandonOrder(work, order, cmd.reason");
+      expect(files.get("orders/order.gates.ts")!).toContain('work.caller.user.role === "manager"');
       // And the entity is out of it entirely.
       expect(nodeFile(files, "domain/order.ts")!).not.toMatch(/ForbiddenError|currentUser/);
     });
@@ -1624,7 +1614,7 @@ language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
         // declared bound: `qty > 0` is tighter than the int4 FLOOR, so only the
         // floor is dropped; the int4 ceiling stays (a one-sided bound must not
         // lose the other side, F11).
-        /AddLineOrderRequest = z\.object\(\{[\s\S]*qty: z\.number\(\)\.int\(\)\.max\(2147483647, "Integer out of range"\)\.openapi\(\{ format: "int32" \}\)\.refine\(\(v: any\) => v >= 1, \{ message: "Qty must be at least 1", params: \{ code: "field\.min", values: \{"min":1\} \} \}\)\.openapi\(\{ minimum: 1 \}\)/,
+        /AddLineRequest = z\.object\(\{[\s\S]*qty: z\.number\(\)\.int\(\)\.max\(2147483647, "Integer out of range"\)\.openapi\(\{ format: "int32" \}\)\.refine\(\(v: any\) => v >= 1, \{ message: "Qty must be at least 1", params: \{ code: "field\.min", values: \{"min":1\} \} \}\)\.openapi\(\{ minimum: 1 \}\)/,
       );
     });
 
@@ -1663,7 +1653,7 @@ language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
       // `this.status` via a helper-fn.  Must NOT appear as a refine
       // on AddLineRequest (and the refine can't read `this`).
       const addLineBlock = orderRoutes.match(
-        /const AddLineOrderRequest = z\.object\(\{[\s\S]*?\n\}\)\.openapi\("AddLineOrderRequest"\)([^;]*);/,
+        /const AddLineRequest = z\.object\(\{[\s\S]*?\n\}\)\.openapi\("AddLineRequest"\)([^;]*);/,
       )!;
       // Only the `qty > 0` precondition is wire-translatable, and it
       // was absorbed into the int chain — so no `.refine(` here.

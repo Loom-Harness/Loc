@@ -1,0 +1,188 @@
+// Blocks that stand side by side may each bind the same name: every binding is a row of
+// its own.  One arm creates `n` and the other loads it, so the first is inserted and the
+// second updated, and an operation changes the row of its own block alone.
+system BlockBindings {
+  roles { agent clerk }
+  user { id: string  tenantId: string  role: string }
+  subdomain Notes {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string  create(name: string) requires false { name := name } }
+    }
+    context Desk has handlers, multitenancy {
+      error Full { max: int }
+      aggregate Note is optimisticallyConcurrent {
+        text: string
+        marks: int = 0
+        create(text: string) requires currentUser.role == agent { text := text }
+        operation mark(by: int) requires currentUser.role == agent { marks := marks + by }
+        operation tryMark(by: int): int or Full {
+          if marks + by > 9 { fail Full { max: 9 } }
+          marks := marks + by
+          return marks
+        }
+        destroy requires currentUser.role == agent { }
+      }
+      criterion Texted(t: string) of Note = text == t
+
+      command Twice { org: string }
+      commandHandler Twice(cmd: Twice): int {
+        with currentTenant = cmd.org { let n = Note.create(text: "first") }
+        with currentTenant = cmd.org { let n = Note.create(text: "second")  n.mark(2) }
+        with currentTenant = cmd.org {
+          let n = Note.create(text: "third")
+          n.mark(1)
+          n.mark(2)
+        }
+        return 3
+      }
+
+      command Either { id: Note id  make: bool }
+      commandHandler Either(cmd: Either): int {
+        if cmd.make {
+          let n = Note.create(text: "made")
+          n.mark(1)
+        } else {
+          let n = Note.get(cmd.id)
+          n.mark(5)
+        }
+        return 1
+      }
+
+      command Arms { id: Note id  by: int }
+      commandHandler Arms(cmd: Arms): int {
+        let first = Note.get(cmd.id)
+        let r = first.tryMark(cmd.by)
+        match r {
+          int v => {
+            let n = Note.create(text: "fits")
+            n.mark(v)
+          }
+          Full f => {
+            let n = Note.get(cmd.id)
+            n.mark(0 - 1)
+          }
+        }
+        return 1
+      }
+
+      command Loops { a: string  b: string }
+      commandHandler Loops(cmd: Loops): int {
+        for i in Note.all(Texted(cmd.a), sort: [marks asc], page: { offset: 0, limit: 10 }) {
+          let n = Note.create(text: "copy")
+          n.mark(i.marks)
+        }
+        for i in Note.all(Texted(cmd.b), sort: [marks asc], page: { offset: 0, limit: 10 }) {
+          i.mark(1)
+          let n = Note.get(i.id)
+        }
+        return 1
+      }
+
+      // A loop's variable, and one an `if let` binds, hide a created row of the same name
+      // for as long as they stand.
+      command Hidden { t: string }
+      commandHandler Hidden(cmd: Hidden): int {
+        let n = Note.create(text: "outer")
+        for n in Note.all(Texted(cmd.t), page: { offset: 0, limit: 10 }) { n.mark(1) }
+        if cmd.t == "" { n.mark(3) } else { n.mark(7) }
+        return n.marks
+      }
+
+      // The name is free again after the block.
+      command After { id: Note id  make: bool }
+      commandHandler After(cmd: After): int {
+        if cmd.make { let n = Note.create(text: "inner") }
+        let n = Note.get(cmd.id)
+        n.mark(1)
+        return n.marks
+      }
+
+      command Remove { a: Note id  b: Note id  first: bool }
+      commandHandler Remove(cmd: Remove): int {
+        if cmd.first { let n = Note.get(cmd.a)  n.destroy() } else { let n = Note.get(cmd.b)  n.destroy() }
+        return 1
+      }
+    }
+  }
+  api DeskApi has routes(of: Notes) {
+    httpStatus Full -> 409
+    route POST "/twice" send Desk.Twice
+    route POST "/either" send Desk.Either
+    route POST "/arms" send Desk.Arms
+    route POST "/loops" send Desk.Loops
+    route POST "/after" send Desk.After
+    route POST "/hidden" send Desk.Hidden
+    route POST "/remove" send Desk.Remove
+  }
+  storage pg { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: pg }
+  resource deskState { for: Desk, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Desk]
+    dataSources: [directoryState, deskState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "blocks side by side that bind one name each act on their own row" against d {
+    as { id: "ann", tenantId: "acme", role: "agent" }
+    expect(DeskApi.twice(org: "globex")).toBe(3)
+    expect(DeskApi.listNotes().total).toBe(0)
+    as { id: "eve", tenantId: "globex", role: "agent" }
+    let there = DeskApi.listNotes().items
+    expect(there.count).toBe(3)
+    expect(there.where(x => x.text == "first" && x.marks == 0).count).toBe(1)
+    expect(there.where(x => x.text == "second" && x.marks == 2).count).toBe(1)
+    expect(there.where(x => x.text == "third" && x.marks == 3).count).toBe(1)
+  }
+
+  test e2e "an arm that creates a row and one that loads it keep them apart" against d {
+    as { id: "ann", tenantId: "initech", role: "agent" }
+    let old = DeskApi.createNote(text: "old")
+    DeskApi.either(id: old.id, make: true)
+    expect(DeskApi.getNoteById(id: old.id).marks).toBe(0)
+    expect(DeskApi.listNotes().items.where(x => x.text == "made" && x.marks == 1).count).toBe(1)
+    DeskApi.either(id: old.id, make: false)
+    expect(DeskApi.getNoteById(id: old.id).marks).toBe(5)
+    expect(DeskApi.listNotes().total).toBe(2)
+
+    DeskApi.arms(id: old.id, by: 1)
+    expect(DeskApi.getNoteById(id: old.id).marks).toBe(6)
+    expect(DeskApi.listNotes().items.where(x => x.text == "fits" && x.marks == 6).count).toBe(1)
+    DeskApi.arms(id: old.id, by: 9)
+    expect(DeskApi.getNoteById(id: old.id).marks).toBe(5)
+    expect(DeskApi.listNotes().total).toBe(3)
+
+    // The name is free again after the block, and the row it binds there is the loaded one.
+    expect(DeskApi.after(id: old.id, make: true)).toBe(6)
+    expect(DeskApi.listNotes().items.where(x => x.text == "inner" && x.marks == 0).count).toBe(1)
+  }
+
+  test e2e "two loops that bind one name keep their rows apart" against d {
+    as { id: "ann", tenantId: "umbrella", role: "agent" }
+    let a = DeskApi.createNote(text: "a")
+    let b = DeskApi.createNote(text: "b")
+    DeskApi.markNote(id: a.id, by: 4)
+    DeskApi.loops(a: "a", b: "b")
+    expect(DeskApi.getNoteById(id: a.id).marks).toBe(4)
+    expect(DeskApi.getNoteById(id: b.id).marks).toBe(1)
+    expect(DeskApi.listNotes().items.where(x => x.text == "copy" && x.marks == 4).count).toBe(1)
+    // The loop marks the rows it read, not the one created ahead of it.
+    expect(DeskApi.hidden(t: "b")).toBe(7)
+    expect(DeskApi.getNoteById(id: b.id).marks).toBe(2)
+    expect(DeskApi.listNotes().items.where(x => x.text == "outer" && x.marks == 7).count).toBe(1)
+    DeskApi.remove(a: a.id, b: b.id, first: false)
+    expect(DeskApi.getNoteById(id: a.id).text).toBe("a")
+    expect(DeskApi.getNoteById(id: b.id)).toThrow(404)
+    DeskApi.destroyNote(id: a.id)
+    as { id: "cy", tenantId: "umbrella", role: "clerk" }
+    expect(DeskApi.markNote(id: b.id, by: 1)).toThrow(403)
+    expect(DeskApi.createNote(text: "no")).toThrow(403)
+    expect(DeskApi.twice(org: "umbrella")).toThrow(403)
+  }
+}
+language Domain { term Org { plural: Orgs }  term Note { plural: Notes } }

@@ -201,7 +201,7 @@ system StorefrontSystem {
         create(customerId: Customer id, walletId: Wallet id, productId: Product id, unitPrice: Money, qty: int) {
           precondition quantityMustBePositive: qty > 0
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
-          send AddLineOrder { id: order, productId: productId, unitPrice: unitPrice, qty: qty }
+          send AddLine { id: order, productId: productId, unitPrice: unitPrice, qty: qty }
           send ConfirmOrder { id: order }
           send DebitWallet { id: walletId, amount: Money { amount: unitPrice.amount * qty, currency: unitPrice.currency } }
         }
@@ -285,7 +285,7 @@ system StorefrontSystem {
       status: Open,
       balance: { amount: money("0.0"), currency: USD },
       openedAt: "2024-01-01T00:00:00Z")
-    StorefrontApi.topUpWallet(id: wallet.id, amount: { amount: money("50.0"), currency: USD })
+    StorefrontApi.topUp(id: wallet.id, amount: { amount: money("50.0"), currency: USD })
     let read = StorefrontApi.getWalletById(id: wallet.id)
     expect(read.balance.amount).toBe("50.0000")
   }
@@ -345,7 +345,7 @@ system StorefrontSystem {
     // workflow is the only thing that had ever built one), then rewritten
     // through the crud update while its containment stays untouched.
     let ord = StorefrontApi.createOrder(customerId: cust.id, status: Draft, placedAt: "2024-01-01T00:00:00Z")
-    StorefrontApi.addLineOrder(id: ord.id, productId: prod.id, unitPrice: { amount: money("7.50"), currency: USD }, qty: 2)
+    StorefrontApi.addLine(id: ord.id, productId: prod.id, unitPrice: { amount: money("7.50"), currency: USD }, qty: 2)
     StorefrontApi.confirmOrder(id: ord.id)
     let readOrd = StorefrontApi.getOrderById(id: ord.id)
     expect(readOrd.status).toBe(Confirmed)

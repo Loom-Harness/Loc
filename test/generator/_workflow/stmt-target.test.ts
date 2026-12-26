@@ -146,6 +146,7 @@ describe("renderWorkflowStmts — shared workflow-statement spine", () => {
       stmt("for-each", {
         var: "o",
         varAggName: "Order",
+        over: "rows",
         iterable: EXPR,
         savesPerIteration: [],
         body: [stmt("op-call", { target: "o", aggName: "Order", op: "ship", args: [] })],
@@ -208,12 +209,14 @@ describe("renderWorkflowStmts — shared workflow-statement spine", () => {
       stmt("for-each", {
         var: "o",
         varAggName: "Order",
+        over: "rows",
         iterable: EXPR,
         savesPerIteration: [],
         body: [
           stmt("for-each", {
             var: "l",
             varAggName: "Line",
+            over: "rows",
             iterable: EXPR,
             savesPerIteration: [],
             body: [stmt("assign", {})],
@@ -244,6 +247,7 @@ describe("renderWorkflowStmtChunks — per-top-level-statement granularity", () 
       stmt("for-each", {
         var: "o",
         varAggName: "Order",
+        over: "rows",
         iterable: EXPR,
         savesPerIteration: [],
         body: [stmt("assign", {}), stmt("assign", {})],
@@ -292,6 +296,7 @@ describe("collectUnionFindLets", () => {
       stmt("for-each", {
         var: "o",
         varAggName: "O",
+        over: "rows",
         iterable: EXPR,
         savesPerIteration: [],
         body: [unionRepoLet("inLoop")],
@@ -367,6 +372,7 @@ describe("renderWorkflowStmtChunks — a created aggregate is saved before the l
     stmt("for-each", {
       var: "s",
       varAggName: "S",
+      over: "rows",
       iterable: EXPR,
       body: [
         stmt("expr-let", { name: "c", type: { kind: "int" }, expr: { kind: "ref", name: "p" } }),

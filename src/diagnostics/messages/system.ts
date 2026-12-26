@@ -31,8 +31,10 @@ export const segments = [
 type LayoutEntryParams = { name: unknown; clause: unknown; aggregate: unknown };
 
 export const messages = {
+  "loom.deployable-port-range": (p: { deployable: unknown; port: unknown }) =>
+    `deployable '${p.deployable}' has \`port: ${p.port}\`, which is no port number.  Write one from 1 to 65535.`,
   "loom.api-call-unmatched": (p: { site: unknown; api: unknown; operation: unknown }) =>
-    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` and drops its result.  A write's result is matched, so the page says what happens on each outcome: \`match await ${p.api}.${p.operation}(…) { … }\` for an operation, with \`Ok => …\` for one that returns nothing; a create or a delete goes through \`CreateForm\` / \`DestroyForm\`.`,
+    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` outside a \`match await\`, so nothing is sent and no outcome is handled.  A write is matched, so the page says what happens on each outcome: \`match await ${p.api}.${p.operation}(…) { … }\` for an operation, with \`Ok => …\` for one that returns nothing; a create or a delete goes through \`CreateForm\` / \`DestroyForm\`.`,
   "loom.api-use-not-a-call": (p: { name: unknown }) =>
     `\`use ${p.name} = …\` names a call on an api operation, \`<Api>.<operation>(args)\`, ` +
     `as in \`use order = SalesApi.getOrderById(id: id)\`; its parts read as ` +

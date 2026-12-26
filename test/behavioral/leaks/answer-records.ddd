@@ -39,23 +39,29 @@ system AnswerRecords {
         let n = Note.get(cmd.id)
         n.add(cmd.label, cmd.maker)
       }
-      queryHandler AllNotes(t: string): NoteResponse[] { let r = Note.all(Named(t))  return r }
-      queryHandler OneNote(id: Note id): NoteResponse { let n = Note.get(id)  return n }
-      queryHandler LinesOf(id: Note id): LineResponse[] { let n = Note.get(id)  return n.lines }
-      queryHandler Runs(): RunInstance paged { let r = Run.instances()  return r }
-      queryHandler MaybeRun(id: Note id): RunInstance? { let r = Run.instance(id)  return r }
-      queryHandler RunOf(id: Note id): RunInstance { let r = Run.instance(id)  return r }
+      query AllNotes { t: string }
+      queryHandler AllNotes(q: AllNotes): NoteResponse[] { let r = Note.all(Named(q.t))  return r }
+      query OneNote { id: Note id }
+      queryHandler OneNote(q: OneNote): NoteResponse { let n = Note.get(q.id)  return n }
+      query LinesOf { id: Note id }
+      queryHandler LinesOf(q: LinesOf): LineResponse[] { let n = Note.get(q.id)  return n.lines }
+      query Runs { }
+      queryHandler Runs(q: Runs): RunInstance paged { let r = Run.instances()  return r }
+      query MaybeRun { id: Note id }
+      queryHandler MaybeRun(q: MaybeRun): RunInstance? { let r = Run.instance(q.id)  return r }
+      query RunOf { id: Note id }
+      queryHandler RunOf(q: RunOf): RunInstance { let r = Run.instance(q.id)  return r }
     }
   }
   api DeskApi {
-    route POST "/notes" -> Desk.Open
-    route POST "/notes/{id}/lines" -> Desk.Add
-    route GET "/notes" -> Desk.AllNotes
-    route GET "/notes/{id}" -> Desk.OneNote
-    route GET "/notes/{id}/lines" -> Desk.LinesOf
-    route GET "/runs" -> Desk.Runs
-    route GET "/runs/{id}/maybe" -> Desk.MaybeRun
-    route GET "/runs/{id}" -> Desk.RunOf
+    route POST "/notes" send Desk.OpenNote
+    route POST "/notes/{id}/lines" send Desk.AddLine
+    route GET "/notes" send Desk.AllNotes
+    route GET "/notes/{id}" send Desk.OneNote
+    route GET "/notes/{id}/lines" send Desk.LinesOf
+    route GET "/runs" send Desk.Runs
+    route GET "/runs/{id}/maybe" send Desk.MaybeRun
+    route GET "/runs/{id}" send Desk.RunOf
   }
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }

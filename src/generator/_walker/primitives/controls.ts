@@ -5,7 +5,7 @@
 
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { rowSetLambdaParam } from "../../../ir/util/collection-op-site.js";
-import { lowerFirst, upperFirst } from "../../../util/naming.js";
+import { lowerFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { detectDataAccess, noteAccessErrorType } from "../data-access.js";
 import { giveUp, giveUpNotice } from "../give-up.js";
@@ -300,8 +300,8 @@ export function emitAction(
   if (rowAgg) return gateAction(emitRowAction(call, ctx, agg, op, opRef.receiver), op, ctx, depth);
   // Hoist the mutation hook to function top (React requires hooks at
   // component scope, not inside the onClick handler).
-  const localVar = `${lowerFirst(op.name)}${agg.name}`;
-  const hookName = `use${upperFirst(op.name)}${agg.name}`;
+  const localVar = lowerFirst(op.baseName);
+  const hookName = `use${op.baseName}`;
   // Optional-chain the receiver: on a byId/single detail page the receiver is
   // the query `data`, which is `undefined` until the fetch resolves.  React
   // re-runs the hook per render (so it captures the real id once loaded); Vue
@@ -328,7 +328,7 @@ export function emitAction(
   // `when`-gated op: hoist its `can_<op>` probe the same way (every shell
   // already declares a hook-time-id hook with its own decoration — Vue's
   // `reactive`, Svelte's accessor thunk) and disable the button on it.
-  const gate = opGateFor(ctx, agg, op, `can${upperFirst(op.name)}${agg.name}`);
+  const gate = opGateFor(ctx, agg, op, `can${op.baseName}`);
   if (gate && !ctx.actionMutations.some((m) => m.localVar === gate.local)) {
     ctx.actionMutations.push({
       localVar: gate.local,
@@ -387,14 +387,14 @@ function emitRowAction(
   op: WalkerOperation,
   receiver: ExprIR,
 ): string {
-  const hookName = `use${upperFirst(op.name)}${agg.name}`;
+  const hookName = `use${op.baseName}`;
   const rowId = `${emitExpr(receiver, ctx)}.id`;
   const thenArg = namedArgValue(call, "then");
   const thenJs = thenArg ? emitActionThen(thenArg, ctx) : undefined;
   const label = actionButtonLabel(ctx, agg, op.name);
   addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
   if (ctx.target.framework === "react") {
-    const child = `${upperFirst(op.name)}${agg.name}RowAction`;
+    const child = `${op.baseName}RowAction`;
     if (!ctx.actionMutations.some((m) => m.localVar === child)) {
       ctx.actionMutations.push({
         localVar: child,

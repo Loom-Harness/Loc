@@ -77,7 +77,7 @@ visibility on wire contracts or traceability coverage.
 
 | File | Producer | What it is |
 |---|---|---|
-| `asyncapi.yaml` | `src/system/asyncapi.ts` → `renderAsyncApi` | AsyncAPI 3.0 view of the system's `channel` declarations — one channel object per `channel`, its carried events as messages, the `delivery` / `retention` / `key` knobs and the `channelSource` binding under `x-loom`.  Always emitted (`channels: {}` when the system declares none).  See [`channels.md`](channels.md). |
+| `asyncapi.yaml` | `src/system/asyncapi.ts` → `renderAsyncApi` | AsyncAPI 3.0 view of the system's `channel` declarations — one channel object per `channel`, its carried events as messages, the `delivery` / `retention` / `key` knobs and the `channelSource` binding under `x-messaging`.  Always emitted (`channels: {}` when the system declares none).  See [`channels.md`](channels.md). |
 
 ## Diagrams
 

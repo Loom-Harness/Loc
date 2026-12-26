@@ -1,0 +1,14 @@
+{
+  "title": "`ids.contains(this.col)` over a list parameter, and a text test over an optional column without a null guard",
+  "doc": "criterion",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: a column tested against a list parameter is refused on every frozen backend (`loom.target-frozen-unsupported`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

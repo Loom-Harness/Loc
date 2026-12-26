@@ -58,8 +58,11 @@ export function reviveTs(t: TypeIR, json: string, contexts: readonly BoundedCont
       return `${json} as ${renderModuleType(t)}`;
     case "optional":
       return `(${json} == null ? null : ${reviveTs(t.inner, json, contexts)})`;
-    case "array":
-      return `(${json} as unknown[]).map((__v) => ${reviveTs(t.element, "__v", contexts)})`;
+    case "array": {
+      const element = reviveTs(t.element, "__v", contexts);
+      // An object literal as an arrow's body needs its parentheses.
+      return `(${json} as unknown[]).map((__v) => ${element.startsWith("{") ? `(${element})` : element})`;
+    }
     case "valueobject": {
       const vo = contexts.flatMap((c) => c.valueObjects).find((v) => v.name === t.name);
       if (!vo) return `${json} as ${renderModuleType(t)}`;

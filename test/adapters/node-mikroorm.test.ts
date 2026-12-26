@@ -543,15 +543,13 @@ language Domain { term Widget { plural: Widgets } term Gadget { plural: Gadgets 
     expect(seed).not.toContain("drizzle");
     expect(seed).toContain("type Db = EntityManager;");
     // Domain-`create` path via the mikro repository.
+    expect(seed).toContain("const widgetRepo = new WidgetRepository(work);");
     expect(seed).toContain(
-      "const widgetRepo = new WidgetRepository(ambientWork(db, NoopDomainEventDispatcher));",
+      'widgetRepo.insert(await newWidget(work, { name: "Alpha", size: 1, tier: Tier.Free }))',
     );
-    expect(seed).toContain(
-      'await widgetRepo.save(Widget.create({ name: "Alpha", size: 1, tier: Tier.Free }));',
-    );
-    // Raw path + the _seed marker via the connection.
-    expect(seed).toContain('await db.getConnection().execute("INSERT INTO \\"widgets\\"');
-    expect(seed).toContain('db.getConnection().execute(\'SELECT 1 FROM "api".__seed');
+    // Raw path + the _seed marker in the transaction of the dataset.
+    expect(seed).toContain('await db.execute("INSERT INTO \\"widgets\\"');
+    expect(seed).toContain('db.execute(\'SELECT 1 FROM "api".__seed');
     // Mikro CLI inits the ORM and seeds the migrated schema; it never diffs it.
     const cli = files.get("api/host/seed-cli.ts")!;
     expect(cli).toContain('import { MikroORM } from "@mikro-orm/postgresql";');
@@ -1578,7 +1576,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
           emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          send MarkTrackedShipment { id: s.shipment }
+          send MarkTracked { id: s.shipment }
         }
       }
     }

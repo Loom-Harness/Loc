@@ -5,7 +5,7 @@
 // many words, because "the key is a real stored column on every backend" — and
 // then every way of using it was refused:
 //
-//     queryHandler ListById(i: Part id): Part[] { let r = Part.all(ById(i))  return r }
+//     queryHandler ListById(q: ListById): Part[] { let r = Part.all(ById(q.i))  return r }
 //     -> loom.retrieval-where-unknown-field: unknown field 'this.id' on aggregate 'Part'
 //
 // So you could declare the predicate and not call it (F-003).  The one lookup

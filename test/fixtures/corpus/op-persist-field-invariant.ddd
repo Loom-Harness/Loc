@@ -44,9 +44,9 @@ system OpPersistFieldInvariant {
 
   test e2e "a violating operation is refused and leaves the row unchanged" against d {
     let c = StockApi.createCounter(qty: 1, label: "a")
-    StockApi.setQtyCounter(id: c.id, n: 2)
+    StockApi.setQty(id: c.id, n: 2)
     expect(StockApi.getCounterById(id: c.id).qty).toBe(2)
-    expect(StockApi.setQtyCounter(id: c.id, n: -1)).toThrow(422)
+    expect(StockApi.setQty(id: c.id, n: -1)).toThrow(422)
     expect(StockApi.renameCounter(id: c.id, l: "")).toThrow(422)
     let after = StockApi.getCounterById(id: c.id)
     expect(after.qty).toBe(2)

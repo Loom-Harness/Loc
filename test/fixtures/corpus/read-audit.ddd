@@ -120,36 +120,49 @@ system ReadAuditSys {
         return v
       }
 
-      queryHandler Findings(visit: Visit id): FindingResponse[] {
-        let v = Visit.get(visit)
+      query Findings { visit: Visit id }
+      queryHandler Findings(q: Findings): FindingResponse[] {
+        let v = Visit.get(q.visit)
         return v.findings
       }
 
+      projection VisitNotes {
+        ward: string
+        notes: string?
+        from Visit as v
+        select ward = v.ward, notes = v.notes
+      }
+
       projection VisitTotals { visits: int  from Visit as v  select visits = count() }
-      queryHandler CardCount(): int {
+      query CardCount { }
+      queryHandler CardCount(q: CardCount): int {
         let totals = VisitTotals.get()
         return totals.visits
       }
 
       // A body that reads a row and answers nothing of it.
-      queryHandler WasAdmitted(visit: Visit id): bool {
-        let a = Admissions.get(visit)
-        return a.visit == visit
+      query WasAdmitted { visit: Visit id }
+      queryHandler WasAdmitted(q: WasAdmitted): bool {
+        let a = Admissions.get(q.visit)
+        return a.visit == q.visit
       }
 
-      queryHandler Cards(): VisitCard paged {
+      query Cards { }
+      queryHandler Cards(q: Cards): VisitCard paged {
         let cards = VisitCard.all()
         return cards
       }
 
-      queryHandler AdmissionPage(): Admissions paged {
+      query AdmissionPage { }
+      queryHandler AdmissionPage(q: AdmissionPage): Admissions paged {
         let rows = Admissions.all()
         return rows
       }
 
       criterion ReadsOf(row: string) of AuditEntry = targetId == row && kind != change
-      queryHandler Trail(row: string): AuditEntryResponse paged {
-        let r = AuditEntries.all(ReadsOf(row))
+      query Trail { row: string }
+      queryHandler Trail(q: Trail): AuditEntryResponse paged {
+        let r = AuditEntries.all(ReadsOf(q.row))
         return r
       }
     }
@@ -169,12 +182,12 @@ system ReadAuditSys {
     }
   }
   api CareApi has routes(of: Care) {
-    route GET "/visits/{visit}/ward-findings" -> Wards.Findings
-    route GET "/cards/count" -> Wards.CardCount
-    route GET "/cards" -> Wards.Cards
-    route GET "/admission-page" -> Wards.AdmissionPage
-    route GET "/visits/{visit}/was-admitted" -> Wards.WasAdmitted
-    route GET "/trail/{row}" -> Wards.Trail
+    route GET "/visits/{visit}/ward-findings" send Wards.Findings
+    route GET "/cards/count" send Wards.CardCount
+    route GET "/cards" send Wards.Cards
+    route GET "/admission-page" send Wards.AdmissionPage
+    route GET "/visits/{visit}/was-admitted" send Wards.WasAdmitted
+    route GET "/trail/{row}" send Wards.Trail
   }
   storage pg { type: postgres }
   resource wardsState { for: Wards, kind: state, use: pg }
@@ -293,6 +306,29 @@ system ReadAuditSys {
     expect(street.count).toBe(1)
   }
 
+  test e2e "a projection's masked field of its own source is disclosed to whom it is shown" against d {
+    as { id: "mia", role: "medic" }
+    let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
+    let v = CareApi.createVisit(patient: ada.id, relative: null, notes: "a", ward: "north")
+    as { id: "cleo", role: "clerk" }
+    let hidden = CareApi.listVisitNotes().items.where(n => n.ward == "north").first()
+    expect(hidden.notes).toBeNull()
+    as { id: "ann", role: "auditor" }
+    let clerk = CareApi.trail(row: v.id).items
+    expect(clerk.where(e => e.kind == read).count).toBe(1)
+    expect(clerk.where(e => e.kind == disclosure).count).toBe(0)
+
+    as { id: "mia", role: "medic" }
+    let shown = CareApi.listVisitNotes().items.where(n => n.ward == "north").first()
+    expect(shown.notes).toBe("a")
+    as { id: "ann", role: "auditor" }
+    let medic = CareApi.trail(row: v.id).items.where(e => e.kind == disclosure)
+    // The projection's own row, and the visit it was read from.
+    expect(medic.map(e => e.targetType).distinct.count).toBe(2)
+    expect(medic.count).toBe(2)
+    expect(medic.where(e => e.subjectId == ada.id).count).toBe(2)
+  }
+
   test e2e "a folded row, an instance and a reaction" against d {
     as { id: "mia", role: "medic" }
     let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
@@ -364,6 +400,7 @@ language Domain {
   term VisitCard { plural: VisitCards }
   term VisitCity { plural: VisitCities }
   term VisitHome { plural: VisitHomes }
+  term VisitNotes { plural: VisitNoteses }
   term Stay { plural: Stays }
   term Greeter { plural: Greeters }
   term Opened { plural: Openings }

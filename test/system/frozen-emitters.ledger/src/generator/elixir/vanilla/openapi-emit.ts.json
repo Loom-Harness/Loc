@@ -1,6 +1,6 @@
 {
-  "kind": "byte-identical",
-  "why": "The delete-refused built-in is named Referenced; the frozen emitters look its status up by the new name and spell it in comments (#8601), over main's readable names (#8267, #8268, #8269)",
+  "kind": "flow-through",
+  "why": "main's derived-operations import move merged with reading audited and field masks through ir/util accessors; same output. The delete-refused built-in is named Referenced, looked up by the new name and spelled so in comments (#8601). On top: main's derived-operations import move merged with reading audited and field masks through ir/util accessors; same output. On top: An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
   "reviewUntil": "2027-01-24",
-  "hash": "2bd1b4efe46069e54f788119ebf1901a9dd97843932327710e2e0c8b2817a3b8"
+  "hash": "0d61eb06fcfb7da65078717a676d8bcf25f31baa93e7057cb0cfb05802258b5c"
 }

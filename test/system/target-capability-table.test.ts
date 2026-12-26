@@ -7,7 +7,7 @@
 // target:
 //
 //   supported — the witness validates clean and `generate system` renders it
-//               with no `loom:unrendered` give-up (and no throw).
+//               with no `codegen:unrendered` give-up (and no throw).
 //   refused   — the witness draws `loom.target-unsupported` with the row's own
 //               `loom.target-unsupported#<slug>` message.
 //   owned     — the witness draws the owning check's code.
@@ -609,12 +609,12 @@ system S {
 system T {
   subdomain Up { context Clock has handlers {
     aggregate Run has crud { label: string }
-    published event Tick is tenantOwned { run: Run id, at: datetime }
+    published event Tick is tenantOwned { at: datetime }
     channel Ticks { carries: Tick  delivery: queue  retention: work } } }
   subdomain Down { context Billing has handlers {
     aggregate Cut has crud { at: datetime }
-    workflow OnTick { run: Clock.Run id
-      create(t: Clock.Tick) by t.run { send CreateCut { at: t.at } } } } }
+    workflow OnTick {
+      on(t: Clock.Tick) { send CreateCut { at: t.at } } } } }
   api ClockApi has routes(of: Up)
   api BillApi has routes(of: Down)
   storage pg { type: postgres }

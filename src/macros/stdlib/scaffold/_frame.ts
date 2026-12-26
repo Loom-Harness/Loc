@@ -34,7 +34,6 @@ import {
   isMacroArgRef,
   isPage,
   isPageMenuMeta,
-  isRequiresProp,
   isStore,
   isSystem,
   isUiFunction,
@@ -46,6 +45,7 @@ import {
 import { constantPageTitle, pageRoute } from "../../../language/page-link.js";
 import { apiContexts } from "../../../language/scaffold-api.js";
 import { apisInScope } from "../../../language/ui-apis.js";
+import { uiHosts, uiReadsThroughApis } from "../../../language/ui-hosts.js";
 import { humanize, plural, snake, upperFirst } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { MEMBERSHIP_FEED_HANDLER } from "../../../util/principal.js";
@@ -54,7 +54,6 @@ import { isWalkerPrimitive } from "../../../util/walker-primitive-names.js";
 import type { Expression, MacroFacts, Ui } from "../../api/index.js";
 import {
   builderCall,
-  callChain,
   callStmt,
   component,
   frameClause,
@@ -66,7 +65,8 @@ import {
   stringLit,
 } from "../../api/index.js";
 import { homePages } from "./_home.js";
-import { contextHeading, menuSection, uiHosts, uiReadsThroughApis } from "./_pages.js";
+import { pageLink } from "./_links.js";
+import { contextHeading, menuSection } from "./_pages.js";
 
 const SESSION_MENU = "SessionMenu";
 
@@ -125,7 +125,7 @@ export function defaultFrame(
 
 /** The menu entries the scaffolded pages carry for the generated shell's
  *  sidebar, which this frame replaces. */
-function dropMenuMeta(members: readonly unknown[]): void {
+export function dropMenuMeta(members: readonly unknown[]): void {
   for (const m of members) {
     if (isArea(m)) dropMenuMeta(m.members);
     else if (isPage(m)) m.props = m.props.filter((p) => !isPageMenuMeta(p));
@@ -152,12 +152,9 @@ function sessionMenu(): UiMember {
 function brand(ui: Ui, pages: readonly SitePage[]): Expression {
   const system = projectNodes(ui).find(isSystem);
   const name = stringLit(humanize(system?.name ?? ui.name));
-  const landing = pages.find((p) => pageRoute(p.page) === "/" && opens(p));
+  const landing = pages.find((p) => pageRoute(p.page) === "/" && opens(p) && nameable(ui, p));
   return landing
-    ? builderCall("Anchor", [
-        { value: name },
-        { name: "to", value: nameable(ui, landing) ? pageLink(landing) : stringLit("/") },
-      ])
+    ? builderCall("Anchor", [{ value: name }, { name: "to", value: pageLink(landing.path) }])
     : builderCall("Text", [{ value: name }]);
 }
 
@@ -254,10 +251,11 @@ function navSections(ui: Ui, pages: readonly SitePage[]): Expression[] {
     const p = left.get(path);
     if (!p) return [];
     left.delete(path);
-    if (!nameable(ui, p)) return routeLink(p, label, testid);
+    // `loom.page-unlinked` reports a page no typed link can name.
+    if (!nameable(ui, p)) return [];
     return [
       builderCall("NavLink", [
-        { value: pageLink(p) },
+        { value: pageLink(p.path) },
         ...(label ? [{ name: "label", value: label }] : []),
         { name: "testid", value: stringLit(testid) },
       ]),
@@ -341,26 +339,4 @@ function nameable(ui: Ui, { path }: SitePage): boolean {
         !ui.members.some((m) => (isComponent(m) || isUiFunction(m)) && m.name === head)
     : !ui.members.some((m) => isStore(m) && m.name === head) &&
         !apisInScope(ui).some((a) => a.name === head);
-}
-
-/** The link to a page no typed link can name: by its route.  It carries no
- *  gate, so a gated page gets none and `loom.page-unlinked` reports it. */
-function routeLink(p: SitePage, label: Expression | undefined, testid: string): Expression[] {
-  if (p.page.props.some(isRequiresProp)) return [];
-  const title = constantPageTitle(p.page) ?? humanize(p.path[p.path.length - 1]!);
-  return [
-    builderCall("Anchor", [
-      { value: label ?? stringLit(title) },
-      { name: "to", value: stringLit(pageRoute(p.page)!) },
-      { name: "testid", value: stringLit(testid) },
-    ]),
-  ];
-}
-
-function pageLink({ path }: SitePage): Expression {
-  const [head, ...rest] = path as [string, ...string[]];
-  if (rest.length === 0) return callChain(head, []);
-  const last = rest.pop()!;
-  const area = rest.reduce<Expression>((e, seg) => memberAccess(e, seg), nameRefExpr(head));
-  return memberAccess(area, last, { call: true, args: [] });
 }

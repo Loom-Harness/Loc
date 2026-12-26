@@ -13,6 +13,7 @@ import type {
   RepositoryIR,
 } from "../../ir/types/loom-ir.js";
 import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
+import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import { lines } from "../../util/code-builder.js";
 import { blankTsLiterals } from "../../util/ts-scan.js";
@@ -50,7 +51,7 @@ import {
   drizzleStreamScopeRef,
 } from "./repository-find-predicate.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
-import { repoPortImportSlot, repoPortRef } from "./repository-port-builder.js";
+import { implementedPorts, repoPortImportSlot } from "./repository-port-builder.js";
 import { STAMP } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { bindCaller, streamFindRows, streamRowFilter } from "./stream-row-filter.js";
@@ -113,6 +114,18 @@ export function buildEventSourcedRepositoryFile(
   // Every load is scoped by the generated `<agg>StreamScope` helper
   // (`db/read-scopes.ts`), rendered from the fact's tenancy restrictions.
   const tenancy = streamTenancyFor(agg, ctx.aggregates, { split: true });
+  // `destroy` removes the stream, so an append from a handle folded before the
+  // delete would bring back a tail of it.  It locks the version it was folded
+  // to (the delete locks every row), and is refused when that row is gone.
+  const destroys = !!canonicalDestroy(agg);
+  const headGuard: string[] = destroys
+    ? [
+        `          if (aggregate._streamVersion > 0) {`,
+        `            const head = await tx.select({ version: schema.${table}.version }).from(schema.${table}).where(and(eq(schema.${table}.streamType, "${streamType}"), eq(schema.${table}.streamId, aggregate.id as string), eq(schema.${table}.version, aggregate._streamVersion))).for("update");`,
+        `            if (head.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
+        `          }`,
+      ]
+    : [];
   const scoped = aggregateHasStreamScope(agg, ctx);
   // The restrictions that read the row's state, decided on the fold.
   const rowFilter = streamRowFilter(agg, ctx, "inst");
@@ -141,7 +154,7 @@ export function buildEventSourcedRepositoryFile(
   const streamMasked = readsStream && eventStreamMasked(streamEvents);
 
   const classStr = lines(
-    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
     ...workMember(database),
@@ -188,6 +201,20 @@ export function buildEventSourcedRepositoryFile(
     `    return out;`,
     `  }`,
     "",
+    ...(destroys
+      ? [
+          `  async delete(id: ${idVar}): Promise<void> {`,
+          `    const stream = and(eq(schema.${table}.streamType, "${streamType}"), eq(schema.${table}.streamId, id as string));`,
+          // Two statements: the second reads afresh, so it also removes what an
+          // append the lock waited for has added.
+          ...inWork(DB, "    ", "", [
+            `        await tx.select({ version: schema.${table}.version }).from(schema.${table}).where(stream).for("update");`,
+            `        await tx.delete(schema.${table}).where(stream);`,
+          ]),
+          `  }`,
+          "",
+        ]
+      : []),
     // The unbounded list read: every stream of this aggregate, folded.
     `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     ...bindCaller(listFilter, WORK_USER),
@@ -239,6 +266,7 @@ export function buildEventSourcedRepositoryFile(
       "      ",
       "",
       [
+        ...headGuard,
         `          try {`,
         `            await tx.insert(schema.${table}).values(rows);`,
         `          } catch (err) {`,

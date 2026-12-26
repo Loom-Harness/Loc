@@ -91,7 +91,9 @@ describe("node/Hono handler → reading domain service", () => {
 
   it("the handler CONSTRUCTS the port repository, even though its own body never reads it", async () => {
     const body = handlerBody(await dispatch(), "HolderFree");
-    expect(body).toContain("const accounts = new AccountRepository(ambientWork(db, events));");
+    expect(body).toContain(
+      "const accounts: HandedAccountRepository = new AccountRepository(work);",
+    );
   });
 
   it("the service namespace is imported — it was TS2304 before", async () => {

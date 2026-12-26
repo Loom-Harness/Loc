@@ -898,8 +898,8 @@ const CLOSE_GUARD = 'Forbidden: currentUser.role == \\"agent\\"';
 const NOOP_GATE: Record<VariantId, Edit[]> = {
   node: [
     {
-      file: /support\/dispatch\.ts$/,
-      after: "export async function dispatchCloseTicket",
+      file: /support\/ticket\.gates\.ts$/,
+      after: "export function closeTicket",
       from: CLOSE_GUARD,
       to: "",
       deleteLine: true,
@@ -907,8 +907,8 @@ const NOOP_GATE: Record<VariantId, Edit[]> = {
   ],
   mikroorm: [
     {
-      file: /support\/dispatch\.ts$/,
-      after: "export async function dispatchCloseTicket",
+      file: /support\/ticket\.gates\.ts$/,
+      after: "export function closeTicket",
       from: CLOSE_GUARD,
       to: "",
       deleteLine: true,

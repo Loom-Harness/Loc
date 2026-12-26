@@ -268,7 +268,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     const tsx = files.get("web/src/pages/broken.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(
-      /\{\/\* loom:unrendered \[loom\.page-primitive-arg-missing\] CreateForm\(of: …\): missing 'of:' aggregate ref \*\/\}/,
+      /\{\/\* codegen:unrendered \[page-primitive-arg-missing\] CreateForm\(of: …\): missing 'of:' aggregate ref \*\/\}/,
     );
   });
 });

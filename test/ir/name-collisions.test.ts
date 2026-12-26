@@ -124,6 +124,7 @@ system S {
       command BumpIt { orderId: Order id }
       commandHandler bumpIt(cmd: BumpIt) { let o = Order.get(cmd.orderId) }
       payload Ping { a: int }
+      domainService Calc { operation once(a: int): int { return a } }
     }
     context Billing has handlers {
 ${second}
@@ -158,6 +159,7 @@ describe("loom.hosted-type-name-collision — one deployable, one namespace per 
       "aggregate Inv has crud { z: int }\n\n command Raise { i: Inv id }  commandHandler bumpIt(cmd: Raise) { let o = Inv.get(cmd.i) }",
     ],
     ["payload", "payload Ping { b: int }"],
+    ["domain service", "domainService Calc { operation twice(a: int): int { return a + a } }"],
   ] as const) {
     it(`refuses a ${label} declared by two contexts the deployable hosts`, async () => {
       const ds = codes(await irDiagnostics(twoContexts(decl)));

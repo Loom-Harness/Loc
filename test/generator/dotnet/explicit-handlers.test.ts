@@ -108,7 +108,7 @@ system Shop {
     httpStatus CreateOrder -> 201
     route GET "/orders/{id}" send Ordering.GetOrderById
     route POST "/orders" send Ordering.CreateOrder
-    route POST "/orders/{id}/set_note" send Ordering.SetNoteOrder
+    route POST "/orders/{id}/set_note" send Ordering.SetNote
     route GET "/orders" send Ordering.ListOrders
   }
   storage pg { type: postgres }

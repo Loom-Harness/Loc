@@ -16,6 +16,7 @@
 // `VaultCount` reads `Vault` as its `from` source: a refused caller counts
 // none of its rows.  `DossierPages` groups `Dossier` rows by title with a
 // parameter in its `where`, so only visible rows of the caller's tenant count.
+// `VaultCode` and `DossierTitle` read the same two sources row by row.
 // Another tenant's row never joins: a save naming it in a checked reference is
 // refused (`foreign-id-check`), and one stored through an `unchecked` reference
 // (`referrer`) joins as absent.
@@ -128,10 +129,31 @@ system SiblingReadPolicy {
         from Customers.Vault as v
         select n = count()
       }
+
+      projection VaultCode {
+        code: string
+        from Customers.Vault as v
+        select code = v.code
+      }
+
+      projection DossierTitle(min: int) {
+        title: string
+        pages: int
+        from Customers.Dossier as d
+        where d.pages >= min
+        select title = d.title, pages = d.pages
+      }
+      query LongDossiers { min: int }
+      queryHandler LongDossiers(q: LongDossiers): DossierTitle paged {
+        let r = DossierTitle(q.min).all()
+        return r
+      }
     }
   }
 
-  api SalesApi has routes(of: Sales)
+  api SalesApi has routes(of: Sales) {
+    route GET "/reports/long_dossiers" send Orders.LongDossiers
+  }
 
   storage pg { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: pg }
@@ -192,10 +214,18 @@ system SiblingReadPolicy {
     expect(SalesApi.listDossierPages(min: 2).items.where(r => r.title == "open").first().pages).toBe(3)
     expect(SalesApi.listDossierPages(min: 1).items.count()).toBe(2)
 
+    // The same rows one by one, the whole list and a page of it.
+    expect(SalesApi.listVaultCode().items.first().code).toBe("V-1")
+    expect(SalesApi.listDossierTitle(min: 1).items.count()).toBe(3)
+    expect(SalesApi.listDossierTitle(min: 7).items.first().title).toBe("closing")
+    expect(SalesApi.longDossiers(min: 2).total).toBe(2)
+
     // The row rule: once sealed, a dossier is out of every read, the join and
     // the group included.
     SalesApi.sealDossier(id: closing.id)
     expect(SalesApi.listDossierPages(min: 1).items.count()).toBe(1)
+    expect(SalesApi.listDossierTitle(min: 7).items.count()).toBe(0)
+    expect(SalesApi.longDossiers(min: 1).total).toBe(2)
     SalesApi.sealDossier(id: open.id)
     expect(SalesApi.getDossierById(id: open.id)).toThrow(404)
     expect(SalesApi.listDossiers(sortKey: "title", sortDir: "asc").total).toBe(1)
@@ -220,6 +250,7 @@ system SiblingReadPolicy {
     expect(lamp2.greeting).toBe("Dear Ada")
     expect(lamp2.vaultCode).toBe(null)
     expect(SalesApi.getVaultCount().n).toBe(0)
+    expect(SalesApi.listVaultCode().items.count()).toBe(0)
   }
 }
 
@@ -230,6 +261,8 @@ language Domain {
   term Order { plural: Orders }
   term OrderCard { plural: OrderCards }
   term VaultCount { plural: VaultCounts }
+  term VaultCode { plural: VaultCodes }
+  term DossierTitle { plural: DossierTitles }
   term Dossier { plural: Dossiers }
   term Referral { plural: Referrals }
 }

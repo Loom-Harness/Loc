@@ -144,11 +144,11 @@ export function validateLoopGateImplication(ctx: BoundedContextIR, diags: LoomDi
   for (const body of bodies(ctx)) {
     // `let x = Repo.all(<Ref>)` bindings, by local name.
     const runs = new Map<string, string>();
-    const loops: Extract<WorkflowStmtIR, { kind: "for-each" }>[] = [];
+    const loops: Extract<WorkflowStmtIR, { kind: "for-each"; over: "rows" }>[] = [];
     for (const st of body.statements) {
       walkWorkflowStmtsDeep(st, (n) => {
         if (n.kind === "repo-run") runs.set(n.name, n.retrievalName);
-        else if (n.kind === "for-each") loops.push(n);
+        else if (n.kind === "for-each" && n.over === "rows") loops.push(n);
       });
     }
     for (const loop of loops) {

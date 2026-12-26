@@ -138,7 +138,7 @@ system HandlerAggregateOps {
   // routed handler must agree on what `cancel` / `applyDiscount` do.
   test e2e "the derived routes beside the routed handlers" against d {
     let o = SalesApi.createOrder(code: "B-1", status: "open", discount: money("0"), discountReason: "none")
-    SalesApi.applyDiscountOrder(id: o.id, amount: { amount: money("3"), currency: EUR }, reason: "derived")
+    SalesApi.applyDiscount(id: o.id, amount: { amount: money("3"), currency: EUR }, reason: "derived")
     let discounted = SalesApi.getOrderById(id: o.id)
     expect(discounted.discount).toBe("3.0000")
     expect(discounted.discountReason).toBe("derived")

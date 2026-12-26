@@ -15,14 +15,17 @@
  *  the emitters can't disagree about the shape.  Lives in `ir/util/` because
  *  enrich, validate and generator consumers all read it. */
 
-import { pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
+import { PAGED_QUERY_PARAMS, pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
 import {
   type BoundedContextIR,
+  type CommandHandlerIR,
   type ExprIR,
   exprUsesCurrentUser,
+  type ParamIR,
   type QueryHandlerIR,
   type WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { requestRecordFor } from "./handler-contracts.js";
 import { sortableFields } from "./sortable-fields.js";
 
 type RepoRun = Extract<WorkflowStmtIR, { kind: "repo-run" }>;
@@ -242,6 +245,16 @@ export function pagesInReadOrder(h: Pick<QueryHandlerIR, "statements" | "returnV
   return (pagedRowRead(h) ?? returnedListRead(h)) !== undefined;
 }
 
+/** The paging controls the route of a paged handler takes, in wire spelling: all
+ *  four, or `page` / `pageSize` alone for rows that come in the read's order.
+ *  A field of these names in the handler's `query` record IS the control: the
+ *  route parses it once and the paged read takes it. */
+export function pagingControls(
+  h: Pick<QueryHandlerIR, "statements" | "returnValue">,
+): readonly string[] {
+  return pagesInReadOrder(h) ? ["page", "pageSize"] : PAGED_QUERY_PARAMS;
+}
+
 /** The workflow instance lists and projection rows a context's paged handlers
  *  read, by the name of the workflow or projection. */
 export function pagedListReads(ctx: Pick<BoundedContextIR, "queryHandlers">): {
@@ -274,3 +287,27 @@ export function pagedListIsSingleTable(agg: {
     !agg.isAbstract
   );
 }
+
+/** The paging controls the request of a hand-written (`extern`) handler
+ *  answering `T paged` carries beside its own fields: the body builds the page
+ *  itself, so it is handed what the caller asked for.  The route parses them off
+ *  the query string and defaults each one.  A name the handler or its request
+ *  record declares is the author's own and is not added again.  Empty for any
+ *  other handler. */
+export function writtenPageControls(
+  h: CommandHandlerIR | QueryHandlerIR,
+  ctx: BoundedContextIR,
+): readonly ParamIR[] {
+  if (!h.extern || !h.returnType || !pagedReturn(h.returnType)) return [];
+  const declared = new Set(
+    h.params.flatMap((p) => (requestRecordFor(p.type, ctx)?.fields ?? [p]).map((f) => f.name)),
+  );
+  return PAGE_CONTROLS.filter((c) => !declared.has(c.name));
+}
+
+const PAGE_CONTROLS: readonly ParamIR[] = [
+  { name: "page", type: { kind: "primitive", name: "int" } },
+  { name: "pageSize", type: { kind: "primitive", name: "int" } },
+  { name: "sort", type: { kind: "primitive", name: "string" } },
+  { name: "dir", type: { kind: "primitive", name: "string" } },
+];

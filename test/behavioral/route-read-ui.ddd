@@ -6,6 +6,9 @@
 // `DeskApi.getTicketHistory(id: id)`, and the Home KPI row reads the dashboard
 // projection through `DeskApi.getTicketTotals()`.  The spec proves a browser
 // renders both from those route reads.
+//
+// `PriorityBadge` is a hand-written component nobody has written: the page shows
+// the stub `ddd scaffold` writes for it.
 
 system RouteReadUiSystem {
   subdomain Desk {
@@ -27,6 +30,11 @@ system RouteReadUiSystem {
 
   ui Web has pages(of: [DeskApi]), home {
     framework: react
+    component PriorityBadge(score: int, label: string?) extern from "./widgets/PriorityBadge"
+    page Priority {
+      route: "/priority"
+      body: PriorityBadge { score: 3 }
+    }
   }
 
   deployable api {

@@ -54,7 +54,7 @@ system Helpdesk {
     auth: required
   }
 
-  ui WebApp has scaffold(subdomains: [Support], api: [SupportApi]) {
+  ui WebApp has pages(of: [SupportApi]), home {
     component Mine() {
       state { seed: string = currentUser.email }
       derived who: string = currentUser.role

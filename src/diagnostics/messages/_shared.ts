@@ -15,8 +15,10 @@ export type MessageEntry = string | ((params: never) => string);
  *  hole in that invariant — and a key is never computed at a call site. */
 export const spaDeployableMissingUi =
   (label: string) =>
-  (p: { name: unknown }): string =>
-    `${label} deployable '${p.name}' must declare a 'ui:' binding — every page now flows through the page metamodel. Add 'ui: <UiName>' (use 'ui <UiName> has scaffold(subdomains: [...], api: [...]) { }' for the bulk-CRUD case).`;
+  (p: { name: unknown; callsApis?: boolean }): string =>
+    `${label} deployable '${p.name}' must declare a 'ui:' binding — every page now flows through the page metamodel. Add 'ui: <UiName>' (use 'ui <UiName> has ${
+      p.callsApis ? "pages(of: [...]), home" : "scaffold(subdomains: [...], api: [...])"
+    } { }' for the bulk-CRUD case).`;
 
 /** The " Did you mean 'x'?" tail an unknown-name diagnostic appends when the
  *  call site found a near miss (`nearestName`, `src/util/edit-distance.ts`).

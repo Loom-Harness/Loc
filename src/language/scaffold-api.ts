@@ -1,11 +1,13 @@
-// Which apis route what a `scaffold(...)` covers: the facts the scaffold's refusals
-// (`loom.scaffold-api-required`, `loom.scaffold-api-unrouted`) quote in their messages and the
-// quick fixes (`fix-hints.ts`) write into `api: [...]`.  The compiler never picks an api by
-// itself; this only names the candidates.
+// Which apis route a context, and what a ui writes in place of the replaced
+// page macros (`scaffold(…)`): the line `loom.removed-scaffold` quotes, its
+// quick fix writes and `scripts/codemod-scaffold-pages.mjs` applies.
 
 import { type AstNode, AstUtils } from "langium";
 import { apiCoveredSubdomain } from "./api-subdomain.js";
+import { projectNodes } from "./composed-roots.js";
+import { headerCalls } from "./decl-header.js";
 import {
+  type Aggregate,
   type Api,
   type BoundedContext,
   isAggregate,
@@ -16,6 +18,8 @@ import {
   isSubdomain,
   isWorkflow,
   type MacroCall,
+  type Ui,
+  type Workflow,
 } from "./generated/ast.js";
 
 /** The contexts an api routes: the subdomain its `has routes(of: S)` names, plus the context of
@@ -38,65 +42,120 @@ export function apisRouting(root: AstNode, ctx: BoundedContext): Api[] {
     .toArray();
 }
 
-/** The contexts a `scaffold(...)` call covers, resolved by the names its arguments spell. */
-export function scaffoldedContexts(call: MacroCall): BoundedContext[] {
-  const root = AstUtils.findRootNode(call);
-  const names = (arg: string): string[] =>
-    call.args.flatMap((a) =>
-      a.name === arg
-        ? isMacroArgRefList(a.value)
-          ? a.value.refs
-          : isMacroArgRef(a.value)
-            ? [a.value.ref]
-            : []
-        : [],
-    );
-  const subdomains = new Set(names("subdomains"));
-  const contexts = new Set(names("contexts"));
-  const aggregates = new Set(names("aggregates"));
-  const workflows = new Set(names("workflows"));
-  const out: BoundedContext[] = [];
-  const add = (c: BoundedContext | undefined): void => {
-    if (c && !out.includes(c)) out.push(c);
+/** The macros `pages(of: [...])` and `home` replace on a ui whose pages call apis. */
+const REPLACED_PAGE_MACROS: ReadonlySet<string> = new Set([
+  "scaffold",
+  "scaffoldSubdomain",
+  "scaffoldContext",
+  "scaffoldAggregate",
+  "scaffoldWorkflow",
+]);
+
+/** The calls of the replaced page macros in `ui`'s header, in source order. */
+export function replacedPageCalls(ui: Ui): MacroCall[] {
+  return headerCalls(ui.header).filter((c) => REPLACED_PAGE_MACROS.has(c.name));
+}
+
+type Scaffolded = Aggregate | Workflow;
+
+/** What a call names, under any of its selectors: each aggregate and workflow
+ *  it builds pages for, resolved by name (a header is read before linking). */
+function scaffoldedBy(call: MacroCall): Scaffolded[] {
+  const names = new Set(
+    call.args
+      .filter((a) => a.name !== "api")
+      .flatMap((a) =>
+        isMacroArgRefList(a.value) ? a.value.refs : isMacroArgRef(a.value) ? [a.value.ref] : [],
+      ),
+  );
+  const out: Scaffolded[] = [];
+  for (const node of projectNodes(call)) {
+    if (isSubdomain(node) && names.has(node.name)) out.push(...node.contexts.flatMap(pageOwners));
+    else if (isBoundedContext(node) && names.has(node.name)) out.push(...pageOwners(node));
+    else if ((isAggregate(node) || isWorkflow(node)) && names.has(node.name)) out.push(node);
+  }
+  return [...new Set(out)];
+}
+
+const pageOwners = (ctx: BoundedContext): Scaffolded[] =>
+  ctx.members.filter((m): m is Scaffolded => (isAggregate(m) && !m.isAbstract) || isWorkflow(m));
+
+/** What `ui` writes in place of its replaced page macros. */
+export interface PagesReplacement {
+  /** The header items: `pages(of: [SalesApi]), home`. */
+  readonly items: string;
+  /** The contexts no api routes, which `pages` therefore cannot cover. */
+  readonly unrouted: readonly BoundedContext[];
+  /** The contexts several apis route, none of them named. */
+  readonly ambiguous: readonly BoundedContext[];
+  /** What the listed apis route beyond what the ui scaffolded: its pages come too. */
+  readonly added: readonly string[];
+}
+
+export function pagesReplacement(ui: Ui): PagesReplacement {
+  const calls = replacedPageCalls(ui);
+  const covered = new Set(calls.flatMap(scaffoldedBy));
+  const contexts = [...new Set([...covered].map((n) => n.$container as BoundedContext))];
+  const named = new Set(
+    calls.flatMap((c) => {
+      const list = c.args.find((a) => a.name === "api")?.value;
+      return list && isMacroArgRefList(list) ? list.refs : [];
+    }),
+  );
+  const all = projectNodes(ui).filter(isApi).toArray();
+  const apis = all.filter((a) => named.has(a.name));
+  const unrouted: BoundedContext[] = [];
+  const ambiguous: BoundedContext[] = [];
+  for (const ctx of contexts) {
+    if (apis.some((a) => apiContexts(a).includes(ctx))) continue;
+    const routing = all.filter((a) => apiContexts(a).includes(ctx));
+    if (routing.length === 1) apis.push(routing[0]!);
+    else (routing.length === 0 ? unrouted : ambiguous).push(ctx);
+  }
+  const added = [...new Set(apis.flatMap(apiContexts))]
+    .flatMap(pageOwners)
+    .filter((n) => !covered.has(n))
+    .map((n) => n.name);
+  const home =
+    calls.some((c) => c.name === "scaffold") &&
+    !headerCalls(ui.header).some((c) => c.name === "home");
+  return {
+    items: `pages(of: [${apis.map((a) => a.name).join(", ")}])${home ? ", home" : ""}`,
+    unrouted,
+    ambiguous,
+    added,
   };
-  for (const node of AstUtils.streamAllContents(root)) {
-    if (isSubdomain(node) && subdomains.has(node.name)) for (const c of node.contexts) add(c);
-    else if (isBoundedContext(node) && contexts.has(node.name)) add(node);
-    else if (isAggregate(node) && aggregates.has(node.name)) {
-      add(AstUtils.getContainerOfType(node, isBoundedContext));
-    } else if (isWorkflow(node) && workflows.has(node.name)) {
-      add(AstUtils.getContainerOfType(node, isBoundedContext));
-    }
+}
+
+/** `api SalesApi has routes(of: Sales)` for each subdomain `contexts` belong to. */
+export function apiDeclarationsFor(contexts: readonly BoundedContext[]): string {
+  const sub = (c: BoundedContext): string =>
+    AstUtils.getContainerOfType(c, isSubdomain)?.name ?? c.name;
+  return [...new Set(contexts.map(sub))]
+    .map((s) => `\`api ${s}Api has routes(of: ${s})\``)
+    .join(" and ");
+}
+
+/** `text`, a source slice that starts at `offset` and holds `ui`'s header, with
+ *  `items` where the first replaced page macro stood and the others removed. */
+export function replacePageCalls(
+  ui: Ui,
+  text: string,
+  offset: number,
+  items: string,
+): string | undefined {
+  let out = text;
+  const calls = replacedPageCalls(ui);
+  for (const [i, call] of [...calls.entries()].reverse()) {
+    const cst = call.$cstNode;
+    if (!cst) return undefined;
+    const from = cst.offset - offset;
+    const to = cst.end - offset;
+    out =
+      i === 0
+        ? out.slice(0, from) + items + out.slice(to)
+        : // A later call goes with the comma before it.
+          out.slice(0, from).replace(/,\s*$/, "") + out.slice(to);
   }
   return out;
-}
-
-/** The apis `api: [...]` would list for `contexts`: the one api routing each, or `undefined` for a
- *  context several apis route (a choice) or none does. */
-function soleRoutingApis(root: AstNode, contexts: readonly BoundedContext[]): Api[] | undefined {
-  const out: Api[] = [];
-  for (const ctx of contexts) {
-    const apis = apisRouting(root, ctx);
-    if (apis.length !== 1) return undefined;
-    if (!out.includes(apis[0]!)) out.push(apis[0]!);
-  }
-  return out.length > 0 ? out : undefined;
-}
-
-/** The sentence a refusal ends with: which api(s) to name, or the declaration to add when no api
- *  routes `contexts`. */
-export function apiSuggestion(root: AstNode, contexts: readonly BoundedContext[]): string {
-  const sole = soleRoutingApis(root, contexts);
-  if (sole)
-    return `Name ${sole.map((a) => `'${a.name}'`).join(", ")}: \`api: [${sole.map((a) => a.name).join(", ")}]\`.`;
-  const unrouted = contexts.filter((c) => apisRouting(root, c).length === 0);
-  if (unrouted.length > 0) {
-    const sub = (c: BoundedContext): string =>
-      AstUtils.getContainerOfType(c, isSubdomain)?.name ?? c.name;
-    const decl = [...new Set(unrouted.map(sub))]
-      .map((s) => `\`api ${s}Api has routes(of: ${s})\``)
-      .join(" and ");
-    return `No api routes ${unrouted.map((c) => `'${c.name}'`).join(", ")}: declare ${decl}, then list it in \`api: [...]\`.`;
-  }
-  return "Several apis route some of them: list the one you want in `api: [...]`.";
 }

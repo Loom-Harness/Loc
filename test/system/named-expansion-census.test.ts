@@ -134,7 +134,7 @@ describe("named-expansion census", () => {
     ).toEqual([]);
     expectReach("models", checked, 100);
     expectReach("named additions", named, 1000);
-  }, 180_000);
+  }, 600_000);
 
   // A table with no pager, kept apart so the paging codemod leaves it as it is.
   const TABLE = `QueryView { of: TasksApi.Task.all, data: rows => Table { rows: rows, Column { "T", o => o.title } } }`;

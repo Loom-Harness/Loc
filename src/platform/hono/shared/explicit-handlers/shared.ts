@@ -10,8 +10,10 @@ import {
   handlerImplModule,
 } from "../../../../generator/typescript/layout.js";
 import type { CachedHandlerRead } from "../../../../ir/plan/cache.js";
+import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
 import type { EntryKind } from "../../../../ir/plan/entry-surface.js";
 import type { BodyEntry } from "../../../../ir/plan/gate-ladder.js";
+import { pagedReturn } from "../../../../ir/stdlib/generics.js";
 import type {
   CommandHandlerIR,
   DeployableIR,
@@ -94,4 +96,12 @@ export function handlerEntryKey(
       ...("operation" in action ? { operation: action.operation.name } : {}),
     },
   };
+}
+
+/** Whether a `dispatch<Record>` entry runs `h`: it is the one catcher of its
+ *  record, and it answers no page (a page is read at a route only). */
+export function hasDispatchEntry(h: Handler, ctx: EnrichedBoundedContextIR): boolean {
+  return (
+    !(h.returnType && pagedReturn(h.returnType)) && dispatchedRecord(ctx, h.name) !== undefined
+  );
 }

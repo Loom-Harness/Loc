@@ -126,7 +126,7 @@ describe("driving the arm directly still yields a CODED give-up", () => {
     const src = page![1];
     expect(src).toContain(GIVE_UP_SENTINEL);
     const m = GIVE_UP_RE.exec(src);
-    expect(m?.[1], "the give-up names its code").toBe(CODE);
+    expect(`loom.${m?.[1]}`, "the give-up names its code").toBe(CODE);
     expect(m?.[2]).toContain("ghost.compute");
     // The thing this replaced: a placeholder pointing at a `hooks {}` binding
     // that does not exist in the language.

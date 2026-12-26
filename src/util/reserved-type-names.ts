@@ -166,6 +166,13 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
       ),
     ],
   },
+  {
+    name: "EventEnvelope",
+    category: "generated",
+    bindings: [
+      n("node", "the channels module's envelope interface, beside the event classes it imports"),
+    ],
+  },
   domainModule("Events", "<context>/events.ts"),
   {
     name: "FileRef",

@@ -3,6 +3,9 @@
 //
 //   loom.ui-listener-row-ruled-field  — a ui listener reads a field of an
 //                                       event whose source is row-ruled.
+//   loom.ui-listener-tagged-field     — a ui listens to an event with a
+//                                       `sensitive(…)` field: the push writes no
+//                                       disclosure entry.
 //   loom.projection-row-ruled-source  — a folded projection folds such an
 //                                       event: its rows would be readable by
 //                                       callers the source's rule excludes.
@@ -37,6 +40,26 @@ function checkRowRuledEvents(sys: EnrichedSystemIR, diags: LoomDiagnostic[]): vo
   // What reaches a browser without its fields: the row-ruled events, and a
   // tenant-less event of a gated source.
   const noticed = new Set(contexts.flatMap((c) => [...noticeEvents(c, sys).keys()]));
+  for (const ui of sys.uis) {
+    for (const n of ui.notifications ?? []) {
+      if (noticed.has(n.eventType)) continue;
+      const field = contexts
+        .flatMap((c) => c.events)
+        .find((e) => e.name === n.eventType)
+        ?.fields.find((f) => (f.sensitivity?.length ?? 0) > 0);
+      if (!field) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.ui-listener-tagged-field",
+        message: diagMessage("loom.ui-listener-tagged-field", {
+          ui: ui.name,
+          event: n.eventType,
+          field: field.name,
+        }),
+        source: `${sys.name}/${ui.name}`,
+      });
+    }
+  }
   if (noticed.size === 0) return;
   for (const ui of sys.uis) {
     for (const n of ui.notifications ?? []) {

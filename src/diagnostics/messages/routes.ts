@@ -129,6 +129,14 @@ export const messages = {
     from: unknown;
   }) =>
     `route '${p.label}': handler '${p.handler}' takes '${p.param}: ${p.record}' from the ${p.from}, which carries text, not a record.  Use a method with a body (\`POST\` / \`PUT\` / \`PATCH\`), or take the record's values as scalar parameters.`,
+  "loom.route-param-undecodable#value-object": (p: {
+    label: unknown;
+    handler: unknown;
+    param: unknown;
+    record: unknown;
+    from: unknown;
+  }) =>
+    `route '${p.label}': handler '${p.handler}' takes '${p.param}', a '${p.record}' value object, from the ${p.from}: a path or query value binds a scalar, an id or an enum.  Use a method with a body (\`POST\` / \`PUT\` / \`PATCH\`), or take the value object's fields as scalar parameters.`,
   "loom.route-reply#no-record": (p: { label: unknown; handler: unknown }) =>
     `route '${p.label}' has a \`reply\` block, but '${p.handler}' returns no declared record. A reply maps the fields of a \`response\` or \`payload\` record the handler returns.`,
   "loom.route-reply#unknown-field": (p: { label: unknown; record: unknown; field: unknown }) =>

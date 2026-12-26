@@ -12,7 +12,7 @@ system UploadTime {
     }
   }
   api StageApi has routes(of: Core)
-  ui WebApp has scaffold(subdomains: [Core], api: [StageApi]) { }
+  ui WebApp has pages(of: [StageApi]), home { }
 
   storage primary { type: postgres }
   storage disk { type: localDisk }

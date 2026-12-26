@@ -29,21 +29,18 @@ async function timerDiags(source: string): Promise<LoomDiagnostic[]> {
   );
 }
 
-// A fully valid reactive timer: a tick carried by a channel, reacted to by an
-// event-triggered create correlated by the tick's id.
+// A fully valid reactive timer: a tick carried by a channel, reacted to by a
+// keyless reaction.
 const VALID = `
 system Reaping {
   subdomain Ops {
     context Orders has handlers {
       aggregate Sweep is optimisticallyConcurrent { runId: string }
-      event SweepTick { sweep: Sweep id, at: datetime }
+      event SweepTick { at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
       channel Ticks { carries: SweepTick  retention: ephemeral }
-      workflow SweepRun persistedAs: eventLog {
-        sweep: Sweep id
-        firedAt: datetime
-        create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at } }
-        apply(r: SweepRan) { firedAt := r.at }
+      workflow SweepRun {
+        on(t: SweepTick) { let firedAt = t.at }
       }
     }
   }
@@ -116,7 +113,7 @@ describe("timerSource IR validation", () => {
   // The for-event is refused wherever it is emitted, not only in an aggregate
   // operation or a workflow. Past the handler and the observer, another check
   // refuses the `emit` too.
-  const EMIT = "emit SweepTick { sweep: id, at: now() }";
+  const EMIT = "emit SweepTick { at: now() }";
   const inContext = (member: string) =>
     VALID.replace("      event SweepTick", `      ${member}\n      event SweepTick`);
   const inAggregate = (member: string) =>
@@ -138,16 +135,14 @@ describe("timerSource IR validation", () => {
     ],
     [
       "a domainService",
-      inContext(
-        "domainService Sv { operation fire(sweep: Sweep id) { emit SweepTick { sweep: sweep, at: now() } } }",
-      ),
+      inContext("domainService Sv { operation fire() { emit SweepTick { at: now() } } }"),
     ],
     ["a function", inAggregate(`function f(): int { ${EMIT} return 1 }`)],
     ["an applier", inAggregate(`apply(r: SweepRan) { ${EMIT} }`)],
     [
       "a projection fold",
       inContext(
-        "projection Seen { sweep: Sweep id  on(r: SweepRan) by r.sweep { emit SweepTick { sweep: r.sweep, at: r.at } } }",
+        "projection Seen { sweep: Sweep id  on(r: SweepRan) by r.sweep { emit SweepTick { at: r.at } } }",
       ),
     ],
   ])("loom.timer-event-shape: rejects a for-event emitted by %s", async (_who, src) => {

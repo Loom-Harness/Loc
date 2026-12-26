@@ -124,10 +124,8 @@ describe("statement match — node", () => {
     expectBlock(src, [
       "if (o != null) {",
       "const x = o;",
-      'requestLog().info({ event: "operation_invoked", aggregate: "Order", op: "touch", id: x.id as string });',
-      'recordDomainOperation("Order", "touch");',
-      "x.touch();",
-      "await orders.save(x);",
+      "const changedX = await touchOrder(work, x);",
+      "await orders.save(changedX);",
       "} else {",
       'throw new AggregateNotFoundError("Order not found");',
       "}",

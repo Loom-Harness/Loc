@@ -40,6 +40,7 @@
 import { plural, upperFirst } from "../../util/naming.js";
 import type { BoundedContextIR } from "../types/loom-ir.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
+import { declaredOperationCommandFor } from "../util/declared-request.js";
 import { commandStarts } from "../util/workflow-command-route.js";
 
 /** Who a request component belongs to — the minting rules, as data.
@@ -52,7 +53,13 @@ import { commandStarts } from "../util/workflow-command-route.js";
  *  `Create<Agg>Request` vs a workflow named `create<Agg>` — a reachable
  *  collision it silently declined to qualify. */
 export type RequestComponentOwner =
-  | { readonly kind: "operation"; readonly aggregate: string; readonly operation: string }
+  | {
+      readonly kind: "operation";
+      readonly aggregate: string;
+      readonly operation: string;
+      /** The declared record that states the request, when there is one. */
+      readonly record?: string;
+    }
   | { readonly kind: "create"; readonly aggregate: string }
   | {
       readonly kind: "workflow";
@@ -67,7 +74,7 @@ export type RequestComponentOwner =
 export function baseRequestComponentName(o: RequestComponentOwner): string {
   switch (o.kind) {
     case "operation":
-      return `${upperFirst(o.operation)}${o.aggregate}Request`;
+      return `${o.record ?? `${upperFirst(o.operation)}${o.aggregate}`}Request`;
     case "create":
       return `Create${o.aggregate}Request`;
     case "workflow":
@@ -156,7 +163,12 @@ export function requestComponentOwners(ctx: BoundedContextIR): RequestComponentO
     if (emitsRestCreate(agg)) owners.push({ kind: "create", aggregate: agg.name });
     for (const op of agg.operations) {
       if (op.visibility !== "public") continue;
-      owners.push({ kind: "operation", aggregate: agg.name, operation: op.name });
+      owners.push({
+        kind: "operation",
+        aggregate: agg.name,
+        operation: op.name,
+        record: declaredOperationCommandFor(ctx.payloads, agg, op.name)?.name,
+      });
     }
   }
   for (const wf of ctx.workflows) {

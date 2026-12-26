@@ -45,6 +45,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.channel-retention-missing": (p: { name: unknown }) =>
     `channel '${p.name}' states no 'retention:'. Write 'retention: ephemeral', 'retention: work' or 'retention: log': 'work' and 'log' are durable, and 'ephemeral' is at-most-once, so it can lose events (an event carried only by ephemeral channels has at-most-once listeners, server-side ones included).`,
+  "loom.channel-pair-invalid": (p: { name: unknown; implied: boolean }) =>
+    `channel '${p.name}' is ${p.implied ? "a broadcast, as it states no 'delivery:'," : "'delivery: broadcast'"} with 'retention: work'. A 'work' record is taken by one consumer, and a broadcast reaches every one. Write 'delivery: queue' for one consumer per event, or 'retention: log' for all of them.`,
   "loom.channel-key-missing-field": (p: { name: unknown; key: unknown; evName: unknown }) =>
     `channel '${p.name}' key '${p.key}' is not a field of carried event '${p.evName}'.`,
   "loom.channelsource-transport-invalid": (p: {
@@ -200,6 +202,8 @@ export const messages = {
     `another deployable, and no channel carries it — this listener would never receive it. ` +
     `Declare a channel that carries '${p.event}', bind it with a \`channelSource\` and list ` +
     `that in \`channels: [...]\` on both deployables, or host '${p.ctxName}' on '${p.name}'.`,
+  "loom.channel-internal-event": (p: { event: unknown; chName: unknown; csName: unknown }) =>
+    `channel '${p.chName}' sends '${p.event}' to the broker of '${p.csName}', and no deployable of the system reads it, so it leaves the system, yet '${p.event}' is internal to its context. Write 'published event ${p.event} { … }'.`,
   "loom.channel-duplicate-carrier": (p: { name: unknown; event: unknown; channels: unknown }) =>
     `Deployable '${p.name}' listens to '${p.event}', and listed channels '${p.channels}' would ` +
     `each feed that listener, so it would receive every event twice. List one of them.`,
@@ -283,14 +287,10 @@ export const messages = {
     `workflow '${p.name}': the 'by' expression on ${p.label} yields ` +
     `${p.byTarget}, but the correlation field ` +
     `'${p.corrName}' is '${p.corrTarget} id'. A 'by' clause must route by the correlation field's type.`,
-  "loom.correlation-uninferrable": (p: {
-    name: unknown;
-    label: unknown;
-    event: unknown;
-    corrName: unknown;
-  }) =>
-    `workflow '${p.name}': ${p.label} omits 'by' but event '${p.event}' has no ` +
-    `field named '${p.corrName}' to infer routing from. Add a 'by <expr>' clause.`,
+  "loom.correlation-uninferrable": (p: { name: unknown; label: unknown; corrName: unknown }) =>
+    `workflow '${p.name}': ${p.label} has no 'by'. Every event entry of a stateful workflow says ` +
+    `which instance it goes to: add 'by <expr>' after the parameter, yielding the key that ` +
+    `'${p.corrName}' holds.`,
   // The AST-phase (④) twin of `loom.workflow-emit-unknown-field` below: the
   // IR check only sees `emit` inside a WORKFLOW, while `checkEmit` in
   // `src/language/validators/statements.ts` sees every `emit` — aggregate
@@ -359,6 +359,8 @@ export const messages = {
     `\`requires currentUser.isSystem || ${p.gate}\`; otherwise call an ungated operation, or move the ` +
     `check onto the command that emits '${p.event}'.`,
 
+  "loom.reactor-cause-claim": (p: { record: unknown; gate: unknown; claim: unknown }) =>
+    `'send ${p.record}' runs as the user who caused the event, of whom only the id, the role, the permissions and the tenant are stored, but its gate \`requires ${p.gate}\` reads \`currentUser.${p.claim}\`: the claim is unknown there and the gate refuses. Test a permission or the role instead.`,
   "loom.reactor-channel-ambiguous": (p: {
     name: unknown;
     label: unknown;

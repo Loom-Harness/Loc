@@ -1,5 +1,5 @@
 // The routed-handler route contract, uniform across the five backends: a routed
-// `queryHandler` (hand-written `route GET … -> Ctx.Handler`, or the
+// `queryHandler` (hand-written `route GET … send Ctx.Record`, or the
 // `getHandler` + `getRoute` pair) answers
 //   - a `T?` entity miss as the find-absence 404, never a `toWire(null)` crash
 //     or an empty-bodied 200;

@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import type { Command } from "commander";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildProgram } from "../../src/cli/program.js";
+import { livePages } from "../_helpers/live-pages.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cli = path.resolve(here, "..", "..", "bin", "cli.js");
@@ -63,7 +64,8 @@ function leaves(command: Command, prefix: string[] = []): string[] {
   });
 }
 
-const main = (binding: string, design = "shadcn") => `import "./lib.ddd"
+const main = (binding: string, design = "shadcn") =>
+  livePages(`import "./lib.ddd"
 system M {
   api A has routes(of: D)
   storage pg { type: postgres }
@@ -72,7 +74,7 @@ system M {
   deployable d { platform: node contexts: [C] ${binding}serves: A port: 4000 }
   deployable w { platform: web design: ${design} targets: d ui: Web { A: d } port: 3001 }
 }
-`;
+`);
 const BOUND = "dataSources: [st] ";
 const lib = (type: string) =>
   `subdomain D { context C has handlers { aggregate Item has crud { name: ${type} } } }\n`;
@@ -111,7 +113,7 @@ beforeAll(() => {
   fs.writeFileSync(
     path.join(ready, "harness.json"),
     JSON.stringify({
-      harnessContract: 3,
+      harnessContract: 4,
       deployable: "d",
       baseUrl: "http://127.0.0.1:1",
       issuer: { port: 45871 },

@@ -364,7 +364,7 @@ export const messages = {
   // declines to render a construct.  They are unusual in this catalog:
   // today they are attached at the EMISSION site (`giveUp()` in
   // `src/generator/_walker/give-up.ts` renders the code into the
-  // `loom:unrendered [<code>] …` comment) rather than raised as a
+  // `unrendered: [<code>] …` comment) rather than raised as a
   // diagnostic, because codegen has no diagnostic channel.  The wording
   // still lives here, for the one reason the catalog exists: the text a
   // user reads about a `loom.*` code must have exactly one home, whichever
@@ -479,8 +479,8 @@ export const messages = {
     `or correlate an \`exists\` with it; a caller-only condition belongs in a level rule's \`when\`.`,
   "loom.policy-when-not-caller-only": (p: { source: unknown; why: unknown }) =>
     `\`${p.source}\`: a \`when\` condition is decided per caller before the query runs, so it ` +
-    `may only compare \`currentUser\` claims with each other, literals or enum values ` +
-    `(\`==\` / \`!=\`, combined with \`&&\` / \`||\` / \`!\`) — ${p.why}.  A condition on ` +
+    `may only test \`currentUser\` claims: a bool claim by itself, or claims compared with each ` +
+    `other, literals or enum values (\`==\` / \`!=\`), combined with \`&&\` / \`||\` / \`!\` — ${p.why}.  A condition on ` +
     `the row is a row rule: \`allow local on <Aggregate> as x where …\`.`,
   "loom.policy-rung-not-registry": (p: { source: unknown; target: unknown }) =>
     `\`${p.source}\`: a rule with no level and no row (\`allow [write] on X when …\`) is the registry ` +
