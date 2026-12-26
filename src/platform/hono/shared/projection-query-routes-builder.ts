@@ -1870,15 +1870,11 @@ const isRawTableSource = (kind?: string): boolean => kind === "workflow" || kind
 const INT_WIRE_FN = "__intWire";
 const INT_WIRE = ref(tsLocal(INT_WIRE_FN));
 const INT_WIRE_HELPER: readonly string[] = [
-  "/** An integral aggregate's wire value, or a thrown error when it does not fit.",
+  "/** An integral aggregate's wire value; throws when it does not fit.",
   " *",
-  " *  `sum(int)` and `count(*)` are BIGINTS in SQL and a `long` column is a",
-  " *  bigint too, while this backend carries both as a JS `number` — so a value",
-  " *  past the declared type's exact range would be silently rounded (`long`",
-  " *  past 2^53) or silently out of contract (an `int` past int32, which this",
-  " *  same field publishes as `format: int32`).  Every backend refuses it",
-  " *  instead: java throws from `Math.toIntExact`, python's `Int32` bound fails",
-  " *  the response model, .NET's cast fails. */",
+  " *  `sum(int)`, `count(*)` and a `long` column are bigints in SQL and a JS",
+  " *  `number` here, so a value past the declared type's range would be rounded",
+  " *  (`long` past 2^53) or break the published contract (`int` past int32). */",
   "function __intWire(value: unknown, min: number, max: number, field: string): number {",
   "  const n = Number(value);",
   "  if (!Number.isInteger(n) || n < min || n > max) {",
