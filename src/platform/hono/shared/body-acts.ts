@@ -31,7 +31,7 @@ import { lookupOp } from "../../../ir/plan/operation-lookup.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
 import { namesBound } from "../../../ir/plan/workflow-names.js";
 import type { SaveEntry } from "../../../ir/plan/workflow-saves.js";
-import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
+import type { BoundedContextIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
 import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
 import type { RequiresStmtIR } from "../../../ir/util/op-gates.js";
 import { walkWorkflowStmtsDeep } from "../../../ir/util/walk.js";
