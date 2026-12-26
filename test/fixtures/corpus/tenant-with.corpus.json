@@ -18,8 +18,6 @@
       "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
       "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
       "route:GET /api/orgs": "tenantRegistryRow",
-      "route:POST /api/reminders": "create",
-      "route:GET /api/reminders/{id}": "getById",
       "route:DELETE /api/reminders/{id}": "destroy",
       "route:POST /api/reminders/{id}/update": "crudishUpdate",
       "route:GET /api/plans/{id}": "getById",
@@ -83,6 +81,10 @@
     "explicitHandler GET /api/trail": "trailGate",
     "find GET /api/audit_entries": "trailGate",
     "getById GET /api/audit_entries/{id}": "trailGate",
+    "explicitHandler POST /api/remind-in-turn": "sharedTenancyIdentity",
+    "explicitHandler POST /api/remind-each": "sharedTenancyIdentity",
+    "explicitHandler POST /api/reminders/{id}/settle": "sharedTenancyIdentity",
+    "operation POST /api/reminders/{id}/settle": "sharedTenancyIdentity",
     "explicitHandler POST /api/dead_letters/{id}/retry": "sharedTenancyIdentity",
     "explicitHandler POST /api/dead_letters/{id}/discard": "sharedTenancyIdentity"
   }
