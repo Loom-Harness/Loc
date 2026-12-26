@@ -587,10 +587,8 @@ export const messages = {
   // renders nothing else — the JS walkers emitted a guaranteed unhandled
   // rejection, LiveView threw at codegen, and only Feliz / Flutter said so.
   "loom.async-effect-subject-unsupported": (p: { uiName: unknown; reason: unknown }) =>
-    `\`match await …\` (an async effect) on ui '${p.uiName}' cannot be rendered by ANY ` +
-    `frontend — ${p.reason}.  Every frontend resolves the awaited subject the same way, so ` +
-    `this is not a per-target limit: write \`match await <api>.<Agg>.<op>(args?) { <Variant> ` +
-    `b => … … else? => … }\` — an aggregate instance operation (with or without params), one ` +
-    `or more named success/error arms, and an optional \`else\`.  To await a workflow or a ` +
-    `collection read, drive it through a form primitive (WorkflowForm / QueryView) instead.`,
+    `\`match await …\` on ui '${p.uiName}' sends nothing: ${p.reason}.  Await a write an api ` +
+    `routes, \`match await <Api>.<operation>(…) { <Answer> a => … else => … }\`: a create, an ` +
+    `operation, a \`commandHandler\` or a workflow start.  Its success arm names what the route ` +
+    `answers, \`Ok\` when it answers nothing.  A read goes in a \`QueryView\`.`,
 } satisfies Record<string, MessageEntry>;

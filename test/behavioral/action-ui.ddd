@@ -1,7 +1,8 @@
 // What a page `action` that awaits does, on the built app (`action-ui.mjs`,
 // `textProbe: "action"`): an arm of `match await` runs only for the failure it
 // names, `else` runs for every other one, a failure nothing covers shows a
-// message, and an action that awaits is not started twice.
+// message, and an action that awaits is not started twice.  Page `Writes` awaits
+// every other write an api routes: the success arm binds what the route answers.
 system ActionUi {
   subdomain Core {
     context Desk has handlers {
@@ -18,12 +19,40 @@ system ActionUi {
         }
         operation release() { claims := 0 }
         operation close() { claims := 0 }
+        operation widen(by: int): int { claims := claims + by  return claims }
+      }
+      response Ticket { number: int, holder: string }
+      workflow Book {
+        create(seats: int, holder: string): Ticket or Full {
+          if seats > 2 { fail Full { left: 2 } }
+          return Ticket { number: 7, holder: holder }
+        }
+      }
+      workflow Clear {
+        create(seat: Seat id) {
+          send CloseSeat { id: seat }
+        }
+      }
+      commandHandler AddSeat(name: string): Seat id {
+        let s = Seat.create(name: name)
+        return s.id
+      }
+      commandHandler Count(prefix: string): int or Gone {
+        if prefix == "gone" { fail Gone { why: "no such prefix" } }
+        return 3
+      }
+      commandHandler Rename(seat: Seat id, name: string, loud: bool) {
+        let s = Seat.get(seat)
+        s.update(name: name)
       }
     }
   }
   api DeskApi has routes(of: Core) {
     httpStatus Gone -> 410
     httpStatus Full -> 409
+    route POST "/add-seat" -> Desk.AddSeat
+    route POST "/count" -> Desk.Count
+    route PUT "/rename/{seat}" -> Desk.Rename
   }
   ui WebApp {
     component Panel(onGo: action) { body: Button { "Panel claim", onClick: onGo, testid: "panel" } }
@@ -72,6 +101,71 @@ system ActionUi {
         Text { string(runs), testid: "runs" }
       }
     }
+    page Writes(id: Seat id) {
+      route: "/writes/:id"
+      state { word: string = "ok", said: string = "nothing", made: Seat id? = null }
+      action create() {
+        match await DeskApi.createSeat(name: word) {
+          Seat id s => { made := s  said := `made {string(s)}` }
+          else => { said := "not made" }
+        }
+      }
+      action add() {
+        match await DeskApi.addSeat(name: word) { Seat id s => { said := `added {string(s)}` } }
+      }
+      action count() {
+        match await DeskApi.count(prefix: word) {
+          int n => { said := `count {string(n)}` }
+          Gone g => { said := g.why }
+        }
+      }
+      action rename() {
+        match await DeskApi.rename(seat: id, name: word, loud: true) {
+          Ok => { said := "renamed" }
+          else => { said := "not renamed" }
+        }
+      }
+      action book(seats: int) {
+        match await DeskApi.startBook(seats: seats, holder: word) {
+          Ticket t => { said := `ticket {string(t.number)} for {t.holder}` }
+          Full f => { said := `full {string(f.left)}` }
+        }
+      }
+      action clear() {
+        match await DeskApi.startClear(seat: id) { Ok => { said := "cleared" } }
+      }
+      action widen() {
+        match await DeskApi.widenSeat(id: id, by: 2) { int n => { said := `claims {string(n)}` } }
+      }
+      action close() {
+        match await DeskApi.closeSeat(id: id) { Ok => { said := "closed" } }
+      }
+      action remove() {
+        match await DeskApi.destroySeat(id: id) {
+          Ok => { said := "removed" }
+          else => { said := "not removed" }
+        }
+      }
+      body: Stack {
+        Field { "Word", bind: word, testid: "word" },
+        Button { "Create", onClick: create, testid: "create" },
+        Button { "Add", onClick: add, testid: "add" },
+        Button { "Count", onClick: count, testid: "count" },
+        Button { "Rename", onClick: rename, testid: "rename" },
+        Button { "Book one", onClick: book(1), testid: "book-one" },
+        Button { "Book three", onClick: book(3), testid: "book-three" },
+        Button { "Clear", onClick: clear, testid: "clear" },
+        Button { "Widen", onClick: widen, testid: "widen" },
+        Button { "Close", onClick: close, testid: "close" },
+        Button { "Remove", onClick: remove, testid: "remove" },
+        QueryView {
+          of: DeskApi.getSeatById(id: id),
+          single: true,
+          data: s => Stack { Text { s.name, testid: "name" }, Text { string(s.claims), testid: "claims" }, Action { s.close, testid: "action" } }
+        },
+        Text { said, testid: "said" }
+      }
+    }
     page Home { route: "/" body: Text { "desk" } }
   }
 
@@ -82,4 +176,8 @@ system ActionUi {
   deployable web { platform: web, targets: api, ui: WebApp { DeskApi: api }, port: 3001, design: shadcn }
 }
 
-language Domain { term Seat { plural: Seats } }
+language Domain {
+  term Seat { plural: Seats }
+  term Book { plural: Books }
+  term Clear { plural: Clears }
+}

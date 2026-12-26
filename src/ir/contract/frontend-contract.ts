@@ -23,6 +23,7 @@
 import { isBuiltinShared } from "../../util/builtin-type-names.js";
 import { inLanguageOf, snake } from "../../util/naming.js";
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
+import { awaitedCallsOf, awaitedWriteOf, awaitingHosts } from "../plan/awaited-result.js";
 import { createRequestRecord } from "../plan/create-request.js";
 import { instanceReadsOf } from "../plan/instance-view.js";
 import { linkOnlyRoutes } from "../plan/link-tenant.js";
@@ -42,6 +43,7 @@ import type {
   EnumIR,
   ExprIR,
   MessageIR,
+  PageApiSent,
   PayloadIR,
   RouteBindingIR,
   RouteIR,
@@ -81,7 +83,14 @@ import {
 } from "../util/workflow-command-route.js";
 import { commandCreateKeyParam } from "../util/workflow-own-state.js";
 import { drop, keep, list, type Rule, record, union } from "./allowlist.js";
-import { componentRule, exprRule, messageRule, typeRule, uiRule } from "./ui-spec.js";
+import {
+  componentRule,
+  exprRule,
+  messageRule,
+  pageApiSentRule,
+  typeRule,
+  uiRule,
+} from "./ui-spec.js";
 
 /** Bumped on any change a consumer must react to. */
 const FRONTEND_CONTRACT_VERSION = 1;
@@ -311,6 +320,31 @@ function markTenantLinks(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
         if (linkOnly.has(`${op.apiName}.${op.operationId}`)) op.tenantLink = true;
       }),
     );
+  }
+}
+
+/** Put the request and the answer of every write a page action awaits on the
+ *  contract's copy of the call. */
+function markAwaitedWrites(
+  sys: EnrichedSystemIR,
+  hosts: readonly Pick<ComponentIR, "actions">[],
+): void {
+  for (const { pageApiOp: op } of awaitedCallsOf(hosts)) {
+    const write = awaitedWriteOf(sys, op);
+    if (!write) continue;
+    const { type, body } = write.answer;
+    const sent: PageApiSent = {
+      context: write.context.name,
+      params: write.params.flatMap((p) =>
+        p.source === "path" || p.source === "query" || p.source === "body"
+          ? [{ name: p.name, location: p.source, type: p.type, wire: p.wire }]
+          : [],
+      ),
+      ...(type && body !== "none" ? { answer: type } : {}),
+      ...(body === "id-object" ? { idObject: true as const } : {}),
+      ...(write.readsIfMatch ? { ifMatch: true as const } : {}),
+    };
+    op.sent = as<PageApiSent>(pageApiSentRule, sent, `${sys.name}.${op.apiName}.${op.operationId}`);
   }
 }
 
@@ -757,6 +791,10 @@ function buildFrontendContractIn(
 
   const uis = sys.uis.map((u) => as<UiIR>(uiRule, u, `${at}.ui ${u.name}`));
   markTenantLinks(sys, uis);
+  const rootComponents = model.components.map((c) =>
+    as<ComponentIR>(componentRule, c, `${at}.component ${c.name}`),
+  );
+  markAwaitedWrites(sys, [...uis.flatMap(awaitingHosts), ...rootComponents]);
   const eventNames = new Set(sys.uis.flatMap((u) => u.notifications.map((n) => n.eventType)));
   // A client decodes the events its contexts declare (Flutter's wire models)
   // as well as the ones a notification names.
@@ -782,9 +820,7 @@ function buildFrontendContractIn(
     system: sys.name,
     ui: {
       uis,
-      components: model.components.map((c) =>
-        as<ComponentIR>(componentRule, c, `${at}.component ${c.name}`),
-      ),
+      components: rootComponents,
       ...(sys.user
         ? {
             user: {

@@ -28,7 +28,7 @@ import { routeSegmentFor } from "../../util/storage-names.js";
 import { declareLocals } from "../_imports/ts.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
 import { hookFnName, querySchemaName } from "../_walker/js-target-helpers.js";
-import type { FrontendAggregate } from "./aggregate-model.js";
+import type { FrontendAggregate, FrontendField } from "./aggregate-model.js";
 import type { ClientFind } from "./contract.js";
 import { withFormTextImports } from "./form-text-runtime.js";
 import {
@@ -661,6 +661,31 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
 // Schema emission helpers
 // ---------------------------------------------------------------------------
 
+/** One tagged variant of a union answer, as its zod schema. */
+export function unionMemberSchema(
+  v: TypeIR,
+  errorRecord: (name: string) => { readonly fields: readonly FrontendField[] } | undefined,
+): string {
+  const tag = variantTag(v);
+  const literal = `type: z.literal(${JSON.stringify(tag)})`;
+  if (v.kind === "entity") {
+    const payload = errorRecord(v.name);
+    if (payload) {
+      // Error variant — a `z.object` of the payload's own fields plus the tag.
+      const fields = payload.fields.map(
+        (f) => `${f.name}: ${zodForResponse(f.type, !!f.optional)}`,
+      );
+      return `z.object({ ${[literal, ...fields].join(", ")} })`;
+    }
+    // Success entity (typically the aggregate) — extend its response schema.
+    return `${v.name}Response.extend({ ${literal} })`;
+  }
+  if (v.kind === "valueobject") return `${schemaRef(v.name)}.extend({ ${literal} })`;
+  // Scalar / id / none variant — the tagged `{ type, value? }` carrier.
+  if (v.kind === "none") return `z.object({ ${literal} })`;
+  return `z.object({ ${literal}, value: ${zodForResponse(v, false)} })`;
+}
+
 /** The `<Op><Agg>Response` discriminated-union DTO for a union-returning
  *  operation (async-actions-and-effects.md Stage 2).  Each variant is tagged on
  *  the wire `type` discriminator (the cross-backend P4 convention): a success
@@ -675,29 +700,9 @@ export function emitOperationUnionResponse(
   errorRecord: FrontendAggregate["errorRecord"],
 ): string[] {
   const name = `${base}Response`;
-  const member = (v: TypeIR): string => {
-    const tag = variantTag(v);
-    const literal = `type: z.literal(${JSON.stringify(tag)})`;
-    if (v.kind === "entity") {
-      const payload = errorRecord(v.name);
-      if (payload) {
-        // Error variant — a `z.object` of the payload's own fields plus the tag.
-        const fields = payload.fields.map(
-          (f) => `${f.name}: ${zodForResponse(f.type, !!f.optional)}`,
-        );
-        return `z.object({ ${[literal, ...fields].join(", ")} })`;
-      }
-      // Success entity (typically the aggregate) — extend its response schema.
-      return `${v.name}Response.extend({ ${literal} })`;
-    }
-    if (v.kind === "valueobject") return `${schemaRef(v.name)}.extend({ ${literal} })`;
-    // Scalar / id / none variant — the tagged `{ type, value? }` carrier.
-    if (v.kind === "none") return `z.object({ ${literal} })`;
-    return `z.object({ ${literal}, value: ${zodForResponse(v, false)} })`;
-  };
   return [
     `export const ${name} = z.discriminatedUnion("type", [`,
-    ...variants.map((v) => `  ${member(v)},`),
+    ...variants.map((v) => `  ${unionMemberSchema(v, errorRecord)},`),
     `]);`,
     `export type ${name} = z.infer<typeof ${name}>;`,
   ];

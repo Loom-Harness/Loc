@@ -14,9 +14,18 @@ const attemptKey = (): string =>
 
 export const api = {`;
 
+const SEND = (header: string): string => `
+  send: (method: string, path: string, body: unknown, headers?: Record<string, string>) =>
+    request(path, {
+      method,
+      body: JSON.stringify(body ?? {}),
+      headers: { ${header}, ...headers },
+    }),`;
+
 /** The kit client with a key on every write.  Each anchor must be present: a kit
- *  edit that moves one fails generation here rather than dropping the key. */
-export function withAttemptKeys(client: string): string {
+ *  edit that moves one fails generation here rather than dropping the key.  With
+ *  `send`, the client also sends a write by any other method. */
+export function withAttemptKeys(client: string, send = false): string {
   const header = `"${EFFECT_KEY_HEADER}": attemptKey()`;
   const edits: ReadonlyArray<readonly [string, string]> = [
     ["export const api = {", ATTEMPT_KEY],
@@ -30,7 +39,7 @@ export function withAttemptKeys(client: string): string {
     ],
     [
       'delete: (path: string) => request(path, { method: "DELETE" }),',
-      `delete: (path: string) => request(path, { method: "DELETE", headers: { ${header} } }),`,
+      `delete: (path: string) => request(path, { method: "DELETE", headers: { ${header} } }),${send ? SEND(header) : ""}`,
     ],
   ];
   let out = client;

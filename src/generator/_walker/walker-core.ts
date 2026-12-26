@@ -58,6 +58,7 @@ import type {
   ActionIR,
   AggregateIR,
   ExprIR,
+  PageApiSent,
   ParamIR,
   StmtIR,
   TypeIR,
@@ -67,10 +68,11 @@ import { collectionOpSite, isCollectionReceiver } from "../../ir/util/collection
 import { walkExprDeep, walkStmtChildren } from "../../ir/util/walk.js";
 import { errorTypeUri } from "../../util/error-defaults.js";
 import { provableStringType } from "../../util/expr-body-type.js";
-import { snake } from "../../util/naming.js";
+import { snake, upperFirst } from "../../util/naming.js";
 import { DURATION_UNIT_MS } from "../../util/temporal.js";
 import { WALKER_LAYOUT_PRIMITIVES } from "../../util/walker-primitive-names.js";
 import { apiReadMemberType } from "../_frontend/optional-member.js";
+import { routeWriteHookName, sentThroughRoutes } from "../_frontend/routes-module.js";
 import { isValueObjectEquality } from "../_frontend/value-equals.js";
 import type { LoadedPack } from "../_packs/loader.js";
 import { isBuiltinFrozenPack } from "../_packs/pack-defects.js";
@@ -83,6 +85,7 @@ import { escapeHtmlAttr } from "./a11y-emit.js";
 import {
   type ActionMutationState,
   bindAccess,
+  type DataAccess,
   detectDataAccess,
   noteAccessErrorType,
   type OpGateState,
@@ -2612,6 +2615,69 @@ function addPageImport(ctx: WalkContext, from: string, name: string): void {
  *  `ctx.target.renderVariantMatch`.  A target that doesn't implement the seam
  *  falls back to `unsupportedPageStmt` so the statement is never silently
  *  dropped. */
+type PageApiCallExpr = Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>;
+
+/** Bind the mutation an awaited write goes out through and build its request:
+ *  the aggregate's own hook for a create and a destroy, the route's for every
+ *  other. */
+function bindSentWrite(
+  call: PageApiCallExpr,
+  sent: PageApiSent,
+  ctx: WalkContext,
+): { mutationVar: string; mutateArgs: string } {
+  const op = call.pageApiOp;
+  const names = call.argNames ?? [];
+  const valueOf = (name: string, type: TypeIR | undefined): string | undefined => {
+    const e = names.includes(name) ? call.args[names.indexOf(name)] : undefined;
+    if (!e) return undefined;
+    // A bare number given to a money parameter is a money literal.
+    const money = type?.kind === "primitive" && type.name === "money";
+    const typed: ExprIR =
+      money && e.kind === "literal" && (e.lit === "int" || e.lit === "decimal")
+        ? { kind: "literal", lit: "money", value: e.value }
+        : e;
+    const text = emitExpr(typed, ctx);
+    // A route parameter is absent until the route matches.
+    return e.kind === "ref" && ctx.paramNames.has(e.name) && type?.kind === "id"
+      ? `${text} ?? ""`
+      : text;
+  };
+  const bind = (access: DataAccess): string =>
+    bindAccess(access, ctx, (e) => emitExpr(e, ctx), { bindingArgs: [] }).varName;
+  if (op.kind === "destroy") {
+    const mutationVar = bind({
+      kind: "aggregate",
+      aggregateName: op.aggregate,
+      operation: "delete",
+      args: [],
+    });
+    return { mutationVar, mutateArgs: valueOf("id", sent.params[0]?.type) ?? '""' };
+  }
+  const fields = sent.params.flatMap((p) => {
+    const value = valueOf(p.name, p.type);
+    return value === undefined ? [] : [`${p.name}: ${value}`];
+  });
+  const mutateArgs =
+    fields.length > 0 ? `{ ${fields.join(", ")} }` : sent.params.length > 0 ? "{}" : "";
+  if (op.kind === "create") {
+    const mutationVar = bind({
+      kind: "aggregate",
+      aggregateName: op.aggregate,
+      operation: "create",
+      args: [],
+    });
+    return { mutationVar, mutateArgs: mutateArgs || "{}" };
+  }
+  const varName = `__send${upperFirst(op.operationId)}__0`;
+  ctx.dataBindings.set(varName, {
+    varName,
+    hookName: routeWriteHookName(op.operationId),
+    importFrom: "../api/routes",
+    argsRendered: [],
+  });
+  return { mutationVar: varName, mutateArgs };
+}
+
 function emitVariantMatch(
   stmt: Extract<StmtIR, { kind: "variant-match" }>,
   ctx: WalkContext,
@@ -2630,7 +2696,18 @@ function emitVariantMatch(
   let mutateArgs = "{}";
   let home: WalkerHome | undefined;
   let resultType: string | undefined;
-  if (detected) {
+  const live = isReferencePair(ctx);
+  const sentOp =
+    live && stmt.subject.kind === "call" && stmt.subject.callKind === "page-api-op"
+      ? stmt.subject.pageApiOp
+      : undefined;
+  const sent = sentOp?.sent;
+  if (sentOp && sent && (sentOp.kind !== "operation" || sentThroughRoutes(sentOp))) {
+    const bound = bindSentWrite(stmt.subject as PageApiCallExpr, sent, ctx);
+    mutationVar = bound.mutationVar;
+    mutateArgs = bound.mutateArgs;
+    resultType = `Awaited<ReturnType<typeof ${mutationVar}.mutateAsync>>`;
+  } else if (detected) {
     home = ctx.model.homeOfAggregate(detected.aggregateName);
     const agg = ctx.aggregatesByName.get(detected.aggregateName);
     const op = agg?.operations.find((o) => o.name === detected.operation);
@@ -2680,12 +2757,19 @@ function emitVariantMatch(
       addPageImport(ctx, `${binding.importFrom}`, resultType);
     }
   }
+  /** The record or entity variant of the awaited answer tagged `tag`. */
+  const answered = (tag: string) =>
+    (sent?.answer?.kind === "union" ? sent.answer.variants : []).find(
+      (v): v is Extract<TypeIR, { kind: "entity" }> => v.kind === "entity" && variantTag(v) === tag,
+    );
   // Classify the error variant (v1: at most one) via the owning context's
   // `error` payloads — the lowered arm `isError` hint is unreliable from a UI
   // body (its lowering env can't see the domain context), so the payload
   // classification is authoritative; the hint is an OR-fallback.
   const isErrorTag = (tag: string, hint: boolean | undefined): boolean =>
-    hint === true || (!!home && ctx.model.isErrorRecord(home, tag));
+    hint === true ||
+    (!!home && ctx.model.isErrorRecord(home, tag)) ||
+    answered(tag)?.declKind === "error";
 
   const arms = stmt.arms.map((arm) => {
     const tag = variantTag(arm.varType);
@@ -2699,7 +2783,14 @@ function emitVariantMatch(
       : ctx;
     const body = arm.body.map((s) => emitStmt(s, armCtx));
     if (armCtx !== ctx) propagateChildFlags(ctx, armCtx);
-    return { tag, binding: arm.binding, body, isError: isErrorTag(tag, arm.isError) };
+    return {
+      tag,
+      binding: arm.binding,
+      body,
+      isError: isErrorTag(tag, arm.isError),
+      // A scalar or an id crosses a union as `{ type, value }`.
+      carried: arm.varType.kind !== "entity" && arm.varType.kind !== "valueobject",
+    };
   });
   // All error arms (not just the first) — each paired with the RFC-7807 `type`
   // URI the backend stamps, so a multi-error reify can map the caught URI back to
@@ -2711,7 +2802,8 @@ function emitVariantMatch(
   if (errorVariants.length > 0) noteAccessErrorType(ctx, addPageImport);
   const elseBody = stmt.elseBody?.map((s) => emitStmt(s, ctx));
   const okArm = arms.find((_, i) => stmt.arms[i]!.ok);
-  const live = isReferencePair(ctx);
+  const answer = live ? sent?.answer : undefined;
+  const single = answer && answer.kind !== "union" ? answer : undefined;
   // A refusal reaches the `else` as an `ApiError`.
   if (okArm && elseBody && !live) noteAccessErrorType(ctx, addPageImport);
   if (live && !elseBody) addPageImport(ctx, "../lib/refusal-toast", "showRefusalToast");
@@ -2720,9 +2812,22 @@ function emitVariantMatch(
     mutationVar,
     mutateArgs,
     resultType,
-    arms: arms.map(({ tag, binding, body }) => ({ tag, binding, body })),
+    arms: arms.map(({ tag, binding, body, carried }) => ({
+      tag,
+      binding,
+      body,
+      ...(live && carried && binding ? { carried: true as const } : {}),
+    })),
     errorVariants,
     elseBody,
+    ...(single
+      ? {
+          answer: {
+            path: sentOp?.kind === "create" ? ".id" : "",
+            absent: single.kind === "optional",
+          },
+        }
+      : {}),
     ...(okArm ? { okBody: okArm.body } : {}),
     ...(live ? { live } : {}),
   });

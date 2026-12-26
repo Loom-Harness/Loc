@@ -314,6 +314,7 @@ export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): 
     ].join("\n");
   }
   const resultType = spec.resultType ?? "{ type: string }";
+  if (spec.answer) return renderPlainAnswer(spec, spec.answer, resultType, mutate, unnamed);
   const lines = [
     "{",
     `  let result: ${resultType} | undefined;`,
@@ -341,7 +342,8 @@ export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): 
   lines.push("  }", "  switch (result?.type) {");
   for (const arm of spec.arms) {
     lines.push(`    case ${JSON.stringify(arm.tag)}: {`);
-    if (arm.binding) lines.push(`      const ${arm.binding} = result;`);
+    if (arm.binding)
+      lines.push(`      const ${arm.binding} = result${arm.carried ? ".value" : ""};`);
     lines.push(...arm.body.map((s) => `      ${s}`), "      break;", "    }");
   }
   if (spec.elseBody) {
@@ -349,6 +351,46 @@ export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): 
   }
   lines.push("  }", "}");
   return lines.join("\n");
+}
+
+/** A write that answers one plain value: its arm runs with the value when the
+ *  write succeeds. */
+function renderPlainAnswer(
+  spec: VariantMatchSpec,
+  answer: { path: string; absent: boolean },
+  resultType: string,
+  mutate: string,
+  unnamed: readonly string[],
+): string {
+  const indent = (body: readonly string[], by: string): string[] => body.map((s) => `${by}${s}`);
+  const value = spec.arms.find((a) => a.tag !== "none");
+  const none = spec.arms.find((a) => a.tag === "none");
+  const run = (by: string): string[] => [
+    ...(value?.binding ? [`${by}const ${value.binding} = answer.value${answer.path};`] : []),
+    ...indent(value?.body ?? spec.elseBody ?? [], by),
+  ];
+  return [
+    "{",
+    `  let answer: { value: ${resultType} } | undefined;`,
+    "  try {",
+    `    answer = { value: await ${mutate} };`,
+    spec.elseBody ? "  } catch {" : "  } catch (e) {",
+    ...(spec.elseBody ? ["    // `else` below answers every failure."] : unnamed),
+    "  }",
+    "  if (answer) {",
+    ...(answer.absent
+      ? [
+          "    if (answer.value != null) {",
+          ...run("      "),
+          "    } else {",
+          ...indent(none?.body ?? spec.elseBody ?? [], "      "),
+          "    }",
+        ]
+      : run("    ")),
+    ...(spec.elseBody ? ["  } else {", ...indent(spec.elseBody, "    ")] : []),
+    "  }",
+    "}",
+  ].join("\n");
 }
 
 /** A `style: { … }` key as a CSS PROPERTY name, for the targets whose style

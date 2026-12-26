@@ -1,20 +1,24 @@
 // ---------------------------------------------------------------------------
-// Frontend API module for the EXPLICIT ROUTES a page reads — one file at
-// `src/api/routes.ts`, one `use<OperationId>` hook per GET route a page calls
-// by its handler name (`SalesApi.getOrderHistory(id: id)`).
+// Frontend API module for the EXPLICIT ROUTES a page calls — one file at
+// `src/api/routes.ts`: one `use<OperationId>` query hook per GET route a page
+// reads by its handler name (`SalesApi.getOrderHistory(id: id)`), and one
+// `useSend<OperationId>` mutation hook per write a `match await` sends that no
+// aggregate module has a hook for.
 //
-// The response schema is the one the aggregate modules already export: a hook
-// parses with `zodForResponse(returnType)`, and every schema name it spells is
-// imported from the module that defines it, never re-emitted, so a route's
-// body and the aggregate hook's body cannot drift.
+// A schema the aggregate modules already export is imported from the module
+// that defines it, never re-emitted, so a route's body and the aggregate hook's
+// body cannot drift.  One that no module exports is declared here.
 // ---------------------------------------------------------------------------
 
-import type { TypeIR } from "../../ir/types/loom-ir.js";
+import type { PageApiSent, TypeIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { upperFirst } from "../../util/naming.js";
+import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { declareLocals } from "../_imports/ts.js";
-import { zodForResponse } from "./api-module.js";
+import type { FrontendField } from "./aggregate-model.js";
+import { unionMemberSchema, zodForResponse } from "./api-module.js";
+import { takeMoneyPropImport } from "./component-prop-type.js";
 
 /** One route a page reads. */
 export interface RouteRead {
@@ -30,41 +34,108 @@ export function routeHookName(operationId: string): string {
   return `use${upperFirst(operationId)}`;
 }
 
-/** `exports` maps each schema name to the module (`./order`) that exports it;
- *  `listSchemas` names the ones that are themselves arrays. */
-export function buildRoutesApiModule(
-  reads: readonly RouteRead[],
-  exports: ReadonlyMap<string, string>,
-  options: { queryPackage?: string; listSchemas?: ReadonlySet<string> } = {},
-): string {
-  const queryPackage = options.queryPackage ?? "@tanstack/react-query";
-  const body: string[] = [];
-  const needed = new Map<string, Set<string>>();
-  let usesSeg = false;
-  for (const r of reads) {
-    const paged =
-      r.returnType.kind === "genericInstance" && r.returnType.ctor === "paged"
-        ? r.returnType.arg
-        : undefined;
-    const answered = zodForResponse(paged ?? r.returnType, false);
-    // A list-shaped projection's `<P>Response` is already the array, where
-    // every other `<X>Response` names one row.
-    let answeredSchema = paged ? `z.array(${answered})` : answered;
-    for (const name of options.listSchemas ?? []) {
-      answeredSchema = answeredSchema.replaceAll(`z.array(${name})`, name);
-    }
-    // A paged read answers the page envelope the aggregate modules' paged finds do.
-    const schema = paged
-      ? `z.object({ items: ${answeredSchema}, page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() })`
-      : answeredSchema;
+/** One write a page's `match await` sends that no aggregate module has a hook
+ *  for: a handler, a workflow start, an operation that answers a plain value. */
+export interface RouteWrite {
+  operationId: string;
+  method: string;
+  /** Absolute wire path, `API_BASE_PATH` included. */
+  path: string;
+  sent: PageApiSent;
+  /** The query key of the row whose version guards the write, and the argument
+   *  that names the row. */
+  guard?: { tag: string; id: string };
+}
+
+/** The awaited write `op` goes out through `routes.ts`: an aggregate's module has
+ *  a hook for its create, its destroy and its operations, which answer nothing
+ *  or a tagged union there. */
+export function sentThroughRoutes(op: {
+  readonly kind: string;
+  readonly sent?: PageApiSent;
+}): boolean {
+  if (!op.sent) return false;
+  if (op.kind === "operation") return !!op.sent.answer && op.sent.answer.kind !== "union";
+  return op.kind === "route";
+}
+
+/** The hook an awaited write binds: `useSend<OperationId>`. */
+export function routeWriteHookName(operationId: string): string {
+  return `useSend${upperFirst(operationId)}`;
+}
+
+/** What the module's schemas and request types name outside this file. */
+export interface RoutesModuleScope {
+  /** Schema name → the module (`./order`) that exports it. */
+  readonly exports: ReadonlyMap<string, string>;
+  /** The schemas that are themselves arrays. */
+  readonly listSchemas?: ReadonlySet<string>;
+  /** The zod expression of a schema no module exports, declared here. */
+  readonly declare?: (schema: string, context: string | undefined) => string | undefined;
+  /** The fields of the error record a union answers. */
+  readonly errorRecord?: (
+    name: string,
+    context: string,
+  ) => { readonly fields: readonly FrontendField[] } | undefined;
+  /** The TypeScript type of a request field, and the DTOs it names. */
+  readonly inputType?: (t: TypeIR, context: string, dtos: Map<string, string>) => string;
+}
+
+/** The schema names a module body spells, each imported from the module that
+ *  exports it or declared once ahead of the hooks. */
+class SchemaNames {
+  readonly imports = new Map<string, Set<string>>();
+  readonly declared: string[] = [];
+  private readonly placed = new Set<string>();
+
+  constructor(private readonly scope: RoutesModuleScope) {}
+
+  use(schema: string, context: string | undefined, operationId: string): void {
     for (const name of schema.match(
       new RegExp(`\\b(?:[A-Z]\\w*(?:Schema|Response)|${AUDIT_ENTRY_TYPE})\\b`, "g"),
     ) ?? []) {
-      const from = exports.get(name);
-      if (!from)
-        throw new Error(`internal: no api module exports '${name}' for route '${r.operationId}'`);
-      needed.set(from, (needed.get(from) ?? new Set()).add(name));
+      const from = this.scope.exports.get(name);
+      if (from) {
+        this.imports.set(from, (this.imports.get(from) ?? new Set()).add(name));
+        continue;
+      }
+      if (this.placed.has(name)) continue;
+      const own = this.scope.declare?.(name, context);
+      if (!own)
+        throw new Error(`internal: no api module exports '${name}' for route '${operationId}'`);
+      this.placed.add(name);
+      this.use(own, context, operationId);
+      this.declared.push(`const ${name} = ${own};`);
     }
+  }
+}
+
+/** The zod schema of what a route answers. */
+function answerSchema(t: TypeIR, scope: RoutesModuleScope): string {
+  const paged = t.kind === "genericInstance" && t.ctor === "paged" ? t.arg : undefined;
+  const answered = zodForResponse(paged ?? t, false);
+  // A list-shaped projection's `<P>Response` is already the array, where
+  // every other `<X>Response` names one row.
+  let schema = paged ? `z.array(${answered})` : answered;
+  for (const name of scope.listSchemas ?? []) schema = schema.replaceAll(`z.array(${name})`, name);
+  // A paged read answers the page envelope the aggregate modules' paged finds do.
+  return paged
+    ? `z.object({ items: ${schema}, page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() })`
+    : schema;
+}
+export function buildRoutesApiModule(
+  reads: readonly RouteRead[],
+  scope: RoutesModuleScope,
+  options: { queryPackage?: string; writes?: readonly RouteWrite[] } = {},
+): string {
+  const queryPackage = options.queryPackage ?? "@tanstack/react-query";
+  const body: string[] = [];
+  const names = new SchemaNames(scope);
+  const writes = options.writes ?? [];
+  let usesSeg = false;
+  for (const r of reads) {
+    const schema = answerSchema(r.returnType, scope);
+    names.use(schema, undefined, r.operationId);
     const signature = r.params
       .map((p) =>
         p.location === "path"
@@ -107,17 +178,124 @@ export function buildRoutesApiModule(
     body.push(`  });`);
     body.push(`}`, "");
   }
+  const dtos = new Map<string, string>();
+  for (const w of writes) {
+    const lines = emitRouteWrite(w, scope, names, dtos);
+    if (lines.some((l) => l.includes("pathSegment("))) usesSeg = true;
+    body.push(...lines, "");
+  }
+  const text = [...names.declared, ...body].join("\n");
+  const usesDecimal = takeMoneyPropImport(dtos);
+  for (const [type, from] of dtos) {
+    const mod = from.replace("../api/", "./");
+    names.imports.set(mod, (names.imports.get(mod) ?? new Set()).add(`type ${type}`));
+  }
+  if (/\bmoneySchema\b/.test(text)) names.imports.set("../lib/schemas", new Set(["moneySchema"]));
+  const hooks = [
+    ...(writes.length > 0 ? ["useMutation"] : []),
+    ...(reads.length > 0 ? ["useQuery"] : []),
+    ...(writes.length > 0 ? ["useQueryClient"] : []),
+  ];
+  const client = [
+    "api",
+    ...(/\bifMatch\(/.test(text) ? ["ifMatch"] : []),
+    ...(usesSeg ? ["pathSegment"] : []),
+  ];
   const lines = [
     "// Auto-generated.  Do not edit by hand.",
-    `import { z } from "zod";`,
-    `import { useQuery } from "${queryPackage}";`,
+    ...(/\bz\./.test(text) ? [`import { z } from "zod";`] : []),
+    `import { ${hooks.join(", ")} } from "${queryPackage}";`,
+    ...(usesDecimal ? [`import type Decimal from "decimal.js";`] : []),
+    `import { ${client.join(", ")} } from "./client";`,
   ];
-  lines.push(
-    usesSeg ? `import { api, pathSegment } from "./client";` : `import { api } from "./client";`,
-  );
-  for (const [from, names] of [...needed].sort(([a], [b]) => a.localeCompare(b))) {
-    lines.push(`import { ${[...names].sort().join(", ")} } from "${from}";`);
+  for (const [from, used] of [...names.imports].sort(([a], [b]) => a.localeCompare(b))) {
+    lines.push(`import { ${[...used].sort().join(", ")} } from "${from}";`);
   }
+  if (names.declared.length > 0) lines.push("", ...names.declared);
   lines.push("", ...body);
   return declareLocals(lines.join("\n"), "src/api/routes.ts");
+}
+
+/** `useSend<Id>()`: sends one write and answers what the route answers, an id
+ *  as the id itself.  A handler may change any record, so every loaded query is
+ *  read again. */
+function emitRouteWrite(
+  w: RouteWrite,
+  scope: RoutesModuleScope,
+  names: SchemaNames,
+  dtos: Map<string, string>,
+): string[] {
+  const { sent } = w;
+  const at = (name: string): string => `input.${name}`;
+  const inputs = sent.params.map((p) => {
+    const optional = p.type.kind === "optional";
+    const type = scope.inputType?.(p.type, sent.context, dtos) ?? "unknown";
+    return `${p.name}${optional ? "?" : ""}: ${type}`;
+  });
+  const template = w.path
+    .slice(API_BASE_PATH.length)
+    .replace(/\{([^}]+)\}/g, (_m, wire: string) => {
+      const p = sent.params.find((q) => q.location === "path" && q.wire === wire);
+      return `\${pathSegment(${at(p?.name ?? wire)})}`;
+    });
+  const query = sent.params.filter((p) => p.location === "query");
+  const fields = sent.params.filter((p) => p.location === "body");
+  const out = [`export function ${routeWriteHookName(w.operationId)}() {`];
+  out.push(`  const queryClient = useQueryClient();`);
+  out.push(`  return useMutation({`);
+  out.push(
+    `    mutationFn: async (${inputs.length > 0 ? `input: { ${inputs.join("; ")} }` : ""}) => {`,
+  );
+  if (query.length > 0) {
+    out.push(
+      `      const search = new URLSearchParams([${query
+        .map((p) => `[${JSON.stringify(p.wire)}, ${at(p.name)}] as const`)
+        .join(
+          ", ",
+        )}].flatMap(([k, v]) => (v == null ? [] : [[k, String(v)] as [string, string]]))).toString();`,
+    );
+  }
+  if (w.guard) {
+    out.push(
+      `      const loaded = queryClient.getQueryData<{ ${ROW_VERSION_FIELD}: number }>([${JSON.stringify(w.guard.tag)}, ${at(w.guard.id)}]);`,
+    );
+  }
+  const url = `\`${template}${query.length > 0 ? `\${search ? \`?\${search}\` : ""}` : ""}\``;
+  const request =
+    fields.length > 0
+      ? `{ ${fields.map((p) => `${JSON.stringify(p.wire)}: ${at(p.name)}`).join(", ")} }`
+      : "{}";
+  const headers = w.guard ? `, ifMatch(loaded?.${ROW_VERSION_FIELD})` : "";
+  const method = w.method.toUpperCase();
+  const call =
+    method === "POST"
+      ? `api.post(${url}, ${request}${headers})`
+      : method === "DELETE" && fields.length === 0 && !w.guard
+        ? `api.delete(${url})`
+        : `api.send(${JSON.stringify(method)}, ${url}, ${request}${headers})`;
+  if (sent.answer === undefined) out.push(`      await ${call};`);
+  else {
+    const schema = sent.idObject
+      ? "z.object({ id: z.string() })"
+      : sent.answer.kind === "union"
+        ? `z.discriminatedUnion("type", [${sent.answer.variants
+            .map((v) => unionMemberSchema(v, (n) => scope.errorRecord?.(n, sent.context)))
+            .join(", ")}])`
+        : answerSchema(sent.answer, scope);
+    names.use(schema, sent.context, w.operationId);
+    out.push(`      const response = await ${call};`);
+    out.push(`      return ${schema}.parse(response)${sent.idObject ? ".id" : ""};`);
+  }
+  out.push(`    },`);
+  out.push(`    onSuccess: () => queryClient.invalidateQueries(),`);
+  out.push(`  });`);
+  out.push(`}`);
+  return out;
+}
+
+/** True when a write goes out by a method the kit client has no call for. */
+export function needsSend(w: RouteWrite): boolean {
+  const method = w.method.toUpperCase();
+  if (method === "POST") return false;
+  return method !== "DELETE" || !!w.guard || w.sent.params.some((p) => p.location === "body");
 }

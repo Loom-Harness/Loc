@@ -44,6 +44,7 @@ import {
   platformHasUiScope,
   platformUiOwnedBy,
 } from "../../../util/target-capabilities.js";
+import { awaitedWrite } from "../../plan/awaited-result.js";
 import type {
   ComponentIR,
   EnrichedLoomModel,
@@ -532,35 +533,13 @@ export function validateStores(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
       }
     }
 
-    // loom.async-effect-subject-unsupported — the TARGET-AGNOSTIC gate on the
-    // awaited SUBJECT (audit F66).
-    //
-    // `match await <subject> { … }` lowers to a `variant-match` statement, and
-    // EVERY frontend renderer resolves the subject the same way: an aggregate
-    // instance operation, optionally api-qualified.  None of them renders
-    // anything else — and each failed differently, none of them honestly:
-    //
-    //   react / vue / svelte / angular — `walker-core`'s `tryDetectApiHook`
-    //     returns nothing, so the target emits `await Promise.reject(new
-    //     Error("no remote op for variant-match"))`: a guaranteed unhandled
-    //     rejection on every invocation, from a `.ddd` reporting `0 error(s),
-    //     0 warning(s)`.  The fallback is commented as "a typed placeholder …
-    //     so the statement is never dropped" — the intent was to avoid a silent
-    //     drop and the result was a runtime bomb.
-    //   phoenixLiveView — `heex-walker-core`'s `renderVariantMatchStmt` THROWS
-    //     at codegen ("a subject the LiveView emitter cannot resolve to an
-    //     aggregate operation"), i.e. a generator crash on a validated model.
-    //   feliz / flutter — honestly refused, but behind a PLATFORM check, which
-    //     is what made the same model legal on React and illegal on Feliz.
-    //
-    // `classifyFelizAsyncEffect` (`ir/util/feliz-async-effect.ts`) was already
-    // an IR-pure, target-neutral classifier of exactly this predicate; this is
-    // the promotion the audit asked for, not a new analysis.  It stays the
-    // owner of a bad statement SUBJECT: the statement form's `subjectType` is
-    // a union only for the supported awaited-op shape (typed by the single
-    // typing pass, M-T5.47; gated by M-T5.43 V14), so `validateVariantMatch` runs the variant
-    // gates on a union subject and leaves every other subject to this
-    // SHAPE-based gate, which needs no type resolution.
+    // loom.async-effect-subject-unsupported — the awaited SUBJECT is no write an
+    // api routes: a read, a plain value, or a name that resolves to nothing.
+    // No frontend has a request to send for it.  A frozen ui renders only the
+    // aggregate operations (`classifyFelizAsyncEffect`); any other routed write
+    // is refused there by `loom.target-frozen-unsupported`
+    // (`match:routedWrite@ui`).  This gate owns a bad subject, so
+    // `validateVariantMatch` leaves one to it and a line draws one diagnostic.
     //
     // Scoped by the SET of mounted ui names, not by deployable × ui: two
     // deployables can serve the same bundle (a `web` deployable rendering the ui its
@@ -588,7 +567,7 @@ export function validateStores(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
           forEachStmt(action.body, (st) => {
             if (st.kind !== "variant-match") return;
             const cls = classifyFelizAsyncEffect(st, apiParamNames, aggregateNames);
-            if (cls.supported) return;
+            if (cls.supported || awaitedWrite(sys, st.subject)) return;
             const where = `${host.where} action '${action.name}'`;
             diags.push({
               severity: "error",

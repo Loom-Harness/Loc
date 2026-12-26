@@ -7,7 +7,9 @@
 //     request that never reached the server;
 //   - without `else`, such a failure shows the refusal message and runs no arm;
 //   - a second click while the first waits sends nothing, and the control is
-//     disabled and marked busy until the answer is there.
+//     disabled and marked busy until the answer is there;
+//   - a create, a delete, a handler and a workflow start are sent like an
+//     operation, and the success arm binds what the route answers.
 
 const PROBLEM = "application/problem+json";
 /** Failures no arm of the fixture names. */
@@ -130,6 +132,77 @@ export async function actionProbe(page, origin) {
       if (sent !== 2) throw new Error("the next click sends nothing");
     });
   }
+  // Every other write an api routes, on page `Writes`.
+  const writes = async (word = "ok") => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await page.goto(`${origin}/writes/${id}`);
+    await at("action").waitFor();
+    await at("word").fill(word);
+  };
+  const heard = async (prefix) => {
+    for (let i = 0; i < 50; i++) {
+      const text = await at("said").innerText().catch(() => "");
+      if (text.startsWith(prefix)) return text.slice(prefix.length);
+      await page.waitForTimeout(100);
+    }
+    throw new Error(`said reads ${JSON.stringify(await at("said").innerText())}, not ${JSON.stringify(prefix)}…`);
+  };
+  const nameOf = async (seat) => (await (await fetch(`${origin}/api/seats/${seat}`)).json()).name;
+  for (const [control, prefix] of [["create", "made "], ["add", "added "]]) {
+    await check(`${control} binds the id of the new record`, async () => {
+      await writes(`by ${control}`);
+      await at(control).click();
+      const made = await heard(prefix);
+      const name = await nameOf(made);
+      if (name !== `by ${control}`) throw new Error(`'${made}' names a record called ${name}`);
+    });
+  }
+  await check("a refused create runs `else`", async () => {
+    await writes();
+    await page.route(/\/api\/seats$/, UNNAMED[0][1]);
+    await at("create").click();
+    await says("said", "not made");
+  });
+  for (const [control, word, text] of [
+    ["count", "ok", "count 3"],
+    ["count", "gone", "no such prefix"],
+    ["book-one", "Ada", "ticket 7 for Ada"],
+    ["book-three", "Ada", "full 2"],
+  ]) {
+    await check(`${control} with '${word}'`, async () => {
+      await writes(word);
+      await at(control).click();
+      await says("said", text);
+    });
+  }
+  await check("a handler's write shows on the page", async () => {
+    await writes("B2");
+    await at("rename").click();
+    await says("said", "renamed");
+    await says("name", "B2");
+  });
+  await check("an operation's plain answer is bound, and the row is read again", async () => {
+    await writes();
+    await at("close").click();
+    await says("said", "closed");
+    await says("claims", "0");
+    await at("widen").click();
+    await says("said", "claims 2");
+    await says("claims", "2");
+  });
+  await check("a workflow start that answers nothing runs `Ok`", async () => {
+    await writes();
+    await at("clear").click();
+    await says("said", "cleared");
+    await says("claims", "0");
+  });
+  await check("a delete runs `Ok`", async () => {
+    await writes();
+    await at("remove").click();
+    await says("said", "removed");
+    const gone = (await fetch(`${origin}/api/seats/${id}`)).status;
+    if (gone !== 404) throw new Error(`the record still answers ${gone}`);
+  });
   await page.unrouteAll({ behavior: "ignoreErrors" });
   return why;
 }

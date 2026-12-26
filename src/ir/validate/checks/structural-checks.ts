@@ -15,7 +15,7 @@ import { tableNameFor } from "../../../util/storage-names.js";
 import { buildCreateInput } from "../../enrich/wire-projection.js";
 import { SHARED_UNITS } from "../../plan/code-layout.js";
 import { formResultSitesOf } from "../../plan/form-result.js";
-import { awaitsNothing, foldedEventNames, writeAnswersNothing } from "../../plan/index.js";
+import { awaitedAnswer, foldedEventNames, writeAnswersNothing } from "../../plan/index.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -873,14 +873,11 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
   }
 
   // The STATEMENT form in a page / component / store action (`match await
-  // <api>.<Agg>.<op>(…) { … }`) — the three `ActionIR` carriers are its
-  // frontend surface.  Its `subjectType` is now the
-  // awaited operation's declared return type (the single typing pass,
-  // M-T5.47 cutover 3b; gates wired by M-T5.43 V14), so the unknown / duplicate / non-exhaustive
-  // gates run on it exactly as on the expression form.  A NON-union subject is
-  // deliberately not reported here: every such statement subject is already
-  // refused by the shape gate `loom.async-effect-subject-unsupported`
-  // (store-checks.ts) or is an op returning a single type, and reporting
+  // <Api>.<operation>(…) { … }`).  Its variants are what the route answers per
+  // the api contract (`awaitedAnswer`), so the unknown / duplicate /
+  // non-exhaustive gates run on it as on the expression form.  A subject that
+  // is no routed write is the shape gate's
+  // (`loom.async-effect-subject-unsupported`, store-checks.ts), and naming
   // `loom.match-non-union-subject` too would name two blockers for one line.
   for (const sys of loom.systems) {
     for (const ui of sys.uis) {
@@ -895,12 +892,14 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
           for (const top of action.body) {
             walkStmtsDeep(top, (s) => {
               if (s.kind !== "variant-match") return;
-              const answersNothing = awaitsNothing(sys, s.subject);
+              const answer = awaitedAnswer(sys, s.subject);
+              const answersNothing = answer.kind === "none";
               const hasOk = s.arms.some((a) => a.ok);
-              if (!answersNothing && !hasOk && s.subjectType?.kind !== "union") return;
+              const subjectType = answer.kind === "value" ? variantsOf(answer.type) : s.subjectType;
+              if (!answersNothing && !hasOk && subjectType?.kind !== "union") return;
               checkVariantMatchShape(
                 {
-                  subjectType: s.subjectType,
+                  subjectType,
                   arms: s.arms,
                   hasElse: s.elseBody !== undefined,
                   answersNothing,
@@ -914,6 +913,14 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
       }
     }
   }
+}
+
+/** The variants of an awaited answer: its union's, `T` and `none` of a `T?`,
+ *  and a plain answer as the only variant. */
+function variantsOf(t: TypeIR): TypeIR {
+  if (t.kind === "union") return t;
+  const variants: TypeIR[] = t.kind === "optional" ? [t.inner, { kind: "none" }] : [t];
+  return { kind: "union", variants };
 }
 
 /** Flag every expression in a function body — the expression form walks the

@@ -45,7 +45,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 export interface VariantMatchShape {
   subjectType?: TypeIR;
   arms: readonly { varType: TypeIR; ok?: true; binding?: string }[];
-  /** The subject is a write that answers nothing (`awaitsNothing`): its success
+  /** The subject is a write that answers nothing (`awaitedAnswer`): its success
    *  arm is `Ok => …`, which binds nothing. */
   answersNothing?: boolean;
   /** True when an `else` / `otherwise` branch is present — it makes any

@@ -34,7 +34,7 @@ export const messages = {
   "loom.deployable-port-range": (p: { deployable: unknown; port: unknown }) =>
     `deployable '${p.deployable}' has \`port: ${p.port}\`, which is no port number.  Write one from 1 to 65535.`,
   "loom.api-call-unmatched": (p: { site: unknown; api: unknown; operation: unknown }) =>
-    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` outside a \`match await\`, so nothing is sent and no outcome is handled.  A write is matched, so the page says what happens on each outcome: \`match await ${p.api}.${p.operation}(…) { … }\` for an operation, with \`Ok => …\` for one that returns nothing; a create or a delete goes through \`CreateForm\` / \`DestroyForm\`.`,
+    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` outside a \`match await\`, so nothing is sent and no outcome is handled.  A write is matched, so the page says what happens on each outcome: \`match await ${p.api}.${p.operation}(…) { … }\`, whose success arm names what the route answers, \`Ok => …\` when it answers nothing.`,
   "loom.api-use-not-a-call": (p: { name: unknown }) =>
     `\`use ${p.name} = …\` names a call on an api operation, \`<Api>.<operation>(args)\`, ` +
     `as in \`use order = SalesApi.getOrderById(id: id)\`; its parts read as ` +
@@ -112,15 +112,18 @@ export const messages = {
     reason: unknown;
   }) =>
     p.reason === "method"
-      ? `${p.site} uses the route \`${p.api}.${p.operation}\`, which is not a GET route; a page reaches a GET route only, as a link or a read.`
+      ? `${p.site} uses the route \`${p.api}.${p.operation}\`, which is not a GET route; a page reads or links to a GET route, and sends any other with \`match await ${p.api}.${p.operation}(…) { … }\`.`
       : `${p.site} reads the route \`${p.api}.${p.operation}\`, which answers ${p.reason === "raw-body" ? "a raw body" : "a redirect"}; reach it as a link (\`Anchor { href: … }\`).`,
   "loom.api-call-argument#route-unlinkable": (p: {
     site: unknown;
     api: unknown;
     operation: unknown;
     fields: unknown;
+    sent: unknown;
   }) =>
-    `${p.site} uses \`${p.api}.${p.operation}\`, but the route reads '${p.fields}' from outside its path and query string, which a page cannot send.  Bind those fields with \`path "…"\` or \`query "…"\`.`,
+    p.sent
+      ? `${p.site} sends \`${p.api}.${p.operation}(…)\`, but the route reads '${p.fields}' from a header, a form or a raw body, which a page cannot send.  Bind those fields to the path, the query string or the JSON body.`
+      : `${p.site} uses \`${p.api}.${p.operation}\`, but the route reads '${p.fields}' from outside its path and query string, which a page cannot send.  Bind those fields with \`path "…"\` or \`query "…"\`.`,
   "loom.api-call-argument#href": (p: { site: unknown }) =>
     `${p.site} gives an \`Anchor\` an \`href:\` that is no api route; \`href:\` takes \`<Api>.<route>(…)\`, \`to:\` an in-app path.`,
   "loom.api-call-unrouted-probe": (p: { site: unknown; api: unknown; operation: unknown }) =>

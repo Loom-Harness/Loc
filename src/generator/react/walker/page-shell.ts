@@ -57,6 +57,7 @@ import {
   takeDecimalImport,
 } from "../../_walker/render-primitive.js";
 import { collectStoreReads, storeReservedNames } from "../../_walker/shared/store-reads.js";
+import type { DataBinding } from "../../_walker/target.js";
 import {
   awaitingActions,
   renderActionHandlers,
@@ -105,9 +106,13 @@ function aggregateParamTypes(
 function renderActionMutations(
   actionMutations: readonly ActionMutationState[],
   srcImportPrefix: string,
+  /** The file's data bindings: a hook one of them imports is not imported again. */
+  dataBindings: ReadonlyMap<string, DataBinding>,
 ): { imports: string; decls: string } {
   const importsByModule = new Map<string, Set<string>>();
+  const imported = new Set([...dataBindings.values()].map((b) => `${b.importFrom}#${b.hookName}`));
   for (const m of actionMutations) {
+    if (imported.has(`../api/${m.aggCamel}#${m.hookName}`)) continue;
     const mod = `${srcImportPrefix}api/${m.aggCamel}`;
     (importsByModule.get(mod) ?? importsByModule.set(mod, new Set()).get(mod)!).add(m.hookName);
   }
@@ -554,7 +559,7 @@ export function renderCustomLayoutPage(
   // emit functions (no textual merge needed; renderImportLines
   // dedupes by module).  Only page-scope decls + module-scope
   // helpers concatenate here.
-  const actionWiring = renderActionMutations(actionMutations, srcImportPrefix);
+  const actionWiring = renderActionMutations(actionMutations, srcImportPrefix, dataBindings);
   const hasParams = params.length > 0;
   // The magic route `id` (`byId(id)`) binds from `useParams` too, even when
   // the page declares no params — synthesize an `id: string` route param.
@@ -1225,7 +1230,7 @@ export function renderUserComponentFile(
   const compUsesState = usesState || usesStateForDerived || usesStateForActions;
   // Components live at `src/components/<Name>.tsx` (one hop to `src/`),
   // so api imports for Action mutation hooks resolve via `../api/<agg>`.
-  const actionWiring = renderActionMutations(actionMutations, "../");
+  const actionWiring = renderActionMutations(actionMutations, "../", dataBindings);
   // Api-read hoisting — the component twin of the page shell's block above.
   // A read in a component body (`QueryView { of: Sales.Order.all }`) records
   // the same `DataBinding`, so it gets the same `use<Op><Agg>()` import + the

@@ -19,6 +19,7 @@ import type {
   FrameIR,
   MenuMetaIR,
   MessageIR,
+  PageApiSent,
   PageIR,
   PageMetadataIR,
   ParamIR,
@@ -103,6 +104,22 @@ type ResourceOp = Extract<ExprCase<"call">, { callKind: "resource-op" }>["resour
 type PageApiOp = Extract<ExprCase<"call">, { callKind: "page-api-op" }>["pageApiOp"];
 type StoreAction = Extract<ExprCase<"call">, { callKind: "store-action" }>["storeAction"];
 
+/** An awaited write's request and answer. */
+export const pageApiSentRule: Rule = record<PageApiSent>("PageApiSent", {
+  params: list(
+    record<PageApiOp["params"][number]>("PageApiSentParam", {
+      name: keep,
+      location: keep,
+      type: typeRule,
+      wire: keep,
+    }),
+  ),
+  context: keep,
+  answer: typeRule,
+  idObject: keep,
+  ifMatch: keep,
+});
+
 export const exprRule: Rule = union<ExprIR>("ExprIR", {
   literal: { lit: keep, value: keep, origin: drop },
   this: { origin: drop },
@@ -177,6 +194,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
       ),
       errorStatuses: keep,
       tenantLink: keep,
+      sent: pageApiSentRule,
       kind: keep,
       aggregate: keep,
       verb: keep,

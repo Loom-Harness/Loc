@@ -623,6 +623,8 @@ export interface VariantMatchArm {
   /** The arm's already-rendered body statements (each `;`-terminated, via the
    *  shared `emitStmt` — state writes / navigate / …). */
   body: readonly string[];
+  /** The variant crosses as `{ type, value }`: the binding is its `value`. */
+  carried?: true;
 }
 
 /** Everything the shared walker-core resolves for a `variant-match` StmtIR —
@@ -663,6 +665,10 @@ export interface VariantMatchSpec {
   /** The operation answers nothing: the `Ok` arm's statements, run when the
    *  write succeeds, and `elseBody` when it is refused.  No result is read. */
   okBody?: readonly string[];
+  /** The write answers one plain value: the arm that is not `none` binds it, at
+   *  `path` on what the mutation answers.  `absent`: the value may be missing,
+   *  which the `none` arm answers. */
+  answer?: { path: string; absent: boolean };
   /** The ui takes new rendering: an arm runs only for the failure it names. */
   live?: boolean;
 }

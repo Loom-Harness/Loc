@@ -124,8 +124,12 @@ const SORTED = [
    *  `src/ir/plan/mask-points.ts`). */
   "mask:projectionRow@projection",
   /** An `Ok => …` match arm in a page: the success arm of an operation that
-   *  answers nothing (`awaitsNothing`, `src/ir/plan/awaited-result.ts`). */
+   *  answers nothing (`awaitedAnswer`, `src/ir/plan/awaited-result.ts`). */
   "match:okArm@ui",
+  /** `match await` on a routed write that is no aggregate operation: a create,
+   *  a destroy, a `commandHandler` or a workflow start (`awaitedWrite`,
+   *  `src/ir/plan/awaited-result.ts`). */
+  "match:routedWrite@ui",
   /** An `internal` or `secret` field of an event, a folded projection or a
    *  workflow's state (`isNeverRead`, `src/ir/util/wire-access.ts`): the reads
    *  of the reference leave it out. */

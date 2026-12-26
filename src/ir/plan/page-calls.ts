@@ -14,6 +14,7 @@ import type { ExprIR, StmtIR, SystemIR, TypeIR, UiIR } from "../types/loom-ir.js
 import { FORM_OPERAND_KIND, formTarget } from "../util/api-forms.js";
 import { routeReplyPlan } from "../util/routed-handler.js";
 import { walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
+import { awaitedWriteOf } from "./awaited-result.js";
 import { createRequestFields } from "./create-request.js";
 import { isOrgSwitchCall } from "./org-switch.js";
 import { resolveRoute } from "./route-handler.js";
@@ -201,9 +202,12 @@ export interface CallParameter {
  *  that request's fields, one argument each. */
 export function callParameters(
   op: PageApiCallExpr["pageApiOp"],
-  sys: Pick<SystemIR, "subdomains">,
+  sys: Pick<SystemIR, "subdomains" | "apis">,
 ): readonly CallParameter[] {
   const out: CallParameter[] = [];
+  // A written route's slots are its request's, whatever record carries them.
+  const write = op.kind === "route" ? awaitedWriteOf(sys, op) : undefined;
+  if (write) return write.params;
   for (const p of op.params) {
     if (p.name === "body" && p.type.kind === "entity" && p.type.declKind === "aggregate") {
       for (const sd of sys.subdomains) {
@@ -233,6 +237,15 @@ export function routeReadRefusal(
 ): "method" | "raw-body" | "redirect" | undefined {
   if (op.kind !== "route") return undefined;
   if (op.method.toUpperCase() !== "GET") return "method";
+  return routeReplyRefusal(op, sys);
+}
+
+/** Why a page cannot take what the explicit route `op` names answers, or
+ *  undefined when it answers a JSON body or none. */
+export function routeReplyRefusal(
+  op: PageApiCallExpr["pageApiOp"],
+  sys: Pick<SystemIR, "apis" | "subdomains">,
+): "raw-body" | "redirect" | undefined {
   const api = sys.apis.find((a) => a.name === op.apiName);
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   for (const route of api?.routes ?? []) {

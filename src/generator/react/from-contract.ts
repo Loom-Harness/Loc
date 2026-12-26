@@ -1,5 +1,6 @@
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { FrontendHost } from "../../ir/contract/host.js";
+import { awaitedCallsOf, awaitingHosts } from "../../ir/plan/awaited-result.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
 import { replacesShell } from "../../ir/plan/page-frame.js";
 import { type ExprIR, type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
@@ -20,6 +21,7 @@ import {
   SECURE_TRANSPORT_ENV,
   SECURE_TRANSPORT_OFF_VALUES,
 } from "../../util/security-headers.js";
+import { routeSegmentFor } from "../../util/storage-names.js";
 import {
   e2ePackageName,
   projectPackageName,
@@ -58,7 +60,14 @@ import { emitPageObjectsForUi } from "../_frontend/page-objects-emit.js";
 import { buildProjectionsApiModule } from "../_frontend/projections-module.js";
 import { renderRealtimeClient } from "../_frontend/realtime.js";
 import { REFUSAL_TOAST_PATH, refusalToastTs } from "../_frontend/refusal-toast.js";
-import { buildRoutesApiModule, type RouteRead } from "../_frontend/routes-module.js";
+import {
+  buildRoutesApiModule,
+  needsSend,
+  type RouteRead,
+  type RouteWrite,
+  sentThroughRoutes,
+} from "../_frontend/routes-module.js";
+import { routesModuleScope } from "../_frontend/routes-scope.js";
 import { jsxChromeText as shellChromeText } from "../_frontend/shell-chrome.js";
 import { brandTokens, prepareThemeFonts, withFontImports } from "../_frontend/theme-preparer.js";
 import { contractUsesMoney, contractUsesProvenance } from "../_frontend/usage-flags.js";
@@ -416,18 +425,19 @@ export function generateReactFromContract(
     );
   }
 
-  if (routeReads.length > 0) {
-    const exported = new Map<string, string>();
-    for (const [path, src] of out) {
-      if (!path.startsWith("src/api/")) continue;
-      for (const m of src.matchAll(/^export const (\w+) =/gm)) {
-        if (!exported.has(m[1]!)) exported.set(m[1]!, `./${path.slice("src/api/".length, -3)}`);
-      }
-    }
-    const listSchemas = new Set(
-      clientProjs.filter((p) => p.many).map((p) => `${upperFirst(p.name)}Response`),
+  const routeWrites = livePack
+    ? routeWritesOf([...awaitingHosts(ui), ...contractUi.components])
+    : [];
+  if (routeReads.length + routeWrites.length > 0) {
+    const listed = clientProjs.filter((p) => p.many).map((p) => p.name);
+    const scope = routesModuleScope(
+      contract,
+      out,
+      listed,
+      new Set(pageCtx.aggregateNames),
+      emitCtx.valueObjects,
     );
-    out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, exported, { listSchemas }));
+    out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, scope, { writes: routeWrites }));
   }
 
   for (const [path, content] of e2eHarnessFiles(ui, pageCtx, e2eSignsIn(authUi, host))) {
@@ -440,7 +450,7 @@ export function generateReactFromContract(
   // `page { requires … }` gate).  Drives the session client + route guard emits.
   // A frozen pack keeps the client it was frozen with.
   const kitSource = kitFile("react", "src/api/client.ts");
-  const kitClient = livePack ? withAttemptKeys(kitSource) : kitSource;
+  const kitClient = livePack ? withAttemptKeys(kitSource, routeWrites.some(needsSend)) : kitSource;
   out.set("src/api/client.ts", orgSwitch ? withTenantHeaders(kitClient) : kitClient);
   out.set(
     "src/api/client.params.ts",
@@ -958,7 +968,7 @@ function routeReadsOf(ui: UiIR): RouteRead[] {
   forEachUiExpr(ui, ({ expr: e }) => {
     if (e.kind !== "call" || e.callKind !== "page-api-op" || links.has(e)) return;
     const op = e.pageApiOp;
-    if (op.kind !== "route" || !op.responseType) return;
+    if (op.kind !== "route" || op.method !== "GET" || !op.responseType) return;
     reads.set(op.operationId, {
       operationId: op.operationId,
       path: op.path,
@@ -971,4 +981,23 @@ function routeReadsOf(ui: UiIR): RouteRead[] {
     });
   });
   return [...reads.values()];
+}
+
+/** The writes the actions of `hosts` await that go out through `routes.ts`, one
+ *  per operation id. */
+function routeWritesOf(hosts: Parameters<typeof awaitedCallsOf>[0]): RouteWrite[] {
+  const writes = new Map<string, RouteWrite>();
+  for (const { pageApiOp: op } of awaitedCallsOf(hosts)) {
+    if (!op.sent || !sentThroughRoutes(op)) continue;
+    writes.set(op.operationId, {
+      operationId: op.operationId,
+      method: op.method,
+      path: op.path,
+      sent: op.sent,
+      ...(op.kind === "operation" && op.sent.ifMatch
+        ? { guard: { tag: routeSegmentFor(op.aggregate), id: "id" } }
+        : {}),
+    });
+  }
+  return [...writes.values()];
 }

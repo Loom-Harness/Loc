@@ -711,6 +711,10 @@ export type CallTarget =
          *  carries the tab's tenant (`src/ir/plan/link-tenant.ts`).  Set in the
          *  frontend contract. */
         tenantLink?: true;
+        /** On the subject of a `match await`: the request the route parses and
+         *  what it answers (`awaitedWrite`, `src/ir/plan/awaited-result.ts`).
+         *  Set in the frontend contract. */
+        sent?: PageApiSent;
         /** The operation's kind (`ApiOperationIR.kind`): a read (`getById`, `find`) or a write. */
         kind: "create" | "getById" | "destroy" | "operation" | "gateProbe" | "find" | "route";
         /** The aggregate the operation belongs to; empty for an explicit `route`. */
@@ -795,4 +799,22 @@ export interface PortRefIR {
   port: string;
   op: string;
   kind: "read" | "effect";
+}
+
+/** An awaited write's request and answer, as a client sends and reads them. */
+export interface PageApiSent {
+  /** The context whose names the request and the answer use. */
+  context: string;
+  params: readonly {
+    name: string;
+    location: "path" | "query" | "body";
+    type: TypeIR;
+    wire: string;
+  }[];
+  /** What the route answers; absent when it answers nothing. */
+  answer?: TypeIR;
+  /** The answer crosses as `{ id }`. */
+  idObject?: true;
+  /** The write is guarded by the row version the client read (`If-Match`). */
+  ifMatch?: true;
 }
