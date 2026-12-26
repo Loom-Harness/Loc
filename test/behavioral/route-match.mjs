@@ -87,6 +87,32 @@ export async function run() {
       await holds("declared order: " + path + " is held to its own rule", "GET", path, status);
     }
 
+    // A written pattern takes no request a route of the generator's own fits.
+    const PATTERN = /"text":"(place|area|deep) /;
+    for (const [path, want] of [
+      ["/api/shop/orders", '{"text":"area shop"}'],
+      ["/api/shop/other", '{"text":"place shop other"}'],
+      ["/api/shop/other/part", '{"text":"deep shop"}'],
+    ]) {
+      const got = await told(path);
+      check("written pattern: " + path + " is its own", got.includes(want), { got, want });
+    }
+    for (const [path, status] of [
+      ["/api/audit_entries/" + ID, 404],
+      ["/api/orders/" + ID, 404],
+      ["/api/orders/" + ID + "/history", 404],
+      ["/api/files/none", 404],
+      ["/api/auth/me", 200],
+      ["/api/realtime/events", 200],
+      ["/health", 200],
+    ]) {
+      const r = await booted.app.fetch(new Request("http://x" + path, { headers: { authorization: "Bearer ok" } }));
+      const stream = (r.headers.get("content-type") ?? "").includes("event-stream");
+      const text = stream ? "" : await r.text();
+      if (stream) await r.body?.cancel();
+      check("the generator's own route answers " + path, r.status === status && !PATTERN.test(text), { status: r.status, text });
+    }
+
     // No other spelling of the path reaches the handler without a token.
     for (const path of ["/api/notices/%73ummary", "/api/notices/summary/", "/api/notices//summary", "/api/notices/x%2F..%2Fsummary",
       "/api/notices/%2e/summary", "/api/notices/summary%20", "/api/NOTICES/summary", "/api/notices/Summary", "/api%2Fnotices/summary",
@@ -123,7 +149,8 @@ export async function runRouteMatchChecks() {
       return join(genDir, name, "d");
     };
     const deplDir = generate("drizzle", model);
-    const mikro = generate("mikroorm", model.replace("platform: node", "platform: node { persistence: mikroorm }"));
+    // The change audit renders on Drizzle only.
+    const mikro = generate("mikroorm", model.replace("platform: node", "platform: node { persistence: mikroorm }").replace(", is changeAudited", ""));
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
     writeFileSync(entry, entrySource(deplDir));

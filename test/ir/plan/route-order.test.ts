@@ -70,6 +70,21 @@ describe("the rounds an app mounts its routers in", () => {
     ]);
   });
 
+  it("mounts a written pattern after the generator's own routes it fits", () => {
+    const own = [
+      "/api/audit_entries/orders",
+      "/api/dead_letters/{id}",
+      "/api/files/{key}",
+      "/api/realtime/events",
+      "/api/auth/me",
+    ];
+    for (const route of own) {
+      const last = route.endsWith("}") ? "{name}" : route.split("/").at(-1);
+      expect(roundsOf([[`/api/{tenant}/${last}`]], [route]), route).toEqual([[1]]);
+    }
+    expect(roundsOf([["/api/{tenant}/orders"]], ["/health", "/api/auth/me"])).toEqual([[0]]);
+  });
+
   it("keeps the order among the routes that wait", () => {
     expect(roundsOf([["/{a}/{b}"], ["/x/{b}"]], ["/x/y"])).toEqual([[2], [1]]);
   });

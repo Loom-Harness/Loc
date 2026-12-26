@@ -31,7 +31,7 @@ system RouteMatch {
       queryHandler GetKey(q: Key): Line { return Line { text: "signed-in" } }
       queryHandler GetSignSummary(q: SignSummary): Line { return Line { text: "signed-in" } }
       queryHandler GetKeyOpen(q: KeyOpen): Line requires true { return Line { text: "anonymous" } }
-      policy { read Notice requires true }
+      policy { read Notice requires true  read AuditEntry requires currentUser.id != "" }
 
       // A pattern declared before a fixed path it fits, on one api, on another
       // api, and against a route no api declares (the projection's).
@@ -44,6 +44,18 @@ system RouteMatch {
         from Task as t
         select title = t.title
       }
+
+      // What the generator adds of its own: an audit list, a history, an event
+      // stream and the file routes, beside the session routes.
+      aggregate Order is optimisticallyConcurrent, is changeAudited has crud { code: string  scan: File? }
+      event OrderSeen { order: Order id }
+      channel Seen { carries: OrderSeen  delivery: broadcast  retention: ephemeral }
+      query Area { tenant: string }
+      query Place { area: string  name: string }
+      query Deep { area: string  name: string  part: string }
+      queryHandler GetArea(q: Area): Line { return Line { text: "area " + q.tenant } }
+      queryHandler GetPlace(q: Place): Line { return Line { text: "place " + q.area + " " + q.name } }
+      queryHandler GetDeep(q: Deep): Line { return Line { text: "deep " + q.area } }
     }
   }
   api TownApi has routes(of: Town) {
@@ -54,16 +66,21 @@ system RouteMatch {
     route GET "/keys/{name}" -> Board.GetKey
     route GET "/keys/open" -> Board.GetKeyOpen
     route GET "/projections/{name}" -> Board.GetReport
+    route GET "/{tenant}/orders" -> Board.GetArea
+    route GET "/{area}/{name}" -> Board.GetPlace
+    route GET "/{area}/{name}/{part}" -> Board.GetDeep
   }
   api SignApi {
     route GET "/signs/total" -> Board.GetSignTotal
   }
   storage primary { type: postgres }
+  storage disk { type: localDisk }
   resource state { for: Board, kind: state, use: primary }
+  resource scans { for: Board, kind: objectStore, use: disk }
   deployable d {
     platform: node
     contexts: [Board]
-    dataSources: [state]
+    dataSources: [state, scans]
     serves: [TownApi, SignApi]
     port: 4000
     auth: required
@@ -73,4 +90,5 @@ system RouteMatch {
 language Domain {
   term Notice { plural: Notices }
   term Task { plural: Tasks }
+  term Order { plural: Orders }
 }
