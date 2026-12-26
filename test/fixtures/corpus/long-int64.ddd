@@ -215,6 +215,7 @@ system LongInt64 {
     expect(row.last).toBe(9007199254740995)
     expect(row.sum).toBe(18014398509481988)
     expect(row.extras).toBe(8)
+    expect(MediaApi.listSeenBoard().items.where(r => r.video == a.id).first().sum).toBe(18014398509481988)
   }
 
   test e2e "a document and an event log keep the digits" against d {
@@ -225,11 +226,16 @@ system LongInt64 {
     let read = MediaApi.getArchiveById(id: doc.id)
     expect(read.size).toBe(9223372036854775807)
     expect(read.ranges.first().high).toBe(9007199254740995)
+    MediaApi.updateArchive(id: doc.id, name: "doc", size: -9007199254740993, ranges: [])
+    expect(MediaApi.getArchiveById(id: doc.id).size).toBe(-9007199254740993)
+    MediaApi.destroyArchive(id: doc.id)
 
     let m = MediaApi.openMeter(start: 9007199254740993)
     MediaApi.readMeter(id: m.id, delta: 2)
     expect(MediaApi.getMeterById(id: m.id).start).toBe(9007199254740993)
     expect(MediaApi.getMeterById(id: m.id).value).toBe(9007199254740995)
+    expect(MediaApi.listMeters().first().value).toBe(9007199254740995)
+    expect(MediaApi.meterEvents(id: m.id).total).toBe(2)
   }
 
   test e2e "a long outside int64 is refused, before the row and in the domain" against d {

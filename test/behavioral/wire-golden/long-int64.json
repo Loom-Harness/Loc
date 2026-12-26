@@ -37,6 +37,9 @@
           "9007199254740997",
           "2"
         ],
+        "pin": {
+          "at": "9007199254740993"
+        },
         "ratio": 4503599627370496,
         "rowVersion": 1,
         "shares": "9007199254740995",
@@ -80,6 +83,9 @@
           "9007199254740997",
           "2"
         ],
+        "pin": {
+          "at": "9007199254740993"
+        },
         "ratio": 4503599627370498,
         "rowVersion": 2,
         "shares": "9007199254740995",
@@ -117,6 +123,9 @@
           "2",
           "3"
         ],
+        "pin": {
+          "at": "9007199254740993"
+        },
         "ratio": 4503599627370499,
         "rowVersion": 3,
         "shares": "3",
@@ -150,12 +159,15 @@
         "label": "seen 9007199254740993",
         "likes": 3,
         "marks": [],
+        "pin": {
+          "at": "9007199254740993"
+        },
         "ratio": 4503599627370496,
         "rowVersion": 4,
         "shares": "3",
         "span": {
           "high": null,
-          "low": "1"
+          "low": "-9223372036854775808"
         },
         "title": "A",
         "total": "9007199254740996",
@@ -194,12 +206,15 @@
         "label": "seen 9007199254740993",
         "likes": 3,
         "marks": [],
+        "pin": {
+          "at": "9007199254740993"
+        },
         "ratio": 4503599627370496,
         "rowVersion": 5,
         "shares": "3",
         "span": {
           "high": null,
-          "low": "1"
+          "low": "-9223372036854775808"
         },
         "title": "A",
         "total": "9007199254740996",
@@ -267,6 +282,7 @@
             "label": "seen 9007199254740992",
             "likes": 2,
             "marks": [],
+            "pin": null,
             "ratio": 4503599627370496,
             "rowVersion": 1,
             "shares": null,
@@ -287,6 +303,7 @@
             "label": "seen 9007199254740993",
             "likes": 1,
             "marks": [],
+            "pin": null,
             "ratio": 4503599627370496,
             "rowVersion": 1,
             "shares": null,
@@ -307,6 +324,7 @@
             "label": "seen 9007199254740994",
             "likes": 3,
             "marks": [],
+            "pin": null,
             "ratio": 4503599627370497,
             "rowVersion": 1,
             "shares": null,
@@ -341,6 +359,7 @@
             "label": "seen 9007199254740994",
             "likes": 3,
             "marks": [],
+            "pin": null,
             "ratio": 4503599627370497,
             "rowVersion": 1,
             "shares": null,
@@ -361,6 +380,7 @@
             "label": "seen 9007199254740993",
             "likes": 1,
             "marks": [],
+            "pin": null,
             "ratio": 4503599627370496,
             "rowVersion": 1,
             "shares": null,
@@ -381,6 +401,7 @@
             "label": "seen 9007199254740992",
             "likes": 2,
             "marks": [],
+            "pin": null,
             "ratio": 4503599627370496,
             "rowVersion": 1,
             "shares": null,
@@ -415,6 +436,7 @@
             "label": "seen 9007199254740993",
             "likes": 1,
             "marks": [],
+            "pin": null,
             "ratio": 4503599627370496,
             "rowVersion": 1,
             "shares": null,
@@ -435,6 +457,7 @@
             "label": "seen 9007199254740994",
             "likes": 3,
             "marks": [],
+            "pin": null,
             "ratio": 4503599627370497,
             "rowVersion": 1,
             "shares": null,
@@ -469,6 +492,7 @@
             "label": "seen 9007199254740994",
             "likes": 3,
             "marks": [],
+            "pin": null,
             "ratio": 4503599627370497,
             "rowVersion": 1,
             "shares": null,
@@ -595,6 +619,32 @@
     },
     {
       "seq": 30,
+      "method": "GET",
+      "path": "/api/projections/seen_board",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "extras": "3",
+            "last": "9007199254740995",
+            "sum": "9007199254740995",
+            "video": "<uuid>"
+          },
+          {
+            "extras": "8",
+            "last": "9007199254740995",
+            "sum": "18014398509481988",
+            "video": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 31,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -604,7 +654,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 32,
       "method": "GET",
       "path": "/api/archives",
       "status": 200,
@@ -624,7 +674,7 @@
       ]
     },
     {
-      "seq": 32,
+      "seq": 33,
       "method": "POST",
       "path": "/api/archives",
       "status": 201,
@@ -633,7 +683,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 34,
       "method": "GET",
       "path": "/api/archives/{id}",
       "status": 200,
@@ -651,7 +701,34 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/archives/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/archives/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "doc",
+        "ranges": [],
+        "rowVersion": 2,
+        "size": "-9007199254740993"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "DELETE",
+      "path": "/api/archives/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 38,
       "method": "POST",
       "path": "/api/meters",
       "status": 201,
@@ -660,14 +737,14 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 39,
       "method": "POST",
       "path": "/api/meters/{id}/read",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 36,
+      "seq": 40,
       "method": "GET",
       "path": "/api/meters/{id}",
       "status": 200,
@@ -678,7 +755,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 41,
       "method": "GET",
       "path": "/api/meters/{id}",
       "status": 200,
@@ -689,7 +766,48 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 42,
+      "method": "GET",
+      "path": "/api/meters",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "start": "9007199254740993",
+          "value": "9007199254740995"
+        }
+      ]
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/meters/{id}/events",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "meter": "<uuid>",
+            "occurredAt": "<timestamp>",
+            "start": "9007199254740993",
+            "type": "Opened",
+            "version": 1
+          },
+          {
+            "delta": "2",
+            "meter": "<uuid>",
+            "occurredAt": "<timestamp>",
+            "type": "Read",
+            "version": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 44,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -699,7 +817,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 45,
       "method": "POST",
       "path": "/api/videos",
       "status": 201,
@@ -708,7 +826,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 46,
       "method": "POST",
       "path": "/api/videos/{id}/bump",
       "status": 422,
@@ -722,7 +840,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 47,
       "method": "PATCH",
       "path": "/api/videos",
       "status": 405,
@@ -736,7 +854,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 48,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -750,7 +868,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 49,
       "method": "POST",
       "path": "/api/videos",
       "status": 400,
@@ -764,7 +882,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 50,
       "method": "GET",
       "path": "/api/projections/seen_board/{id}",
       "status": 404,
@@ -778,7 +896,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 51,
       "method": "POST",
       "path": "/api/videos/{id}/bump_by_likes",
       "status": 404,
@@ -795,7 +913,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 52,
       "method": "POST",
       "path": "/api/videos/{id}/bump_by_likes",
       "status": 404,
@@ -812,7 +930,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 53,
       "method": "POST",
       "path": "/api/videos/{id}/bump_by_likes",
       "status": 404,
@@ -829,7 +947,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 54,
       "method": "POST",
       "path": "/api/videos/{id}/bump",
       "status": 422,
