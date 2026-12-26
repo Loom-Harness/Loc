@@ -1238,11 +1238,11 @@ fits any sane budget. **A leg that is slow is a different problem from a leg
 that is tight-budgeted, and it wants a different fix** — the budget stops the
 bleeding, cutting the runtime is the repair.
 
-### The 2026-12-16 node shard split (current for node)
+### The node shard split (current for node)
 
 The node leg ran its 286 cases strictly serially for ~30 minutes (median ~34
-minutes a job, 6 queue runs a day killed at the 40m cap). It now runs as four
-matrix shards (`behavioral (shard i/4)`), each a round-robin quarter of the
+minutes a job, 6 queue runs a day killed at the 40m cap). It runs as six
+matrix shards (`behavioral (shard i/6)`), each a round-robin sixth of the
 name-sorted case list, behind one rollup check, `behavioral-passed`. The
 per-shard cap is the owner's 60m; it carries no measured p95 yet, so it sits in
 the ratchet's owner-set list until `ci-budget-report.mjs` has uncensored shard

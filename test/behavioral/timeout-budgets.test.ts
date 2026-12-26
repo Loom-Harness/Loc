@@ -70,7 +70,7 @@ const MEASURED_P95_SECONDS: Readonly<Record<string, number>> = {
  * Legs whose budget the owner set instead of the rule.  .NET and Dapper (ruling
  * 826): the project-per-context build is slower than the single-project one the
  * measured p95 was taken on, so they carry a fixed 90 until a fresh measurement
- * replaces them.  Node: the leg runs as four shards with no measured shard p95
+ * replaces them.  Node: the leg runs as six shards with no measured shard p95
  * yet, so each shard carries the owner's 60.  Python: its 40-minute cap cut runs
  * off, which censors the p95, so it carries the owner's 60 until enough runs
  * finish to measure one.  A leg listed here skips
