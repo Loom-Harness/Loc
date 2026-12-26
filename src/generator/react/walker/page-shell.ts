@@ -78,6 +78,7 @@ import { ABSENT, StateTypes, stateType } from "../state-type.js";
 import { usesToastEffect } from "../toast-runtime.js";
 import { renderApiHookImports, renderImportLines, takeReactSpecifiers } from "./import-lines.js";
 import { indentJsx } from "./shared/args.js";
+import { reactStateSetter } from "./state-setter.js";
 import { tsxTarget } from "./tsx-target.js";
 
 /** Map each aggregate-typed param to its aggregate name, so the
@@ -1583,7 +1584,7 @@ function renderUseState(
   session: { usesCurrentUser: boolean },
   cells: StateTypes | undefined,
 ): string {
-  const setter = "set" + field.name[0]!.toUpperCase() + field.name.slice(1);
+  const setter = reactStateSetter(field.name);
   const tsType = cells ? cells.cell(field) : stateTypeAsTsString(field.type);
   const init = coerceMoneyStateInit(
     field.type,

@@ -514,7 +514,19 @@ export function pageCells(): Cell[] {
       );
     }),
   );
-  return [...slots, ...actions, ...props];
+  // The setter of `state { n }` stands aside for a page's or a component's own `setN`.
+  const setters = cell(
+    "names.setter",
+    `component Pick(setM: int) { state { m: int = 0 } action go() { m := m + setM } body: Button { "p", onClick: go } }
+     ${at(`state { n: int = 0  setT: int = 0  s: string = ""  lit: bool = false  pw: string = ""  memo: string = ""  open: bool = false }
+       derived setPw: int = n + 1
+       action setN(v: int) { n := v }
+       action setLit() { lit := !lit  setT := setT + 1  open := true }
+       action keep(setMemo: string) { memo := setMemo }
+       action all() { setN(setPw)  keep("x") }
+       body: Stack { NumberField { "N", bind: n }, Field { "S", bind: s }, Toggle { "On", bind: lit }, PasswordField { "Pw", bind: pw }, MultilineField { "M", bind: memo }, Button { "a", onClick: setLit }, Button { "b", onClick: all }, Pick { setM: 3 }, Modal { open: open, title: "x", Text { "in" } } }`)}`,
+  );
+  return [...slots, ...actions, ...props, setters];
 }
 
 export const storageCells = (): Cell[] => typed("storage", STORAGE);

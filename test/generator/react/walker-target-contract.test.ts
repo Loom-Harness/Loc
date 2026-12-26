@@ -143,7 +143,7 @@ describe("WalkerTarget — TSX and HEEx diverge per seam (anti-collapse)", () =>
   it("renderStateWrite diverges: TSX is setter call, HEEx is pipe-assign", () => {
     const tsx = tsxTarget.renderStateWrite(SAMPLE_STATE_REF, "value");
     const heex = heexTarget.renderStateWrite(SAMPLE_STATE_REF, "value");
-    expect(tsx).toBe("setStep(value)");
+    expect(tsx).toBe("__setStep__0(value)");
     expect(heex).toBe("|> assign(:step, value)");
   });
 
@@ -151,7 +151,7 @@ describe("WalkerTarget — TSX and HEEx diverge per seam (anti-collapse)", () =>
     const seg = ["order", "shipping", "zip"];
     // React rebuilds the object inside-out and calls the root setter.
     expect(tsxTarget.renderNestedStateWrite(seg, "v")).toBe(
-      "setOrder({ ...order, shipping: { ...order.shipping, zip: v } })",
+      "__setOrder__0({ ...order, shipping: { ...order.shipping, zip: v } })",
     );
     // Vue + Svelte mutate the reactive object in place — no spread.
     expect(vueTarget.renderNestedStateWrite(seg, "v")).toBe("order.shipping.zip = v");

@@ -9,7 +9,7 @@
 
 import type { TypeIR } from "../../ir/types/loom-ir.js";
 import { plural } from "../../util/naming.js";
-import type { TranslateSpec, VariantMatchSpec } from "./target.js";
+import type { TranslateSpec, VariantMatchSpec, WalkerTarget } from "./target.js";
 
 /** The JS frontends' call into the generated runtime for a rich-text sentence:
  *  `tRich(key, default, { hole: expr })`, which returns the sentence as HTML. */
@@ -52,6 +52,10 @@ export function queryLocal(aggregate: string, op: string): string {
   };
   return `__${word()}__0`;
 }
+
+/** The function that writes the state cell `name` on `target`, for a pack's input. */
+export const stateSetter = (target: WalkerTarget, name: string): string =>
+  target.stateSetter?.(name) ?? `set${upperFirstName(name)}`;
 
 /** TanStack-Query hook fn name — the `use<Op><Single>` family shared
  *  by react-query / svelte-query / vue-query (mirrors
