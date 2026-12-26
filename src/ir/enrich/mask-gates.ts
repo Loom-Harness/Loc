@@ -206,8 +206,10 @@ interface MaskWrite {
 
 /** The masked fields `op` writes what its caller sent into, wherever the
  *  assignment is: in its own body, in an operation it calls, or in the fold of
- *  an event it raises.  A new row or part is not such a write: there is no
- *  stored value to overwrite, and whoever adds it chose it. */
+ *  an event it raises.  A part put in the place of another writes its fields as an
+ *  assignment to each would, the first time too: nothing here tells whether one is
+ *  stored.  A new row, or a part added to a list, is not such a write: there is no stored
+ *  value to overwrite, and whoever adds it chose it. */
 function maskWrites(agg: AggregateIR, op: OperationIR): MaskWrite[] {
   const entities = new Map([agg, ...agg.parts].map((e) => [e.name, e] as const));
   const out: MaskWrite[] = [];
@@ -230,7 +232,20 @@ function writtenByCaller(agg: AggregateIR, op: OperationIR): FieldRef[] {
     partOf: (owner, member) =>
       entity(owner)?.contains.find((c) => c.name === member)?.partName ??
       entityNameOf(entity(owner)?.fields.find((f) => f.name === member)?.type),
+    fieldsOfPart: (part) => fieldsOfPart(agg, part),
+    derivedOf: (owner, member) => entity(owner)?.derived.find((d) => d.name === member)?.expr,
   });
+}
+
+/** The fields of the part `name`, and of the parts inside it.  `around` ends a cycle, which
+ *  `loom.containment-cycle` refuses. */
+function fieldsOfPart(agg: AggregateIR, name: string, around: readonly string[] = []): FieldRef[] {
+  const part = agg.parts.find((p) => p.name === name);
+  if (!part || around.includes(name)) return [];
+  return [
+    ...part.fields.map((f) => ({ owner: name, field: f.name })),
+    ...part.contains.flatMap((c) => fieldsOfPart(agg, c.partName, [...around, name])),
+  ];
 }
 
 /** Prepend each mask write gate to its operation — after the operation's own

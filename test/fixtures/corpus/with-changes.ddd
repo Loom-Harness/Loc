@@ -1,0 +1,110 @@
+// `x with { field: value }`: a value object or a payload record with some fields
+// replaced.  The value it starts from stays as it was, every field left out is kept, and a
+// value object's invariants run on the result.
+system WithChanges {
+  subdomain D {
+    context C has handlers {
+      valueObject Geo { lat: int  lng: int  invariant lat <= 90 }
+      valueObject Addr { street: string  zip: string?  tags: string[]  geo: Geo  invariant tags.count <= 2 }
+
+      aggregate Home has crud {
+        addr: Addr
+        spare: Addr? managed
+        past: Addr[]
+        derived north: Addr = addr with { geo: addr.geo with { lat: 90 } }
+        operation move(street: string) { addr := addr with { street: street } }
+        operation tag(t: string) { addr := addr with { tags: addr.tags + t } }
+        operation turn(lat: int) { addr := addr with { geo: addr.geo with { lat: lat } } }
+        // The value before the change is a value of its own: it keeps its street.
+        operation relocate(street: string) {
+          let before = addr
+          addr := before with { street: street, zip: null }
+          past := past + before
+        }
+        // One change after the other, on a value built where it stands.
+        operation reset() {
+          addr := Addr { street: "none", tags: [], geo: Geo { lat: 0, lng: 0 } } with { zip: "0" } with { street: "new" }
+        }
+        operation keepSpare() { spare := addr with { street: "spare" } }
+        operation zipSpare(zip: string) {
+          precondition spare != null
+          spare := spare with { zip: zip }
+        }
+      }
+
+      payload Quote { label: string, amount: money, note: string?, at: Addr }
+      queryHandler QuoteFor(home: Home id, label: string): Quote {
+        let h = Home.get(home)
+        let base = Quote { label: "base", amount: money("5"), at: h.addr }
+        let named = base with { label: label, at: base.at with { street: base.label } }
+        return named with { amount: named.amount + money("1.50") }
+      }
+    }
+  }
+  api A has routes(of: D) { route GET "/homes/{home}/quote/{label}" -> C.QuoteFor }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: __PLATFORM__, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+
+  test e2e "the named fields change and the others stay" against d {
+    let h = A.createHome(addr: { street: "a", zip: "1", tags: ["x"], geo: { lat: 1, lng: 2 } }, past: [])
+    A.moveHome(id: h.id, street: "b")
+    A.turnHome(id: h.id, lat: 5)
+    let r = A.getHomeById(id: h.id)
+    expect(r.addr.street).toBe("b")
+    expect(r.addr.zip).toBe("1")
+    expect(r.addr.tags.join("|")).toBe("x")
+    expect(r.addr.geo.lat).toBe(5)
+    expect(r.addr.geo.lng).toBe(2)
+    expect(r.north.geo.lat).toBe(90)
+    expect(r.north.geo.lng).toBe(2)
+  }
+
+  test e2e "the invariants of the value, and of one inside it, run on the result" against d {
+    let h = A.createHome(addr: { street: "a", tags: ["x"], geo: { lat: 1, lng: 2 } }, past: [])
+    A.tagHome(id: h.id, t: "y")
+    expect(A.tagHome(id: h.id, t: "z")).toThrow(422)
+    expect(A.turnHome(id: h.id, lat: 91)).toThrow(422)
+    expect(A.getHomeById(id: h.id).addr.tags.join("|")).toBe("x|y")
+    expect(A.getHomeById(id: h.id).addr.geo.lat).toBe(1)
+  }
+
+  test e2e "the value it starts from stays as it was" against d {
+    let h = A.createHome(addr: { street: "a", zip: "1", tags: [], geo: { lat: 1, lng: 2 } }, past: [])
+    A.relocateHome(id: h.id, street: "b")
+    let r = A.getHomeById(id: h.id)
+    expect(r.addr.street).toBe("b")
+    expect(r.addr.zip).toBe(null)
+    expect(r.past.count()).toBe(1)
+    expect(r.past.first().street).toBe("a")
+    expect(r.past.first().zip).toBe("1")
+    A.resetHome(id: h.id)
+    expect(A.getHomeById(id: h.id).addr.street).toBe("new")
+    expect(A.getHomeById(id: h.id).addr.zip).toBe("0")
+  }
+
+  test e2e "a value that may be absent changes once it is known to be there" against d {
+    let h = A.createHome(addr: { street: "a", tags: [], geo: { lat: 1, lng: 2 } }, past: [])
+    expect(A.zipSpare(id: h.id, zip: "9")).toThrow(422)
+    A.keepSpare(id: h.id)
+    A.zipSpare(id: h.id, zip: "9")
+    expect(A.getHomeById(id: h.id).spare.street).toBe("spare")
+    expect(A.getHomeById(id: h.id).spare.zip).toBe("9")
+  }
+
+  test e2e "a payload record changes the same way" against d {
+    let h = A.createHome(addr: { street: "a", tags: ["x"], geo: { lat: 1, lng: 2 } }, past: [])
+    let q = A.quoteFor(home: h.id, label: "mine")
+    expect(q.label).toBe("mine")
+    expect(q.amount).toBe("6.5000")
+    expect(q.at.street).toBe("base")
+    expect(q.at.tags.join("|")).toBe("x")
+    A.updateHome(id: h.id, past: [])
+    expect(A.listHomes().items.count()).toBe(5)
+    A.destroyHome(id: h.id)
+  }
+}
+
+language Domain {
+  term Home { plural: Homes }
+}

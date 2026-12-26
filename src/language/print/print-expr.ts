@@ -179,6 +179,16 @@ export function printExpr(node: Expression): string {
       return `${printExpr(node.cond)} ? ${printExpr(node.thenExpr)} : ${printExpr(node.elseExpr)}`;
     case "PostfixChain":
       return printPostfixChain(node);
+    case "WithExpr":
+      return [
+        printExpr(node.value),
+        ...node.changes.map((c) =>
+          wrapBraced(
+            "with ",
+            withIndent(() => c.fields.map((f) => `${f.name}: ${printExpr(f.value)}`)),
+          ),
+        ),
+      ].join(" ");
     case "Lambda":
       return printLambda(node);
     case "BuilderCall":

@@ -33,6 +33,7 @@ import {
   collectionOpOnBinding,
   collectionOpSite,
   FRONTEND_RENDERED_COLLECTION_OPS,
+  isListPlusItem,
   pagedEnvelopeLambdaParam,
   rowSetLambdaParam,
 } from "../../util/collection-op-site.js";
@@ -152,7 +153,8 @@ function unsupportedCollectionOp(
 ): string | undefined {
   const site = collectionOpSite(e, rowSetBindings);
   if (site === undefined) return undefined;
-  if (FRONTEND_RENDERED_COLLECTION_OPS.has(site.op)) return undefined;
+  // A frozen frontend refuses `list + item` as the construct it is (`expr:listPlusItem@body`).
+  if (FRONTEND_RENDERED_COLLECTION_OPS.has(site.op) || isListPlusItem(e)) return undefined;
   return site.op;
 }
 

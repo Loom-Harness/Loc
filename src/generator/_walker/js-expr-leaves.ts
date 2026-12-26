@@ -14,9 +14,10 @@
 import { numericOpPlan } from "../../ir/plan/numeric-op.js";
 import type { BinOp, ExprIR, LiteralKind, PrimitiveName } from "../../ir/types/loom-ir.js";
 import { FRONTEND_RENDERED_COLLECTION_OPS } from "../../ir/util/collection-op-site.js";
+import { LIST_PLUS_ITEM } from "../../util/collection-ops.js";
 import { nullishOperand } from "../_expr/coalesce.js";
 import { tsCodePointLength } from "../_expr/code-point.js";
-import { JS_COLLECTION_RENDERERS } from "../_expr/js-collection-ops.js";
+import { collectionReceiver, JS_COLLECTION_RENDERERS } from "../_expr/js-collection-ops.js";
 import { renderJsIntrinsic } from "../_expr/js-intrinsics.js";
 import { renderValueEqualsCall } from "../_frontend/value-equals.js";
 import type { WalkerTarget } from "./target.js";
@@ -204,9 +205,11 @@ export function renderJsCollectionOp(spec: {
   args: readonly string[];
   call?: Extract<ExprIR, { kind: "method-call" }>;
 }): string | undefined {
-  if (!FRONTEND_RENDERED_COLLECTION_OPS.has(spec.op)) return undefined;
+  // `list + item` is no op every frontend renders: the frozen ones refuse it.
+  if (!FRONTEND_RENDERED_COLLECTION_OPS.has(spec.op) && spec.op !== LIST_PLUS_ITEM)
+    return undefined;
   const render = JS_COLLECTION_RENDERERS[spec.op];
-  return render?.(`(${spec.recv})`, [...spec.args], spec.call);
+  return render?.(collectionReceiver(spec.op, spec.recv), [...spec.args], spec.call);
 }
 
 /** Fail-loud expression leaves for a target that answers every expression

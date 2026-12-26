@@ -29,7 +29,7 @@
 // out of this.  There are two ways to be one, because page bodies mix typed
 // and untyped bindings; see `isCollectionReceiver`.
 
-import { isCollectionOp } from "../../util/collection-ops.js";
+import { isCollectionOp, LIST_PLUS_ITEM } from "../../util/collection-ops.js";
 import type { ExprIR, TypeIR } from "../types/loom-ir.js";
 
 /** The collection ops the FRONTENDS render — the ops that RESHAPE a collection
@@ -233,3 +233,7 @@ export function collectionOpOnBinding(
     ? named2.member
     : undefined;
 }
+
+/** `list + item`, as lowering spells it. */
+export const isListPlusItem = (e: ExprIR): boolean =>
+  e.kind === "method-call" && e.isCollectionOp && e.member === LIST_PLUS_ITEM;

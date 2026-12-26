@@ -144,6 +144,10 @@ export type ExprIR =
          *  the call renders as an ordinary value-object construction, and the
          *  flag names it for the frozen-target refusal (`moneyFoldUses`). */
         moneyZero?: true;
+        /** Set on the value-object construction `x with { … }` lowers to: every field,
+         *  the unnamed ones read off `x`.  It renders as any construction; the flag
+         *  names the written form for the frozen-target refusal. */
+        withCopy?: true;
         /** Set on `snapshot(row)` / `changes(a, b)` (`src/util/snapshot-names.ts`):
          *  the aggregate whose snapshot record the call builds or compares.  The
          *  record's members and the call's rendering come from the plan
@@ -205,6 +209,8 @@ export type ExprIR =
         /** The optional fields a constructed `command` leaves out: they stay absent (a partial
          *  update keeps their stored value), not `null`.  A typed record declares them. */
         absent?: { name: string; type: TypeIR }[];
+        /** Set on the record `x with { … }` lowers to, as on a value object's `call`. */
+        withCopy?: true;
       }
     | {
         /** Bracketed list literal — `[expr, expr, ...]`.  Produced by

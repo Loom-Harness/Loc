@@ -23,6 +23,7 @@
 import { type SortKey, sortKeyOf } from "../../ir/plan/sort-order.js";
 import type { ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { isDescendingSort } from "../../ir/util/collection-op-site.js";
+import { LIST_PLUS_ITEM } from "../../util/collection-ops.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { FRONTEND_DECIMAL } from "./js-decimal.js";
 
@@ -37,6 +38,11 @@ export type JsCollectionRenderers = Record<
   string,
   (recv: string, args: string[], e?: Extract<ExprIR, { kind: "method-call" }>) => string
 >;
+
+/** The rendered receiver as `op`'s arm takes it: bracketed, since most arms read a member
+ *  off it; bare for `list + item`, whose arm spreads it. */
+export const collectionReceiver = (op: string, recv: string): string =>
+  op === LIST_PLUS_ITEM ? recv : `(${recv})`;
 
 /** The collection-op table with decimal.js's `Decimal` class spelled `decimal`
  *  (the caller's hook, `js-decimal.ts`). */
@@ -116,6 +122,12 @@ export function jsCollectionRenderers(decimal: string): JsCollectionRenderers {
     take: (recv, args) => `${recv}.slice(0, ${args[0]})`,
     skip: (recv, args) => `${recv}.slice(${args[0]})`,
     join: (recv, args) => `${recv}.join(${args[0]})`,
+    // `list + item`, a new list.  An `X id[]` is a set (D-REFCOLL-SET), so a member it
+    // already holds is not added twice, as `+=` does not.
+    [LIST_PLUS_ITEM]: (recv, args, e) => {
+      const longer = `[...${recv}, ${args[0]}]`;
+      return receiverElement(e)?.kind === "id" ? `[...new Set(${longer})]` : longer;
+    },
     // min/max return the PROJECTED value, empty → null.  Uniform comparator-
     // reduce works for number/string/Date via `<`/`>`.  Money is decimal.js
     // `Decimal` — its `<`/`>` operators don't compare, so a money projection
@@ -163,6 +175,12 @@ function projectionBodyIsMoney(e?: Extract<ExprIR, { kind: "method-call" }>): bo
   return bodyT?.kind === "primitive" && bodyT.name === "money";
 }
 
+/** The element type of the collection an op is called on. */
+function receiverElement(e?: Extract<ExprIR, { kind: "method-call" }>): TypeIR | undefined {
+  const rt = e?.receiverType.kind === "optional" ? e.receiverType.inner : e?.receiverType;
+  return rt?.kind === "array" ? rt.element : undefined;
+}
+
 /** The VALUE-equality method a collection op's element type carries, or null
  *  when the element compares correctly with JS identity (`===`).
  *
@@ -179,10 +197,7 @@ function projectionBodyIsMoney(e?: Extract<ExprIR, { kind: "method-call" }>): bo
 function receiverElementEqMethod(
   e?: Extract<ExprIR, { kind: "method-call" }>,
 ): "eq" | "equals" | null {
-  const rt = e?.receiverType;
-  if (!rt) return null;
-  const unwrapped = rt.kind === "optional" ? rt.inner : rt;
-  const elem = unwrapped.kind === "array" ? unwrapped.element : undefined;
+  const elem = receiverElement(e);
   if (elem?.kind === "primitive" && elem.name === "money") return "eq";
   if (elem?.kind === "valueobject") return "equals";
   return null;

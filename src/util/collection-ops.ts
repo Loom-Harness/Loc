@@ -100,6 +100,10 @@ export const COLLECTION_OP_SIGNATURES: ReadonlyArray<CollectionOpSignature> = [
   { name: "avg", params: [optionalProjection], returns: "mean" },
 ];
 
+/** The IR's name for `list + item`: a new list, one item longer.  Not a row of the
+ *  catalogue above, because the language has no method spelling for it. */
+export const LIST_PLUS_ITEM = "plusItem";
+
 const BY_NAME = new Map(COLLECTION_OP_SIGNATURES.map((o) => [o.name, o]));
 
 export function isCollectionOp(name: string): boolean {

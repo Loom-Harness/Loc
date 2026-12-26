@@ -321,3 +321,11 @@ export function tyKey(t: Ty): string {
     }
   }
 }
+
+/** The declaration behind a value `with { … }` can copy: a value object, or a payload
+ *  record that is no union.  Both are values: equal fields make an equal value. */
+export function changeableDecl(type: Ty): ValueObject | PayloadDecl | undefined {
+  if (type.kind === "valueobject") return type.ref;
+  if (type.kind !== "record" || type.shape.of !== "payload") return undefined;
+  return type.shape.ref.variants.length === 0 ? type.shape.ref : undefined;
+}
