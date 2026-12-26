@@ -21,9 +21,22 @@ export interface RouteRead {
   operationId: string;
   /** Absolute wire path, `API_BASE_PATH` included (`/api/orders/{id}/history`). */
   path: string;
-  params: readonly { name: string; location: "path" | "query"; wire: string }[];
+  params: readonly { name: string; location: "path" | "query"; wire: string; type: TypeIR }[];
   returnType: TypeIR;
 }
+
+/** What a page holds for a slot of the URL that is no text: a `0` and a `false` are given as
+ *  any other value.  A page's own parameter arrives as text, whatever its type. */
+function heldAs(type: TypeIR): "number" | "boolean" | "Decimal" | undefined {
+  const t = type.kind === "optional" ? type.inner : type;
+  if (t.kind !== "primitive") return undefined;
+  if (t.name === "money") return "Decimal";
+  if (t.name === "bool") return "boolean";
+  return ["int", "long", "decimal"].includes(t.name) ? "number" : undefined;
+}
+
+const isGiven = (p: { name: string; type: TypeIR }): string =>
+  heldAs(p.type) ? `${p.name} != null && ${p.name} !== ""` : `!!${p.name}`;
 
 /** The hook a route read binds: `use<OperationId>`. */
 export function routeHookName(operationId: string): string {
@@ -41,6 +54,7 @@ export function buildRoutesApiModule(
   const body: string[] = [];
   const needed = new Map<string, Set<string>>();
   let usesSeg = false;
+  let usesDecimal = false;
   for (const r of reads) {
     const paged =
       r.returnType.kind === "genericInstance" && r.returnType.ctor === "paged"
@@ -66,21 +80,24 @@ export function buildRoutesApiModule(
       needed.set(from, (needed.get(from) ?? new Set()).add(name));
     }
     const signature = r.params
-      .map((p) =>
-        p.location === "path"
-          ? `${p.name}: string | undefined`
-          : `${p.name}?: string | number | boolean | null`,
-      )
+      .map((p) => {
+        const money = heldAs(p.type) === "Decimal";
+        usesDecimal ||= money;
+        if (p.location === "query")
+          return `${p.name}?: string | number | boolean${money ? " | Decimal" : ""} | null`;
+        return `${p.name}: string${heldAs(p.type) ? ` | ${heldAs(p.type)}` : ""} | undefined`;
+      })
       .join(", ");
     const pathParams = r.params.filter((p) => p.location === "path");
     const queryParams = r.params.filter((p) => p.location === "query");
     const template = r.path.slice(API_BASE_PATH.length).replace(/\{([^}]+)\}/g, (_m, w: string) => {
       const p = pathParams.find((q) => q.wire === w);
       usesSeg = true;
-      return `\${pathSegment(${p ? p.name : w})}`;
+      const value = p ? p.name : w;
+      const held = p && heldAs(p.type);
+      return `\${pathSegment(${held && held !== "number" ? `String(${value})` : value})}`;
     });
-    const enabled =
-      pathParams.length > 0 ? pathParams.map((p) => `!!${p.name}`).join(" && ") : "true";
+    const enabled = pathParams.length > 0 ? pathParams.map(isGiven).join(" && ") : "true";
     body.push(`export function ${routeHookName(r.operationId)}(${signature}) {`);
     body.push(`  return useQuery({`);
     body.push(
@@ -115,6 +132,7 @@ export function buildRoutesApiModule(
   lines.push(
     usesSeg ? `import { api, pathSegment } from "./client";` : `import { api } from "./client";`,
   );
+  if (usesDecimal) lines.push(`import type Decimal from "decimal.js";`);
   for (const [from, names] of [...needed].sort(([a], [b]) => a.localeCompare(b))) {
     lines.push(`import { ${[...names].sort().join(", ")} } from "${from}";`);
   }
