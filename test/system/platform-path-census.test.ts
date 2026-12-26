@@ -14,6 +14,7 @@ import {
   HANDSHAKE_PATHS,
   OPERATIONS_PATHS,
   RESERVED_API_SEGMENTS,
+  reservedAddressOf,
   SIGN_IN_FREE_PATHS,
 } from "../../src/util/platform-paths.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
@@ -58,6 +59,21 @@ describe("platform-path census", () => {
         .map((e) => e.path.split("/")[2]),
     );
     expect([...reached].sort()).toEqual(["auth", "files", "realtime"]);
+  });
+
+  // The backends match their list by string prefix, the check by whole segment.
+  // The two agree on every address a modelled route can have.
+  it.each([
+    ...SIGN_IN_FREE_PATHS,
+    ...Object.values(HANDSHAKE_PATHS),
+  ])("no modelled route extends %s", (listed) => {
+    for (const address of [listed, `${listed}x`, `${listed}-x`, `${listed}/x`]) {
+      if (address.startsWith(`${API_BASE_PATH}/`))
+        expect(reservedAddressOf(address.slice(API_BASE_PATH.length)), address).toBeDefined();
+      // Every modelled route is served under the api base, so an entry outside
+      // it is out of reach unless it is a prefix of the base itself.
+      else expect(`${API_BASE_PATH}/`.startsWith(listed), address).toBe(false);
+    }
   });
 
   // Absence is the claim (the list holds nothing the table does not), which no
