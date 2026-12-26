@@ -1,3 +1,5 @@
+version 1
+
 // The canonical `create` / `destroy` AUTHORIZATION GATE on the Phoenix backend.
 //
 // On Phoenix the gate lives in the CONTEXT, not the controller: a second caller

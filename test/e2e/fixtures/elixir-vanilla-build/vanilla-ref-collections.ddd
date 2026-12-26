@@ -1,3 +1,5 @@
+version 1
+
 // Ref collections (`X id[]`) + collection mutation + `.contains` on the vanilla
 // (plain Ecto) backend — a port of the former roster fixture.  Exercises
 // `Pokemon id[]` association fields, `+=`/`-=` collection mutation in operations,

@@ -10,6 +10,8 @@
 // `PriorityBadge` is a hand-written component nobody has written: the page shows
 // the stub `ddd scaffold` writes for it.
 
+version 1
+
 system RouteReadUiSystem {
   subdomain Desk {
     context Support has handlers, dashboard {

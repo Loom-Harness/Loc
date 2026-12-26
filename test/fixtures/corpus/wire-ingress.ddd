@@ -1,3 +1,5 @@
+version 1
+
 // A malformed MONEY at the wire is the CLIENT's fault: 422 with an `errors[]`
 // entry naming the field by JSON pointer and node's message — never a 500 from
 // a parse inside the controller (M-T6.48).

@@ -1,3 +1,5 @@
+version 1
+
 // A declared default holds however a row comes to be, on node: a field no
 // client sends, and an input a handler leaves out of its own create.  Each
 // default here is computed or reads the clock or the principal, so none of

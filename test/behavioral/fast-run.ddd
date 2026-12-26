@@ -1,3 +1,5 @@
+version 1
+
 // Read by the `fast-run` check (fast-run.mjs): tests that pass beside tests that
 // FAIL, so the check sees both verdicts come back from both runs.  Not a corpus
 // case — the corpus holds only tests that pass.

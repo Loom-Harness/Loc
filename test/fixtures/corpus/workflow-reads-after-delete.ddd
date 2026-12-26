@@ -1,3 +1,5 @@
+version 1
+
 // A row a workflow body removed through a command reads as absent for the rest
 // of the body: the handler's delete and the read share the body's transaction.
 // `tip` is the project's only `money`: the workflow route's request schema names

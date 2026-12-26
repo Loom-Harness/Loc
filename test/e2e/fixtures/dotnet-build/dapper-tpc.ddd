@@ -6,6 +6,8 @@
 // agnostic (it delegates to each concrete's `All()`).  Build under
 // `dotnet build /warnaserror`.
 
+version 1
+
 system DapperTpc {
   api PartyApi has routes(of: Registry)
 

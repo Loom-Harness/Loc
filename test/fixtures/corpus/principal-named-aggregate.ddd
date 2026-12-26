@@ -1,3 +1,5 @@
+version 1
+
 // An aggregate named `User` beside the auth principal, whose generated type is
 // also `User` on every backend (D-RESERVED-GENERATED-NAMES admits the name).
 // The two meet in the units that name both: the aggregate's own module (an

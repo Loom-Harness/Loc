@@ -1,0 +1,12 @@
+{
+  "api/adapters/stripe-gateway.ts": {
+    "Billing$PaymentGateway": "interface Billing$PaymentGateway",
+    "Billing$PaymentGateway.charge": "charge(token: string, amount: number, opts: { idempotencyKey: string; }): Promise<({ type: \"ChargeRef\"; ref: string; } | { type: \"CardDeclined\"; reason: string; })>;",
+    "Billing$PaymentGateway.quote": "quote(amount: number): Promise<number>;",
+    "StripeGatewaySettings": "interface StripeGatewaySettings",
+    "StripeGatewaySettings.apiKey": "apiKey: string;",
+    "StripeGatewaySettings.baseUrl": "baseUrl: string;",
+    "StripeGatewaySettings.region": "region?: string | undefined;",
+    "stripeGateway": "export function stripeGateway(_settings: StripeGatewaySettings): Billing$PaymentGateway;"
+  }
+}

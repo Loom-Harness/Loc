@@ -1,0 +1,130 @@
+// Inventory context wrapped in a system for the playground's
+// Preview pane.  Body matches `inventory.ddd`; the system block
+// adds a node backend + a `web` deployable (React ui) so the generator emits a
+// frontend the iframe can mount.
+
+version 1
+
+system InventorySystem {
+
+  // Warehouse-y amber for the demo — physical-goods vibe.
+  theme {
+    primary: "#f59e0b"
+    radius: "lg"
+  }
+
+  subdomain Inventory {
+    context Inventory has handlers {
+
+      enum ReservationStatus { Held, Released, Consumed }
+
+      valueObject Quantity {
+        value: int
+        invariant quantityCannotBeNegative: value >= 0
+      }
+
+      event ItemReserved {
+        warehouse: Warehouse id,
+        sku: string,
+        qty: int
+      }
+
+      // Emitted by the ReservationTracker saga (below) and folded by its
+      // apply(...) — an event the workflow owns, so it lands on the saga's
+      // own `<wf>_events` stream.
+      event ReservationRecorded {
+        warehouse: Warehouse id,
+        units: int
+      }
+
+      // Carries the events the ReservationTracker saga reacts to / emits, so
+      // the dispatcher wires its create/on reactors (which append to the
+      // saga's stream).
+      channel Reservations {
+        carries: [ItemReserved, ReservationRecorded]
+        delivery: broadcast
+        retention: ephemeral
+      }
+
+      aggregate Warehouse is optimisticallyConcurrent, has crud {
+        code: string check warehouseCodeIsRequired: code.trim().length > 0
+        contains stocks: Stock[]
+
+        function totalUnits(): int = stocks.sum(s => s.onHand.value)
+
+        operation reserve(sku: string, qty: int) {
+          precondition reservedQuantityMustBePositive: qty > 0
+          emit ItemReserved { warehouse: id, sku: sku, qty: qty }
+        }
+
+        entity Stock {
+          sku: string check stockSkuIsRequired: sku.trim().length > 0
+          onHand: Quantity
+          reserved: Quantity
+          derived available: Quantity = Quantity { value: onHand.value - reserved.value }
+          invariant cannotReserveMoreThanIsOnHand: onHand.value >= reserved.value
+        }
+        derived display: string = code
+      }
+
+      criterion WarehousesByCode(code: string) of Warehouse = this.code == code
+
+      // Workflow: demonstrates non-transactional orchestration —
+      // load a warehouse and record a reservation against it.  The
+      // workflow's precondition guards inputs before any aggregate
+      // mutation, so a bad request never touches the DB.
+      // Invoke via POST /workflows/record_reservation with body
+      //   { warehouseId, sku, qty }
+      workflow recordReservation {
+        create(warehouseId: Warehouse id, sku: string, qty: int) {
+          precondition quantityMustBePositive: qty > 0
+          precondition skuIsRequired: sku.trim().length > 0
+          send ReserveWarehouse { id: warehouseId, sku: sku, qty: qty }
+        }
+      }
+
+      // Event-sourced workflow: an observable saga keyed by warehouse that
+      // accrues reserved units through its OWN emitted ReservationRecorded
+      // events (every emit is folded by an apply(...), so it lands on the
+      // saga's `<wf>_events` stream).  Started by ItemReserved, it re-records
+      // the reservation as a folded event.  Being correlation-bearing +
+      // observable, the `pages(of: …)` above emits its read-only
+      // `<Wf>InstancesList` / `<Wf>InstanceDetail` instance pages — exercising
+      // the ES-workflow scaffold-instance-pages path on the generated
+      // react/svelte/vue build gates.
+      workflow ReservationTracker persistedAs: eventLog {
+        warehouseId: Warehouse id   // correlation field → stream key
+        reservedUnits: int          // folded state
+
+        create(r: ItemReserved) by r.warehouse {
+          emit ReservationRecorded { warehouse: r.warehouse, units: r.qty }
+        }
+        on(r: ItemReserved) by r.warehouse {
+          emit ReservationRecorded { warehouse: r.warehouse, units: r.qty }
+        }
+        apply(rec: ReservationRecorded) { reservedUnits := reservedUnits + rec.units }
+      }
+    }
+  }
+
+  ui WebApp has pages(of: [InventoryApi]), home {
+  }
+
+  storage primary { type: postgres }
+  resource inventoryState { for: Inventory, kind: state, use: primary }
+
+  api InventoryApi has routes(of: Inventory)
+  deployable api {
+    platform: node contexts: [Inventory]
+    dataSources: [inventoryState] port: 3000
+    serves: InventoryApi
+  }
+  deployable webApp { platform: web design: shadcn targets: api ui: WebApp { InventoryApi: api } port: 3001 }
+}
+
+language Domain {
+  term Warehouse { plural: Warehouses }
+  term Stock { plural: Stocks }
+  term recordReservation { plural: recordReservations }
+  term ReservationTracker { plural: ReservationTrackers }
+}

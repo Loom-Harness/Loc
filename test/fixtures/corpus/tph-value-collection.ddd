@@ -1,3 +1,5 @@
+version 1
+
 // A TPH concrete with a value-object array field (`lines: Line[]`).  The
 // concrete owns no table — its row lives in the base's shared `parties` table —
 // but its elements still need their id-less child table, `customer_lines`,

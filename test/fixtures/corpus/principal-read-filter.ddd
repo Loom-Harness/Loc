@@ -1,3 +1,5 @@
+version 1
+
 // An AUTHOR-WRITTEN read filter that reads the request principal — a row-level
 // "my own records" query spelled directly in a `find`'s / `retrieval`'s `where`,
 // rather than derived by a tenancy capability.

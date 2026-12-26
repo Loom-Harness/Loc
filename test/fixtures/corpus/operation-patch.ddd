@@ -1,3 +1,5 @@
+version 1
+
 // `patch(…)` in `operation update` (RS-47) on the two ways a route reaches it:
 // the scaffolded handler and a hand-written one that passes its command whole.
 // A `requires` on the update holds on both, an absent key keeps the stored

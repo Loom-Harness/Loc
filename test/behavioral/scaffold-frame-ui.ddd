@@ -1,3 +1,5 @@
+version 1
+
 // The frame `scaffold` writes around its pages, in a browser.
 //
 // The ui writes no `frame:`; the scaffold writes one with a menu of the

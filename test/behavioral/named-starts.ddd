@@ -1,3 +1,5 @@
+version 1
+
 // Every command `create` of a workflow has its own route: the unnamed one at
 // `/workflows/<workflow>`, each named one at `/workflows/<workflow>/<name>`,
 // also where the workflow's own starter is event-driven (`Watch`).  A named

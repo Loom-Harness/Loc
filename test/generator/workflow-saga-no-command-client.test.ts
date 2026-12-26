@@ -5,11 +5,11 @@
 // if called.  The saga's read-only instance hooks stay.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import type { WorkflowIR } from "../../src/ir/types/loom-ir.js";
 import { frontendRequestNames } from "../../src/ir/util/request-names.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { validate } from "../_helpers/versioned.js";
 
 const SYS = (opts: {
   withCommand: boolean;

@@ -1,9 +1,12 @@
+version 1
+
 // A replaced part carries its field gates: an operation that puts a part built from what
 // the caller sent in the place of another asks for the read right of its masked fields,
 // as an assignment to a plain masked field does (docs/auth.md → "Where a masked value flows").
 system ReplacedPartGates {
   roles { agent staff }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context C has handlers {
       aggregate Job is optimisticallyConcurrent, has crud {

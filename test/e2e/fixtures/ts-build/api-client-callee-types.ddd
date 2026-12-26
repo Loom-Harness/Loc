@@ -1,3 +1,5 @@
+version 1
+
 // A caller reads another deployable's aggregate through a typed api client: the
 // client declares the callee's enums, value objects, parts and money reader
 // itself, and the caller type-checks (LOOM_TS_BUILD).

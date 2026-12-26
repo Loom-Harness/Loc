@@ -1,3 +1,5 @@
+version 1
+
 // A context that writes its own `<W>Instance` record answers an instance as that
 // record lists it.  State the record leaves out reaches no caller: not from a
 // handler that returns the instance or a page of them, and not from a `create` that

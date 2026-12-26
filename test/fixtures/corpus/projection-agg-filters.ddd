@@ -1,3 +1,5 @@
+version 1
+
 // Query-time projection AGGREGATIONS × capability filters — the crossing no
 // other corpus fixture makes.  `projection-aggregation.ddd` and
 // `projection-groupby.ddd` cover the two aggregation SHAPES; `tenancy-owned.ddd`

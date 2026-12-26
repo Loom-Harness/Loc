@@ -1,0 +1,449 @@
+// Storefront — the flagship showcase domain.  It deliberately fuses
+// the two shapes the older examples demonstrated separately:
+//
+//   • a Sales-style AGGREGATE TREE — `Order` contains `OrderLine`
+//     parts, with a `Money` value-object, a `derived` rollup and an
+//     enum lifecycle (Draft → Confirmed); and
+//   • a Banking-style TRANSACTIONAL SAGA — a `Wallet` aggregate with
+//     a balance invariant, and a `checkout` workflow that debits the
+//     wallet AND creates/confirms the order in one transaction, so an
+//     insufficient balance rolls the whole thing back.
+//
+// This is the Hono + React variant: it boots in the playground's
+// runtime worker (PGlite) and previews the generated React SPA in the
+// iframe.  `storefront-dotnet.ddd` and `storefront-elixir.ddd` lower
+// the same domain onto .NET (EF Core + Mediator) and Elixir (Phoenix
+// LiveView on plain Ecto) — pick all three from the dropdown to diff
+// the backends.
+
+version 1
+
+// ---------------------------------------------------------------------------
+// Traceability (see docs/traceability.md): requirement ─► solution
+// (entitles code); testCase (verifies + covers); aggregate `test "…"
+// verifies <TC>` is the executable proof.  `ddd generate system` turns
+// the aggregate `test` blocks into runnable vitest specs and emits
+// coverage + gaps reports under `.loom/`.
+// ---------------------------------------------------------------------------
+requirement US-001 {
+  type: UserStory
+  title: "A customer can check out an order paid from their wallet"
+  status: InProgress
+}
+
+requirement AC-001 parent US-001 {
+  type: AcceptanceCriteria
+  title: "An order can only be confirmed when it has at least one line"
+}
+
+requirement AC-002 parent US-001 {
+  type: AcceptanceCriteria
+  title: "A wallet cannot be debited below zero"
+}
+
+requirement AC-003 parent US-001 {
+  type: AcceptanceCriteria
+  title: "Checkout creates a confirmed order and debits the wallet atomically"
+}
+
+system StorefrontSystem {
+
+  // Storefront violet — retail/commerce vibe.
+  theme {
+    primary: "#7c3aed"
+    neutral: "#64748b"
+    radius: "md"
+    fontFamily: "Inter, system-ui, sans-serif"
+  }
+
+  subdomain Storefront {
+    context Storefront has handlers, getHandler(of: ByEmail) {
+
+      enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
+      enum WalletStatus { Open, Frozen, Closed }
+
+      event OrderConfirmed { order: Order id, at: datetime }
+      event WalletToppedUp { wallet: Wallet id, amount: Money, at: datetime }
+      event WalletDebited { wallet: Wallet id, amount: Money, at: datetime }
+
+      aggregate Customer is optimisticallyConcurrent, has crud {
+        name: string check nameIsRequired: name.trim().length > 0
+        email: string
+        invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
+        invariant nameIsTooLong: name.length <= 100
+        derived display: string = name
+      }
+
+      aggregate Product is optimisticallyConcurrent, has crud {
+        sku: string
+        price: Money
+        invariant skuMustUseUppercaseLettersDigitsAndDashes: sku.matches("^[A-Z0-9][A-Z0-9-]{0,31}$")
+        derived display: string = sku
+      }
+
+      // Banking-style aggregate: a balance with a non-negative
+      // invariant and deposit/withdraw-shaped operations.
+      aggregate Wallet is optimisticallyConcurrent, has crud {
+        ownerId: Customer id
+        status: WalletStatus
+        balance: Money
+        openedAt: datetime
+        closedAt: datetime?
+
+        function isMutable(): bool = status == Open
+
+        invariant balanceCannotBeNegative: balance.amount >= 0
+        invariant closedAtCannotPrecedeOpenedAt: closedAt == null || closedAt >= openedAt
+
+        operation topUp(amount: Money) {
+          precondition walletMustBeOpenToTopUp: isMutable()
+          precondition topUpAmountMustBePositive: amount.amount > 0
+          precondition topUpCurrencyMustMatchWallet: amount.currency == balance.currency
+          balance := Money { amount: balance.amount + amount.amount, currency: balance.currency }
+          emit WalletToppedUp { wallet: id, amount: amount, at: now() }
+        }
+
+        operation debit(amount: Money) {
+          precondition walletMustBeOpenToDebit: isMutable()
+          precondition debitAmountMustBePositive: amount.amount > 0
+          precondition debitCurrencyMustMatchWallet: amount.currency == balance.currency
+          precondition balanceMustCoverTheDebit: balance.amount >= amount.amount
+          balance := Money { amount: balance.amount - amount.amount, currency: balance.currency }
+          emit WalletDebited { wallet: id, amount: amount, at: now() }
+        }
+
+        operation freeze(reason: string) {
+          precondition onlyOpenWalletsCanBeFrozen: status == Open
+          precondition freezeReasonIsRequired: reason.trim().length > 0
+          status := Frozen
+        }
+      }
+
+      // Sales-style aggregate tree: an Order contains OrderLine parts.
+      aggregate Order is optimisticallyConcurrent, has crud {
+        customerId: Customer id
+        status: OrderStatus
+        placedAt: datetime
+        contains lines: OrderLine[]
+
+        derived lineCount: int = lines.count
+
+        invariant confirmedOrderMustHaveAtLeastOneLine: lines.count > 0 when status == Confirmed
+
+        function isMutable(): bool = status == Draft
+
+        operation addLine(productId: Product id, unitPrice: Money, qty: int) {
+          precondition onlyDraftOrdersCanTakeNewLines: isMutable()
+          precondition quantityMustBePositive: qty > 0
+          lines += OrderLine {
+            productId: productId,
+            unitPrice: unitPrice,
+            quantity: qty
+          }
+        }
+
+        operation confirm() {
+          precondition onlyDraftOrdersCanBeConfirmed: isMutable()
+          precondition orderMustHaveAtLeastOneLine: lines.count > 0
+          status := Confirmed
+          emit OrderConfirmed { order: id, at: now() }
+        }
+
+        entity OrderLine {
+          productId: Product id
+          unitPrice: Money
+          quantity: int
+          invariant lineQuantityMustBePositive: quantity > 0
+        }
+
+        test "adding a line then confirming yields a confirmed order" verifies TC-001 {
+          let order = Order.create(
+            customerId: "00000000-0000-0000-0000-000000000001",
+            status: Draft,
+            placedAt: "2024-01-01T00:00:00Z"
+          )
+          order.addLine("00000000-0000-0000-0000-000000000002", Money { amount: 5.00, currency: USD }, 2)
+          order.confirm()
+          expect(order.status).toBe(Confirmed)
+          expect(order.lines.count).toBe(1)
+        }
+
+        test "lines cannot be added once the order is confirmed" verifies TC-001 {
+          let order = Order.create(
+            customerId: "00000000-0000-0000-0000-000000000001",
+            status: Draft,
+            placedAt: "2024-01-01T00:00:00Z"
+          )
+          order.addLine("00000000-0000-0000-0000-000000000002", Money { amount: 5.00, currency: USD }, 2)
+          order.confirm()
+          expect(order.addLine("00000000-0000-0000-0000-000000000002", Money { amount: 5.00, currency: USD }, 1)).toThrow()
+        }
+      }
+
+      criterion ByEmail(email: string) of Customer = this.email == email
+      criterion WalletsByOwner(owner: Customer id) of Wallet = this.ownerId == owner
+      criterion WalletsOpenByOwner(owner: Customer id) of Wallet = this.ownerId == owner && this.status == Open
+      query ListWalletsByOwner { owner: Customer id }
+      queryHandler ListWalletsByOwner(q: ListWalletsByOwner): Wallet[] {
+        let r = Wallet.all(WalletsByOwner(q.owner))
+        return r
+      }
+      query ListWalletsOpenByOwner { owner: Customer id }
+      queryHandler ListWalletsOpenByOwner(q: ListWalletsOpenByOwner): Wallet[] {
+        let r = Wallet.all(WalletsOpenByOwner(q.owner))
+        return r
+      }
+
+      // The saga: create + confirm the order AND debit the wallet in
+      // one transaction.  If the wallet lacks the funds, `debit`'s
+      // precondition throws and the order creation rolls back too.
+      // Invoke via POST /workflows/checkout with body
+      //   { customerId, walletId, productId, unitPrice: { amount, currency }, qty }
+      workflow checkout transactional {
+        create(customerId: Customer id, walletId: Wallet id, productId: Product id, unitPrice: Money, qty: int) {
+          precondition quantityMustBePositive: qty > 0
+          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
+          send AddLine { id: order, productId: productId, unitPrice: unitPrice, qty: qty }
+          send ConfirmOrder { id: order }
+          send DebitWallet { id: walletId, amount: Money { amount: unitPrice.amount * qty, currency: unitPrice.currency } }
+        }
+      }
+    }
+  }
+
+  ui WebApp has pages(of: [StorefrontApi]), home {
+  }
+
+  // A criterion has no route of its own: the two owner-scoped reads the e2e
+  // drives are routed queryHandlers over them.
+  api StorefrontApi has routes(of: Storefront), getRoute(of: ByEmail) {
+    route GET "/wallets/by_owner/{owner}" send Storefront.ListWalletsByOwner
+    route GET "/wallets/open_by_owner/{owner}" send Storefront.ListWalletsOpenByOwner
+  }
+
+  storage primary { type: postgres }
+  resource storefrontState { for: Storefront, kind: state, use: primary }
+
+  deployable api {
+    platform: node, contexts: [Storefront],
+    dataSources: [storefrontState], serves: StorefrontApi, port: 3000
+  }
+  deployable webApp { platform: web design: shadcn targets: api ui: WebApp { StorefrontApi: api } port: 3001 }
+
+  // System e2e tests.  `against api` (Hono) lowers to vitest + fetch.
+  test e2e "create a product and read it back" against api {
+    let p = StorefrontApi.createProduct(sku: "WIDGET-1", price: { amount: money("9.99"), currency: USD })
+    let read = StorefrontApi.getProductById(id: p.id)
+    expect(read.sku).toBe("WIDGET-1")
+
+    // The collection root and the canonical DELETE — the two derived routes of
+    // this aggregate that had no caller.  This block runs first, so its row is
+    // the whole table, and the product is the one no order line points at
+    // (`OrderLine.productId` is a real foreign key, so a referenced product is
+    // not deletable on a backend running the emitted migration chain).
+    let listed = StorefrontApi.listProducts()
+    expect(listed.items.length).toBe(1)
+    expect(listed.total).toBe(1)
+    StorefrontApi.destroyProduct(id: p.id)
+    expect(StorefrontApi.getProductById(id: p.id)).toThrow(404)
+    let empty = StorefrontApi.listProducts()
+    expect(empty.items.length).toBe(0)
+    expect(empty.total).toBe(0)
+  }
+
+  // Static named find (`GET /customers/by_email`) must NOT be shadowed by
+  // the `GET /customers/{id}` param route (whose id is uuid-validated): a
+  // request to /by_email is reachable and returns the matching customer,
+  // not a 422 from the /{id} uuid check.  Regression guard for the
+  // route-registration-order bug.
+  test e2e "find a customer by its static by_email route" against api {
+    let cust = StorefrontApi.createCustomer(name: "Email Lookup", email: "lookup@acme.test")
+    let found = StorefrontApi.getCustomerByEmail(email: "lookup@acme.test")
+    expect(found.id).toBe(cust.id)
+    expect(found.name).toBe("Email Lookup")
+
+    // The collection ROOT, read right beside the static named find this block
+    // exists to protect.  Both are `GET` under `/api/customers` — one at
+    // `/by_email`, one at the bare root — and the root is registered LAST on
+    // every backend precisely so `/{id}` cannot shadow it.  Reading the two in
+    // one block is what makes the registration order observable at runtime.
+    let listed = StorefrontApi.listCustomers()
+    expect(listed.items.length).toBe(1)
+    expect(listed.total).toBe(1)
+
+    // …and the DELETE, on the one customer no wallet or order references.
+    StorefrontApi.destroyCustomer(id: cust.id)
+    expect(StorefrontApi.getCustomerById(id: cust.id)).toThrow(404)
+    expect(StorefrontApi.getCustomerByEmail(email: "lookup@acme.test")).toThrow(404)
+    let empty = StorefrontApi.listCustomers()
+    expect(empty.items.length).toBe(0)
+    expect(empty.total).toBe(0)
+  }
+
+  test e2e "top up a wallet then check out an order" against api verifies TC-002 {
+    let cust = StorefrontApi.createCustomer(name: "Buyer", email: "buyer@acme.test")
+    let prod = StorefrontApi.createProduct(sku: "WIDGET-2", price: { amount: money("5.00"), currency: USD })
+    let wallet = StorefrontApi.createWallet(ownerId: cust.id,
+      status: Open,
+      balance: { amount: money("0.0"), currency: USD },
+      openedAt: "2024-01-01T00:00:00Z")
+    StorefrontApi.topUp(id: wallet.id, amount: { amount: money("50.0"), currency: USD })
+    let read = StorefrontApi.getWalletById(id: wallet.id)
+    expect(read.balance.amount).toBe("50.0000")
+  }
+
+  // The CRUDISH WRITE PATH of this example, which had no runtime caller on any
+  // of its four aggregates — `POST /api/<aggs>/{id}/update` (204, empty body)
+  // was emitted, mounted and spec-gated everywhere and driven nowhere.  Each
+  // update below is followed by the by-id read that proves it landed, and the
+  // wallet/order halves also drive the declared finds and lifecycle operations
+  // the same scenario passes through.
+  test e2e "the crud update path writes every aggregate of this system" against api {
+    let cust = StorefrontApi.createCustomer(name: "Updatable", email: "up@acme.test")
+    StorefrontApi.updateCustomer(id: cust.id, name: "Updated", email: "up2@acme.test")
+    let readCust = StorefrontApi.getCustomerById(id: cust.id)
+    expect(readCust.name).toBe("Updated")
+    expect(readCust.email).toBe("up2@acme.test")
+
+    let prod = StorefrontApi.createProduct(sku: "UPD-1", price: { amount: money("5.00"), currency: USD })
+    StorefrontApi.updateProduct(id: prod.id, sku: "UPD-2", price: { amount: money("7.50"), currency: USD })
+    let readProd = StorefrontApi.getProductById(id: prod.id)
+    expect(readProd.sku).toBe("UPD-2")
+    expect(readProd.price.amount).toBe("7.5000")
+
+    // Wallet: the update input spans an id reference, an enum, a value object,
+    // a timestamp AND an unset optional (`closedAt`) in one body.
+    let wallet = StorefrontApi.createWallet(ownerId: cust.id,
+      status: Open,
+      balance: { amount: money("10.0"), currency: USD },
+      openedAt: "2024-01-01T00:00:00Z")
+    StorefrontApi.updateWallet(id: wallet.id, ownerId: cust.id,
+      status: Open,
+      balance: { amount: money("25.0"), currency: USD },
+      openedAt: "2024-03-03T09:00:00Z")
+    let readWallet = StorefrontApi.getWalletById(id: wallet.id)
+    expect(readWallet.balance.amount).toBe("25.0000")
+    expect(readWallet.status).toBe(Open)
+    // The two criterion reads over the columns the update just wrote — one
+    // owner-scoped, one additionally status-scoped, so the pair discriminates.
+    let owned = StorefrontApi.listWalletsByOwner(owner: cust.id)
+    expect(owned.length).toBe(1)
+    let open = StorefrontApi.listWalletsOpenByOwner(owner: cust.id)
+    expect(open.length).toBe(1)
+    // The debit half of the banking pair (topUp is driven above), then the
+    // state transition that takes the wallet out of `openByOwner`.
+    StorefrontApi.debitWallet(id: wallet.id, amount: { amount: money("5.0"), currency: USD })
+    let debited = StorefrontApi.getWalletById(id: wallet.id)
+    expect(debited.balance.amount).toBe("20.0000")
+    StorefrontApi.freezeWallet(id: wallet.id, reason: "audit")
+    let frozen = StorefrontApi.getWalletById(id: wallet.id)
+    expect(frozen.status).toBe(Frozen)
+    let stillOwned = StorefrontApi.listWalletsByOwner(owner: cust.id)
+    expect(stillOwned.length).toBe(1)
+    let noneOpen = StorefrontApi.listWalletsOpenByOwner(owner: cust.id)
+    expect(noneOpen.length).toBe(0)
+
+    // Order: created, lined and confirmed through the api (the checkout
+    // workflow is the only thing that had ever built one), then rewritten
+    // through the crud update while its containment stays untouched.
+    let ord = StorefrontApi.createOrder(customerId: cust.id, status: Draft, placedAt: "2024-01-01T00:00:00Z")
+    StorefrontApi.addLine(id: ord.id, productId: prod.id, unitPrice: { amount: money("7.50"), currency: USD }, qty: 2)
+    StorefrontApi.confirmOrder(id: ord.id)
+    let readOrd = StorefrontApi.getOrderById(id: ord.id)
+    expect(readOrd.status).toBe(Confirmed)
+    expect(readOrd.lines.length).toBe(1)
+    StorefrontApi.updateOrder(id: ord.id, customerId: cust.id, status: Shipped, placedAt: "2024-04-04T08:00:00Z")
+    let shipped = StorefrontApi.getOrderById(id: ord.id)
+    expect(shipped.status).toBe(Shipped)
+    expect(shipped.lines.length).toBe(1)
+    expect(shipped.lineCount).toBe(1)
+
+    // ── the LIST and DELETE routes of the two remaining aggregates ────────
+    //
+    // Wallets: two rows exist by now (this block's and the checkout block's),
+    // and the pair proves the collection projection carries the `Money` value
+    // object and the UNSET optional (`closedAt`) the by-id reads above assert
+    // one row at a time.  Sorted by the TIMESTAMP rather than by the `status`
+    // enum that separates them: an enum column sorts by declaration order under
+    // a native pg enum type and lexicographically under `TEXT`, and the two
+    // schema sources of the node backend disagree about which it is — see the
+    // note in `test/behavioral/systems/sales.ddd`.
+    let wallets = StorefrontApi.listWallets(sortKey: "openedAt", sortDir: "asc")
+    expect(wallets.items.length).toBe(2)
+    expect(wallets.total).toBe(2)
+    StorefrontApi.destroyWallet(id: wallet.id)
+    expect(StorefrontApi.getWalletById(id: wallet.id)).toThrow(404)
+    let walletsLeft = StorefrontApi.listWallets()
+    expect(walletsLeft.items.length).toBe(1)
+    expect(walletsLeft.total).toBe(1)
+    // The owner-scoped read must lose the deleted wallet too — a delete that
+    // only stopped the by-id read would keep answering here.
+    let ownedAfter = StorefrontApi.listWalletsByOwner(owner: cust.id)
+    expect(ownedAfter.length).toBe(0)
+
+    // Orders: the aggregate with a CONTAINMENT, so its delete has to cascade
+    // the `order_lines` child (containment FKs are ON DELETE CASCADE, unlike
+    // the RESTRICT a cross-aggregate reference gets) — and the derived
+    // `lineCount` above is what makes the child's presence observable at all.
+    let orders = StorefrontApi.listOrders()
+    expect(orders.items.length).toBe(1)
+    expect(orders.total).toBe(1)
+    StorefrontApi.destroyOrder(id: ord.id)
+    expect(StorefrontApi.getOrderById(id: ord.id)).toThrow(404)
+    let noOrders = StorefrontApi.listOrders()
+    expect(noOrders.items.length).toBe(0)
+    expect(noOrders.total).toBe(0)
+  }
+
+  // Last: the checkout's order stays behind, and the blocks above count rows.
+  test e2e "checkout charges the wallet for every unit" against api {
+    let cust = StorefrontApi.createCustomer(name: "Three Units", email: "three@acme.test")
+    let prod = StorefrontApi.createProduct(sku: "WIDGET-3", price: { amount: money("5.00"), currency: USD })
+    let wallet = StorefrontApi.createWallet(ownerId: cust.id,
+      status: Open,
+      balance: { amount: money("50.0"), currency: USD },
+      openedAt: "2024-01-01T00:00:00Z")
+    StorefrontApi.startCheckout(customerId: cust.id,
+      walletId: wallet.id,
+      productId: prod.id,
+      unitPrice: { amount: money("5.00"), currency: USD },
+      qty: 3)
+    let charged = StorefrontApi.getWalletById(id: wallet.id)
+    expect(charged.balance.amount).toBe("35.0000")
+  }
+}
+
+solution SOL-001 for US-001 {
+  title: "Checkout orchestrates the Order tree and the Wallet balance in one transaction"
+  entitles [
+    Storefront.Storefront.Order.addLine,
+    Storefront.Storefront.Order.confirm,
+    Storefront.Storefront.Wallet.debit,
+    Storefront.Storefront.checkout
+  ]
+}
+
+testCase TC-001 verifies AC-001 {
+  title: "Add a line then confirm the order"
+  covers [
+    Storefront.Storefront.Order.addLine,
+    Storefront.Storefront.Order.confirm
+  ]
+}
+
+testCase TC-002 verifies AC-002 {
+  title: "A wallet top-up and debit keep the balance non-negative"
+  covers [
+    Storefront.Storefront.Wallet.topUp,
+    Storefront.Storefront.Wallet.debit
+  ]
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term Product { plural: Products }
+  term Wallet { plural: Wallets }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term checkout { plural: checkouts }
+}

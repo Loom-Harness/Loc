@@ -1,3 +1,5 @@
+version 1
+
 // Read audit: every row an answer serves leaves a `read` entry, and every tagged
 // value the caller's mask let through a `disclosure` entry naming whose it is.
 //

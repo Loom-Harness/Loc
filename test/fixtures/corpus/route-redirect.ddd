@@ -1,3 +1,5 @@
+version 1
+
 // A redirect is a success status the api keys by the sent record
 // (`httpStatus Go -> 302`) whose reply names the target in a
 // `header "Location"` binding; there is no redirect kind.  The Location must

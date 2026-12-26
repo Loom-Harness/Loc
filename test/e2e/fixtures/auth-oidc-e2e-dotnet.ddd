@@ -1,3 +1,5 @@
+version 1
+
 // OIDC runtime e2e (D-AUTH-OIDC): a .NET backend behind a bundled dev
 // Keycloak.  The .NET sibling of auth-oidc-e2e.ddd — same realm/client so
 // one bundled dev Keycloak serves both.  The test gets a real token for the

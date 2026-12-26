@@ -1,3 +1,5 @@
+version 1
+
 // DataGrid showcase — the TanStack-Table-backed interactive grid.
 //
 // Its own example rather than a page in `showcase.ddd`, because that fixture is

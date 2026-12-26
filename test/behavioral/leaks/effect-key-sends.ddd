@@ -1,3 +1,5 @@
+version 1
+
 // The stored results of the sends a workflow makes to another database
 // (effect-key-owners.mjs): whose they are, what a retry finds, and how long they
 // stay.  Drizzle only: MikroORM refuses such a send.

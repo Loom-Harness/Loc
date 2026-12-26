@@ -1,3 +1,5 @@
+version 1
+
 // A REQUIRED id-typed user claim: `customerId: Customer id` in the system's
 // `user { … }` block.  `auth-id-claim.ddd` covers the optional spelling.
 //

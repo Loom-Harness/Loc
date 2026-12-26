@@ -7,6 +7,7 @@
 // same Hero / Footer across many products" — the library file ships
 // once, every product's `.ddd` imports it.
 
+version 1
 import "./multifile-marketing-lib.ddd"
 
 system MultiFileLanding {

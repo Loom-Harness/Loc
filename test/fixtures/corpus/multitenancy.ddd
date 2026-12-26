@@ -1,3 +1,5 @@
+version 1
+
 // `has multitenancy` (docs/tenancy.md → "An event's tenant and shared data"): a
 // context that has multitenancy gives every aggregate and event in it a tenant;
 // a context without it is shared data, read by every tenant.

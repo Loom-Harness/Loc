@@ -1,3 +1,5 @@
+version 1
+
 // A refusal is an answer like any other (docs/auth.md → `mask unless`): the
 // `params` of a broken rule leave out a value the caller's mask hides, for an
 // invariant over a masked field, over a derived one that reads it, and for an

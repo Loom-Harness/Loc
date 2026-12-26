@@ -1,3 +1,5 @@
+version 1
+
 // An absent claim is unknown in every authorization predicate, and a grant
 // admits only on true (docs/target-language.md section 8, "Absent claim").  Each
 // rule here is a negated test, `currentUser.desk != "north"`, which a two-valued

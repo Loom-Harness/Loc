@@ -1,3 +1,5 @@
+version 1
+
 // shape: a NULLABLE `money?` in every comparison position — `fee == null`,
 // `fee != null`, `subtotal == fee` (bare money vs `money?`), `fee == subtotal`
 // (`money?` vs bare money), a guarded ordering `x == null || x >= money("0")`,

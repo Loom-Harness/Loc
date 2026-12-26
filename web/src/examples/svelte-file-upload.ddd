@@ -1,3 +1,5 @@
+version 1
+
 // File upload — the Svelte sibling of the vue/angular File build cases: a
 // standalone `FileUpload(bind:)` over a `File` state field
 // (`primitive-file-upload`), so svelte-check verifies the `api.uploadFile` call

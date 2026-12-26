@@ -1,3 +1,5 @@
+version 1
+
 // The write-path concurrency contract (`checksVersion`, src/ir/enrich/version-check.ts).
 //
 // Every named operation of an `optimisticallyConcurrent` aggregate reads the client's

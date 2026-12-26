@@ -1,3 +1,5 @@
+version 1
+
 // Event sourcing on the python backend (appliers A2): the Account's
 // truth is its append-only event stream; bodies decide-and-emit, the
 // apply(...) blocks fold, the repository folds-from-zero on load and

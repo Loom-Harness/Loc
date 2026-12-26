@@ -1,3 +1,5 @@
+version 1
+
 // Value-object array (`Money[]`) stored inline (no child table).
 system Billing {
   subdomain Sales {

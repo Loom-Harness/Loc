@@ -1,3 +1,5 @@
+version 1
+
 // MikroORM shape: embedded + Id[] reference collections: the queryable root
 // stays real columns, each containment folds into a jsonb column, and an `Id[]`
 // reference collection folds onto the root as one jsonb id-string array (no

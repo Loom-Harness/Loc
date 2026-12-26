@@ -1,3 +1,5 @@
+version 1
+
 // A `transactional` workflow whose create answers an expected failure (`T or
 // E`) and which also has an `on(...)` handler.  `transactional` makes the
 // command body one transaction; the `on` handler is always its own

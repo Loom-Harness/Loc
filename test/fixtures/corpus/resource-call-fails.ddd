@@ -1,3 +1,5 @@
+version 1
+
 // A failed call on a resource answers 502, and a read of something that is not
 // there answers absent (resources.md).  The store is `localDisk`: a key longer
 // than a file name may be makes the filesystem refuse the call, where a

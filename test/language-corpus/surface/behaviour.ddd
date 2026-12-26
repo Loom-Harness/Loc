@@ -2,7 +2,7 @@
 // save `precondition`, `exists` as a gate, a query handler that reads with
 // `if let` and answers `notFound`, a `match` statement over a union result,
 // and the statement and value forms of a variant `match` over a parse result.
-version 0
+version 1
 
 system Library {
   context Lending {

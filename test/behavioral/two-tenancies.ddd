@@ -1,3 +1,5 @@
+version 1
+
 // The model of `two-tenancies.mjs`: two tenancies in one system, each with a
 // membership, both reading their tenant from the SAME claim
 // (`loom.tenancy-claim-shared` warns), and a shared context whose event both

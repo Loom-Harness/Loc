@@ -1,3 +1,5 @@
+version 1
+
 // Projection initial-fill gate — release 1: orders, and no read model over
 // them.  `__PLATFORM__` is swapped by the harness.
 system ShopFill {

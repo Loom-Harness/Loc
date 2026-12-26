@@ -1,3 +1,5 @@
+version 1
+
 // Lifecycle stamps (capabilities.md): audit timestamps via a typed `timestamped`
 // capability — fields + onCreate/onUpdate `stamp` blocks the aggregate
 // `implements`.  (Typed-capabilities Phase 6 removed the stringly `implements

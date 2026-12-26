@@ -1,3 +1,5 @@
+version 1
+
 // Event sourcing (workflow-and-applier.md): the aggregate's truth is its
 // append-only event stream; bodies decide-and-emit, apply(...) folds.
 system Ledger {

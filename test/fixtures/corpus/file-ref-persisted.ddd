@@ -1,3 +1,5 @@
+version 1
+
 // A `File` column read through a query-time projection beside the aggregate's own
 // routes.  The column is JSONB on every persistence adapter.  The test
 // below reads absent files: a caller may only name a file it uploaded or may

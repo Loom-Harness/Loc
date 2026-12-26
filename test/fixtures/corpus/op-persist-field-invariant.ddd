@@ -1,3 +1,5 @@
+version 1
+
 // A named operation that assigns a field a SINGLE-FIELD invariant guards —
 // `invariant qty >= 0` under `setQty(n)` — must refuse a violating value on the
 // operation path, not only on create / update.

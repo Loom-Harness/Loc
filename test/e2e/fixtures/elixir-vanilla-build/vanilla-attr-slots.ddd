@@ -21,6 +21,8 @@
 // emits, which is the half a structural test cannot check: HEEx attribute
 // syntax is only validated by the Elixir compiler.
 
+version 1
+
 system Shop {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {

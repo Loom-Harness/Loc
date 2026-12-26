@@ -1,0 +1,36 @@
+// Alignment fixture for the `json` primitive type — an opaque JSON blob
+// whose interior Loom does not model.  See
+// https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/document-and-json-hierarchies.md (Option 1,
+// D-DOCUMENT-AXIS).
+//
+// Exercises the field shape across every backend: TS `unknown`, .NET
+// `System.Text.Json.JsonElement`, Phoenix Ash `:map`, Postgres `JSONB`,
+// Zod `z.unknown()`, OpenAPI freeform `object`.  Kept minimal — the
+// point is the leaf mapping, not domain logic (the interior is never
+// inspected, so no expressions over `json`).
+
+version 1
+
+subdomain Webhooks {
+context Webhooks has handlers {
+
+  aggregate Delivery is optimisticallyConcurrent, has crud {
+    receivedAt: datetime
+    payload: json
+    headers: json
+  }
+
+}
+}
+
+// The deployment: one node backend hosting the context, persisted to postgres.
+system Webhooks {
+  storage db { type: postgres }
+  resource webhooksState { for: Webhooks, kind: state, use: db }
+  api WebhooksApi has routes(of: Webhooks)
+  deployable webhooks { platform: node, contexts: [Webhooks], dataSources: [webhooksState], serves: WebhooksApi }
+}
+
+language Domain {
+  term Delivery { plural: Deliveries }
+}

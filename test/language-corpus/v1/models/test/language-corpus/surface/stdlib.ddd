@@ -1,0 +1,62 @@
+// Surface fixture: the stdlib names no shipped model calls — the date and
+// datetime calendar intrinsics, the duration conversions, the string padding intrinsics, the
+// collection operations, and the prelude functions.  Every name is called in
+// a `derived` of a root value object, so the model needs no persistence.
+version 1
+
+language Ubiquitous {
+  term Person {
+    plural: People
+    description: "Someone who places or receives orders."
+  }
+}
+
+
+valueObject Schedule {
+  name: string
+  code: string
+  starts: date
+  ends: date
+  at: datetime
+  ratio: decimal
+  count: int
+  tags: string[]
+  scores: int[]
+
+  derived nextWeek: date = starts.addDays(7)
+  derived nextMonth: date = starts.addMonths(1)
+  derived nextYear: date = starts.addYears(1)
+  derived dayOf: int = starts.day()
+  derived monthOf: int = starts.month()
+  derived yearOf: int = starts.year()
+  derived span: int = starts.daysUntil(ends)
+  derived months: int = starts.monthsUntil(ends)
+  derived monthStart: date = starts.startOfMonth()
+  derived monthEnd: date = starts.endOfMonth()
+  derived dayStart: datetime = at.startOfDay()
+  derived atDate: date = at.toDate()
+  derived waitDays: long = hours(count).toDays()
+  derived waitHours: long = days(count).toHours()
+  derived waitMinutes: long = hours(count).toMinutes()
+  derived label: string = ratio.format(2)
+  derived padded: string = code.padStart(6, "0")
+  derived trailed: string = code.padEnd(6, "-")
+
+  derived anyHigh: bool = scores.any(s => s > 90)
+  derived distinctTags: string[] = tags.distinct()
+  derived firstTag: string? = tags.firstOrNull()
+  derived doubled: int[] = scores.map(s => s * 2)
+  derived page: int[] = scores.skip(1).take(2)
+  derived ranked: int[] = scores.sortBy(s => s)
+
+  derived blank: bool = isBlank(name)
+  derived present: bool = isPresent(name)
+  derived short: string = truncate(name, 3)
+  derived bounded: int = clamp(count, 0, 10)
+  derived share: decimal = percentOf(ratio, 2.0)
+  derived rounded: decimal = roundTo(ratio, 1)
+  derived overdue: bool = isOverdue(at)
+  derived future: bool = isFuture(at)
+  derived past: bool = isPast(at)
+  derived todayIs: date = today()
+}

@@ -19,6 +19,8 @@ Every frontend deployable **must** name a ui — its absence is a hard error (`l
 A frontend is generated against the ONE backend its `targets:` names, so every aggregate the ui's pages read must belong to a context that backend serves. A page reading any other — typically one of a `has pages(of: [AApi, BApi])` whose target serves only `A` — is `loom.ui-aggregate-unserved` (the error names the ui, the subdomain and the `targets:` deployable); binding an api to any other backend is `loom.ui-binding-source-not-target`.
 
 ```ddd
+version 1
+
 system Frontends {
   subdomain Sales {
     context Sales has handlers {

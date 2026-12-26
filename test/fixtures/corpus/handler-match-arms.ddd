@@ -1,3 +1,5 @@
+version 1
+
 // A returned `match` over a result with several success variants — the predicate
 // form, the variant form, nested matches and union-typed arms, in handlers, an
 // operation and a domain service: each arm answers its own variant, never the

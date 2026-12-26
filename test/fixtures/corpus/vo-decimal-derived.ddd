@@ -1,3 +1,5 @@
+version 1
+
 // shape: a `derived` doing DECIMAL arithmetic over a value object's sub-fields.
 //
 // Minted by sweep F-029.  The same `decimal` has two runtime representations

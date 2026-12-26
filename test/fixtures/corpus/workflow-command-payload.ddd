@@ -1,3 +1,5 @@
+version 1
+
 // A workflow started by an EXPLICIT COMMAND — `create(c: FileClaim)`, where
 // `FileClaim` is a declared `command` payload.  `docs/workflow.md` documents
 // this form, and `docs/payloads.md` §1 names a workflow `create` / `handle`

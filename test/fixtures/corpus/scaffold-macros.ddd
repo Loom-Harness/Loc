@@ -1,3 +1,5 @@
+version 1
+
 // Stdlib macros (scaffold-macros.md) — compile-time `with <macro>(...)` clauses
 // spliced into the host AST in phase ② (macro expand), before lowering.  This
 // fixture covers the two BACKEND-generatable macro families:

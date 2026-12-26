@@ -1,3 +1,5 @@
+version 1
+
 // On an event-sourced aggregate `X.create(…)` runs the create action: it binds
 // to the action's parameters, and the action's emitted events are folded into
 // the new row.  `Account.create` takes `holder` and `opening`, which are not

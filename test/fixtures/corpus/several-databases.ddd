@@ -1,3 +1,5 @@
+version 1
+
 // One deployable keeping state in two databases: `Sales` on the `main`
 // storage, `Billing` on `ledger`.  Each context's tables exist only in its own
 // database (its migration chain goes there), so a row written on the wrong

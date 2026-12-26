@@ -1,0 +1,40 @@
+// Surface fixture: the `test e2e` statements no shipped model writes —
+// `advance <duration>`, `settle`, `expect(settle).toPark()` and `fail send`.
+version 1
+
+system Clocked {
+  subdomain Billing {
+    context Invoicing has handlers {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
+        number: string
+        operation issue() { emit Issued { invoice: id } }
+      }
+      event Issued { invoice: Invoice id }
+      command Note { invoice: Invoice id }
+      commandHandler NoteHandler(cmd: Note) { let i = Invoice.get(cmd.invoice) }
+      workflow Noting {
+        invoice: Invoice id
+        create(e: Issued) by e.invoice { send Note { invoice: e.invoice } }
+      }
+    }
+  }
+
+  api BillingApi has routes(of: Billing)
+  storage pg { type: postgres }
+  resource st { for: Invoicing, kind: state, use: pg }
+  deployable api { platform: node, contexts: [Invoicing], dataSources: [st], serves: BillingApi, port: 4000 }
+
+  test e2e "time moves" against api {
+    advance 31d
+    let invoice = BillingApi.createInvoice(number: "I-1")
+    settle
+    fail send Note
+    BillingApi.issueInvoice(id: invoice.id)
+    expect(settle).toPark()
+  }
+}
+
+language Domain {
+  term Invoice { plural: Invoices }
+  term Noting { plural: Notings }
+}

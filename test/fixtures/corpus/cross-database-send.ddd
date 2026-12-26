@@ -1,3 +1,5 @@
+version 1
+
 // A workflow `send` to a context in another database of the same deployable:
 // `Sales` keeps its state on `main`, `Billing` on `ledger`.  The send runs as
 // one transaction in Billing's database and commits there by itself; the

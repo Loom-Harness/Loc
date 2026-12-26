@@ -1,3 +1,5 @@
+version 1
+
 // An event-sourced workflow's handler runs the whole workflow body, not just
 // its guards and emits: it loads a row, calls an operation on it, and emits
 // an event carrying a value it read, and branches on an optional with a

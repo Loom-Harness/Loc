@@ -1,3 +1,5 @@
+version 1
+
 // One row's audit trail a page at a time (docs/audit.md): a queryHandler that
 // returns `AuditEntry paged` over `X.history(id)`.
 //

@@ -1,3 +1,5 @@
+version 1
+
 // A page reads a grouped projection by its route's operation id, beside a
 // per-row one whose client is emitted: both answer a list, and the emitted
 // React project type-checks (LOOM_TS_BUILD).

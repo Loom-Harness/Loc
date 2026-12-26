@@ -1,3 +1,5 @@
+version 1
+
 // An update writes the fields its patch carries.  A provenanced field left out is
 // not written, so its lineage still names the operation that computed it.
 system ProvenancePatchOmitted {

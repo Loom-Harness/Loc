@@ -1,3 +1,5 @@
+version 1
+
 // Natural-key reads (D-REPO-KEY-LOOKUP): `Repo.getBy(<col>: v, …)` and
 // `Repo.findBy(…)` over the aggregate's declared `unique (…)` tuples.
 //

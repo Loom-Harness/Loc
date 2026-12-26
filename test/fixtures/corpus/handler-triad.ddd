@@ -1,3 +1,5 @@
+version 1
+
 // The handler-body shapes #2652 measured and left unfixed, in one fixture
 // (#2659).  Each was a SILENT emitter defect — valid `.ddd`, output that either
 // vanished or did not compile:

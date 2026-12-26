@@ -1,3 +1,5 @@
+version 1
+
 // A3 math-intrinsic batch (stdlib) — compile gate for the .NET backend.
 // Exercises ALL 18 numeric catalogue rows ({int,long,decimal,money} ×
 // abs/min/max + {decimal,money} × round/floor/ceil) in derived properties

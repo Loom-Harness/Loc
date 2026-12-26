@@ -1,3 +1,5 @@
+version 1
+
 // A saga's runs: only the tenant that started one may list or read it (#6284).
 system LeakInstances {
   roles { hr staff }

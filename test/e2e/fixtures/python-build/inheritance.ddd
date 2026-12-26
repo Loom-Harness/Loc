@@ -1,3 +1,5 @@
+version 1
+
 // Aggregate inheritance on the python backend (aggregate-inheritance.md):
 // a TPH (sharedTable) hierarchy in one kind-discriminated table, and a
 // TPC (ownTable) hierarchy as standalone per-concrete tables — both with

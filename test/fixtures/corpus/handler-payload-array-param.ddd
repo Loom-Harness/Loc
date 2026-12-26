@@ -1,3 +1,5 @@
+version 1
+
 // A request record holds an array of value objects, and a field named `body`:
 // the request is read into a local that never shares a name with a field.
 system HandlerPayloadArrayParam {

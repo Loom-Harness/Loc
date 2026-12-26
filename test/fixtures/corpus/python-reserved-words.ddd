@@ -1,3 +1,5 @@
+version 1
+
 // Member, parameter and enum-value names that are PYTHON reserved words — and
 // one member named after a generated PRIVATE HELPER.
 //

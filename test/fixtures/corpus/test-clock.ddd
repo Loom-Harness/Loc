@@ -1,3 +1,5 @@
+version 1
+
 // The test clock (`advance <duration>` in a `test e2e` body).
 //
 // Each assertion is chosen to flip when one part of the clock is broken:

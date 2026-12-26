@@ -1,3 +1,5 @@
+version 1
+
 // shape: a command handler body that rewrites one loaded row's RELATIONS several
 // times — a reference collection (`Tag id[]`) and a contained child
 // collection, adding and removing — and a second body that removes children

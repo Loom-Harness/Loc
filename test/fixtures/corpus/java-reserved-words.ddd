@@ -1,3 +1,5 @@
+version 1
+
 // Field, parameter and ENUM-VALUE names that are HOST-LANGUAGE reserved words.
 //
 // The sibling of `reserved-words.ddd`, one layer up: that fixture covers names

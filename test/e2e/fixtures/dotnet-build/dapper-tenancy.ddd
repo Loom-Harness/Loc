@@ -13,6 +13,8 @@
 // Built under `dotnet build /warnaserror` — no EF SaveChangesInterceptor is
 // emitted on the Dapper deployable.
 
+version 1
+
 system DapperTenant {
   roles { admin }
   user { id: guid  tenantId: string  role: string }

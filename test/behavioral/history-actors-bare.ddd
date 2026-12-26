@@ -1,3 +1,5 @@
+version 1
+
 // History actors in a tenancy that binds no membership (docs/tenancy.md → "Who
 // acted, in a tenant's history"): nobody can be named, and another tenant's
 // actor is still hidden from the tenant that owns the row.  Checked by

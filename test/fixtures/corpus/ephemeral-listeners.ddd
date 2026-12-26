@@ -1,3 +1,5 @@
+version 1
+
 // An event carried only by `retention: ephemeral` channels has at-most-once
 // listeners, server-side ones included; while any carrying channel is durable,
 // its server-side listeners stay durable (docs/target-language.md section 5,

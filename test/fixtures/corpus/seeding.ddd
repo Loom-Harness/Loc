@@ -1,3 +1,5 @@
+version 1
+
 // Seeding (database-seeding.md): default / demo / wired-raw datasets.
 system Seeding {
   subdomain Catalog {

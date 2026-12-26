@@ -1,3 +1,5 @@
+version 1
+
 // M-T6.56 / language-docs audit F60 — a `derived` that READS another `derived`.
 //
 // `derivedRenderable` (`vanilla/wire-serialize.ts`) refused a `this-derived`

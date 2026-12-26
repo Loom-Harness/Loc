@@ -1,3 +1,5 @@
+version 1
+
 // First-class multi-tenancy (docs/tenancy.md): `tenancy by user.<claim> of
 // <Registry>` + the `tenantOwned` prelude capability (tenant column + claim
 // stamp + tenant read filter) + `crossTenant` stance marker.  The registry

@@ -1,3 +1,5 @@
+version 1
+
 // A query-time projection read over ANOTHER read model's stored row: a folded
 // projection (`RecentRatings` over `RatingBoard`) and a workflow's instances
 // (`OpenReviews` over `Review`).  Neither source has a repository, so the read

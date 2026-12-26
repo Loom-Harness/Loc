@@ -1,6 +1,6 @@
 // Surface fixture: the read join points no shipped model writes — `observe
 // onRead` and `onDisclose` with a tag list, and `sensitive(…) of <field>`.
-version 0
+version 1
 
 system Clinic {
   subdomain Care {

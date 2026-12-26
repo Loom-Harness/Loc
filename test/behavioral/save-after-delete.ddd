@@ -1,3 +1,5 @@
+version 1
+
 // One aggregate per way a repository saves (`save-after-delete.mjs`): a guarded
 // or a plain write, over a table, a table with parts, a reference list, an
 // embedded row and a document.

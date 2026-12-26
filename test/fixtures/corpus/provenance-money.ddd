@@ -1,3 +1,5 @@
+version 1
+
 // A provenanced field's lineage carries each value in its WIRE form (`Codec`
 // fact: `lineage: "wire"` for every scalar).  Money is the RS-12 string (owner
 // ruling on #3527); a decimal is the RS-24 number and a datetime the RS-38

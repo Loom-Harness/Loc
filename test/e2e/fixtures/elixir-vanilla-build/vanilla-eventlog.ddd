@@ -1,3 +1,5 @@
+version 1
+
 // Event sourcing on `foundation: vanilla` (D-VANILLA-ES-HOME, T2.b / P4.1-2).
 // Compiled by `build-generated-elixir-vanilla` so the from-scratch ES emit —
 // the in-memory struct, the `<Agg>EventLog` Ecto schema, the `<Agg>Fold`

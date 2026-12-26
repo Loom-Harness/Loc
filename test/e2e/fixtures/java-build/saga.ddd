@@ -1,3 +1,5 @@
+version 1
+
 // Saga-state persistence on Java (workflow-debt-backend-parity.md, Java saga
 // slice 1): a correlation-bearing workflow gets a JPA `@Entity` bound to the
 // Flyway-owned saga table + a Spring Data repository.  The workflow is

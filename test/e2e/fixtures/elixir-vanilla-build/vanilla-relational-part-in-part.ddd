@@ -1,3 +1,5 @@
+version 1
+
 // M-T6.2 Drain C — relational deep part-in-part on vanilla Phoenix.
 //
 // A part that itself declares `contains` (part-in-part) on a RELATIONAL

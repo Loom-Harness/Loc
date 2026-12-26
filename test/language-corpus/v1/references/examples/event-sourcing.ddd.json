@@ -1,0 +1,221 @@
+{
+  "Ledger": {
+    "contracts": {
+      "api": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"Ledger api\",\n    \"version\": \"1.0.0\"\n  },\n  \"paths\": {\n    \"/api/accounts\": {\n      \"post\": {\n        \"tags\": [\n          \"CoreApi\"\n        ],\n        \"operationId\": \"openAccount\",\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/CreateAccountRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"201\": {\n            \"description\": \"Created\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CreateAccountResponse\"\n                }\n              }\n            }\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      },\n      \"get\": {\n        \"tags\": [\n          \"CoreApi\"\n        ],\n        \"operationId\": \"listAccounts\",\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"type\": \"array\",\n                  \"items\": {\n                    \"$ref\": \"#/components/schemas/AccountResponse\"\n                  }\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/accounts/{id}\": {\n      \"get\": {\n        \"tags\": [\n          \"CoreApi\"\n        ],\n        \"operationId\": \"getAccountById\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/AccountResponse\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/accounts/{id}/deposit\": {\n      \"post\": {\n        \"tags\": [\n          \"CoreApi\"\n        ],\n        \"operationId\": \"depositAccount\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/DepositAccountRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"preconditions\": [\n            {\n              \"rule\": \"amount > 0\",\n              \"code\": \"Accounts.Account.rule.depositMustBePositive\"\n            }\n          ]\n        }\n      }\n    },\n    \"/api/accounts/{id}/events\": {\n      \"get\": {\n        \"tags\": [\n          \"CoreApi\"\n        ],\n        \"operationId\": \"accountEvents\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          },\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/AccountEventPaged\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/accounts/{id}/withdraw\": {\n      \"post\": {\n        \"tags\": [\n          \"CoreApi\"\n        ],\n        \"operationId\": \"withdrawAccount\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/WithdrawAccountRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"preconditions\": [\n            {\n              \"rule\": \"amount > 0\",\n              \"code\": \"Accounts.Account.rule.withdrawalMustBePositive\"\n            },\n            {\n              \"rule\": \"balance >= amount\",\n              \"code\": \"Accounts.Account.rule.balanceMustCoverTheWithdrawal\"\n            }\n          ]\n        }\n      }\n    }\n  },\n  \"components\": {\n    \"schemas\": {\n      \"AccountEventPaged\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/AccountEventResponse\"\n            }\n          },\n          \"page\": {\n            \"type\": \"integer\"\n          },\n          \"pageSize\": {\n            \"type\": \"integer\"\n          },\n          \"total\": {\n            \"type\": \"integer\"\n          },\n          \"totalPages\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"required\": [\n          \"items\",\n          \"page\",\n          \"pageSize\",\n          \"total\",\n          \"totalPages\"\n        ]\n      },\n      \"AccountEventResponse\": {\n        \"oneOf\": [\n          {\n            \"type\": \"object\",\n            \"properties\": {\n              \"type\": {\n                \"type\": \"string\",\n                \"enum\": [\n                  \"Opened\"\n                ]\n              },\n              \"account\": {\n                \"type\": \"string\",\n                \"format\": \"uuid\"\n              },\n              \"owner\": {\n                \"type\": \"string\"\n              },\n              \"occurredAt\": {\n                \"type\": \"string\"\n              },\n              \"version\": {\n                \"type\": \"integer\",\n                \"format\": \"int32\"\n              }\n            },\n            \"required\": [\n              \"type\",\n              \"account\",\n              \"owner\",\n              \"occurredAt\",\n              \"version\"\n            ]\n          },\n          {\n            \"type\": \"object\",\n            \"properties\": {\n              \"type\": {\n                \"type\": \"string\",\n                \"enum\": [\n                  \"Deposited\"\n                ]\n              },\n              \"account\": {\n                \"type\": \"string\",\n                \"format\": \"uuid\"\n              },\n              \"amount\": {\n                \"type\": \"integer\",\n                \"format\": \"int32\"\n              },\n              \"occurredAt\": {\n                \"type\": \"string\"\n              },\n              \"version\": {\n                \"type\": \"integer\",\n                \"format\": \"int32\"\n              }\n            },\n            \"required\": [\n              \"type\",\n              \"account\",\n              \"amount\",\n              \"occurredAt\",\n              \"version\"\n            ]\n          },\n          {\n            \"type\": \"object\",\n            \"properties\": {\n              \"type\": {\n                \"type\": \"string\",\n                \"enum\": [\n                  \"Withdrawn\"\n                ]\n              },\n              \"account\": {\n                \"type\": \"string\",\n                \"format\": \"uuid\"\n              },\n              \"amount\": {\n                \"type\": \"integer\",\n                \"format\": \"int32\"\n              },\n              \"occurredAt\": {\n                \"type\": \"string\"\n              },\n              \"version\": {\n                \"type\": \"integer\",\n                \"format\": \"int32\"\n              }\n            },\n            \"required\": [\n              \"type\",\n              \"account\",\n              \"amount\",\n              \"occurredAt\",\n              \"version\"\n            ]\n          }\n        ],\n        \"discriminator\": {\n          \"propertyName\": \"type\"\n        }\n      },\n      \"AccountResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"owner\": {\n            \"type\": \"string\"\n          },\n          \"balance\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"owner\",\n          \"balance\"\n        ]\n      },\n      \"CreateAccountRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"owner\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"owner\"\n        ]\n      },\n      \"CreateAccountResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          }\n        },\n        \"required\": [\n          \"id\"\n        ]\n      },\n      \"DepositAccountRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"amount\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\",\n            \"minimum\": -2147483648,\n            \"maximum\": 2147483647\n          }\n        },\n        \"required\": [\n          \"amount\"\n        ]\n      },\n      \"ProblemDetails\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"type\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"title\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"status\": {\n            \"type\": [\n              \"integer\",\n              \"null\"\n            ]\n          },\n          \"detail\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"instance\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"code\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"params\": {\n            \"type\": [\n              \"object\",\n              \"null\"\n            ],\n            \"additionalProperties\": {}\n          },\n          \"errors\": {\n            \"type\": [\n              \"array\",\n              \"null\"\n            ],\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"pointer\": {\n                  \"type\": \"string\"\n                },\n                \"message\": {\n                  \"type\": \"string\"\n                },\n                \"code\": {\n                  \"type\": [\n                    \"string\",\n                    \"null\"\n                  ]\n                },\n                \"params\": {\n                  \"type\": [\n                    \"object\",\n                    \"null\"\n                  ],\n                  \"additionalProperties\": {}\n                }\n              },\n              \"required\": [\n                \"pointer\",\n                \"message\"\n              ]\n            }\n          }\n        }\n      },\n      \"WithdrawAccountRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"amount\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\",\n            \"minimum\": -2147483648,\n            \"maximum\": 2147483647\n          }\n        },\n        \"required\": [\n          \"amount\"\n        ]\n      }\n    }\n  }\n}\n"
+    },
+    "schema": {
+      "deployable:api": {
+        "schemaVersion": 1,
+        "tables": [
+          {
+            "name": "__idempotency_key",
+            "schema": "api",
+            "ownerModule": "api",
+            "columns": [
+              {
+                "name": "scope",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "key",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "request_hash",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "status",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": true
+              },
+              {
+                "name": "content_type",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "body",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "locked_until",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": true
+              },
+              {
+                "name": "created_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false,
+                "default": "now()"
+              }
+            ],
+            "primaryKey": [
+              "scope",
+              "key"
+            ],
+            "foreignKeys": [],
+            "indexes": []
+          }
+        ]
+      },
+      "context:Accounts": {
+        "schemaVersion": 1,
+        "tables": [
+          {
+            "name": "accounts_events",
+            "ownerModule": "Accounts",
+            "columns": [
+              {
+                "name": "seq",
+                "type": {
+                  "kind": "bigserial"
+                },
+                "nullable": false
+              },
+              {
+                "name": "stream_type",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "stream_id",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "version",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false
+              },
+              {
+                "name": "type",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "data",
+                "type": {
+                  "kind": "json"
+                },
+                "nullable": false
+              },
+              {
+                "name": "occurred_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false,
+                "default": "now()"
+              }
+            ],
+            "primaryKey": [
+              "stream_type",
+              "stream_id",
+              "version"
+            ],
+            "foreignKeys": [],
+            "indexes": [
+              {
+                "name": "accounts_events_seq_key",
+                "table": "accounts_events",
+                "columns": [
+                  "seq"
+                ],
+                "unique": true
+              }
+            ],
+            "schema": "accounts"
+          }
+        ],
+        "storedEvents": [
+          {
+            "name": "Deposited",
+            "fields": [
+              {
+                "name": "account",
+                "type": {
+                  "kind": "scalar",
+                  "name": "Account id"
+                }
+              },
+              {
+                "name": "amount",
+                "type": {
+                  "kind": "scalar",
+                  "name": "int"
+                }
+              }
+            ]
+          },
+          {
+            "name": "Opened",
+            "fields": [
+              {
+                "name": "account",
+                "type": {
+                  "kind": "scalar",
+                  "name": "Account id"
+                }
+              },
+              {
+                "name": "owner",
+                "type": {
+                  "kind": "scalar",
+                  "name": "string"
+                }
+              }
+            ]
+          },
+          {
+            "name": "Withdrawn",
+            "fields": [
+              {
+                "name": "account",
+                "type": {
+                  "kind": "scalar",
+                  "name": "Account id"
+                }
+              },
+              {
+                "name": "amount",
+                "type": {
+                  "kind": "scalar",
+                  "name": "int"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

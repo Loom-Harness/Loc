@@ -1,3 +1,5 @@
+version 1
+
 // OIDC runtime e2e (D-AUTH-OIDC): a Java (Spring Boot) backend behind a
 // bundled dev Keycloak.  The Java sibling of auth-oidc-e2e.ddd / -dotnet.ddd
 // — same realm/client so one bundled dev Keycloak serves them all.  The test

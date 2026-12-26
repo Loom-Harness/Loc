@@ -1,3 +1,5 @@
+version 1
+
 // What a concrete aggregate holds of its abstract bases beside their fields:
 // their rules (`invariant`, field `check`), their getters and their functions,
 // through more than one level.  `Driver` declares a rule named like one of

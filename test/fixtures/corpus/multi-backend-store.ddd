@@ -1,3 +1,5 @@
+version 1
+
 // The same model on every backend: the multi-backend harness
 // (`test/multi-backend/`) re-targets the one deployable below at each backend
 // and boots each as its own stack, with its own database and redis; every

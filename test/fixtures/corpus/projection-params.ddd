@@ -1,3 +1,5 @@
+version 1
+
 // PARAMETERISED query-time projections — `projection X(p: T, …) { … }`.
 //
 // A projection's declared parameters are its ONLY filter input: the route

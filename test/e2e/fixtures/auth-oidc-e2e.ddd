@@ -1,3 +1,5 @@
+version 1
+
 // OIDC runtime e2e (D-AUTH-OIDC): a Hono backend behind a bundled dev
 // Keycloak.  The test boots the compose stack, gets a real token for the
 // seeded `demo` user via the password grant, and asserts the generated

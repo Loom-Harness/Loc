@@ -1,3 +1,5 @@
+version 1
+
 // An operation on a row loaded outside a loop runs once per turn, and the row is
 // stored once, after the loop.  A loop that takes no turn changed nothing, so
 // nothing is stored and the row keeps its version.

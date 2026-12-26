@@ -12,6 +12,8 @@
 //         `balance` (a mutation-via-op round-trip, event-sourced flavor).
 //   RS-3  no persistence-internal columns leak (read key-set == wireShape).
 
+version 1
+
 system Ledger {
 
   subdomain Core {

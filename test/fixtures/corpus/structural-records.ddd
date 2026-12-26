@@ -1,3 +1,5 @@
+version 1
+
 // Payload-family records are structurally typed: a `PartnerLine` answers a slot
 // that names `Line`, because the two have exactly the same fields, and the
 // optional slot takes the required value.

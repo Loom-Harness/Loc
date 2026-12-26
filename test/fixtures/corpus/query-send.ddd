@@ -1,3 +1,5 @@
+version 1
+
 // A query sent from a command handler or a query handler reads another
 // context's data under the CALLER's principal (ruling 205): the target's
 // `requires`, its aggregate's mask, and its own handler body all apply, exactly

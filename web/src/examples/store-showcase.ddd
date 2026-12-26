@@ -14,6 +14,8 @@
 // component shells import the `useCart` hook + bind one selector per used
 // member.  Pack-neutral: the matrix injects `design: <pack>` per shard.
 
+version 1
+
 system StoreShowcase {
 
   subdomain Sales {

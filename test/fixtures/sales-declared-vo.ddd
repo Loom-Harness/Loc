@@ -1,3 +1,5 @@
+version 1
+
 // Sales bounded context — exercises every grammar construct.
 subdomain Sales {
 context Sales has handlers {

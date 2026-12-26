@@ -1,3 +1,5 @@
+version 1
+
 // Node behaviour that the frozen backends are not rendered: an `X id[]` as a
 // set, a fold reading the column it writes, a reactor saving a parent before
 // the rows under it (bound under the names the emitter writes itself), and `has crud` on a subtype writing inherited fields.

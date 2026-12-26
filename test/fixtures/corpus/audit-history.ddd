@@ -1,3 +1,5 @@
+version 1
+
 // Entity history (docs/audit.md) — the READ side of the `changeAudited` entry
 // trail: `GET /<aggregates>/{id}/history`, derived by enrichment onto every
 // change-audited aggregate and served from the context's audit entries.

@@ -1,0 +1,401 @@
+{
+  "BrowserBackplane": {
+    "contracts": {
+      "d": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"BrowserBackplane d\",\n    \"version\": \"1.0.0\"\n  },\n  \"paths\": {\n    \"/api/order-board\": {\n      \"get\": {\n        \"tags\": [\n          \"OrdersApi\"\n        ],\n        \"operationId\": \"orderRows\",\n        \"parameters\": [\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/OrderBoardPaged\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/orders\": {\n      \"post\": {\n        \"tags\": [\n          \"OrdersApi\"\n        ],\n        \"operationId\": \"createOrder\",\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/CreateOrderRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"201\": {\n            \"description\": \"Created\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CreateOrderResponse\"\n                }\n              }\n            }\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      },\n      \"get\": {\n        \"tags\": [\n          \"OrdersApi\"\n        ],\n        \"operationId\": \"listOrders\",\n        \"parameters\": [\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          },\n          {\n            \"name\": \"sort\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"id\",\n                \"customerId\",\n                \"status\",\n                \"\"\n              ],\n              \"default\": \"id\"\n            }\n          },\n          {\n            \"name\": \"dir\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"asc\",\n                \"desc\",\n                \"\"\n              ],\n              \"default\": \"asc\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/OrderPaged\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/orders/{id}\": {\n      \"get\": {\n        \"tags\": [\n          \"OrdersApi\"\n        ],\n        \"operationId\": \"getOrderById\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/OrderResponse\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"concurrency\": {\n            \"etag\": true\n          }\n        }\n      }\n    },\n    \"/api/orders/{id}/place\": {\n      \"post\": {\n        \"tags\": [\n          \"OrdersApi\"\n        ],\n        \"operationId\": \"placeOrder\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"preconditions\": [\n            {\n              \"rule\": \"status == \\\"Draft\\\"\"\n            }\n          ],\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    },\n    \"/api/projections/order_board\": {\n      \"get\": {\n        \"tags\": [\n          \"OrdersApi\"\n        ],\n        \"operationId\": \"listOrderBoard\",\n        \"parameters\": [\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/OrderBoardPaged\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/projections/order_board/{key}\": {\n      \"get\": {\n        \"tags\": [\n          \"OrdersApi\"\n        ],\n        \"operationId\": \"getOrderBoard\",\n        \"parameters\": [\n          {\n            \"name\": \"key\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/OrderBoardResponse\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/workflows/count/instances\": {\n      \"get\": {\n        \"tags\": [\n          \"OrdersApi\"\n        ],\n        \"operationId\": \"listCountInstances\",\n        \"parameters\": [\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CountInstancePaged\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/workflows/count/instances/{id}\": {\n      \"get\": {\n        \"tags\": [\n          \"OrdersApi\"\n        ],\n        \"operationId\": \"getCountInstance\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CountInstanceResponse\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n  },\n  \"components\": {\n    \"schemas\": {\n      \"CountInstanceListResponse\": {\n        \"type\": \"array\",\n        \"items\": {\n          \"$ref\": \"#/components/schemas/CountInstanceResponse\"\n        }\n      },\n      \"CountInstancePaged\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/CountInstanceResponse\"\n            }\n          },\n          \"page\": {\n            \"type\": \"integer\"\n          },\n          \"pageSize\": {\n            \"type\": \"integer\"\n          },\n          \"total\": {\n            \"type\": \"integer\"\n          },\n          \"totalPages\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"required\": [\n          \"items\",\n          \"page\",\n          \"pageSize\",\n          \"total\",\n          \"totalPages\"\n        ]\n      },\n      \"CountInstanceResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"orderId\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"times\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          }\n        },\n        \"required\": [\n          \"orderId\",\n          \"times\"\n        ]\n      },\n      \"CreateOrderRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"customerId\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"customerId\"\n        ]\n      },\n      \"CreateOrderResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          }\n        },\n        \"required\": [\n          \"id\"\n        ]\n      },\n      \"OrderBoardListResponse\": {\n        \"type\": \"array\",\n        \"items\": {\n          \"$ref\": \"#/components/schemas/OrderBoardResponse\"\n        }\n      },\n      \"OrderBoardPaged\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/OrderBoardResponse\"\n            }\n          },\n          \"page\": {\n            \"type\": \"integer\"\n          },\n          \"pageSize\": {\n            \"type\": \"integer\"\n          },\n          \"total\": {\n            \"type\": \"integer\"\n          },\n          \"totalPages\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"required\": [\n          \"items\",\n          \"page\",\n          \"pageSize\",\n          \"total\",\n          \"totalPages\"\n        ]\n      },\n      \"OrderBoardResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"order\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"placed\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"broadcast\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          }\n        },\n        \"required\": [\n          \"order\"\n        ]\n      },\n      \"OrderPaged\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/OrderResponse\"\n            }\n          },\n          \"page\": {\n            \"type\": \"integer\"\n          },\n          \"pageSize\": {\n            \"type\": \"integer\"\n          },\n          \"total\": {\n            \"type\": \"integer\"\n          },\n          \"totalPages\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"required\": [\n          \"items\",\n          \"page\",\n          \"pageSize\",\n          \"total\",\n          \"totalPages\"\n        ]\n      },\n      \"OrderResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"customerId\": {\n            \"type\": \"string\"\n          },\n          \"status\": {\n            \"type\": \"string\"\n          },\n          \"rowVersion\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"customerId\",\n          \"status\",\n          \"rowVersion\"\n        ]\n      },\n      \"ProblemDetails\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"type\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"title\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"status\": {\n            \"type\": [\n              \"integer\",\n              \"null\"\n            ]\n          },\n          \"detail\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"instance\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"code\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"params\": {\n            \"type\": [\n              \"object\",\n              \"null\"\n            ],\n            \"additionalProperties\": {}\n          },\n          \"errors\": {\n            \"type\": [\n              \"array\",\n              \"null\"\n            ],\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"pointer\": {\n                  \"type\": \"string\"\n                },\n                \"message\": {\n                  \"type\": \"string\"\n                },\n                \"code\": {\n                  \"type\": [\n                    \"string\",\n                    \"null\"\n                  ]\n                },\n                \"params\": {\n                  \"type\": [\n                    \"object\",\n                    \"null\"\n                  ],\n                  \"additionalProperties\": {}\n                }\n              },\n              \"required\": [\n                \"pointer\",\n                \"message\"\n              ]\n            }\n          }\n        }\n      }\n    }\n  }\n}\n"
+    },
+    "schema": {
+      "deployable:d": {
+        "schemaVersion": 1,
+        "tables": [
+          {
+            "name": "__idempotency_key",
+            "schema": "d",
+            "ownerModule": "d",
+            "columns": [
+              {
+                "name": "scope",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "key",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "request_hash",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "status",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": true
+              },
+              {
+                "name": "content_type",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "body",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "locked_until",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": true
+              },
+              {
+                "name": "created_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false,
+                "default": "now()"
+              }
+            ],
+            "primaryKey": [
+              "scope",
+              "key"
+            ],
+            "foreignKeys": [],
+            "indexes": []
+          },
+          {
+            "name": "__inbox",
+            "schema": "d",
+            "ownerModule": "d",
+            "columns": [
+              {
+                "name": "consumer",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "event_id",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "received_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false,
+                "default": "now()"
+              }
+            ],
+            "primaryKey": [
+              "consumer",
+              "event_id"
+            ],
+            "foreignKeys": [],
+            "indexes": []
+          },
+          {
+            "name": "__outbox",
+            "schema": "d",
+            "ownerModule": "d",
+            "columns": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false,
+                "default": "gen_random_uuid()"
+              },
+              {
+                "name": "occurred_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false,
+                "default": "now()"
+              },
+              {
+                "name": "type",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "payload",
+                "type": {
+                  "kind": "json"
+                },
+                "nullable": false
+              },
+              {
+                "name": "dispatched_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": true
+              },
+              {
+                "name": "attempts",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false,
+                "default": "0"
+              },
+              {
+                "name": "dead_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": true
+              },
+              {
+                "name": "position",
+                "type": {
+                  "kind": "bigserial"
+                },
+                "nullable": false
+              },
+              {
+                "name": "message_id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": true
+              },
+              {
+                "name": "kind",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "destination",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "order_key",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "tenant",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "origin",
+                "type": {
+                  "kind": "json"
+                },
+                "nullable": true
+              },
+              {
+                "name": "correlation_id",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "causation_id",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "reply_to_run",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": true
+              },
+              {
+                "name": "next_attempt_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": true
+              },
+              {
+                "name": "last_error",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [],
+            "indexes": [
+              {
+                "name": "__outbox_pending_idx",
+                "table": "__outbox",
+                "columns": [
+                  "occurred_at"
+                ],
+                "unique": false,
+                "predicate": "dispatched_at IS NULL AND dead_at IS NULL"
+              },
+              {
+                "name": "__outbox_key_idx",
+                "table": "__outbox",
+                "columns": [
+                  "destination",
+                  "order_key",
+                  "position"
+                ],
+                "unique": false,
+                "predicate": "dispatched_at IS NULL"
+              }
+            ]
+          }
+        ],
+        "appliedDataMigrations": [
+          "caller-copy:homeOrg->homeTenant"
+        ]
+      },
+      "context:Orders": {
+        "schemaVersion": 1,
+        "tables": [
+          {
+            "name": "counts",
+            "ownerModule": "Orders",
+            "columns": [
+              {
+                "name": "order_id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "times",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false
+              }
+            ],
+            "primaryKey": [
+              "order_id"
+            ],
+            "foreignKeys": [],
+            "indexes": [],
+            "schema": "orders",
+            "declaration": "Count"
+          },
+          {
+            "name": "order_boards",
+            "ownerModule": "Orders",
+            "columns": [
+              {
+                "name": "order",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "placed",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": true
+              },
+              {
+                "name": "broadcast",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": true
+              }
+            ],
+            "primaryKey": [
+              "order"
+            ],
+            "foreignKeys": [],
+            "indexes": [],
+            "schema": "orders",
+            "declaration": "OrderBoard"
+          },
+          {
+            "name": "orders",
+            "ownerModule": "Orders",
+            "columns": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "customer_id",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "status",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false,
+                "default": "'Draft'"
+              },
+              {
+                "name": "row_version",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false,
+                "default": "1"
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [],
+            "indexes": [],
+            "schema": "orders",
+            "savingShape": "relational",
+            "declaration": "Order"
+          }
+        ]
+      }
+    }
+  }
+}

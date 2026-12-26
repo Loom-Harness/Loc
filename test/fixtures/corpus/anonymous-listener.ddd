@@ -1,9 +1,12 @@
+version 1
+
 // A listener of an event an anonymous request raised runs as the system
 // principal, like every listener: there is no user to run as, and the work must
 // not be lost.  `Asked` is delivered through the outbox, `Flashed` in process
 // (its channel is `ephemeral`).
 system AnonymousListener {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Desk {
     context Front has handlers {

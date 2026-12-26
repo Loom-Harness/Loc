@@ -1,3 +1,5 @@
+version 1
+
 // The canonical `create` / `destroy` AUTHORIZATION GATE — `requires` inside a
 // lifecycle action, on a state-based (not event-sourced) aggregate.
 //

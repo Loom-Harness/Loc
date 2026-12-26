@@ -1,0 +1,233 @@
+{
+  "DashboardShop": {
+    "contracts": {
+      "api": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"DashboardShop api\",\n    \"version\": \"1.0.0\"\n  },\n  \"paths\": {\n    \"/api/customers\": {\n      \"get\": {\n        \"tags\": [\n          \"SalesApi\"\n        ],\n        \"operationId\": \"listCustomers\",\n        \"parameters\": [\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          },\n          {\n            \"name\": \"sort\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"id\",\n                \"name\",\n                \"email\",\n                \"\"\n              ],\n              \"default\": \"id\"\n            }\n          },\n          {\n            \"name\": \"dir\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"asc\",\n                \"desc\",\n                \"\"\n              ],\n              \"default\": \"asc\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CustomerPaged\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/customers/{id}\": {\n      \"get\": {\n        \"tags\": [\n          \"SalesApi\"\n        ],\n        \"operationId\": \"getCustomerById\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CustomerResponse\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"concurrency\": {\n            \"etag\": true\n          }\n        }\n      }\n    },\n    \"/api/orders\": {\n      \"get\": {\n        \"tags\": [\n          \"SalesApi\"\n        ],\n        \"operationId\": \"listOrders\",\n        \"parameters\": [\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          },\n          {\n            \"name\": \"sort\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"id\",\n                \"code\",\n                \"total\",\n                \"lineCount\",\n                \"status\",\n                \"placedAt\",\n                \"\"\n              ],\n              \"default\": \"id\"\n            }\n          },\n          {\n            \"name\": \"dir\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"asc\",\n                \"desc\",\n                \"\"\n              ],\n              \"default\": \"asc\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/OrderPaged\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/orders/{id}\": {\n      \"get\": {\n        \"tags\": [\n          \"SalesApi\"\n        ],\n        \"operationId\": \"getOrderById\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/OrderResponse\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"concurrency\": {\n            \"etag\": true\n          }\n        }\n      }\n    },\n    \"/api/orders/{id}/confirm\": {\n      \"post\": {\n        \"tags\": [\n          \"SalesApi\"\n        ],\n        \"operationId\": \"confirmOrder\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Order\",\n              \"rule\": \"code check code.trim().length > 0\",\n              \"code\": \"Orders.Order.rule.orderCodeIsRequired\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Order\",\n              \"rule\": \"total check total >= 0\",\n              \"code\": \"Orders.Order.rule.totalCannotBeNegative\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Order\",\n              \"rule\": \"lineCount check lineCount >= 0\",\n              \"code\": \"Orders.Order.rule.lineCountCannotBeNegative\",\n              \"brokenByBody\": 500\n            }\n          ],\n          \"preconditions\": [\n            {\n              \"rule\": \"status == OrderStatus.Draft\",\n              \"code\": \"Orders.Order.rule.orderMustBeDraft\"\n            }\n          ],\n          \"references\": [\n            {\n              \"aggregate\": \"Order\",\n              \"field\": \"customerId\",\n              \"target\": \"Customer\",\n              \"scope\": \"global\"\n            }\n          ],\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    },\n    \"/api/projections/customer_totals\": {\n      \"get\": {\n        \"tags\": [\n          \"SalesApi\"\n        ],\n        \"operationId\": \"getCustomerTotals\",\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CustomerTotalsResponse\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/projections/order_per_day\": {\n      \"get\": {\n        \"tags\": [\n          \"SalesApi\"\n        ],\n        \"operationId\": \"listOrderPerDay\",\n        \"parameters\": [\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/OrderPerDayPaged\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/projections/order_totals\": {\n      \"get\": {\n        \"tags\": [\n          \"SalesApi\"\n        ],\n        \"operationId\": \"getOrderTotals\",\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/OrderTotalsResponse\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/projections/order_volume\": {\n      \"get\": {\n        \"tags\": [\n          \"SalesApi\"\n        ],\n        \"operationId\": \"getOrderVolume\",\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/OrderVolumeResponse\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/projections/sales_totals\": {\n      \"get\": {\n        \"tags\": [\n          \"SalesApi\"\n        ],\n        \"operationId\": \"getSalesTotals\",\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/SalesTotalsResponse\"\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n  },\n  \"components\": {\n    \"schemas\": {\n      \"CustomerPaged\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/CustomerResponse\"\n            }\n          },\n          \"page\": {\n            \"type\": \"integer\"\n          },\n          \"pageSize\": {\n            \"type\": \"integer\"\n          },\n          \"total\": {\n            \"type\": \"integer\"\n          },\n          \"totalPages\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"required\": [\n          \"items\",\n          \"page\",\n          \"pageSize\",\n          \"total\",\n          \"totalPages\"\n        ]\n      },\n      \"CustomerResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"name\": {\n            \"type\": \"string\"\n          },\n          \"email\": {\n            \"type\": \"string\"\n          },\n          \"rowVersion\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"display\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"name\",\n          \"email\",\n          \"rowVersion\",\n          \"display\"\n        ]\n      },\n      \"CustomerTotalsResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"rowCount\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          }\n        },\n        \"required\": [\n          \"rowCount\"\n        ]\n      },\n      \"OrderPaged\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/OrderResponse\"\n            }\n          },\n          \"page\": {\n            \"type\": \"integer\"\n          },\n          \"pageSize\": {\n            \"type\": \"integer\"\n          },\n          \"total\": {\n            \"type\": \"integer\"\n          },\n          \"totalPages\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"required\": [\n          \"items\",\n          \"page\",\n          \"pageSize\",\n          \"total\",\n          \"totalPages\"\n        ]\n      },\n      \"OrderPerDayPaged\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/OrderPerDayRow\"\n            }\n          },\n          \"page\": {\n            \"type\": \"integer\"\n          },\n          \"pageSize\": {\n            \"type\": \"integer\"\n          },\n          \"total\": {\n            \"type\": \"integer\"\n          },\n          \"totalPages\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"required\": [\n          \"items\",\n          \"page\",\n          \"pageSize\",\n          \"total\",\n          \"totalPages\"\n        ]\n      },\n      \"OrderPerDayResponse\": {\n        \"type\": \"array\",\n        \"items\": {\n          \"$ref\": \"#/components/schemas/OrderPerDayRow\"\n        }\n      },\n      \"OrderPerDayRow\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"day\": {\n            \"type\": \"string\"\n          },\n          \"rowCount\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          }\n        },\n        \"required\": [\n          \"day\",\n          \"rowCount\"\n        ]\n      },\n      \"OrderResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"code\": {\n            \"type\": \"string\"\n          },\n          \"total\": {\n            \"type\": \"string\",\n            \"format\": \"decimal\"\n          },\n          \"lineCount\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"status\": {\n            \"$ref\": \"#/components/schemas/OrderStatus\"\n          },\n          \"customerId\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"placedAt\": {\n            \"type\": \"string\"\n          },\n          \"rowVersion\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"display\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"code\",\n          \"total\",\n          \"lineCount\",\n          \"status\",\n          \"customerId\",\n          \"placedAt\",\n          \"rowVersion\",\n          \"display\"\n        ]\n      },\n      \"OrderStatus\": {\n        \"type\": \"string\",\n        \"enum\": [\n          \"Draft\",\n          \"Confirmed\",\n          \"Cancelled\"\n        ]\n      },\n      \"OrderTotalsResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"rowCount\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"totalSum\": {\n            \"type\": \"string\",\n            \"format\": \"decimal\"\n          },\n          \"lineCountSum\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          }\n        },\n        \"required\": [\n          \"rowCount\",\n          \"totalSum\",\n          \"lineCountSum\"\n        ]\n      },\n      \"OrderVolumeResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"total\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"avgLines\": {\n            \"type\": \"number\"\n          },\n          \"smallest\": {\n            \"type\": \"string\",\n            \"format\": \"decimal\"\n          }\n        },\n        \"required\": [\n          \"total\",\n          \"avgLines\",\n          \"smallest\"\n        ]\n      },\n      \"ProblemDetails\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"type\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"title\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"status\": {\n            \"type\": [\n              \"integer\",\n              \"null\"\n            ]\n          },\n          \"detail\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"instance\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"code\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"params\": {\n            \"type\": [\n              \"object\",\n              \"null\"\n            ],\n            \"additionalProperties\": {}\n          },\n          \"errors\": {\n            \"type\": [\n              \"array\",\n              \"null\"\n            ],\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"pointer\": {\n                  \"type\": \"string\"\n                },\n                \"message\": {\n                  \"type\": \"string\"\n                },\n                \"code\": {\n                  \"type\": [\n                    \"string\",\n                    \"null\"\n                  ]\n                },\n                \"params\": {\n                  \"type\": [\n                    \"object\",\n                    \"null\"\n                  ],\n                  \"additionalProperties\": {}\n                }\n              },\n              \"required\": [\n                \"pointer\",\n                \"message\"\n              ]\n            }\n          }\n        }\n      },\n      \"SalesTotalsResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"orders\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"revenue\": {\n            \"type\": \"string\",\n            \"format\": \"decimal\"\n          },\n          \"biggest\": {\n            \"type\": \"string\",\n            \"format\": \"decimal\"\n          }\n        },\n        \"required\": [\n          \"orders\",\n          \"revenue\",\n          \"biggest\"\n        ]\n      }\n    }\n  }\n}\n"
+    },
+    "schema": {
+      "deployable:api": {
+        "schemaVersion": 1,
+        "tables": [
+          {
+            "name": "__idempotency_key",
+            "schema": "api",
+            "ownerModule": "api",
+            "columns": [
+              {
+                "name": "scope",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "key",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "request_hash",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "status",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": true
+              },
+              {
+                "name": "content_type",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "body",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "locked_until",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": true
+              },
+              {
+                "name": "created_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false,
+                "default": "now()"
+              }
+            ],
+            "primaryKey": [
+              "scope",
+              "key"
+            ],
+            "foreignKeys": [],
+            "indexes": []
+          }
+        ]
+      },
+      "context:Orders": {
+        "schemaVersion": 1,
+        "tables": [
+          {
+            "name": "customers",
+            "ownerModule": "Orders",
+            "columns": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "name",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "email",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "row_version",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false,
+                "default": "1"
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [],
+            "indexes": [],
+            "schema": "orders",
+            "savingShape": "relational",
+            "declaration": "Customer"
+          },
+          {
+            "name": "orders",
+            "ownerModule": "Orders",
+            "columns": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "code",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "total",
+                "type": {
+                  "kind": "decimal",
+                  "precision": 19,
+                  "scale": 4
+                },
+                "nullable": false
+              },
+              {
+                "name": "line_count",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false
+              },
+              {
+                "name": "status",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false,
+                "enumMembers": [
+                  "Draft",
+                  "Confirmed",
+                  "Cancelled"
+                ]
+              },
+              {
+                "name": "customer_id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "placed_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false
+              },
+              {
+                "name": "row_version",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false,
+                "default": "1"
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [
+              {
+                "column": "customer_id",
+                "refTable": "customers",
+                "onDelete": "restrict"
+              }
+            ],
+            "indexes": [
+              {
+                "name": "orders_customer_id_idx",
+                "table": "orders",
+                "columns": [
+                  "customer_id"
+                ],
+                "unique": false
+              }
+            ],
+            "checks": [
+              {
+                "name": "orders_status_enum",
+                "table": "orders",
+                "expression": "\"status\" IN ('Draft', 'Confirmed', 'Cancelled')",
+                "kind": "enumValues"
+              }
+            ],
+            "schema": "orders",
+            "savingShape": "relational",
+            "declaration": "Order"
+          }
+        ]
+      }
+    }
+  }
+}

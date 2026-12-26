@@ -1,3 +1,5 @@
+version 1
+
 // `policy { allow local / deny }` on a `shape: document` aggregate — the authz
 // ladder where it CANNOT be a column predicate.
 //

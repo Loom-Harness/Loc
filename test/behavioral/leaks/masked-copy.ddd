@@ -1,3 +1,5 @@
+version 1
+
 // A masked value stored in a field of another aggregate, whose own routes show
 // it to every caller.  `Whole` answers the aggregate itself, which the
 // serializer masks: it must stay clean.

@@ -1,3 +1,5 @@
+version 1
+
 // `getHandler` / `getRoute` — a single-row read on the wire without a
 // declared repository `find`: a criterion's first match (`ByCode`) and a
 // declared unique key (`Item`, `key: "sku"`).  The route answers where the find

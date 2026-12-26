@@ -354,6 +354,8 @@ if (!(((currentUser.permissions).includes("ops.cancel") || (currentUser.permissi
 `roles { name, … }` lives at **system** scope, one block per system (`loom.roles-duplicate-block`), beside `user { … }`. Each name is a role a principal's `role` claim may hold, and each is written **bare** wherever the role is named:
 
 ```ddd
+version 1
+
 system Acme {
   user { id: string  role: string  permissions: string[] }
   roles {
@@ -807,6 +809,8 @@ An active membership also admits the operating-tenant switch: a caller whose `x-
 With `founderRole: F`, the membership also writes the founding listener, `workflow HFounding` (`MemberFounding` for `Member`), which reacts to [`<Registry>Founded`](../tenancy.md#founding-a-tenant--registryfounded):
 
 ```ddd
+version 1
+
 system Shop {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }

@@ -1,3 +1,5 @@
+version 1
+
 // The canonical `create` / `destroy` AUTHORIZATION GATE served through
 // handlers — the twin of `lifecycle-guard.ddd`, spelled with
 // `context … has handlers` + `api … has routes(of: …)` instead

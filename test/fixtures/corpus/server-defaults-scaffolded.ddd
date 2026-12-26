@@ -1,3 +1,5 @@
+version 1
+
 // Server-sourced create defaults through a SCAFFOLDED create handler — the twin
 // of the derived create route's per-request coalesce, spelled with
 // `context … has handlers` + `api … has routes(of: …)`.

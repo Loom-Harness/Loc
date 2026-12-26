@@ -1,3 +1,5 @@
+version 1
+
 // The by-id read cache served through handlers — the twin of
 // `cache-by-id.ddd`, spelled with `context … has handlers` +
 // `api … has routes(of: …)` instead of the derived routes of

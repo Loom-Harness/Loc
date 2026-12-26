@@ -1,3 +1,5 @@
+version 1
+
 // A workflow `create`, a `commandHandler` and a `queryHandler` whose result
 // declares an expected failure (`T or E`, 13-workflows.md "Expected failures").
 //

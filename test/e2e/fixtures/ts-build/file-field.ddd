@@ -1,3 +1,5 @@
+version 1
+
 // File primitive (M-T1.2 / M-T4.6 §5.3) — a `File` field on a node
 // deployable that binds a `localDisk` object store.  Compiles the wire
 // contract end-to-end: the `File` field serialises as the fixed `FileRef`

@@ -1,3 +1,5 @@
+version 1
+
 // The built-in `AccessRecord` before its gate — a read of it is refused (403)
 // until a `policy { read AccessRecord requires … }` line names who may read
 // it, as for every built-in.  The switch still writes the record: the gate

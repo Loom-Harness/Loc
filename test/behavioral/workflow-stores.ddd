@@ -1,3 +1,5 @@
+version 1
+
 // The stores of the workflow instances and of the outbox
 // (`workflow-store-builder.ts`, `outbox-store-builder.ts`), checked by
 // `workflow-stores.mjs`.

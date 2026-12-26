@@ -1,3 +1,5 @@
+version 1
+
 // Several `join`s in one query-time projection.
 //
 // `buyer` and `seller` load the same aggregate under two aliases, so each needs

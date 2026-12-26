@@ -1,3 +1,5 @@
+version 1
+
 // §11a (vanilla-phoenix-gaps.md) — workflow-level `currentUser` threading.
 //
 // A workflow whose guard/body references `currentUser`, plus one that calls a

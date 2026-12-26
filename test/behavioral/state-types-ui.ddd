@@ -1,3 +1,5 @@
+version 1
+
 // Page, component and store cells of every type that has fields, on the built app.
 //
 // The app's own build type-checks each cell against what the page does with it;

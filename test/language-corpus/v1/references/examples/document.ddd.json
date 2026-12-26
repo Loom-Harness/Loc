@@ -1,0 +1,493 @@
+{
+  "Shopping": {
+    "contracts": {
+      "shopping": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"Shopping shopping\",\n    \"version\": \"1.0.0\"\n  },\n  \"paths\": {\n    \"/api/carts\": {\n      \"post\": {\n        \"tags\": [\n          \"ShoppingApi\"\n        ],\n        \"operationId\": \"createCart\",\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/CreateCartRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"201\": {\n            \"description\": \"Created\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CreateCartResponse\"\n                }\n              }\n            }\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Cart\",\n              \"rule\": \"items.count >= 0\",\n              \"code\": \"Shopping.Cart.rule.itemCountCannotBeNegative\"\n            }\n          ],\n          \"references\": [\n            {\n              \"aggregate\": \"Cart\",\n              \"field\": \"customerId\",\n              \"target\": \"Customer\",\n              \"scope\": \"global\"\n            }\n          ]\n        }\n      },\n      \"get\": {\n        \"tags\": [\n          \"ShoppingApi\"\n        ],\n        \"operationId\": \"listCarts\",\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"type\": \"array\",\n                  \"items\": {\n                    \"$ref\": \"#/components/schemas/CartResponse\"\n                  }\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/carts/{id}\": {\n      \"get\": {\n        \"tags\": [\n          \"ShoppingApi\"\n        ],\n        \"operationId\": \"getCartById\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CartResponse\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"concurrency\": {\n            \"etag\": true\n          }\n        }\n      }\n    },\n    \"/api/carts/{id}/add_item\": {\n      \"post\": {\n        \"tags\": [\n          \"ShoppingApi\"\n        ],\n        \"operationId\": \"addItemCart\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/AddItemCartRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Cart\",\n              \"rule\": \"items.count >= 0\",\n              \"code\": \"Shopping.Cart.rule.itemCountCannotBeNegative\",\n              \"brokenByBody\": 500\n            }\n          ],\n          \"preconditions\": [\n            {\n              \"rule\": \"isOpen()\",\n              \"code\": \"Shopping.Cart.rule.onlyOpenCartsAcceptItems\"\n            },\n            {\n              \"rule\": \"qty > 0\",\n              \"code\": \"Shopping.Cart.rule.quantityMustBePositive\"\n            }\n          ],\n          \"references\": [\n            {\n              \"aggregate\": \"Cart\",\n              \"field\": \"customerId\",\n              \"target\": \"Customer\",\n              \"scope\": \"global\"\n            }\n          ],\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    },\n    \"/api/carts/{id}/check_out\": {\n      \"post\": {\n        \"tags\": [\n          \"ShoppingApi\"\n        ],\n        \"operationId\": \"checkOut\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Cart\",\n              \"rule\": \"items.count >= 0\",\n              \"code\": \"Shopping.Cart.rule.itemCountCannotBeNegative\",\n              \"brokenByBody\": 500\n            }\n          ],\n          \"preconditions\": [\n            {\n              \"rule\": \"isOpen()\",\n              \"code\": \"Shopping.Cart.rule.onlyOpenCartsCanBeCheckedOut\"\n            },\n            {\n              \"rule\": \"items.count > 0\",\n              \"code\": \"Shopping.Cart.rule.cartMustHaveAtLeastOneItem\"\n            }\n          ],\n          \"references\": [\n            {\n              \"aggregate\": \"Cart\",\n              \"field\": \"customerId\",\n              \"target\": \"Customer\",\n              \"scope\": \"global\"\n            }\n          ],\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    },\n    \"/api/customers\": {\n      \"post\": {\n        \"tags\": [\n          \"ShoppingApi\"\n        ],\n        \"operationId\": \"createCustomer\",\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/CreateCustomerRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"201\": {\n            \"description\": \"Created\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CreateCustomerResponse\"\n                }\n              }\n            }\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Customer\",\n              \"rule\": \"name.trim().length > 0\",\n              \"code\": \"Shopping.Customer.rule.nameIsRequired\"\n            },\n            {\n              \"aggregate\": \"Customer\",\n              \"rule\": \"name check name.length <= 100\",\n              \"code\": \"Shopping.Customer.rule.nameMustBeAtMostOneHundredCharacters\"\n            }\n          ]\n        }\n      },\n      \"get\": {\n        \"tags\": [\n          \"ShoppingApi\"\n        ],\n        \"operationId\": \"listCustomers\",\n        \"parameters\": [\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          },\n          {\n            \"name\": \"sort\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"id\",\n                \"name\",\n                \"\"\n              ],\n              \"default\": \"id\"\n            }\n          },\n          {\n            \"name\": \"dir\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"asc\",\n                \"desc\",\n                \"\"\n              ],\n              \"default\": \"asc\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CustomerPaged\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/customers/{id}\": {\n      \"get\": {\n        \"tags\": [\n          \"ShoppingApi\"\n        ],\n        \"operationId\": \"getCustomerById\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CustomerResponse\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"concurrency\": {\n            \"etag\": true\n          }\n        }\n      }\n    },\n    \"/api/wishlists\": {\n      \"post\": {\n        \"tags\": [\n          \"ShoppingApi\"\n        ],\n        \"operationId\": \"createWishlist\",\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/CreateWishlistRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"201\": {\n            \"description\": \"Created\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CreateWishlistResponse\"\n                }\n              }\n            }\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Wishlist\",\n              \"rule\": \"label.trim().length > 0\",\n              \"code\": \"Shopping.Wishlist.rule.labelIsRequired\"\n            },\n            {\n              \"aggregate\": \"Wishlist\",\n              \"rule\": \"label check label.length <= 80\",\n              \"code\": \"Shopping.Wishlist.rule.labelMustBeAtMostEightyCharacters\"\n            }\n          ],\n          \"references\": [\n            {\n              \"aggregate\": \"Wishlist\",\n              \"field\": \"customerId\",\n              \"target\": \"Customer\",\n              \"scope\": \"global\"\n            }\n          ]\n        }\n      },\n      \"get\": {\n        \"tags\": [\n          \"ShoppingApi\"\n        ],\n        \"operationId\": \"listWishlists\",\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"type\": \"array\",\n                  \"items\": {\n                    \"$ref\": \"#/components/schemas/WishlistResponse\"\n                  }\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/wishlists/{id}\": {\n      \"get\": {\n        \"tags\": [\n          \"ShoppingApi\"\n        ],\n        \"operationId\": \"getWishlistById\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/WishlistResponse\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"concurrency\": {\n            \"etag\": true\n          }\n        }\n      }\n    },\n    \"/api/wishlists/{id}/add_item\": {\n      \"post\": {\n        \"tags\": [\n          \"ShoppingApi\"\n        ],\n        \"operationId\": \"addItemWishlist\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/AddItemWishlistRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Wishlist\",\n              \"rule\": \"label.trim().length > 0\",\n              \"code\": \"Shopping.Wishlist.rule.labelIsRequired\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Wishlist\",\n              \"rule\": \"label check label.length <= 80\",\n              \"code\": \"Shopping.Wishlist.rule.labelMustBeAtMostEightyCharacters\",\n              \"brokenByBody\": 500\n            }\n          ],\n          \"references\": [\n            {\n              \"aggregate\": \"Wishlist\",\n              \"field\": \"customerId\",\n              \"target\": \"Customer\",\n              \"scope\": \"global\"\n            }\n          ],\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    }\n  },\n  \"components\": {\n    \"schemas\": {\n      \"AddItemCartRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"sku\": {\n            \"type\": \"string\"\n          },\n          \"qty\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\",\n            \"minimum\": -2147483648,\n            \"maximum\": 2147483647\n          },\n          \"price\": {\n            \"$ref\": \"#/components/schemas/Money\"\n          }\n        },\n        \"required\": [\n          \"sku\",\n          \"qty\",\n          \"price\"\n        ]\n      },\n      \"AddItemWishlistRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"sku\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"sku\"\n        ]\n      },\n      \"CartItemResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"sku\": {\n            \"type\": \"string\"\n          },\n          \"quantity\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"unitPrice\": {\n            \"$ref\": \"#/components/schemas/Money\"\n          },\n          \"lineTotal\": {\n            \"$ref\": \"#/components/schemas/Money\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"sku\",\n          \"quantity\",\n          \"unitPrice\",\n          \"lineTotal\"\n        ]\n      },\n      \"CartResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"customerId\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"status\": {\n            \"$ref\": \"#/components/schemas/CartStatus\"\n          },\n          \"rowVersion\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/CartItemResponse\"\n            }\n          },\n          \"total\": {\n            \"$ref\": \"#/components/schemas/Money\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"customerId\",\n          \"status\",\n          \"rowVersion\",\n          \"items\",\n          \"total\"\n        ]\n      },\n      \"CartStatus\": {\n        \"type\": \"string\",\n        \"enum\": [\n          \"Open\",\n          \"CheckedOut\"\n        ]\n      },\n      \"CreateCartRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"customerId\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\",\n            \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n          },\n          \"status\": {\n            \"$ref\": \"#/components/schemas/CartStatus\"\n          }\n        },\n        \"required\": [\n          \"customerId\",\n          \"status\"\n        ]\n      },\n      \"CreateCartResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          }\n        },\n        \"required\": [\n          \"id\"\n        ]\n      },\n      \"CreateCustomerRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"name\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"name\"\n        ]\n      },\n      \"CreateCustomerResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          }\n        },\n        \"required\": [\n          \"id\"\n        ]\n      },\n      \"CreateWishlistRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"customerId\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\",\n            \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n          },\n          \"label\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"customerId\",\n          \"label\"\n        ]\n      },\n      \"CreateWishlistResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          }\n        },\n        \"required\": [\n          \"id\"\n        ]\n      },\n      \"Currency\": {\n        \"type\": \"string\",\n        \"enum\": [\n          \"AED\",\n          \"AFN\",\n          \"ALL\",\n          \"AMD\",\n          \"ANG\",\n          \"AOA\",\n          \"ARS\",\n          \"AUD\",\n          \"AWG\",\n          \"AZN\",\n          \"BAM\",\n          \"BBD\",\n          \"BDT\",\n          \"BGN\",\n          \"BHD\",\n          \"BIF\",\n          \"BMD\",\n          \"BND\",\n          \"BOB\",\n          \"BRL\",\n          \"BSD\",\n          \"BTN\",\n          \"BWP\",\n          \"BYN\",\n          \"BZD\",\n          \"CAD\",\n          \"CDF\",\n          \"CHF\",\n          \"CLP\",\n          \"CNY\",\n          \"COP\",\n          \"CRC\",\n          \"CUP\",\n          \"CVE\",\n          \"CZK\",\n          \"DJF\",\n          \"DKK\",\n          \"DOP\",\n          \"DZD\",\n          \"EGP\",\n          \"ERN\",\n          \"ETB\",\n          \"EUR\",\n          \"FJD\",\n          \"FKP\",\n          \"GBP\",\n          \"GEL\",\n          \"GHS\",\n          \"GIP\",\n          \"GMD\",\n          \"GNF\",\n          \"GTQ\",\n          \"GYD\",\n          \"HKD\",\n          \"HNL\",\n          \"HTG\",\n          \"HUF\",\n          \"IDR\",\n          \"ILS\",\n          \"INR\",\n          \"IQD\",\n          \"IRR\",\n          \"ISK\",\n          \"JMD\",\n          \"JOD\",\n          \"JPY\",\n          \"KES\",\n          \"KGS\",\n          \"KHR\",\n          \"KMF\",\n          \"KPW\",\n          \"KRW\",\n          \"KWD\",\n          \"KYD\",\n          \"KZT\",\n          \"LAK\",\n          \"LBP\",\n          \"LKR\",\n          \"LRD\",\n          \"LSL\",\n          \"LYD\",\n          \"MAD\",\n          \"MDL\",\n          \"MGA\",\n          \"MKD\",\n          \"MMK\",\n          \"MNT\",\n          \"MOP\",\n          \"MRU\",\n          \"MUR\",\n          \"MVR\",\n          \"MWK\",\n          \"MXN\",\n          \"MYR\",\n          \"MZN\",\n          \"NAD\",\n          \"NGN\",\n          \"NIO\",\n          \"NOK\",\n          \"NPR\",\n          \"NZD\",\n          \"OMR\",\n          \"PAB\",\n          \"PEN\",\n          \"PGK\",\n          \"PHP\",\n          \"PKR\",\n          \"PLN\",\n          \"PYG\",\n          \"QAR\",\n          \"RON\",\n          \"RSD\",\n          \"RUB\",\n          \"RWF\",\n          \"SAR\",\n          \"SBD\",\n          \"SCR\",\n          \"SDG\",\n          \"SEK\",\n          \"SGD\",\n          \"SHP\",\n          \"SLE\",\n          \"SOS\",\n          \"SRD\",\n          \"SSP\",\n          \"STN\",\n          \"SVC\",\n          \"SYP\",\n          \"SZL\",\n          \"THB\",\n          \"TJS\",\n          \"TMT\",\n          \"TND\",\n          \"TOP\",\n          \"TRY\",\n          \"TTD\",\n          \"TWD\",\n          \"TZS\",\n          \"UAH\",\n          \"UGX\",\n          \"USD\",\n          \"UYU\",\n          \"UZS\",\n          \"VES\",\n          \"VND\",\n          \"VUV\",\n          \"WST\",\n          \"XAF\",\n          \"XCD\",\n          \"XCG\",\n          \"XOF\",\n          \"XPF\",\n          \"YER\",\n          \"ZAR\",\n          \"ZMW\",\n          \"ZWG\"\n        ]\n      },\n      \"CustomerPaged\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/CustomerResponse\"\n            }\n          },\n          \"page\": {\n            \"type\": \"integer\"\n          },\n          \"pageSize\": {\n            \"type\": \"integer\"\n          },\n          \"total\": {\n            \"type\": \"integer\"\n          },\n          \"totalPages\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"required\": [\n          \"items\",\n          \"page\",\n          \"pageSize\",\n          \"total\",\n          \"totalPages\"\n        ]\n      },\n      \"CustomerResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"name\": {\n            \"type\": \"string\"\n          },\n          \"rowVersion\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"name\",\n          \"rowVersion\"\n        ]\n      },\n      \"Money\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"amount\": {\n            \"type\": \"string\",\n            \"format\": \"decimal\"\n          },\n          \"currency\": {\n            \"$ref\": \"#/components/schemas/Currency\"\n          }\n        },\n        \"required\": [\n          \"amount\",\n          \"currency\"\n        ]\n      },\n      \"ProblemDetails\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"type\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"title\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"status\": {\n            \"type\": [\n              \"integer\",\n              \"null\"\n            ]\n          },\n          \"detail\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"instance\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"code\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"params\": {\n            \"type\": [\n              \"object\",\n              \"null\"\n            ],\n            \"additionalProperties\": {}\n          },\n          \"errors\": {\n            \"type\": [\n              \"array\",\n              \"null\"\n            ],\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"pointer\": {\n                  \"type\": \"string\"\n                },\n                \"message\": {\n                  \"type\": \"string\"\n                },\n                \"code\": {\n                  \"type\": [\n                    \"string\",\n                    \"null\"\n                  ]\n                },\n                \"params\": {\n                  \"type\": [\n                    \"object\",\n                    \"null\"\n                  ],\n                  \"additionalProperties\": {}\n                }\n              },\n              \"required\": [\n                \"pointer\",\n                \"message\"\n              ]\n            }\n          }\n        }\n      },\n      \"WishItemResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"sku\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"sku\"\n        ]\n      },\n      \"WishlistResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"customerId\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"label\": {\n            \"type\": \"string\"\n          },\n          \"rowVersion\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/WishItemResponse\"\n            }\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"customerId\",\n          \"label\",\n          \"rowVersion\",\n          \"items\"\n        ]\n      }\n    }\n  }\n}\n"
+    },
+    "schema": {
+      "deployable:shopping": {
+        "schemaVersion": 1,
+        "tables": [
+          {
+            "name": "__idempotency_key",
+            "schema": "shopping",
+            "ownerModule": "shopping",
+            "columns": [
+              {
+                "name": "scope",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "key",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "request_hash",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "status",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": true
+              },
+              {
+                "name": "content_type",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "body",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "locked_until",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": true
+              },
+              {
+                "name": "created_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false,
+                "default": "now()"
+              }
+            ],
+            "primaryKey": [
+              "scope",
+              "key"
+            ],
+            "foreignKeys": [],
+            "indexes": []
+          }
+        ]
+      },
+      "context:Shopping": {
+        "schemaVersion": 1,
+        "tables": [
+          {
+            "name": "carts",
+            "ownerModule": "Shopping",
+            "columns": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "data",
+                "type": {
+                  "kind": "json"
+                },
+                "nullable": false
+              },
+              {
+                "name": "row_version",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false,
+                "default": "1"
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [],
+            "indexes": [],
+            "schema": "shopping",
+            "savingShape": "document",
+            "declaration": "Cart"
+          },
+          {
+            "name": "customers",
+            "ownerModule": "Shopping",
+            "columns": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "name",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "row_version",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false,
+                "default": "1"
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [],
+            "indexes": [],
+            "schema": "shopping",
+            "savingShape": "relational",
+            "declaration": "Customer"
+          },
+          {
+            "name": "wishlists",
+            "ownerModule": "Shopping",
+            "columns": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "customer_id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "label",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "row_version",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false,
+                "default": "1"
+              },
+              {
+                "name": "items",
+                "type": {
+                  "kind": "json"
+                },
+                "nullable": true
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [
+              {
+                "column": "customer_id",
+                "refTable": "customers",
+                "onDelete": "restrict"
+              }
+            ],
+            "indexes": [
+              {
+                "name": "wishlists_customer_id_idx",
+                "table": "wishlists",
+                "columns": [
+                  "customer_id"
+                ],
+                "unique": false
+              }
+            ],
+            "schema": "shopping",
+            "savingShape": "embedded",
+            "declaration": "Wishlist"
+          }
+        ],
+        "storedJson": [
+          {
+            "table": "carts",
+            "schema": "shopping",
+            "column": "data",
+            "type": {
+              "kind": "record",
+              "name": "Cart",
+              "fields": [
+                {
+                  "name": "customerId",
+                  "type": {
+                    "kind": "scalar",
+                    "name": "Customer id"
+                  }
+                },
+                {
+                  "name": "status",
+                  "type": {
+                    "kind": "enum",
+                    "name": "CartStatus",
+                    "values": [
+                      "Open",
+                      "CheckedOut"
+                    ]
+                  }
+                },
+                {
+                  "name": "rowVersion",
+                  "type": {
+                    "kind": "scalar",
+                    "name": "int"
+                  },
+                  "default": "1"
+                },
+                {
+                  "name": "items",
+                  "type": {
+                    "kind": "array",
+                    "element": {
+                      "kind": "record",
+                      "name": "CartItem",
+                      "fields": [
+                        {
+                          "name": "sku",
+                          "type": {
+                            "kind": "scalar",
+                            "name": "string"
+                          }
+                        },
+                        {
+                          "name": "quantity",
+                          "type": {
+                            "kind": "scalar",
+                            "name": "int"
+                          }
+                        },
+                        {
+                          "name": "unitPrice",
+                          "type": {
+                            "kind": "record",
+                            "name": "Money",
+                            "fields": [
+                              {
+                                "name": "amount",
+                                "type": {
+                                  "kind": "scalar",
+                                  "name": "money"
+                                }
+                              },
+                              {
+                                "name": "currency",
+                                "type": {
+                                  "kind": "enum",
+                                  "name": "Currency",
+                                  "values": [
+                                    "AED",
+                                    "AFN",
+                                    "ALL",
+                                    "AMD",
+                                    "ANG",
+                                    "AOA",
+                                    "ARS",
+                                    "AUD",
+                                    "AWG",
+                                    "AZN",
+                                    "BAM",
+                                    "BBD",
+                                    "BDT",
+                                    "BGN",
+                                    "BHD",
+                                    "BIF",
+                                    "BMD",
+                                    "BND",
+                                    "BOB",
+                                    "BRL",
+                                    "BSD",
+                                    "BTN",
+                                    "BWP",
+                                    "BYN",
+                                    "BZD",
+                                    "CAD",
+                                    "CDF",
+                                    "CHF",
+                                    "CLP",
+                                    "CNY",
+                                    "COP",
+                                    "CRC",
+                                    "CUP",
+                                    "CVE",
+                                    "CZK",
+                                    "DJF",
+                                    "DKK",
+                                    "DOP",
+                                    "DZD",
+                                    "EGP",
+                                    "ERN",
+                                    "ETB",
+                                    "EUR",
+                                    "FJD",
+                                    "FKP",
+                                    "GBP",
+                                    "GEL",
+                                    "GHS",
+                                    "GIP",
+                                    "GMD",
+                                    "GNF",
+                                    "GTQ",
+                                    "GYD",
+                                    "HKD",
+                                    "HNL",
+                                    "HTG",
+                                    "HUF",
+                                    "IDR",
+                                    "ILS",
+                                    "INR",
+                                    "IQD",
+                                    "IRR",
+                                    "ISK",
+                                    "JMD",
+                                    "JOD",
+                                    "JPY",
+                                    "KES",
+                                    "KGS",
+                                    "KHR",
+                                    "KMF",
+                                    "KPW",
+                                    "KRW",
+                                    "KWD",
+                                    "KYD",
+                                    "KZT",
+                                    "LAK",
+                                    "LBP",
+                                    "LKR",
+                                    "LRD",
+                                    "LSL",
+                                    "LYD",
+                                    "MAD",
+                                    "MDL",
+                                    "MGA",
+                                    "MKD",
+                                    "MMK",
+                                    "MNT",
+                                    "MOP",
+                                    "MRU",
+                                    "MUR",
+                                    "MVR",
+                                    "MWK",
+                                    "MXN",
+                                    "MYR",
+                                    "MZN",
+                                    "NAD",
+                                    "NGN",
+                                    "NIO",
+                                    "NOK",
+                                    "NPR",
+                                    "NZD",
+                                    "OMR",
+                                    "PAB",
+                                    "PEN",
+                                    "PGK",
+                                    "PHP",
+                                    "PKR",
+                                    "PLN",
+                                    "PYG",
+                                    "QAR",
+                                    "RON",
+                                    "RSD",
+                                    "RUB",
+                                    "RWF",
+                                    "SAR",
+                                    "SBD",
+                                    "SCR",
+                                    "SDG",
+                                    "SEK",
+                                    "SGD",
+                                    "SHP",
+                                    "SLE",
+                                    "SOS",
+                                    "SRD",
+                                    "SSP",
+                                    "STN",
+                                    "SVC",
+                                    "SYP",
+                                    "SZL",
+                                    "THB",
+                                    "TJS",
+                                    "TMT",
+                                    "TND",
+                                    "TOP",
+                                    "TRY",
+                                    "TTD",
+                                    "TWD",
+                                    "TZS",
+                                    "UAH",
+                                    "UGX",
+                                    "USD",
+                                    "UYU",
+                                    "UZS",
+                                    "VES",
+                                    "VND",
+                                    "VUV",
+                                    "WST",
+                                    "XAF",
+                                    "XCD",
+                                    "XCG",
+                                    "XOF",
+                                    "XPF",
+                                    "YER",
+                                    "ZAR",
+                                    "ZMW",
+                                    "ZWG"
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "table": "wishlists",
+            "schema": "shopping",
+            "column": "items",
+            "type": {
+              "kind": "array",
+              "element": {
+                "kind": "record",
+                "name": "WishItem",
+                "fields": [
+                  {
+                    "name": "sku",
+                    "type": {
+                      "kind": "scalar",
+                      "name": "string"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

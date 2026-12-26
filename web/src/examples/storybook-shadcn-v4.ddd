@@ -10,6 +10,8 @@
 // through the Mantine design pack — only the `design:` slot
 // differs.
 
+version 1
+
 system Storybook {
 
   // Visual identity — exposed by the generator as design tokens

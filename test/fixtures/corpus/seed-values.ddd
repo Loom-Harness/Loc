@@ -1,3 +1,5 @@
+version 1
+
 // Seed data READ BACK — the runtime half of `seed` that only a collection read
 // can see (database-seeding.md).  Sibling of `seeding.ddd`, which owns the
 // dataset SHAPES (default / demo / wired-raw) and the CRUD/FK/404 round-trip on

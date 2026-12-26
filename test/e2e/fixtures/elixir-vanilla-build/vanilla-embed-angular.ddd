@@ -1,3 +1,5 @@
+version 1
+
 // A vanilla (plain Ecto) Phoenix backend that EMBEDS an Angular SPA — the
 // Angular sibling of vanilla-embed-react.ddd.  `platform: elixir` `hosts:` a
 // `ui { framework: angular }`: the orchestrator emits the domain + `/api`

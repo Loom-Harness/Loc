@@ -1,3 +1,5 @@
+version 1
+
 // Fixture for in-process event dispatch (channels.md) with persisted
 // correlation.  A real saga: OrderPlaced STARTS the OrderFulfillment instance
 // (a `create` that allocates the correlation row), which emits ShipmentRequested

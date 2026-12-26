@@ -1,3 +1,5 @@
+version 1
+
 // A projection computes a column through a `function` of the row it selects from,
 // one calling another included.
 system ProjectionSourceFunction {

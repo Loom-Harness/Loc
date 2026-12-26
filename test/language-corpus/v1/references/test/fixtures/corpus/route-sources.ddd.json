@@ -1,0 +1,125 @@
+{
+  "RouteSources": {
+    "contracts": {
+      "d": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"RouteSources d\",\n    \"version\": \"1.0.0\"\n  },\n  \"paths\": {\n    \"/api/lookup/{c}\": {\n      \"get\": {\n        \"tags\": [\n          \"LegacyApi\"\n        ],\n        \"operationId\": \"lookup\",\n        \"parameters\": [\n          {\n            \"name\": \"c\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\"\n            }\n          },\n          {\n            \"name\": \"hl\",\n            \"in\": \"query\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"type\": \"string\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/notes\": {\n      \"get\": {\n        \"tags\": [\n          \"LegacyApi\"\n        ],\n        \"operationId\": \"listNotes\",\n        \"parameters\": [\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          },\n          {\n            \"name\": \"sort\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"id\",\n                \"text\",\n                \"\"\n              ],\n              \"default\": \"id\"\n            }\n          },\n          {\n            \"name\": \"dir\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"asc\",\n                \"desc\",\n                \"\"\n              ],\n              \"default\": \"asc\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/NotePaged\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/notes/{id}\": {\n      \"get\": {\n        \"tags\": [\n          \"LegacyApi\"\n        ],\n        \"operationId\": \"getNoteById\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/NoteResponse\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"concurrency\": {\n            \"etag\": true\n          }\n        }\n      }\n    },\n    \"/api/search\": {\n      \"get\": {\n        \"tags\": [\n          \"LegacyApi\"\n        ],\n        \"operationId\": \"search\",\n        \"parameters\": [\n          {\n            \"name\": \"q\",\n            \"in\": \"query\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\"\n            }\n          },\n          {\n            \"name\": \"p\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": [\n                \"integer\",\n                \"null\"\n              ],\n              \"format\": \"int32\",\n              \"minimum\": -2147483648,\n              \"maximum\": 2147483647\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"type\": \"string\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/signup\": {\n      \"post\": {\n        \"tags\": [\n          \"LegacyApi\"\n        ],\n        \"operationId\": \"signup\",\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/x-www-form-urlencoded\": {\n              \"schema\": {\n                \"type\": \"object\",\n                \"properties\": {\n                  \"e_mail\": {\n                    \"type\": \"string\"\n                  },\n                  \"age\": {\n                    \"type\": \"integer\",\n                    \"format\": \"int32\",\n                    \"minimum\": -2147483648,\n                    \"maximum\": 2147483647\n                  }\n                },\n                \"required\": [\n                  \"e_mail\",\n                  \"age\"\n                ]\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"type\": \"string\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/upload\": {\n      \"post\": {\n        \"tags\": [\n          \"LegacyApi\"\n        ],\n        \"operationId\": \"upload\",\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"multipart/form-data\": {\n              \"schema\": {\n                \"type\": \"object\",\n                \"properties\": {\n                  \"cv\": {\n                    \"type\": \"string\",\n                    \"format\": \"binary\"\n                  },\n                  \"caption\": {\n                    \"type\": \"string\"\n                  }\n                },\n                \"required\": [\n                  \"cv\",\n                  \"caption\"\n                ]\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"type\": \"integer\",\n                  \"format\": \"int32\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"413\": {\n            \"description\": \"Content Too Large\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n  },\n  \"components\": {\n    \"schemas\": {\n      \"NotePaged\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/NoteResponse\"\n            }\n          },\n          \"page\": {\n            \"type\": \"integer\"\n          },\n          \"pageSize\": {\n            \"type\": \"integer\"\n          },\n          \"total\": {\n            \"type\": \"integer\"\n          },\n          \"totalPages\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"required\": [\n          \"items\",\n          \"page\",\n          \"pageSize\",\n          \"total\",\n          \"totalPages\"\n        ]\n      },\n      \"NoteResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"text\": {\n            \"type\": \"string\"\n          },\n          \"rowVersion\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"text\",\n          \"rowVersion\"\n        ]\n      },\n      \"ProblemDetails\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"type\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"title\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"status\": {\n            \"type\": [\n              \"integer\",\n              \"null\"\n            ]\n          },\n          \"detail\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"instance\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"code\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"params\": {\n            \"type\": [\n              \"object\",\n              \"null\"\n            ],\n            \"additionalProperties\": {}\n          },\n          \"errors\": {\n            \"type\": [\n              \"array\",\n              \"null\"\n            ],\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"pointer\": {\n                  \"type\": \"string\"\n                },\n                \"message\": {\n                  \"type\": \"string\"\n                },\n                \"code\": {\n                  \"type\": [\n                    \"string\",\n                    \"null\"\n                  ]\n                },\n                \"params\": {\n                  \"type\": [\n                    \"object\",\n                    \"null\"\n                  ],\n                  \"additionalProperties\": {}\n                }\n              },\n              \"required\": [\n                \"pointer\",\n                \"message\"\n              ]\n            }\n          }\n        }\n      }\n    }\n  }\n}\n"
+    },
+    "schema": {
+      "deployable:d": {
+        "schemaVersion": 1,
+        "tables": [
+          {
+            "name": "__idempotency_key",
+            "schema": "d",
+            "ownerModule": "d",
+            "columns": [
+              {
+                "name": "scope",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "key",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "request_hash",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "status",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": true
+              },
+              {
+                "name": "content_type",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "body",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "locked_until",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": true
+              },
+              {
+                "name": "created_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false,
+                "default": "now()"
+              }
+            ],
+            "primaryKey": [
+              "scope",
+              "key"
+            ],
+            "foreignKeys": [],
+            "indexes": []
+          }
+        ]
+      },
+      "context:Legacy": {
+        "schemaVersion": 1,
+        "tables": [
+          {
+            "name": "notes",
+            "ownerModule": "Legacy",
+            "columns": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "text",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "row_version",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false,
+                "default": "1"
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [],
+            "indexes": [],
+            "schema": "legacy",
+            "savingShape": "relational",
+            "declaration": "Note"
+          }
+        ]
+      }
+    }
+  }
+}

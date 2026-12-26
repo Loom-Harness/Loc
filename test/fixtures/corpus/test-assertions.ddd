@@ -1,3 +1,5 @@
+version 1
+
 // shape: the value assertions, the throw assertions and the principal of a
 // generated unit test.  A `toBe` and an ordering matcher over a `money`
 // (let-bound, so no member type to read), a `datetime` and a `date` written as

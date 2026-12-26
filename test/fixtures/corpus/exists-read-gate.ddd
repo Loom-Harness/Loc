@@ -1,3 +1,5 @@
+version 1
+
 // A read that asks whether a row `exists` tells what is there
 // (docs/auth.md → "What an `exists` tells"): it takes the read gate of the
 // aggregate it asks about, so who may not list bookings may not find out which

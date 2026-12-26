@@ -14,6 +14,8 @@
 // Pointed at by the `generated-react-build` matrix so the emitted React
 // project type-checks (`tsc --noEmit`) on every pack.
 
+version 1
+
 system FileUpload {
 
   theme {

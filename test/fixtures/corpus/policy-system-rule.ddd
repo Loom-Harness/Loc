@@ -1,3 +1,5 @@
+version 1
+
 // `allow … when currentUser.isSystem` (docs/target-language.md section 8: "A rule
 // may name it with `when currentUser.isSystem`"): no person reads a tally, and
 // the listener that reports it does.  What it reports is a note people read.

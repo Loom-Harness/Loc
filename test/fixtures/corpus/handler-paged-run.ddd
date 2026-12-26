@@ -1,3 +1,5 @@
+version 1
+
 // A paged `queryHandler` over `Repo.run(<Criterion>(args))`: the handler
 // returns `<Agg> paged`, so every backend serves it through the synthesized
 // paged FIND repository method (the in-SQL filtered, sorted, windowed read)

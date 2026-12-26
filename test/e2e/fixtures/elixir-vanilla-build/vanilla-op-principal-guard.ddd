@@ -1,3 +1,5 @@
+version 1
+
 // §11c follow-up regression — a `requires currentUser.<…>` guard on an AGGREGATE
 // operation must compile on vanilla.  The guard renders `current_user.permissions` in the
 // PURE domain-core module (domain-core-emit.ts), which is emitted only when the

@@ -1,3 +1,5 @@
+version 1
+
 // A VALUE-OBJECT-typed field default — `total: Cost = Cost { … }`.
 //
 // Why this fixture exists: a field default is rendered by each backend's DOMAIN

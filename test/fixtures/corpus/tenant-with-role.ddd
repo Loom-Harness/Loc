@@ -1,3 +1,5 @@
+version 1
+
 // Inside `with currentTenant = x { … }` the caller's role is the one
 // they hold IN `x`, read off their membership there (docs/tenancy.md → "The
 // `with` statement").  The role they hold in the tenant they came from does not

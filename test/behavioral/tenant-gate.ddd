@@ -1,3 +1,5 @@
+version 1
+
 // The tenant switch gate on EVERY way into a deployable whose request only names its
 // tenant, in a system with no membership (tenant-gate.mjs).  One route of each
 // family: aggregate reads and writes, an event-sourced aggregate with its event

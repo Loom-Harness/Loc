@@ -1,3 +1,5 @@
+version 1
+
 // Two query conditions a database decides, each answering what the same
 // expression answers in memory:
 //

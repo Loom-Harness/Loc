@@ -1,3 +1,5 @@
+version 1
+
 // A declared field whose column is `inserted_at` / `updated_at` — the names an
 // ORM's own bookkeeping columns take — on an aggregate root AND on a
 // table-backed entity part.  The shared schema has exactly these declared

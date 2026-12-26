@@ -1,0 +1,120 @@
+// Resource fakes: one Node backend wired to every emulated resource kind.
+// The playground has no S3, SMTP, SES, SendGrid or external REST API, so each
+// is answered inside the browser: objects and files live in the infra worker,
+// mail lands in its Mailbox, and the `rates` API is a mock that samples its
+// responses from the OpenAPI document in `spec:` (without one it echoes).
+//
+//   POST /notes/{name}      — put an object (s3), send mail (smtp), read `rates`
+//   GET  /notes/{name}      — read the object back (s3)
+//   GET  /notes/{name}/link — a presigned URL for it
+//   POST /vault/{name}      — write a file (localDisk), send mail (ses)
+//   POST /campaign/{name}   — send mail (sendgrid)
+//
+// A deployable binds one resource per (context, kind), hence three contexts.
+
+version 1
+
+system ResourceFakes {
+  subdomain Desk {
+    context Desk has handlers {
+      aggregate Note is optimisticallyConcurrent, has crud {
+        name: string
+      }
+
+      command RunNote { name: string }
+      commandHandler RunNote(cmd: RunNote): int {
+        files.put("notes/" + cmd.name, cmd.name)
+        mail.send("ada@example.test", "smtp: " + cmd.name, "Note " + cmd.name + " via smtp")
+        let fx = rates.get("/rate/usd")
+        return 1
+      }
+
+      query PeekNote { name: string }
+      queryHandler PeekNote(q: PeekNote): int {
+        let stored = files.get("notes/" + q.name)
+        return 1
+      }
+
+      query NoteLink { name: string }
+      queryHandler NoteLink(q: NoteLink): string {
+        let url = files.signedUrl("notes/" + q.name)
+        return url
+      }
+    }
+
+  }
+
+  subdomain Vault {
+    context Vault has handlers {
+      aggregate Doc is optimisticallyConcurrent, has crud {
+        name: string
+      }
+
+      command Archive { name: string }
+      commandHandler Archive(cmd: Archive): int {
+        disk.put("docs/" + cmd.name, cmd.name)
+        sesMail.send("ada@example.test", "ses: " + cmd.name, "Doc " + cmd.name + " via ses")
+        return 1
+      }
+    }
+
+  }
+
+  subdomain Campaign {
+    context Campaign has handlers {
+      aggregate Blast is optimisticallyConcurrent, has crud {
+        name: string
+      }
+
+      command Announce { name: string }
+      commandHandler Announce(cmd: Announce): int {
+        sgMail.send("ada@example.test", "sendgrid: " + cmd.name, "Blast " + cmd.name + " via sendgrid")
+        return 1
+      }
+    }
+  }
+
+  api DeskApi has routes(of: Desk) {
+    route POST "/notes/{name}" send Desk.RunNote
+    route GET  "/notes/{name}" send Desk.PeekNote
+    route GET  "/notes/{name}/link" send Desk.NoteLink
+  }
+  api VaultApi has routes(of: Vault) {
+    route POST "/vault/{name}" send Vault.Archive
+  }
+  api CampaignApi has routes(of: Campaign) {
+    route POST "/campaign/{name}" send Campaign.Announce
+  }
+
+  storage pg { type: postgres }
+  storage bucket { type: s3, config: { bucket: "desk-files", region: "us-east-1" } }
+  storage scratch { type: localDisk }
+  storage smtpServer { type: smtp, config: { from: "desk@example.test" } }
+  storage sesServer { type: ses, config: { from: "desk@example.test", region: "us-east-1" } }
+  storage sgServer { type: sendgrid, config: { from: "desk@example.test" } }
+  storage fxApi { type: restApi, config: { baseUrl: "https://fx.example.test", spec: "{\"openapi\":\"3.0.0\",\"info\":{\"title\":\"fx\",\"version\":\"1\"},\"paths\":{\"/rate/{ccy}\":{\"get\":{\"responses\":{\"200\":{\"description\":\"ok\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"properties\":{\"rate\":{\"type\":\"number\"},\"ccy\":{\"type\":\"string\"}}}}}}}}}}}" } }
+
+  resource deskState { for: Desk, kind: state, use: pg }
+  resource vaultState { for: Vault, kind: state, use: pg }
+  resource campaignState { for: Campaign, kind: state, use: pg }
+  resource files { for: Desk, kind: objectStore, use: bucket }
+  resource disk { for: Vault, kind: objectStore, use: scratch }
+  resource mail { for: Desk, kind: mailer, use: smtpServer }
+  resource sesMail { for: Vault, kind: mailer, use: sesServer }
+  resource sgMail { for: Campaign, kind: mailer, use: sgServer }
+  resource rates { for: Desk, kind: api, use: fxApi }
+
+  deployable desk {
+    platform: node
+    contexts: [Desk, Vault, Campaign]
+    dataSources: [deskState, vaultState, campaignState, files, disk, mail, sesMail, sgMail, rates]
+    serves: [DeskApi, VaultApi, CampaignApi]
+    port: 3000
+  }
+}
+
+language Domain {
+  term Note { plural: Notes }
+  term Doc { plural: Docs }
+  term Blast { plural: Blasts }
+}

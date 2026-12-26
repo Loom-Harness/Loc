@@ -1,3 +1,5 @@
+version 1
+
 // The runtime auth-UI fixture for the two SELF-HOSTING frontends .  Driven by test/behavioral/run-ui-auth.mjs,
 // which generates it once per frontend (`platform: feliz` as written, and
 // `platform: flutter` by substitution), builds the frontend with its own

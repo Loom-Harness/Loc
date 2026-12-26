@@ -251,6 +251,7 @@ export function numberModel(p: NumberPosition, type: string, number: string): st
   return `${put(p.root)}
 system S {
   user { id: guid }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D { context C has handlers {
     event Paid { h: H id  amt: ${type} }
     command Do { h: H id  amt: ${type} }

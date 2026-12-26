@@ -16,6 +16,8 @@
 // real broker).  A product with sku "POISON" fails the Listings reaction,
 // which lands in `<namespace>.dlq.<address>` after five attempts.
 
+version 1
+
 system BrokerChannels {
   subdomain Catalog {
     context Catalog has handlers {

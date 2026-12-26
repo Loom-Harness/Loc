@@ -1,3 +1,5 @@
+version 1
+
 // A part, or a list of values or references, named by a word a repository's own read
 // uses for a local (`rows`, `root`, `loaded`): each loads what was stored in it, in the
 // table and the embedded shape.
@@ -60,13 +62,15 @@ system StoredMemberNames {
       }
       criterion TableTitled(t: string) of Table = this.title == t
       criterion SheetTitled(t: string) of Sheet = this.title == t
-      queryHandler TableRows(t: string): int { return Table.all(TableTitled(t)).sum(x => x.rows.count + x.root.count) }
-      queryHandler SheetRows(t: string): int { return Sheet.all(SheetTitled(t)).sum(x => x.rows.count + x.root.count) }
+      query TableRows { t: string }
+      queryHandler TableRows(q: TableRows): int { return Table.all(TableTitled(q.t)).sum(x => x.rows.count + x.root.count) }
+      query SheetRows { t: string }
+      queryHandler SheetRows(q: SheetRows): int { return Sheet.all(SheetTitled(q.t)).sum(x => x.rows.count + x.root.count) }
     }
   }
   api A has routes(of: D) {
-    route GET "/tables/titled/{t}" -> C.TableRows
-    route GET "/sheets/titled/{t}" -> C.SheetRows
+    route GET "/tables/titled/{t}" send C.TableRows
+    route GET "/sheets/titled/{t}" send C.SheetRows
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, shape: { Sheet: embedded } }

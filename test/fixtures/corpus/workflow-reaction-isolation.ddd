@@ -1,3 +1,5 @@
+version 1
+
 // Every transaction a `transactional(<level>)` workflow opens runs at that
 // level: its command `create` and its reactions — an `on(e)` reactor and an
 // event-started `create` — alike (`bodyIsolation`, src/ir/plan/

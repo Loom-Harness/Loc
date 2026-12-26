@@ -1,3 +1,5 @@
+version 1
+
 // Multi-context event-log gate (event-log-architecture.md): a Python deployable
 // hosting TWO contexts where the event-sourced streams live in the SECOND
 // context (Beta), so the merged-context name (Alpha) differs from the owner.

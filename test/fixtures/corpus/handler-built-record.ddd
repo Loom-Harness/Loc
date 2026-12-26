@@ -1,3 +1,5 @@
+version 1
+
 // A handler answers a record it builds: a `payload` record and a standalone
 // `response` record (one that projects no aggregate).  Each is its own wire
 // body, built in the handler, on every backend.

@@ -1,3 +1,5 @@
+version 1
+
 // §11c follow-up — in-operation mutation of a RELATIONAL containment on a
 // vanilla (plain Ecto/Phoenix) aggregate.  `contains lines: Line[]` persists as
 // a child TABLE (`lines`): the part schema is table-backed (`schema "lines"`)

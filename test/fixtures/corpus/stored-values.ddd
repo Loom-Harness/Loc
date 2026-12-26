@@ -1,3 +1,5 @@
+version 1
+
 // What a list and a datetime read back as, at the edges a driver gets wrong:
 // an element with edge whitespace or spelled `NULL`, a money element wider than
 // a double holds, and a year below 0100.

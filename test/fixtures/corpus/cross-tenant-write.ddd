@@ -1,3 +1,5 @@
+version 1
+
 // A row read with `ignoring tenantOwned` is written only inside its own
 // tenant's block (docs/tenancy.md → "Writing to a row read across tenants").
 // The block saves what it changes, in its tenant.  A block that names another

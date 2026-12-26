@@ -1,3 +1,5 @@
+version 1
+
 // The registry rung asked by permission: `allow on Org when
 // currentUser.permissions.contains(support)`.
 //

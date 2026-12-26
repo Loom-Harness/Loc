@@ -1,3 +1,5 @@
+version 1
+
 // Stage 1 — the no-code start.
 // A single aggregate, scaffolded UI, one backend + one frontend.
 // This is as small as a real full-stack app gets in Loom: `has crud`

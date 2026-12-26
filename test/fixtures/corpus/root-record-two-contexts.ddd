@@ -1,3 +1,5 @@
+version 1
+
 // Two contexts of one deployable take the same root-level record as a workflow
 // parameter, and both parse text: each name is declared once in the project.
 payload Contact { email: string }

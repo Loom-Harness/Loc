@@ -1,3 +1,5 @@
+version 1
+
 // A query argument compared with a `decimal` or `money` field.  Both are
 // `numeric` columns, which both node ORMs read and take as text, while the
 // argument is a number (`decimal`) or a decimal (`money`).  The values 9, 10 and 100 tell a numeric comparison from a textual

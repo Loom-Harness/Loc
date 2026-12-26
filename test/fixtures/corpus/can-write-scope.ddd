@@ -1,3 +1,5 @@
+version 1
+
 // A permission query over a row the caller may read but not write.  An auditor reads
 // every case of the tenant and writes none, so `POST …/remark` answers 404 for it
 // and `can c.remark(…)` answers false, whatever the operation's own gates say.

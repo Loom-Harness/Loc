@@ -1,3 +1,5 @@
+version 1
+
 // Parsing text in domain code — `s.toInt()`, `s.toLong()`, `s.toDecimal()`,
 // `s.toDate()` — answers with the value or a built-in `ParseError`
 // { input, expected: ParseTarget, reason: ParseFailure }, which the caller

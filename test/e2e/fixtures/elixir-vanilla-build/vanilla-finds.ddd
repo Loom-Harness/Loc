@@ -1,3 +1,5 @@
+version 1
+
 // The routed criterion-read HTTP surface.  Compiled by
 // build-generated-elixir-vanilla so the emitted `GET /<plural>/<read>` actions
 // — a paged criterion list (`pagedHandler`, mapping each row) and a single-row

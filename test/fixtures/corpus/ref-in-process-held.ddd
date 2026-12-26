@@ -1,3 +1,5 @@
+version 1
+
 // A reference checked through its target's repository (`ref-in-process-target`)
 // is checked only when the save changes it.  A clerk reads no account and no
 // location, still edits an order that names them, and may not point it at

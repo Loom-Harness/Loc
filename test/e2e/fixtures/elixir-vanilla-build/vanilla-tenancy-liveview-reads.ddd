@@ -1,3 +1,5 @@
+version 1
+
 // The twin of `vanilla-tenancy.ddd` with a LiveView ui hosted beside the
 // principal-filtered context: `mix compile --warnings-as-errors` checks the
 // tenant-scoped reads, a criterion's paged find among them, against the arity the

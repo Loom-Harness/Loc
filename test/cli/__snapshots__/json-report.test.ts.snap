@@ -11,11 +11,11 @@ exports[`ddd parse --json > golden: the bad model's diagnostics array is stable 
     "range": {
       "end": {
         "character": 3,
-        "line": 8,
+        "line": 10,
       },
       "start": {
         "character": 2,
-        "line": 5,
+        "line": 7,
       },
     },
     "severity": "warning",
@@ -37,11 +37,11 @@ exports[`ddd parse --json > golden: the bad model's diagnostics array is stable 
     "range": {
       "end": {
         "character": 22,
-        "line": 6,
+        "line": 8,
       },
       "start": {
         "character": 14,
-        "line": 6,
+        "line": 8,
       },
     },
     "severity": "error",
@@ -56,11 +56,11 @@ exports[`ddd parse --json > golden: the bad model's diagnostics array is stable 
     "range": {
       "end": {
         "character": 3,
-        "line": 12,
+        "line": 14,
       },
       "start": {
         "character": 2,
-        "line": 10,
+        "line": 12,
       },
     },
     "severity": "warning",

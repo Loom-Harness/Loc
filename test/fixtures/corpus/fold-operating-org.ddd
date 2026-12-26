@@ -1,3 +1,5 @@
+version 1
+
 // A folded row belongs to the tenant its event was raised in, and is read in the
 // tenant the request operates in (docs/tenancy.md → "currentTenant").
 //

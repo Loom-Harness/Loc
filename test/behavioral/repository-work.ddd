@@ -1,3 +1,5 @@
+version 1
+
 // How a MikroORM repository works through its `work`: one tenant's aggregate per way a
 // row is stored, and a shared one kept as a stream of events (MikroORM scopes no stream
 // by tenant).  Checked by `repository-work.mjs`.

@@ -1,3 +1,5 @@
+version 1
+
 // `create(e: X)` and `on(e: X)` on one workflow are start-or-continue: `create`
 // runs when the correlation has no instance, `on` when it has one, never both.
 system WorkflowStartOrContinue {

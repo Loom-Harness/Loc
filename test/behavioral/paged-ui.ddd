@@ -13,6 +13,8 @@
 // the server on the wrong column is caught rather than masked by a
 // coincidentally-shared order.
 
+version 1
+
 system PagedUiSystem {
   subdomain Catalog {
     context Catalog has handlers {

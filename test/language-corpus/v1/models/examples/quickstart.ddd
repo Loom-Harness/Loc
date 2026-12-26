@@ -1,0 +1,95 @@
+version 1
+
+system Acme {
+  subdomain Sales {
+    context Orders has handlers {
+
+      enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
+
+      event OrderConfirmed { order: Order id, at: datetime }
+
+      aggregate Order is optimisticallyConcurrent, has crud {
+        customerId: string check customerIdIsRequired: customerId.trim().length > 0
+        status: OrderStatus
+        placedAt: datetime
+        contains lines: OrderLine[]
+
+        derived total: Money =
+          Money { amount: lines.sum(l => l.subtotal.amount), currency: USD }
+
+        invariant confirmedOrderMustHaveLines: lines.count > 0 when status == Confirmed
+
+        function isMutable(): bool = status == Draft
+
+        operation confirm() {
+          precondition onlyDraftOrdersCanBeConfirmed: isMutable()
+          precondition orderMustHaveAtLeastOneLine: lines.count > 0
+          status := Confirmed
+          emit OrderConfirmed { order: id, at: now() }
+        }
+
+        operation addLine(productId: Products.Product id, qty: int, price: Money) {
+          precondition linesCanOnlyBeAddedToDraftOrders: isMutable()
+          precondition quantityMustBePositive: qty > 0
+          lines += OrderLine { productId: productId, quantity: qty, unitPrice: price }
+        }
+
+        entity OrderLine {
+          productId: Products.Product id
+          quantity: int
+          unitPrice: Money
+          derived subtotal: Money =
+            Money { amount: unitPrice.amount * quantity, currency: unitPrice.currency }
+          invariant lineQuantityMustBePositive: quantity > 0
+        }
+      }
+
+    }
+  }
+
+  subdomain Catalog {
+    context Products has handlers {
+      aggregate Product is optimisticallyConcurrent, has crud {
+        sku: string check skuIsRequired: sku.trim().length > 0
+        price: Money
+        derived display: string = sku
+      }
+    }
+  }
+
+  storage primary { type: postgres }
+  resource orderState   { for: Orders,   kind: state, use: primary }
+  resource productState { for: Products, kind: state, use: primary }
+
+  // Pick the runtime: node, dotnet, python, java or elixir.  Switch any time.
+  api SalesApi has routes(of: Sales)
+  api CatalogApi has routes(of: Catalog)
+  deployable api { platform: node, contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000, serves: [SalesApi, CatalogApi] }
+
+  ui WebApp has pages(of: [SalesApi, CatalogApi]), home { }
+
+  // The React frontend targets any backend.
+  deployable webApp {
+    platform: web
+    targets:  api
+    ui: WebApp { SalesApi: api, CatalogApi: api }
+    design:   shadcn
+    port:     3001
+  }
+
+  test e2e "create and confirm an order" against api {
+    let prod = CatalogApi.createProduct(sku: "W-1", price: { amount: money("5.0"), currency: USD })
+    let ord  = SalesApi.createOrder(customerId: "c-1", status: Draft, placedAt: "2024-01-01T00:00:00Z")
+    SalesApi.addLine(id: ord.id, productId: prod.id, qty: 3, price: { amount: money("5.0"), currency: USD })
+    SalesApi.confirmOrder(id: ord.id)
+    let read = SalesApi.getOrderById(id: ord.id)
+    expect(read.status).toBe(Confirmed)
+    expect(read.lines.length).toBe(1)
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term Product { plural: Products }
+}

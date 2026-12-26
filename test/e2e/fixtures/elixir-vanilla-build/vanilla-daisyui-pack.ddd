@@ -1,3 +1,5 @@
+version 1
+
 // The daisyui design pack on a LiveView host: the shell the pack owns, over a
 // context with a derived field, a value object and a `shape: embedded`
 // containment array.  The page is static, because LiveView renders no api call.

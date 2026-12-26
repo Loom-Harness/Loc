@@ -1,3 +1,5 @@
+version 1
+
 // The history rows of a write that a handler body makes inside a block, or
 // makes on a row another block saves.  Checked by `handler-history.mjs`.
 //

@@ -1,3 +1,5 @@
+version 1
+
 // DEBT-15 / nested-parts-alignment — a part contained inside another part on
 // java.  `Shipment` (a part of `Order`) itself contains a single `Label` and a
 // collection of `Sticker`s.  Each nested part FKs to its DIRECT parent

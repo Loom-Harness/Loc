@@ -13,6 +13,8 @@
 //   5. a dashboard            — `Stat` / `Card` tiles over repository reads
 //   6. `match` in a component — a predicate-arms expression
 
+version 1
+
 system SalesAdminApp {
 
   subdomain Sales {

@@ -1,3 +1,5 @@
+version 1
+
 // A hand-written body changes the rows its caller may write, however it read them.
 // `ann` and `cat` are clerks of one tenant, who write what they made themselves; `gus`
 // works in another tenant.  The body (under
@@ -7,6 +9,7 @@
 system ExternWriteRules {
   roles { admin clerk }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Directory has handlers {
@@ -28,13 +31,17 @@ system ExternWriteRules {
         destroy { }
       }
       criterion Labelled(label: string) of Crate = this.label == label
-      queryHandler CratesAnywhere(label: string): Crate[] {
-        let xs = Crate.all(Labelled(label)) ignoring tenantOwned
+      query CratesAnywhere { label: string }
+      queryHandler CratesAnywhere(q: CratesAnywhere): Crate[] {
+        let xs = Crate.all(Labelled(q.label)) ignoring tenantOwned
         return xs
       }
-      commandHandler TouchCrate(id: Crate id, label: string, how: string): int extern;
-      commandHandler DropCrate(id: Crate id, label: string, how: string): int extern;
-      commandHandler TouchLetter(id: Letter id, how: string): int extern;
+      command TouchCrate { id: Crate id  label: string  how: string }
+      commandHandler TouchCrate(cmd: TouchCrate): int extern;
+      command DropCrate { id: Crate id  label: string  how: string }
+      commandHandler DropCrate(cmd: DropCrate): int extern;
+      command TouchLetter { id: Letter id  how: string }
+      commandHandler TouchLetter(cmd: TouchLetter): int extern;
 
       policy {
         allow write own on Crate when currentUser.role == clerk
@@ -45,10 +52,10 @@ system ExternWriteRules {
     }
   }
   api PostApi has routes(of: Core) {
-    route GET "/crates/anywhere" -> Post.CratesAnywhere
-    route POST "/touch-crate" -> Post.TouchCrate
-    route POST "/drop-crate" -> Post.DropCrate
-    route POST "/touch-letter" -> Post.TouchLetter
+    route GET "/crates/anywhere" send Post.CratesAnywhere
+    route POST "/touch-crate" send Post.TouchCrate
+    route POST "/drop-crate" send Post.DropCrate
+    route POST "/touch-letter" send Post.TouchLetter
   }
   storage pg { type: postgres }
   resource directoryState { for: Directory, kind: state, use: pg }

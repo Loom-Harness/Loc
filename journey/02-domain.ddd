@@ -1,3 +1,5 @@
+version 1
+
 // Stage 2 — real domain, still scaffolded UI.
 // The todo grows a lifecycle: a status enum is guarded transitions,
 // priority, an optional due date, invariants, derived fields, domain

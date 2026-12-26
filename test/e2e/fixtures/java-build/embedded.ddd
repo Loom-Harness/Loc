@@ -1,3 +1,5 @@
+version 1
+
 system EMB {
   subdomain D {
     context Shop has handlers {

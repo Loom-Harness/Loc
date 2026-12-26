@@ -1,3 +1,5 @@
+version 1
+
 // DEBT-02 tail — capability `filter` on a shape: embedded PYTHON aggregate.
 // An embedded aggregate's root scalars are real queryable columns, so a
 // capability filter AND-s into every root read exactly like the relational

@@ -1,3 +1,5 @@
+version 1
+
 // Query-time AGGREGATION over a `shape: document` source — the one cell the
 // column gate (`loom.projection-columnless-source`) deliberately leaves open,
 // pinned as a POSITIVE fixture so the four backends that emit it keep emitting

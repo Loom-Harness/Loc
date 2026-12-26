@@ -1,0 +1,639 @@
+{
+  "BankingSystem": {
+    "contracts": {
+      "api": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"BankingSystem api\",\n    \"version\": \"1.0.0\"\n  },\n  \"paths\": {\n    \"/api/accounts\": {\n      \"post\": {\n        \"tags\": [\n          \"BankingApi\"\n        ],\n        \"operationId\": \"createAccount\",\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/CreateAccountRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"201\": {\n            \"description\": \"Created\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CreateAccountResponse\"\n                }\n              }\n            }\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"balance.amount >= 0\",\n              \"code\": \"Banking.Account.rule.balanceCannotBeNegative\"\n            },\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"transactions.all(t => t.amount.amount > 0)\",\n              \"code\": \"Banking.Account.rule.everyTransactionAmountMustBePositive\"\n            },\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"closedAt == null || closedAt >= openedAt\",\n              \"code\": \"Banking.Account.rule.closedAtCannotPrecedeOpenedAt\"\n            }\n          ],\n          \"references\": [\n            {\n              \"aggregate\": \"Account\",\n              \"field\": \"holder\",\n              \"target\": \"Customer\",\n              \"scope\": \"global\"\n            }\n          ]\n        }\n      },\n      \"get\": {\n        \"tags\": [\n          \"BankingApi\"\n        ],\n        \"operationId\": \"listAccounts\",\n        \"parameters\": [\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          },\n          {\n            \"name\": \"sort\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"id\",\n                \"status\",\n                \"openedAt\",\n                \"\"\n              ],\n              \"default\": \"id\"\n            }\n          },\n          {\n            \"name\": \"dir\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"asc\",\n                \"desc\",\n                \"\"\n              ],\n              \"default\": \"asc\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/AccountPaged\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/accounts/{id}\": {\n      \"get\": {\n        \"tags\": [\n          \"BankingApi\"\n        ],\n        \"operationId\": \"getAccountById\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/AccountResponse\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"concurrency\": {\n            \"etag\": true\n          }\n        }\n      },\n      \"delete\": {\n        \"tags\": [\n          \"BankingApi\"\n        ],\n        \"operationId\": \"destroyAccount\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    },\n    \"/api/accounts/{id}/deposit\": {\n      \"post\": {\n        \"tags\": [\n          \"BankingApi\"\n        ],\n        \"operationId\": \"depositAccount\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/DepositAccountRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"balance.amount >= 0\",\n              \"code\": \"Banking.Account.rule.balanceCannotBeNegative\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"transactions.all(t => t.amount.amount > 0)\",\n              \"code\": \"Banking.Account.rule.everyTransactionAmountMustBePositive\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"closedAt == null || closedAt >= openedAt\",\n              \"code\": \"Banking.Account.rule.closedAtCannotPrecedeOpenedAt\",\n              \"brokenByBody\": 500\n            }\n          ],\n          \"preconditions\": [\n            {\n              \"rule\": \"isMutable()\",\n              \"code\": \"Banking.Account.rule.accountMustBeOpenToDeposit\"\n            },\n            {\n              \"rule\": \"amount.amount > 0\",\n              \"code\": \"Banking.Account.rule.depositAmountMustBePositive\"\n            },\n            {\n              \"rule\": \"amount.currency == balance.currency\",\n              \"code\": \"Banking.Account.rule.depositCurrencyMustMatchAccount\"\n            }\n          ],\n          \"references\": [\n            {\n              \"aggregate\": \"Account\",\n              \"field\": \"holder\",\n              \"target\": \"Customer\",\n              \"scope\": \"global\"\n            }\n          ],\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    },\n    \"/api/accounts/{id}/freeze\": {\n      \"post\": {\n        \"tags\": [\n          \"BankingApi\"\n        ],\n        \"operationId\": \"freezeAccount\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/FreezeAccountRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"balance.amount >= 0\",\n              \"code\": \"Banking.Account.rule.balanceCannotBeNegative\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"transactions.all(t => t.amount.amount > 0)\",\n              \"code\": \"Banking.Account.rule.everyTransactionAmountMustBePositive\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"closedAt == null || closedAt >= openedAt\",\n              \"code\": \"Banking.Account.rule.closedAtCannotPrecedeOpenedAt\",\n              \"brokenByBody\": 500\n            }\n          ],\n          \"preconditions\": [\n            {\n              \"rule\": \"status == Open\",\n              \"code\": \"Banking.Account.rule.onlyOpenAccountsCanBeFrozen\"\n            },\n            {\n              \"rule\": \"reason.trim().length > 0\",\n              \"code\": \"Banking.Account.rule.freezeReasonIsRequired\"\n            }\n          ],\n          \"references\": [\n            {\n              \"aggregate\": \"Account\",\n              \"field\": \"holder\",\n              \"target\": \"Customer\",\n              \"scope\": \"global\"\n            }\n          ],\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    },\n    \"/api/accounts/{id}/update\": {\n      \"post\": {\n        \"tags\": [\n          \"BankingApi\"\n        ],\n        \"operationId\": \"updateAccount\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/UpdateAccountRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"balance.amount >= 0\",\n              \"code\": \"Banking.Account.rule.balanceCannotBeNegative\"\n            },\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"transactions.all(t => t.amount.amount > 0)\",\n              \"code\": \"Banking.Account.rule.everyTransactionAmountMustBePositive\"\n            },\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"closedAt == null || closedAt >= openedAt\",\n              \"code\": \"Banking.Account.rule.closedAtCannotPrecedeOpenedAt\"\n            }\n          ],\n          \"references\": [\n            {\n              \"aggregate\": \"Account\",\n              \"field\": \"holder\",\n              \"target\": \"Customer\",\n              \"scope\": \"global\"\n            }\n          ],\n          \"update\": \"merge-patch\",\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    },\n    \"/api/accounts/{id}/withdraw\": {\n      \"post\": {\n        \"tags\": [\n          \"BankingApi\"\n        ],\n        \"operationId\": \"withdrawAccount\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/WithdrawAccountRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"balance.amount >= 0\",\n              \"code\": \"Banking.Account.rule.balanceCannotBeNegative\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"transactions.all(t => t.amount.amount > 0)\",\n              \"code\": \"Banking.Account.rule.everyTransactionAmountMustBePositive\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"closedAt == null || closedAt >= openedAt\",\n              \"code\": \"Banking.Account.rule.closedAtCannotPrecedeOpenedAt\",\n              \"brokenByBody\": 500\n            }\n          ],\n          \"preconditions\": [\n            {\n              \"rule\": \"isMutable()\",\n              \"code\": \"Banking.Account.rule.accountMustBeOpenToWithdraw\"\n            },\n            {\n              \"rule\": \"amount.amount > 0\",\n              \"code\": \"Banking.Account.rule.withdrawalAmountMustBePositive\"\n            },\n            {\n              \"rule\": \"amount.currency == balance.currency\",\n              \"code\": \"Banking.Account.rule.withdrawalCurrencyMustMatchAccount\"\n            },\n            {\n              \"rule\": \"balance.amount >= amount.amount\",\n              \"code\": \"Banking.Account.rule.balanceMustCoverTheWithdrawal\"\n            }\n          ],\n          \"references\": [\n            {\n              \"aggregate\": \"Account\",\n              \"field\": \"holder\",\n              \"target\": \"Customer\",\n              \"scope\": \"global\"\n            }\n          ],\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    },\n    \"/api/customers\": {\n      \"post\": {\n        \"tags\": [\n          \"BankingApi\"\n        ],\n        \"operationId\": \"createCustomer\",\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/CreateCustomerRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"201\": {\n            \"description\": \"Created\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CreateCustomerResponse\"\n                }\n              }\n            }\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Customer\",\n              \"rule\": \"name.trim().length > 0\",\n              \"code\": \"Banking.Customer.rule.nameIsRequired\"\n            },\n            {\n              \"aggregate\": \"Customer\",\n              \"rule\": \"email.matches(\\\"^[^@]+@[^@]+\\\\\\\\.[^@]+$\\\")\",\n              \"code\": \"Banking.Customer.rule.emailMustBeValid\"\n            },\n            {\n              \"aggregate\": \"Customer\",\n              \"rule\": \"name.length <= 100\",\n              \"code\": \"Banking.Customer.rule.nameIsTooLong\"\n            }\n          ]\n        }\n      },\n      \"get\": {\n        \"tags\": [\n          \"BankingApi\"\n        ],\n        \"operationId\": \"listCustomers\",\n        \"parameters\": [\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          },\n          {\n            \"name\": \"sort\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"id\",\n                \"name\",\n                \"email\",\n                \"\"\n              ],\n              \"default\": \"id\"\n            }\n          },\n          {\n            \"name\": \"dir\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"asc\",\n                \"desc\",\n                \"\"\n              ],\n              \"default\": \"asc\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CustomerPaged\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"/api/customers/{id}\": {\n      \"get\": {\n        \"tags\": [\n          \"BankingApi\"\n        ],\n        \"operationId\": \"getCustomerById\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CustomerResponse\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"concurrency\": {\n            \"etag\": true\n          }\n        }\n      },\n      \"delete\": {\n        \"tags\": [\n          \"BankingApi\"\n        ],\n        \"operationId\": \"destroyCustomer\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    },\n    \"/api/customers/{id}/update\": {\n      \"post\": {\n        \"tags\": [\n          \"BankingApi\"\n        ],\n        \"operationId\": \"updateCustomer\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/UpdateCustomerRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Customer\",\n              \"rule\": \"name.trim().length > 0\",\n              \"code\": \"Banking.Customer.rule.nameIsRequired\"\n            },\n            {\n              \"aggregate\": \"Customer\",\n              \"rule\": \"email.matches(\\\"^[^@]+@[^@]+\\\\\\\\.[^@]+$\\\")\",\n              \"code\": \"Banking.Customer.rule.emailMustBeValid\"\n            },\n            {\n              \"aggregate\": \"Customer\",\n              \"rule\": \"name.length <= 100\",\n              \"code\": \"Banking.Customer.rule.nameIsTooLong\"\n            }\n          ],\n          \"update\": \"merge-patch\",\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    },\n    \"/api/workflows/transfer_funds\": {\n      \"post\": {\n        \"tags\": [\n          \"workflows\"\n        ],\n        \"operationId\": \"transferFundsWorkflow\",\n        \"requestBody\": {\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/TransferFundsRequest\"\n              }\n            }\n          },\n          \"required\": true\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"balance.amount >= 0\",\n              \"code\": \"Banking.Account.rule.balanceCannotBeNegative\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"transactions.all(t => t.amount.amount > 0)\",\n              \"code\": \"Banking.Account.rule.everyTransactionAmountMustBePositive\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Account\",\n              \"rule\": \"closedAt == null || closedAt >= openedAt\",\n              \"code\": \"Banking.Account.rule.closedAtCannotPrecedeOpenedAt\",\n              \"brokenByBody\": 500\n            }\n          ],\n          \"references\": [\n            {\n              \"aggregate\": \"Account\",\n              \"field\": \"holder\",\n              \"target\": \"Customer\",\n              \"scope\": \"global\"\n            }\n          ]\n        }\n      }\n    }\n  },\n  \"components\": {\n    \"schemas\": {\n      \"AccountPaged\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/AccountResponse\"\n            }\n          },\n          \"page\": {\n            \"type\": \"integer\"\n          },\n          \"pageSize\": {\n            \"type\": \"integer\"\n          },\n          \"total\": {\n            \"type\": \"integer\"\n          },\n          \"totalPages\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"required\": [\n          \"items\",\n          \"page\",\n          \"pageSize\",\n          \"total\",\n          \"totalPages\"\n        ]\n      },\n      \"AccountResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"holder\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"status\": {\n            \"$ref\": \"#/components/schemas/AccountStatus\"\n          },\n          \"balance\": {\n            \"$ref\": \"#/components/schemas/Money\"\n          },\n          \"openedAt\": {\n            \"type\": \"string\"\n          },\n          \"closedAt\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"rowVersion\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"transactions\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/AccountTransactionResponse\"\n            }\n          },\n          \"transactionCount\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"holder\",\n          \"status\",\n          \"balance\",\n          \"openedAt\",\n          \"rowVersion\",\n          \"transactions\",\n          \"transactionCount\"\n        ]\n      },\n      \"AccountStatus\": {\n        \"type\": \"string\",\n        \"enum\": [\n          \"Open\",\n          \"Frozen\",\n          \"Closed\"\n        ]\n      },\n      \"AccountTransactionResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"amount\": {\n            \"$ref\": \"#/components/schemas/Money\"\n          },\n          \"kind\": {\n            \"type\": \"string\"\n          },\n          \"at\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"amount\",\n          \"kind\",\n          \"at\"\n        ]\n      },\n      \"CreateAccountRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"holder\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\",\n            \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n          },\n          \"status\": {\n            \"$ref\": \"#/components/schemas/AccountStatus\"\n          },\n          \"balance\": {\n            \"$ref\": \"#/components/schemas/Money\"\n          },\n          \"openedAt\": {\n            \"type\": \"string\",\n            \"format\": \"date-time\"\n          },\n          \"closedAt\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ],\n            \"format\": \"date-time\"\n          }\n        },\n        \"required\": [\n          \"holder\",\n          \"status\",\n          \"balance\",\n          \"openedAt\"\n        ]\n      },\n      \"CreateAccountResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          }\n        },\n        \"required\": [\n          \"id\"\n        ]\n      },\n      \"CreateCustomerRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"name\": {\n            \"type\": \"string\"\n          },\n          \"email\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"name\",\n          \"email\"\n        ]\n      },\n      \"CreateCustomerResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          }\n        },\n        \"required\": [\n          \"id\"\n        ]\n      },\n      \"Currency\": {\n        \"type\": \"string\",\n        \"enum\": [\n          \"AED\",\n          \"AFN\",\n          \"ALL\",\n          \"AMD\",\n          \"ANG\",\n          \"AOA\",\n          \"ARS\",\n          \"AUD\",\n          \"AWG\",\n          \"AZN\",\n          \"BAM\",\n          \"BBD\",\n          \"BDT\",\n          \"BGN\",\n          \"BHD\",\n          \"BIF\",\n          \"BMD\",\n          \"BND\",\n          \"BOB\",\n          \"BRL\",\n          \"BSD\",\n          \"BTN\",\n          \"BWP\",\n          \"BYN\",\n          \"BZD\",\n          \"CAD\",\n          \"CDF\",\n          \"CHF\",\n          \"CLP\",\n          \"CNY\",\n          \"COP\",\n          \"CRC\",\n          \"CUP\",\n          \"CVE\",\n          \"CZK\",\n          \"DJF\",\n          \"DKK\",\n          \"DOP\",\n          \"DZD\",\n          \"EGP\",\n          \"ERN\",\n          \"ETB\",\n          \"EUR\",\n          \"FJD\",\n          \"FKP\",\n          \"GBP\",\n          \"GEL\",\n          \"GHS\",\n          \"GIP\",\n          \"GMD\",\n          \"GNF\",\n          \"GTQ\",\n          \"GYD\",\n          \"HKD\",\n          \"HNL\",\n          \"HTG\",\n          \"HUF\",\n          \"IDR\",\n          \"ILS\",\n          \"INR\",\n          \"IQD\",\n          \"IRR\",\n          \"ISK\",\n          \"JMD\",\n          \"JOD\",\n          \"JPY\",\n          \"KES\",\n          \"KGS\",\n          \"KHR\",\n          \"KMF\",\n          \"KPW\",\n          \"KRW\",\n          \"KWD\",\n          \"KYD\",\n          \"KZT\",\n          \"LAK\",\n          \"LBP\",\n          \"LKR\",\n          \"LRD\",\n          \"LSL\",\n          \"LYD\",\n          \"MAD\",\n          \"MDL\",\n          \"MGA\",\n          \"MKD\",\n          \"MMK\",\n          \"MNT\",\n          \"MOP\",\n          \"MRU\",\n          \"MUR\",\n          \"MVR\",\n          \"MWK\",\n          \"MXN\",\n          \"MYR\",\n          \"MZN\",\n          \"NAD\",\n          \"NGN\",\n          \"NIO\",\n          \"NOK\",\n          \"NPR\",\n          \"NZD\",\n          \"OMR\",\n          \"PAB\",\n          \"PEN\",\n          \"PGK\",\n          \"PHP\",\n          \"PKR\",\n          \"PLN\",\n          \"PYG\",\n          \"QAR\",\n          \"RON\",\n          \"RSD\",\n          \"RUB\",\n          \"RWF\",\n          \"SAR\",\n          \"SBD\",\n          \"SCR\",\n          \"SDG\",\n          \"SEK\",\n          \"SGD\",\n          \"SHP\",\n          \"SLE\",\n          \"SOS\",\n          \"SRD\",\n          \"SSP\",\n          \"STN\",\n          \"SVC\",\n          \"SYP\",\n          \"SZL\",\n          \"THB\",\n          \"TJS\",\n          \"TMT\",\n          \"TND\",\n          \"TOP\",\n          \"TRY\",\n          \"TTD\",\n          \"TWD\",\n          \"TZS\",\n          \"UAH\",\n          \"UGX\",\n          \"USD\",\n          \"UYU\",\n          \"UZS\",\n          \"VES\",\n          \"VND\",\n          \"VUV\",\n          \"WST\",\n          \"XAF\",\n          \"XCD\",\n          \"XCG\",\n          \"XOF\",\n          \"XPF\",\n          \"YER\",\n          \"ZAR\",\n          \"ZMW\",\n          \"ZWG\"\n        ]\n      },\n      \"CustomerPaged\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/CustomerResponse\"\n            }\n          },\n          \"page\": {\n            \"type\": \"integer\"\n          },\n          \"pageSize\": {\n            \"type\": \"integer\"\n          },\n          \"total\": {\n            \"type\": \"integer\"\n          },\n          \"totalPages\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"required\": [\n          \"items\",\n          \"page\",\n          \"pageSize\",\n          \"total\",\n          \"totalPages\"\n        ]\n      },\n      \"CustomerResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"name\": {\n            \"type\": \"string\"\n          },\n          \"email\": {\n            \"type\": \"string\"\n          },\n          \"rowVersion\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"display\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"name\",\n          \"email\",\n          \"rowVersion\",\n          \"display\"\n        ]\n      },\n      \"DepositAccountRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"amount\": {\n            \"$ref\": \"#/components/schemas/Money\"\n          }\n        },\n        \"required\": [\n          \"amount\"\n        ]\n      },\n      \"FreezeAccountRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"reason\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"reason\"\n        ]\n      },\n      \"Money\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"amount\": {\n            \"type\": \"string\",\n            \"format\": \"decimal\"\n          },\n          \"currency\": {\n            \"$ref\": \"#/components/schemas/Currency\"\n          }\n        },\n        \"required\": [\n          \"amount\",\n          \"currency\"\n        ]\n      },\n      \"ProblemDetails\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"type\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"title\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"status\": {\n            \"type\": [\n              \"integer\",\n              \"null\"\n            ]\n          },\n          \"detail\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"instance\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"code\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"params\": {\n            \"type\": [\n              \"object\",\n              \"null\"\n            ],\n            \"additionalProperties\": {}\n          },\n          \"errors\": {\n            \"type\": [\n              \"array\",\n              \"null\"\n            ],\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"pointer\": {\n                  \"type\": \"string\"\n                },\n                \"message\": {\n                  \"type\": \"string\"\n                },\n                \"code\": {\n                  \"type\": [\n                    \"string\",\n                    \"null\"\n                  ]\n                },\n                \"params\": {\n                  \"type\": [\n                    \"object\",\n                    \"null\"\n                  ],\n                  \"additionalProperties\": {}\n                }\n              },\n              \"required\": [\n                \"pointer\",\n                \"message\"\n              ]\n            }\n          }\n        }\n      },\n      \"TransferFundsRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"fromAccount\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\",\n            \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n          },\n          \"toAccount\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\",\n            \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n          },\n          \"amount\": {\n            \"$ref\": \"#/components/schemas/Money\"\n          }\n        },\n        \"required\": [\n          \"fromAccount\",\n          \"toAccount\",\n          \"amount\"\n        ]\n      },\n      \"UpdateAccountRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"holder\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\",\n            \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n          },\n          \"status\": {\n            \"$ref\": \"#/components/schemas/AccountStatus\"\n          },\n          \"balance\": {\n            \"$ref\": \"#/components/schemas/Money\"\n          },\n          \"openedAt\": {\n            \"type\": \"string\",\n            \"format\": \"date-time\"\n          },\n          \"closedAt\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ],\n            \"format\": \"date-time\"\n          }\n        }\n      },\n      \"UpdateCustomerRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"name\": {\n            \"type\": \"string\"\n          },\n          \"email\": {\n            \"type\": \"string\"\n          }\n        }\n      },\n      \"WithdrawAccountRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"amount\": {\n            \"$ref\": \"#/components/schemas/Money\"\n          }\n        },\n        \"required\": [\n          \"amount\"\n        ]\n      }\n    }\n  }\n}\n"
+    },
+    "schema": {
+      "deployable:api": {
+        "schemaVersion": 1,
+        "tables": [
+          {
+            "name": "__idempotency_key",
+            "schema": "api",
+            "ownerModule": "api",
+            "columns": [
+              {
+                "name": "scope",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "key",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "request_hash",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "status",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": true
+              },
+              {
+                "name": "content_type",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "body",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "locked_until",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": true
+              },
+              {
+                "name": "created_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false,
+                "default": "now()"
+              }
+            ],
+            "primaryKey": [
+              "scope",
+              "key"
+            ],
+            "foreignKeys": [],
+            "indexes": []
+          }
+        ]
+      },
+      "context:Banking": {
+        "schemaVersion": 1,
+        "tables": [
+          {
+            "name": "account_transactions",
+            "ownerModule": "Banking",
+            "columns": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "account_id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "amount_amount",
+                "type": {
+                  "kind": "decimal",
+                  "precision": 19,
+                  "scale": 4
+                },
+                "nullable": false,
+                "voGroup": "amount"
+              },
+              {
+                "name": "amount_currency",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false,
+                "voGroup": "amount",
+                "enumMembers": [
+                  "AED",
+                  "AFN",
+                  "ALL",
+                  "AMD",
+                  "ANG",
+                  "AOA",
+                  "ARS",
+                  "AUD",
+                  "AWG",
+                  "AZN",
+                  "BAM",
+                  "BBD",
+                  "BDT",
+                  "BGN",
+                  "BHD",
+                  "BIF",
+                  "BMD",
+                  "BND",
+                  "BOB",
+                  "BRL",
+                  "BSD",
+                  "BTN",
+                  "BWP",
+                  "BYN",
+                  "BZD",
+                  "CAD",
+                  "CDF",
+                  "CHF",
+                  "CLP",
+                  "CNY",
+                  "COP",
+                  "CRC",
+                  "CUP",
+                  "CVE",
+                  "CZK",
+                  "DJF",
+                  "DKK",
+                  "DOP",
+                  "DZD",
+                  "EGP",
+                  "ERN",
+                  "ETB",
+                  "EUR",
+                  "FJD",
+                  "FKP",
+                  "GBP",
+                  "GEL",
+                  "GHS",
+                  "GIP",
+                  "GMD",
+                  "GNF",
+                  "GTQ",
+                  "GYD",
+                  "HKD",
+                  "HNL",
+                  "HTG",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "IQD",
+                  "IRR",
+                  "ISK",
+                  "JMD",
+                  "JOD",
+                  "JPY",
+                  "KES",
+                  "KGS",
+                  "KHR",
+                  "KMF",
+                  "KPW",
+                  "KRW",
+                  "KWD",
+                  "KYD",
+                  "KZT",
+                  "LAK",
+                  "LBP",
+                  "LKR",
+                  "LRD",
+                  "LSL",
+                  "LYD",
+                  "MAD",
+                  "MDL",
+                  "MGA",
+                  "MKD",
+                  "MMK",
+                  "MNT",
+                  "MOP",
+                  "MRU",
+                  "MUR",
+                  "MVR",
+                  "MWK",
+                  "MXN",
+                  "MYR",
+                  "MZN",
+                  "NAD",
+                  "NGN",
+                  "NIO",
+                  "NOK",
+                  "NPR",
+                  "NZD",
+                  "OMR",
+                  "PAB",
+                  "PEN",
+                  "PGK",
+                  "PHP",
+                  "PKR",
+                  "PLN",
+                  "PYG",
+                  "QAR",
+                  "RON",
+                  "RSD",
+                  "RUB",
+                  "RWF",
+                  "SAR",
+                  "SBD",
+                  "SCR",
+                  "SDG",
+                  "SEK",
+                  "SGD",
+                  "SHP",
+                  "SLE",
+                  "SOS",
+                  "SRD",
+                  "SSP",
+                  "STN",
+                  "SVC",
+                  "SYP",
+                  "SZL",
+                  "THB",
+                  "TJS",
+                  "TMT",
+                  "TND",
+                  "TOP",
+                  "TRY",
+                  "TTD",
+                  "TWD",
+                  "TZS",
+                  "UAH",
+                  "UGX",
+                  "USD",
+                  "UYU",
+                  "UZS",
+                  "VES",
+                  "VND",
+                  "VUV",
+                  "WST",
+                  "XAF",
+                  "XCD",
+                  "XCG",
+                  "XOF",
+                  "XPF",
+                  "YER",
+                  "ZAR",
+                  "ZMW",
+                  "ZWG"
+                ]
+              },
+              {
+                "name": "kind",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [
+              {
+                "column": "account_id",
+                "refTable": "accounts",
+                "onDelete": "cascade"
+              }
+            ],
+            "indexes": [
+              {
+                "name": "account_transactions_account_id_idx",
+                "table": "account_transactions",
+                "columns": [
+                  "account_id"
+                ],
+                "unique": false
+              }
+            ],
+            "checks": [
+              {
+                "name": "account_transactions_amount_currency_enum",
+                "table": "account_transactions",
+                "expression": "\"amount_currency\" IN ('AED', 'AFN', 'ALL', 'AMD', 'ANG', 'AOA', 'ARS', 'AUD', 'AWG', 'AZN', 'BAM', 'BBD', 'BDT', 'BGN', 'BHD', 'BIF', 'BMD', 'BND', 'BOB', 'BRL', 'BSD', 'BTN', 'BWP', 'BYN', 'BZD', 'CAD', 'CDF', 'CHF', 'CLP', 'CNY', 'COP', 'CRC', 'CUP', 'CVE', 'CZK', 'DJF', 'DKK', 'DOP', 'DZD', 'EGP', 'ERN', 'ETB', 'EUR', 'FJD', 'FKP', 'GBP', 'GEL', 'GHS', 'GIP', 'GMD', 'GNF', 'GTQ', 'GYD', 'HKD', 'HNL', 'HTG', 'HUF', 'IDR', 'ILS', 'INR', 'IQD', 'IRR', 'ISK', 'JMD', 'JOD', 'JPY', 'KES', 'KGS', 'KHR', 'KMF', 'KPW', 'KRW', 'KWD', 'KYD', 'KZT', 'LAK', 'LBP', 'LKR', 'LRD', 'LSL', 'LYD', 'MAD', 'MDL', 'MGA', 'MKD', 'MMK', 'MNT', 'MOP', 'MRU', 'MUR', 'MVR', 'MWK', 'MXN', 'MYR', 'MZN', 'NAD', 'NGN', 'NIO', 'NOK', 'NPR', 'NZD', 'OMR', 'PAB', 'PEN', 'PGK', 'PHP', 'PKR', 'PLN', 'PYG', 'QAR', 'RON', 'RSD', 'RUB', 'RWF', 'SAR', 'SBD', 'SCR', 'SDG', 'SEK', 'SGD', 'SHP', 'SLE', 'SOS', 'SRD', 'SSP', 'STN', 'SVC', 'SYP', 'SZL', 'THB', 'TJS', 'TMT', 'TND', 'TOP', 'TRY', 'TTD', 'TWD', 'TZS', 'UAH', 'UGX', 'USD', 'UYU', 'UZS', 'VES', 'VND', 'VUV', 'WST', 'XAF', 'XCD', 'XCG', 'XOF', 'XPF', 'YER', 'ZAR', 'ZMW', 'ZWG')",
+                "kind": "enumValues"
+              }
+            ],
+            "schema": "banking",
+            "declaration": "AccountTransaction"
+          },
+          {
+            "name": "accounts",
+            "ownerModule": "Banking",
+            "columns": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "holder",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "status",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false,
+                "enumMembers": [
+                  "Open",
+                  "Frozen",
+                  "Closed"
+                ]
+              },
+              {
+                "name": "balance_amount",
+                "type": {
+                  "kind": "decimal",
+                  "precision": 19,
+                  "scale": 4
+                },
+                "nullable": false,
+                "voGroup": "balance"
+              },
+              {
+                "name": "balance_currency",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false,
+                "voGroup": "balance",
+                "enumMembers": [
+                  "AED",
+                  "AFN",
+                  "ALL",
+                  "AMD",
+                  "ANG",
+                  "AOA",
+                  "ARS",
+                  "AUD",
+                  "AWG",
+                  "AZN",
+                  "BAM",
+                  "BBD",
+                  "BDT",
+                  "BGN",
+                  "BHD",
+                  "BIF",
+                  "BMD",
+                  "BND",
+                  "BOB",
+                  "BRL",
+                  "BSD",
+                  "BTN",
+                  "BWP",
+                  "BYN",
+                  "BZD",
+                  "CAD",
+                  "CDF",
+                  "CHF",
+                  "CLP",
+                  "CNY",
+                  "COP",
+                  "CRC",
+                  "CUP",
+                  "CVE",
+                  "CZK",
+                  "DJF",
+                  "DKK",
+                  "DOP",
+                  "DZD",
+                  "EGP",
+                  "ERN",
+                  "ETB",
+                  "EUR",
+                  "FJD",
+                  "FKP",
+                  "GBP",
+                  "GEL",
+                  "GHS",
+                  "GIP",
+                  "GMD",
+                  "GNF",
+                  "GTQ",
+                  "GYD",
+                  "HKD",
+                  "HNL",
+                  "HTG",
+                  "HUF",
+                  "IDR",
+                  "ILS",
+                  "INR",
+                  "IQD",
+                  "IRR",
+                  "ISK",
+                  "JMD",
+                  "JOD",
+                  "JPY",
+                  "KES",
+                  "KGS",
+                  "KHR",
+                  "KMF",
+                  "KPW",
+                  "KRW",
+                  "KWD",
+                  "KYD",
+                  "KZT",
+                  "LAK",
+                  "LBP",
+                  "LKR",
+                  "LRD",
+                  "LSL",
+                  "LYD",
+                  "MAD",
+                  "MDL",
+                  "MGA",
+                  "MKD",
+                  "MMK",
+                  "MNT",
+                  "MOP",
+                  "MRU",
+                  "MUR",
+                  "MVR",
+                  "MWK",
+                  "MXN",
+                  "MYR",
+                  "MZN",
+                  "NAD",
+                  "NGN",
+                  "NIO",
+                  "NOK",
+                  "NPR",
+                  "NZD",
+                  "OMR",
+                  "PAB",
+                  "PEN",
+                  "PGK",
+                  "PHP",
+                  "PKR",
+                  "PLN",
+                  "PYG",
+                  "QAR",
+                  "RON",
+                  "RSD",
+                  "RUB",
+                  "RWF",
+                  "SAR",
+                  "SBD",
+                  "SCR",
+                  "SDG",
+                  "SEK",
+                  "SGD",
+                  "SHP",
+                  "SLE",
+                  "SOS",
+                  "SRD",
+                  "SSP",
+                  "STN",
+                  "SVC",
+                  "SYP",
+                  "SZL",
+                  "THB",
+                  "TJS",
+                  "TMT",
+                  "TND",
+                  "TOP",
+                  "TRY",
+                  "TTD",
+                  "TWD",
+                  "TZS",
+                  "UAH",
+                  "UGX",
+                  "USD",
+                  "UYU",
+                  "UZS",
+                  "VES",
+                  "VND",
+                  "VUV",
+                  "WST",
+                  "XAF",
+                  "XCD",
+                  "XCG",
+                  "XOF",
+                  "XPF",
+                  "YER",
+                  "ZAR",
+                  "ZMW",
+                  "ZWG"
+                ]
+              },
+              {
+                "name": "opened_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false
+              },
+              {
+                "name": "closed_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": true
+              },
+              {
+                "name": "row_version",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false,
+                "default": "1"
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [
+              {
+                "column": "holder",
+                "refTable": "customers",
+                "onDelete": "restrict"
+              }
+            ],
+            "indexes": [
+              {
+                "name": "accounts_holder_idx",
+                "table": "accounts",
+                "columns": [
+                  "holder"
+                ],
+                "unique": false
+              }
+            ],
+            "checks": [
+              {
+                "name": "accounts_status_enum",
+                "table": "accounts",
+                "expression": "\"status\" IN ('Open', 'Frozen', 'Closed')",
+                "kind": "enumValues"
+              },
+              {
+                "name": "accounts_balance_currency_enum",
+                "table": "accounts",
+                "expression": "\"balance_currency\" IN ('AED', 'AFN', 'ALL', 'AMD', 'ANG', 'AOA', 'ARS', 'AUD', 'AWG', 'AZN', 'BAM', 'BBD', 'BDT', 'BGN', 'BHD', 'BIF', 'BMD', 'BND', 'BOB', 'BRL', 'BSD', 'BTN', 'BWP', 'BYN', 'BZD', 'CAD', 'CDF', 'CHF', 'CLP', 'CNY', 'COP', 'CRC', 'CUP', 'CVE', 'CZK', 'DJF', 'DKK', 'DOP', 'DZD', 'EGP', 'ERN', 'ETB', 'EUR', 'FJD', 'FKP', 'GBP', 'GEL', 'GHS', 'GIP', 'GMD', 'GNF', 'GTQ', 'GYD', 'HKD', 'HNL', 'HTG', 'HUF', 'IDR', 'ILS', 'INR', 'IQD', 'IRR', 'ISK', 'JMD', 'JOD', 'JPY', 'KES', 'KGS', 'KHR', 'KMF', 'KPW', 'KRW', 'KWD', 'KYD', 'KZT', 'LAK', 'LBP', 'LKR', 'LRD', 'LSL', 'LYD', 'MAD', 'MDL', 'MGA', 'MKD', 'MMK', 'MNT', 'MOP', 'MRU', 'MUR', 'MVR', 'MWK', 'MXN', 'MYR', 'MZN', 'NAD', 'NGN', 'NIO', 'NOK', 'NPR', 'NZD', 'OMR', 'PAB', 'PEN', 'PGK', 'PHP', 'PKR', 'PLN', 'PYG', 'QAR', 'RON', 'RSD', 'RUB', 'RWF', 'SAR', 'SBD', 'SCR', 'SDG', 'SEK', 'SGD', 'SHP', 'SLE', 'SOS', 'SRD', 'SSP', 'STN', 'SVC', 'SYP', 'SZL', 'THB', 'TJS', 'TMT', 'TND', 'TOP', 'TRY', 'TTD', 'TWD', 'TZS', 'UAH', 'UGX', 'USD', 'UYU', 'UZS', 'VES', 'VND', 'VUV', 'WST', 'XAF', 'XCD', 'XCG', 'XOF', 'XPF', 'YER', 'ZAR', 'ZMW', 'ZWG')",
+                "kind": "enumValues"
+              }
+            ],
+            "schema": "banking",
+            "savingShape": "relational",
+            "declaration": "Account"
+          },
+          {
+            "name": "customers",
+            "ownerModule": "Banking",
+            "columns": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "name",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "email",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "row_version",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false,
+                "default": "1"
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [],
+            "indexes": [],
+            "schema": "banking",
+            "savingShape": "relational",
+            "declaration": "Customer"
+          }
+        ]
+      }
+    }
+  }
+}

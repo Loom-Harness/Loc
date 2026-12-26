@@ -1,3 +1,5 @@
+version 1
+
 // A create-input field — or an event-sourced `create` parameter — named after
 // a local the generated construction factory declares.  The .NET factory
 // builds the instance into a local and assigns each input from its

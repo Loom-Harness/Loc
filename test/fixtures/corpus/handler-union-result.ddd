@@ -1,3 +1,5 @@
+version 1
+
 // A scaffolded handler answers any inline `or` union an operation returns, with
 // or without an `error` variant, on the tagged `type` wire: a union of scalars,
 // a union of records and an error union with several success variants.

@@ -1,3 +1,5 @@
+version 1
+
 // Dapper nested-entity-parts + reference-collection fixture (M-T6.9 wave 4): a
 // state aggregate that BOTH `contains` parts (a flat child table each) AND
 // carries an `X id[]` reference collection (a join table).  Every read

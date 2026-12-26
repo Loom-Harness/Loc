@@ -1,3 +1,5 @@
+version 1
+
 // A vanilla (plain Ecto) Phoenix backend that EMBEDS a React SPA — port of
 // the former elixir-embed-react fixture.  `platform: elixir` `hosts:` a
 // `ui { framework: react }`: the orchestrator emits the domain + `/api`

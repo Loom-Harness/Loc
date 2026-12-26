@@ -1,3 +1,5 @@
+version 1
+
 // A query handler that answers a contained part by itself, one row and a list of
 // them, through the part's own response record: its amounts are encoded and its
 // masked field is null for a caller who may not see it, as inside the

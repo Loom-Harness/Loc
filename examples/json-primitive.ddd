@@ -9,6 +9,8 @@
 // point is the leaf mapping, not domain logic (the interior is never
 // inspected, so no expressions over `json`).
 
+version 1
+
 subdomain Webhooks {
 context Webhooks has handlers {
 

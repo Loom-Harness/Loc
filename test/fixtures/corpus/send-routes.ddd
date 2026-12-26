@@ -1,3 +1,5 @@
+version 1
+
 // A route `send`s the request record; the record's one handler catches it.
 // Path placeholders, the query string (GET) and the JSON body bind to the
 // record's fields by name, so `DispatchOrder` takes `id` from the path and

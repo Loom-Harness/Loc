@@ -1,3 +1,5 @@
+version 1
+
 // Whose trail a read lands in, and whom it names.
 //
 //   - an entry belongs to the tenant of the row it is about, and only that

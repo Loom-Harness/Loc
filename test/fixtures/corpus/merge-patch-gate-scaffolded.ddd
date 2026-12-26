@@ -1,3 +1,5 @@
+version 1
+
 // A merge-patch `update` (RS-47) served through a scaffolded handler judges
 // its gates exactly as the derived route does — the twin of the `Budget` and
 // `Vault` cells of `auth-simple.ddd`, spelled with `context … with

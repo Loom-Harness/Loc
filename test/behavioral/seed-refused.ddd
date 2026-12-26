@@ -1,3 +1,5 @@
+version 1
+
 // A seed row whose create gate refuses the system principal for what the database
 // holds (`seed-refused.mjs`).  No check of the model can see it.
 system SeedRefused {

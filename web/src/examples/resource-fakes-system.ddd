@@ -12,6 +12,8 @@
 //
 // A deployable binds one resource per (context, kind), hence three contexts.
 
+version 1
+
 system ResourceFakes {
   subdomain Desk {
     context Desk has handlers {

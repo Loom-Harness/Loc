@@ -1,3 +1,5 @@
+version 1
+
 // A workflow started by a command takes a named union: the tagged value is
 // validated on the wire, as on a handler route, and a body that is none of its
 // variants is refused before the workflow runs.

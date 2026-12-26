@@ -1,3 +1,5 @@
+version 1
+
 // Inheritance × read restrictions — the behavioural fixture of epic #3954, and
 // the answer key every backend's ORM-native rework (#3960–#3965) is proven
 // against.  Each axis is correct alone somewhere in the corpus; this file is

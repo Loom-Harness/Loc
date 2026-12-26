@@ -1,3 +1,5 @@
+version 1
+
 // The browser backplane over kafka (browser-backplane.mjs): kafka hands a record
 // to one replica of a consumer group, so each replica reads the broadcast a
 // second time, in a group of its own, for its browsers, while the fold stays on

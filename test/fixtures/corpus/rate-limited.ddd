@@ -1,3 +1,5 @@
+version 1
+
 // `rateLimited(n, per: …, by: …)`: an entry admits `n` calls per window for one
 // value of its key, then answers 429.  The gates of the header run first, so a
 // call they refuse uses no quota.  The count is taken ahead of the body's

@@ -1,3 +1,5 @@
+version 1
+
 // A saga consumer in one context of a durable channel declared by ANOTHER
 // context.  The consumer's saga handler claims each delivery in the consumer
 // inbox (D-CONSUMER-INBOX), so the module migration must create

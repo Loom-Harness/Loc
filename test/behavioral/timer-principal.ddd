@@ -1,3 +1,5 @@
+version 1
+
 // Runtime fixture for timer-principal.mjs: a timer's listener has no request, so
 // it runs as the system principal, which a caller-filtered read answers for.
 system TimerPrincipal {

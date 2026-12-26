@@ -1,3 +1,5 @@
+version 1
+
 // A rule that compares a masked field with one the caller writes: the refusal
 // names the values it compared.
 system LeakRuleParams {

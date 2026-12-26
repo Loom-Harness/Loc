@@ -18,6 +18,7 @@
 //
 // To browse the imported kernel: open shared/kernel.ddd in the tabs above.
 
+version 1
 import "./shared/kernel.ddd"
 
 system FulfillmentSystem {

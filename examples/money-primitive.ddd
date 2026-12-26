@@ -30,6 +30,8 @@
 // object (`amount: money`, `currency: Currency`).  This fixture covers the *primitive* form, where
 // nothing surrounds the value and money is the whole field.
 
+version 1
+
 subdomain Billing {
 context Billing has handlers {
 

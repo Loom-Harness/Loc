@@ -1,3 +1,5 @@
+version 1
+
 // A value-object invariant that calls `.matches(<regex>)` — the shape that makes
 // each backend lift a REGULAR EXPRESSION into a second emitted file (the wire /
 // request validator) beside the domain class that already had one.

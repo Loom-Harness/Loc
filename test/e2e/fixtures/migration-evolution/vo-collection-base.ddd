@@ -1,3 +1,5 @@
+version 1
+
 // Value-collection evolution gate (M-T2.15 / #2864 D1) — the BASE model (v1).
 //
 // Paired with vo-collection-evolved.ddd (v2), which adds ONE field:

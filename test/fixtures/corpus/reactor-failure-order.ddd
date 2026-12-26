@@ -1,3 +1,5 @@
+version 1
+
 // A reactor fails part-way through its body, AFTER it has already written.
 // The body runs in source order — a guard that reads an earlier binding runs
 // after that binding's write — and a failure at any point (a guard, or an

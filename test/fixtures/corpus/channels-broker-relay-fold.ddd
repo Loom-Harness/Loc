@@ -1,3 +1,5 @@
+version 1
+
 // A broker-wired deployable that relays a hosted durable event AND folds it.
 //
 // `salesApi` hosts `Orders` and its `queue`/`work` channel, bound to a broker:

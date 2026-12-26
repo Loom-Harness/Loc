@@ -1,3 +1,5 @@
+version 1
+
 // A record whose one catcher is a workflow `create` starts that workflow, from
 // a workflow `send` or from a `send` route.
 //

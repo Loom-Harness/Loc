@@ -1,0 +1,127 @@
+// Surface fixture: the authorization layer no shipped model writes — a role
+// catalogue with `grants`, a permission that `implies` others, a cookie
+// session with an OIDC client secret and scopes, `denyByDefault`, a declared
+// service principal run through `with currentUser`, the policy ladder (`read`
+// gate, `allow local` / `allow own`, `deny`, `allow share`),
+// the audit store, a `can` query, and a test that runs `as { … }` a principal.
+version 1
+
+system Desk {
+  roles {
+    clerk grants [ordersRead]
+    manager grants [ordersRead, ordersArchive]
+    janitor grants [ordersArchive]
+  }
+  user { id: string  tenantId: string  role: string  permissions: string[] }
+  user Janitor { role: janitor }
+
+  auth {
+    provider: keycloak
+    sessions: cookie
+    enforcement: denyByDefault
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+      clientSecret: env("OIDC_CLIENT_SECRET")
+      scopes: ["openid", "profile"]
+    }
+  }
+
+  subdomain Shop {
+    tenancy using Org
+    permissions {
+      ordersRead
+      ordersArchive implies ordersRead
+    }
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
+        name: string
+      }
+
+      policy {
+        write Org requires currentUser.role == manager
+        read Org requires currentUser.role == manager
+      }
+    }
+    context Sales has handlers, multitenancy {
+      aggregate Order is timestamped, attributed, optimisticallyConcurrent has sharing, crud {
+        title: string
+        archived: bool immutable = false
+
+        operation archive() requires currentUser.permissions.contains(ordersArchive) {
+          archived := true
+        }
+      }
+      aggregate Note is optimisticallyConcurrent has crud {
+        body: string
+        draft: string? mask unless currentUser.role == clerk
+        // `exposed(…)`: the author accepts that a masked value leaves by this
+        // one exit.  It warns on every build.
+        operation publishDraft() { body := exposed(draft ?? "") }
+      }
+      aggregate Secret is optimisticallyConcurrent has crud {
+        body: string
+      }
+
+      command Sweep { order: Order id }
+      commandHandler SweepAsJanitor(cmd: Sweep): int requires currentUser.role == manager {
+        with currentUser = Janitor {
+          let o = Order.get(cmd.order)
+          o.archive()
+        }
+        return 1
+      }
+      query MayArchive { order: Order id }
+      queryHandler MayArchive(q: MayArchive): bool requires currentUser.role == manager {
+        let o = Order.get(q.order)
+        return can o.archive()
+      }
+
+      policy {
+        read Order requires currentUser.role == clerk || currentUser.role == manager
+        allow local on Order
+        allow write own on Order when currentUser.role == manager
+        allow share on Order when currentUser.role == manager
+        deny on Secret
+        read AuditEntry requires currentUser.role == manager
+        write Order requires currentUser.role == manager
+        write Note requires currentUser.role == manager
+        write Secret requires currentUser.role == manager
+        read Note requires currentUser.role == manager
+        read Secret requires currentUser.role == manager
+        read OrderShare requires currentUser.role == manager
+      }
+    }
+  }
+
+  api ShopApi has routes(of: Shop) {
+    route POST "/orders/sweep" send Sales.Sweep
+  }
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, salesState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a manager sweeps an order as the janitor" against d {
+    as { id: "mia", tenantId: "acme", role: "manager", permissions: [] }
+    let o = ShopApi.createOrder(title: "Desk")
+    expect(ShopApi.sweepAsJanitor(order: o.id)).toBe(1)
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(true)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Order { plural: Orders }
+  term Note { plural: Notes }
+  term Secret { plural: Secrets }
+  term OrderShare { plural: OrderShares }
+}

@@ -1,3 +1,5 @@
+version 1
+
 // Membership of a reference collection (`X id[]`, a join table) inside and
 // beside `exists`, at each query position that renders it without a repository
 // handle in scope: a named criterion (reified as a module-level function) and a

@@ -14,6 +14,8 @@
 // Deliberately minimal: one aggregate, one backend deployable, one api test.
 // The subject under test is the emitted PROJECT MANIFEST, not the domain.
 
+version 1
+
 system E2EProject {
   api OrdersApi has routes(of: Sales)
 

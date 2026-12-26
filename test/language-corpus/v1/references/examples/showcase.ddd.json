@@ -1,0 +1,818 @@
+{
+  "DevPlatform": {
+    "contracts": {
+      "api": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"DevPlatform api\",\n    \"version\": \"1.0.0\"\n  },\n  \"paths\": {\n    \"/api/builds\": {\n      \"post\": {\n        \"tags\": [\n          \"DeliveryApi\"\n        ],\n        \"operationId\": \"createBuild\",\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/CreateBuildRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"201\": {\n            \"description\": \"Created\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CreateBuildResponse\"\n                }\n              }\n            }\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Build\",\n              \"rule\": \"commitSha.length > 0\",\n              \"code\": \"Builds.Build.rule.commitShaIsRequired\"\n            },\n            {\n              \"aggregate\": \"Build\",\n              \"rule\": \"cost check cost == null || cost >= 0\",\n              \"code\": \"Builds.Build.rule.costCannotBeNegative\"\n            }\n          ]\n        }\n      },\n      \"get\": {\n        \"tags\": [\n          \"DeliveryApi\"\n        ],\n        \"operationId\": \"listBuilds\",\n        \"parameters\": [\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          },\n          {\n            \"name\": \"sort\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"id\",\n                \"commitSha\",\n                \"buildState\",\n                \"total\",\n                \"startedAt\",\n                \"\"\n              ],\n              \"default\": \"id\"\n            }\n          },\n          {\n            \"name\": \"dir\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"asc\",\n                \"desc\",\n                \"\"\n              ],\n              \"default\": \"asc\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/BuildPaged\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ]\n      }\n    },\n    \"/api/builds/{id}\": {\n      \"get\": {\n        \"tags\": [\n          \"DeliveryApi\"\n        ],\n        \"operationId\": \"getBuildById\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/BuildResponse\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"concurrency\": {\n            \"etag\": true\n          }\n        }\n      },\n      \"delete\": {\n        \"tags\": [\n          \"DeliveryApi\"\n        ],\n        \"operationId\": \"destroyBuild\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    },\n    \"/api/builds/{id}/promote\": {\n      \"post\": {\n        \"tags\": [\n          \"DeliveryApi\"\n        ],\n        \"operationId\": \"promoteBuild\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/PromoteBuildRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"403\": {\n            \"description\": \"Forbidden\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"requires\": [\n            {\n              \"rule\": \"currentUser.role == \\\"admin\\\"\",\n              \"rung\": \"beforeLoad\"\n            }\n          ],\n          \"invariants\": [\n            {\n              \"aggregate\": \"Build\",\n              \"rule\": \"commitSha.length > 0\",\n              \"code\": \"Builds.Build.rule.commitShaIsRequired\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Build\",\n              \"rule\": \"cost check cost == null || cost >= 0\",\n              \"code\": \"Builds.Build.rule.costCannotBeNegative\",\n              \"brokenByBody\": 500\n            }\n          ],\n          \"preconditions\": [\n            {\n              \"rule\": \"passed()\",\n              \"code\": \"Builds.Build.rule.onlyPassedBuildsCanBePromoted\"\n            }\n          ],\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    },\n    \"/api/builds/{id}/update\": {\n      \"post\": {\n        \"tags\": [\n          \"DeliveryApi\"\n        ],\n        \"operationId\": \"updateBuild\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/UpdateBuildRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Build\",\n              \"rule\": \"commitSha.length > 0\",\n              \"code\": \"Builds.Build.rule.commitShaIsRequired\"\n            },\n            {\n              \"aggregate\": \"Build\",\n              \"rule\": \"cost check cost == null || cost >= 0\",\n              \"code\": \"Builds.Build.rule.costCannotBeNegative\"\n            }\n          ],\n          \"update\": \"merge-patch\",\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    },\n    \"/api/builds/by_sha\": {\n      \"get\": {\n        \"tags\": [\n          \"DeliveryApi\"\n        ],\n        \"operationId\": \"getBuildBySha\",\n        \"parameters\": [\n          {\n            \"name\": \"commitSha\",\n            \"in\": \"query\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/BuildResponse\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ]\n      }\n    },\n    \"/api/dead_letters\": {\n      \"get\": {\n        \"tags\": [\n          \"ProjectsApi\"\n        ],\n        \"operationId\": \"listDeadLetters\",\n        \"parameters\": [\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          },\n          {\n            \"name\": \"sort\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"id\",\n                \"type\",\n                \"attempts\",\n                \"occurredAt\",\n                \"deadAt\",\n                \"\"\n              ],\n              \"default\": \"id\"\n            }\n          },\n          {\n            \"name\": \"dir\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"asc\",\n                \"desc\",\n                \"\"\n              ],\n              \"default\": \"asc\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/DeadLetterPaged\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"403\": {\n            \"description\": \"Forbidden\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"requires\": [\n            {\n              \"rule\": \"write DeadLetter\",\n              \"rung\": \"beforeLoad\"\n            }\n          ]\n        }\n      }\n    },\n    \"/api/dead_letters/{id}\": {\n      \"get\": {\n        \"tags\": [\n          \"ProjectsApi\"\n        ],\n        \"operationId\": \"getDeadLetterById\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/DeadLetterResponse\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"403\": {\n            \"description\": \"Forbidden\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"requires\": [\n            {\n              \"rule\": \"write DeadLetter\",\n              \"rung\": \"beforeLoad\"\n            }\n          ]\n        }\n      }\n    },\n    \"/api/dead_letters/{id}/discard\": {\n      \"post\": {\n        \"tags\": [\n          \"ProjectsApi\"\n        ],\n        \"operationId\": \"discardDeadLetter\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"403\": {\n            \"description\": \"Forbidden\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"requires\": [\n            {\n              \"rule\": \"find byId\",\n              \"rung\": \"beforeLoad\"\n            },\n            {\n              \"rule\": \"write DeadLetter\",\n              \"rung\": \"afterLoad\"\n            }\n          ]\n        }\n      }\n    },\n    \"/api/dead_letters/{id}/retry\": {\n      \"post\": {\n        \"tags\": [\n          \"ProjectsApi\"\n        ],\n        \"operationId\": \"retryDeadLetter\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"403\": {\n            \"description\": \"Forbidden\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"requires\": [\n            {\n              \"rule\": \"find byId\",\n              \"rung\": \"beforeLoad\"\n            },\n            {\n              \"rule\": \"write DeadLetter\",\n              \"rung\": \"afterLoad\"\n            }\n          ]\n        }\n      }\n    },\n    \"/api/engineers\": {\n      \"post\": {\n        \"tags\": [\n          \"AccountsApi\"\n        ],\n        \"operationId\": \"createEngineer\",\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/CreateEngineerRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"201\": {\n            \"description\": \"Created\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CreateEngineerResponse\"\n                }\n              }\n            }\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Engineer\",\n              \"rule\": \"handle != email\",\n              \"code\": \"People.Engineer.rule.handleMustDifferFromEmail\"\n            },\n            {\n              \"aggregate\": \"Engineer\",\n              \"rule\": \"handle.matches(\\\"^[a-z][a-z0-9_]*$\\\")\",\n              \"code\": \"People.Engineer.rule.handleMustBeLowercaseStartingWithLetter\"\n            },\n            {\n              \"aggregate\": \"Engineer\",\n              \"rule\": \"handle check handle.length >= 3 && handle.length <= 32\",\n              \"code\": \"People.Engineer.rule.handleMustBeThreeToThirtyTwoCharacters\"\n            },\n            {\n              \"aggregate\": \"Engineer\",\n              \"rule\": \"email check email.matches(\\\"^[^@]+@[^@]+\\\\\\\\.[^@]+$\\\") && email.length <= 120\",\n              \"code\": \"People.Engineer.rule.emailMustBeValid\"\n            },\n            {\n              \"aggregate\": \"Engineer\",\n              \"rule\": \"level check level >= 1 && level <= 10\",\n              \"code\": \"People.Engineer.rule.levelMustBeBetweenOneAndTen\"\n            }\n          ],\n          \"references\": [\n            {\n              \"aggregate\": \"Engineer\",\n              \"field\": \"supersededBy\",\n              \"target\": \"Engineer\",\n              \"scope\": \"global\"\n            }\n          ]\n        }\n      },\n      \"get\": {\n        \"tags\": [\n          \"AccountsApi\"\n        ],\n        \"operationId\": \"listEngineers\",\n        \"parameters\": [\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          },\n          {\n            \"name\": \"sort\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"id\",\n                \"handle\",\n                \"level\",\n                \"onCall\",\n                \"createdByRole\",\n                \"\"\n              ],\n              \"default\": \"id\"\n            }\n          },\n          {\n            \"name\": \"dir\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"asc\",\n                \"desc\",\n                \"\"\n              ],\n              \"default\": \"asc\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/EngineerPaged\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ]\n      }\n    },\n    \"/api/engineers/{id}\": {\n      \"get\": {\n        \"tags\": [\n          \"AccountsApi\"\n        ],\n        \"operationId\": \"getEngineerById\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/EngineerResponse\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"concurrency\": {\n            \"etag\": true\n          }\n        }\n      },\n      \"delete\": {\n        \"tags\": [\n          \"AccountsApi\"\n        ],\n        \"operationId\": \"destroyEngineer\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    },\n    \"/api/engineers/{id}/update\": {\n      \"post\": {\n        \"tags\": [\n          \"AccountsApi\"\n        ],\n        \"operationId\": \"updateEngineer\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/UpdateEngineerRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"403\": {\n            \"description\": \"Forbidden\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"requires\": [\n            {\n              \"rule\": \"mask unless — only a caller who can read Engineer.email may change it\",\n              \"rung\": \"afterLoad\"\n            }\n          ],\n          \"invariants\": [\n            {\n              \"aggregate\": \"Engineer\",\n              \"rule\": \"handle != email\",\n              \"code\": \"People.Engineer.rule.handleMustDifferFromEmail\"\n            },\n            {\n              \"aggregate\": \"Engineer\",\n              \"rule\": \"handle.matches(\\\"^[a-z][a-z0-9_]*$\\\")\",\n              \"code\": \"People.Engineer.rule.handleMustBeLowercaseStartingWithLetter\"\n            },\n            {\n              \"aggregate\": \"Engineer\",\n              \"rule\": \"handle check handle.length >= 3 && handle.length <= 32\",\n              \"code\": \"People.Engineer.rule.handleMustBeThreeToThirtyTwoCharacters\"\n            },\n            {\n              \"aggregate\": \"Engineer\",\n              \"rule\": \"email check email.matches(\\\"^[^@]+@[^@]+\\\\\\\\.[^@]+$\\\") && email.length <= 120\",\n              \"code\": \"People.Engineer.rule.emailMustBeValid\"\n            },\n            {\n              \"aggregate\": \"Engineer\",\n              \"rule\": \"level check level >= 1 && level <= 10\",\n              \"code\": \"People.Engineer.rule.levelMustBeBetweenOneAndTen\"\n            }\n          ],\n          \"references\": [\n            {\n              \"aggregate\": \"Engineer\",\n              \"field\": \"supersededBy\",\n              \"target\": \"Engineer\",\n              \"scope\": \"global\"\n            }\n          ],\n          \"update\": \"merge-patch\",\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    },\n    \"/api/engineers/by_handle\": {\n      \"get\": {\n        \"tags\": [\n          \"AccountsApi\"\n        ],\n        \"operationId\": \"getEngineerByHandle\",\n        \"parameters\": [\n          {\n            \"name\": \"handle\",\n            \"in\": \"query\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/EngineerResponse\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ]\n      }\n    },\n    \"/api/projects\": {\n      \"post\": {\n        \"tags\": [\n          \"ProjectsApi\"\n        ],\n        \"operationId\": \"createProject\",\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/CreateProjectRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"201\": {\n            \"description\": \"Created\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/CreateProjectResponse\"\n                }\n              }\n            }\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"name.length > 0\",\n              \"code\": \"Catalog.Project.rule.nameIsRequired\"\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"pipelines.count >= 0\",\n              \"code\": \"Catalog.Project.rule.pipelineCountCannotBeNegative\"\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"budget check budget >= 0\",\n              \"code\": \"Catalog.Project.rule.budgetCannotBeNegative\"\n            }\n          ]\n        }\n      },\n      \"get\": {\n        \"tags\": [\n          \"ProjectsApi\"\n        ],\n        \"operationId\": \"listProjects\",\n        \"parameters\": [\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          },\n          {\n            \"name\": \"sort\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"id\",\n                \"name\",\n                \"visibility\",\n                \"active\",\n                \"sequence\",\n                \"budget\",\n                \"createdAt\",\n                \"\"\n              ],\n              \"default\": \"id\"\n            }\n          },\n          {\n            \"name\": \"dir\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"asc\",\n                \"desc\",\n                \"\"\n              ],\n              \"default\": \"asc\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProjectPaged\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ]\n      }\n    },\n    \"/api/projects/{id}\": {\n      \"get\": {\n        \"tags\": [\n          \"ProjectsApi\"\n        ],\n        \"operationId\": \"getProjectById\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProjectResponse\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ]\n      },\n      \"delete\": {\n        \"tags\": [\n          \"ProjectsApi\"\n        ],\n        \"operationId\": \"destroyProject\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ]\n      }\n    },\n    \"/api/projects/{id}/add_pipeline\": {\n      \"post\": {\n        \"tags\": [\n          \"ProjectsApi\"\n        ],\n        \"operationId\": \"addPipeline\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/AddPipelineRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"name.length > 0\",\n              \"code\": \"Catalog.Project.rule.nameIsRequired\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"pipelines.count >= 0\",\n              \"code\": \"Catalog.Project.rule.pipelineCountCannotBeNegative\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"budget check budget >= 0\",\n              \"code\": \"Catalog.Project.rule.budgetCannotBeNegative\",\n              \"brokenByBody\": 500\n            }\n          ],\n          \"preconditions\": [\n            {\n              \"rule\": \"isActive()\",\n              \"code\": \"Catalog.Project.rule.pipelinesCanOnlyBeAddedToActiveProjects\"\n            }\n          ]\n        }\n      }\n    },\n    \"/api/projects/{id}/archive\": {\n      \"post\": {\n        \"tags\": [\n          \"ProjectsApi\"\n        ],\n        \"operationId\": \"archiveProject\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"403\": {\n            \"description\": \"Forbidden\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"requires\": [\n            {\n              \"rule\": \"currentUser.role == \\\"admin\\\"\",\n              \"rung\": \"beforeLoad\"\n            }\n          ],\n          \"invariants\": [\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"name.length > 0\",\n              \"code\": \"Catalog.Project.rule.nameIsRequired\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"pipelines.count >= 0\",\n              \"code\": \"Catalog.Project.rule.pipelineCountCannotBeNegative\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"budget check budget >= 0\",\n              \"code\": \"Catalog.Project.rule.budgetCannotBeNegative\",\n              \"brokenByBody\": 500\n            }\n          ],\n          \"preconditions\": [\n            {\n              \"rule\": \"active == true\",\n              \"code\": \"Catalog.Project.rule.onlyActiveProjectsCanBeArchived\"\n            }\n          ]\n        }\n      }\n    },\n    \"/api/projects/{id}/rename\": {\n      \"post\": {\n        \"tags\": [\n          \"ProjectsApi\"\n        ],\n        \"operationId\": \"renameProject\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/RenameProjectRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"403\": {\n            \"description\": \"Forbidden\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"requires\": [\n            {\n              \"rule\": \"currentUser.role == \\\"admin\\\"\",\n              \"rung\": \"beforeLoad\"\n            }\n          ],\n          \"invariants\": [\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"name.length > 0\",\n              \"code\": \"Catalog.Project.rule.nameIsRequired\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"pipelines.count >= 0\",\n              \"code\": \"Catalog.Project.rule.pipelineCountCannotBeNegative\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"budget check budget >= 0\",\n              \"code\": \"Catalog.Project.rule.budgetCannotBeNegative\",\n              \"brokenByBody\": 500\n            }\n          ],\n          \"preconditions\": [\n            {\n              \"rule\": \"newName.length > 0\",\n              \"code\": \"Catalog.Project.rule.newNameIsRequired\"\n            }\n          ]\n        }\n      }\n    },\n    \"/api/projects/{id}/reserve\": {\n      \"post\": {\n        \"tags\": [\n          \"ProjectsApi\"\n        ],\n        \"operationId\": \"reserveProject\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProjectOrProjectNotFoundSuccess\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"anyOf\": [\n                    {\n                      \"$ref\": \"#/components/schemas/ProblemDetails\"\n                    },\n                    {\n                      \"$ref\": \"#/components/schemas/ProjectNotFoundProblem\"\n                    }\n                  ]\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"name.length > 0\",\n              \"code\": \"Catalog.Project.rule.nameIsRequired\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"pipelines.count >= 0\",\n              \"code\": \"Catalog.Project.rule.pipelineCountCannotBeNegative\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"budget check budget >= 0\",\n              \"code\": \"Catalog.Project.rule.budgetCannotBeNegative\",\n              \"brokenByBody\": 500\n            }\n          ]\n        }\n      }\n    },\n    \"/api/projects/{id}/sync_from_vcs\": {\n      \"post\": {\n        \"tags\": [\n          \"ProjectsApi\"\n        ],\n        \"operationId\": \"syncFromVcs\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"name.length > 0\",\n              \"code\": \"Catalog.Project.rule.nameIsRequired\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"pipelines.count >= 0\",\n              \"code\": \"Catalog.Project.rule.pipelineCountCannotBeNegative\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"budget check budget >= 0\",\n              \"code\": \"Catalog.Project.rule.budgetCannotBeNegative\",\n              \"brokenByBody\": 500\n            }\n          ],\n          \"preconditions\": [\n            {\n              \"rule\": \"active == true\",\n              \"code\": \"Catalog.Project.rule.onlyActiveProjectsCanSync\"\n            }\n          ]\n        }\n      }\n    },\n    \"/api/projects/{id}/update\": {\n      \"post\": {\n        \"tags\": [\n          \"ProjectsApi\"\n        ],\n        \"operationId\": \"updateProject\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/UpdateProjectRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"name.length > 0\",\n              \"code\": \"Catalog.Project.rule.nameIsRequired\"\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"pipelines.count >= 0\",\n              \"code\": \"Catalog.Project.rule.pipelineCountCannotBeNegative\"\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"budget check budget >= 0\",\n              \"code\": \"Catalog.Project.rule.budgetCannotBeNegative\"\n            }\n          ],\n          \"update\": \"merge-patch\"\n        }\n      }\n    },\n    \"/api/projects/by_name\": {\n      \"get\": {\n        \"tags\": [\n          \"ProjectsApi\"\n        ],\n        \"operationId\": \"getProjectByName\",\n        \"parameters\": [\n          {\n            \"name\": \"name\",\n            \"in\": \"query\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProjectResponse\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ]\n      }\n    },\n    \"/api/squads\": {\n      \"get\": {\n        \"tags\": [\n          \"AccountsApi\"\n        ],\n        \"operationId\": \"listSquads\",\n        \"parameters\": [\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          },\n          {\n            \"name\": \"sort\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"id\",\n                \"name\",\n                \"\"\n              ],\n              \"default\": \"id\"\n            }\n          },\n          {\n            \"name\": \"dir\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"string\",\n              \"enum\": [\n                \"asc\",\n                \"desc\",\n                \"\"\n              ],\n              \"default\": \"asc\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/SquadPaged\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ]\n      }\n    },\n    \"/api/squads/{id}\": {\n      \"get\": {\n        \"tags\": [\n          \"AccountsApi\"\n        ],\n        \"operationId\": \"getSquadById\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/SquadResponse\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"concurrency\": {\n            \"etag\": true\n          }\n        }\n      }\n    },\n    \"/api/squads/{id}/update\": {\n      \"post\": {\n        \"tags\": [\n          \"AccountsApi\"\n        ],\n        \"operationId\": \"updateSquad\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/UpdateSquadRequest\"\n              }\n            }\n          }\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Squad\",\n              \"rule\": \"name.length > 0\",\n              \"code\": \"People.Squad.rule.squadNameIsRequired\"\n            }\n          ],\n          \"update\": \"merge-patch\",\n          \"concurrency\": {\n            \"ifMatch\": \"optional\"\n          }\n        }\n      }\n    },\n    \"/api/workflows/archival_tracker/instances\": {\n      \"get\": {\n        \"tags\": [\n          \"ProjectsApi\"\n        ],\n        \"operationId\": \"listArchivalTrackerInstances\",\n        \"parameters\": [\n          {\n            \"name\": \"page\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 1000000,\n              \"default\": 1\n            }\n          },\n          {\n            \"name\": \"pageSize\",\n            \"in\": \"query\",\n            \"required\": false,\n            \"schema\": {\n              \"type\": \"integer\",\n              \"minimum\": 1,\n              \"maximum\": 500,\n              \"default\": 20\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ArchivalTrackerInstancePaged\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ]\n      }\n    },\n    \"/api/workflows/archival_tracker/instances/{id}\": {\n      \"get\": {\n        \"tags\": [\n          \"ProjectsApi\"\n        ],\n        \"operationId\": \"getArchivalTrackerInstance\",\n        \"parameters\": [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\",\n            \"required\": true,\n            \"schema\": {\n              \"type\": \"string\",\n              \"format\": \"uuid\",\n              \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n            }\n          }\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"OK\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ArchivalTrackerInstanceResponse\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ]\n      }\n    },\n    \"/api/workflows/promote_to_production\": {\n      \"post\": {\n        \"tags\": [\n          \"workflows\"\n        ],\n        \"operationId\": \"promoteToProductionWorkflow\",\n        \"requestBody\": {\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/PromoteToProductionRequest\"\n              }\n            }\n          },\n          \"required\": true\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"403\": {\n            \"description\": \"Forbidden\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"requires\": [\n            {\n              \"rule\": \"currentUser.role == \\\"admin\\\"\",\n              \"rung\": \"inBody\"\n            },\n            {\n              \"rule\": \"(derived)\",\n              \"rung\": \"inBody\"\n            }\n          ],\n          \"invariants\": [\n            {\n              \"aggregate\": \"Build\",\n              \"rule\": \"commitSha.length > 0\",\n              \"code\": \"Builds.Build.rule.commitShaIsRequired\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Build\",\n              \"rule\": \"cost check cost == null || cost >= 0\",\n              \"code\": \"Builds.Build.rule.costCannotBeNegative\",\n              \"brokenByBody\": 500\n            }\n          ]\n        }\n      }\n    },\n    \"/api/workflows/register_project\": {\n      \"post\": {\n        \"tags\": [\n          \"workflows\"\n        ],\n        \"operationId\": \"registerProjectWorkflow\",\n        \"requestBody\": {\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/RegisterProjectRequest\"\n              }\n            }\n          },\n          \"required\": true\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"403\": {\n            \"description\": \"Forbidden\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"409\": {\n            \"description\": \"Conflict\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"requires\": [\n            {\n              \"rule\": \"currentUser.permissions.contains(permissions.manageProjects)\",\n              \"rung\": \"inBody\"\n            }\n          ],\n          \"invariants\": [\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"name.length > 0\",\n              \"code\": \"Catalog.Project.rule.nameIsRequired\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"pipelines.count >= 0\",\n              \"code\": \"Catalog.Project.rule.pipelineCountCannotBeNegative\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"budget check budget >= 0\",\n              \"code\": \"Catalog.Project.rule.budgetCannotBeNegative\",\n              \"brokenByBody\": 500\n            }\n          ]\n        }\n      }\n    },\n    \"/api/workflows/resolve_project\": {\n      \"post\": {\n        \"tags\": [\n          \"workflows\"\n        ],\n        \"operationId\": \"resolveProjectWorkflow\",\n        \"requestBody\": {\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/ResolveProjectRequest\"\n              }\n            }\n          },\n          \"required\": true\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"name.length > 0\",\n              \"code\": \"Catalog.Project.rule.nameIsRequired\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"pipelines.count >= 0\",\n              \"code\": \"Catalog.Project.rule.pipelineCountCannotBeNegative\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"budget check budget >= 0\",\n              \"code\": \"Catalog.Project.rule.budgetCannotBeNegative\",\n              \"brokenByBody\": 500\n            }\n          ]\n        }\n      }\n    },\n    \"/api/workflows/scan_projects\": {\n      \"post\": {\n        \"tags\": [\n          \"workflows\"\n        ],\n        \"operationId\": \"scanProjectsWorkflow\",\n        \"requestBody\": {\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/ScanProjectsRequest\"\n              }\n            }\n          },\n          \"required\": true\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"403\": {\n            \"description\": \"Forbidden\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"requires\": [\n            {\n              \"rule\": \"matched.count <= 100\",\n              \"rung\": \"inBody\"\n            }\n          ],\n          \"invariants\": [\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"name.length > 0\",\n              \"code\": \"Catalog.Project.rule.nameIsRequired\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"pipelines.count >= 0\",\n              \"code\": \"Catalog.Project.rule.pipelineCountCannotBeNegative\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"budget check budget >= 0\",\n              \"code\": \"Catalog.Project.rule.budgetCannotBeNegative\",\n              \"brokenByBody\": 500\n            }\n          ]\n        }\n      }\n    },\n    \"/api/workflows/touch_active\": {\n      \"post\": {\n        \"tags\": [\n          \"workflows\"\n        ],\n        \"operationId\": \"touchActiveWorkflow\",\n        \"requestBody\": {\n          \"content\": {\n            \"application/json\": {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/TouchActiveRequest\"\n              }\n            }\n          },\n          \"required\": true\n        },\n        \"responses\": {\n          \"204\": {\n            \"description\": \"No Content\"\n          },\n          \"400\": {\n            \"description\": \"Bad Request\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"401\": {\n            \"description\": \"Error\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"404\": {\n            \"description\": \"Not Found\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"415\": {\n            \"description\": \"Unsupported Media Type\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          },\n          \"422\": {\n            \"description\": \"Unprocessable Entity\",\n            \"content\": {\n              \"application/problem+json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ProblemDetails\"\n                }\n              }\n            }\n          }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n          },\n          {\n            \"sessionCookie\": []\n          }\n        ],\n        \"x-rules\": {\n          \"invariants\": [\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"name.length > 0\",\n              \"code\": \"Catalog.Project.rule.nameIsRequired\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"pipelines.count >= 0\",\n              \"code\": \"Catalog.Project.rule.pipelineCountCannotBeNegative\",\n              \"brokenByBody\": 500\n            },\n            {\n              \"aggregate\": \"Project\",\n              \"rule\": \"budget check budget >= 0\",\n              \"code\": \"Catalog.Project.rule.budgetCannotBeNegative\",\n              \"brokenByBody\": 500\n            }\n          ]\n        }\n      }\n    }\n  },\n  \"components\": {\n    \"schemas\": {\n      \"AddPipelineRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"label\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"label\"\n        ]\n      },\n      \"ArchivalTrackerInstanceListResponse\": {\n        \"type\": \"array\",\n        \"items\": {\n          \"$ref\": \"#/components/schemas/ArchivalTrackerInstanceResponse\"\n        }\n      },\n      \"ArchivalTrackerInstancePaged\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/ArchivalTrackerInstanceResponse\"\n            }\n          },\n          \"page\": {\n            \"type\": \"integer\"\n          },\n          \"pageSize\": {\n            \"type\": \"integer\"\n          },\n          \"total\": {\n            \"type\": \"integer\"\n          },\n          \"totalPages\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"required\": [\n          \"items\",\n          \"page\",\n          \"pageSize\",\n          \"total\",\n          \"totalPages\"\n        ]\n      },\n      \"ArchivalTrackerInstanceResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"project\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"archivedCount\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          }\n        },\n        \"required\": [\n          \"project\",\n          \"archivedCount\"\n        ]\n      },\n      \"BuildPaged\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/BuildResponse\"\n            }\n          },\n          \"page\": {\n            \"type\": \"integer\"\n          },\n          \"pageSize\": {\n            \"type\": \"integer\"\n          },\n          \"total\": {\n            \"type\": \"integer\"\n          },\n          \"totalPages\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"required\": [\n          \"items\",\n          \"page\",\n          \"pageSize\",\n          \"total\",\n          \"totalPages\"\n        ]\n      },\n      \"BuildResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"commitSha\": {\n            \"type\": \"string\"\n          },\n          \"buildState\": {\n            \"$ref\": \"#/components/schemas/BuildState\"\n          },\n          \"total\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"cost\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ],\n            \"format\": \"decimal\"\n          },\n          \"startedAt\": {\n            \"type\": \"string\"\n          },\n          \"rowVersion\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"costFloor\": {\n            \"type\": \"string\",\n            \"format\": \"decimal\"\n          },\n          \"display\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"commitSha\",\n          \"buildState\",\n          \"total\",\n          \"startedAt\",\n          \"rowVersion\",\n          \"costFloor\",\n          \"display\"\n        ]\n      },\n      \"BuildState\": {\n        \"type\": \"string\",\n        \"enum\": [\n          \"Queued\",\n          \"Running\",\n          \"Passed\",\n          \"Failed\"\n        ]\n      },\n      \"CreateBuildRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"commitSha\": {\n            \"type\": \"string\"\n          },\n          \"buildState\": {\n            \"$ref\": \"#/components/schemas/BuildState\"\n          },\n          \"total\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\",\n            \"minimum\": -2147483648,\n            \"maximum\": 2147483647\n          },\n          \"cost\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ],\n            \"format\": \"decimal\"\n          },\n          \"startedAt\": {\n            \"type\": \"string\",\n            \"format\": \"date-time\"\n          }\n        },\n        \"required\": [\n          \"commitSha\",\n          \"buildState\",\n          \"total\",\n          \"startedAt\"\n        ]\n      },\n      \"CreateBuildResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          }\n        },\n        \"required\": [\n          \"id\"\n        ]\n      },\n      \"CreateEngineerRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"handle\": {\n            \"type\": \"string\"\n          },\n          \"email\": {\n            \"type\": \"string\"\n          },\n          \"level\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\",\n            \"minimum\": -2147483648,\n            \"maximum\": 2147483647\n          },\n          \"onCall\": {\n            \"type\": \"boolean\"\n          },\n          \"supersededBy\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ],\n            \"format\": \"uuid\",\n            \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n          }\n        },\n        \"required\": [\n          \"handle\",\n          \"email\",\n          \"level\"\n        ]\n      },\n      \"CreateEngineerResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          }\n        },\n        \"required\": [\n          \"id\"\n        ]\n      },\n      \"CreateProjectRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"name\": {\n            \"type\": \"string\"\n          },\n          \"description\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"visibility\": {\n            \"$ref\": \"#/components/schemas/Visibility\"\n          },\n          \"active\": {\n            \"type\": \"boolean\"\n          },\n          \"sequence\": {\n            \"type\": \"integer\"\n          },\n          \"externalId\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ],\n            \"format\": \"uuid\",\n            \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n          },\n          \"tags\": {\n            \"type\": [\n              \"array\",\n              \"null\"\n            ],\n            \"items\": {\n              \"type\": \"string\"\n            }\n          },\n          \"budget\": {\n            \"type\": \"number\"\n          },\n          \"createdAt\": {\n            \"type\": \"string\",\n            \"format\": \"date-time\"\n          }\n        },\n        \"required\": [\n          \"name\",\n          \"visibility\",\n          \"sequence\",\n          \"budget\",\n          \"createdAt\"\n        ]\n      },\n      \"CreateProjectResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          }\n        },\n        \"required\": [\n          \"id\"\n        ]\n      },\n      \"DeadLetterPaged\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/DeadLetterResponse\"\n            }\n          },\n          \"page\": {\n            \"type\": \"integer\"\n          },\n          \"pageSize\": {\n            \"type\": \"integer\"\n          },\n          \"total\": {\n            \"type\": \"integer\"\n          },\n          \"totalPages\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"required\": [\n          \"items\",\n          \"page\",\n          \"pageSize\",\n          \"total\",\n          \"totalPages\"\n        ]\n      },\n      \"DeadLetterResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"type\": {\n            \"type\": \"string\"\n          },\n          \"destination\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"payload\": {},\n          \"attempts\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"error\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"occurredAt\": {\n            \"type\": \"string\"\n          },\n          \"deadAt\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"type\",\n          \"payload\",\n          \"attempts\",\n          \"occurredAt\",\n          \"deadAt\"\n        ]\n      },\n      \"EngineerPaged\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/EngineerResponse\"\n            }\n          },\n          \"page\": {\n            \"type\": \"integer\"\n          },\n          \"pageSize\": {\n            \"type\": \"integer\"\n          },\n          \"total\": {\n            \"type\": \"integer\"\n          },\n          \"totalPages\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"required\": [\n          \"items\",\n          \"page\",\n          \"pageSize\",\n          \"total\",\n          \"totalPages\"\n        ]\n      },\n      \"EngineerResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"handle\": {\n            \"type\": \"string\"\n          },\n          \"email\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"level\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"onCall\": {\n            \"type\": \"boolean\"\n          },\n          \"createdByRole\": {\n            \"type\": \"string\"\n          },\n          \"supersededBy\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ],\n            \"format\": \"uuid\"\n          },\n          \"rowVersion\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"display\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"handle\",\n          \"level\",\n          \"onCall\",\n          \"createdByRole\",\n          \"rowVersion\",\n          \"display\"\n        ]\n      },\n      \"PipelineResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"label\": {\n            \"type\": \"string\"\n          },\n          \"runCount\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"displayLabel\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"label\",\n          \"runCount\",\n          \"displayLabel\"\n        ]\n      },\n      \"ProblemDetails\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"type\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"title\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"status\": {\n            \"type\": [\n              \"integer\",\n              \"null\"\n            ]\n          },\n          \"detail\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"instance\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"code\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"params\": {\n            \"type\": [\n              \"object\",\n              \"null\"\n            ],\n            \"additionalProperties\": {}\n          },\n          \"errors\": {\n            \"type\": [\n              \"array\",\n              \"null\"\n            ],\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"pointer\": {\n                  \"type\": \"string\"\n                },\n                \"message\": {\n                  \"type\": \"string\"\n                },\n                \"code\": {\n                  \"type\": [\n                    \"string\",\n                    \"null\"\n                  ]\n                },\n                \"params\": {\n                  \"type\": [\n                    \"object\",\n                    \"null\"\n                  ],\n                  \"additionalProperties\": {}\n                }\n              },\n              \"required\": [\n                \"pointer\",\n                \"message\"\n              ]\n            }\n          }\n        }\n      },\n      \"ProjectNotFoundProblem\": {\n        \"allOf\": [\n          {\n            \"$ref\": \"#/components/schemas/ProblemDetails\"\n          },\n          {\n            \"type\": \"object\",\n            \"properties\": {\n              \"resource\": {\n                \"type\": \"string\"\n              }\n            },\n            \"required\": [\n              \"resource\"\n            ]\n          }\n        ]\n      },\n      \"ProjectOrProjectNotFoundSuccess\": {\n        \"oneOf\": [\n          {\n            \"type\": \"object\",\n            \"properties\": {\n              \"type\": {\n                \"type\": \"string\",\n                \"enum\": [\n                  \"Project\"\n                ]\n              },\n              \"id\": {\n                \"type\": \"string\",\n                \"format\": \"uuid\"\n              },\n              \"name\": {\n                \"type\": \"string\"\n              },\n              \"description\": {\n                \"type\": [\n                  \"string\",\n                  \"null\"\n                ]\n              },\n              \"visibility\": {\n                \"$ref\": \"#/components/schemas/Visibility\"\n              },\n              \"active\": {\n                \"type\": \"boolean\"\n              },\n              \"sequence\": {\n                \"type\": \"integer\"\n              },\n              \"externalId\": {\n                \"type\": [\n                  \"string\",\n                  \"null\"\n                ],\n                \"format\": \"uuid\"\n              },\n              \"tags\": {\n                \"type\": [\n                  \"array\",\n                  \"null\"\n                ],\n                \"items\": {\n                  \"type\": \"string\"\n                }\n              },\n              \"budget\": {\n                \"type\": \"number\"\n              },\n              \"createdAt\": {\n                \"type\": \"string\"\n              },\n              \"rowVersion\": {\n                \"type\": \"integer\",\n                \"format\": \"int32\"\n              },\n              \"pipelines\": {\n                \"type\": \"array\",\n                \"items\": {\n                  \"$ref\": \"#/components/schemas/PipelineResponse\"\n                }\n              },\n              \"headline\": {\n                \"type\": \"string\"\n              },\n              \"pipelineCount\": {\n                \"type\": \"integer\",\n                \"format\": \"int32\"\n              },\n              \"overBudget\": {\n                \"type\": \"boolean\"\n              },\n              \"hasDescription\": {\n                \"type\": \"boolean\"\n              },\n              \"seqLabel\": {\n                \"type\": \"string\"\n              },\n              \"hasName\": {\n                \"type\": \"boolean\"\n              },\n              \"seqTag\": {\n                \"type\": \"string\"\n              },\n              \"display\": {\n                \"type\": \"string\"\n              }\n            },\n            \"required\": [\n              \"type\",\n              \"id\",\n              \"name\",\n              \"visibility\",\n              \"active\",\n              \"sequence\",\n              \"budget\",\n              \"createdAt\",\n              \"rowVersion\",\n              \"pipelines\",\n              \"headline\",\n              \"pipelineCount\",\n              \"overBudget\",\n              \"hasDescription\",\n              \"seqLabel\",\n              \"hasName\",\n              \"seqTag\",\n              \"display\"\n            ]\n          }\n        ],\n        \"discriminator\": {\n          \"propertyName\": \"type\"\n        }\n      },\n      \"ProjectPaged\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/ProjectResponse\"\n            }\n          },\n          \"page\": {\n            \"type\": \"integer\"\n          },\n          \"pageSize\": {\n            \"type\": \"integer\"\n          },\n          \"total\": {\n            \"type\": \"integer\"\n          },\n          \"totalPages\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"required\": [\n          \"items\",\n          \"page\",\n          \"pageSize\",\n          \"total\",\n          \"totalPages\"\n        ]\n      },\n      \"ProjectResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"name\": {\n            \"type\": \"string\"\n          },\n          \"description\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"visibility\": {\n            \"$ref\": \"#/components/schemas/Visibility\"\n          },\n          \"active\": {\n            \"type\": \"boolean\"\n          },\n          \"sequence\": {\n            \"type\": \"integer\"\n          },\n          \"externalId\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ],\n            \"format\": \"uuid\"\n          },\n          \"tags\": {\n            \"type\": [\n              \"array\",\n              \"null\"\n            ],\n            \"items\": {\n              \"type\": \"string\"\n            }\n          },\n          \"budget\": {\n            \"type\": \"number\"\n          },\n          \"createdAt\": {\n            \"type\": \"string\"\n          },\n          \"rowVersion\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"pipelines\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/PipelineResponse\"\n            }\n          },\n          \"headline\": {\n            \"type\": \"string\"\n          },\n          \"pipelineCount\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"overBudget\": {\n            \"type\": \"boolean\"\n          },\n          \"hasDescription\": {\n            \"type\": \"boolean\"\n          },\n          \"seqLabel\": {\n            \"type\": \"string\"\n          },\n          \"hasName\": {\n            \"type\": \"boolean\"\n          },\n          \"seqTag\": {\n            \"type\": \"string\"\n          },\n          \"display\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"name\",\n          \"visibility\",\n          \"active\",\n          \"sequence\",\n          \"budget\",\n          \"createdAt\",\n          \"rowVersion\",\n          \"pipelines\",\n          \"headline\",\n          \"pipelineCount\",\n          \"overBudget\",\n          \"hasDescription\",\n          \"seqLabel\",\n          \"hasName\",\n          \"seqTag\",\n          \"display\"\n        ]\n      },\n      \"PromoteBuildRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"env\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"env\"\n        ]\n      },\n      \"PromoteToProductionRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"buildId\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\",\n            \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n          }\n        },\n        \"required\": [\n          \"buildId\"\n        ]\n      },\n      \"RegisterProjectRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"name\": {\n            \"type\": \"string\"\n          },\n          \"visibility\": {\n            \"$ref\": \"#/components/schemas/Visibility\"\n          }\n        },\n        \"required\": [\n          \"name\",\n          \"visibility\"\n        ]\n      },\n      \"RenameProjectRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"newName\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"newName\"\n        ]\n      },\n      \"ResolveProjectRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"name\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"name\"\n        ]\n      },\n      \"ScanProjectsRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"needle\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"needle\"\n        ]\n      },\n      \"SquadPaged\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"items\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/SquadResponse\"\n            }\n          },\n          \"page\": {\n            \"type\": \"integer\"\n          },\n          \"pageSize\": {\n            \"type\": \"integer\"\n          },\n          \"total\": {\n            \"type\": \"integer\"\n          },\n          \"totalPages\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"required\": [\n          \"items\",\n          \"page\",\n          \"pageSize\",\n          \"total\",\n          \"totalPages\"\n        ]\n      },\n      \"SquadResponse\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n          \"name\": {\n            \"type\": \"string\"\n          },\n          \"deletedAt\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"rowVersion\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\"\n          },\n          \"display\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"id\",\n          \"name\",\n          \"rowVersion\",\n          \"display\"\n        ]\n      },\n      \"TouchActiveRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"needle\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"needle\"\n        ]\n      },\n      \"UpdateBuildRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"commitSha\": {\n            \"type\": \"string\"\n          },\n          \"buildState\": {\n            \"$ref\": \"#/components/schemas/BuildState\"\n          },\n          \"cost\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ],\n            \"format\": \"decimal\"\n          },\n          \"startedAt\": {\n            \"type\": \"string\",\n            \"format\": \"date-time\"\n          }\n        }\n      },\n      \"UpdateEngineerRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"handle\": {\n            \"type\": \"string\"\n          },\n          \"email\": {\n            \"type\": \"string\"\n          },\n          \"level\": {\n            \"type\": \"integer\",\n            \"format\": \"int32\",\n            \"minimum\": -2147483648,\n            \"maximum\": 2147483647\n          },\n          \"onCall\": {\n            \"type\": \"boolean\"\n          }\n        }\n      },\n      \"UpdateProjectRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"description\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"visibility\": {\n            \"$ref\": \"#/components/schemas/Visibility\"\n          },\n          \"sequence\": {\n            \"type\": \"integer\"\n          },\n          \"externalId\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ],\n            \"format\": \"uuid\",\n            \"pattern\": \"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$\"\n          },\n          \"tags\": {\n            \"type\": [\n              \"array\",\n              \"null\"\n            ],\n            \"items\": {\n              \"type\": \"string\"\n            }\n          },\n          \"budget\": {\n            \"type\": \"number\"\n          },\n          \"createdAt\": {\n            \"type\": \"string\",\n            \"format\": \"date-time\"\n          }\n        }\n      },\n      \"UpdateSquadRequest\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"name\": {\n            \"type\": \"string\"\n          }\n        }\n      },\n      \"Visibility\": {\n        \"type\": \"string\",\n        \"enum\": [\n          \"Private\",\n          \"Internal\",\n          \"Public\"\n        ]\n      }\n    },\n    \"securitySchemes\": {\n      \"bearerAuth\": {\n        \"type\": \"http\",\n        \"scheme\": \"bearer\",\n        \"bearerFormat\": \"JWT\"\n      },\n      \"sessionCookie\": {\n        \"type\": \"apiKey\",\n        \"in\": \"cookie\",\n        \"name\": \"session\"\n      }\n    }\n  }\n}\n"
+    },
+    "schema": {
+      "deployable:api": {
+        "schemaVersion": 1,
+        "tables": [
+          {
+            "name": "__idempotency_key",
+            "schema": "api",
+            "ownerModule": "api",
+            "columns": [
+              {
+                "name": "scope",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "key",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "request_hash",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "status",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": true
+              },
+              {
+                "name": "content_type",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "body",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "locked_until",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": true
+              },
+              {
+                "name": "created_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false,
+                "default": "now()"
+              }
+            ],
+            "primaryKey": [
+              "scope",
+              "key"
+            ],
+            "foreignKeys": [],
+            "indexes": []
+          },
+          {
+            "name": "__inbox",
+            "schema": "api",
+            "ownerModule": "api",
+            "columns": [
+              {
+                "name": "consumer",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "event_id",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "received_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false,
+                "default": "now()"
+              }
+            ],
+            "primaryKey": [
+              "consumer",
+              "event_id"
+            ],
+            "foreignKeys": [],
+            "indexes": []
+          },
+          {
+            "name": "__outbox",
+            "schema": "api",
+            "ownerModule": "api",
+            "columns": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false,
+                "default": "gen_random_uuid()"
+              },
+              {
+                "name": "occurred_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false,
+                "default": "now()"
+              },
+              {
+                "name": "type",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "payload",
+                "type": {
+                  "kind": "json"
+                },
+                "nullable": false
+              },
+              {
+                "name": "dispatched_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": true
+              },
+              {
+                "name": "attempts",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false,
+                "default": "0"
+              },
+              {
+                "name": "dead_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": true
+              },
+              {
+                "name": "position",
+                "type": {
+                  "kind": "bigserial"
+                },
+                "nullable": false
+              },
+              {
+                "name": "message_id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": true
+              },
+              {
+                "name": "kind",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "destination",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "order_key",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "tenant",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "origin",
+                "type": {
+                  "kind": "json"
+                },
+                "nullable": true
+              },
+              {
+                "name": "correlation_id",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "causation_id",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "reply_to_run",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": true
+              },
+              {
+                "name": "next_attempt_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": true
+              },
+              {
+                "name": "last_error",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [],
+            "indexes": [
+              {
+                "name": "__outbox_pending_idx",
+                "table": "__outbox",
+                "columns": [
+                  "occurred_at"
+                ],
+                "unique": false,
+                "predicate": "dispatched_at IS NULL AND dead_at IS NULL"
+              },
+              {
+                "name": "__outbox_key_idx",
+                "table": "__outbox",
+                "columns": [
+                  "destination",
+                  "order_key",
+                  "position"
+                ],
+                "unique": false,
+                "predicate": "dispatched_at IS NULL"
+              }
+            ]
+          }
+        ],
+        "appliedDataMigrations": [
+          "caller-copy:homeOrg->homeTenant"
+        ]
+      },
+      "context:Catalog": {
+        "schemaVersion": 1,
+        "tables": [
+          {
+            "name": "catalog_events",
+            "ownerModule": "Catalog",
+            "columns": [
+              {
+                "name": "seq",
+                "type": {
+                  "kind": "bigserial"
+                },
+                "nullable": false
+              },
+              {
+                "name": "stream_type",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "stream_id",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "version",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false
+              },
+              {
+                "name": "type",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "data",
+                "type": {
+                  "kind": "json"
+                },
+                "nullable": false
+              },
+              {
+                "name": "occurred_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false,
+                "default": "now()"
+              }
+            ],
+            "primaryKey": [
+              "stream_type",
+              "stream_id",
+              "version"
+            ],
+            "foreignKeys": [],
+            "indexes": [
+              {
+                "name": "catalog_events_seq_key",
+                "table": "catalog_events",
+                "columns": [
+                  "seq"
+                ],
+                "unique": true
+              }
+            ],
+            "schema": "catalog"
+          },
+          {
+            "name": "pipelines",
+            "ownerModule": "Catalog",
+            "columns": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "project_id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "label",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "run_count",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [
+              {
+                "column": "project_id",
+                "refTable": "projects",
+                "onDelete": "cascade"
+              }
+            ],
+            "indexes": [
+              {
+                "name": "pipelines_project_id_idx",
+                "table": "pipelines",
+                "columns": [
+                  "project_id"
+                ],
+                "unique": false
+              }
+            ],
+            "schema": "catalog",
+            "declaration": "Pipeline"
+          },
+          {
+            "name": "projects",
+            "ownerModule": "Catalog",
+            "columns": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "name",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "description",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": true
+              },
+              {
+                "name": "visibility",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false,
+                "enumMembers": [
+                  "Private",
+                  "Internal",
+                  "Public"
+                ]
+              },
+              {
+                "name": "active",
+                "type": {
+                  "kind": "bool"
+                },
+                "nullable": false
+              },
+              {
+                "name": "sequence",
+                "type": {
+                  "kind": "bigint"
+                },
+                "nullable": false
+              },
+              {
+                "name": "external_id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": true
+              },
+              {
+                "name": "tags",
+                "type": {
+                  "kind": "array",
+                  "inner": {
+                    "kind": "text"
+                  }
+                },
+                "nullable": true
+              },
+              {
+                "name": "budget",
+                "type": {
+                  "kind": "decimal"
+                },
+                "nullable": false
+              },
+              {
+                "name": "created_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false
+              },
+              {
+                "name": "row_version",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false,
+                "default": "1"
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [],
+            "indexes": [
+              {
+                "name": "projects_name_uq",
+                "table": "projects",
+                "columns": [
+                  "name"
+                ],
+                "unique": true
+              },
+              {
+                "name": "projects_visibility_idx",
+                "table": "projects",
+                "columns": [
+                  "visibility"
+                ],
+                "unique": false
+              },
+              {
+                "name": "projects_active_sequence_idx",
+                "table": "projects",
+                "columns": [
+                  "active",
+                  "sequence"
+                ],
+                "unique": false
+              }
+            ],
+            "checks": [
+              {
+                "name": "projects_visibility_enum",
+                "table": "projects",
+                "expression": "\"visibility\" IN ('Private', 'Internal', 'Public')",
+                "kind": "enumValues"
+              }
+            ],
+            "schema": "catalog",
+            "savingShape": "relational",
+            "declaration": "Project"
+          }
+        ],
+        "storedEvents": [
+          {
+            "name": "ArchivalReset",
+            "fields": [
+              {
+                "name": "project",
+                "type": {
+                  "kind": "scalar",
+                  "name": "Project id"
+                }
+              }
+            ]
+          },
+          {
+            "name": "ProjectArchivedRecorded",
+            "fields": [
+              {
+                "name": "project",
+                "type": {
+                  "kind": "scalar",
+                  "name": "Project id"
+                }
+              },
+              {
+                "name": "count",
+                "type": {
+                  "kind": "scalar",
+                  "name": "int"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "context:Builds": {
+        "schemaVersion": 1,
+        "tables": [
+          {
+            "name": "builds",
+            "ownerModule": "Builds",
+            "columns": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "commit_sha",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "build_state",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false,
+                "enumMembers": [
+                  "Queued",
+                  "Running",
+                  "Passed",
+                  "Failed"
+                ]
+              },
+              {
+                "name": "total",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false
+              },
+              {
+                "name": "cost",
+                "type": {
+                  "kind": "decimal",
+                  "precision": 19,
+                  "scale": 4
+                },
+                "nullable": true
+              },
+              {
+                "name": "started_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": false
+              },
+              {
+                "name": "row_version",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false,
+                "default": "1"
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [],
+            "indexes": [],
+            "checks": [
+              {
+                "name": "builds_build_state_enum",
+                "table": "builds",
+                "expression": "\"build_state\" IN ('Queued', 'Running', 'Passed', 'Failed')",
+                "kind": "enumValues"
+              }
+            ],
+            "schema": "builds",
+            "savingShape": "relational",
+            "declaration": "Build"
+          }
+        ]
+      },
+      "context:People": {
+        "schemaVersion": 1,
+        "tables": [
+          {
+            "name": "engineers",
+            "ownerModule": "People",
+            "columns": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "handle",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "email",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "level",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false
+              },
+              {
+                "name": "on_call",
+                "type": {
+                  "kind": "bool"
+                },
+                "nullable": false
+              },
+              {
+                "name": "created_by_role",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "superseded_by",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": true
+              },
+              {
+                "name": "row_version",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false,
+                "default": "1"
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [
+              {
+                "column": "superseded_by",
+                "refTable": "engineers",
+                "onDelete": "restrict"
+              }
+            ],
+            "indexes": [
+              {
+                "name": "engineers_superseded_by_idx",
+                "table": "engineers",
+                "columns": [
+                  "superseded_by"
+                ],
+                "unique": false
+              }
+            ],
+            "schema": "people",
+            "savingShape": "relational",
+            "declaration": "Engineer"
+          },
+          {
+            "name": "squads",
+            "ownerModule": "People",
+            "columns": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "uuid"
+                },
+                "nullable": false
+              },
+              {
+                "name": "name",
+                "type": {
+                  "kind": "text"
+                },
+                "nullable": false
+              },
+              {
+                "name": "is_deleted",
+                "type": {
+                  "kind": "bool"
+                },
+                "nullable": false
+              },
+              {
+                "name": "deleted_at",
+                "type": {
+                  "kind": "datetime"
+                },
+                "nullable": true
+              },
+              {
+                "name": "row_version",
+                "type": {
+                  "kind": "int"
+                },
+                "nullable": false,
+                "default": "1"
+              }
+            ],
+            "primaryKey": [
+              "id"
+            ],
+            "foreignKeys": [],
+            "indexes": [],
+            "schema": "people",
+            "savingShape": "relational",
+            "declaration": "Squad"
+          }
+        ]
+      }
+    }
+  }
+}

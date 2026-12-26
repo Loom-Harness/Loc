@@ -1,3 +1,5 @@
+version 1
+
 // A SERVER-OWNED field with no default — `openedAt: datetime managed` — takes
 // the language-defined absent value on create (`src/ir/util/server-init-seed.ts`):
 // a datetime is created at now, a number at 0, a bool at false, a string at

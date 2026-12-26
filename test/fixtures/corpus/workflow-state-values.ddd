@@ -1,3 +1,5 @@
+version 1
+
 // A workflow's state holds value objects, the built-in `Money`, a `decimal` and
 // optional values, each written by its start, read back by a reactor and on the
 // instance; and a `create` reads the signed-in caller.

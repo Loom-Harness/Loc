@@ -1,3 +1,5 @@
+version 1
+
 // Members named `toJSON`, the name a generated class owns for the method that
 // refuses `JSON.stringify`.  Inside the class the member is spelled around it;
 // the request, the response and the column keep the declared name.

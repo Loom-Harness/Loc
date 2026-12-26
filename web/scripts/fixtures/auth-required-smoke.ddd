@@ -5,6 +5,8 @@
 // existing create/read round-trip applies unchanged; the only thing that
 // differs is the sign-in blocks and `auth: required`.
 
+version 1
+
 system AuthSmoke {
   user {
     id: guid

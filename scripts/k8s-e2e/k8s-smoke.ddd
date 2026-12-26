@@ -1,3 +1,5 @@
+version 1
+
 // Minimal, auth-free system used ONLY by the Kubernetes cluster smoke
 // (scripts/k8s-e2e-smoke.sh).  One trivial CRUD aggregate on one backend
 // deployable, `api`; the nightly k8s-e2e matrix generates it once per backend

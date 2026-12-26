@@ -1,3 +1,5 @@
+version 1
+
 // shape: the match-everything criterion — `criterion Everyone of T = true` —
 // read by a workflow that touches every row.
 //

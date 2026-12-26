@@ -1,3 +1,5 @@
+version 1
+
 // The built-in `AuditEntry` aggregate — the single audit store, one
 // `audit_entries` table per context.  A context that names it (a `read
 // AuditEntry` policy, a handler over `AuditEntries`) sees it; it is read like

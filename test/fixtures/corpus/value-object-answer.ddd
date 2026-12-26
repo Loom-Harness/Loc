@@ -1,3 +1,5 @@
+version 1
+
 // A value object, or a record holding one, as the answer of an operation and of
 // a query handler: it goes out as the same object an aggregate read shows, with
 // money at its fixed scale and a whole second without a fraction.  An

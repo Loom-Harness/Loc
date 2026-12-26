@@ -2,6 +2,8 @@
 // declares a Hono backend and a React frontend so the playground
 // can preview both halves of the stack together.
 
+version 1
+
 // ---------------------------------------------------------------------------
 // Traceability (see docs/traceability.md).  This file shows the full chain:
 //

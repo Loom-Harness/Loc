@@ -16,6 +16,8 @@
 // Built under `dotnet build /warnaserror`, proving the whole path compiles with
 // no EF AppDbContext and no NotImplementedException on the Dapper deployable.
 
+version 1
+
 system DapperOutbox {
   api FulfillmentApi has routes(of: Fulfillment)
 

@@ -1,3 +1,5 @@
+version 1
+
 // The read-only resource verbs, called from handlers: a queue's counters
 // (`jobs.stats()`, the built-in `QueueStats` record) and an object store's keys
 // under a prefix (`files.list(prefix)`).  `policy { read jobs requires … }`

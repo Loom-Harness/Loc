@@ -1,3 +1,5 @@
+version 1
+
 // `<Registry>Founded` (docs/tenancy.md → "Founding a tenant").  Where the tenancy
 // binds a membership, the tenancy block writes `published event OrgFounded
 // { tenant, owner }` beside the registry, and the registry's create takes the

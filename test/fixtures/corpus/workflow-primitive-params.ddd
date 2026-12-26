@@ -1,3 +1,5 @@
+version 1
+
 // A COMMAND workflow whose params are PRIMITIVE (`workflow.md` + RS-26).
 //
 // The shape no fixture carried, and the gap is why the java wire boundary went

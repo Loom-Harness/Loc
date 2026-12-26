@@ -1,3 +1,5 @@
+version 1
+
 // MikroORM aggregate-inheritance (TPH sharedTable) + contained parts: a concrete
 // subtype that also `contains` a nested part tree.  The part child tables FK the
 // SHARED base row (the concrete has no table of its own); the repository

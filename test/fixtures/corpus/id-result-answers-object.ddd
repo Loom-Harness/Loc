@@ -1,3 +1,5 @@
+version 1
+
 // A route whose handler's result type is `X id` answers the object
 // `{ "id": … }`, whichever route it is mounted on.  The status stays 200
 // unless the api declares `httpStatus <Record> -> 201` for the command record

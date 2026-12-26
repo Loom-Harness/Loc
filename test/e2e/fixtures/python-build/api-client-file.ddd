@@ -1,3 +1,5 @@
+version 1
+
 // Typed in-system api client (M-T4.8) over a callee whose wire shape carries an
 // OPTIONAL `File` field — the shape behind F7 of the 2026-09-03 language-docs
 // audit.  `spec: File?` reaches the python CALLER only through the generated

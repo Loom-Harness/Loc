@@ -6,6 +6,8 @@
 // round-trip.  Finds run in-memory over the rehydrated documents.  Build under
 // `dotnet build /warnaserror`.
 
+version 1
+
 system DapperDocument {
   api CartsApi has routes(of: Sales)
 

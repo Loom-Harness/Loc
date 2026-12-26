@@ -1,3 +1,5 @@
+version 1
+
 // DEBT-32 — nested entity parts on a `shape: embedded` vanilla aggregate.
 // `contains lines: Line[]` persists as an Ecto `embeds_many` over a part
 // `embedded_schema` module (`Line`), stored inline in the parent's jsonb column

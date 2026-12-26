@@ -1,3 +1,5 @@
+version 1
+
 // `when` canCommand state gate on the Java/Spring Boot backend (criterion.md,
 // use site 2).  The operation loads the aggregate, evaluates the predicate
 // (enum → `<Enum>.<Value>` over record accessors), and throws

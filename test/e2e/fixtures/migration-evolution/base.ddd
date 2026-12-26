@@ -1,3 +1,5 @@
+version 1
+
 // Migration-evolution gate (M-T2.13) — the BASE model (v1).
 //
 // Paired with evolved.ddd (v2).  The e2e harness generates v1, boots it against

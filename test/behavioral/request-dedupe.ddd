@@ -1,3 +1,5 @@
+version 1
+
 // Every command is deduped on a repeated `Idempotency-Key`, on a deployable no
 // other deployable calls.  Checked by `request-dedupe.mjs`.
 system RequestDedupe {

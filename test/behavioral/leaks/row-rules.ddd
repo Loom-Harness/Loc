@@ -1,3 +1,5 @@
+version 1
+
 // The rows of a caller's own tenant that a rule closes to him: one every
 // colleague reads and only its creator changes, one hidden by a field of the
 // row, and one nobody changes.

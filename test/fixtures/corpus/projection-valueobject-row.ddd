@@ -1,3 +1,5 @@
+version 1
+
 // A `valueobject` field on a FOLDED PROJECTION's read model — the shape no
 // corpus fixture carried, which is why four of five backends emitted a read
 // model that cannot run while the source validated `0 error(s), 0 warning(s)`.

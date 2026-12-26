@@ -4,7 +4,7 @@
 // service principal run through `with currentUser`, the policy ladder (`read`
 // gate, `allow local` / `allow own`, `deny`, `allow share`),
 // the audit store, a `can` query, and a test that runs `as { … }` a principal.
-version 0
+version 1
 
 system Desk {
   roles {

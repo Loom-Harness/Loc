@@ -1,3 +1,5 @@
+version 1
+
 // Simple auth (auth.md): a `user` shape + `requires`-guarded
 // operation without an external OIDC provider.
 system SimpleAuth {

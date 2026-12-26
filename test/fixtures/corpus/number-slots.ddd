@@ -1,3 +1,5 @@
+version 1
+
 // A bare number written where the model declares a `money`: every argument of a call, every
 // answer of a body and a later arm of a `match` hold a decimal value, as `total := 5` does.
 system NumberSlots {
@@ -26,28 +28,32 @@ system NumberSlots {
         }
       }
 
-      commandHandler Settle(bill: Bill id) {
-        let b = Bill.get(bill)
+      command Settle { bill: Bill id }
+      commandHandler Settle(cmd: Settle) {
+        let b = Bill.get(cmd.bill)
         b.set(plus: 0.5, to: 50)
       }
-      commandHandler Rewrite(bill: Bill id): Bill id {
-        let b = Bill.get(bill)
+      command Rewrite { bill: Bill id }
+      commandHandler Rewrite(cmd: Rewrite): Bill id {
+        let b = Bill.get(cmd.bill)
         b.update(total: 20)
         return b.id
       }
-      queryHandler Dear(from: string): int { return Bill.all(Above(15)).count }
-      queryHandler Sums(bill: Bill id): string {
-        let b = Bill.get(bill)
+      query Dear { from: string }
+      queryHandler Dear(q: Dear): int { return Bill.all(Above(15)).count }
+      query Sums { bill: Bill id }
+      queryHandler Sums(q: Sums): string {
+        let b = Bill.get(q.bill)
         let sum = b.fee(true) + b.fee(false) + b.flat() + b.more(1, 2) + Fees.least(2) + Fees.least(m: 4)
         return `{sum}`
       }
     }
   }
   api A has routes(of: D) {
-    route POST "/bills/{bill}/settle" -> C.Settle
-    route POST "/bills/{bill}/rewrite" -> C.Rewrite
-    route GET "/dear/{from}" -> C.Dear
-    route GET "/sums/{bill}" -> C.Sums
+    route POST "/bills/{bill}/settle" send C.Settle
+    route POST "/bills/{bill}/rewrite" send C.Rewrite
+    route GET "/dear/{from}" send C.Dear
+    route GET "/sums/{bill}" send C.Sums
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, index: [Bill.total] }

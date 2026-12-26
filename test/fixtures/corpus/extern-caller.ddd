@@ -1,3 +1,5 @@
+version 1
+
 // The caller a hand-written body holds is who the entry said, for the whole request:
 // the gates and the tenant of a row it writes read that caller.  The body (under
 // `hatches/extern-caller/node/`) makes a row as itself, and then tries each way of

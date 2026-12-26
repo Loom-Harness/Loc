@@ -1,3 +1,5 @@
+version 1
+
 // Standalone (no-broker) outbox on vanilla Phoenix (docs/channels.md): a durable channel (retention: log) with NO channelSource. Gates that the
 // `<App>.Platform.Channels` tee (record durable → _outbox), `LoomOutbox` schema, and
 // `LocalOutboxRelay` (drain → decode → broadcast to the hosted dispatcher) compile

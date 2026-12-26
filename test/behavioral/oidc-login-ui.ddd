@@ -1,3 +1,5 @@
+version 1
+
 // A frontend behind the OIDC login, driven by its own generated Playwright suite.
 //
 // `auth: ui` on the frontend plus an `auth { oidc }` system: every route renders

@@ -1,3 +1,5 @@
+version 1
+
 // The emitted xUnit project (`Tests/Api.Tests/`) must COMPILE and PASS. This
 // fixture gates the .NET unit-test emitter (`src/generator/dotnet/emit/tests.ts`)
 // and the test csproj (`renderTestCsproj` in emit/program.ts).

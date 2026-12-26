@@ -1,3 +1,5 @@
+version 1
+
 // A route's `reply { … }` block lays the handler's result record on the
 // response, mirroring the request block: a field is the whole body with a
 // media type (`raw body "text/csv"`), a response header (`header "…"`), or the

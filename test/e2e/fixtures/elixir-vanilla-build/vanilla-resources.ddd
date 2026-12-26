@@ -1,3 +1,5 @@
+version 1
+
 // Vanilla (plain Ecto/Phoenix) resource-clients fixture — exercises the
 // mailer (smtp → Swoosh) adapter alongside a state store, so
 // `mix compile --warnings-as-errors` covers the emitted Swoosh mailer

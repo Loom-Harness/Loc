@@ -1,3 +1,5 @@
+version 1
+
 // DEBT-02 — a capability `filter` on a `shape: document` aggregate (java).
 // The whole aggregate lives in one `data` jsonb column, so the filter is
 // applied in-app over the rehydrated aggregate on every read (the document

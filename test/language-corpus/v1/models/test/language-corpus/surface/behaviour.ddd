@@ -1,0 +1,61 @@
+// Surface fixture: domain behaviour no shipped model writes — `destroy`, a
+// save `precondition`, `exists` as a gate, a query handler that reads with
+// `if let` and answers `notFound`, a `match` statement over a union result,
+// and the statement and value forms of a variant `match` over a parse result.
+version 1
+
+system Library {
+  context Lending {
+    error Immutable {}
+
+    aggregate Shelf is optimisticallyConcurrent {
+      label: string
+      create(label: string)
+    }
+
+    aggregate Book is optimisticallyConcurrent {
+      title: string
+      shelf: Shelf id
+      archived: bool = false
+      copies: int = 1
+      precondition onUpdate, onDelete !archived else Immutable
+
+      create(title: string, shelf: Shelf id) requires exists Shelf as s where s.id == shelf {
+      }
+      operation recount(code: string) {
+        let parsed = code.toInt()
+        match parsed {
+          int n => { copies := n }
+          ParseError e => { copies := 0 }
+        }
+      }
+      operation recountOr(code: string, fallback: int) {
+        let parsed = code.toInt()
+        let n = match parsed { int v => v, ParseError e => fallback }
+        copies := n
+      }
+      operation archive() {
+        archived := true
+      }
+      destroy() requires !archived {
+      }
+    }
+
+    criterion ByTitle(t: string) of Book = title == t
+
+    query FindBook { title: string }
+    queryHandler FindBook(q: FindBook): Book {
+      if let b = Book.find(ByTitle(q.title)) {
+        return b
+      } else {
+        notFound "no such book"
+      }
+    }
+
+  }
+}
+
+language Domain {
+  term Shelf { plural: Shelfs }
+  term Book { plural: Books }
+}

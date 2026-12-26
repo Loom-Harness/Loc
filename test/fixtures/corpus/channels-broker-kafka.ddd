@@ -1,3 +1,5 @@
+version 1
+
 // The kafka arm of the channel transport matrix: the `channels-broker`
 // producer bound to a `kafka` storage with `queue`/`work` — durable, so each
 // event leaves through the outbox relay.  The behavioural legs run it against

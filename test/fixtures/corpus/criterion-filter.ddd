@@ -1,3 +1,5 @@
+version 1
+
 // Reusable criterion (criterion.md): a zero-arg and an arg-bearing criterion
 // used both as capability filters and as a parameterised find criterion.
 system Crit {

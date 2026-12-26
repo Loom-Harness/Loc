@@ -1,3 +1,5 @@
+version 1
+
 // File upload/download on .NET (M-T1.2 slice 2b).  A `File` field stores its
 // FileRef ({url,key,contentType,size}) in a jsonb column (EF value converter);
 // the deployable serves app-level POST /files / GET /files/{key} over the bound

@@ -1,3 +1,5 @@
+version 1
+
 // The `params` of a refusal are answered to the caller of the request, so a
 // `mask unless` is judged for him also where the rule broke in a `with` block
 // (docs/auth.md → `mask unless`).

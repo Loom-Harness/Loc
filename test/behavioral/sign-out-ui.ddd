@@ -1,3 +1,5 @@
+version 1
+
 // The `signOut()` view effect, on the built app behind the OIDC login.
 //
 // A component placed in the frame banner declares an `action` whose body is

@@ -1,3 +1,5 @@
+version 1
+
 // Query-time projections declared in ANOTHER context than their source
 // aggregate.  `Reports` reads `Orders.Order`, which is `tenantOwned` and
 // `softDeletable`: every read below must apply the source's tenant floor and

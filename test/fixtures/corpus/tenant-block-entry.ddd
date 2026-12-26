@@ -1,3 +1,5 @@
+version 1
+
 // A `with currentTenant` block enters a tenant the registry holds, and no other
 // (docs/tenancy.md → "Writing to a row inside a tenant block").  An id with no
 // registry row answers 403 and stores nothing, for a user and for the system alike.
@@ -15,6 +17,7 @@
 system TenantBlockEntry {
   roles { admin  clerk }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org

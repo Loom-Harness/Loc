@@ -1,3 +1,5 @@
+version 1
+
 // Domain names that are legal Loom and collide with something a target
 // already binds — the gate of the per-target symbol plan
 // (`src/generator/_symbols/`).  Each declaration below was fatal on at least

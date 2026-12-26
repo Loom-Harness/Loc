@@ -1,0 +1,89 @@
+// Action showcase — exercises the operation-action surface end-to-end
+// so the React build matrix tsc-validates it:
+//
+//   - a hand-authored `component OrderActions(order: Order)` with
+//     instance-qualified `Action { order.confirm, then: navigate(...) }`
+//     buttons, mounted inside a QueryView that loads the record;
+//   - the scaffold-generated Detail page, whose operation forms lower
+//     to the instance-qualified `OperationForm { data.<op> }` surface.
+//
+// Pack-neutral: the matrix injects `design: <pack>` per shard.
+
+version 1
+
+system ActionShowcase {
+
+  subdomain Sales {
+    context Sales has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud {
+        customerId: string
+        status: string
+        operation confirm() { }
+        operation cancel() { }
+        // A this-relative param default: the op form seeds `memo` from the
+        // loaded record (`record.customerId`) on packs that thread it.
+        operation note(memo: string = this.customerId) { status := memo }
+        derived display: string = customerId
+      }
+    }
+  }
+
+  api SalesApi has routes(of: Sales)
+
+  ui WebApp has pages(of: [SalesApi]), home {
+    // Hand-authored panel: instance-qualified Action buttons bound to
+    // the order's operations.  `order` is a typed aggregate prop, so
+    // each Action wires a `use<Op>Order(order.id)` mutation.
+    component OrderActions(order: Order) {
+      body: Toolbar {
+        Action { order.confirm, then: navigate(Home) },
+        // `then:` may also be the toast effect — the OTHER spelling F3 of the
+        // 2026-09-03 audit found emitting an undeclared `toast` symbol.
+        Action { order.cancel, then: toast("Cancelled") },
+        Modal { OperationForm { order.note }, trigger: Button { "Add note" }, title: "Add note" }
+      }
+    }
+
+    // Scaffold gives List / New / Detail.  The Detail page hosts the
+    // instance-qualified operation forms (`OperationForm { data.<op> }`).
+
+    // Explicit console page: load one order, mount the action panel.
+    page OrderConsole(id: Order id) {
+      route: "/console/:id"
+      body: QueryView {
+        of: SalesApi.getOrderById(id: id),
+        single: true,
+        loading: Loader {},
+        empty: Empty { "Order not found" },
+        data: o => OrderActions(order: o)}
+    }
+
+    page Home {
+      route: "/"
+      body: Heading { "Action showcase", level: 1 }
+    }
+  }
+
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+
+  deployable api {
+    platform: node
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: SalesApi
+    port: 3000
+  }
+
+  deployable webApp {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: WebApp { SalesApi: api }
+    port: 3001
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+}

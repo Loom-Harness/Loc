@@ -1,0 +1,133 @@
+// ── Crm subdomain — split out of the Acme ERP project.
+// A top-level `subdomain` composes into the single `system` declared in
+// main.ddd (implicit-system-composition).
+
+// ════════════════════════════════════════════════════════════════════
+//  CRM — contacts (polymorphic), leads and the opportunity pipeline.
+// ════════════════════════════════════════════════════════════════════
+subdomain Crm {
+  context Crm has handlers {
+
+    enum LeadStatus       { New, Qualified, Converted, Lost }
+    enum OpportunityStage { Prospecting, Proposal, Negotiation, Won, Lost }
+
+    // ── Inheritance (Table-Per-Hierarchy / sharedTable) ──────────────
+    // The abstract base owns the shared columns + a single `contacts`
+    // table with a `kind` discriminator; it has no repository of its own.
+    // Each backend auto-emits a polymorphic reader that unions the
+    // concrete loaders, and `Contact id` refs resolve against the one
+    // shared identity.
+    abstract aggregate Contact is optimisticallyConcurrent {
+      displayName: string
+      email: string check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
+      invariant displayNameIsRequired: displayName.length > 0
+      derived display: string = displayName
+    }
+
+    aggregate PersonContact extends Contact is optimisticallyConcurrent, has crud {
+      firstName: string check firstNameIsRequired: firstName.trim().length > 0
+      lastName: string check lastNameIsRequired: lastName.trim().length > 0
+      jobTitle: string?
+    }
+
+    aggregate CompanyContact extends Contact is optimisticallyConcurrent, has crud {
+      legalName: string check legalNameIsRequired: legalName.trim().length > 0
+      taxId: string?
+    }
+
+    aggregate Lead is optimisticallyConcurrent, has crud {
+      name: string
+      company: string check companyIsRequired: company.trim().length > 0
+      status: LeadStatus = New
+      source: string
+      score: int = 0 check scoreCannotExceedOneHundred: score <= 100
+      invariant nameIsRequired: name.length > 0
+      invariant scoreCannotBeNegative: score >= 0
+      // derived match — the classic banding expression.
+      derived band: string = match {
+        (score >= 80) => "hot",
+        (score >= 50) => "warm",
+        else => "cold"
+      }
+      derived display: string = name
+
+      operation qualify() {
+        precondition leadMustBeNew: status == New
+        status := Qualified
+      }
+      operation convert() {
+        precondition leadMustBeQualified: status == Qualified
+        status := Converted
+      }
+      operation lose(reason: string) {
+        precondition leadCannotAlreadyBeConverted: status != Converted
+        status := Lost
+      }
+
+      test "a lead must be qualified before it can convert" verifies TC-CRM-1 {
+        let l = Lead.create(
+          name: "Acme Co", company: "Acme", status: New, source: "Web", score: 10
+        )
+        expect(l.convert()).toThrow()
+        l.qualify()
+        l.convert()
+        expect(l.status).toBe(Converted)
+      }
+    }
+
+    aggregate Opportunity is optimisticallyConcurrent, has crud {
+      name: string
+      customerRef: string check customerIsRequired: customerRef.trim().length > 0
+      stage: OpportunityStage = Prospecting
+      amount: Money
+      probability: Percentage
+      expectedClose: datetime
+      invariant nameIsRequired: name.length > 0
+      derived weightedAmount: money = amount.amount * probability.asFraction()
+      derived stageLabel: string = match {
+        (stage == Won)  => "Closed won",
+        (stage == Lost) => "Closed lost",
+        else => "In flight"
+      }
+      derived display: string = name
+
+      operation advance(to: OpportunityStage) {
+        precondition wonOpportunitiesCannotAdvance: stage != Won
+        precondition lostOpportunitiesCannotAdvance: stage != Lost
+        stage := to
+      }
+      operation win() {
+        precondition aLostOpportunityCannotBeWon: stage != Lost
+        stage := Won
+      }
+      operation lose(reason: string) {
+        precondition aWonOpportunityCannotBeLost: stage != Won
+        stage := Lost
+      }
+    }
+
+    criterion OpenOpportunity of Opportunity = stage != Won && stage != Lost
+
+    // Concrete subtypes get ordinary repositories; the abstract base
+    // does not (the polymorphic union reader is emitted as infrastructure).
+    criterion PersonContactsByEmail(email: string) of PersonContact = this.email == email
+    criterion LeadsByStatus(status: LeadStatus) of Lead = this.status == status
+    criterion OpportunitiesByStage(stage: OpportunityStage) of Opportunity = this.stage == stage
+
+    seed default {
+      Lead { name: "Jane Prospect", company: "Hooli", status: New, source: "Website", score: 65 }
+      PersonContact { displayName: "John Buyer", email: "john@hooli.example",
+                      firstName: "John", lastName: "Buyer", jobTitle: "Head of Ops" }
+      CompanyContact { displayName: "Hooli Inc", email: "info@hooli.example",
+                       legalName: "Hooli Incorporated", taxId: "US-99-1234567" }
+    }
+  }
+}
+
+language Domain {
+  term Contact { plural: Contacts }
+  term PersonContact { plural: PersonContacts }
+  term CompanyContact { plural: CompanyContacts }
+  term Lead { plural: Leads }
+  term Opportunity { plural: Opportunities }
+}

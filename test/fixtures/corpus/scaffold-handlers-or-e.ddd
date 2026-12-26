@@ -1,3 +1,5 @@
+version 1
+
 // `handlers` over operations whose result is an expected failure
 // (`T or E`).  The generated commandHandler returns the operation's result —
 //

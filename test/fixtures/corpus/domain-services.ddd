@@ -1,3 +1,5 @@
+version 1
+
 // Domain services (domain-services.md) — a stateless, context-level container of
 // cross-aggregate `operation`s, in its two tiers:
 //

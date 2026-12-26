@@ -1,3 +1,5 @@
+version 1
+
 // Reshape FK gate — BASE model (v1): `Cart` is relational, and `Order`
 // references it (`cart: Cart id`, a RESTRICT foreign key into `carts`).  `Cart`
 // references `Owner`, a table the reshape does not touch.

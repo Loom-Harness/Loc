@@ -1,3 +1,5 @@
+version 1
+
 // REFUSED SHAPE — `loom.if-let-placement` (M-T5.28 / audit F4).
 //
 // `if let` in an aggregate `operation` body.  Same silent decline as its `for`

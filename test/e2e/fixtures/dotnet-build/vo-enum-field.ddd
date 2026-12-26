@@ -1,3 +1,5 @@
+version 1
+
 // Value object with an ENUM-typed field — compile gate for the .NET
 // backend's `Domain/ValueObjects/<Vo>.cs` emitter.
 //

@@ -1,3 +1,5 @@
+version 1
+
 // Release 2 of projection-fill-base.ddd adds a folded read model.  The orders
 // release 1 stored raise no event again, so the migration block fills it from
 // them; the `where` keeps the empty ones out.

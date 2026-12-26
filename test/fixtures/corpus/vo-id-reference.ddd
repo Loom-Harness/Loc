@@ -1,3 +1,5 @@
+version 1
+
 // A VALUE OBJECT holding a CROSS-AGGREGATE REFERENCE — `ship: Ship id` inside
 // `valueObject Berth`.
 //

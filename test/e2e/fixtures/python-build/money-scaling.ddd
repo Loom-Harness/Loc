@@ -1,3 +1,5 @@
+version 1
+
 // Mixed `money × decimal` arithmetic on the python backend — the F8 /
 // M-T6.45 witness (numeric-types-audit-2026-08-23).
 //

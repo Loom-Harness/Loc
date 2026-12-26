@@ -1,3 +1,5 @@
+version 1
+
 // Compile-gate fixture for the explicit-handler 200 body typing (M-T5.10).
 // `commandHandler`/`queryHandler` + `route` bind explicit transport routes
 // (system-mode only).  A handler that returns a SINGLE domain aggregate now

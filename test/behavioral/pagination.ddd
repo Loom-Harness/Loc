@@ -9,6 +9,8 @@
 // paged path threads end-to-end, which the emitted `test e2e` DSL cannot
 // express (it has no loop to seed 1000 rows).
 
+version 1
+
 system PagingSystem {
   subdomain Catalog {
     context Catalog has handlers {

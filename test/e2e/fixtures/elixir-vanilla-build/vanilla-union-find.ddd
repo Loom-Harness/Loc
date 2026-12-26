@@ -1,3 +1,5 @@
+version 1
+
 // Union-returning find (the absence producer).  Compiled by
 // build-generated-elixir-vanilla so the union-find controller action — tagged
 // `%{type: "Order", …}` success + `problem_variant/5` absence translation —

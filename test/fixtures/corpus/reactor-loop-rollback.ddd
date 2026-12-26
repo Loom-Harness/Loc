@@ -1,3 +1,5 @@
+version 1
+
 // A reactor's loop saves each row at the end of its iteration, then fails on a
 // later row — in an event-started `create` and in an `on` reactor of a started
 // workflow.  A failed reaction leaves none of its effects (workflow.md

@@ -1,3 +1,5 @@
+version 1
+
 // Entity history (docs/audit.md) crossed with the guards a history read has to
 // re-establish — the sibling of `audit-history.ddd`, which is auth-less and so
 // can pose none of them.

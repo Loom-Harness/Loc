@@ -1,3 +1,5 @@
+version 1
+
 // Field and aggregate names that are POSTGRES RESERVED WORDS.
 //
 // A `.ddd` author names a field after their domain, not after a SQL grammar —

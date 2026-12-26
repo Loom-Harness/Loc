@@ -1,3 +1,5 @@
+version 1
+
 // Whole-table aggregation: a SINGLETON query-time projection whose `select` is
 // `count()` / `sum()` / `avg()` / `min()` / `max()` over the source table —
 // read-path-architecture.md rev. 8's singleton read model, whose motivating use

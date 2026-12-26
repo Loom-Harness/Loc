@@ -1,3 +1,5 @@
+version 1
+
 // `partnership using Partner(manage: manage)` — a partnership between two tenants
 // is two plain tenant-owned `Partner { other }` rows, one in each tenant
 // (docs/tenancy.md → "Partnership between tenants").

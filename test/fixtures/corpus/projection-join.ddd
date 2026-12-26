@@ -1,3 +1,5 @@
+version 1
+
 // A query-time projection's `join` clause — the by-id follow.
 //
 // `join <Agg> as <alias> on <idRef>` resolves a reference field to the loaded

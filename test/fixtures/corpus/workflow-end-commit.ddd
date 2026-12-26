@@ -1,3 +1,5 @@
+version 1
+
 // A workflow body writes once, at its end, in one transaction.  A failure
 // anywhere before that commit keeps nothing of the body's own: not a branch's
 // change, not a loop iteration's.  Its `transactional` twin

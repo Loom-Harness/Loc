@@ -1,3 +1,5 @@
+version 1
+
 // `foreign-id-check` with the producer in ANOTHER database of the deployable:
 // `Customers` keeps its state on `crm`, `Orders` on `pg`.  No query and no
 // foreign key spans the two, so a save of an order asks the read port of

@@ -1,3 +1,5 @@
+version 1
+
 // shape: invariants on the ELEMENT of a value collection (`conditions:
 // Condition[]`) — a cross-field comparison and a guarded rule.
 //

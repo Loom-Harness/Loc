@@ -1,3 +1,5 @@
+version 1
+
 // The `date` scalar — a CALENDAR date (year, month, day; no time-of-day, no
 // offset).  Wire form is the ISO-8601 calendar date `"2026-01-01"`; the column
 // is Postgres `date`.

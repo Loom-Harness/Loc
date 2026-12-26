@@ -1,3 +1,5 @@
+version 1
+
 // Multi-context event-log gate (event-log-architecture.md): a dotnet deployable
 // hosting TWO event-sourced contexts (an ES aggregate in each — Note/Alpha,
 // Job/Beta — plus an ES workflow Counter in Beta).  EF Core maps each CLR entity

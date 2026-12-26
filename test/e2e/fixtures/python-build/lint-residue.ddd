@@ -1,3 +1,5 @@
+version 1
+
 // Two emitted shapes that failed the generated project's own static bar
 // (eval-closure-review #15b / #15c), pinned by the LOOM_PYTHON_BUILD leg:
 //

@@ -1,3 +1,5 @@
+version 1
+
 // An `extern` operation whose body was never written answers 501
 // `problem.not-implemented` at the request door — the twin of the `ship`
 // refusal in `error-codes.ddd`, spelled with `context … has handlers`

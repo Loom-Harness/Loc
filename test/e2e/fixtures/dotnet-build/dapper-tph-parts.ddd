@@ -9,6 +9,8 @@
 // the shared `<Base>Id`-threaded `_Create(State)` seam + the child/join FK
 // wiring against the table-less concrete are the type-sensitive parts.
 
+version 1
+
 system DapperTphParts {
   api RegistryApi has routes(of: Registry)
 

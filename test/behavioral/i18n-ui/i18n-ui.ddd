@@ -1,3 +1,5 @@
+version 1
+
 // The translated-locale behavioural fixture (i18n-ui.mjs).
 //
 // One page per chrome claim the i18n runtime makes, shipped with a `fr`

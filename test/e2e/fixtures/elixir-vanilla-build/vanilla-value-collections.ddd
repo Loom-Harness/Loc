@@ -1,3 +1,5 @@
+version 1
+
 // Value-object collections (`Money[]`) on the vanilla Ecto/Phoenix foundation:
 // persisted as id-less relational CHILD TABLES (`invoice_line_items`,
 // `invoice_surcharges`) — a `has_many` of a child Ecto schema keyed

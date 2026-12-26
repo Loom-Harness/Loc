@@ -1,0 +1,72 @@
+// Provenance demo — the `provenanced` stored-field modifier.
+//
+// Mark a stored field `provenanced` and every assignment to it
+// (`:=`/`+=`/`-=`) becomes an immutable per-write-site rule snapshot.
+// Every backend that runs domain logic (Hono, .NET, Java, Python,
+// Elixir/vanilla) records a runtime trace on each write — the capture
+// is inlined at the assignment site and drained on save — and the
+// explicit capture step
+//
+//     ddd snapshot examples/provenance.ddd -o out
+//
+// writes the rule snapshots to `out/.loom/snapshots/<ts>-<guid>.loomsnap.json`.
+// Each snapshot holds the RHS expression structure (text + resolved AST)
+// and a content-addressed `snapshotId` that the trace records reference,
+// so an `order.total` can be explained long after it was computed.
+//
+// Backend-only (Hono). Provenance is a TypeScript/Hono v1 feature; other
+// backends parse the keyword but emit no trace code.
+
+version 1
+
+system OrderingSystem {
+
+  subdomain Ordering {
+    context Ordering has handlers {
+
+      aggregate Order is optimisticallyConcurrent, has crud {
+        reference: string check referenceIsRequired: reference.trim().length > 0
+        quantity: int
+        unitPrice: int
+        discount: int
+
+        // The canonical "why is this 128.40?" field.  Two operations
+        // below write it, so the capture produces two distinct rule
+        // snapshots — one per write-site.
+        total: int provenanced
+
+        operation reprice(qty: int, price: int) {
+          precondition quantityMustBePositive: qty > 0
+          precondition priceCannotBeNegative: price >= 0
+          quantity := qty
+          unitPrice := price
+          total := qty * price - discount
+        }
+
+        operation applyDiscount(amount: int) {
+          precondition discountCannotBeNegative: amount >= 0
+          discount := amount
+          total := quantity * unitPrice - amount
+        }
+        derived display: string = reference
+      }
+
+      criterion OrdersByReference(reference: string) of Order = this.reference == reference
+    }
+  }
+
+  storage primary { type: postgres }
+  resource orderingState { for: Ordering, kind: state, use: primary }
+  api OrderingApi has routes(of: Ordering)
+  deployable api {
+    platform: node
+    contexts: [Ordering]
+    dataSources: [orderingState]
+    port: 3000
+    serves: OrderingApi
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+}

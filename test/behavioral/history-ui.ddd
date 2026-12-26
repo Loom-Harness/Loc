@@ -1,3 +1,5 @@
+version 1
+
 // The scaffolded History section on the built app: one page of a row's audit
 // trail at a time (`has handlers` writes `GetOrderHistory(…): AuditEntry paged`).
 // `history-ui.mjs` runs more commands on one order than a page holds.

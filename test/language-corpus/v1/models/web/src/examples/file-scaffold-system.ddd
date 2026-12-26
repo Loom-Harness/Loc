@@ -1,0 +1,45 @@
+version 1
+
+// File display in SCAFFOLDED pages (M-T1.2 slice 4b).  A `has crud`
+// aggregate carrying BOTH a required `File` and an optional `File?`, scaffolded
+// into list + detail pages, so the generated React proves each `File` cell
+// renders a clickable `FileLink` download anchor (`<a href={ref.url} download>`)
+// — null-guarded for the optional field — rather than the raw FileRef object
+// (which is not a ReactNode and tsc-errors).  In the `generated-react-build` matrix.
+system FileScaffold {
+  subdomain Media {
+    context Docs has handlers {
+      aggregate Attachment is optimisticallyConcurrent, has crud {
+        title: string check titleIsRequired: title.trim().length > 0
+        blob: File
+        thumbnail: File?
+      }
+    }
+  }
+
+  ui WebApp has pages(of: [DocsApi]), home { }
+
+  api DocsApi has routes(of: Media)
+  storage primary { type: postgres }
+  storage uploads { type: localDisk }
+  resource docsState { for: Docs, kind: state, use: primary }
+  resource docsFiles { for: Docs, kind: objectStore, use: uploads }
+
+  deployable api {
+    platform: node
+    contexts: [Docs]
+    dataSources: [docsState, docsFiles]
+    serves: DocsApi
+    port: 4300
+  }
+  deployable webApp {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: WebApp { DocsApi: api }
+  }
+}
+
+language Domain {
+  term Attachment { plural: Attachments }
+}

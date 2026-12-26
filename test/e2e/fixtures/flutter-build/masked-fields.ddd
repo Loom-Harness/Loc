@@ -1,3 +1,5 @@
+version 1
+
 // A Flutter app beside a context with masked fields (`mask unless`): the backend
 // serves them, and the app's page is static, because Flutter renders no api call.
 system Ledgers {

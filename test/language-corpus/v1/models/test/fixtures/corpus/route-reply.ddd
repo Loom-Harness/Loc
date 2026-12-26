@@ -1,0 +1,71 @@
+version 1
+
+// A route's `reply { … }` block lays the handler's result record on the
+// response, mirroring the request block: a field is the whole body with a
+// media type (`raw body "text/csv"`), a response header (`header "…"`), or the
+// attachment's file name (`attachment`).  The handler stays HTTP-free: it
+// returns a declared record, and the same handler answers JSON on a route
+// with no reply block.
+system RouteReply {
+  subdomain Sales {
+    context Sales has handlers {
+      aggregate Order is optimisticallyConcurrent {
+        ref: string
+      }
+      response OrdersCsv {
+        content: string
+        name: string
+      }
+      query ExportOrders {
+        since: string
+      }
+      queryHandler ExportOrders(q: ExportOrders): OrdersCsv {
+        return OrdersCsv { content: "ref,since\n" + "a1," + q.since + "\n", name: "orders-" + q.since + ".csv" }
+      }
+      response Counted {
+        total: int
+        note: string
+      }
+      query CountOrders {
+        tag: string
+      }
+      queryHandler CountOrders(q: CountOrders): Counted {
+        return Counted { total: 3, note: q.tag }
+      }
+    }
+  }
+  api SalesApi has routes(of: Sales) {
+    route GET "/orders.csv" send Sales.ExportOrders reply { content: raw body "text/csv", name: attachment }
+    route GET "/orders/count" send Sales.CountOrders reply { total: header "X-Total-Count" }
+  }
+  storage pg { type: postgres }
+  resource salesState { for: Sales, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: SalesApi
+    port: 4000
+  }
+
+  test e2e "the host aggregate's reads stay plain" against d {
+    expect(SalesApi.listOrders().items.length).toBe(0)
+    expect(SalesApi.getOrderById(id: "00000000-0000-4000-8000-000000000000")).toThrow(404)
+  }
+
+  test e2e "a raw body answers the field's text and an attachment its file name" against d {
+    let csv = SalesApi.exportOrders(since: "2026-01-01")
+    expect(csv.content).toBe("ref,since\na1,2026-01-01\n")
+    expect(csv.name).toBe("orders-2026-01-01.csv")
+  }
+
+  test e2e "a header carries its field and the rest stays on the JSON body" against d {
+    let counted = SalesApi.countOrders(tag: "late")
+    expect(counted.total).toBe(3)
+    expect(counted.note).toBe("late")
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+}

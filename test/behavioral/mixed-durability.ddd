@@ -1,3 +1,5 @@
+version 1
+
 // Runtime fixture for mixed-durability.mjs: one event on a durable and an
 // ephemeral channel, and one whose durable channel the deployable does not
 // list while an ephemeral one is.  Its brokers are stood in by recording

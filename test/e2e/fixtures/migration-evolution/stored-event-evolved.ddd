@@ -1,3 +1,5 @@
+version 1
+
 // Release 2 of stored-event-base.ddd: `Deposited` gains an optional field and a
 // defaulted one.  The deposit release 1 logged carries neither, so the fold
 // reads `note` as absent and `channel` as "legacy".

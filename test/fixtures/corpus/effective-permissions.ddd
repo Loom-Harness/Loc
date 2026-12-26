@@ -1,3 +1,5 @@
+version 1
+
 // Effective permissions with membership: inside a tenant where the caller holds
 // an active membership, `currentUser.permissions` is the membership role's
 // catalogue grants, and the token's own `permissions` do not apply there.

@@ -17,6 +17,8 @@
 // Backend-only (Hono). Provenance is a TypeScript/Hono v1 feature; other
 // backends parse the keyword but emit no trace code.
 
+version 1
+
 system OrderingSystem {
 
   subdomain Ordering {

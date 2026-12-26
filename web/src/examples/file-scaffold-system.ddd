@@ -1,3 +1,5 @@
+version 1
+
 // File display in SCAFFOLDED pages (M-T1.2 slice 4b).  A `has crud`
 // aggregate carrying BOTH a required `File` and an optional `File?`, scaffolded
 // into list + detail pages, so the generated React proves each `File` cell

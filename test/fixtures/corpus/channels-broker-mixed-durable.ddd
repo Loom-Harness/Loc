@@ -1,3 +1,5 @@
+version 1
+
 // A broker-wired deployable that hosts two durable channels: one bound to the
 // broker, one with no channelSource.
 //

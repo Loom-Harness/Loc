@@ -1,3 +1,5 @@
+version 1
+
 // Capabilities written on a context reach every aggregate in it: each one gets
 // the fields, the stamp and the read filter as if its own header said so.  An
 // aggregate may also name one of them itself (`Note is counted`).

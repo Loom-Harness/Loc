@@ -1,0 +1,216 @@
+// Banking context wrapped in a system, so the playground can
+// preview the generated React frontend against a Hono backend.
+// Same body as `banking.ddd` — just lifted into a `system` block
+// with a node backend + a `web` deployable rendering a React ui.
+
+version 1
+
+// ---------------------------------------------------------------------------
+// Traceability (see docs/traceability.md).  Full chain end to end:
+//   requirement ─► solution (entitles code); testCase (verifies + covers);
+//   aggregate `test "…" verifies <TC>` (the executable proof).
+// The two Account tests below back TC-001 / TC-002 and generate runnable
+// vitest specs; coverage + gaps land under `.loom/`.
+// ---------------------------------------------------------------------------
+requirement US-001 {
+  type: UserStory
+  title: "A customer can move money between accounts"
+  status: InProgress
+}
+
+requirement AC-001 parent US-001 {
+  type: AcceptanceCriteria
+  title: "A withdrawal cannot overdraw the account"
+}
+
+requirement AC-002 parent US-001 {
+  type: AcceptanceCriteria
+  title: "A frozen account rejects deposits and withdrawals"
+}
+
+system BankingSystem {
+
+  // Banking-y green for the demo — financial software vibe.
+  theme {
+    primary: "#059669"
+    neutral: "#52525b"
+    radius: "sm"
+    fontFamily: "system-ui, -apple-system, sans-serif"
+  }
+
+  subdomain Banking {
+    context Banking has handlers {
+
+      enum AccountStatus { Open, Frozen, Closed }
+
+      event AccountOpened {
+        account: Account id,
+        holder: Customer id,
+        at: datetime
+      }
+
+      event AccountFrozen { account: Account id, reason: string, at: datetime }
+
+      event MoneyDeposited { account: Account id, amount: Money, at: datetime }
+      event MoneyWithdrawn { account: Account id, amount: Money, at: datetime }
+
+      aggregate Customer is optimisticallyConcurrent, has crud {
+        name: string
+        email: string
+        invariant nameIsRequired: name.trim().length > 0
+        invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
+        invariant nameIsTooLong: name.length <= 100
+        derived display: string = name
+      }
+
+      aggregate Account is optimisticallyConcurrent, has crud {
+        holder: Customer id
+        status: AccountStatus
+        balance: Money
+        openedAt: datetime
+        closedAt: datetime?
+        contains transactions: AccountTransaction[]
+
+        function isMutable(): bool = status == Open
+
+        derived transactionCount: int = transactions.count
+
+        invariant balanceCannotBeNegative: balance.amount >= 0
+        invariant everyTransactionAmountMustBePositive: transactions.all(t => t.amount.amount > 0)
+        invariant closedAtCannotPrecedeOpenedAt: closedAt == null || closedAt >= openedAt
+
+        operation deposit(amount: Money) {
+          precondition accountMustBeOpenToDeposit: isMutable()
+          precondition depositAmountMustBePositive: amount.amount > 0
+          precondition depositCurrencyMustMatchAccount: amount.currency == balance.currency
+          balance := Money { amount: balance.amount + amount.amount, currency: balance.currency }
+          transactions += AccountTransaction {
+            amount: amount,
+            kind: "Deposit",
+            at: now()
+          }
+          emit MoneyDeposited { account: id, amount: amount, at: now() }
+        }
+
+        operation withdraw(amount: Money) {
+          precondition accountMustBeOpenToWithdraw: isMutable()
+          precondition withdrawalAmountMustBePositive: amount.amount > 0
+          precondition withdrawalCurrencyMustMatchAccount: amount.currency == balance.currency
+          precondition balanceMustCoverTheWithdrawal: balance.amount >= amount.amount
+          balance := Money { amount: balance.amount - amount.amount, currency: balance.currency }
+          transactions += AccountTransaction {
+            amount: amount,
+            kind: "Withdrawal",
+            at: now()
+          }
+          emit MoneyWithdrawn { account: id, amount: amount, at: now() }
+        }
+
+        operation freeze(reason: string) {
+          precondition onlyOpenAccountsCanBeFrozen: status == Open
+          precondition freezeReasonIsRequired: reason.trim().length > 0
+          status := Frozen
+          emit AccountFrozen { account: id, reason: reason, at: now() }
+        }
+
+        entity AccountTransaction {
+          amount: Money
+          kind: string
+          at: datetime
+          invariant transactionAmountMustBePositive: amount.amount > 0
+          invariant transactionKindIsRequired: kind.trim().length > 0
+        }
+
+        // Executable tests, linked to the test cases below via
+        // `verifies`.  `ddd generate system` turns these into runnable
+        // vitest specs in the Hono project's `domain/` folder, and the
+        // link feeds the coverage report under `.loom/`.
+        test "withdrawing more than the balance is rejected" verifies TC-001 {
+          let acct = Account.create(
+            holder: "00000000-0000-0000-0000-000000000001",
+            status: Open,
+            balance: { amount: 100.0, currency: USD },
+            openedAt: "2024-01-01T00:00:00Z"
+          )
+          expect(acct.withdraw(Money { amount: 1000.0, currency: USD })).toThrow()
+        }
+
+        test "a frozen account rejects deposits and withdrawals" verifies TC-002 {
+          let acct = Account.create(
+            holder: "00000000-0000-0000-0000-000000000001",
+            status: Open,
+            balance: { amount: 100.0, currency: USD },
+            openedAt: "2024-01-01T00:00:00Z"
+          )
+          acct.freeze("fraud review")
+          expect(acct.deposit(Money { amount: 10.0, currency: USD })).toThrow()
+          expect(acct.withdraw(Money { amount: 10.0, currency: USD })).toThrow()
+        }
+      }
+
+      criterion CustomersByEmail(email: string) of Customer = this.email == email
+
+      criterion AccountsByHolder(holder: Customer id) of Account = this.holder == holder
+      criterion AccountsOpenByHolder(holder: Customer id) of Account = this.holder == holder && this.status == Open
+
+      // Workflow: atomically move funds between two accounts.
+      // `transactional` keeps the withdraw + deposit in one DB
+      // transaction — if either side fails an invariant the whole
+      // thing rolls back.  Both accounts must already exist.
+      // Invoke via POST /workflows/transfer_funds with body
+      //   { fromAccount, toAccount, amount: { amount, currency } }
+      workflow transferFunds transactional {
+        create(fromAccount: Account id, toAccount: Account id, amount: Money) {
+          precondition transferAmountMustBePositive: amount.amount > 0
+          precondition transferMustBeBetweenTwoDifferentAccounts: fromAccount != toAccount
+          send WithdrawAccount { id: fromAccount, amount: amount }
+          send DepositAccount { id: toAccount, amount: amount }
+        }
+      }
+    }
+  }
+
+  ui WebApp has pages(of: [BankingApi]), home {
+  }
+
+  storage primary { type: postgres }
+  resource bankingState { for: Banking, kind: state, use: primary }
+
+  api BankingApi has routes(of: Banking)
+  deployable api {
+    platform: node contexts: [Banking]
+    dataSources: [bankingState] port: 3000
+    serves: BankingApi
+  }
+  deployable webApp { platform: web design: shadcn targets: api ui: WebApp { BankingApi: api } port: 3001 }
+}
+
+solution SOL-001 for US-001 {
+  title: "Transfers are orchestrated by transferFunds over the Account aggregate"
+  entitles [
+    Banking.Banking.Account.deposit,
+    Banking.Banking.Account.withdraw,
+    Banking.Banking.transferFunds
+  ]
+}
+
+testCase TC-001 verifies AC-001 {
+  title: "Withdrawing more than the balance is rejected"
+  covers [ Banking.Banking.Account.withdraw ]
+}
+
+testCase TC-002 verifies AC-002 {
+  title: "Operations on a frozen account are rejected"
+  covers [
+    Banking.Banking.Account.deposit,
+    Banking.Banking.Account.withdraw,
+    Banking.Banking.Account.freeze
+  ]
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term Account { plural: Accounts }
+  term AccountTransaction { plural: AccountTransactions }
+  term transferFunds { plural: transferFundses }
+}

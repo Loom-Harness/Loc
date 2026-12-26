@@ -6,6 +6,8 @@
 // switches between them, and each one's API calls go to the backend its
 // `targets:` names.
 
+version 1
+
 system MultiFrontend {
   user {
     id: guid

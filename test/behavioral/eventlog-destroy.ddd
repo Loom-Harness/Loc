@@ -1,3 +1,5 @@
+version 1
+
 // Runtime fixture for eventlog-destroy.mjs: `destroy` on an event-sourced
 // aggregate removes its stream.
 system EventLogDestroy {

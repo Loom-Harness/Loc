@@ -1,3 +1,5 @@
+version 1
+
 // Extern operation seam (extern-domain-extension-point.md, Slice 1): the body
 // carries only preconditions; the generated context delegates the mutation to a
 // co-located, user-owned `<Agg>ExternImpl` hook (scaffolded once, raises until

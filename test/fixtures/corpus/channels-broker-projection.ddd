@@ -1,3 +1,5 @@
+version 1
+
 // A consumer deployable whose ONLY consumer of a durable broker channel is a
 // folded projection: no reactor, no event-triggered `create`.
 //

@@ -1,3 +1,5 @@
+version 1
+
 // Field read-redaction (`mask unless`, docs/auth.md §"mask unless") crossed
 // with command audit (`audited`) — the combination, not either half alone.
 //

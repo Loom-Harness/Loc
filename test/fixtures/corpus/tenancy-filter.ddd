@@ -1,3 +1,5 @@
+version 1
+
 // Principal-referencing (tenancy) capability filter: `filter this.tenantId ==
 // currentUser.tenantId` AND-ed into every read; `auth: required` emits the
 // principal accessor the filter resolves through.

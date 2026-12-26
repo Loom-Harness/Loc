@@ -1,3 +1,5 @@
+version 1
+
 // Which uploads the cleanup deletes.  Checked by `upload-cleanup.mjs`.
 //
 // One place per way a row can hold a file, in two databases.  `Thing` holds none:

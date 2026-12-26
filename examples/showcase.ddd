@@ -8,7 +8,7 @@
 //
 // Parses + validates with zero errors and zero warnings (pinned for every
 // examples/ and journey/ model by test/conformance/examples-zero-warnings.test.ts).
-version 0
+version 1
 // ---------------------------------------------------------------------------
 // Top-level (ambient) helper `function` (stdlib Phase B) — pure,
 // expression-form, visible workspace-wide.  INLINES at every call site during

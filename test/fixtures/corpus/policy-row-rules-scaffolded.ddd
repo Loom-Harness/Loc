@@ -1,3 +1,5 @@
+version 1
+
 // The twin of `policy-row-rules` spelled with `handlers` +
 // `routes(of:)`: every route runs a scaffolded handler instead of the
 // derived route, and answers what the derived route answers.  The scaffolded

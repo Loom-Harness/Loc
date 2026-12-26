@@ -1,0 +1,54 @@
+version 1
+
+// Canonical CRUD lifecycle via `crud`.
+//
+// `crud` injects an `update(...)` operation plus a canonical (unnamed)
+// `create(...)` and `destroy { }`.  This example exists so the generated
+// hard-delete paths — Hono `DELETE /{id}` + repo `delete()`, .NET
+// `[HttpDelete]` + `Destroy<Agg>Command` + repo `DeleteAsync` — get real
+// compile coverage in the node + dotnet build gates.
+// Every other example leaves lifecycle implicit, so they never exercise the
+// canonical-destroy emission.
+subdomain Lifecycle {
+context Lifecycle has handlers {
+
+  aggregate Article is optimisticallyConcurrent, has crud {
+    headline: string check headlineIsRequired: headline.trim().length > 0
+    // `immutable` — settable at creation (kept on the create surface) but
+    // excluded from the update surface; exercises the writableCreateFields
+    // vs writableUpdateFields split in the generated create/update.
+    slug: string immutable check slugMustBeLowercaseWordsJoinedByDashes: slug.matches("^[a-z0-9]+(-[a-z0-9]+)*$")
+    content: string
+  }
+
+  aggregate Tag is optimisticallyConcurrent, has crud {
+    label: string check labelIsRequired: label.trim().length > 0
+  }
+
+  // Synthesised parameterless create: declares no `create`, but every
+  // required field is defaulted, so it's constructible — the generated
+  // create is `POST /` with an empty body + a factory that applies the
+  // defaults.  Gives the synthesised-create path compile coverage in the
+  // node + dotnet build gates.
+  aggregate Counter is optimisticallyConcurrent {
+    count: int = 0
+    label: string = "untitled"
+    operation bump() { count := count + 1 }
+  }
+
+}
+}
+
+// The deployment: one node backend hosting the context, persisted to postgres.
+system Lifecycle {
+  storage db { type: postgres }
+  resource lifecycleState { for: Lifecycle, kind: state, use: db }
+  api LifecycleApi has routes(of: Lifecycle)
+  deployable lifecycle { platform: node, contexts: [Lifecycle], dataSources: [lifecycleState], serves: LifecycleApi }
+}
+
+language Domain {
+  term Article { plural: Articles }
+  term Tag { plural: Tags }
+  term Counter { plural: Counters }
+}

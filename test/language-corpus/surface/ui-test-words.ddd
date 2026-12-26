@@ -1,3 +1,5 @@
+version 1
+
 // Surface fixture: a ui test names an aggregate by its plural, and a plural that
 // is a keyword of the language is a name after the dot (`ui.requires`).
 system Desk {

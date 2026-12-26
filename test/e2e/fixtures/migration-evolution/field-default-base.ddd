@@ -1,3 +1,5 @@
+version 1
+
 // Field-default evolution gate (M-T2.16 / #2864 G1, decision D-3) — BASE model (v1).
 //
 // Paired with field-default-evolved.ddd (v2), which adds ONE field to an

@@ -1,0 +1,93 @@
+version 1
+
+// What a `create` body and its caller see of lifecycle stamps and construction
+// defaults, on the node backend.
+//
+//   - a principal stamp (`requestedBy := currentUser.memberId`) is on the
+//     instance before the create body runs, so the body's precondition and the
+//     event it emits see it — not the factory's placeholder;
+//   - a self-reading stamp (`slug := "s-" + title`) is on the instance after the
+//     save, so a handler reading `p.slug` answers what the row holds;
+//   - a `managed` field with a value-object literal default is constructed with
+//     it;
+//   - a named `precondition` that lives only in a `create` body answers the
+//     domain floor.
+system CreateBodyStamps {
+  user {
+    id: string
+    memberId: Directory.Member id
+  }
+  auth { provider: keycloak  enforcement: opt }
+  // Not hosted by the deployable, so a `Directory.Member id` carries no foreign
+  // key (the runner's principal names no stored member).
+  subdomain People {
+    context Directory has handlers {
+      aggregate Member is optimisticallyConcurrent, has crud { name: string }
+    }
+  }
+  subdomain Club {
+    context Meetings has handlers {
+      enum DecisionCode { Pending, Approved }
+      valueObject Decision { code: DecisionCode }
+
+      event Proposed { by: Directory.Member id, proposal: Proposal id }
+      channel ProposalFeed { carries: Proposed  delivery: broadcast  retention: ephemeral }
+
+      aggregate Proposal is optimisticallyConcurrent {
+        title: string
+        slug: string managed
+        requestedBy: Directory.Member id unchecked managed
+        decision: Decision managed = Decision { code: Pending }
+        labels: string[] managed = ["new"]
+        stamp onCreate {
+          slug := "s-" + title
+          requestedBy := currentUser.memberId
+        }
+        create(title: string) {
+          precondition titleRequired: title.length > 0
+          precondition requestedBy == currentUser.memberId
+          emit Proposed { by: requestedBy, proposal: id }
+        }
+      }
+
+      command Propose { title: string }
+      commandHandler ProposeHandler(cmd: Propose): string {
+        let p = Proposal.create(title: cmd.title)
+        return p.slug
+      }
+    }
+  }
+
+  api ClubApi has routes(of: Club) {
+    route POST "/propose" send Meetings.Propose
+  }
+  storage primary { type: postgres }
+  resource clubState { for: Meetings, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Meetings]
+    dataSources: [clubState]
+    serves: ClubApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a create body and its caller see the stamps and defaults" against d {
+    let slug = ClubApi.proposeHandler(title: "Picnic")
+    expect(slug).toBe("s-Picnic")
+
+    let walk = ClubApi.createProposal(title: "Walk")
+    let p = ClubApi.getProposalById(id: walk.id)
+    expect(p.slug).toBe("s-Walk")
+    expect(p.decision.code).toBe(Pending)
+    expect(p.labels.length).toBe(1)
+
+    expect(ClubApi.createProposal(title: "")).toThrow(422)
+    expect(ClubApi.listProposals().items.length).toBe(2)
+  }
+}
+
+language Domain {
+  term Member { plural: Members }
+  term Proposal { plural: Proposals }
+}

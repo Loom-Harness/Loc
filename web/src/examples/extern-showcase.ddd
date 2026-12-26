@@ -18,6 +18,8 @@
 //     imports your module at every call site and emits `RiskBadge.props.ts`
 //     so your hand-written component is type-checked against the contract.
 
+version 1
+
 system ExternShowcase {
 
   subdomain Sales {

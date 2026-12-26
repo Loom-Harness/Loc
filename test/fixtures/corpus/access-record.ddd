@@ -1,3 +1,5 @@
+version 1
+
 // The built-in `AccessRecord` — a switch of the operating tenant (`x-tenant-context`)
 // to a tenant other than the caller's home tenant needs a reason
 // (`x-access-reason`) and leaves a record in the operating tenant.

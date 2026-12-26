@@ -1,3 +1,5 @@
+version 1
+
 // The `if` statement in every position a domain body can hold it, on all five
 // backends.  Each shape is one an `if` branch can only express by deciding,
 // per path, what the rest of the body does:

@@ -51,6 +51,7 @@
 //                    row-level visibility, .NET deployable with auth
 // ═══════════════════════════════════════════════════════════════════════
 
+version 1
 import "./shared/money.ddd"
 import "./shared/geo.ddd"
 import "./shared/common.ddd"

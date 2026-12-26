@@ -1,3 +1,5 @@
+version 1
+
 // `x with { field: value }`: a value object or a payload record with some fields
 // replaced.  The value it starts from stays as it was, every field left out is kept, and a
 // value object's invariants run on the result.
@@ -38,16 +40,17 @@ system WithChanges {
       }
 
       payload Quote { label: string, amount: money, note: string?, at: Addr }
-      queryHandler QuoteFor(home: Home id, label: string): Quote {
-        let h = Home.get(home)
+      query QuoteFor { home: Home id  label: string }
+      queryHandler QuoteFor(q: QuoteFor): Quote {
+        let h = Home.get(q.home)
         let base = Quote { label: "base", amount: 5, at: h.addr }
-        let named = base with { label: label, at: base.at with { street: base.label } }
-        let place = Home.get(home).addr with { zip: "read" }
+        let named = base with { label: q.label, at: base.at with { street: base.label } }
+        let place = Home.get(q.home).addr with { zip: "read" }
         return named with { amount: named.amount + money("1.50"), note: place.zip }
       }
     }
   }
-  api A has routes(of: D) { route GET "/homes/{home}/quote/{label}" -> C.QuoteFor }
+  api A has routes(of: D) { route GET "/homes/{home}/quote/{label}" send C.QuoteFor }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: __PLATFORM__, contexts: [C], dataSources: [st], serves: A, port: 4000 }

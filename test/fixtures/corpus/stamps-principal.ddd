@@ -1,3 +1,5 @@
+version 1
+
 // PRINCIPAL-valued lifecycle stamps (capabilities.md) — the half of
 // `stamps.ddd` that needs a caller.  `stamps.ddd` stamps two timestamps on an
 // auth-less deployable; the stamp every audit-shaped feature actually leans on

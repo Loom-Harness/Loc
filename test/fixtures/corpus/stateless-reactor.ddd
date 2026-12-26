@@ -1,3 +1,5 @@
+version 1
+
 // A workflow with no state field is a stateless reaction: its `on` handlers run
 // once per event, each in one transaction, with no `by`, no starter, no state
 // table and no instance routes.  Here placing an order creates a shipment.

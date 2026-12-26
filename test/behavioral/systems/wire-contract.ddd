@@ -1,3 +1,5 @@
+version 1
+
 // Shared behavioural system — the WIRE-CONTRACT EDGES the other four shared
 // systems (`ledger`/`payments`/`sales`/`shapes`) never reach.
 //

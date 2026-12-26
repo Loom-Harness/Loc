@@ -1,3 +1,5 @@
+version 1
+
 // M-T1.3 Phase 0 — WHOLE-TABLE AGGREGATION in a query-time projection's
 // `select` (read-path-architecture.md rev. 8's singleton read model).
 //

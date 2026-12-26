@@ -1,3 +1,5 @@
+version 1
+
 // The SAST ruleset's leak-shape fixture (M-T3.14).  The corpus carries each
 // authorization feature on its own; it does not carry the two shapes the
 // historical leaks lived in, so the ruleset's mutation proof needs them here:

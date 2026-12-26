@@ -1,3 +1,5 @@
+version 1
+
 // Domain types named like names a node unit binds WHERE THE TWO MEET, and an
 // aggregate named like the principal that is `attributed`.
 //

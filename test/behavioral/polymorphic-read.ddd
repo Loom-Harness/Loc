@@ -7,6 +7,8 @@
 // subtype, in ONE global order and paged globally.  The emitted DSL `test e2e`
 // cannot express it: the abstract base has no `api.<bases>` accessor.
 
+version 1
+
 system PolymorphicRead {
   subdomain Fleet {
     context Fleet has handlers {

@@ -1,3 +1,5 @@
+version 1
+
 // Runtime fixture for reactor-emits.mjs: what a reactor raises leaves it as a
 // command's events do.  `PlacedBilled` hears a durable event off the broker,
 // `ArchiveBilled` runs inline after the commit (its event is ephemeral); each

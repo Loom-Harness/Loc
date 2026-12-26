@@ -1,3 +1,5 @@
+version 1
+
 // Operation `or`-union returns on `foundation: vanilla` (exception-less.md A3,
 // T2.c).  Compiled by `build-generated-elixir-vanilla` so the producer-side
 // translation — the tagged `{:ok,_} | {:error, tag, data}` context fn and the

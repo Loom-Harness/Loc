@@ -1,3 +1,5 @@
+version 1
+
 // A find with NO `where` is still a filtered read: `find byReference(reference:
 // string): WorkOrder?` — the documented unique-key form — answers only the rows
 // whose `reference` equals the argument, each parameter pairing with the field

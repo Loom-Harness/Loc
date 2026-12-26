@@ -1,3 +1,5 @@
+version 1
+
 // `contains` as a QUERYABLE substring filter (docs/stdlib.md → `string`).
 // Case-sensitive and ordinal like `startsWith`, rendered `strpos(col, $q) > 0`
 // on every SQL path; a case-insensitive search is written explicitly with the

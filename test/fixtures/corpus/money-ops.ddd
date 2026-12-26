@@ -1,3 +1,5 @@
+version 1
+
 // Operators over the built-in `Money` (`src/util/money-algebra.ts`):
 //
 //   Money ± Money → Money, Money × / ÷ scalar → Money, Money ÷ Money → decimal,

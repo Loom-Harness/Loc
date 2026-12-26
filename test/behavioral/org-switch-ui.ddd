@@ -1,3 +1,5 @@
+version 1
+
 // The tenant switcher (`OrgSwitch {}`) in a browser.
 //
 // Ann is a member of Acme and Globex; Sam's home is the support desk, which the

@@ -5,6 +5,8 @@
 // calls, so it has no list, detail or form pages; `storybook-shadcn.ddd` shows
 // those.
 
+version 1
+
 system Storybook {
 
   // Visual identity — projected by both packs to their idiom.

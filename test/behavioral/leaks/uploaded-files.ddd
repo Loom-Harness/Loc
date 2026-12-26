@@ -1,3 +1,5 @@
+version 1
+
 // A stored file is as private as the row that names it (#6280): the tenant's
 // file, a file behind a read gate, a file masked for the caller, a file on a row
 // only its creator reaches, and such a file named in the caller's own row.

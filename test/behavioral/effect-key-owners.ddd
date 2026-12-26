@@ -1,3 +1,5 @@
+version 1
+
 // The effect keys of the calls a workflow makes to another deployable and to a port
 // (effect-key-owners.mjs), on both node adapters: what a key tells apart, and what
 // it repeats.  `ledgerSvc` is never booted: the checks answer its api themselves and

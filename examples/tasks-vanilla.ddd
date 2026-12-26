@@ -1,3 +1,5 @@
+version 1
+
 // Example exercising `foundation: vanilla` on `platform: elixir` —
 // plain Phoenix + Ecto (no Ash).  Mirrored by the e2e build test
 // (`test/e2e/fixtures/elixir-vanilla-build/vanilla-min.ddd`).  This

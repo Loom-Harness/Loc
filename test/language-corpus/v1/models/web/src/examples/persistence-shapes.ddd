@@ -1,0 +1,143 @@
+// Persistence showcase — the storage-shape and primitive-type surface the
+// other examples don't touch.  A single .NET deployable (files-only in the
+// playground: the focus is the generated persistence layer, and .NET
+// implements every shape below).  Each aggregate is
+// annotated with the one persistence feature it demonstrates.
+//
+//   • Table-Per-Concrete inheritance — an `abstract aggregate` base with
+//     `inheritanceUsing: ownTable`; each concrete gets its OWN table (no
+//     base table, no discriminator).  TPC works on every backend.  The
+//     polymorphic reader (`AccountRepository.findAll()`) is auto-emitted
+//     as the union of the concrete loaders.  `Account id` refs are
+//     rejected under TPC (ambiguous FK), so the concretes stand alone.
+//   • shape: document — the whole aggregate persists as one opaque JSONB
+//     blob (id, data, version), Marten-style.
+//   • shape: embedded — a queryable root row + contained parts folded
+//     into a JSONB column.
+//   • `money` primitive — precise decimal with closed arithmetic
+//     (money ± money, money × decimal), distinct from a Money value object.
+//   • `json` primitive — an opaque blob Loom never looks inside.
+
+version 1
+
+system PersistenceShapes {
+
+  subdomain Ledger {
+    context Ledger has handlers {
+
+      enum AccountKind { Personal, Business }
+
+      // --- TPC inheritance (ownTable) ------------------------------------
+      // Abstract base: shared fields, no table / repository of its own.
+      abstract aggregate Account is optimisticallyConcurrent {
+        owner: string
+        kind: AccountKind
+        invariant ownerIsRequired: owner.trim().length > 0
+        derived display: string = owner
+      }
+
+      // Each concrete is its own table; both inherit owner / kind and add
+      // their own columns.  `has crud` gives them create/update/destroy.
+      aggregate CheckingAccount extends Account is optimisticallyConcurrent, has crud {
+        overdraftLimit: money check overdraftLimitCannotBeNegative: overdraftLimit >= 0
+      }
+      aggregate SavingsAccount extends Account is optimisticallyConcurrent, has crud {
+        interestRate: decimal check interestRateMustBeBetweenZeroAndOne: interestRate >= 0 && interestRate <= 1
+      }
+
+
+      // --- money primitive -----------------------------------------------
+      // `money` is the whole field (not wrapped in a value object).
+      // Arithmetic is closed: money ± money → money, money × decimal → money.
+      aggregate Invoice is optimisticallyConcurrent, has crud {
+        subtotal: money
+        taxRate: decimal check taxRateMustBeBetweenZeroAndOne: taxRate >= 0 && taxRate <= 1
+        metadata: json                    // opaque JSON primitive
+
+        derived tax:   money = subtotal * taxRate
+        derived total: money = subtotal + tax
+
+        invariant subtotalCannotBeNegative: subtotal >= 0
+
+        operation applyDiscount(amount: money) {
+          precondition discountMustBePositive: amount > 0
+          precondition discountCannotExceedSubtotal: amount <= subtotal
+          subtotal := subtotal - amount
+        }
+      }
+
+      // --- shape: document -----------------------------------------------
+      // The whole aggregate (root + contained items) serialises to one
+      // JSONB blob.  Document/embedded aggregates use an explicit
+      // canonical create (no crud hard-delete on a blob).
+      aggregate Receipt is optimisticallyConcurrent {
+        store: string check storeIsRequired: store.trim().length > 0
+        contains lines: ReceiptLine[]
+
+        create(store: string) { store := store }
+
+        derived total: money = lines.sum(l => l.amount)
+        invariant lineCountCannotBeNegative: lines.count >= 0
+
+        operation addLine(label: string, amount: money) {
+          precondition lineAmountMustBePositive: amount > 0
+          lines += ReceiptLine { label: label, amount: amount }
+        }
+
+        entity ReceiptLine {
+          label: string check lineLabelIsRequired: label.trim().length > 0
+          amount: money
+          invariant receiptLineAmountMustBePositive: amount > 0
+        }
+      }
+
+      // --- shape: embedded -----------------------------------------------
+      // The root (owner, label) stays queryable columns; the contained
+      // TagItem parts fold into a JSONB column.
+      aggregate TagList is optimisticallyConcurrent {
+        owner: string check tagListOwnerIsRequired: owner.trim().length > 0
+        label: string
+        contains tags: TagItem[]
+
+        create(owner: string, label: string) {
+          owner := owner
+          label := label
+        }
+
+        invariant labelIsRequired: label.trim().length > 0
+
+        operation addTag(name: string) {
+          tags += TagItem { name: name }
+        }
+
+        entity TagItem {
+          name: string
+          invariant tagNameIsRequired: name.trim().length > 0
+        }
+      }
+    }
+  }
+
+  storage primary { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: primary, shape: { Receipt: document, TagList: embedded }, inheritanceUsing: { Account: ownTable, CheckingAccount: ownTable, SavingsAccount: ownTable } }
+
+  api LedgerApi has routes(of: Ledger)
+  deployable api {
+    platform: dotnet
+    contexts: [Ledger]
+    dataSources: [ledgerState]
+    port: 8080
+    serves: LedgerApi
+  }
+}
+
+language Domain {
+  term Account { plural: Accounts }
+  term CheckingAccount { plural: CheckingAccounts }
+  term SavingsAccount { plural: SavingsAccounts }
+  term Invoice { plural: Invoices }
+  term Receipt { plural: Receipts }
+  term ReceiptLine { plural: ReceiptLines }
+  term TagList { plural: TagLists }
+  term TagItem { plural: TagItems }
+}

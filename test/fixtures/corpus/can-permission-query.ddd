@@ -1,3 +1,5 @@
+version 1
+
 // A permission query: `can o.ship(c)` answers whether `ship(c)` would pass its
 // own gates on the loaded order for this caller, without running it.  Its
 // `requires` reads the argument and the row, and its `when` reads the row, so

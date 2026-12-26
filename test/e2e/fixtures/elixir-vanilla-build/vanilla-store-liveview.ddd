@@ -1,3 +1,5 @@
+version 1
+
 // Store-on-LiveView fixture — relocated from
 // the former store-liveview-vanilla fixture (it was already
 // `foundation: vanilla` there; moved here so it survives the ash-build directory

@@ -5,6 +5,7 @@
 //
 // To browse the imported files: use the tabs above the editor.
 
+version 1
 import "./shared/money.ddd"
 import "./shared/currency.ddd"
 

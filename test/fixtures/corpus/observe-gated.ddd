@@ -1,3 +1,5 @@
+version 1
+
 // Whom a create gate judges when an observer appends the row (docs/auth.md → "The
 // system principal"; D-REACTOR-SYSTEM-PRINCIPAL, D-GATED-WRITES): the system principal,
 // as for a reaction.  The gate of `Line` lets it book up to 1000, so a user who may not

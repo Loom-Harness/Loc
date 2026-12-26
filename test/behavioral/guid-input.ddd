@@ -1,3 +1,5 @@
+version 1
+
 // A `guid` input that is no uuid is refused at the edge (422), in a body and in
 // a path, instead of reaching the `uuid` column as a driver error.
 system GuidInput {

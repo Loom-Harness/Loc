@@ -1,3 +1,5 @@
+version 1
+
 // TPH (sharedTable) inheritance on the .NET / EF Core backend
 // (aggregate-inheritance.md I2).  The whole Party hierarchy maps to one
 // EF table with a `kind` discriminator; EF derives it natively from

@@ -1,3 +1,5 @@
+version 1
+
 // `settle`, `expect(settle).toPark()` and `fail send` in a `test e2e` body.
 //
 // The reaction is durable: the order's reply does not wait for it.  Each

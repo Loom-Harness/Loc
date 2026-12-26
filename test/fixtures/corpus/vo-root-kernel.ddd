@@ -47,6 +47,8 @@
 // trip of a shared-kernel value through both nesting directions, and that the
 // root VO's invariant is enforced at the wire boundary in both positions.
 
+version 1
+
 // The shared kernel: declared at FILE scope, outside every context.
 valueObject UnLocode {
   value: string

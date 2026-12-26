@@ -1,3 +1,5 @@
+version 1
+
 // Provenance runtime on the vanilla foundation (DEBT-06).  A `provenanced`
 // field gets a co-located `<field>_provenance` jsonb backing column, every
 // named-operation write to it captures a lineage (rule snapshot + leaf inputs

@@ -1,3 +1,5 @@
+version 1
+
 // A criterion whose filters are optional: `(category == null || this.category == category)`
 // reads no column on its left side, so it is decided per call.  One criterion,
 // read two ways: as the query of `Search`, and in memory by the guard of

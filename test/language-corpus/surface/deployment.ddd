@@ -2,7 +2,7 @@
 // a state binding with a `schema`, `tablePrefix` and an `isolationLevel` at
 // each level, a `cache` binding with `keyPrefix` and `ttl`, the `persistence:`
 // axis, the `java` and `python` backends, and a ui mounted with `hosts:`.
-version 0
+version 1
 
 system Fleet {
   context Garage {

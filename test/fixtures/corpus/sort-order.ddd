@@ -1,3 +1,5 @@
+version 1
+
 // ONE sort order for the database and for memory (owner ruling 173): stable;
 // text by CODE POINT (the database sorts with `COLLATE "C"`, not the server's
 // locale); enums alphabetically by name, not in declaration order; an empty

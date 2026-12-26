@@ -21,6 +21,8 @@ What it shows:
   with an `index:` the parser suggested.
 
 ```ddd
+version 1
+
 system Shop {
   user { id: string  role: string  permissions: string[] }
 

@@ -1505,6 +1505,8 @@ Pick by *what the body must be allowed to touch*, not by what feels natural to w
 Rules of thumb: a rule about one aggregate's own state belongs in its `operation`; a calculation that reads two aggregates but writes none is a `domainService`; the moment a use-case needs a second aggregate, a resource, an inbound event or an explicit transaction it is a `workflow`; a single-aggregate endpoint that needs a custom route or a resource is a `commandHandler` / `queryHandler`. Everything the table calls pure can be called from anywhere; everything that mutates is reachable only from the kinds that may mutate. All the kinds below parse and validate together:
 
 ```ddd
+version 1
+
 system Shop {
   subdomain Sales {
     context Orders has handlers {

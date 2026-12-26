@@ -12,6 +12,8 @@
 // The divergence from plain CRUD: the create/read cross the TPH base+subtype
 // DTO split, so a mis-emitted base-field projection surfaces here.
 
+version 1
+
 system Payments {
 
   subdomain Wallet {

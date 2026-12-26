@@ -1,3 +1,5 @@
+version 1
+
 // An event's tenant (docs/tenancy.md → "Tenant-less bodies"): under `tenancy by`
 // every event carries a tenant — the tenant of the row it is raised on, else the
 // raiser's — unless it is declared `crossTenant`.  The fold reads that one fact.

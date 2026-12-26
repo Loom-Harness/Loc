@@ -1,3 +1,5 @@
+version 1
+
 // Inheritance × the BASE — the half of epic #3954's behavioural fixture that no
 // backend passes yet, kept apart from `inheritance-read-restrictions.ddd`
 // because a case is one wire golden and a golden is captured from the node

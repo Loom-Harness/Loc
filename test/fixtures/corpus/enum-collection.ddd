@@ -1,3 +1,5 @@
+version 1
+
 // An enum COLLECTION field (`skills: Skill[]`) — an enum crossed with the array
 // type, which no corpus fixture instantiated before this one.  The corpus
 // carried scalar enums (core-domain, projection-*) and scalar arrays

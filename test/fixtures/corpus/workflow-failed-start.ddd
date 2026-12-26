@@ -1,3 +1,5 @@
+version 1
+
 // A correlated workflow's instance comes into existence only when its start
 // succeeds: a start whose body fails leaves no instance, so its instance read
 // is 404 — and a later successful start creates it.

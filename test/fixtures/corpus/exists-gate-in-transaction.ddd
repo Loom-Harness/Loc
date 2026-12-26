@@ -1,3 +1,5 @@
+version 1
+
 // A command handler answering `T or E` runs in one transaction, and the gate of
 // an operation it calls reads the database (`exists …`).  The read takes the
 // transaction's own handle: through the pool it waits, on one connection, for

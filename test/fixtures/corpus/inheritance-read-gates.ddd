@@ -1,3 +1,5 @@
+version 1
+
 // Inheritance × authorization: the polymorphic BASE read under each
 // concrete's read gate and field mask (docs/inheritance.md, "Polymorphic
 // reads").

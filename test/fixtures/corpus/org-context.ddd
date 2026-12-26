@@ -1,3 +1,5 @@
+version 1
+
 // `currentTenant` — the OPERATING-scope accessor and its fail-closed
 // switch gate (docs/tenancy.md → "currentTenant").
 //

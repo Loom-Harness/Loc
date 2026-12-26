@@ -1,3 +1,5 @@
+version 1
+
 // Workflow own-state COMPOUND mutation (`field += value` / `field -= value`)
 // on the VANILLA (Ecto, non-Ash) Phoenix foundation — the sibling of
 // the former workflow-compound-assign fixture.  The saga

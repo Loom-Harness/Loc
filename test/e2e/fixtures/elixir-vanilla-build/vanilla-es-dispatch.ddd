@@ -1,3 +1,5 @@
+version 1
+
 // Event-sourced append → Dispatcher fan-out (P4.4 dispatch tail).  An
 // event-sourced aggregate's appended events must reach the in-process
 // Dispatcher so workflow saga handlers fire — the ES analogue of the state

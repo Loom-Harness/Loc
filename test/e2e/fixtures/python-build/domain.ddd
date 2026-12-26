@@ -1,3 +1,5 @@
+version 1
+
 // Entity parts + containment + collection ops + money on the python
 // backend — the sales-shaped cell of the LOOM_PYTHON_BUILD corpus.
 system PySales {

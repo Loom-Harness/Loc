@@ -1,3 +1,5 @@
+version 1
+
 // A route's binding block names where each record field rides and under what
 // wire name: `query "…"` and `path "…"` for a GET's query string and path
 // placeholders, `form "…"` for a urlencoded body, `part "…"` for a multipart

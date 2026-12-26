@@ -1,3 +1,5 @@
+version 1
+
 // A workflow that removes a row whose destroy refuses the caller (#7427).
 system LeakRemove {
   roles { hr staff }

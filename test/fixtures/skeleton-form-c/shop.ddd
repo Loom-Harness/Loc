@@ -1,3 +1,5 @@
+version 1
+
 // The model skeleton form C is proved on (test/conformance/skeleton-form-c.test.ts):
 // one aggregate with a create, reads, an update, a delete, an invariant and an
 // operation behind a `requires` gate, signed in through OIDC, with one test.

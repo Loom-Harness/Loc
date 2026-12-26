@@ -1,3 +1,5 @@
+version 1
+
 // An operation that answers its own aggregate.  `bump` returns `this`, and
 // `withdraw`'s success arm is the aggregate itself.  The route answers the
 // aggregate's wire projection — the same `AccountResponse` fields a GET reads

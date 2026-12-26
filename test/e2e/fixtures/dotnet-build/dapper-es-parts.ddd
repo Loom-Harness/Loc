@@ -1,3 +1,5 @@
+version 1
+
 // Dapper event-sourcing + nested entity parts fixture (M-T6.9 wave 4): a
 // `persistence: dapper` dotnet deployable hosting a `persistedAs: eventLog`
 // aggregate that ALSO declares `contains` parts.  An event-sourced aggregate

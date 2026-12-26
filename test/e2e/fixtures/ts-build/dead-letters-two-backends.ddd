@@ -1,3 +1,5 @@
+version 1
+
 // Two backends whose contexts each have a durable channel, so each owns the
 // built-in `DeadLetter`, read by one React frontend of the first backend.  A
 // frontend reads its `targets:` backend only, so its dead-letter client

@@ -1,3 +1,5 @@
+version 1
+
 // H-28 (helpdesk eval): a reactor that FAILS must not fail the command whose
 // event it reacts to.  Reactors run AFTER that command committed, so a throw
 // used to turn an already-committed `resolve` into a 500 (node, elixir) or a

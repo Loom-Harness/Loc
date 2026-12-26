@@ -1,3 +1,5 @@
+version 1
+
 // `exists` over another context's aggregate on the same database
 // (docs/language-reference: `exists`).  `Desk` and `Docs` share one storage on
 // the one deployable that hosts both, so a criterion in `Docs` and an in-app

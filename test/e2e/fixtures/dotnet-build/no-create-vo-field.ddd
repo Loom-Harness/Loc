@@ -1,3 +1,5 @@
+version 1
+
 // An aggregate with a VALUE-OBJECT-typed field and NO canonical create —
 // compile gate for the .NET request-validator emitter.
 //

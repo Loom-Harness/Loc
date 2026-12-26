@@ -1,3 +1,5 @@
+version 1
+
 // A NULLABLE repository load (`find …: Order?`) bound with a plain `let` in the
 // three non-aggregate bodies — a workflow, a queryHandler and a domainService
 // operation — and read only behind a null guard.

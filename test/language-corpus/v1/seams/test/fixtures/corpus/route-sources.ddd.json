@@ -1,0 +1,13 @@
+{
+  "d/legacy/upload-handler-impl.ts": {
+    "NotImplementedError": "class NotImplementedError extends Error",
+    "NotImplementedError.Constructor": "constructor(message: string);",
+    "UploadCtx": "interface UploadCtx",
+    "UploadCtx.emit": "emit(event: Events.DomainEvent): void;",
+    "UploadCtx.repositories": "repositories: { notes: HandedNoteRepository; };",
+    "UploadCtx.work": "work: HandedWork<StoreCaller>;",
+    "UploadRequest": "export type UploadRequest = { cv: Uint8Array; caption: string; };",
+    "UploadResult": "export type UploadResult = number;",
+    "uploadImpl": "export async function uploadImpl(request: UploadRequest, ctx: UploadCtx): Promise<UploadResult>;"
+  }
+}

@@ -1,3 +1,5 @@
+version 1
+
 // Java workflow with a value-object param + a bare int money-literal in the
 // workflow factory-let.  Two pre-existing gradle-compile defects this gate
 // would have caught:

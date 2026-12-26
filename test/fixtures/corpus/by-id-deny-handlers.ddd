@@ -1,3 +1,5 @@
+version 1
+
 // A read the policy closes is refused through a query handler exactly as
 // through the derived `GET /<aggs>/{id}`.
 //

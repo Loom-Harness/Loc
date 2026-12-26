@@ -16,6 +16,7 @@ const SRC = `
 system Acme {
   roles { manager }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Sales has handlers {
       aggregate Customer {

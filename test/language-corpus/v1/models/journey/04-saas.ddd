@@ -1,0 +1,148 @@
+version 1
+
+// Stage 4 — the SaaS turn. Same domain, now multi-tenant + authenticated.
+// New surface: a `user {}` JWT claim shape, `tenancy using <Registry>` + `tenant: user.<claim>`,
+// `has multitenancy` on the tenant context, the built-in capabilities `auditable` / `softDeletable` /
+// `optimisticallyConcurrent` (+ the `softDelete` operation macro), a `permissions {}`
+// catalogue, `requires` authorization gates (403) distinct from
+// `precondition` domain gates (400), and `auth: required` / `auth: ui`.
+//
+// The whole point: none of the Stage-3 domain code changed. Multi-tenancy,
+// audit columns, soft-delete, optimistic concurrency, and per-request tenant
+// scoping are all *mixed in* by name, not hand-threaded through every method.
+system Todo {
+  roles { admin }
+
+  // The verifier decodes this claim shape per request; `currentUser.<field>`
+  // type-checks against it.
+  user {
+    id: string
+    role: string
+    tenantId: string
+    permissions: string[]
+  }
+  auth { provider: keycloak  enforcement: opt }
+
+  // One line turns the app multi-tenant: the tenant id rides `user.tenantId`,
+  // and `Organization` is the tenant registry (self-scoped, claim-less signup).
+
+  subdomain Core {
+    tenancy using Organization
+
+    permissions {
+      projectsArchive,
+      tasksComplete
+    }
+
+    // The registry is shared data, so it lives in a context without `multitenancy`.
+    context Directory has handlers {
+      // The tenant registry — self-keyed, no tenant marker.
+      aggregate Organization is optimisticallyConcurrent, has crud {
+        name: string
+        invariant name.length > 0
+        derived display: string = name
+      }
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Organization requires currentUser.role == admin }
+    }
+    context Work has handlers, multitenancy {
+      enum Status { Open, InProgress, Done }
+      enum Priority { Low, Normal, High, Urgent }
+
+      event TaskCompleted   { task: Task id, at: datetime }
+      event ProjectArchived { project: Project id, at: datetime }
+
+      // The context's `has multitenancy` gives every aggregate and event the
+      // tenantId column + per-request read filter + create stamp.
+      // auditable    → createdAt/updatedAt/createdBy/updatedBy + stamps
+      // softDeletable→ isDeleted/deletedAt + read filter; softDelete → ops
+      aggregate Project is timestamped, attributed, softDeletable, optimisticallyConcurrent has crud, softDelete {
+        name: string
+        description: string?
+        archived: bool immutable
+
+        invariant name.length > 0
+        derived display: string = name
+
+        operation archive() requires currentUser.role == admin
+                || currentUser.permissions.contains(permissions.projectsArchive) {
+          precondition archived == false
+          archived := true
+          emit ProjectArchived { project: id, at: now() }
+        }
+      }
+
+      criterion ProjectsActive of Project = this.archived == false
+
+      // versioned → optimistic-concurrency `version` column + 409 on conflict
+      aggregate Task is timestamped, attributed, softDeletable, optimisticallyConcurrent has crud, softDelete {
+        project: Project id
+        title: string
+        status: Status immutable
+        priority: Priority
+        due: datetime?
+
+        invariant title.length > 0
+        derived display: string = title
+        derived active: bool = status != Done
+
+        operation complete() requires currentUser.role == admin
+                || currentUser.permissions.contains(permissions.tasksComplete) {
+          precondition status != Done
+          status := Done
+          emit TaskCompleted { task: id, at: now() }
+        }
+
+        test "completing a task is idempotent-guarded" {
+          let t = Task.create(project: "00000000-0000-0000-0000-000000000001",
+                                title: "ship", status: Open, priority: High)
+          t.complete()
+          expect(t.status).toBe(Done)
+          expect(t.complete()).toThrow()
+        }
+      }
+
+      criterion InProject(projectId: Project id) of Task = this.project == projectId
+
+      criterion TasksByProject(projectId: Project id) of Task = this.project == projectId
+
+      retrieval OpenByPriority(projectId: Project id) of Task {
+        where InProject(projectId) && this.status != Done
+        sort:  [priority desc]
+      }
+    }
+  }
+
+  ui WebApp has pages(of: [CoreApi]), home { }
+
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource appState { for: Work, kind: state, use: primary,
+                      index: [Task.status, Task.project, Project.archived] }
+
+  api CoreApi has routes(of: Core)
+  deployable api {
+    platform: node
+    contexts: [Directory, Work]
+    dataSources: [directoryState, appState]
+    port: 3000
+    auth: required
+    tenant: user.tenantId
+    serves: CoreApi
+  }
+
+  deployable webApp {
+    platform: web,
+    targets: api,
+    ui: WebApp { CoreApi: api },
+    port: 3001,
+    design: shadcn,
+    auth: ui
+  }
+}
+
+language Domain {
+  term Organization { plural: Organizations }
+  term Project { plural: Projects }
+  term Task { plural: Tasks }
+}

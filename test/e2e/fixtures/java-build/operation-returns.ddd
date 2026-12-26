@@ -1,3 +1,5 @@
+version 1
+
 system RU {
   subdomain D {
     context Shop has handlers {

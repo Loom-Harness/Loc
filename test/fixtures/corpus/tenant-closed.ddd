@@ -1,3 +1,5 @@
+version 1
+
 // Closing a tenant (docs/tenancy.md → "Closing a tenant"): a `softDeletable`
 // registry's soft-deleted row is a closed tenant.  Every request that would run in
 // it answers 403, whether the tenant comes from the token claim, the switch header

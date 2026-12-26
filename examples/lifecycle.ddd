@@ -1,3 +1,5 @@
+version 1
+
 // Canonical CRUD lifecycle via `crud`.
 //
 // `crud` injects an `update(...)` operation plus a canonical (unnamed)

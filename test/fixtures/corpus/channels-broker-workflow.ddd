@@ -1,3 +1,5 @@
+version 1
+
 // The axis pair `channels-broker.ddd` does not carry: a durable broker channel
 // AND a workflow AND no reactor.
 //

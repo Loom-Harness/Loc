@@ -1,3 +1,5 @@
+version 1
+
 // Invariant formatting in domain code — `padStart` / `padEnd`,
 // `date.format(pattern)` / `datetime.format(pattern)` and
 // `decimal.format(places)` / `money.format(places)` — the same text on every

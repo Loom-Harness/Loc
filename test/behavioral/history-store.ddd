@@ -1,3 +1,5 @@
+version 1
+
 // The history store of a context (`emit/history-store.ts`): what it writes with
 // a row, and what it answers of a row's trail.  Checked by `history-store.mjs`.
 //

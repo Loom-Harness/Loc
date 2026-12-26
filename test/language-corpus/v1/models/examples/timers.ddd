@@ -1,0 +1,63 @@
+version 1
+
+// timers.ddd — `timerSource`: time as an event source (scheduling.md, M-T4.1).
+//
+// A `timerSource` fires a plain domain `event` on a wall-clock cadence; a
+// stateless workflow reacts to that tick with the ordinary `on(e)`
+// trigger — there is no `schedule` trigger and no new workflow grammar.  The
+// cadence lives on the system-scope binding (swappable per environment), the
+// same domain/infra split as `channel` / `channelSource`.
+//
+// Generated (node): a `scheduler.ts` whose per-timer job takes a Postgres
+// advisory lock (single-fire across replicas), builds the tick event, and
+// dispatches it through the same in-process dispatcher the sagas use.
+system Reaping {
+  subdomain Ops {
+    context Orders has handlers {
+      aggregate Sweep is optimisticallyConcurrent {
+        runId: string
+        firedAt: datetime
+      }
+
+      // A tick is an ordinary event — a fact carrying the fire time (`at`) and
+      // nothing else.  No marked subtype: timer-ness is derived from membership
+      // in a timerSource's `for:`.
+      event SweepTick { at: datetime }
+      event SweepRan  { sweep: Sweep id, at: datetime }
+
+      // The dispatcher is channel-routed, so the tick is carried like any event.
+      channel Ticks { carries: SweepTick  retention: ephemeral }
+
+      // A stateless reaction listens keylessly and picks what it works on.
+      criterion EverySweep of Sweep = true
+
+      workflow SweepRun {
+        on(t: SweepTick) {
+          for sweep in Sweep.all(EverySweep, page: { offset: 0, limit: 100 }) {
+            emit SweepRan { sweep: sweep.id, at: t.at }
+          }
+        }
+      }
+    }
+  }
+
+  storage pg { type: postgres }
+  resource opsState { for: Orders, kind: state, use: pg }
+  api OrdersApi has routes(of: Ops)
+  deployable d {
+    platform: node
+    contexts: [Orders]
+    dataSources: [opsState]
+    serves: OrdersApi
+    port: 4000
+  }
+
+  // ── System scope — infrastructure binding, mirrors channelSource. ──
+  // Cadence lives HERE, swappable per environment.
+  timerSource sweep { for: SweepTick, cron: "*/5 * * * *" }   // every 5 min — standard cron
+}
+
+language Domain {
+  term Sweep { plural: Sweeps }
+  term SweepRun { plural: SweepRuns }
+}

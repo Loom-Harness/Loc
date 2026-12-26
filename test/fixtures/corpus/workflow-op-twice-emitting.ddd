@@ -1,3 +1,5 @@
+version 1
+
 // A command handler calls the same value-returning operation twice on one aggregate
 // handle, and the operation also emits an event.  Every backend applies both
 // calls to the handle in memory and saves it once, so the row ends with both

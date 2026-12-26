@@ -11,6 +11,8 @@
 // are not the backend's behaviour.  Switch `catalogApi` to `platform: node`
 // to run it for real.
 
+version 1
+
 system MockedCatalog {
   subdomain Catalog {
     context Catalog has handlers {

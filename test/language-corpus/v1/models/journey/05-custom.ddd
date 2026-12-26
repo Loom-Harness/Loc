@@ -1,0 +1,222 @@
+// Stage 5 — "no excuses": the scaffold is gone. Every page is hand-written
+// from the closed page-primitive library (Stack/Toolbar/QueryView/Table/
+// Column/EnumBadge/Action/OperationForm/…) over ONE model and ONE node backend.
+//
+// This is the promise's endpoint: the domain and the custom UI are both
+// fully spelled out, nothing is inferred, yet it's still one declarative
+// model.
+
+version 1
+
+// Reusable component: instance-qualified action buttons.  Each `Action` wires a
+// mutation against the operation.  A component declared at file level is visible
+// to every ui.
+component TaskActions(task: Task) {
+  body: Toolbar {
+    Action { task.start },
+    Action { task.complete },
+    Action { task.reopen }
+  }
+}
+
+system Todo {
+
+  subdomain Core {
+    context Work has handlers {
+
+      enum Status { Open, InProgress, Done }
+      enum Priority { Low, Normal, High, Urgent }
+
+      event TaskCompleted { task: Task id, at: datetime }
+
+      aggregate Project is optimisticallyConcurrent, has crud {
+        name: string
+        archived: bool
+        invariant name.length > 0
+        derived display: string = name
+      }
+
+      aggregate Task is optimisticallyConcurrent, has crud {
+        project: Project id
+        title: string
+        status: Status immutable
+        priority: Priority
+
+        invariant title.length > 0
+        derived display: string = title
+        derived active: bool = status != Done
+
+        operation start() {
+          precondition status == Open
+          status := InProgress
+        }
+        operation complete() {
+          precondition status != Done
+          status := Done
+          emit TaskCompleted { task: id, at: now() }
+        }
+        operation reopen() {
+          precondition status == Done
+          status := Open
+        }
+      }
+    }
+  }
+
+  api WorkApi has routes(of: Core)
+
+  // Fully hand-written console — no `has scaffold`. Every region is explicit.
+  ui Board {
+    page Home {
+      route: "/"
+      title: "Todo board"
+      body: Stack {
+        Heading { "Todo", level: 1 },
+        Toolbar {
+          Button { "Board", to: Board(), testid: "nav-board" },
+          Button { "Projects", to: ProjectList(), testid: "nav-projects" }
+        },
+        testid: "home"
+      }
+    }
+
+    // Custom task board: a single query, a bespoke table, a status badge,
+    // and a per-row action toolbar bound to the domain operations.
+    page Board {
+      route: "/board"
+      title: "All tasks"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
+      body: Stack {
+        Breadcrumbs {
+          Anchor { "Home", to: Home() },
+          Text { "Board" }
+        },
+        Toolbar {
+          Heading { "Task board", level: 2 },
+          Button { "New task", to: TaskNew(), testid: "tasks-create" }
+        },
+        QueryView {
+          of: WorkApi.listTasks(page: pageNum, pageSize: 20, sortKey: sortKey, sortDir: sortDir),
+          paged: true,
+          loading: Skeleton { count: 5 },
+          error: Alert { "Couldn't load tasks" },
+          empty: Empty { "No tasks yet." },
+          data: rows => Paper {
+            Table {
+              rows: rows.items,
+              page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+              striped: true,
+              rowTestid: t => "task-row-" + t.id,
+              Column { "Task", t => Anchor { t.title, to: TaskConsole(t.id) }, sortable: true, field: "title" },
+              Column { "Status", t => EnumBadge { t.status }, sortable: true, field: "status" },
+              Column { "Priority", t => EnumBadge { t.priority }, sortable: true, field: "priority" },
+              Column { "Actions", t => TaskActions(task: t) }
+            }
+          },
+          testid: "board-query"
+        },
+        testid: "board"
+      }
+    }
+
+    // Hand-written create page.
+    page TaskNew {
+      route: "/tasks/new"
+      title: "New task"
+      body: Stack {
+        Breadcrumbs {
+          Anchor { "Home", to: Home() },
+          Anchor { "Board", to: Board() },
+          Text { "New" }
+        },
+        Heading { "Create task", level: 2 },
+        Card { CreateForm { WorkApi.createTask, testid: "tasks-new" } },
+        testid: "tasks-new-page"
+      }
+    }
+
+    // Single-record console: load one task, show its fields, and mount the
+    // operation forms through the loaded record (`data.<op>`).
+    page TaskConsole(id: Task id) {
+      route: "/tasks/:id"
+      title: "Task"
+      body: QueryView {
+        of: WorkApi.getTaskById(id: id),
+        single: true,
+        loading: Loader {},
+        error: Alert { "Couldn't load task" },
+        empty: Empty { "Task not found" },
+        data: t => Card {
+          Stack {
+            Heading { "Task detail", level: 2 },
+            KeyValueRow { "Title", Text { t.title } },
+            KeyValueRow { "Status", EnumBadge { t.status } },
+            KeyValueRow { "Priority", EnumBadge { t.priority } },
+            Divider {},
+            OperationForm { t.start },
+            OperationForm { t.complete },
+            OperationForm { t.reopen }
+          }
+        },
+        testid: "task-console"
+      }
+    }
+
+    // Custom project list.
+    page ProjectList {
+      route: "/projects"
+      title: "Projects"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
+      body: Stack {
+        Breadcrumbs {
+          Anchor { "Home", to: Home() },
+          Text { "Projects" }
+        },
+        Heading { "Projects", level: 2 },
+        QueryView {
+          of: WorkApi.listProjects(page: pageNum, pageSize: 20, sortKey: sortKey, sortDir: sortDir),
+          paged: true,
+          loading: Skeleton { count: 3 },
+          error: Alert { "Couldn't load projects" },
+          empty: Empty { "No projects." },
+          data: rows => Paper {
+            Table {
+              rows: rows.items,
+              page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+              rowTestid: p => "project-row-" + p.id,
+              Column { "ID", p => IdLink { p.id, of: Project }, sortable: true, field: "id" },
+              Column { "Name", p => Text { p.name }, sortable: true, field: "name" },
+              Column { "Archived", p => Text { (p.archived ? "Yes" : "No") } }
+            }
+          },
+          testid: "projects-query"
+        },
+        testid: "projects-list"
+      }
+    }
+  }
+
+  storage primary { type: postgres }
+  resource appState { for: Work, kind: state, use: primary, index: [Task.project] }
+
+  deployable api {
+    platform: node,
+    contexts: [Work],
+    dataSources: [appState],
+    serves: WorkApi,
+    port: 3000
+  }
+
+  deployable reactApp {
+    platform: web
+    targets: api
+    ui: Board { WorkApi: api }
+    port: 3001
+    design: shadcn
+  }
+}
+
+language Domain {
+  term Project { plural: Projects }
+  term Task { plural: Tasks }
+}

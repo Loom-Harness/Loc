@@ -1,3 +1,5 @@
+version 1
+
 // Query-time projections `from <abstract base>` (and a `join` onto one), on
 // both inheritance layouts.  An abstract base has no table-owning repository:
 // every read goes through its polymorphic read, so each concrete's own

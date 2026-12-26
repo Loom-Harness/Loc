@@ -1,0 +1,43 @@
+version 1
+
+// Stage 1 — the no-code start.
+// A single aggregate, scaffolded UI, one backend + one frontend.
+// This is as small as a real full-stack app gets in Loom: `has crud`
+// gives CRUD operations for free, `has pages(of: [CoreApi]), home` builds the whole UI.
+system Todo {
+
+  subdomain Core {
+    context Tasks has handlers {
+      aggregate Task is optimisticallyConcurrent, has crud {
+        title: string
+        done: bool
+      }
+    }
+  }
+
+  ui WebApp has pages(of: [CoreApi]), home { }
+
+  storage primary { type: postgres }
+  resource appState { for: Tasks, kind: state, use: primary }
+
+  api CoreApi has routes(of: Core)
+  deployable api {
+    platform: node
+    contexts: [Tasks]
+    dataSources: [appState]
+    port: 3000
+    serves: CoreApi
+  }
+
+  deployable webApp {
+    platform: web,
+    targets: api,
+    ui: WebApp { CoreApi: api },
+    port: 3001,
+    design: shadcn
+  }
+}
+
+language Domain {
+  term Task { plural: Tasks }
+}

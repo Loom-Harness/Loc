@@ -1,0 +1,78 @@
+version 1
+
+// The browser backplane checks (browser-backplane.mjs, ruling 797): an event a
+// `delivery: broadcast` channel carries, bound to a broker by a listed
+// `channelSource`, reaches the browser stream of every replica.  The model has
+// no server-side listener: only browsers listen to `OrderPlaced`.
+system BrowserBackplane {
+  subdomain Sales {
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent {
+        customerId: string
+        status: string = "Draft"
+        create(customerId: string) { }
+        operation place() {
+          precondition status == "Draft"
+          status := "Placed"
+          emit OrderPlaced { order: id }
+          emit OrderCounted { order: id }
+        }
+      }
+      event OrderPlaced { order: Order id }
+      // No channel carries it: one replica folds it.
+      event OrderCounted { order: Order id }
+      // A folded row a ui listens to: its notice reaches every replica too.
+      projection OrderBoard keyed by order {
+        order: Order id
+        placed: int
+        // `placed` counts an event the outbox relays, `broadcast` one that redis
+        // hands to every replica: each is applied once.
+        broadcast: int
+        on(e: OrderCounted) { placed := placed + 1 }
+        on(e: OrderPlaced) { broadcast := broadcast + 1 }
+      }
+      workflow Count {
+        orderId: Order id
+        times: int
+        create(o: OrderPlaced) by o.order { times := times + 1 }
+        on(o: OrderPlaced) by o.order { times := times + 1 }
+      }
+      query OrderRows { }
+      queryHandler orderRows(q: OrderRows): OrderBoard paged {
+        let rows = OrderBoard.all()
+        return rows
+      }
+      channel Live { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
+    }
+  }
+  api OrdersApi has routes(of: Sales) {
+    route GET "/order-board" send Orders.OrderRows
+  }
+  storage pg { type: postgres }
+  storage bus { type: redis }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  channelSource liveBus { for: Live, use: bus }
+  ui Web {
+    page Board {
+      route: "/board"
+      use rows = OrdersApi.orderRows()
+      body: Stack { Text { match { rows.isLoading => "…"  else => "ready" } } }
+    }
+    on OrderBoard.updated(k) { refetch(OrderBoard) }
+  }
+  deployable web { platform: web  design: shadcn  targets: d  ui: Web { OrdersApi: d }  port: 4001 }
+  deployable d {
+    platform: node
+    contexts: [Orders]
+    dataSources: [ordersState]
+    channels: [liveBus]
+    serves: OrdersApi
+    port: 4000
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term OrderBoard { plural: OrderBoards }
+  term Count { plural: Counts }
+}

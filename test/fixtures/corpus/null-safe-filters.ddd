@@ -1,3 +1,5 @@
+version 1
+
 // A negated or inequality filter on an OPTIONAL column answers what the same
 // criterion answers in memory (owner ruling 172): an absent value is unequal
 // to every value, and an ordering or membership test against it is false — so

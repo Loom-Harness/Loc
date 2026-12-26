@@ -1,3 +1,5 @@
+version 1
+
 // File upload/download on Java/Spring (M-T1.2 slice 2c).  A `File` field stores
 // its FileRef ({url,key,contentType,size}) in a jsonb column (@JdbcTypeCode);
 // the deployable serves app-level POST /files / GET /files/{key} over the bound

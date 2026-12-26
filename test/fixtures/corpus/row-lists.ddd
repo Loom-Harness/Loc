@@ -1,3 +1,5 @@
+version 1
+
 // A list assigned from another one is a list of its own, whichever of the row's lists it
 // came from: a value object's, a part's, an operation's parameter.  Appending to one
 // changes no other.  The lists are stored in a value object and in a part, in each shape.

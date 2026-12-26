@@ -1,3 +1,5 @@
+version 1
+
 // `shape: document` DOCUMENT SHAPE with PART-IN-PART (recursive containment) —
 // .NET (efcore) compile gate.  `Cart` folds its whole read model into one JSONB
 // `data` blob via the `ToSnapshot()` / `FromSnapshot(...)` round-trip; a nested

@@ -1,3 +1,5 @@
+version 1
+
 // A port: the context reaches an outside payment provider through a
 // hand-written adapter.  The deployable binds `FakeGateway` to the port; its
 // node file (hatches/ports/node/) is the fake the test drives: it numbers the

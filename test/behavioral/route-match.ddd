@@ -1,3 +1,5 @@
+version 1
+
 // Which route's rule a request is held to, where two patterns fit one path
 // (docs/auth.md → "Routes answered without sign-in").  `route-match.mjs` calls
 // the generated node code with and without a token.
@@ -34,12 +36,12 @@ system RouteMatch {
     }
   }
   api TownApi has routes(of: Town) {
-    route GET "/notices/summary" -> Board.GetSummary
-    route GET "/tasks/open" -> Board.GetOpen
-    route GET "/signs/{name}" -> Board.GetSign
-    route GET "/signs/summary" -> Board.GetSignSummary
-    route GET "/keys/{name}" -> Board.GetKey
-    route GET "/keys/open" -> Board.GetKeyOpen
+    route GET "/notices/summary" send Board.Summary
+    route GET "/tasks/open" send Board.Open
+    route GET "/signs/{name}" send Board.Sign
+    route GET "/signs/summary" send Board.SignSummary
+    route GET "/keys/{name}" send Board.Key
+    route GET "/keys/open" send Board.KeyOpen
   }
   storage primary { type: postgres }
   resource state { for: Board, kind: state, use: primary }

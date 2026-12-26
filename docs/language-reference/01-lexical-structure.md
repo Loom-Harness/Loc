@@ -257,7 +257,7 @@ No generated tab: soft-keyword admission is a parse-time concern; the resulting 
 
 ```ddd
 // main.ddd
-version 0
+version 1
 import "./orders.ddd"
 
 system Shop {
@@ -268,7 +268,7 @@ system Shop {
 There is no generated tab: the version never reaches emitted code. What it changes is the failure on a model written for another version. The line is read by a pre-scan of the source text, before any parse, so a mismatch is the file's only diagnostic and the loader does not follow its imports:
 
 ```
-main.ddd:1:1 error: main.ddd is written for language version 1; this toolchain compiles version 0.  Upgrade the toolchain to compile it.
+main.ddd:1:1 error: main.ddd is written for language version 2; this toolchain compiles version 1.  Upgrade the toolchain to compile it.
 ```
 
 | Code | When |

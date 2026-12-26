@@ -1,3 +1,5 @@
+version 1
+
 // Paged finds on the vanilla (plain Ecto) Phoenix backend — port of
 // the former paged fixture to `foundation: vanilla`.  Exercises the
 // generic-carrier `paged` envelope (offset/limit read action + controller

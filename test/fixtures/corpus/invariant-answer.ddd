@@ -1,3 +1,5 @@
+version 1
+
 // Who broke an aggregate's `invariant` decides what it answers.
 //
 // A create, and an update that stores what the request carried, refuse the

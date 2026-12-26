@@ -1,3 +1,5 @@
+version 1
+
 // A command that answers a row writes the record of that read in its own
 // transaction: when the record cannot be written, the command keeps nothing.
 // Whoever wrote the body: a hand-written (`extern`) handler, one that can also

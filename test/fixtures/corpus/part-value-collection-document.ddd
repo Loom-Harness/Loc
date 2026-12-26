@@ -1,3 +1,5 @@
+version 1
+
 // A value-object collection on an ENTITY PART of a `shape: document`
 // aggregate (`Rule.conditions: Cond[]`).
 //

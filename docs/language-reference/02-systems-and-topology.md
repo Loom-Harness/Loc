@@ -70,6 +70,8 @@ subdomain Sales {
 A `context` may also stand directly in a `system`, or at the file root; it then belongs to an implicit `_default` subdomain.
 
 ```ddd
+version 1
+
 system Shop {
   context Notes { aggregate Note is optimisticallyConcurrent, has crud { text: string } }   // no subdomain
 }

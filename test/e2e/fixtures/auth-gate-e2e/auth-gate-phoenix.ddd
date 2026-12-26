@@ -1,3 +1,5 @@
+version 1
+
 // Phoenix (LiveView) sibling of auth-gate.ddd: the same gated ui served by a
 // Phoenix deployable.  The smoke signs an admin in through the emulated identity
 // provider and asserts the server-rendered gate markup over HTTP.

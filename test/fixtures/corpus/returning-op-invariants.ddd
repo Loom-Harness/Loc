@@ -1,3 +1,5 @@
+version 1
+
 // A returning operation asserts the aggregate's invariants over the state it
 // leaves, exactly as a void one does: `shrinkAndRead` breaks `qty >= 0` and
 // is refused with the row untouched, instead of committing `qty = -3`.

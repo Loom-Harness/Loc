@@ -1,3 +1,5 @@
+version 1
+
 // shape: a workflow body `match` over an optional find's result.  The present
 // arm binds the narrowed row as an ordinary local (as `if let` does), so a
 // call on the row and a read of its fields work inside the arm; `else` runs on

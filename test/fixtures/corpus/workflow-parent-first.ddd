@@ -1,3 +1,5 @@
+version 1
+
 // A workflow creates an aggregate and then loops, creating rows that carry its
 // id.  The created aggregate is saved before the loop, so each child insert
 // finds its parent; it is saved once, not again at the exit.

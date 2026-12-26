@@ -1,3 +1,5 @@
+version 1
+
 // Fullstack `platform: dotnet` hosting a `framework: angular` ui — the Angular
 // arm of the .NET embed dispatch (parity with the react/vue/svelte arms).
 //

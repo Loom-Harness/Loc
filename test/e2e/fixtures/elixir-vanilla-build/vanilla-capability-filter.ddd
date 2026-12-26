@@ -1,3 +1,5 @@
+version 1
+
 // Capability `filter` on the vanilla (plain Ecto) foundation.  A `filter <expr>`
 // AND-s into every root read of the aggregate — list/0, find_by_id/1, each
 // criterion find, every retrieval, and every view — since plain Ecto has no Ash

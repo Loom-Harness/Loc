@@ -1,9 +1,12 @@
+version 1
+
 // A public booking: an anonymous request raises an event, and its listener,
 // running as the system principal with no tenant, takes the booking into the
 // named tenant (docs/target-language.md).  `Asked` is delivered through the
 // outbox, `Flashed` in process (its channel is `ephemeral`).
 system AnonymousListenerTenancy {
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Desk {
     tenancy using Org

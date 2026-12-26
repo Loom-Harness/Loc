@@ -13,6 +13,7 @@ const model = (op: string, platform = "node") => `
 system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context C has handlers {
       enum Kind { a, b }

@@ -1,3 +1,5 @@
+version 1
+
 // The built-in `DeadLetter` and `AuditEntry` before their gates — every read is
 // refused (403) until a `policy { read <Name> requires … }` line names who may
 // read it, with no `enforcement:` set.  A handler or a command-started workflow

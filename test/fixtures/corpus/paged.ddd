@@ -1,3 +1,5 @@
+version 1
+
 // Pagination: the implicit `all` returns the Paged<T> envelope.
 system PagedShop {
   subdomain Sales {

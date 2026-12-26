@@ -1,3 +1,5 @@
+version 1
+
 // The system principal fails closed (D-REACTOR-SYSTEM-PRINCIPAL; docs/auth.md →
 // "The system principal").
 //

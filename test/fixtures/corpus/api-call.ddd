@@ -1,3 +1,5 @@
+version 1
+
 // Typed in-system api call (M-T4.8): a `resource { kind: api }` bound to an
 // `api` a SIBLING deployable serves, called from a workflow as
 // `orders.getOrderById(id)`.

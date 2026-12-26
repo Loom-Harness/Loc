@@ -1,3 +1,5 @@
+version 1
+
 // Workflow instances and projection rows a page at a time (docs/workflow.md,
 // docs/language-reference/13-projections.md): a queryHandler that returns
 // `T paged` over `W.instances()` or `P.all()`.

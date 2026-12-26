@@ -1,0 +1,83 @@
+version 1
+
+// A route's binding block names where each record field rides and under what
+// wire name: `query "…"` and `path "…"` for a GET's query string and path
+// placeholders, `form "…"` for a urlencoded body, `part "…"` for a multipart
+// body.  The record keeps its own field names; the wire keeps the one a
+// foreign client dictates (a legacy search URL, a legacy form post).  The
+// hand-written `Upload` body (hatches/route-sources/node/) answers the size of
+// the uploaded part and its caption.
+system RouteSources {
+  subdomain Legacy {
+    context Legacy has handlers {
+      aggregate Note is optimisticallyConcurrent {
+        text: string
+      }
+      query Search {
+        text: string
+        page: int?
+      }
+      queryHandler Search(q: Search): string {
+        return q.text
+      }
+      query Lookup {
+        code: string
+        lang: string
+      }
+      queryHandler Lookup(q: Lookup): string {
+        return q.lang
+      }
+      command Signup {
+        email: string
+        age: int
+      }
+      commandHandler Signup(cmd: Signup): string {
+        return cmd.email
+      }
+      command Upload {
+        cv: bytes(max: 16)
+        caption: string
+      }
+      commandHandler Upload(cmd: Upload): int extern;
+    }
+  }
+  api LegacyApi has routes(of: Legacy) {
+    route GET "/search" send Legacy.Search { text: query "q", page: query "p" }
+    route GET "/lookup/{c}" send Legacy.Lookup { code: path "c", lang: query "hl" }
+    route POST "/signup" send Legacy.Signup { email: form "e_mail", age: form "age" }
+    route POST "/upload" send Legacy.Upload { cv: part "cv", caption: form "caption" }
+  }
+  storage pg { type: postgres }
+  resource legacyState { for: Legacy, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Legacy]
+    dataSources: [legacyState]
+    serves: LegacyApi
+    port: 4000
+  }
+
+  test e2e "the host aggregate's reads stay plain" against d {
+    expect(LegacyApi.listNotes().items.length).toBe(0)
+    expect(LegacyApi.getNoteById(id: "00000000-0000-4000-8000-000000000000")).toThrow(404)
+  }
+
+  test e2e "query and path bindings read their wire names" against d {
+    expect(LegacyApi.search(text: "boots", page: 2)).toBe("boots")
+    expect(LegacyApi.lookup(code: "x1", lang: "et")).toBe("et")
+  }
+
+  test e2e "a form binding reads a urlencoded body" against d {
+    expect(LegacyApi.signup(email: "a@b.c", age: 30)).toBe("a@b.c")
+    expect(LegacyApi.signup(email: "a@b.c", age: "old")).toThrow(422)
+  }
+
+  test e2e "a part binding reads a multipart body and keeps its maximum" against d {
+    expect(LegacyApi.upload(cv: "hello", caption: "mine")).toBe(405)
+    expect(LegacyApi.upload(cv: "0123456789abcdefX", caption: "big")).toThrow(413)
+  }
+}
+
+language Domain {
+  term Note { plural: Notes }
+}

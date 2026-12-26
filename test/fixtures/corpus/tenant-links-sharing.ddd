@@ -1,3 +1,5 @@
+version 1
+
 // `sharing(partners: Partner)` — a row shared with another tenant only while the
 // two tenants are partners (docs/tenancy.md → "Sharing between partner tenants").
 //

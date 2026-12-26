@@ -1,3 +1,5 @@
+version 1
+
 // In-class operation→operation self-call in `return` tail position on
 // `foundation: vanilla`.  Every operation compiles to a context function
 // `<op>_<agg>(record, params)` returning a tagged `{:ok,_} | {:error,_}` tuple,

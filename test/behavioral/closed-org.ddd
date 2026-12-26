@@ -1,3 +1,5 @@
+version 1
+
 // Closing a tenant (docs/tenancy.md → "Closing a tenant"), the arms a `test e2e`
 // block cannot drive: the tenant switch header, the live stream, the log line and
 // the counter of a dropped delivery, and the state of its outbox row.

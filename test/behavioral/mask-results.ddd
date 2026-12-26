@@ -1,3 +1,5 @@
+version 1
+
 // A masked value leaves a handler only the ways phase ⑦ allows
 // (`loom.mask-flow`), checked on a booted app by `mask-results.mjs`.
 system MaskResults {

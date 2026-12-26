@@ -1,3 +1,5 @@
+version 1
+
 // In-process event dispatch (channels.md) for the Python backend, with
 // persisted correlation.  Mirrors test/fixtures/dispatch-sample.ddd (the
 // shared Hono / .NET dispatch fixture) plus an aggregate operation that

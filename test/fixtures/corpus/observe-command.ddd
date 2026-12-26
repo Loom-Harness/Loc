@@ -1,3 +1,5 @@
+version 1
+
 // An `observe` body reads the invocation its write runs in: `command.name` is
 // the entry invoked, `command.id` one uuid per invocation (shared by every row
 // it writes), `command.isPublic` true for every entry with a caller, and

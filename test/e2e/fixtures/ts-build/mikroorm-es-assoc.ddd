@@ -1,3 +1,5 @@
+version 1
+
 // MikroORM event-sourcing + Id[] reference collections: an event-sourced
 // aggregate whose `apply(...)` bodies fold a reference collection in-memory
 // from the stream (no pivot table — ES has no state table).  tsc-checked.

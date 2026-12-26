@@ -1,3 +1,5 @@
+version 1
+
 // The realtime room is keyed on the tenant the request operates in (realtime-tenant.mjs).
 // `tenant: header` has no home tenant, so the token's tenant claim is the same for
 // every caller: a stream keyed on the claim would put every tenant's browsers in one

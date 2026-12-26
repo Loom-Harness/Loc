@@ -1,3 +1,5 @@
+version 1
+
 // Part-in-part nesting (Order → Shipment[] → Label[]) — .NET compile gate.
 // A nested part's owned-type config is nested inside its direct parent's
 // OwnsMany, with the shadow FK column named for the direct parent

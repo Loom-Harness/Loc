@@ -1,3 +1,5 @@
+version 1
+
 // Event-sourced workflow on vanilla Phoenix/Ecto (workflow-and-applier.md
 // A2-S5b): the saga folds its own emitted events into state via apply(...) and
 // persists as an append-only `<wf>_events` stream (no mutable `<wf>_state` row).

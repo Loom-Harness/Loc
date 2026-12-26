@@ -1,3 +1,5 @@
+version 1
+
 // Broker-bound channel (channels.md): a `channelSource` binds `Lifecycle` to
 // a `rabbitmq` storage with a SHIPPED delivery/retention combo (`queue`/
 // `work` — see SHIPPED_COMBOS in src/generator/_channels/bindings.ts), so the

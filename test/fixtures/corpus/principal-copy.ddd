@@ -1,3 +1,5 @@
+version 1
+
 // The copy of the caller (`principalCopy`, docs/auth.md → "The copy of the
 // caller") and the stamps of a save with no user behind it.
 //

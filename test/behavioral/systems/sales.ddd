@@ -18,6 +18,8 @@
 // today (RST-9), so plain `toBe` would also pass; the instant matcher keeps the
 // single shared assertion robust to any future serializer drift.
 
+version 1
+
 system Sales {
 
   subdomain Sales {

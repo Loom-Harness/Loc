@@ -1,3 +1,5 @@
+version 1
+
 // History actors (docs/tenancy.md → "Who acted, in a tenant's history"): each
 // entry of an audited row's history names its actor when the history is READ,
 // from the viewed tenant's membership rows, and never from the audit row.

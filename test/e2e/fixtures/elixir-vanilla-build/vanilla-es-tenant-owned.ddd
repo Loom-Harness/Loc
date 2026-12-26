@@ -1,3 +1,5 @@
+version 1
+
 // A `tenantOwned` event-sourced aggregate on elixir (stream-tenancy.ts), with an
 // in-process Dispatcher (the Tracking saga) so the append's stream-origin
 // dispatch frame compiles.  The

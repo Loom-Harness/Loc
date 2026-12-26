@@ -1,3 +1,5 @@
+version 1
+
 // A stored file's address, followed as a browser follows a link: the caller's
 // sign-in and no header.  Ann is a member of two tenants; `file-link.mjs` asks
 // in each of them, once per way a request can name its tenant.

@@ -1,3 +1,5 @@
+version 1
+
 // Collection READS over a `shape: document` aggregate's own in-memory lists.
 //
 // Route A already made a document containment a real `embeds_many` on the

@@ -1,3 +1,5 @@
+version 1
+
 // An operation that answers a union and writes a provenanced field.  Its save
 // sits inside the success arm, so the lineage it drains is written there: the
 // rows go to the store the deployable has, whichever ORM keeps it, and a

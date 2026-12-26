@@ -93,6 +93,8 @@ runtimes, an end-to-end test.  It ships as
 [`examples/quickstart.ddd`](examples/quickstart.ddd):
 
 ```ddd
+version 1
+
 system Acme {
   subdomain Sales {
     context Orders has handlers {

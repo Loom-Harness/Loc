@@ -1,3 +1,5 @@
+version 1
+
 // A role catalogue turns self-registration on in the bundled dev Keycloak.
 // auth-oidc-compose-e2e.test.ts registers a user through the realm's own form
 // and reads the claims of their token.

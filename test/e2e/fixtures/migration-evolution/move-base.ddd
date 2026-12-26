@@ -1,3 +1,5 @@
+version 1
+
 // Cross-context move gate — the BASE model (v1).
 //
 // Paired with move-evolved.ddd (v2), which moves the relational `Note` (with

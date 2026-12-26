@@ -1,3 +1,5 @@
+version 1
+
 // A part inside a part, in an aggregate stored as one document (`Plan`) and in
 // one whose parts are embedded in its row (`Sheet`): each part is read back
 // under the part that contains it.

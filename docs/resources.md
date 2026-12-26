@@ -658,6 +658,8 @@ The two things a `resource` can bind are not symmetric:
 So when the callee is another Loom deployable, bind the **api**, not a storage:
 
 ```ddd
+version 1
+
 system Acme {
   subdomain Core {
     context Orders has handlers {

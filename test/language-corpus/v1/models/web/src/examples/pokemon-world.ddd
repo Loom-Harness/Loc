@@ -1,0 +1,322 @@
+// Pokémon World — a Loom system designed with agent "Loomy".
+//
+// Four aggregates across two modules:
+//   Roster:  Pokemon (levels / damage / evolution) + Trainer (catching, party of 6)
+//   Combat:  Battle  (fight lifecycle with rounds)  + Gym    (challenge → badge)
+//
+// Backend: one Hono deployable serving both modules over Postgres.
+// Frontend: a React deployable (`Trainerdex`) scaffolded over every aggregate.
+
+version 1
+
+system PokemonWorld {
+
+    theme {
+        primary: "#ef5350"
+        neutral: "#2a3a5e"
+        radius: "xl"
+        fontFamily: "Nunito, system-ui, sans-serif"
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // Roster — the creatures and the people who collect them.
+    // ──────────────────────────────────────────────────────────────
+    subdomain Roster {
+
+        context Creatures has handlers {
+
+            enum PokemonType { Normal, Fire, Water, Grass, Electric, Psychic, Dragon }
+
+            event PokemonLeveledUp { pokemon: Pokemon id, level: int }
+            event PokemonEvolved   { pokemon: Pokemon id, fromSpecies: string, into: string }
+
+            aggregate Pokemon is optimisticallyConcurrent, has crud {
+                species: string check speciesIsRequired: species.trim().length > 0
+                nickname: string
+                element: PokemonType
+                level: int
+                experience: int check experienceCannotBeNegative: experience >= 0
+                maxHp: int check maxHpMustBePositive: maxHp > 0
+                currentHp: int
+                attack: int
+
+                invariant levelMustBeAtLeastOne: level >= 1
+                invariant currentHpCannotBeNegative: currentHp >= 0
+                invariant currentHpCannotExceedMaxHp: currentHp <= maxHp
+                invariant attackCannotBeNegative: attack >= 0
+
+                invariant levelCannotExceedOneHundred: level <= 100
+                derived isFainted: bool = currentHp == 0
+                derived expToNextLevel: int = level * 100 - experience
+
+                function canEvolve(): bool = level >= 16
+
+                // Clamp at zero so a big hit can't drive HP negative
+                // (which would trip the `currentHpCannotBeNegative` invariant).
+                operation takeDamage(amount: int) {
+                    precondition damageMustBePositive: amount > 0
+                    currentHp := amount >= currentHp ? 0 : currentHp - amount
+                }
+
+                operation heal() {
+                    currentHp := maxHp
+                }
+
+                operation gainExperience(amount: int) {
+                    precondition experienceGainMustBePositive: amount > 0
+                    experience := experience + amount
+                }
+
+                operation levelUp() {
+                    precondition notEnoughExperienceToLevelUp: experience >= level * 100
+                    level := level + 1
+                    experience := 0
+                    maxHp := maxHp + 10
+                    attack := attack + 3
+                    currentHp := maxHp
+                    emit PokemonLeveledUp { pokemon: id, level: level }
+                }
+
+                operation evolve(into: string) {
+                    precondition pokemonMustReachLevelSixteenToEvolve: canEvolve()
+                    precondition evolvedSpeciesIsRequired: into.trim().length > 0
+                    emit PokemonEvolved { pokemon: id, fromSpecies: species, into: into }
+                    species := into
+                    maxHp := maxHp + 25
+                    attack := attack + 10
+                }
+                derived display: string = species
+            }
+
+            criterion PokemonsBySpecies(species: string) of Pokemon = this.species == species
+            criterion PokemonsReadyToEvolve of Pokemon = this.level >= 16
+        }
+
+        context Trainers has handlers {
+
+            enum TrainerRank { Novice, Ace, Veteran, Champion }
+
+            event PokemonCaught { trainer: Trainer id, pokemon: Creatures.Pokemon id }
+            event BadgeEarned   { trainer: Trainer id, badge: string }
+
+            aggregate Trainer is optimisticallyConcurrent, has crud {
+                name: string check trainerNameIsRequired: name.trim().length > 0
+                hometown: string
+                rank: TrainerRank
+                // `coins` (not `money`: `money` is a soft keyword reserved for
+                // the Money value-object / money-literal, so it can't be
+                // referenced in expressions/assignments).
+                coins: int
+                badges: int
+                // `party` / `caught` are built up through the catch/party
+                // operations, never supplied on create — `managed` keeps them
+                // out of the create/update wire input while still readable and
+                // mutable server-side.
+                party: Creatures.Pokemon id[] managed
+                caught: Creatures.Pokemon id[] managed
+
+                invariant coinsCannotBeNegative: coins >= 0
+                invariant badgesCannotBeNegative: badges >= 0
+                invariant partyCannotExceedSixPokemon: party.count <= 6
+
+                derived partyIsFull: bool = party.count == 6
+                derived pokedexCount: int = caught.count
+
+                operation catchPokemon(pokemon: Creatures.Pokemon id) {
+                    caught += pokemon
+                    emit PokemonCaught { trainer: id, pokemon: pokemon }
+                }
+
+                operation addToParty(pokemon: Creatures.Pokemon id) {
+                    precondition partyIsAlreadyFull: party.count < 6
+                    party += pokemon
+                }
+
+                operation removeFromParty(pokemon: Creatures.Pokemon id) {
+                    precondition partyIsAlreadyEmpty: party.count > 0
+                    party -= pokemon
+                }
+
+                operation earnBadge(badge: string) {
+                    badges := badges + 1
+                    emit BadgeEarned { trainer: id, badge: badge }
+                }
+
+                operation spend(amount: int) {
+                    precondition amountToSpendMustBePositive: amount > 0
+                    precondition notEnoughCoins: amount <= coins
+                    coins := coins - amount
+                }
+                derived display: string = name
+            }
+
+            criterion TrainersByName(name: string) of Trainer = this.name == name
+            criterion TrainersByRank(rank: TrainerRank) of Trainer = this.rank == rank
+            criterion TrainersHoldingInParty(pokemon: Creatures.Pokemon id) of Trainer = this.party.contains(pokemon)
+        }
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // Combat — what trainers do with their creatures.
+    // ──────────────────────────────────────────────────────────────
+    subdomain Combat {
+
+        context Battles has handlers {
+
+            enum BattleStatus { Ongoing, ChallengerWon, OpponentWon }
+
+            event BattleConcluded { battle: Battle id, winner: Trainers.Trainer id }
+
+            aggregate Battle is optimisticallyConcurrent, has crud {
+                challenger: Trainers.Trainer id
+                opponent: Trainers.Trainer id
+                challengerPokemon: Creatures.Pokemon id
+                opponentPokemon: Creatures.Pokemon id
+                status: BattleStatus
+                contains rounds: BattleRound[]
+
+                invariant trainerCannotBattleThemselves: challenger != opponent
+                derived roundCount: int = rounds.count
+                derived totalDamage: int = rounds.sum(r => r.damage)
+
+                function isOngoing(): bool = status == Ongoing
+
+                operation recordRound(attacker: Creatures.Pokemon id, damage: int) {
+                    precondition battleMustBeOngoingToRecordRounds: isOngoing()
+                    precondition damageMustBePositive: damage > 0
+                    rounds += BattleRound { attacker: attacker, damage: damage }
+                }
+
+                operation declareChallengerWinner() {
+                    precondition battleMustBeOngoingToDeclareChallengerWinner: isOngoing()
+                    status := ChallengerWon
+                    emit BattleConcluded { battle: id, winner: challenger }
+                }
+
+                operation declareOpponentWinner() {
+                    precondition battleMustBeOngoingToDeclareOpponentWinner: isOngoing()
+                    status := OpponentWon
+                    emit BattleConcluded { battle: id, winner: opponent }
+                }
+
+                entity BattleRound {
+                    attacker: Creatures.Pokemon id
+                    damage: int
+                    invariant roundDamageMustBePositive: damage > 0
+                }
+            }
+
+            criterion BattlesOngoing of Battle = this.status == Ongoing
+            criterion BattlesForChallenger(challenger: Trainers.Trainer id) of Battle = this.challenger == challenger
+        }
+
+        context Arenas has handlers {
+
+            event GymBadgeAwarded { gym: Gym id, trainer: Trainers.Trainer id, badge: string }
+
+            aggregate Gym is optimisticallyConcurrent, has crud {
+                name: string check gymNameIsRequired: name.trim().length > 0
+                city: string
+                leader: string
+                badge: string
+                speciality: string
+                victories: int
+
+                invariant victoriesCannotBeNegative: victories >= 0
+
+                operation recordChallengeWin(trainer: Trainers.Trainer id) {
+                    victories := victories + 1
+                    emit GymBadgeAwarded { gym: id, trainer: trainer, badge: badge }
+                }
+                derived display: string = name
+            }
+
+            criterion GymsByCity(city: string) of Gym = this.city == city
+        }
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // Layered architecture — api contracts, storage, deployables, UI.
+    // ──────────────────────────────────────────────────────────────
+
+    api RosterApi has routes(of: Roster)
+    api CombatApi has routes(of: Combat)
+
+    storage primarySql { type: postgres }
+    resource creaturesState { for: Creatures, kind: state, use: primarySql }
+    resource trainersState  { for: Trainers,  kind: state, use: primarySql }
+    resource battlesState   { for: Battles,   kind: state, use: primarySql }
+    resource arenasState    { for: Arenas,    kind: state, use: primarySql }
+
+    deployable api {
+        platform: node
+        contexts: [Creatures, Trainers, Battles, Arenas]
+        dataSources: [creaturesState, trainersState, battlesState, arenasState]
+        serves: [RosterApi, CombatApi]
+        port: 8080
+    }
+
+    ui Trainerdex has pages(of: [RosterApi, CombatApi]), home {
+    }
+
+    deployable web {
+        platform: web
+        design: shadcn
+        targets: api
+        ui: Trainerdex { RosterApi: api, CombatApi: api }
+        port: 3001
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // End-to-end tests against the Hono backend.
+    // ──────────────────────────────────────────────────────────────
+
+    test e2e "catch a pokemon and add it to the party" against api {
+        let pk = RosterApi.createPokemon(species: "Charmander", nickname: "Sparky", element: Fire,
+            level: 5, experience: 0, maxHp: 39, currentHp: 39, attack: 12)
+        let t = RosterApi.createTrainer(name: "Ash", hometown: "Pallet Town", rank: Novice,
+            coins: 1000, badges: 0)
+        RosterApi.catchPokemon(id: t.id, pokemon: pk.id)
+        RosterApi.addToParty(id: t.id, pokemon: pk.id)
+        let read = RosterApi.getTrainerById(id: t.id)
+        expect(read.party.length).toBe(1)
+        expect(read.caught.length).toBe(1)
+    }
+
+    test e2e "a pokemon gains experience and levels up" against api {
+        let pk = RosterApi.createPokemon(species: "Pikachu", nickname: "Volt", element: Electric,
+            level: 5, experience: 0, maxHp: 35, currentHp: 35, attack: 15)
+        RosterApi.gainExperience(id: pk.id, amount: 600)
+        RosterApi.levelUp(id: pk.id)
+        let read = RosterApi.getPokemonById(id: pk.id)
+        expect(read.level).toBe(6)
+        expect(read.experience).toBe(0)
+    }
+
+    test e2e "run a battle through to a winner" against api {
+        let p1 = RosterApi.createPokemon(species: "Bulbasaur", nickname: "Bulby", element: Grass,
+            level: 10, experience: 0, maxHp: 60, currentHp: 60, attack: 20)
+        let p2 = RosterApi.createPokemon(species: "Squirtle", nickname: "Squirt", element: Water,
+            level: 10, experience: 0, maxHp: 60, currentHp: 60, attack: 18)
+        let t1 = RosterApi.createTrainer(name: "Red", hometown: "Pallet Town", rank: Ace,
+            coins: 500, badges: 1)
+        let t2 = RosterApi.createTrainer(name: "Blue", hometown: "Pallet Town", rank: Ace,
+            coins: 500, badges: 2)
+        let b = CombatApi.createBattle(challenger: t1.id, opponent: t2.id,
+            challengerPokemon: p1.id, opponentPokemon: p2.id,
+            status: Ongoing)
+        CombatApi.recordRound(id: b.id, attacker: p1.id, damage: 25)
+        CombatApi.declareChallengerWinner(id: b.id)
+        let read = CombatApi.getBattleById(id: b.id)
+        expect(read.status).toBe(ChallengerWon)
+        expect(read.rounds.length).toBe(1)
+    }
+}
+
+language Domain {
+  term Pokemon { plural: Pokemons }
+  term Trainer { plural: Trainers }
+  term Battle { plural: Battles }
+  term BattleRound { plural: BattleRounds }
+  term Gym { plural: Gyms }
+}

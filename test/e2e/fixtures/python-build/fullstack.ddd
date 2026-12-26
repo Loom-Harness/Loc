@@ -1,3 +1,5 @@
+version 1
+
 // Fullstack `platform: python, ui: WebApp` mode (dotnet embed parity):
 // one deployable that BOTH serves the API (under /api/*) AND hosts a
 // React SPA from wwwroot/ — multi-stage Dockerfile builds ClientApp/,

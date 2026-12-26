@@ -1,3 +1,5 @@
+version 1
+
 // A by-id cache binds a whole context, and a stored answer runs no serializer.
 // So an aggregate whose reads are recorded is not cached: each read goes to the
 // database and leaves its entry, while its unobserved neighbour in the same

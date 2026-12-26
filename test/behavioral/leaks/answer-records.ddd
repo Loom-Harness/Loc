@@ -1,3 +1,5 @@
+version 1
+
 // The records a handler answers with, written by hand: each names what its row
 // shows and none of what the row hides.  (A record that names a hidden field is
 // refused, `test/ir/hidden-row-fields.test.ts`.)  A serializer that copied the

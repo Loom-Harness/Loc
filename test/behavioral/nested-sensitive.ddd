@@ -1,3 +1,5 @@
+version 1
+
 // A `sensitive(…)` value below the top of an aggregate: inside a
 // value object, a list of them, a value object in a value object, and a
 // contained part.  `nested-sensitive.mjs` boots it and looks for the values in

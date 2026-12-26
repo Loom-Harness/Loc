@@ -1,3 +1,5 @@
+version 1
+
 // `changeAudited` is prelude source: three observers on the host that append
 // one built-in `AuditEntry` (kind `change`) per row a command writes, in the
 // write's transaction, whichever entry wrote it.

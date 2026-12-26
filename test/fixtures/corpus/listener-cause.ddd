@@ -1,3 +1,5 @@
+version 1
+
 // `with currentUser = cause { … }` in a listener (docs/target-language.md
 // section 8, "Run as cause"): who the cause is in the tenant is read again at
 // delivery, not taken from the time the event was raised.

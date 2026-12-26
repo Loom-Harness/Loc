@@ -19,6 +19,8 @@
 //
 // Everything above the `deployable` block is byte-identical to the react twin.
 
+version 1
+
 requirement US-001 {
   type: UserStory
   title: "A customer can place an order"
