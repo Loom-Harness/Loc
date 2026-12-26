@@ -68,6 +68,26 @@ system ReactCompileUi {
       }
       body: Button { "Claim", onClick: claim, testid: "claim" }
     }
+    // Names the generated shell binds too: the page gives way.
+    component Fragment(x: string) { body: Text { x, testid: "name-fragment" } }
+    component RouterLink(x: string) { body: Text { x, testid: "name-link" } }
+    component Tagged(t: string) { body: Stack { Text { t, testid: "name-prop" }, Text { "translated", testid: "name-literal" } } }
+    page Outlet {
+      route: "/names"
+      state { t: string = "typed"  navigate: string = "kept" }
+      action go() { navigate(Away()) }
+      body: Stack {
+        Fragment { x: "a fragment" },
+        RouterLink { x: "a link" },
+        Tagged { t: "a tag" },
+        Text { navigate, testid: "name-state" },
+        Field { "Q", bind: t, testid: "name-field" },
+        For { each: ["row"], r => Text { r, testid: "name-row" } },
+        Button { "Away", onClick: go, testid: "name-go" }
+      }
+    }
+    page Away { route: "/away"  body: Anchor { "Back", to: Outlet(), testid: "name-back" } }
+    page Button { route: "/button"  body: Text { "a page", testid: "name-page" } }
     page Search {
       route: "/search"
       state { txt: string = Desk.q }
@@ -77,7 +97,7 @@ system ReactCompileUi {
         Button { "Search", onClick: go, testid: "search-go" }
       }
     }
-    page Start {
+    page Menu {
       route: "/"
       body: Anchor { "Done", to: Done("kiln", 2), testid: "route-link" }
     }

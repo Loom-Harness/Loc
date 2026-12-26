@@ -131,5 +131,18 @@ export async function reactCompileProbe(page, origin) {
   await page.getByTestId("claim").click();
   await toast("no shelf left");
 
+  // Components, pages and state named like the shell's own bindings.
+  await page.goto(`${origin}/names`);
+  await say("name-fragment", "a fragment", "names");
+  await say("name-link", "a link", "names");
+  await say("name-prop", "a tag", "names");
+  await say("name-literal", "translated", "names");
+  await say("name-state", "kept", "names");
+  await say("name-row", "row", "names");
+  await page.getByTestId("name-go").click();
+  await say("name-back", "Back", "names");
+  await page.goto(`${origin}/button`);
+  await say("name-page", "a page", "names");
+
   return why;
 }

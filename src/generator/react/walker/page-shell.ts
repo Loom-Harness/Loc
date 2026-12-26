@@ -80,6 +80,12 @@ import { routeParamPlan } from "../route-params.js";
 import { ABSENT, StateTypes, stateType } from "../state-type.js";
 import { usesToastEffect } from "../toast-runtime.js";
 import { renderApiHookImports, renderImportLines, takeReactSpecifiers } from "./import-lines.js";
+import {
+  aliasComponentCalls,
+  componentAliases,
+  type ModelNames,
+  unshadowShell,
+} from "./shadowing.js";
 import { indentJsx } from "./shared/args.js";
 import { CLOCK_READ_JS, tsxTarget } from "./tsx-target.js";
 
@@ -134,7 +140,89 @@ function renderActionMutations(
  *  "declared but never read" warnings) — but the type parameter
  *  always lists every declared param so the typed shape stays
  *  intact regardless of usage. */
-export function renderCustomLayoutPage(
+/** A page module, with the names the model shares with the shell kept apart
+ *  (`./shadowing.ts`). */
+export function renderCustomLayoutPage(...args: Parameters<typeof renderPageModule>): string {
+  const [name, body, , params = [], state = [], , userComponents = new Map()] = args;
+  const [derived = [], actions = [], externComponents = new Set<string>()] = [
+    args[14],
+    args[17],
+    args[19],
+  ];
+  let out = renderPageModule(...args);
+  const aliases = componentAliases(out, userComponents.keys());
+  if (aliases.size > 0) {
+    const next: Parameters<typeof renderPageModule> = [...args];
+    next[1] = aliasComponentCalls(body, aliases);
+    next[6] = withAliases(userComponents, aliases);
+    next[19] = aliasedExterns(externComponents, aliases);
+    out = importAliased(renderPageModule(...next), aliases);
+  }
+  return unshadowShell(out, name, modelNames(params, state, derived, actions));
+}
+
+/** The component twin of `renderCustomLayoutPage`. */
+export function renderUserComponentFile(...args: Parameters<typeof renderComponentModule>): string {
+  const [name, params, state, body, , userComponents] = args;
+  const [derived = [], actions = [], externComponents = new Set<string>()] = [
+    args[12],
+    args[14],
+    args[16],
+  ];
+  let out = renderComponentModule(...args);
+  const aliases = componentAliases(out, userComponents.keys());
+  if (aliases.size > 0) {
+    const next: Parameters<typeof renderComponentModule> = [...args];
+    next[3] = aliasComponentCalls(body, aliases);
+    next[5] = withAliases(userComponents, aliases);
+    next[16] = aliasedExterns(externComponents, aliases);
+    out = importAliased(renderComponentModule(...next), aliases);
+  }
+  return unshadowShell(out, name, modelNames(params, state, derived, actions));
+}
+
+function modelNames(
+  params: readonly ParamIR[],
+  state: readonly StateFieldIR[],
+  derived: readonly DerivedIR[],
+  actions: readonly ActionIR[],
+): ModelNames {
+  return {
+    values: new Set([...params, ...state, ...derived].map((n) => n.name)),
+    actions: new Set(actions.map((a) => a.name)),
+  };
+}
+
+function withAliases<V>(
+  components: ReadonlyMap<string, V>,
+  aliases: ReadonlyMap<string, string>,
+): ReadonlyMap<string, V> {
+  return new Map([
+    ...components,
+    ...[...aliases].map(([name, alias]) => [alias, components.get(name)!] as const),
+  ]);
+}
+
+function aliasedExterns(
+  externs: ReadonlySet<string>,
+  aliases: ReadonlyMap<string, string>,
+): ReadonlySet<string> {
+  return new Set([...externs, ...[...aliases].filter(([n]) => externs.has(n)).map(([, a]) => a)]);
+}
+
+/** The alias is the binding's name; the module it comes from keeps its own. */
+function importAliased(source: string, aliases: ReadonlyMap<string, string>): string {
+  let out = source;
+  for (const [name, alias] of aliases) {
+    out = out.replace(
+      new RegExp(`^(import ${alias} from "[^"]*/)${alias}(";)$`, "m"),
+      `$1${name}$2`,
+    );
+  }
+  return out;
+}
+
+function renderPageModule(
   pageName: string,
   body: ExprIR,
   pack: LoadedPack,
@@ -1018,7 +1106,7 @@ function renderFormRunsWiring(
  *  have routes / titles, so the shell skips useParams /
  *  useEffect; they CAN have state and CAN invoke other user
  *  components. */
-export function renderUserComponentFile(
+function renderComponentModule(
   name: string,
   params: ParamIR[],
   state: StateFieldIR[],
