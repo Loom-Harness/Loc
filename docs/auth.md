@@ -319,7 +319,9 @@ through `currentUser.isSystem`: every claim the gate reads is absent, so
 like any other claim test. A gate that should admit a reactor says so —
 `requires currentUser.isSystem || currentUser.permissions.contains(…)` — and a
 reactor reaching a gate that reads `currentUser` and that no data lets the
-system principal pass is warned at compile time (`loom.reactor-gate-unsatisfiable`).
+system principal pass is warned at compile time (`loom.reactor-gate-unsatisfiable`,
+an error on a command the reactor sends). Under `with currentUser = cause` a gate
+reading a claim the stored caller lacks is warned (`loom.reactor-cause-claim`).
 `isSystem` / `causedBy` are reserved claim names (`loom.user-reserved-field`).
 The request principal's wire shape (`/auth/me`) is unchanged. Per-backend
 emission: [`language-reference/17-auth.md` § Reactors](language-reference/17-auth.md#reactors--the-system-principal-currentuserissystem).
@@ -331,18 +333,18 @@ Every record that names who acted — an audit row's `actor`, the
 same fixed copy of the caller:
 
 ```text
-{ id, role, permissions, homeOrg, operatingTenant, isSystem, causedBy }
+{ id, role, permissions, homeTenant, operatingTenant, isSystem, causedBy }
 ```
 
 `id` is the principal id; `role` and `permissions` are those claims when the
-`user { … }` block declares them; `homeOrg` is the tenancy claim (the token's
+`user { … }` block declares them; `homeTenant` is the tenancy claim (the token's
 tenant) and `operatingTenant` the tenant the request operated in; `isSystem` and
 `causedBy` are the system principal's. A slot the model does not declare is
 `null`, so the shape never varies. No other claim is copied: a custom claim
 (`email`, `nickname`) never reaches a record. The system principal's copy
 carries the all-zero system id, its operating tenant, and `causedBy`. A delivery
 between tenants carries only the system and the sending tenant: there `causedBy` is
-null and `homeOrg` names the tenant the event was sent from.
+null and `homeTenant` names the tenant the event was sent from.
 
 ```ddd
 user { id: string  tenantId: string  role: string  permissions: string[]  nickname: string? }
@@ -353,10 +355,10 @@ user { id: string  tenantId: string  role: string  permissions: string[]  nickna
 export function principalCopy(user: Record<string, unknown>): Record<string, unknown> {
   if (user.isSystem === true) {
     return { id: "00000000-0000-0000-0000-000000000000", role: null, permissions: null,
-      homeOrg: user.sentFrom ?? null, operatingTenant: user.operatingTenant ?? null, isSystem: true, causedBy: user.causedBy ?? null };
+      homeTenant: user.sentFrom ?? null, operatingTenant: user.operatingTenant ?? null, isSystem: true, causedBy: user.causedBy ?? null };
   }
   return { id: user.id ?? null, role: user.role ?? null, permissions: user.permissions ?? null,
-    homeOrg: user.tenantId ?? null, operatingTenant: user.operatingTenant ?? null, isSystem: false, causedBy: null };
+    homeTenant: user.tenantId ?? null, operatingTenant: user.operatingTenant ?? null, isSystem: false, causedBy: null };
 }
 ```
 

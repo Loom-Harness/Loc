@@ -464,6 +464,8 @@ await seatMember({ user: "cleo", tenant: "acme", role: "clerk", email: null });
 - Where roles are claims, `role` stays an ordinary claim.
 <!-- gate: `test/fixtures/corpus/test-members.ddd` -->
 
+An `in { tenant: acme, reason: "ticket 4711" }` line sets the operating context of the requests after it. `tenant` names a `let` bound above (a tenant the test founded) or a registry `seed` row by label, and is sent the way the deployable's `tenant:` source says; `reason` (optional) is the access reason. It needs a tenancy and a backend target. A later `as { … }` line resets the context, so the new principal starts in its home tenant.
+
 ```ts
 // e2e/SalesSystem.e2e.test.ts — emitted once at the output root
 const ENDPOINTS: Record<string, string> = {

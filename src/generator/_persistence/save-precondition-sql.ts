@@ -80,7 +80,7 @@ function refusal(name: string): never {
 
 /** Render one precondition's predicate against `host`. */
 function renderPredicate(
-  agg: Pick<AggregateIR, "fields" | "savePreconditions">,
+  agg: AggregateIR,
   predicate: ExprIR,
   host: SavePreconditionHost,
   leaves: SavePreconditionLeaves,
@@ -118,7 +118,7 @@ function renderPredicate(
 /** The predicate guarding `write` on `agg`: every precondition AND-ed, or null
  *  when the write is unguarded.  `only` renders one precondition alone. */
 export function savePreconditionSql(
-  agg: Pick<AggregateIR, "fields" | "savePreconditions">,
+  agg: AggregateIR,
   write: SaveWrite,
   host: SavePreconditionHost,
   leaves: SavePreconditionLeaves,
@@ -150,19 +150,13 @@ export function spellBindsWithText(
 }
 
 /** The distinct errors the preconditions of `write` answer, in declaration order. */
-export function savePreconditionErrors(
-  agg: Pick<AggregateIR, "savePreconditions">,
-  write: SaveWrite,
-): string[] {
+export function savePreconditionErrors(agg: AggregateIR, write: SaveWrite): string[] {
   return [...new Set(savePreconditionsOf(agg, write).map((p) => p.error))];
 }
 
 /** The fields whose WRITER value the preconditions of `write` read (a bare
  *  field or `this.<field>`), in first-read order. */
-export function savePreconditionWriterFields(
-  agg: Pick<AggregateIR, "savePreconditions">,
-  write: SaveWrite,
-): string[] {
+export function savePreconditionWriterFields(agg: AggregateIR, write: SaveWrite): string[] {
   const out: string[] = [];
   for (const p of savePreconditionsOf(agg, write)) {
     walkExprDeep(p.predicate, (e) => {
@@ -190,10 +184,7 @@ export interface SaveFailureStep {
  *  the default) raises directly; several distinct errors probe each
  *  precondition in declaration order and raise the first that no longer holds,
  *  the last when each holds alone (a concurrent change raced the write). */
-export function saveFailureSteps(
-  agg: Pick<AggregateIR, "savePreconditions">,
-  write: SaveWrite,
-): SaveFailureStep[] {
+export function saveFailureSteps(agg: AggregateIR, write: SaveWrite): SaveFailureStep[] {
   const preconditions = savePreconditionsOf(agg, write);
   const errors = [...new Set(preconditions.map((p) => p.error))];
   if (errors.length <= 1) return [{ error: errors[0] ?? SAVE_PRECONDITION_DEFAULT_ERROR }];

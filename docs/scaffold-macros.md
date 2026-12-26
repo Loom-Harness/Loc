@@ -143,7 +143,7 @@ its gate as the api's probe:
 Modal(
   OperationForm(SalesApi.shipOrder, testid: "orders-op-ship"),
   title: label(Order.ship),
-  trigger: Button(label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: !can SalesApi.shipOrder(id))
+  trigger: Button(label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: !can SalesApi.shipOrder(id: id))
 )
 ```
 
@@ -198,7 +198,7 @@ policy { read Ticket requires currentUser.role == agent }
   columns follow in declaration order.  Detail still shows every field.
 
   ```ddd
-  Column("Ticket", o => Anchor(o.display, to: "/tickets/" + o.id)),
+  Column("Ticket", o => Anchor(o.display, to: Tickets.Detail(o.id))),
   Column("Status", o => EnumBadge(o.status), sortable: true, field: "status"),
   Column("Customer", o => IdLink(o.customer, of: Customer), sortable: true, field: "customer"),
   Column("Created At", o => DateDisplay(o.createdAt), sortable: true, field: "createdAt")

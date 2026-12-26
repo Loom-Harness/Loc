@@ -5,7 +5,12 @@
 // to the mask points, which say independently what the kind answers with.
 
 import { describe, expect, it } from "vitest";
-import { ENTRY_KINDS, type EntryReads } from "../../../src/ir/plan/entry-surface.js";
+import { entryReadName } from "../../../src/ir/plan/disclosures.js";
+import {
+  ENTRY_KINDS,
+  type EntryKind,
+  type EntryReads,
+} from "../../../src/ir/plan/entry-surface.js";
 
 const rows = Object.entries(ENTRY_KINDS) as [string, { masks: string; reads: EntryReads }][];
 
@@ -32,5 +37,19 @@ describe("entry read join points", () => {
     for (const [kind, { reads }] of rows)
       if (typeof reads === "object" && "none" in reads)
         expect(reads.none.length, kind).toBeGreaterThan(20);
+  });
+
+  it("names a read for its observers: the handler, else what it reads", () => {
+    const trigger = { via: "http", method: "get", path: "" } as const;
+    const name = (kind: EntryKind, owner: Parameters<typeof entryReadName>[0]["owner"]) =>
+      entryReadName({ kind, owner, trigger });
+    expect(name("getById", { aggregate: "Visit", handler: "GetVisitById" })).toBe("GetVisitById");
+    expect(name("history", { aggregate: "Visit" })).toBe("Visit.history");
+    expect(name("queryProjection", { projection: "VisitCard" })).toBe("VisitCard");
+    expect(name("workflowInstances", { workflow: "Stay" })).toBe("Stay");
+    // A command that answers rows keeps the name its writes run under.
+    expect(name("operation", { aggregate: "Visit", operation: "close" })).toBe("close");
+    expect(name("create", { aggregate: "Visit" })).toBeUndefined();
+    expect(name("realtimeEvents", {})).toBeUndefined();
   });
 });

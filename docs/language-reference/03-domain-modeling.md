@@ -4,7 +4,7 @@ The core building blocks of a bounded context: `aggregate` roots (and their head
 
 > **Grammar:** `Aggregate`, `ValueObject`, `EntityPart`, `EventDecl`, `EnumDecl`, `Property`, `Containment`, `FieldAccess`, `SensitivityClause`, `Unique`, `CommandHandler`, `QueryHandler` · **Validators:** `loom.bare-aggregate-in-type`, `loom.cross-aggregate-entity-part`, `loom.entity-field-modifier`, `loom.entity-field-optional-collection`, `loom.token-nullable`, `loom.field-default-not-constant`, `loom.version-field-collision`, `loom.unique-unknown-field` / `-duplicate-column` / `-collection-field` / `-valueobject-field` / `-on-event-sourced` / `-missing-tenant-scope`, `loom.resource-layout-on-event-sourced`, `loom.duplicate-field`, `loom.duplicate-enum-value`, `loom.valueobject-shadows-root`, `loom.enum-shadows-root`, `loom.query-handler-saves`, `loom.command-handler-multi-aggregate`, `loom.handler-missing-body` / `loom.extern-handler-has-body`, `loom.route-handler-unresolved` · scope provider in [`src/language/ddd-scope.ts`](../../src/language/ddd-scope.ts) · **See also:** [Members](#members-of-an-aggregate-a-part-and-a-value-object) · **Docs:** [`../capabilities.md`](../capabilities.md)
 
-Every backend reads the same fully-resolved IR, so the table layout is structurally identical across platforms — only the host-language member casing and idiom differ. The tabs below are **real generated output**; one system fixture with a `node`, `dotnet`, `java`, `python`, and `elixir` deployable over the same context (the `Order` aggregate carries `has crud` so the create/update wire exists) produces every tab.
+Every backend reads the same fully-resolved IR, so the table layout is structurally identical across platforms — only the host-language member casing and idiom differ. The tabs below are **real generated output**; one system fixture with a `node`, `dotnet`, `java`, `python`, and `elixir` deployable over the same context (the `Order` aggregate carries `has crud` so the create/update wire exists) produces every tab. The fixture declares its plurals in a top-level [`language`](24-language-dictionary.md) block (`language Shop { term Order { plural: Orders } }`, one `term` per aggregate and part), which is why tables and paths read `orders`; nothing is pluralised by rule, so without one they are spelled as the name is written (`"orders"."order"`, `/api/order`).
 
 ## `aggregate`
 
@@ -12,14 +12,14 @@ An `aggregate` is a consistency root. It owns a table, gets a synthetic `Name id
 
 ```
 (abstract)? aggregate Name (extends Base)?
-    ( persistedAs: eventLog|state )*   // order-independent
-    (with Cap, macro(...))? { members }
+    ( persistedAs: eventLog|state )*            // before any `is` / `has`
+    ( is Cap, …  |  has macro(...), … )* { members }
 ```
 
 - **prefix** — `abstract` (what the declaration *is*; see [Inheritance](08-inheritance-and-polymorphism.md), together with `extends` and the binding's `inheritanceUsing:` map).
 - **header region**, after the name, any order — `persistedAs:` the truth kind (default `state`).
 - **physical layout** is not on the header: `shape: { Cart: document }` (default `relational`; `embedded` folds contained parts into JSONB columns, `document` stores the whole aggregate as one `(id, data, version)` JSONB row) and `inheritanceUsing:` are per-aggregate maps on the context's `resource` binding ([Per-aggregate layout](14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing)). An entry naming a `persistedAs: eventLog` aggregate is rejected, `loom.resource-layout-on-event-sourced`.
-- **`with`** — capabilities and macros mixed in ([Capabilities](11-capabilities-filters-stamps.md), [Macros](22-macros.md)).
+- **`is` / `has`** — capabilities after `is` ([Capabilities](11-capabilities-filters-stamps.md)), macros after `has` ([Macros](22-macros.md)). Either word may repeat, in any order, and a bare name after a comma continues the word before it (`aggregate Note is tenantOwned, timestamped has crud`). There is no `with`.
 
 ```ddd
 context Orders {
@@ -31,7 +31,7 @@ context Orders {
 
 The implicit `id` is a branded/strongly-typed key (`guid` → UUID), the root gets a private constructor + a public `create(...)` factory + a `_create(state)` rehydrator, and a table is emitted with `id` as the primary key.
 
-**A public `create(...)` factory is not a public `POST` route.** Declaring an aggregate gets you a table and read routes; it does not get you a way to put a row in one. Unless something in the model actually constructs it — a declared `create`, `has crud`, an `Agg.create(…)` in a workflow or `commandHandler`, a `seed` row, or an `apply` fold — `POST /api/<plural>` answers `405` and the table can only ever be empty. That is legal (a table fed by a migration or an out-of-band importer is a real design), so it is reported as advice rather than a warning: `loom.aggregate-not-constructible`, under the `Suggestions:` heading, never affecting the exit code. Creating a SUBTYPE writes its base's row, so a base with a constructible subtype is not flagged.
+**A public `create(...)` factory is not a public `POST` route.** Declaring an aggregate gets you a table, and `routes(of:)` prints its read routes; it does not get you a way to put a row in one. Unless something in the model actually constructs it — a declared `create`, `has crud`, an `Agg.create(…)` in a workflow or `commandHandler`, a `seed` row, or an `apply` fold — `POST /api/<plural>` answers `405` and the table can only ever be empty. That is legal (a table fed by a migration or an out-of-band importer is a real design), so it is reported as advice rather than a warning: `loom.aggregate-not-constructible`, under the `Suggestions:` heading, never affecting the exit code. Creating a SUBTYPE writes its base's row, so a base with a constructible subtype is not flagged.
 
 ::: tabs backend
 == node
@@ -88,6 +88,8 @@ end
 
 **Optimistic concurrency is opt-in.** An aggregate that applies `is optimisticallyConcurrent` gets `rowVersion: int token = 1`: its table carries `row_version INTEGER NOT NULL DEFAULT 1`, every save is a guarded `UPDATE … WHERE id = $1 AND row_version = $2`, and a stale write answers **409**. The `rowVersion` field rides the wire as a `token` (read and echoed back as `If-Match`). Without the capability the last write wins, except over a delete: a row deleted since it was loaded stays deleted, and the save answers **404** (**409** with the capability). `version` is an ordinary field name. A non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, collides (`loom.version-field-collision`); a plain `rowVersion: int` — what `unfold` ejects — is accepted as the counter itself. See [`../capabilities.md`](../capabilities.md).
 
+Every routed operation saves the row and bumps `rowVersion`, including an operation that changes no field.
+
 A `shape: document` aggregate keeps the same repository surface over a blob table:
 
 ```sql
@@ -126,6 +128,8 @@ context Orders {
 ```
 
 `total: Money` flattens into prefixed root columns; the type emits as an immutable record / embeddable.
+
+An optional value object stored as columns (`addr: Addr?`) reads back as absent when all its required columns are empty, or all its columns when it has no required field; `loom.valueobject-no-required-field` suggests making one required. On node, reading a row trusts the store: value-object and part invariants are not re-run.
 
 ::: tabs backend
 == node
@@ -452,6 +456,8 @@ Raising one (`emit OrderPlaced { … }`) and the `apply(e: OrderPlaced) { … }`
 
 On an event a log holds (one an event-sourced aggregate or workflow applies), a field may declare a constant default: `channel: string = "legacy"`. A stored payload lacking the field reads it. Changes to such an event are checked by the migration chain — [A stored event changes only compatibly](../migrations.md#a-stored-event-changes-only-compatibly--loommigration-stored-event).
 
+Events have no versions and no upcasters. For an incompatible change to a logged event, declare a new event name and keep the old one declared while the log holds it.
+
 An event header takes `is` items only (a macro there is `loom.macro-word-mismatch`). In a tenant system an event carries a tenant only when it is `tenantOwned` (`event OrderPlaced is tenantOwned { … }`, or any event of a `has multitenancy` context); every other event is shared ([`../tenancy.md`](../tenancy.md#an-events-tenant-and-shared-data)).
 
 ## Event-sourced aggregates — `persistedAs: eventLog`
@@ -610,6 +616,8 @@ context Orders {
 ```
 
 The default surfaces in the input DTO (the field becomes optional, defaulting server-side) and as the value seeded when absent.
+
+A constant default is also the column's database default, and it stays there permanently. A required field added to a table that has rows needs that default or a `migration` backfill ([Destructive changes](../migrations.md#destructive-changes--the---allow-destructive-gate)).
 
 ::: tabs backend
 == node
@@ -1142,7 +1150,7 @@ context Orders {
 == node
 ```ts
 // http/ordersApi-routes.ts — one createRoute per `route`, body inlined
-app.openapi(
+serve(app,
   createRoute({
     method: "post", path: "/orders/close", tags: ["OrdersApi"], operationId: "ordersCloseOrder",
     request: { body: { content: { "application/json": { schema: z.object({ orderId: z.string().uuid() }) } } } },
@@ -1155,7 +1163,7 @@ app.openapi(
     const o = await orders.getById(cmd.orderId);
     o.close();
     await orders.save(o);
-    return c.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
+    return answer(c, orderWire(o), 200);
   },
 );
 ```

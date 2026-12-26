@@ -7,6 +7,7 @@ import {
   type MembershipRolePlan,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
+import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
@@ -18,6 +19,7 @@ import {
 import { contextStaticSubpathRoutes } from "../../../ir/util/api-surface.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
+import { mergedFrom } from "../../../ir/util/merge-contexts.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
   MISSING_FILE_PART_DETAIL,
@@ -66,6 +68,7 @@ import {
   routesModule,
 } from "../layout.js";
 import { openRepository } from "../open-repository.js";
+import { recordsFoldedRows, recordsRow } from "../read-record.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
@@ -473,6 +476,9 @@ export function renderHttpIndex(
      *  idempotency key answers once (`keepsIdempotencyStore`).  Absent →
      *  byte-identical output. */
     idempotencyKeys?: boolean;
+    /** A request may leave a write that survives its rollback
+     *  (`platform/settled-writes.ts`).  Absent → byte-identical output. */
+    settledWrites?: boolean;
     /** Bytes a declared `bytes` field may add to a request's body. */
     bytesAllowance?: number;
     /** The deployable caches by-id reads (`cache/by-id-cache.ts`): imported
@@ -503,6 +509,7 @@ export function renderHttpIndex(
   const fileUpload = options.fileUpload;
   const files = fileUpload && {
     upload: ref(tsNamed(NODE_MODULES.filesStore, "uploadFile")),
+    uploaded: ref(tsNamed(NODE_MODULES.filesWire, "fileWire")),
     download: ref(tsNamed(NODE_MODULES.filesStore, "downloadFile")),
   };
   // Persistence selection (D-REALIZATION-AXES) — the `db` handle createApp
@@ -520,9 +527,15 @@ export function renderHttpIndex(
   // Polymorphic base reads (aggregate-inheritance.md) — the paged
   // `GET /api/<bases>` of each abstract base whose read is routed, on either
   // persistence adapter.
+  const hosted = mergedFrom(ctx);
   const routedBases = ctx.aggregates.filter((a) => a.isAbstract && !!routedPolymorphicRead(a, ctx));
   const baseImports = routedBases.flatMap(baseRoutesImports);
-  const baseRoutes = routedBases.map(baseRoutesMount);
+  const baseRoutes = routedBases.map((b) =>
+    baseRoutesMount(
+      b,
+      hosted.some((c) => c.aggregates.includes(b) && recordsRow(b, c)),
+    ),
+  );
   const aggregateRoutes = aggregates.map((a) => {
     // Aggregates with a provenanced public operation also receive `db` +
     // `events` so the route can run its save + provenance flush in one
@@ -616,7 +629,7 @@ export function renderHttpIndex(
     ? `  app.route("${API_BASE_PATH}/workflows", ${T.workflowsRoutes}(db, events));`
     : null;
   const projectionMount = hasProjections
-    ? `  app.route("${API_BASE_PATH}/projections", ${T.projectionsRoutes}(db));`
+    ? `  app.route("${API_BASE_PATH}/projections", ${T.projectionsRoutes}(db${hosted.some(recordsFoldedRows) ? ", events" : ""}));`
     : null;
   // Query-time projection router — a second sub-app mounted at the same
   // `/projections` prefix (Hono merges routers by prefix); reads through the
@@ -700,7 +713,7 @@ export function renderHttpIndex(
         `    }`,
         `    const bytes = new Uint8Array(await file.arrayBuffer());`,
         `    const contentType = file.type || "application/octet-stream";`,
-        `    return c.json(await ${files!.upload}(db, bytes, contentType), 201);`,
+        `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${files!.uploaded}(await ${files!.upload}(db, bytes, contentType)), 201);`,
         `  });`,
         `  // File download — only to a caller entitled to the row that holds it.`,
         `  app.get("${FILES_PATH}/:key", async (c) => {`,
@@ -749,6 +762,7 @@ export function renderHttpIndex(
   ]);
   if (rootHasUniqueKeys) rootProblemStatuses.add(rootUniquenessStatus);
   if (rootNeedsConcurrency) rootProblemStatuses.add(rootConcurrencyStatus);
+  if (fileUpload) rootProblemStatuses.add(UPSTREAM_FAILED.status);
   const rootProblemUnion = [...rootProblemStatuses].sort((a, b) => a - b).join(" | ");
   const rootLadderErrorClasses = [
     "AggregateNotFoundError",
@@ -764,7 +778,7 @@ export function renderHttpIndex(
     // from a mounted sub-app has a request id to correlate on — same read, same
     // cast bridge as the sub-routers use.
     `    const traceId = c.get("requestId") ?? "";`,
-    `    const problem = (status: ${rootProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `    const problem = (status: ${rootProblemUnion}, title: string, detail: string, code: string, params?: Parameters<typeof problemParams>[2]) => ${T.answerProblem}(c, status, { title, detail, code, ...problemParams(code, c.req.path, params) }, { "x-request-id": traceId });`,
     `    if (err instanceof ${T.ForbiddenError}) {`,
     `      ${renderHonoBaseLogCall("forbidden", `message: err.message, status: ${rootForbiddenStatus}`)}`,
     '      recordDomainFault("forbidden");',
@@ -807,6 +821,14 @@ export function renderHttpIndex(
         ]
       : []),
     ...savePreconditionArmLines([ctx]),
+    // The file routes call the object store from this app.
+    ...(fileUpload
+      ? [
+          `    if (err instanceof ${T.UpstreamFailed}) {`,
+          `      return problem(${UPSTREAM_FAILED.status}, ${JSON.stringify(UPSTREAM_FAILED.title)}, ${JSON.stringify(UPSTREAM_FAILED.detail)}, ${JSON.stringify(UPSTREAM_FAILED.code)});`,
+          "    }",
+        ]
+      : []),
     `    if (err instanceof ${T.ExternHandlerError}) {`,
     `      ${renderHonoBaseLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")}`,
     // RS-28 — sanitized: the operator gets op + aggregate + the inner message on
@@ -842,7 +864,9 @@ export function renderHttpIndex(
       tsImportSlot(NODE_MODULES.projections),
       tsImportSlot(NODE_MODULES.queryProjections),
       ...explicitRouterImports,
-      ...(fileUpload ? [tsImportSlot(NODE_MODULES.filesStore)] : []),
+      ...(fileUpload
+        ? [tsImportSlot(NODE_MODULES.filesStore), tsImportSlot(NODE_MODULES.filesWire)]
+        : []),
       tsImportSlot("@mikro-orm/postgresql"),
       tsImportSlot("drizzle-orm/node-postgres"),
       tsImportSlot(barrel("schema")),
@@ -896,6 +920,13 @@ export function renderHttpIndex(
       "  // inbound X-Request-Id header so callers can thread their",
       "  // own id through.",
       '  app.use("*", requestIdMiddleware);',
+      ...(options.settledWrites
+        ? [
+            "  // Ahead of everything that opens a transaction: writes that survive a",
+            "  // rollback run here, once the request's own have settled.",
+            `  app.use("*", ${ref(tsNamed(NODE_MODULES.settledWrites, "settledWrites"))}(db));`,
+          ]
+        : []),
       ...renderHonoSecureHeaders(),
       "  // CORS: the compose stack sets CORS_ORIGIN to the frontend origin(s) —",
       "  // a comma-separated allowlist.  When set, only those origins are",

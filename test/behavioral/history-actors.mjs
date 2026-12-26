@@ -350,7 +350,7 @@ export async function run() {
       const leaked = ["support-7f3", "sam.support", "carol@a1.test", B1].filter((s) => trail.text.includes(s));
       check("bare: " + path + " holds nothing else of theirs, and nobody's email", leaked.length === 0, leaked);
       check("bare: " + path + " keeps the stored copy of the tenant's own actor",
-        own?.id === "carol" && own.homeOrg === A1 && !("kind" in own), own);
+        own?.id === "carol" && own.homeTenant === A1 && !("kind" in own), own);
     }
     // The audit store: the same rows, read whole.
     const items = (r) => r.body?.items ?? r.body ?? [];
@@ -367,7 +367,7 @@ export async function run() {
       check("audit store: " + name + " holds nothing else of theirs, and nobody's email", raw.length === 0, raw);
     }
     check("audit store: the tenant's own actor is kept as stored",
-      entryOf(items(list), "own")?.actor?.homeOrg === A1, entryOf(items(list), "own"));
+      entryOf(items(list), "own")?.actor?.homeTenant === A1, entryOf(items(list), "own"));
     // \`read AuditEntry\` is the grant to what was recorded: no mask is applied to it.
     const masked = await send(carol, "GET", "/api/accounts/" + acct);
     check("audit store: a recorded value is shown as recorded to a caller its field's mask refuses",

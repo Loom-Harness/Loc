@@ -17,6 +17,7 @@ import type {
   ExprIR,
   SystemIR,
 } from "../../types/loom-ir.js";
+import { fieldMask } from "../../util/mask-of.js";
 import { isDocumentShaped, resolveDataSourceConfig } from "../../util/resolve-datasource.js";
 import { stampValueReadsAggregate } from "../../util/stamp-self-read.js";
 import { walkExprDeep } from "../../util/walk.js";
@@ -298,7 +299,7 @@ export function validateGuardPrincipalWithoutAuth(
       ];
       for (const agg of maskOwners) {
         for (const f of agg.fields) {
-          if (!readsPrincipal(f.maskUnless)) continue;
+          if (!readsPrincipal(fieldMask(f))) continue;
           diags.push({
             severity: "error",
             message: diagMessage("loom.field-mask-principal-without-auth", {

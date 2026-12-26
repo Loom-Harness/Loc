@@ -33,7 +33,7 @@ system Ops {
       // Carried by the same channel, subscribed by NOBODY.  A broadcast
       // channel delivers everything it carries to every subscriber, so this
       // is the shape the consumer must still be able to decode.
-      event WorkOrderCancelled {
+      published event WorkOrderCancelled {
         workOrder: WorkOrder id
         at: datetime
         reason: string

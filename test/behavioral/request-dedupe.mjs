@@ -6,6 +6,8 @@
 //   mismatch     the same key with another body answers 422   → the stored request hash
 //   query        the same key with another query answers 422  → the query is hashed
 //   other-caller the same key from another caller answers 403 → the caller scope
+//   changed-claims the same user with another role answers 403 → the scope is the
+//                whole principal
 //   unkeyed      a request without the header runs every time
 //
 //   node request-dedupe.mjs        (from test/behavioral, after `npm ci`)
@@ -43,12 +45,12 @@ export async function run() {
     ${applyMigrationsStmt(dir, "db")}
     registerOidcVerifier();
     const app = createApp(drizzle(db, { schema }));
-    const send = async (path, body, { key, user = "u1" } = {}) => {
+    const send = async (path, body, { key, user = "u1", role = "admin" } = {}) => {
       const res = await app.fetch(new Request("http://x" + path, {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          authorization: bearer({ id: user, role: "admin" }),
+          "x-dev-claims": Buffer.from(JSON.stringify({ id: user, role })).toString("base64"),
           ...(key ? { "idempotency-key": key } : {}),
         },
         body: JSON.stringify(body),
@@ -82,6 +84,10 @@ export async function run() {
     const stranger = await send("/api/counters", { code: "R1" }, { key: "k1", user: "u2" });
     check("other-caller: another caller presenting the key answers 403 and runs nothing",
       stranger.status === 403 && (await rows("R1")).length === 1, stranger);
+
+    const demoted = await send("/api/counters", { code: "R1" }, { key: "k1", role: "viewer" });
+    check("changed-claims: the same user with another role is refused the stored answer",
+      demoted.status === 403 && !demoted.body.includes(id), demoted);
 
     await send("/api/counters", { code: "U1" });
     await send("/api/counters", { code: "U1" });

@@ -4,8 +4,9 @@
 //   loom.effect-in-transaction — a call that causes an outside effect (a
 //     stored object, a queued job, a sent mail, a POST or any other non-GET
 //     call to another service, a port `effect`) runs inside a database transaction: a command
-//     handler's body or the value it returns, a `transactional` workflow's command `create`, or a
-//     reaction (`on` reactor, event-triggered `create`), which always runs in
+//     handler's body or the value it returns, the command `create` of a workflow
+//     that is `transactional` or keeps its instance, or a reaction (`on`
+//     reactor, event-triggered `create`), which always runs in
 //     one.  The effect is not undone if the transaction rolls back.  A read
 //     is never flagged.
 //
@@ -99,21 +100,30 @@ export function validateTransactionHints(ctx: BoundedContextIR, diags: LoomDiagn
     }
   }
   for (const wf of ctx.workflows) {
+    const keepsInstance = wf.correlationField !== undefined;
     for (const body of workflowTransactionBodies(wf)) {
       const where = `workflow '${wf.name}' ${body.label}`;
+      const at = { source: `${ctx.name}/${wf.name}`, origin: wf.origin };
       for (const call of effectCalls(
         body.statements,
         body.create && createAnswers.get(body.create),
       )) {
-        diags.push({
-          severity: "warning",
-          code: "loom.effect-in-transaction",
-          message: body.reaction
-            ? diagMessage("loom.effect-in-transaction#reaction", { where, call })
-            : diagMessage("loom.effect-in-transaction#command", { where, call }),
-          source: `${ctx.name}/${wf.name}`,
-          origin: wf.origin,
-        });
+        if (!body.reaction && keepsInstance)
+          diags.push({
+            severity: "warning",
+            code: "loom.effect-in-transaction",
+            message: diagMessage("loom.effect-in-transaction#instance", { where, call }),
+            ...at,
+          });
+        else
+          diags.push({
+            severity: "warning",
+            code: "loom.effect-in-transaction",
+            message: body.reaction
+              ? diagMessage("loom.effect-in-transaction#reaction", { where, call })
+              : diagMessage("loom.effect-in-transaction#command", { where, call }),
+            ...at,
+          });
       }
     }
   }

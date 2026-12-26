@@ -1,0 +1,3 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#96d0f064ef :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge"}
+}

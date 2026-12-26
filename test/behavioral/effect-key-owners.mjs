@@ -10,6 +10,7 @@
 //                                                          → the `handler` part
 //   retry      a caller's request that runs again under its key repeats its effect
 //              under the same key, so it happens once     → the `id` part
+//   port       the same three, for the key a port adapter is handed
 //   purge      a result is dropped with what it answers: 24 hours for a request's,
 //              the outbox's window for a message's        → `SEND_RESULT_RETENTION`
 //
@@ -36,6 +37,14 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
 const LEDGER_URL = "http://ledger.test";
+
+/** The `FakeBank` adapter: records the key of each payment by its `ref`. */
+const BANK = `import type { Sales$Bank } from "../platform/resources/ports";
+export const payments: { ref: string; key: string }[] = ((globalThis as any).__payments = []);
+export const fakeBank = (): Sales$Bank => ({
+  async pay(ref, opts) { payments.push({ ref, key: opts.idempotencyKey }); },
+});
+`;
 
 /** What both entries share: requests as a tenant's user, and waiting. */
 const SHARED = `
@@ -143,6 +152,23 @@ export async function run() {
     await until(delivered(q));
     const reactions = [...keysOf("first"), ...keysOf("second")];
     check("reactions: two workflows on one event call with two keys", reactions.length === 2 && reactions[0] !== reactions[1], reactions);
+    // The port: the same keys, handed to an adapter.
+    const payments = globalThis.__payments;
+    const paid = (ref) => payments.filter((c) => c.ref === ref).map((c) => c.key);
+    await forget();
+    await call("acme", "/pay-one", { ref: "p1" }, "k1");
+    await forget();
+    await call("acme", "/pay-one", { ref: "p1" }, "k1");
+    await forget();
+    await call("globex", "/pay-one", { ref: "p2" }, "k1");
+    await forget();
+    await call("acme", "/pay-two", { ref: "p3" }, "k1");
+    const [own, repeated] = paid("p1");
+    check("port: a caller's request that runs again pays under the same key", paid("p1").length === 2 && own === repeated, payments);
+    check("port: another caller's request, and another handler, pay under their own", new Set([own, ...paid("p2"), ...paid("p3")]).size === 3, payments);
+    check("port: two workflows on one event pay under two keys", new Set([...paid("first"), ...paid("second")]).size === 2, payments);
+
+    calls.push(...payments);
     check("no key shows the client's key or who called", calls.every((c) => !/k1|acme|globex/.test(c.key)), calls);
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
@@ -242,6 +268,10 @@ async function runModel(model, label, mikro, entrySource) {
     const text = readFileSync(join(HERE, model), "utf8");
     const src = join(genDir, "system.ddd");
     writeFileSync(src, mikro ? text.replace("platform: node", "platform: node { persistence: mikroorm }") : text);
+    if (model === "effect-key-owners.ddd") {
+      mkdirSync(join(genDir, "shop", "adapters"), { recursive: true });
+      writeFileSync(join(genDir, "shop", "adapters", "fake-bank.ts"), BANK);
+    }
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     const dir = join(genDir, "shop");
     // The harness installs drizzle and PGlite; MikroORM is the generated project's.

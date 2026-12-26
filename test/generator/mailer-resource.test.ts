@@ -50,7 +50,7 @@ describe("mailer resource — hono/node", () => {
     const files = await generateSystemFiles(src("node", "smtp"));
     const mod = files.get("d/platform/resources/smtp.ts")!;
     expect(mod).toMatch(/import nodemailer from "nodemailer";/);
-    expect(mod).toMatch(/mailFrom = process\.env\.MAIL_FROM \?\? "no-reply@acme.test"/);
+    expect(mod).toMatch(/mailFrom = process\.env\.MAIL_FROM \|\| "no-reply@acme.test"/);
     expect(mod).toMatch(
       /export async function mail\$send\(to: string, subject: string, body: string\)/,
     );

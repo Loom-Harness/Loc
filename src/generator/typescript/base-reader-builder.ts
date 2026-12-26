@@ -49,6 +49,7 @@ import { camelId, DOMAIN_NAMES, opGetById, opList, SCHEMA_NAMES } from "../_symb
 import { aggregateWireName, aggregateWireRef } from "./aggregate-wire-names.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
+import { mikroQueryMember } from "./emit/mikroorm-work.js";
 import { instanceLocal } from "./instance-names.js";
 import {
   aggregateModule,
@@ -58,9 +59,16 @@ import {
   repositoryModule,
   routesModule,
 } from "./layout.js";
-import { openRepository } from "./open-repository.js";
-import { ownHandle } from "./own-handle.js";
+import {
+  OWN_CALLER,
+  openOnWork,
+  openRepository,
+  queryMember,
+  STORE_WORK,
+  workMember,
+} from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
+import { recordedAnswer, recordsRow, servedArg, servedParam } from "./read-record.js";
 import { renderTsExpr } from "./render-expr.js";
 import { hydrateRootExpr } from "./repository-find-hydrate.js";
 import {
@@ -195,7 +203,7 @@ export function buildBaseReaderFile(
   const table = repoTableName(base, ctx);
   // The root's restrictions and each subtype's own, kind-guarded: the generated
   // scope helper of the polymorphic read (`db/read-scopes.ts`).
-  const scope = drizzleScopeCall(base, ctx);
+  const scope = drizzleScopeCall(base, ctx, { by: OWN_CALLER });
   const where = (extra?: string): string => {
     const terms = [extra, scope].filter((t): t is string => !!t);
     if (terms.length === 0) return "";
@@ -227,31 +235,30 @@ export function buildBaseReaderFile(
     `// kind-guarded, in one global order; each row hydrates as its \`kind\`.`,
     `// Read-only; writes go through the per-concrete repos.`,
     `export class ${base.name}Repository {`,
-    `  private readonly db: ${DB};`,
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
-    `  constructor(db: ${DB}, events: ${TT.DomainEventDispatcher}) {`,
-    `    this.db = ${ownHandle(database)};`,
+    ...workMember(database).slice(0, -1),
     ...concretes.map(
-      (c) => `    this.${repoField(c.name)} = ${openRepository(repoCtor(c.name), "db", "events")};`,
+      (c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name), "this.work")};`,
     ),
     `  }`,
     "",
+    ...queryMember(DB),
     `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${base.name} | null> {`,
-    `    const rows = await this.db.select().from(schema.${table})${where(`eq(schema.${table}.id, id)`)};`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${table})${where(`eq(schema.${table}.id, id)`)});`,
     `    return (await this.hydrate(rows))[0] ?? null;`,
     `  }`,
     "",
     `  async findAll(): Promise<${base.name}[]> {`,
-    `    const rows = await this.db.select().from(schema.${table})${where()}.orderBy(${orderBy});`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${table})${where()}.orderBy(${orderBy}));`,
     `    return this.hydrate(rows);`,
     `  }`,
     "",
     `  async findPage(page: number, pageSize: number): Promise<{ items: ${base.name}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
     `    const offset = (page - 1) * pageSize;`,
-    `    const countRows = await this.db.select({ value: count() }).from(schema.${table})${where()};`,
+    `    const countRows = await this.#query((__conn) => __conn.select({ value: count() }).from(schema.${table})${where()});`,
     `    const total = Number(countRows[0]?.value ?? 0);`,
     `    const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;`,
-    `    const rows = await this.db.select().from(schema.${table})${where()}.orderBy(${orderBy}).limit(pageSize).offset(offset);`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${table})${where()}.orderBy(${orderBy}).limit(pageSize).offset(offset));`,
     `    return { items: await this.hydrate(rows), page, pageSize, total, totalPages };`,
     `  }`,
     "",
@@ -287,7 +294,6 @@ export function buildBaseReaderFile(
     ...derivedImports(fullBody, [
       { from: barrel("schema"), namespace: "schema" },
       { from: barrel("read-scopes"), values: [drizzleScopeFnName(base)] },
-      { from: barrel("events"), types: ["DomainEventDispatcher"] },
     ]),
     tsImportSlot(authModule("user-types")),
     ...derivedImports(fullBody, [
@@ -324,15 +330,20 @@ export function buildBaseWireFile(
   base: EnrichedAggregateIR,
   read: PolymorphicRead,
   masked: ReadonlySet<string>,
+  ctx: EnrichedBoundedContextIR,
 ): string {
-  const param = masked.size > 0 ? `, currentUser: ${TT.User} | null` : "";
+  const recorded = new Set(
+    ctx.aggregates.filter((a) => !a.isAbstract && recordsRow(a, ctx)).map((a) => a.name),
+  );
+  const records = read.variants.some((v) => recorded.has(v.aggregate));
+  const param = `${masked.size > 0 ? `, currentUser: ${TT.User} | null` : ""}${records ? servedParam() : ""}`;
   const arm = ref(tsNamed(NODE_MODULES.wire, "wireArm"));
   const instance = instanceLocal(base);
   return lines(
     "// Auto-generated.  Do not edit by hand.",
     `export function ${aggregateWireName(base.name)}(${instance}: ${refType(tsNamed(aggregateModule(base.name), base.name))}${param}) {`,
     ...read.variants.map((v) => {
-      const wire = `${aggregateWireRef(v.aggregate)}(${instance}${masked.has(v.aggregate) ? ", currentUser" : ""})`;
+      const wire = `${aggregateWireRef(v.aggregate)}(${instance}${masked.has(v.aggregate) ? ", currentUser" : ""}${recorded.has(v.aggregate) ? servedArg : ""})`;
       return `  if (${instance} instanceof ${ref(tsNamed(aggregateModule(v.aggregate), v.aggregate))}) return ${arm}(${JSON.stringify(v.tag)}, ${wire});`;
     }),
     `  throw new Error("unknown ${base.name} subtype");`,
@@ -365,10 +376,8 @@ export function buildTpcBaseReaderFile(
     `// order before paging.  Read-only; writes go through the per-concrete repos.`,
     `export class ${base.name}Repository {`,
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
-    `  constructor(db: ${DB}, events: ${TT.DomainEventDispatcher}) {`,
-    ...concretes.map(
-      (c) => `    this.${repoField(c.name)} = ${openRepository(repoCtor(c.name), "db", "events")};`,
-    ),
+    `  constructor(work: ${STORE_WORK}) {`,
+    ...concretes.map((c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name))};`),
     `  }`,
     "",
     `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${base.name} | null> {`,
@@ -403,7 +412,6 @@ export function buildTpcBaseReaderFile(
     ...derivedImports(body, [
       ...(mikro ? [] : [{ from: "drizzle-orm/node-postgres", types: ["NodePgDatabase"] }]),
       ...(mikro ? [] : [{ from: barrel("schema"), namespace: "schema" }]),
-      { from: barrel("events"), types: ["DomainEventDispatcher"] },
     ]),
     tsImportSlot(authModule("user-types")),
     ...derivedImports(body, [
@@ -432,6 +440,8 @@ export function buildMikroBaseReaderFile(
   concretes: EnrichedAggregateIR[],
   ctx: EnrichedBoundedContextIR,
   read: PolymorphicRead,
+  /** The context's database, on a deployable with several (`ownHandle`). */
+  database?: string,
 ): string {
   const rootRow = rowClassOf(base.name);
   const orderBy = `{ ${read.order.map((t) => `${t.field}: ${JSON.stringify(t.direction)}`).join(", ")} }`;
@@ -463,32 +473,29 @@ export function buildMikroBaseReaderFile(
     `// order; each row hydrates as its \`kind\`.`,
     `// Read-only; writes go through the per-concrete repos.`,
     `export class ${base.name}Repository {`,
-    `  private readonly em: ${TT.EntityManager};`,
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
-    `  constructor(em: ${TT.EntityManager}, events: ${TT.DomainEventDispatcher}) {`,
-    `    this.em = em;`,
+    ...workMember(database).slice(0, -1),
     ...concretes.map(
-      (c) => `    this.${repoField(c.name)} = ${openRepository(repoCtor(c.name), "em", "events")};`,
+      (c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name), "this.work")};`,
     ),
     `  }`,
     "",
+    ...mikroQueryMember(),
+    "",
     `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${base.name} | null> {`,
-    `    const em = this.em.fork({ keepTransactionContext: true });`,
-    `    const row = await em.findOne(${rootRow}, { id: id as string });`,
+    `    const row = await this.#query((em) => em.findOne(${rootRow}, { id: id as string }));`,
     `    return row === null ? null : ((await this.hydrate([row]))[0] ?? null);`,
     `  }`,
     "",
     `  async findAll(): Promise<${base.name}[]> {`,
-    `    const em = this.em.fork({ keepTransactionContext: true });`,
-    `    const rows = await em.find(${rootRow}, {}, { orderBy: ${orderBy} });`,
+    `    const rows = await this.#query((em) => em.find(${rootRow}, {}, { orderBy: ${orderBy} }));`,
     `    return this.hydrate(rows);`,
     `  }`,
     "",
     `  async findPage(page: number, pageSize: number): Promise<{ items: ${base.name}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
-    `    const em = this.em.fork({ keepTransactionContext: true });`,
-    `    const total = await em.count(${rootRow}, {});`,
+    `    const total = await this.#query((em) => em.count(${rootRow}, {}));`,
     `    const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;`,
-    `    const rows = await em.find(${rootRow}, {}, { orderBy: ${orderBy}, limit: pageSize, offset: (page - 1) * pageSize });`,
+    `    const rows = await this.#query((em) => em.find(${rootRow}, {}, { orderBy: ${orderBy}, limit: pageSize, offset: (page - 1) * pageSize }));`,
     `    return { items: await this.hydrate(rows), page, pageSize, total, totalPages };`,
     `  }`,
     "",
@@ -522,7 +529,6 @@ export function buildMikroBaseReaderFile(
         values: [rootRow],
         types: concretes.map((c) => rowClassOf(c.name)),
       },
-      { from: barrel("events"), types: ["DomainEventDispatcher"] },
     ]),
     tsImportSlot(authModule("user-types")),
     ...derivedImports(body, [
@@ -568,7 +574,10 @@ export function buildBaseRoutesFile(
           `        ${forbidden}: { description: ${JSON.stringify(reasonPhrase(forbidden))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
         ]
       : [];
-  const wireArgs = masked.size > 0 ? ", currentUser" : "";
+  const recorded = recordsRow(base, ctx);
+  const wireArgs = `${masked.size > 0 ? ", currentUser" : ""}${recorded ? servedArg : ""}`;
+  const readName = (kind: "find" | "getById"): string => `${B}.${kind}`;
+  const list = `${kit("wirePage")}(result, (r) => ${aggregateWireRef(B)}(r${wireArgs}))`;
   // A base read is served where the api writes it (`plan/base-reads.ts`); any
   // other explicit route on its slot is mounted first and answers it.
   const mounts = (kind: "find" | "getById"): boolean =>
@@ -585,12 +594,12 @@ export function buildBaseRoutesFile(
     `export const ${SCHEMA_NAMES.response(B)} = z.discriminatedUnion("type", [${members.join(", ")}]).openapi("${SCHEMA_NAMES.response(B)}");`,
     `export const ${SCHEMA_NAMES.paged(base.name)} = z.object({ items: z.array(${SCHEMA_NAMES.response(B)}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${SCHEMA_NAMES.paged(base.name)}");`,
     "",
-    `export function ${N.stem(B)}Routes(repo: ${B}Repository): ${T.OpenAPIHono} {`,
+    `export function ${N.stem(B)}Routes(repo: ${B}Repository${recorded ? `, db: ${TT.NodePgDatabase}<typeof ${TT.schema}>, events: ${TT.DomainEventDispatcher}` : ""}): ${T.OpenAPIHono} {`,
     `  const app = newApp();`,
     "",
     ...(mounts("find")
       ? [
-          `  app.openapi(`,
+          `  ${T.serve}(app,`,
           `    createRoute({`,
           `      method: "get",`,
           `      path: "/",`,
@@ -607,14 +616,14 @@ export function buildBaseRoutesFile(
           ...handlerHead,
           `      const params = c.req.valid("query");`,
           `      const result = await repo.findPage(params.page, params.pageSize);`,
-          `      return ${kit("answer")}(c, ${kit("wirePage")}(result, (r) => ${aggregateWireRef(B)}(r${wireArgs})), 200);`,
+          `      return ${kit("answer")}(c, ${recordedAnswer(list, readName("find"), "request")}, 200);`,
           `    },`,
           `  );`,
           "",
         ]
       : []),
     ...(mounts("getById")
-      ? byIdRouteLines(B, handlerHead, forbiddenResponse("getById"), wireArgs)
+      ? byIdRouteLines(B, handlerHead, forbiddenResponse("getById"), wireArgs, readName("getById"))
       : []),
     `  return app;`,
     `}`,
@@ -673,9 +682,10 @@ function byIdRouteLines(
   handlerHead: readonly string[],
   forbiddenResponse: readonly string[],
   wireArgs: string,
+  read: string,
 ): string[] {
   return [
-    `  app.openapi(`,
+    `  ${T.serve}(app,`,
     `    createRoute({`,
     `      method: "get",`,
     `      path: "/{id}",`,
@@ -694,7 +704,7 @@ function byIdRouteLines(
     `      const { id } = c.req.valid("param");`,
     `      const found = await repo.findById(${T.Ids}.${B}Id(id));`,
     `      if (!found) ${tsNotFoundThrow(B, "id")}`,
-    `      return ${kit("answer")}(c, ${aggregateWireRef(B)}(found${wireArgs}), 200);`,
+    `      return ${kit("answer")}(c, ${recordedAnswer(`${aggregateWireRef(B)}(found${wireArgs})`, read, "request")}, 200);`,
     `    },`,
     `  );`,
     "",
@@ -702,6 +712,6 @@ function byIdRouteLines(
 }
 
 /** The `createApp` mount line for a routed polymorphic read. */
-export function baseRoutesMount(base: EnrichedAggregateIR): string {
-  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${N.stem(base.name)}Routes(${openRepository(`${base.name}Repository`, "db", "events")}));`;
+export function baseRoutesMount(base: EnrichedAggregateIR, records: boolean): string {
+  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${N.stem(base.name)}Routes(${openRepository(`${base.name}Repository`, "db", "events")}${records ? ", db, events" : ""}));`;
 }

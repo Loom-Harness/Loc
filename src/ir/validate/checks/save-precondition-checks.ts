@@ -2,6 +2,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
 import { savePreconditionTokenFields } from "../../plan/save-preconditions.js";
 import type { BoundedContextIR, ExprIR, LoomModel } from "../../types/loom-ir.js";
+import { loweredAggregate } from "../../types/lowered.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -97,7 +98,7 @@ export function validateSavePreconditions(
 ): void {
   const errors = errorsInScope(ctx, model);
   for (const agg of ctx.aggregates) {
-    const preconditions = agg.savePreconditions ?? [];
+    const preconditions = loweredAggregate(agg).savePreconditions;
     if (preconditions.length === 0) continue;
     const source = `${ctx.name}/${agg.name}`;
     if (aggregateIsEventSourced(agg)) {

@@ -92,7 +92,7 @@ export function storedDocumentField(field: FieldIR): string {
 /** The predicate guarding `write` on `agg`: every precondition AND-ed, or null
  *  when the write is unguarded.  `only` renders one precondition alone. */
 export function savePreconditionSql(
-  agg: Pick<AggregateIR, "fields" | "savePreconditions">,
+  agg: AggregateIR,
   write: SaveWrite,
   host: SavePreconditionHost,
   only?: SavePreconditionIR,

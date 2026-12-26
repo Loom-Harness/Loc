@@ -9,7 +9,7 @@
         "issue": "#7840",
         "expect": "fail",
         "tests": {
-          "a gate admits the system principal only through isSystem": "expected \"marked\" to be \"new\""
+          "a gate admits the system principal only through isSystem": "expected 3 to be 1"
         },
         "reason": "a frozen backend's system principal passes a negated claim gate (ruling 233 is node-only)"
       },
@@ -17,7 +17,7 @@
         "issue": "#7840",
         "expect": "fail",
         "tests": {
-          "a gate admits the system principal only through isSystem": "expected \"marked\" to be \"new\""
+          "a gate admits the system principal only through isSystem": "expected 3 to be 1"
         },
         "reason": "a frozen backend's system principal passes a negated claim gate (ruling 233 is node-only)"
       },
@@ -25,7 +25,7 @@
         "issue": "#7840",
         "expect": "fail",
         "tests": {
-          "a gate admits the system principal only through isSystem": "expected \"marked\" to be \"new\""
+          "a gate admits the system principal only through isSystem": "expected 3 to be 1"
         },
         "reason": "a frozen backend's system principal passes a negated claim gate (ruling 233 is node-only)"
       },
@@ -33,7 +33,7 @@
         "issue": "#7840",
         "expect": "fail",
         "tests": {
-          "a gate admits the system principal only through isSystem": "expected \"marked\" to be \"new\""
+          "a gate admits the system principal only through isSystem": "expected 3 to be 1"
         },
         "reason": "a frozen backend's system principal passes a negated claim gate (ruling 233 is node-only)"
       },
@@ -41,7 +41,7 @@
         "issue": "#7840",
         "expect": "fail",
         "tests": {
-          "a gate admits the system principal only through isSystem": "expected \"marked\" to be \"new\""
+          "a gate admits the system principal only through isSystem": "expected 3 to be 1"
         },
         "reason": "a frozen backend's system principal passes a negated claim gate (ruling 233 is node-only)"
       }

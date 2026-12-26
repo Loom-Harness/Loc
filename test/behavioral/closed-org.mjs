@@ -111,6 +111,17 @@ export async function run() {
     const before = await enter();
     check("setup: every entry into the open org is admitted", Object.values(before).every((r) => r.status === 200) && toldBefore.status < 300,
       { told: toldBefore, ...Object.fromEntries(Object.entries(before).map(([k, r]) => [k, [r.status, r.text]])) });
+    // A stored answer is replayed only to the principal it was given to, and the
+    // tenant the request operates in is part of the principal.
+    const keyed = (into) => send(ann, "POST", "/api/accounts", { label: "keyed" }, { "idempotency-key": "tenant-key", ...into });
+    const given = await keyed({});
+    const replayed = await keyed({});
+    const elsewhere = await keyed({ "x-tenant-context": A2 });
+    check("replay: the same caller gets the stored answer back", given.status === 201 && replayed.text === given.text,
+      { given, replayed });
+    check("replay: the same user in another tenant is refused the stored answer",
+      elsewhere.status === 403 && /belongs to another caller/.test(elsewhere.body?.detail ?? "") && !elsewhere.text.includes(given.body?.id),
+      elsewhere);
     const records = async () => (await q("select coalesce(sum(count), 0)::int as n from people.access_records"))[0].n;
     const recorded = await records();
 

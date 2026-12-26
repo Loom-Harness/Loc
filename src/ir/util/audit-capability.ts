@@ -19,13 +19,14 @@
 // IR, no Node-only APIs.
 // -------------------------------------------------------------------------
 import type { AggregateIR, BoundedContextIR } from "../types/loom-ir.js";
+import { commandAudited } from "./command-audited.js";
 
 /** True when the aggregate has at least one audited command action
  *  (operation, create, or destroy). */
 export function aggHasAuditedTarget(agg: AggregateIR): boolean {
-  if (agg.operations.some((o) => o.audited)) return true;
-  if ((agg.creates ?? []).some((o) => o.audited)) return true;
-  if ((agg.destroys ?? []).some((o) => o.audited)) return true;
+  if (agg.operations.some((o) => commandAudited(o))) return true;
+  if ((agg.creates ?? []).some((o) => commandAudited(o))) return true;
+  if ((agg.destroys ?? []).some((o) => commandAudited(o))) return true;
   return false;
 }
 

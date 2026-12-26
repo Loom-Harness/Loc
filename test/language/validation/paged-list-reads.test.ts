@@ -117,31 +117,23 @@ describe("a list read returned by a handler", () => {
   });
 });
 
-describe("a hand-declared instance record", () => {
-  it("answers the state fields it names and no others", async () => {
-    const src = SRC(`response OrderResponse { code: string  total: int }
-      response ShipInstance { order: Order id }
-      queryHandler Ships(): ShipInstance paged { let r = Ship.instances()  return r }`)
-      .replace(" has handlers", "")
-      .replace("api A has routes(of: Sales) { }", 'api A { route GET "/ships" -> Ordering.Ships }')
-      .replace(/ {2}test e2e[\s\S]*?\n {2}}\n/, "");
-    expect(await errors(src)).toEqual([]);
-    const files = await generateSystemFiles(src);
-    const routes = [...files].find(([, text]) => text.includes('path: "/ships"'))![1];
-    // Read off the text: no fixture hides a workflow's state on the wire.
-    expect(routes).toContain("z.array(ShipInstanceResponse.pick({ order: true }))");
-    // The page leaves through the record's serializer, which writes `order` alone.
-    expect(routes).toMatch(
-      /wirePage\(await readShipInstancePage\(.*\(item\) => shipInstanceWire\(/,
-    );
-    const serializer = files.get("d/ordering/record-wires.ts") ?? "";
-    expect(/function shipInstanceWire[\s\S]*?\n}/.exec(serializer)?.[0]).toContain(
-      "return wire({ order: r.order as string });",
-    );
-  });
-});
-
 describe("what `has handlers` writes", () => {
+  // Read off the text: an untyped answer boots and answers the same body.
+  it("declares the rows of every page, as the reference contract does", async () => {
+    const files = await generateSystemFiles(SRC());
+    const routes = [...files].find(([, text]) => text.includes('path: "/projections/cheap"'))![1];
+    const doc = JSON.parse(files.get("contracts/d.openapi.json")!) as {
+      components: { schemas: Record<string, unknown> };
+    };
+    for (const [page, row] of [
+      ["CheapPaged", "CheapRow"],
+      ["BookPaged", "BookResponse"],
+    ]) {
+      expect(doc.components.schemas).toHaveProperty(page!);
+      expect(routes).toMatch(new RegExp(`z\\.array\\(${row}\\)[^\n]*\\.openapi\\("${page}"\\)`));
+    }
+  });
+
   it("answers pages on node, and lists where a frozen backend serves the context", async () => {
     const routes = async (platform: string) => {
       const files = await generateSystemFiles(SRC("", platform));

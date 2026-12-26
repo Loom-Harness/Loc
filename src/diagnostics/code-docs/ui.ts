@@ -22,6 +22,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.component-unknown-arg": "15-ui-pages-structure.md#component--reusable-region-tree",
   "loom.component-missing-body": "15-ui-pages-structure.md#component--reusable-region-tree",
   "loom.ui-body-statement-kind": "15-ui-pages-structure.md#state--derived--action",
+  "loom.ui-listener-tagged-field": "15-ui-pages-structure.md#state--derived--action",
+  "loom.ui-effect-in-body": "15-ui-pages-structure.md#state--derived--action",
   "loom.ui-assign-not-state": "15-ui-pages-structure.md#state--derived--action",
   "loom.ui-find-call-arity": "15-ui-pages-structure.md#queryview--page-parameters",
   "loom.ui-body-feature-unsupported": "15-ui-pages-structure.md#state--derived--action",

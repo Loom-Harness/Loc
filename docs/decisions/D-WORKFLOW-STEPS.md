@@ -18,7 +18,7 @@ commit together. A send is delivered now when the deployable hosts the target
 context on the sender's storage; a send to another storage of the same
 deployable cannot join the block's transaction and is refused
 (`loom.workflow-step-cross-storage`). A sent command's `requires` is checked against the workflow's
-caller, or the system principal for a reaction. A command `create` that sends a command runs from its first send in one transaction, so its sends roll back with the body. A workflow's earlier read is
+caller, or the system principal for a reaction. A command `create` that sends a command runs from its first send in one transaction, so its sends roll back with the body; one that keeps state runs in it from loading its instance, so requests for one instance take turns (#8441). A workflow's earlier read is
 not version-checked against the handler's write: the handler re-reads the row,
 so a decision that must hold at the write is guarded by the handler's own
 preconditions.
