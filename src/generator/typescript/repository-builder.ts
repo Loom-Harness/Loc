@@ -20,7 +20,7 @@ import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { aggregateIsAudited, stampImportLine } from "./emit/audit-stamp.js";
 import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
-import { insertAllMember, markedWrites, storedRowType } from "./marked-rows.js";
+import { insertAllMember, removeMethod, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, raiseLine, workMember } from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { admittedTargets, type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
@@ -224,7 +224,7 @@ export function buildRepositoryFile(
     "",
     ...writeAppendedMethodLines(agg, ctx),
     ...(deleteM ? [deleteM, ""] : []),
-    markedWrites(agg, ctx),
+    removeMethod(agg, ctx),
     ...insertAllMember(
       agg,
       ctx,
@@ -380,7 +380,7 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
     );
   }
   return lines(
-    `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+    `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
     ...(observe?.before ?? []),
     ...onHandle(observe, [`    await tx.delete(schema.${tableName}).where(${filter});`]),
     `  }`,
@@ -394,7 +394,10 @@ function deleteObserve(agg: EnrichedAggregateIR): DeleteObserve | undefined {
   if (!observesAt(agg, "delete")) return undefined;
   const principal = `${T.userOf}(this.work.caller)`;
   return {
-    before: [`    const persisted = await this.findById(id);`],
+    before: [
+      // The observers run on the class: a store may, on a row nobody else holds.
+      `    const persisted = (await this.findById(id)) as unknown as ${agg.name} | null;`,
+    ],
     inTx: [
       `      if (persisted !== null) {`,
       ...(observerAppendTargets(agg, "delete").length > 0

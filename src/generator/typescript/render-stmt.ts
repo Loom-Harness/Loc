@@ -11,7 +11,7 @@ import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { escapeTsIdent } from "../../util/naming.js";
 import { domainFloorCode, nodeRulePointer } from "../_i18n/domain-floor.js";
 import { floorRuleText } from "../_i18n/rule-text.js";
-import { ref } from "../_imports/symbol.js";
+import { ref, spellMarkers } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { collectLeaves, indentNested, provTempNames, wrapProvCapture } from "../_stmt/leaves.js";
 import { type LiveStmtTarget, renderStmtChunksWith, renderStmtsWith } from "../_stmt/target.js";
@@ -20,8 +20,14 @@ import type { ChunkMark } from "../_trace/sourcemap.js";
 import { tsLineageValue } from "./codec-spelling.js";
 import { authModule, obsModule } from "./layout.js";
 import { tsProvSibling } from "./prov-names.js";
-import { renderTsExpr, renderTsExprWithMarks, type TsRenderContext } from "./render-expr.js";
-import { T } from "./ts-symbols.js";
+import {
+  ownListOf,
+  renderTsExpr,
+  renderTsExprWithMarks,
+  type TsRenderContext,
+} from "./render-expr.js";
+import { renderModuleType } from "./render-module-expr.js";
+import { T, TT } from "./ts-symbols.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
 
 // ---------------------------------------------------------------------------
@@ -118,8 +124,9 @@ export function renderTsStatementChunks(
   stmts: StmtIR[],
   emitProvenance = false,
   traceCtx: TraceCtx = NO_TRACE,
+  exprCtx?: TsRenderContext,
 ): string[] {
-  return renderStmtChunksWith(stmts, tsStmtTarget(emitProvenance, traceCtx));
+  return renderStmtChunksWith(stmts, tsStmtTarget(emitProvenance, traceCtx, exprCtx));
 }
 
 // `statementSubRegions` moved to src/generator/_trace/sourcemap.ts once the
@@ -197,17 +204,20 @@ function markableExprsOf(s: StmtIR): ExprIR[] {
  *  suppress marks from the rest of the list; the results are simply
  *  concatenated. ONLY meant to be called from the aggregate op-body loop
  *  when a `SourceMapRecorder` is actually threaded in — a flag-off run
- *  never calls this and pays zero extra allocation. */
+ *  never calls this and pays zero extra allocation.  `chunk` is spelled
+ *  (`spellMarkers`): the marks are columns of the emitted text. */
 export function statementExprMarks(s: StmtIR, chunk: string): ChunkMark[] {
   const exprs = markableExprsOf(s);
   const out: ChunkMark[] = [];
   for (const expr of exprs) {
-    const { text, marks } = renderTsExprWithMarks(expr);
+    const { text: marked, marks } = renderTsExprWithMarks(expr);
+    const text = spellMarkers(marked);
+    const at = (offset: number): number => spellMarkers(marked.slice(0, offset)).length;
     if (text.length === 0 || marks.length === 0) continue;
     const first = chunk.indexOf(text);
     if (first === -1 || chunk.indexOf(text, first + 1) !== -1) continue;
     for (const m of marks) {
-      out.push({ start: first + m.start, end: first + m.end, origin: m.origin });
+      out.push({ start: first + at(m.start), end: first + at(m.end), origin: m.origin });
     }
   }
   return out;
@@ -246,7 +256,7 @@ function tsStmtTarget(
       `${INDENT}const ${escapeTsIdent(s.name)} = ${rx(s.expr)};`,
 
     assign: (s, ix) => {
-      const base = `${INDENT}${renderPath(s.target)} = ${rx(s.value)};`;
+      const base = `${INDENT}${renderPath(s.target)} = ${ownListOf(rx(s.value), s.value, s.targetType)};`;
       // NOTE the wrap ORDER: node puts `value_computed` OUTSIDE the provenance
       // capture; .NET / java / python put it inside.  Preserved verbatim — see
       // `withValueComputed`.
@@ -263,7 +273,7 @@ function tsStmtTarget(
     },
 
     add: (s, ix) => {
-      const path = renderPath(s.target);
+      const path = listPath(s.target, s.elementType);
       // An `X id[]` is a set (its join table is keyed by the pair): appending a
       // member already held changes nothing, in memory as in the store.
       const base =
@@ -274,7 +284,7 @@ function tsStmtTarget(
     },
 
     remove: (s, ix) => {
-      const path = renderPath(s.target);
+      const path = listPath(s.target, s.elementType);
       const value = rx(s.value);
       // `xs -= v` removes every element equal to `v`, in place.
       const eq = s.collection ? removeElementEquals(s.elementType, "__rm") : "e === __rm";
@@ -292,13 +302,13 @@ function tsStmtTarget(
       // string literal (a bare `const __ev = {…}` would widen it to `string`
       // and fail the discriminated-union push/apply).
       if (traceCtx.eventSourced) {
-        return `${INDENT}{ const __ev: Events.DomainEvent = ${ev}; this._events.push(__ev); this._apply(__ev); }`;
+        return `${INDENT}{ const __ev: ${TT.Events}.DomainEvent = ${ev}; this._events.push(__ev); this._apply(__ev); }`;
       }
       // Raised inside the operation's `with currentTenant = …`:
       // the event carries the tenant it is raised in and the tenant it is sent from.
       if (s.inOrg && traceCtx.crossOrg?.has(s)) {
         const raise = ref(tsNamed(authModule("middleware"), "raiseInOrg"));
-        return `${INDENT}this._events.push(${raise}<Events.DomainEvent>(${rx(s.inOrg)}, ${ev}));`;
+        return `${INDENT}this._events.push(${raise}<${TT.Events}.DomainEvent>(${rx(s.inOrg)}, ${ev}));`;
       }
       return `${INDENT}${traceCtx.raised ?? "this._events"}.push(${ev});`;
     },
@@ -376,7 +386,10 @@ function tsStmtTarget(
       // a record variant flattens its fields beside `type`, a scalar wraps a
       // `value`, `none` is the bare unit.  An untagged return (no union) prints
       // the value verbatim.
-      const v = rx(s.value);
+      // A function's caller may hold what it returns, so a list of the row's is copied.
+      const own =
+        s.value.kind === "ref" && s.value.refKind === "this-prop" ? s.value.type : undefined;
+      const v = own ? ownListOf(rx(s.value), s.value, own) : rx(s.value);
       const ret = (value: string): string =>
         traceCtx.assertBeforeReturn
           ? `${INDENT}{ const __ret: ${traceCtx.assertReturnType ?? "unknown"} = ${value}; ${traceCtx.assertBeforeReturn}; return __ret; }`
@@ -460,7 +473,7 @@ function precondition(
   const ok = `__holds_${index}`;
   return [
     `${INDENT}const ${ok} = (${rx(expr)});`,
-    `${INDENT}requestLog().trace({ event: "precondition_evaluated", aggregate: "${traceCtx.aggregate}", op: "${traceCtx.op}", expr: ${JSON.stringify(source)}, passed: ${ok} });`,
+    `${INDENT}${T.requestLog}().trace({ event: "precondition_evaluated", aggregate: "${traceCtx.aggregate}", op: "${traceCtx.op}", expr: ${JSON.stringify(source)}, passed: ${ok} });`,
     `${INDENT}if (!${ok}) ${thrown};`,
   ].join("\n");
 }
@@ -476,7 +489,7 @@ function withValueComputed(base: string, target: PathIR, traceCtx: TraceCtx): st
   const value = traceCtx.unprinted?.has(field!) ? '"<redacted>"' : renderPath(target);
   return [
     base,
-    `${INDENT}requestLog().trace({ event: "value_computed", aggregate: "${traceCtx.aggregate}", field: "${field}", value: ${value} });`,
+    `${INDENT}${T.requestLog}().trace({ event: "value_computed", aggregate: "${traceCtx.aggregate}", field: "${field}", value: ${value} });`,
   ].join("\n");
 }
 
@@ -515,11 +528,19 @@ function withTrace(
   return wrapProvCapture(base, {
     // A rule that reads no leaf (`n := 0`) snapshots an empty list, which
     // `noImplicitAny` refuses to type from the literal alone.
-    snapshot: `${INDENT}const ${tmp}${inputs === "" ? ': ProvLineage["inputs"]' : ""} = [${inputs}];`,
-    lineage: `${INDENT}const ${lin}: ProvLineage = { snapshotId: ${JSON.stringify(prov.snapshotId)}, target: ${targetLit}, inputs: ${tmp}, computedValue: ${computed} };`,
+    snapshot: `${INDENT}const ${tmp}${inputs === "" ? `: ${TT.ProvLineage}["inputs"]` : ""} = [${inputs}];`,
+    lineage: `${INDENT}const ${lin}: ${TT.ProvLineage} = { snapshotId: ${JSON.stringify(prov.snapshotId)}, target: ${targetLit}, inputs: ${tmp}, computedValue: ${computed} };`,
     colocated: `${INDENT}this.${tsBackingSlot(tsProvSibling(field))} = ${lin};`,
     sink: `${INDENT}this._provTraces.push(${lin});`,
   });
+}
+
+/** The list a `+=` or `-=` changes.  One of a value object or a part is read-only to
+ *  everybody else (`readOnlyListType`); its aggregate's own operation may change it. */
+function listPath(p: PathIR, element: TypeIR): string {
+  const path = renderPath(p);
+  if (p.segments.length < 2) return path;
+  return `(${path} as ${renderModuleType({ kind: "array", element })})`;
 }
 
 function renderPath(p: PathIR): string {
