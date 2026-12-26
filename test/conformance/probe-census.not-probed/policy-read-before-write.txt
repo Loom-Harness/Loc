@@ -1,2 +1,2 @@
 d: requires on POST /api/items/{id}/bump :: no claim values satisfy currentUser.role == "agent" and not currentUser.role == "agent" || currentUser.role == "clerk"
-d: requires on POST /api/tasks/{id}/bump :: no claim values satisfy currentUser.role == "agent" and not currentUser.role == "agent" || currentUser.role == "clerk"
+d: requires on POST /api/tasks/{id}/bump :: no claim values satisfy currentUser.role == "agent" and not currentUser.role == "agent" || currentUser.role == "clerk" || currentUser.isSystem
