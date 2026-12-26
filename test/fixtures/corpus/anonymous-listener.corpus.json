@@ -1,6 +1,17 @@
 {
   "title": "a listener of an event an anonymous request raised runs as the system principal",
   "doc": "workflow",
-  "backends": ["node"],
-  "note": "An anonymous request has no principal to carry on the event. The listener still runs as the system principal, with no tenant, over the outbox and in process."
+  "backends": [
+    "node"
+  ],
+  "note": "An anonymous request has no principal to carry on the event. The listener still runs as the system principal, with no tenant, over the outbox and in process.",
+  "apiCaller": {
+    "//": "The fixture drives the listeners of an anonymously raised event; the other CRUD routes are driven by other fixtures.",
+    "uncalled": {
+      "route:GET /api/requests/{id}": "getById",
+      "route:GET /api/entries/{id}": "getById",
+      "route:POST /api/entries": "create",
+      "route:GET /api/requests": "autoFindAll"
+    }
+  }
 }
