@@ -22,10 +22,12 @@
 // One case per shape:
 //   * `withdraw`  — a named precondition relating state to a parameter
 //                   (`balance >= amount`) → pointer "".
-//   * `overdraw`  — no precondition; the body breaks the named SINGLE-FIELD
-//                   invariant `balance >= 0` → pointer "/balance".
-//   * `deposit`   — the body breaks the named CROSS-FIELD invariant
-//                   `balance <= ceiling` → pointer "".
+//   * `update`    — a patch of `ceiling` alone breaks the named CROSS-FIELD
+//                   invariant `balance <= ceiling` against the stored balance
+//                   → pointer "".
+//   * `overdraw`, `deposit` — the body itself breaks an invariant: a bug in
+//                   the model, so the answer names no rule (500 on node; the
+//                   frozen backends answer the domain floor).
 //   * `drain`     — the MESSAGE-LESS precondition, the control: no `errors[]`.
 system DomainFloorMessages {
   subdomain Banking {
@@ -72,17 +74,18 @@ system DomainFloorMessages {
     port: 4000
   }
 
-  test e2e "a rule tripped at the domain floor answers 422 with its code in errors[]" against d {
+  test e2e "a rule tripped at the domain floor answers its code in errors[]" against d {
     let acct = BankingApi.createAccount(owner: "Ada", balance: 10, ceiling: 100)
     BankingApi.withdrawAccount(id: acct.id, amount: 3)
     BankingApi.depositAccount(id: acct.id, amount: 5)
     let read = BankingApi.getAccountById(id: acct.id)
     expect(read.balance).toBe(12)
 
-    // The four domain-floor refusals — each leaves the row untouched.
+    // The refusals — each leaves the row untouched.
     expect(BankingApi.withdrawAccount(id: acct.id, amount: 50)).toThrow(422)
-    expect(BankingApi.overdrawAccount(id: acct.id, amount: 50)).toThrow(422)
-    expect(BankingApi.depositAccount(id: acct.id, amount: 500)).toThrow(422)
+    expect(BankingApi.updateAccount(id: acct.id, ceiling: 5)).toThrow(422)
+    expect(BankingApi.overdrawAccount(id: acct.id, amount: 50)).toThrow()
+    expect(BankingApi.depositAccount(id: acct.id, amount: 500)).toThrow()
     expect(BankingApi.drainAccount(id: acct.id, amount: 50)).toThrow(422)
     let after = BankingApi.getAccountById(id: acct.id)
     expect(after.balance).toBe(12)

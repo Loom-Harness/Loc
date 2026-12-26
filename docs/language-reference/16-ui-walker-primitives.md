@@ -51,7 +51,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Display | `Slot` | 0 | — | the caller's children, `component` bodies only |
 | Display | `LocaleSwitcher` | 0 | — | the language picker over the system's shipped locales; the app shell already mounts one in its header when two or more locales ship, so place it only where that header is absent (a `frame: none` area, a custom frame banner). Every target renders it (HEEx: a `<select>` writing the `<namespace>_locale` cookie) |
 | Display | `OrgSwitch` | 0 | `mine`, `others` | the tenant switcher over the two routes its arguments name (see [The tenant switcher](15-ui-pages-structure.md#the-tenant-switcher)); React with `shadcn` only, every other target refuses it |
-| Display | `Apps` | 0 | — | the apps the gateway in front of this ui serves: a `<nav>` of same-tab links, fetched at run time from the gateway's hand-written `apps { … }` list (`/_gateway/apps`), each label in the page's language, so no ui names another and changing the list regenerates only the gateway. Renders nothing outside a gateway or behind one that lists no apps. Every frontend renders it; on LiveView, which no gateway gathers, it renders nothing |
+| Display | `Apps` | 0 | — | After version 1, with the gateway; refused until then (`loom.gateway-after-v1`): the apps the gateway in front of this ui serves: a `<nav>` of same-tab links, fetched at run time from the gateway's hand-written `apps { … }` list (`/_gateway/apps`), each label in the page's language, so no ui names another and changing the list regenerates only the gateway. Renders nothing outside a gateway or behind one that lists no apps. Every frontend renders it; on LiveView, which no gateway gathers, it renders nothing |
 | Formatters | `Money` | 1 — value | `value`, `currency`, `decimals` | verbatim digits, see below |
 | Formatters | `DateDisplay` | 1 — value | `value` | |
 | Formatters | `EnumBadge` | 1 — value | `value`, `color` | |
@@ -97,6 +97,8 @@ Box { title: 3 }                     // loom.component-prop-type — the compone
 ```
 
 ### Closed-vocabulary argument values
+
+Some arguments are read in one written form only: a literal (`Heading { level: 2 }`, `Table { striped: true }`) or the bare name of a `state` field (`Field { bind: note }`, `Table { page: pageNum }`). Anything else there, a computed value included, is `loom.page-primitive-arg-form`. They are listed in `src/util/walker-primitive-arg-forms.ts`.
 
 A handful of named arguments take a fixed set of strings rather than free text. They are listed in `src/util/walker-primitive-arg-values.ts` and enforced by `loom.page-primitive-unknown-arg-value`:
 

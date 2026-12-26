@@ -18,6 +18,7 @@ import { generateSystemFilesAndLoom } from "../_helpers/index.js";
 
 const CALLERS = "platform/auth/callers.ts";
 const BRIDGE = "platform/ambient-work.ts";
+const ERRORS = "kernel/errors.ts";
 const dirs: string[] = [];
 afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
@@ -39,7 +40,20 @@ async function project(fixture: string): Promise<Map<string, string>> {
   const auth = new TsOutputMap("callers");
   // The system as this deployable's tenancy sees it, which is what its emitter gets.
   const seen = systemForEmission(deployableView(sys, deployable), deployable);
-  emitAuthFiles(seen, auth, deployable.contextNames, [], [], undefined, [], [], [], true);
+  const refusesInBlocks = app.get(ERRORS)!.includes("function withoutParams");
+  emitAuthFiles(
+    seen,
+    auth,
+    deployable.contextNames,
+    [],
+    [],
+    undefined,
+    [],
+    [],
+    [],
+    true,
+    refusesInBlocks,
+  );
   emitWorkFiles(auth, { signIn: true, several: false, crossTenant: systemHasCrossOrgEmits(seen) });
   for (const [p, text] of auth) app.set(p, text);
   return app;
@@ -275,6 +289,58 @@ describe("another principal", async () => {
     );
     expect(m.principalCopy(sam.user)).toMatchObject({ id: "sam", homeTenant: "support" });
     expect((await of(null)).user).toMatchObject({ id: null, isSystem: false });
+  });
+});
+
+describe("a refusal in a tenant block", async () => {
+  const app = await project("refusal-in-tenant-block");
+  const m = await load(app);
+  const { DomainError } = await import(
+    pathToFileURL(join(dirs.at(-1)!, ERRORS.replace(/\.ts$/, ".mjs"))).href
+  );
+  const refuse = async (): Promise<never> => {
+    throw new DomainError("too dear", "invariant", "Sales.dear", "", { price: "5000.00" });
+  };
+  const work = workOf(m.principalScope({ id: "ann", tenantId: "acme" }, "acme"));
+  const params = (run: Promise<unknown>): Promise<unknown> =>
+    run.then(
+      () => "ran",
+      (err: Loaded) => [err instanceof DomainError, err.message, err.params],
+    );
+
+  it("leaves it without the values its rule read, through either entry", async () => {
+    expect(await params(m.inTenant(work, "globex", at, refuse))).toEqual([
+      true,
+      "too dear",
+      undefined,
+    ]);
+    expect(await params(m.ambient.runInOrg("globex", at, refuse))).toEqual([
+      true,
+      "too dear",
+      undefined,
+    ]);
+    expect(await params(refuse())).toEqual([true, "too dear", { price: "5000.00" }]);
+  });
+
+  it("leaves it without them when the body throws before it returns a promise", async () => {
+    const now = (): never => {
+      throw new DomainError("too dear", "invariant", "Sales.dear", "", { price: "5000.00" });
+    };
+    for (const enter of [
+      () => m.inTenant(work, "globex", at, now),
+      () => m.ambient.runInOrg("globex", at, now),
+    ])
+      expect(await params(enter())).toEqual([true, "too dear", undefined]);
+  });
+
+  it("is of the one class whose instances carry values", () => {
+    // `withoutParams` clears a `DomainError`, a subclass of it included.
+    const classes = app
+      .get(ERRORS)!
+      .split(/^export class /m)
+      .slice(1);
+    const carrying = classes.filter((c) => /^\s*(readonly )?params\b/m.test(c));
+    expect(carrying.map((c) => c.split(" {")[0])).toEqual(["DomainError extends Error"]);
   });
 });
 

@@ -352,10 +352,10 @@ component DetailCard(heading: slot, primaryAction: slot, secondaryAction: slot?)
   }
 }
 
-page OrderDetail(order: Order) {
+page OrderDetail(id: Order id) {
   route: "/orders/:id"
   body: DetailCard {
-    heading:        Heading { "Order #" + order.id, level: 2 },
+    heading:        Heading { "Order #" + id, level: 2 },
     primaryAction:  Action { order.confirm, then: navigate(Home) },
     // secondaryAction is `slot?` — omitting it is admitted.
   }
@@ -535,7 +535,7 @@ projection — §8.1). Declare the handler and reference it by name:
 
 ```ddd
 page PlaceOrderWizard {
-  state { step: int = 0  draft: PlaceOrderRequest = {} }
+  state { step: int = 0  customerName: string = ""  draft: PlaceOrderRequest = {} }
   action toItems(c: PlaceOrderRequest) {
     draft.customerId := c.customerId   // nested state write
     step := 1                          // scalar state write
@@ -822,7 +822,7 @@ A read can be named once as a handle and read through its parts. The handle is t
 `order.data`, `order.isLoading` and `order.error` are the read's own:
 
 ```ddd
-page OrderDetail {
+page OrderDetail(id: Order id) {
   route: "/orders/:id"
   use order = SalesApi.getOrderById(id: id)
   body: Text { order.data.status }
@@ -850,7 +850,7 @@ An `OperationForm` takes a write on an aggregate by name, with no argument list;
 arguments and targets the record the page's route `:id` names:
 
 ```ddd
-page OrderDetail {
+page OrderDetail(id: Order id) {
   route: "/orders/:id"
   body: Stack { OperationForm { SalesApi.shipOrder } }
 }
@@ -1574,23 +1574,23 @@ would go through `match await` (§8) on a page that has the route id, or through
 page CustomerStep {
   route: "/orders/new/customer"
   state { customer: string = "" }
-  action next() { navigate(NoteStep, { customerId: customer }) }
+  action next() { navigate(NoteStep(customer)) }
   body: Stack {
     Field { "Customer", bind: customer },
     Button { "Next", onClick: next }
   }
 }
 page NoteStep(customerId: string) {
-  route: "/orders/new/note"
+  route: "/orders/new/note/:customerId"
   state { note: string = "" }
-  action next() { navigate(ReviewStep, { customerId: customerId, note: note }) }
+  action next() { navigate(ReviewStep(customerId, note)) }
   body: Stack {
     MultilineField { "Note", bind: note },
     Button { "Next", onClick: next }
   }
 }
 page ReviewStep(customerId: string, note: string) {
-  route: "/orders/new/review"
+  route: "/orders/new/review/:customerId/:note"
   body: Stack {
     KeyValueRow { "Customer", customerId },
     KeyValueRow { "Note", note },

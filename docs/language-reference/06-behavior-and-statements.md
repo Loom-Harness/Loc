@@ -153,7 +153,7 @@ A `private operation` is invoked from another op as a bare call (an operation th
 ```ts
 // node — <context>/order.repository.ts
 await this.db.transaction(async (tx) => {
-  await tx.insert(schema.order).values(orderRow).onConflictDoUpdate({ target: schema.order.id, set: orderRow });
+  await tx.insert(schema.order).values(orderRow); // a stored row is updated instead
   // … audit and provenance rows, on the same tx
   dispatchAfterCommit = (await this.events.recordDurable?.(pendingEvents, tx)) ?? pendingEvents;
 });
@@ -302,7 +302,7 @@ On `platform: node` a request that writes an existing row is refused at the firs
 5. `requires`, those that read no row first — 403
 6. version (`If-Match`) — 409
 7. `when` — 409
-8. preconditions and invariants — 409 / 422
+8. preconditions — 422; invariants after the body — 422 on a create or an update, 500 on any other operation
 
 So a `create` with an invalid body answers 422 even to a caller its `requires` would refuse with 403. A `create` has no row, so steps 3, 4, 6 and 7 do not apply. A frozen backend has no step 3 and runs the row-independent `requires` ahead of the load ([`../auth.md`](../auth.md)). The status, title and body of each refusal are in [Request refusals](14-apis-storage-resources-channels.md#request-refusals).
 
@@ -744,14 +744,14 @@ static create(input: { name: string; balance: number }): Wallet {
   return new Wallet({ id: Ids.newWalletId(), name: input.name, balance: input.balance, version: 1 });
 }
 // <api>/wallet.routes.ts — POST / (operationId createWallet) …
-const created = Wallet.create({ name: body.name, balance: body.balance });
-await repo.save(created);
+const created = await newWallet(work, { name: body.name, balance: body.balance });
+await repo.insert(created);
 return c.json({ id: created.id as string }, 201);
 // … and DELETE /{id} (operationId destroyWallet) — the delete is wrapped in a
 // try/catch that turns a PG 23503 FK violation into a 409 problem+json
-await repo.getById(Ids.WalletId(id));
+const wallet = await repo.getById(Ids.WalletId(id));
 try {
-  await repo.delete(Ids.WalletId(id));
+  await repo.remove(await destroyWallet(work, wallet));
 } catch (err) { /* … 23503 → 409 "Wallet is still referenced and cannot be deleted." */ }
 return c.body(null, 204);
 ```
@@ -1428,8 +1428,7 @@ commandHandler CloseStale(n: int) {
 // node (logging left out)
 const readTicketRepository = await ticketRepository.findStale({ offset: n, limit: 100 });
 for (const t of readTicketRepository) {
-  t.close();
-  await ticketRepository.save(t);
+  await ticketRepository.save(await closeTicket(work, t));
 }
 ```
 

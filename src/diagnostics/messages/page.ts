@@ -68,11 +68,7 @@ export const messages = {
     `Flutter has no design-pack menu — it renders Material 3 widgets ` +
     `procedurally, so 'design:' is dropped at lowering and the generated ` +
     `project is identical without it. Remove the 'design:' line.`,
-  // The theme must be QUOTED.  `DesignPack` is a closed keyword set of pack
-  // families plus `STRING`, so a bare `design: light` is a PARSE error — this
-  // message used to list the themes bare, which meant pasting its own
-  // suggestion did not compile (the `dataSource`/`resource` mistake in another
-  // shape).  Show the spelling that works.
+  // The theme is QUOTED: a bare `design: light` is a parse error.
   "loom.design-theme-unknown": (p: {
     design: unknown;
     name: unknown;
@@ -197,9 +193,7 @@ export const messages = {
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
-  // component-HOISTING collisions (§18 emitter sentinels).  Both used to be a
-  // bare `throw new Error` in `liveview-emit.ts`, raised mid-generate on a
-  // `.ddd` that had just validated `0 error(s), 0 warning(s)`.
+  // component-hoisting collisions.
   // ----------------------------------------------------------------------
   "loom.page-form-locals-unsupported": (p: {
     what: unknown;
@@ -227,10 +221,7 @@ export const messages = {
     `which has a \`File\` field ('${p.fileField}'), but binds no object-store ` +
     `dataSource.  A \`File\` stores its bytes in an object store — declare a ` +
     `\`storage <s> { type: localDisk }\` (or \`s3\`), a ` +
-    // `resource`, not `dataSource` — the same slip this file's
-    // `loom.datasource-binding-missing` carried.  `dataSource` names the
-    // deployable's `dataSources:` CLAUSE, never the declaration, so pasting the
-    // suggested line was a parse error.
+    // `resource` is the declaration; `dataSources:` is the deployable's clause.
     `\`resource <ds> { for: ${p.ctxName}, kind: objectStore, use: <s> }\`, and ` +
     `add '<ds>' to '${p.name}'\`s 'dataSources:' list.`,
 
@@ -252,19 +243,10 @@ export const messages = {
     `evaluate rather than degrade it to "always allowed", so this stops generation for all six.`,
 
   // --------------------------------------------------------------------
-  // The BODY-WALKER GIVE-UP codes (M-T9.55).
-  //
-  // These four name the conditions under which the frontend body walker
-  // declines to render a construct.  They are unusual in this catalog:
-  // today they are attached at the EMISSION site (`giveUp()` in
-  // `src/generator/_walker/give-up.ts` renders the code into the
-  // `unrendered: [<code>] …` comment) rather than raised as a
-  // diagnostic, because codegen has no diagnostic channel.  The wording
-  // still lives here, for the one reason the catalog exists: the text a
-  // user reads about a `loom.*` code must have exactly one home, whichever
-  // phase puts it in front of them.  When `generate system` grows a
-  // give-up-reporting pass these become ordinary reported diagnostics with
-  // no change to the emitters.
+  // The body-walker give-up codes: a construct the frontend body walker declines
+  // to render.  They are attached at the emission site (`giveUp()` in
+  // `src/generator/_walker/give-up.ts` writes the code into the
+  // `unrendered: [<code>] …` comment); the wording lives here like every other.
   // --------------------------------------------------------------------
   "loom.page-primitive-arg-missing": (p: { name: unknown; arg: unknown }) =>
     `\`${p.name}\` was written without ${p.arg}, and every frontend reads that ` +
@@ -375,6 +357,21 @@ export const messages = {
     `catalog either, so translators cannot even see it went missing).  On a fixed-slot ` +
     `primitive it also DISPLACES the positional the content was meant to fill ` +
     `(\`Tab { title: "One", … }\` renders as "Tab 1").  ${p.known}`,
+  "loom.page-route-invalid": (p: { route: unknown; wanted?: unknown }) =>
+    `The page is never reached at \`"${p.route}"\`. ` +
+    (p.wanted
+      ? `Write \`route: "${p.wanted}"\`.`
+      : "A page route starts with `/` and writes a parameter as a whole part, `/:id`."),
+  "loom.page-route-params#unset": (p: { page: unknown; route: unknown; names: unknown }) =>
+    `Page '${p.page}' takes ${p.names}, which its route "${p.route}" never sets. Put each in the route, written \`:name\`, or remove the parameter.`,
+  "loom.page-route-params#undeclared": (
+    p: Record<"page" | "route" | "names" | "params", unknown>,
+  ) =>
+    `The route "${p.route}" sets ${p.names}, which page '${p.page}' does not declare. Declare it: \`page ${p.page}(${p.params})\`.`,
+  "loom.page-route-params#twice": (p: { route: unknown; name: unknown }) =>
+    `The route "${p.route}" sets '${p.name}' twice. Rename one.`,
+  "loom.page-primitive-arg-form": (p: { name: unknown; arg: unknown; form: unknown }) =>
+    `\`${p.name}\` reads \`${p.arg}:\` as ${p.form}. Any other value is dropped.`,
   "loom.page-primitive-unknown-arg-value#bare-word": (p: Record<string, unknown>) =>
     `\`${p.name} { ${p.arg}: ${p.value} }\` is a bare word, which renders as the default. ` +
     `Write it as a string: one of ${p.known}.`,

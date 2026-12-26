@@ -82,6 +82,22 @@ describe("an unimplemented `extern` operation answers 501, not 500 `internal`", 
     expect(stub).not.toContain("throw new Error(");
   });
 
+  // Import hygiene: the signature alone names the types only as types, which a
+  // type-only import would satisfy, and the body the user writes constructs them.
+  it("the hatch stub imports the model types of its signature as values", async () => {
+    const source = WITH_EXTERN.replace(
+      "flag(score: int)",
+      "flag(score: int, fee: Fee, tier: Tier)",
+    ).replace(
+      "      aggregate Order is",
+      `      valueObject Fee { amount: money }
+      enum Tier { Low, High }
+      aggregate Order is`,
+    );
+    const stub = fileEndingWith(await generateSystemFiles(source), "c/order.extern.ts");
+    expect(stub).toMatch(/^import \{\s*Fee,\s*Tier,?\s*\} from "\.\/value-objects";$/m);
+  });
+
   it("the router answers 501 with the stub's message", async () => {
     const files = await generateSystemFiles(WITH_EXTERN);
     const routes = fileEndingWith(files, "order.routes.ts");

@@ -40,6 +40,8 @@ import { checkImportPlacement, checkLanguageVersion } from "./validators/file-st
 import {
   checkActionTypePosition,
   checkAmbiguousPartRefs,
+  checkApiRoutes,
+  checkAppsPrimitive,
   checkAuditEntryPositions,
   checkAuthBlock,
   checkAvgProjection,
@@ -65,6 +67,7 @@ import {
   checkDeployable,
   checkDropdownShape,
   checkDuplicateNames,
+  checkDuplicateSiblings,
   checkDurationConstructors,
   checkEventStreamNames,
   checkEventStreamUnionPositions,
@@ -99,6 +102,7 @@ import {
   checkNullableReceivers,
   checkObserveJoinPoints,
   checkPageLinks,
+  checkPageRoutes,
   checkPayloads,
   checkPermissionImplies,
   checkPolicyFns,
@@ -411,6 +415,7 @@ export class DddValidator {
     // create / destroy param names; enum values.  Without it a duplicate
     // silently replaces / retypes the first.
     guard("duplicate-names", model, () => checkDuplicateNames(model, accept));
+    guard("duplicate-siblings", model, () => checkDuplicateSiblings(model, accept));
     guard("reserved-builtin-names", model, () => checkReservedBuiltinNames(model, accept));
     guard("reserved-aggregate-verbs", model, () => checkReservedAggregateVerbs(model, accept));
     guard("repository-names", model, () => checkRepositoryNames(model, accept));
@@ -535,6 +540,9 @@ export class DddValidator {
     // Every hosted aggregate has its response record written down.
     guard("hosted-records", model, () => checkHostedRecords(model, accept));
     guard("page-links", model, () => checkPageLinks(model, accept));
+    guard("api-routes", model, () => checkApiRoutes(model, accept));
+    guard("gateway-apps", model, () => checkAppsPrimitive(model, accept));
+    guard("page-routes", model, () => checkPageRoutes(model, accept));
     // A `Table` over a paged read that shows no pager (loom.table-paged-read).
     guard("unpaged-tables", model, () => checkUnpagedTables(model, accept));
     guard("table-keys", model, () => checkTableKeys(model, accept));

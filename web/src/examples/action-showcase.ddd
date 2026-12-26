@@ -46,7 +46,7 @@ system ActionShowcase {
     // instance-qualified operation forms (`OperationForm { data.<op> }`).
 
     // Explicit console page: load one order, mount the action panel.
-    page OrderConsole {
+    page OrderConsole(id: Order id) {
       route: "/console/:id"
       body: QueryView {
         of: SalesApi.Order.byId(id),
