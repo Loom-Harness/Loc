@@ -218,6 +218,14 @@
       "textProbe": "state-types"
     },
     {
+      "name": "react-compile-ui",
+      "ddd": "test/behavioral/react-compile-ui/main.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "react-compile"
+    },
+    {
       "name": "sort-order-ui-react",
       "ddd": "test/behavioral/sort-order-ui.ddd",
       "frontend": "react",

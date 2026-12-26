@@ -78,6 +78,7 @@ import {
 import { claimsHeader, frameProbe, navGateProbe } from "./frame-ui.mjs";
 import { historyProbe } from "./history-ui.mjs";
 import { instanceViewProbe } from "./instance-view-ui.mjs";
+import { reactCompileProbe } from "./react-compile-ui.mjs";
 import { stateTypesProbe } from "./state-types-ui.mjs";
 import { orgSwitchProbe } from "./org-switch-ui.mjs";
 import { scaffoldFrameProbe } from "./scaffold-frame-ui.mjs";
@@ -371,6 +372,26 @@ async function frameUiProbe(origin) {
     why.push(...(await frameProbe(page, origin)));
     await page.context().close().catch(() => {});
     why.push(...(await navGateProbe(open, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "react-compile"` — the pages of `react-compile-ui/main.ddd` on
+ *  the built app (`react-compile-ui.mjs`). */
+async function reactCompileUiProbe(origin) {
+  const name = "react compile probe: the pages compute what the model says";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    why.push(...(await reactCompileProbe(page, origin)));
     if (errors.length) why.push(errors.slice(0, 3).join(" | "));
   } finally {
     await browser.close().catch(() => {});
@@ -768,6 +789,16 @@ async function runCase(c) {
           await stateTypesUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "state types probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "react-compile") {
+        results.push(
+          await reactCompileUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "react compile probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),
