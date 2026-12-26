@@ -55,21 +55,23 @@ export function refuseEffectArgs(
 export function refuseEffectWithoutAuth(
   diags: LoomDiagnostic[],
   effect: SessionEffect,
-  at: { where: string; uiName: string; dName: string },
+  where: string,
+  uiName: string,
+  dName: string,
 ): void {
   if (effect === "signOut") {
     diags.push({
       severity: "error",
       code: "loom.action-sign-out",
-      message: diagMessage("loom.action-sign-out#no-auth", at),
-      source: `${at.uiName}/${at.where}`,
+      message: diagMessage("loom.action-sign-out#no-auth", { where, uiName, dName }),
+      source: `${uiName}/${where}`,
     });
   } else {
     diags.push({
       severity: "error",
       code: "loom.action-sign-in",
-      message: diagMessage("loom.action-sign-in#no-auth", at),
-      source: `${at.uiName}/${at.where}`,
+      message: diagMessage("loom.action-sign-in#no-auth", { where, uiName, dName }),
+      source: `${uiName}/${where}`,
     });
   }
 }
