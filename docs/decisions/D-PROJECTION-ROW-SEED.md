@@ -19,6 +19,9 @@ starts null. Declare its default, or make it optional. A `+=` or `-=` on an
 optional field without a default is refused
 (`loom.projection-accumulate-optional`): it has no value to start from.
 
+So a stored row holds a value in every required field, and the api answers it as
+required and non-null. An optional field, and one a mask may hide, may be `null`.
+
 **Why.** One backend started an unwritten int at `0` and the others at null,
 so the same read answered differently. A running total also needs a defined
 start. A datetime, enum or id has no value that means "nothing yet", so

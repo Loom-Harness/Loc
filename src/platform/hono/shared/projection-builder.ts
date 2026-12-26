@@ -53,8 +53,10 @@ import type {
   ProjectionOnIR,
   SystemIR,
   TypeIR,
+  WireField,
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, isMaterializedProjection } from "../../../ir/types/loom-ir.js";
+import { wireMaskable } from "../../../ir/util/mask-of.js";
 import { declarerIn } from "../../../ir/util/merge-contexts.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
@@ -204,6 +206,11 @@ export function buildProjectionsFile(
   };
 }
 
+/** Whether the api may answer `f` as `null`: it is optional, or a mask hides it
+ *  from some callers. */
+const mayBeNull = (f: WireField): boolean =>
+  f.optional || f.type.kind === "optional" || wireMaskable(f);
+
 /** The response DTO (one row) + its list carrier, over the projection's wire
  *  shape — the correlation field as an id string, then the state properties. */
 function emitResponseSchemas(p: ProjectionIR): string[] {
@@ -211,7 +218,7 @@ function emitResponseSchemas(p: ProjectionIR): string[] {
   const out = [`export const ${projectionRowSchemaName(p)} = z.object({`];
   for (const f of p.wireShape ?? []) {
     if (f.source === "id") out.push(`  ${f.name}: ${responseKeyZod(f.type)},`);
-    else out.push(`  ${f.name}: ${zodForResponse(f.type, true)},`);
+    else out.push(`  ${f.name}: ${zodForResponse(f.type, mayBeNull(f))},`);
   }
   out.push(`}).openapi("${T}Response");`);
   out.push(
@@ -693,9 +700,11 @@ function rowSerializer(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[]
   const shape = p.wireShape ?? [];
   const fields = shape.map((f) => {
     if (f.source === "id") return `${f.name}: r.${f.name}`;
-    // Every column is nullable: a row folded before the field was added holds
-    // NULL in it, and the response declares each field so.
-    const value = storedWire(f.name, f.type, true, false, ctx);
+    // Every column is nullable, and a stored row holds a value in each required
+    // one (`foldRowHoldsValue`): the fold seeds it, and a migration that adds
+    // the field to rows already there fills it.
+    const optional = f.optional || f.type.kind === "optional";
+    const value = storedWire(f.name, f.type, optional, true, ctx);
     const sees = passes(f.name);
     return sees === undefined ? `${f.name}: ${value}` : `${f.name}: ${sees} ? ${value} : null`;
   });

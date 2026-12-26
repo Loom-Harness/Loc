@@ -1113,9 +1113,14 @@ function rowSchema(fields: readonly WireField[], doc: Document): Schema {
   const properties: Record<string, Schema> = {};
   const required: string[] = [];
   for (const f of fields) {
-    properties[f.name] =
+    const s =
       f.source === "id" ? rowKey(f.type, doc.used) : schemaFor(f.type, "response", doc.used);
-    if (f.source === "id") required.push(f.name);
+    const optional = f.optional || f.type.kind === "optional";
+    const masked = doc.used.live && wireMaskable(f);
+    properties[f.name] = masked && !optional ? nullableAnswer(s, true) : s;
+    // A stored row holds a value in each required field.  A frozen backend's
+    // reference requires the key alone.
+    if (f.source === "id" || (doc.used.live && !optional && !masked)) required.push(f.name);
   }
   return { type: "object", properties, required };
 }
