@@ -12,6 +12,7 @@
 // planted leak fails them.  This suite pins which rules are probed where, so a
 // plan change that silently drops a probe fails here.
 
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Probe, ProbeSet } from "../../src/conformance/probes.js";
 import { withPlurals } from "../_helpers/plurals.js";
@@ -586,5 +587,86 @@ describe("a tenancy read-back asks only for what its reader may see", () => {
     const pointers = await checked(source);
     expect(pointers).not.toContain("/email");
     expect(pointers).toContain("/role");
+  });
+});
+
+describe("what a probe expects of a server that is right", () => {
+  const checksOf = (set: ProbeSet) =>
+    set.probes.flatMap((p) => p.steps.flatMap((s) => s.expect.map((c) => ({ p, s, c }))));
+
+  it("reads no `secret` field back", async () => {
+    const source = readFileSync("test/behavioral/leaks/secret-exits.ddd", "utf8");
+    for (const m of [await loadSource(source), await loadFixture("secret-flow")]) {
+      const pointers = checksOf(probesOf(m)).flatMap(({ c }) =>
+        c.kind === "json" ? [c.pointer] : [],
+      );
+      for (const secret of ["/hash", "/spare", "/code", "/tokenHash", "/previous"]) {
+        expect(pointers).not.toContain(secret);
+      }
+    }
+    const pointers = checksOf(probesOf(await loadSource(source))).flatMap(({ c }) =>
+      c.kind === "json" ? [c.pointer] : [],
+    );
+    expect(pointers).toContain("/name");
+  });
+
+  it("creates a row as a caller who may read the rows it refers to", async () => {
+    const set = probesOf(await loadFixture("ref-in-process-held"));
+    const creates = set.probes.flatMap((p) =>
+      p.steps
+        .filter((s) => s.path === "/api/orders" && s.method === "POST" && s.role === "setup")
+        .map((s) => p.principals["principal" in s.as ? s.as.principal : ""]!.claims.role),
+    );
+    expect(creates.length).toBeGreaterThan(0);
+    expect(new Set(creates)).toEqual(new Set(["manager"]));
+    // Its reference to another tenant's row is still attacked.
+    for (const entry of ["POST /api/orders", "POST /api/orders/{id}/relocate"]) {
+      const rule = "reference: Order.loc admits only the caller's Loc rows (tenantOwned)";
+      expect(has(set, rule, entry)!.steps.at(-1)).toMatchObject({
+        role: "attack",
+        as: { principal: "B" },
+        expect: [{ kind: "status", in: [422] }],
+      });
+    }
+  });
+
+  it("invites a member in a role the invite's own rules let its caller give", async () => {
+    // Only an owner invites an owner, and the founder is an admin.
+    const set = probesOf(await loadFixture("registry-founded"));
+    const invited = set.probes.flatMap((p) =>
+      p.steps
+        .filter((s) => s.path === "/api/members" && s.method === "POST")
+        .map((s) => (s.body as { role?: string } | undefined)?.role),
+    );
+    expect(invited).toContain("admin");
+    expect(invited).not.toContain("owner");
+  });
+
+  it("compares a masked value object without the members no answer holds", async () => {
+    const source = exitGateSource()
+      .replace(
+        "aggregate Note is tenantOwned",
+        "valueObject Home { street: string  door: string secret }\n      $&",
+      )
+      .replace(
+        "optimisticallyConcurrent has crud {",
+        '$& home: Home mask unless currentUser.role == agent',
+      );
+    const set = probesOf(await loadSource(source));
+    const rule = 'mask: Note.home mask unless currentUser.role == "agent"';
+    const street = "row-home-street-{{run}}";
+    const door = "row-home-door-{{run}}";
+    expect(has(set, rule, "GET /api/notes/{id}")!.steps.map((s) => s.expect.at(-1))).toMatchObject([
+      { kind: "status" },
+      { kind: "jsonNot", pointer: "/home", value: { street } },
+      { kind: "json", pointer: "/home", value: { street } },
+    ]);
+    const byId = JSON.stringify(has(set, rule, "GET /api/notes/{id}")!.steps.slice(1));
+    expect(byId).not.toContain(door);
+    expect(has(set, rule, "GET /api/notes")!.steps.map((s) => s.expect.at(-1))).toMatchObject([
+      { kind: "status" },
+      { kind: "absent", values: [street, door] },
+      { kind: "present", values: [street] },
+    ]);
   });
 });

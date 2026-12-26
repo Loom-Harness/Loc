@@ -1,6 +1,6 @@
 d: concurrency on GET /api/category_shares/{id} :: a gate is outside what the generator evaluates: <exists>
 d: concurrency on POST /api/category_shares/{id}/update :: a gate is outside what the generator evaluates: <exists>
-d: reference on POST /api/category_shares :: a gate is outside what the generator evaluates: <exists> ; <exists>
+d: reference on POST /api/category_shares :: a gate is outside what the generator evaluates: <exists>
 d: reference on POST /api/category_shares/{id}/update :: a gate is outside what the generator evaluates: <exists>
 d: requires on POST /api/category_shares :: a gate is outside what the generator evaluates: <exists>
 d: tenancy-floor on DELETE /api/category_shares/{id} :: a gate is outside what the generator evaluates: <exists>

@@ -249,9 +249,18 @@ function checkOne(c: Check, a: Answer, vars: Record<string, string>): string | u
   }
 }
 
-/** Numbers saved as strings compare equal to the number. */
+/** Numbers saved as strings compare equal to the number.  An object is compared
+ *  by the members `want` names, each in this way: an answer may carry more of
+ *  them (an optional one the request left out). */
 function looseEqual(got: unknown, want: unknown): boolean {
   if (JSON.stringify(got) === JSON.stringify(want)) return true;
+  if (want !== null && typeof want === "object") {
+    if (got === null || typeof got !== "object") return false;
+    if (Array.isArray(want) !== Array.isArray(got)) return false;
+    if (Array.isArray(want) && want.length !== (got as unknown[]).length) return false;
+    const held = got as Record<string, unknown>;
+    return Object.entries(want).every(([k, v]) => looseEqual(held[k], v));
+  }
   if (typeof want === "string" && (typeof got === "number" || typeof got === "boolean")) {
     return String(got) === want;
   }
@@ -279,8 +288,13 @@ function fillString(s: string, vars: Record<string, string>): string {
 }
 
 /** A whole-string placeholder takes the variable's value (a number saved from
- *  an answer stays a number); a placeholder inside a string is spliced. */
+ *  an answer stays a number); a placeholder inside a string is spliced.  The
+ *  members of an object and the elements of a list are filled the same way. */
 function fillValue(v: unknown, vars: Record<string, string>): unknown {
+  if (Array.isArray(v)) return v.map((x) => fillValue(x, vars));
+  if (v !== null && typeof v === "object") {
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fillValue(x, vars)]));
+  }
   if (typeof v !== "string") return v;
   const whole = /^\{\{([^}]+)\}\}$/.exec(v);
   if (whole && vars[whole[1]!] !== undefined) {

@@ -1,6 +1,6 @@
 d: mask on GET /api/categories :: Category.secret is not written by its create
 d: mask on GET /api/categories/{id} :: Category.secret is not written by its create
-d: reference on POST /api/category_shares :: a gate is outside what the generator evaluates: currentUser.role == "manager" ; <exists> ; currentUser.role == "manager" ; <exists>
+d: reference on POST /api/category_shares :: a gate is outside what the generator evaluates: currentUser.role == "manager" ; <exists>
 d: requires on POST /api/categories/{id}/update :: no caller the row rules and filters admit reaches the row to POST /api/categories/{{row_id}}/update
 d: requires on POST /api/category_shares :: a gate is outside what the generator evaluates: <exists> ; currentUser.role == "manager"
 d: requires on POST /api/category_shares/{id}/revoke :: a gate is outside what the generator evaluates: <exists> ; currentUser.role == "manager"

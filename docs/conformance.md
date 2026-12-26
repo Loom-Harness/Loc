@@ -102,7 +102,7 @@ Every probe uses its own tenant claims and principal ids, so probes never see ea
 |---|---|---|
 | model | yes | the model's own rules: the probes above except the oracle ones |
 | oracle | yes | behaviour beyond the model the owner made binding: optimistic concurrency and merge-patch updates |
-| contract | yes | every answer the probes received against the reference OpenAPI document: a declared status, a body matching its schema (id formats, required fields) |
+| contract | yes | every answer the probes received against the reference OpenAPI document: a declared status, a body matching its schema (id formats, required fields), no `writeOnly` member (a value object's `secret` field) |
 | convention | no, reported | Loom conventions a foreign server need not follow: the rule's key in a 422 body, `application/problem+json` on every refusal |
 
 ### Known failures

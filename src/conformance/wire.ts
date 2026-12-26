@@ -7,7 +7,9 @@
 // A minimal JSON-Schema reader over the keywords the reference document uses:
 // `$ref`, `type` (incl. arrays with `null`), `required`, `properties`,
 // `additionalProperties: false`, `items`, `enum`, `const`, `oneOf` / `anyOf` /
-// `allOf`, and the `uuid` / `date-time` formats.
+// `allOf`, `writeOnly`, and the `uuid` / `date-time` formats.  One component
+// serves requests and responses, so a `secret` member is `required` in it and
+// `writeOnly`: an answer leaves it out, and one that holds it is wrong.
 
 import type { OpenApiDoc } from "./probes.js";
 import type { Exchange } from "./run.js";
@@ -144,11 +146,14 @@ export function validate(doc: OpenApiDoc, schema: unknown, value: unknown, at: s
   if (value && typeof value === "object" && !Array.isArray(value)) {
     const obj = value as Json;
     const props = (s.properties ?? {}) as Record<string, unknown>;
+    const sentOnly = (k: string) => resolve(doc, props[k])?.writeOnly === true;
     for (const r of (s.required ?? []) as string[]) {
-      if (!(r in obj)) out.push(`${at}/${r}: required but absent`);
+      if (!(r in obj) && !sentOnly(r)) out.push(`${at}/${r}: required but absent`);
     }
     for (const [k, sub] of Object.entries(props)) {
-      if (k in obj) out.push(...validate(doc, sub, obj[k], `${at}/${k}`));
+      if (!(k in obj)) continue;
+      if (sentOnly(k)) out.push(`${at}/${k}: write-only, but answered`);
+      else out.push(...validate(doc, sub, obj[k], `${at}/${k}`));
     }
     if (s.additionalProperties === false) {
       for (const k of Object.keys(obj)) if (!(k in props)) out.push(`${at}/${k}: not declared`);
