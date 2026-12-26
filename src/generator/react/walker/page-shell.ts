@@ -584,7 +584,7 @@ export function renderCustomLayoutPage(
     reactSpecifiers.length > 0 ? `import { ${reactSpecifiers.join(", ")} } from "react";\n` : "";
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
   const stateLines = effectiveUsesState
-    ? state.map((f) => `  ${renderUseState(f, pack, session, cells)}\n`).join("")
+    ? state.map((f) => `  ${renderUseState(f, pack, session, cells, model)}\n`).join("")
     : "";
   // A money-typed `state {}` field renders as `useState<Decimal>(new
   // Decimal("0"))` — pull decimal.js into scope (the dep is added to
@@ -1373,7 +1373,7 @@ export function renderUserComponentFile(
   if (usesChildren) propLines.push(`  children?: ReactNode;`);
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
   const stateLines = compUsesState
-    ? state.map((f) => `  ${renderUseState(f, pack, session, cells)}\n`).join("")
+    ? state.map((f) => `  ${renderUseState(f, pack, session, cells, model)}\n`).join("")
     : "";
   // A `money` prop types as `Decimal`, and asks for decimal.js through a
   // sentinel rather than an import line — the file binds that name ONCE, with
@@ -1581,13 +1581,14 @@ function renderUseState(
   pack: LoadedPack,
   session: { usesCurrentUser: boolean },
   cells: StateTypes | undefined,
+  model: WalkerModel,
 ): string {
   const setter = "set" + field.name[0]!.toUpperCase() + field.name.slice(1);
   const tsType = cells ? cells.cell(field) : stateTypeAsTsString(field.type);
   const init = coerceMoneyStateInit(
     field.type,
     field.init !== undefined
-      ? renderInitExpr(field.init, pack, session)
+      ? renderInitExpr(field.init, pack, session, model)
       : zeroValueForType(field.type),
   );
   return `const [${field.name}, ${setter}] = useState<${tsType}>(${init});`;
@@ -1596,11 +1597,13 @@ function renderUseState(
 /** Render a state-field initializer ExprIR as a JS expression
  *  string.  Reuses the same shape `emitExpr` produces but runs
  *  with an empty context — initializers can't reference state or
- *  params (they evaluate at component-mount time). */
+ *  params (they evaluate at component-mount time).  `model` tells a value object's
+ *  construction from a component's. */
 function renderInitExpr(
   expr: ExprIR,
   pack: LoadedPack,
   session: { usesCurrentUser: boolean },
+  model: WalkerModel,
 ): string {
   // Empty walker context — init expressions don't see state /
   // params (they evaluate before the hooks run).
@@ -1627,7 +1630,7 @@ function renderInitExpr(
     shellLocals: new Set(),
     aggregatesByName: new Map(),
     domainAggregates: new Map(),
-    model: emptyWalkerModel(),
+    model,
     workflowsByName: new Map(),
     formOfs: [],
     actionMutations: [],
