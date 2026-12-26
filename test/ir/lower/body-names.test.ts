@@ -98,6 +98,15 @@ describe("the IR names of a body's bindings", () => {
     );
   });
 
+  it("keeps the source name of a loop variable that hides a parameter", async () => {
+    const got = acts(
+      await bodyOf(
+        `for t in Note.all(Texted("a"), page: { offset: 0, limit: 5 }) { t.mark(1) }  let n = Note.get(id)`,
+      ),
+    );
+    expect(got.filter((l) => /^(for t|t)/.test(l))).toEqual(["for t", "t.mark"]);
+  });
+
   it("keeps the source name of loops side by side", async () => {
     const loop = `for n in Note.all(Texted(t), page: { offset: 0, limit: 5 }) { n.mark(1) }`;
     const got = acts(await bodyOf(`${loop}  ${loop}`));

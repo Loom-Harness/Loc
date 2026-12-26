@@ -8,7 +8,8 @@
 // (`n2`), and its references follow it (`Env.locals`' `irName`).
 //
 // Bindings that cannot meet keep the source name: the variables of two sibling
-// loops, or of two arms of a `match`.
+// loops, or of two arms of a `match`.  So does a loop or arm variable that hides a
+// parameter: a parameter is no row a body saves, and the block's own scope holds it.
 
 import { type AstNode, AstUtils } from "langium";
 import {
@@ -81,27 +82,41 @@ export function renamedBindings(
     renamed.set(node, own);
   };
   /** Walks one list; answers every name declared in it, at any depth. */
-  const walk = (list: readonly Statement[], visible: ReadonlySet<string>): Set<string> => {
+  const walk = (
+    list: readonly Statement[],
+    visible: ReadonlySet<string>,
+    /** The visible names the body bound itself. */
+    boundOutside: ReadonlySet<string>,
+  ): Set<string> => {
     const inScope = new Set(visible);
+    const bound = new Set(boundOutside);
     const declared = new Set<string>();
     const nested = (n: NestedList): void => {
       const inner = new Set(inScope);
+      const boundInner = new Set(bound);
       if (n.binder) {
-        bind(n.binder.node, n.binder.name, inScope.has(n.binder.name));
+        bind(n.binder.node, n.binder.name, bound.has(n.binder.name));
+        boundInner.add(n.binder.name);
         inner.add(n.binder.name);
         declared.add(n.binder.name);
       }
-      for (const name of walk(n.body, inner)) declared.add(name);
+      for (const name of walk(n.body, inner, boundInner)) declared.add(name);
     };
     for (const s of list) {
       if (isLetStmt(s)) {
         bind(s, s.name, inScope.has(s.name) || declared.has(s.name));
         inScope.add(s.name);
+        bound.add(s.name);
         declared.add(s.name);
       } else if (isIfLetStmt(s)) {
         bind(s, s.var, inScope.has(s.var) || declared.has(s.var));
         declared.add(s.var);
-        for (const name of walk(s.thenBody, new Set([...inScope, s.var]))) declared.add(name);
+        for (const name of walk(
+          s.thenBody,
+          new Set([...inScope, s.var]),
+          new Set([...bound, s.var]),
+        ))
+          declared.add(name);
         nested({ body: s.elseBody ?? [] });
       } else {
         // The lists of one statement exclude each other or stand alone.
@@ -110,6 +125,6 @@ export function renamedBindings(
     }
     return declared;
   };
-  walk(body, outer);
+  walk(body, outer, new Set());
   return renamed;
 }
