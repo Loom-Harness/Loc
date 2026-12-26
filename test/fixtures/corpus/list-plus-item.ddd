@@ -6,7 +6,7 @@ system ListPlusItem {
     context C has handlers {
       enum Kind { small, large }
       valueObject Labels { name: string  tags: string[]  invariant tags.count <= 3 }
-      valueObject Step { n: int }
+      valueObject Stage { n: int }
 
       aggregate Friend has crud { name: string }
 
@@ -16,7 +16,7 @@ system ListPlusItem {
         amounts: money[]
         rates: decimal[]
         kinds: Kind[]
-        steps: Step[]
+        steps: Stage[]
         friends: Friend id[]
         derived closed: string[] = notes + "end"
         operation tag(t: string) { labels := Labels { name: labels.name, tags: labels.tags + t } }
@@ -29,7 +29,7 @@ system ListPlusItem {
         operation pay(m: money, n: int) {
           amounts := amounts + m + 5
           kinds := kinds + large
-          steps := steps + Step { n: n }
+          steps := steps + Stage { n: n }
         }
         // `Friend id[]` is a set.
         operation befriend(f: Friend id) { friends := friends + f }
@@ -88,5 +88,5 @@ system ListPlusItem {
 language Domain {
   term Card { plural: Cards }
   term Friend { plural: Friends }
-  term Step { plural: Steps }
+  term Stage { plural: Stages }
 }

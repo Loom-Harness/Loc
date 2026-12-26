@@ -10,16 +10,16 @@ system ReplacedPartGates {
         name: string
         contains quote: Quote?
         contains file: Folder?
-        contains steps: Step[]
+        contains steps: Stage[]
         entity Quote { note: string  cost: int mask unless currentUser.role == agent }
         entity Folder { title: string  contains slip: Slip? }
         entity Slip { cost: int mask unless currentUser.role == agent }
-        entity Step { note: string  cost: int mask unless currentUser.role == agent }
+        entity Stage { note: string  cost: int mask unless currentUser.role == agent }
         operation price(cost: int) { quote := Quote { note: "set", cost: cost } }
         operation archive(cost: int) { file := Folder { title: "f", slip: Slip { cost: cost } } }
-        operation restep(cost: int) { steps := [Step { note: "only", cost: cost }] }
-        operation addStep(cost: int) { steps += Step { note: "one more", cost: cost } }
-        operation alsoStep(cost: int) { steps := steps + Step { note: "one more", cost: cost } }
+        operation restep(cost: int) { steps := [Stage { note: "only", cost: cost }] }
+        operation addStep(cost: int) { steps += Stage { note: "one more", cost: cost } }
+        operation alsoStep(cost: int) { steps := steps + Stage { note: "one more", cost: cost } }
         operation clear() { quote := Quote { note: "cleared", cost: 0 } }
       }
     }
@@ -83,5 +83,5 @@ language Domain {
   term Quote { plural: Quotes }
   term Folder { plural: Folders }
   term Slip { plural: Slips }
-  term Step { plural: Steps }
+  term Stage { plural: Stages }
 }
