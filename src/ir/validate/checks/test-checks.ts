@@ -377,6 +377,20 @@ export function validateE2ETest(test: TestE2EIR, sys: SystemIR, diags: LoomDiagn
 
   for (const stmt of test.statements) {
     walkStmt(stmt, (e) => checkUnresolvedRef(e, bound, test.name, source, diags));
+    // The statement form of the same call: a model function is as unreachable
+    // over HTTP as a name nothing declares.
+    if (stmt.kind === "call") {
+      const params = { testName: test.name, name: stmt.name };
+      diags.push({
+        severity: "error",
+        code: "loom.e2e-unresolved-call",
+        message:
+          stmt.name === "settle"
+            ? diagMessage("loom.e2e-unresolved-call#settle", params)
+            : diagMessage("loom.e2e-unresolved-call", params),
+        source,
+      });
+    }
   }
 
   checkMatcherSubjects(test.statements, source, diags, test.kind === "ui" ? "page" : "wire");

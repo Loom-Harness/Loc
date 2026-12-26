@@ -111,6 +111,9 @@ export const messages = {
     `the conversions it may call (money(…), decimal(…), string(…)) are ` +
     `built in. Emitting it verbatim would ship an undefined identifier in the ` +
     `generated test.`,
+  "loom.e2e-unresolved-call#settle": (p: { testName: unknown }) =>
+    `e2e test '${p.testName}': 'settle()' resolves to no function. Waiting for the listeners is ` +
+    `the bare statement 'settle'.`,
   "loom.e2e-unknown-workflow": (p: { method: unknown; known: unknown }) =>
     `e2e: unknown workflow 'ui.workflows.${p.method}' on this deployable. ` +
     `Available workflows: ${p.known}.`,
