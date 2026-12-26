@@ -68,8 +68,8 @@ system Ledgerfront {
       route: "/invoices"
       state { q: string = "" }
       body: QueryView {
-        of: BillingApi.listInvoices(),
-        data: rows => Table { Column { "Label", o => o.label }, rows: rows, filter: q }
+        of: BillingApi.listInvoices(), paged: true,
+        data: rows => Table { Column { "Label", o => o.label }, rows: rows.items, filter: q }
       }
     }
   }

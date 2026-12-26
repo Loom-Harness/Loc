@@ -138,9 +138,10 @@ describe("page-body read lambda binding carries the record type", () => {
       `
       body: QueryView {
         of: SalesApi.listOrder(),
+        paged: true,
         loading: Loader {},
         empty: Empty { "none" },
-        data: rows => Table { rows: rows, Column { field: "qty" } }}`,
+        data: rows => Table { rows: rows.items, Column { "Qty", o => o.qty } }}`,
       true,
     );
     expect(tsx).toContain("order.data");
