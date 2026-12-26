@@ -40,7 +40,12 @@ async function project(fixture: string): Promise<Map<string, string>> {
   // The system as this deployable's tenancy sees it, which is what its emitter gets.
   const seen = systemForEmission(deployableView(sys, deployable), deployable);
   emitAuthFiles(seen, auth, deployable.contextNames, [], [], undefined, [], [], [], true);
-  emitWorkFiles(auth, { signIn: true, several: false, crossTenant: systemHasCrossOrgEmits(seen) });
+  emitWorkFiles(auth, {
+    signIn: true,
+    several: false,
+    crossTenant: systemHasCrossOrgEmits(seen),
+    sentFromMember: "sentFrom",
+  });
   for (const [p, text] of auth) app.set(p, text);
   return app;
 }
@@ -120,7 +125,12 @@ describe("the caller module compiles", () => {
 
 it("the bridge compiles in an app without a sign-in", () => {
   const app = new TsOutputMap("bridge");
-  emitWorkFiles(app, { signIn: false, crossTenant: false, several: false });
+  emitWorkFiles(app, {
+    signIn: false,
+    crossTenant: false,
+    several: false,
+    sentFromMember: "sentFrom",
+  });
   app.set(
     "platform/obs/als.ts",
     "export declare const requestLog: () => { info(line: object): void };\n",
