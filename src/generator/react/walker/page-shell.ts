@@ -590,8 +590,9 @@ export function renderCustomLayoutPage(
   const reactImport =
     reactSpecifiers.length > 0 ? `import { ${reactSpecifiers.join(", ")} } from "react";\n` : "";
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
+  const scope = { paramNames, usedParams, usedStores: storeUses, storeReserved };
   const stateLines = effectiveUsesState
-    ? state.map((f) => `  ${renderUseState(f, pack, session, cells)}\n`).join("")
+    ? state.map((f) => `  ${renderUseState(f, pack, session, cells, scope)}\n`).join("")
     : "";
   // A money-typed `state {}` field renders as `useState<Decimal>(new
   // Decimal("0"))` — pull decimal.js into scope (the dep is added to
@@ -1392,8 +1393,9 @@ export function renderUserComponentFile(
   });
   if (usesChildren) propLines.push(`  children?: ReactNode;`);
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
+  const scope = { paramNames, usedParams, usedStores: storeUses, storeReserved };
   const stateLines = compUsesState
-    ? state.map((f) => `  ${renderUseState(f, pack, session, cells)}\n`).join("")
+    ? state.map((f) => `  ${renderUseState(f, pack, session, cells, scope)}\n`).join("")
     : "";
   // A `money` prop types as `Decimal`, and asks for decimal.js through a
   // sentinel rather than an import line — the file binds that name ONCE, with
@@ -1624,35 +1626,41 @@ function renderUseState(
   pack: LoadedPack,
   session: { usesCurrentUser: boolean },
   cells: StateTypes | undefined,
+  scope: InitScope,
 ): string {
   const setter = "set" + field.name[0]!.toUpperCase() + field.name.slice(1);
   const tsType = cells ? cells.cell(field) : stateTypeAsTsString(field.type);
   const init = coerceMoneyStateInit(
     field.type,
     field.init !== undefined
-      ? renderInitExpr(field.init, pack, session)
+      ? renderInitExpr(field.init, pack, session, scope)
       : zeroValueForType(field.type),
   );
   return `const [${field.name}, ${setter}] = useState<${tsType}>(${init});`;
 }
 
-/** Render a state-field initializer ExprIR as a JS expression
- *  string.  Reuses the same shape `emitExpr` produces but runs
- *  with an empty context — initializers can't reference state or
- *  params (they evaluate at component-mount time). */
+/** What a state initializer can read from the page around it: a route
+ *  parameter and a store field.  A read of either records onto the shell's own
+ *  sets, so the shell declares what the initializer names. */
+type InitScope = Pick<WalkContext, "paramNames" | "usedParams" | "usedStores" | "storeReserved">;
+
+/** Render a state-field initializer ExprIR as a JS expression string.  Reuses
+ *  the shape `emitExpr` produces, outside the body walk: an initializer cannot
+ *  reference state (it evaluates at component-mount time). */
 function renderInitExpr(
   expr: ExprIR,
   pack: LoadedPack,
   session: { usesCurrentUser: boolean },
+  scope: InitScope,
 ): string {
-  // Empty walker context — init expressions don't see state /
-  // params (they evaluate before the hooks run).
   const dummy: WalkContext = {
     target: tsxTarget,
     imports: new Map(),
     pack,
-    paramNames: new Set(),
-    usedParams: new Set(),
+    paramNames: scope.paramNames,
+    usedParams: scope.usedParams,
+    usedStores: scope.usedStores,
+    storeReserved: scope.storeReserved,
     usesNavigate: false,
     stateNames: new Set(),
     derivedNames: new Set(),

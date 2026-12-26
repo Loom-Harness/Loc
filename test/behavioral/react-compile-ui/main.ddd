@@ -24,6 +24,20 @@ system ReactCompileUi {
   resource ordersState { for: Orders, kind: state, use: primary }
 
   ui Web {
+    frame: Frame { banner: { end: LocaleSwitcher {} } }
+    store Desk persist: url {
+      state { q: string = "" }
+      action search(v: string) { q := v }
+    }
+    page Search {
+      route: "/search"
+      state { txt: string = Desk.q }
+      action go() { Desk.search(txt) }
+      body: Stack {
+        Field { "Search", bind: txt, testid: "search-box" },
+        Button { "Search", onClick: go, testid: "search-go" }
+      }
+    }
     page Start {
       route: "/"
       body: Anchor { "Done", to: Done("kiln", 2), testid: "route-link" }

@@ -93,5 +93,16 @@ export async function reactCompileProbe(page, origin) {
     if (!shown) why.push(`route: /seats/kiln/${bad} shows no not-found region`);
   }
 
+  // Page state that starts from a store field shows the restored search.
+  await page.goto(`${origin}/search`);
+  await page.getByTestId("search-box").fill("kiln");
+  await page.getByTestId("search-go").click();
+  await page.reload();
+  const box = await page.getByTestId("search-box").inputValue();
+  if (box !== "kiln") why.push(`search: after a reload the box shows "${box}", want "kiln"`);
+  // The frame banner's language picker, over two shipped locales.
+  const pickers = await page.getByTestId("locale-switcher").count();
+  if (pickers !== 1) why.push(`frame: ${pickers} language pickers, want 1`);
+
   return why;
 }
