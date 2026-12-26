@@ -348,6 +348,7 @@ loom.page-route-invalid loom.page-route-params @ 15-ui-pages-structure.md#page--
 nothing to write @ 15-ui-pages-structure.md#state--derived--action <= Local reactive fields of a page or a component.
 nothing to write @ 15-ui-pages-structure.md#component--reusable-region-tree <= A reusable piece of a page with its own `state`, `derived` and `action`s.
 nothing to write @ 15-ui-pages-structure.md#component--reusable-region-tree <= The caller hands over a named action and the component fires it (`onClick: onDone`).
+loom.unknown-page-element @ 16-ui-walker-primitives.md#arity-argument-and-placement-gates <= On React with the `shadcn` pack, a page that cannot be rendered completely is an error in `ddd generate system`: the model is refused until the missing piece renders.
 loom.page-element-parentheses @ 16-ui-walker-primitives.md#arity-argument-and-placement-gates <= A page element is written with braces, `Button { "Go", onClick: go }`; the spelling with parentheses is an error that shows the braces form (`loom.page-element-parentheses`).
 loom.effect-in-lambda @ 15-ui-pages-structure.md#state--derived--action <= A lambda in a body is a pure projection: it reads anything and writes nothing (`loom.effect-in-lambda`).
 loom.design-required @ 02-systems-and-topology.md#design-packs <= Every ui names its pack on the deployable that renders it; there is no default pack, and a deployable that omits it is `loom.design-required`.

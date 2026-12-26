@@ -754,7 +754,11 @@ system DevPlatform {
                     loading: Skeleton { count: 1 },
                     error: Alert { "err" },
                     empty: Empty { "none" },
-                    data: row => OperationForm { row.rename }
+                    data: row => Stack {
+                        OperationForm { row.rename },
+                        Action { row.archive },
+                        For { each: ["draft", "final"], stage => Badge { stage } }
+                    }
                 }
             }
         }

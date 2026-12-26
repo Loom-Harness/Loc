@@ -8,6 +8,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { assertLoomModelVerifies } from "../../src/ir/verify/verify-ir.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { BACKEND_PINS as HONO_PINS } from "../../src/platform/hono/v5/pins.js";
+import { partitionGiveUps } from "../../src/system/give-up-report.js";
 import {
   type GenerateSystemOptions,
   generateSystems,
@@ -146,8 +147,19 @@ export async function generateSystemFiles(
   source: string,
   options: GenerateSystemOptions = {},
 ): Promise<Map<string, string>> {
-  return withHatchStubs(
-    generateSystems(await assertGeneratable(source), withOverrides(source, options)),
+  const emission = generateSystems(await assertGeneratable(source), withOverrides(source, options));
+  assertRendered(emission);
+  return withHatchStubs(emission);
+}
+
+/** `ddd generate system` writes nothing when a page of a live ui is incomplete,
+ *  so a test asserts on such output through {@link generateSystemFilesUnchecked}. */
+function assertRendered(emission: SystemEmission): void {
+  const { errors } = partitionGiveUps(emission.giveUps);
+  if (errors.length === 0) return;
+  throw new Error(
+    `.ddd fixture has ${errors.length} page error(s) — \`ddd generate system\` refuses it:\n` +
+      errors.map((e) => `  ${e.code} ${e.path}:${e.line}: ${e.text}`).join("\n"),
   );
 }
 
@@ -161,7 +173,9 @@ export async function generateSystemFilesAndLoom(
   // `generateSystems` is exactly this lowering and then the emission.
   const loom = enrichLoomModel(lowerModel(model));
   const { generateSystemsFromLoom } = await import("../../src/system/index.js");
-  return { files: withHatchStubs(generateSystemsFromLoom(loom, withOverrides(source, {}))), loom };
+  const emission = generateSystemsFromLoom(loom, withOverrides(source, {}));
+  assertRendered(emission);
+  return { files: withHatchStubs(emission), loom };
 }
 
 /** The files and the enriched model of a system with a `platform: gateway`.

@@ -80,6 +80,8 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 
 A page element is written with braces, `Button { "Go", onClick: go }`. The spelling with parentheses, `Button("Go", onClick: go)`, is refused (`loom.page-element-parentheses`), and the error shows the braces form. Parentheses call what you declare or link to: a function, an api operation, a page (`to: Orders.Detail(o.id)`).
 
+On React with the `shadcn` pack, a page the generator cannot render completely is an error in `ddd generate system`, which writes nothing: it names the file, the line and the `loom.*` code of the missing piece. A page whose `body:` is no page element at all (`body: "hi"`) is reported the same way. On a frozen ui the same piece becomes a `loom:unrendered` comment in the page and a warning.
+
 Because every emitter reads args by name and by slot index, anything outside the vocabulary above used to vanish silently (while its string still landed in the i18n catalog). Each of these is now an error, proven with `ddd parse`:
 
 ```ddd
