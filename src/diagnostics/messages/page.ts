@@ -342,7 +342,7 @@ export const messages = {
     `\`${p.name}\` has an argument the body walker cannot read: it expects ${p.expected}.  ` +
     `Any other shape is unreadable by every frontend emitter, so the primitive is replaced ` +
     `by a \`loom:unrendered\` comment and the region comes out empty on every target.`,
-  "loom.page-element-parentheses": (p: { name: unknown; braces: unknown }) =>
+  "loom.page-element-parentheses": (p: { braces: unknown }) =>
     `A page element is written with braces: \`${p.braces}\`.`,
   "loom.page-ref-unreachable": (p: { name: unknown; what: unknown }) =>
     `\`${p.name}\` names ${p.what}, so the body walker has no wire contract to generate ` +

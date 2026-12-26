@@ -33,7 +33,6 @@ export function checkPageElements(model: Model, accept: ValidationAcceptor): voi
     accept(
       "error",
       diagMessage("loom.page-element-parentheses", {
-        name,
         braces: braces.length <= SHOWN && !braces.includes("\n") ? braces : `${name} { … }`,
       }),
       {
