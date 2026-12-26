@@ -4,8 +4,9 @@
 // `currentUser` in a page body is the SESSION user, and the only thing that
 // materialises one is the auth guard: `auth: ui` on a frontend deployable
 // (React's `const currentUser = useSession().user` and its Vue/Svelte/Angular/
-// Feliz twins) or `auth: required` on a fullstack deployable that mounts the ui
-// itself (Phoenix `LiveAuth.on_mount` assigns `@current_user`).  Without one,
+// Feliz twins) or `auth: required` on a deployable that renders the ui on the
+// server (Phoenix `LiveAuth.on_mount` assigns `@current_user`).  Without one —
+// `auth: required` on a frontend, or on a backend embedding an SPA, included —
 // nothing downstream re-checks the read: react emits `currentUser.email`
 // against no binding, flutter invalid Dart, feliz a `CurrentUser` match on a
 // Model with no such field.  The model compiled clean and the claim read was
@@ -123,5 +124,72 @@ describe("loom.current-user-needs-auth-ui", () => {
       'Text("hello")',
     );
     expect(await currentUserErrors(clean)).toEqual([]);
+  });
+});
+
+// `auth: required` binds a session only where the server renders the ui.  On a
+// client-state ui it mounts no AuthGate, so a read would import a module that is
+// never written.
+describe("loom.current-user-needs-auth-ui under auth: required", () => {
+  const onFrontend = (where: "page" | "action" | "requires" | "component") =>
+    sys({ where, auth: "auth: required" });
+
+  for (const where of ["page", "action", "component"] as const) {
+    it(`rejects a currentUser read in a ${where} on a frontend deployable`, async () => {
+      const errs = await currentUserErrors(onFrontend(where));
+      expect(errs).toHaveLength(1);
+      expect(errs[0]).toContain("'web'");
+    });
+  }
+
+  // The read sites a page has besides its body and actions.
+  for (const [where, member] of [
+    ["derived", "derived g: string = currentUser.email"],
+    ["state", "state { g: string = currentUser.email }"],
+  ] as const) {
+    it(`rejects a currentUser read in ${where} on a frontend deployable`, async () => {
+      const src = onFrontend("page").replace(
+        "body: Stack { Text(`hello ${currentUser.email}`) }",
+        `${member} body: Stack { Text(g) }`,
+      );
+      expect(await currentUserErrors(src)).toHaveLength(1);
+    });
+  }
+
+  // The client renders no page guard without `auth: ui` and the backend's 403
+  // decides, so the model builds; scaffolded pages carry `policy` gates.
+  it("accepts a `requires` gate alone, which emits no client guard", async () => {
+    expect(await currentUserErrors(onFrontend("requires"))).toEqual([]);
+  });
+
+  it("stays silent on the same deployable with no currentUser read", async () => {
+    const clean = onFrontend("page").replace("Text(`hello ${currentUser.email}`)", 'Text("hello")');
+    expect(await currentUserErrors(clean)).toEqual([]);
+  });
+
+  const hosted = (platform: string, framework: string, design: string) =>
+    sys({ where: "page" })
+      .replace("framework: react", `framework: ${framework}`)
+      .replace(
+        "deployable web { platform: web design: mantine, targets: api, port: 3001, ui: WebApp  }",
+        "",
+      )
+      .replace(
+        "platform: node, contexts: [Orders], serves: SalesApi,",
+        `platform: ${platform}, contexts: [Orders], serves: SalesApi, ui: WebApp, design: ${design},`,
+      );
+
+  for (const platform of ["dotnet", "java", "python", "elixir"]) {
+    it(`rejects a currentUser read in an SPA embedded in a ${platform} backend`, async () => {
+      const errs = await currentUserErrors(hosted(platform, "react", "shadcn"));
+      expect(errs).toHaveLength(1);
+      expect(errs[0]).toContain("'api'");
+    });
+  }
+
+  it("accepts the read on a LiveView ui, where the request principal is the session", async () => {
+    const src = hosted("elixir", "phoenixLiveView", "coreComponents");
+    expect(src).toContain("ui: WebApp, design: coreComponents");
+    expect(await currentUserErrors(src)).toEqual([]);
   });
 });

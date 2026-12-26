@@ -1084,7 +1084,7 @@ end
 ```
 ::: end
 
-Two honest gaps: a **workflow body** may not call a `currentUser`-bound find (`loom.workflow-currentuser-find` points at `getById` or the route layer), and a **page** reading `currentUser` on a deployable that binds no verified session is `loom.current-user-needs-auth-ui` (the read would emit a dangling reference — react `undefined.<claim>`, invalid Dart on flutter, an unbound match on feliz).
+Two honest gaps: a **workflow body** may not call a `currentUser`-bound find (`loom.workflow-currentuser-find` points at `getById` or the route layer), and a **page or component** reading `currentUser` on a deployable that binds no verified session is `loom.current-user-needs-auth-ui` (the read would emit a dangling reference — a missing `AuthGate` import on react, invalid Dart on flutter). A session is bound by `auth: ui` on a frontend deployable, or by `auth: required` on the deployable that renders the ui on the server (Phoenix LiveView). `auth: required` on a frontend, or on a backend embedding an SPA, binds none; a page `requires` gate alone is accepted there and renders no client guard.
 
 ## Reactors — the system principal (`currentUser.isSystem`)
 
