@@ -30,7 +30,6 @@ import {
   opDestroy,
   opFind,
   opGetById,
-  opOperation,
   SCHEMA_NAMES,
 } from "../generator/_symbols/plan.js";
 import { accessRecord, switchLeavesHomeTenant } from "../ir/plan/access-record.js";
@@ -97,7 +96,7 @@ import {
 } from "../ir/util/api-surface.js";
 import { bytesType } from "../ir/util/bytes-type.js";
 import { commandBodyOptional } from "../ir/util/command-body.js";
-import { declaredRequestFor } from "../ir/util/declared-request.js";
+import { declaredRequestFor, operationIdOf } from "../ir/util/declared-request.js";
 import {
   foreignValueTypeSeeds,
   foreignValueTypes,
@@ -637,7 +636,7 @@ function aggregateOperations(
       continue;
     }
     doc.used.entities.add(agg.name);
-    const operation: Schema = { tags: [derivedRouteTag(agg)], operationId: operationId(op) };
+    const operation: Schema = { tags: [derivedRouteTag(agg)], operationId: operationId(op, agg, ctx) };
     const params = op.kind === "find" ? findParameters(op, agg, doc) : pathParameters(op);
     if (params.length > 0) operation.parameters = params;
     const bodyName =
@@ -682,7 +681,7 @@ function polymorphicRead(
       };
     }),
   });
-  const operation: Schema = { tags: [aggregateTag(op)], operationId: operationId(op) };
+  const operation: Schema = { tags: [aggregateTag(op)], operationId: operationId(op, base, ctx) };
   const responses: Record<string, Schema> = {};
   if (op.kind === "find") {
     // The base read pages over every concrete's rows in one global order, so
@@ -719,7 +718,11 @@ function aggregateTag(op: ApiOperationIR): string {
   return op.path.split("/")[2] ?? op.aggregate;
 }
 
-function operationId(op: ApiOperationIR): string {
+function operationId(
+  op: ApiOperationIR,
+  agg: AggregateIR,
+  ctx: EnrichedBoundedContextIR,
+): string {
   switch (op.kind) {
     case "create":
       return camelId(opCreate(op.aggregate));
@@ -730,7 +733,7 @@ function operationId(op: ApiOperationIR): string {
     case "find":
       return camelId(opFind(op.aggregate, op.find?.name ?? "all"));
     case "operation":
-      return camelId(opOperation(op.aggregate, op.operation?.name ?? ""));
+      return camelId(operationIdOf(ctx.payloads, agg, op.operation?.name ?? ""));
     case "gateProbe":
       return op.id;
   }
