@@ -321,6 +321,27 @@ describe("a refusal in a tenant block", async () => {
     ]);
     expect(await params(refuse())).toEqual([true, "too dear", { price: "5000.00" }]);
   });
+
+  it("leaves it without them when the body throws before it returns a promise", async () => {
+    const now = (): never => {
+      throw new DomainError("too dear", "invariant", "Sales.dear", "", { price: "5000.00" });
+    };
+    for (const enter of [
+      () => m.inTenant(work, "globex", at, now),
+      () => m.ambient.runInOrg("globex", at, now),
+    ])
+      expect(await params(enter())).toEqual([true, "too dear", undefined]);
+  });
+
+  it("is of the one class whose instances carry values", () => {
+    // `withoutParams` clears a `DomainError`, a subclass of it included.
+    const classes = app
+      .get(ERRORS)!
+      .split(/^export class /m)
+      .slice(1);
+    const carrying = classes.filter((c) => /^\s*(readonly )?params\b/m.test(c));
+    expect(carrying.map((c) => c.split(" {")[0])).toEqual(["DomainError extends Error"]);
+  });
 });
 
 describe("what a frame looks up", () => {

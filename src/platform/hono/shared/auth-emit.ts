@@ -1531,7 +1531,7 @@ function renderSystemPrincipal(
     ...(refusesInBlocks
       ? [
           "  // What a rule read in this tenant stays in it, whoever the answer goes to.",
-          `  const body = (): Promise<T> => fn(next).catch((err: unknown) => { throw ${T.withoutParams}(err); });`,
+          `  const body = async (): Promise<T> => { try { return await fn(next); } catch (err) { throw ${T.withoutParams}(err); } };`,
         ]
       : ["  const body = (): Promise<T> => fn(next);"]),
     "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, body);",

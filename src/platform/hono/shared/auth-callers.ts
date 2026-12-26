@@ -420,7 +420,7 @@ function renderInTenant(plan: CallersPlan): string[] {
     ...(plan.refusesInBlocks
       ? [
           "  // What a rule read in this tenant stays in it, whoever the answer goes to.",
-          `  const inside = (): Promise<T> => body(work.as(next)).catch((err: unknown) => { throw ${T.withoutParams}(err); });`,
+          `  const inside = async (): Promise<T> => { try { return await body(work.as(next)); } catch (err) { throw ${T.withoutParams}(err); } };`,
         ]
       : ["  const inside = (): Promise<T> => body(work.as(next));"]),
     ...(plan.entersTenants
