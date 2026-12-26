@@ -18,6 +18,7 @@ system ReactCompileUi {
         operation attach(doc: File) { doc := doc }
         derived display: string = title
       }
+      projection Titled { item: Task id  code: string  from Task as x select item = x.id, code = x.title }
       criterion DueLater(since: datetime) of Task = due > since
       queryHandler DueAfter(since: datetime): Task paged { return Task.all(DueLater(since)) }
     }
@@ -88,6 +89,12 @@ system ReactCompileUi {
     }
     page Away { route: "/away"  body: Anchor { "Back", to: Outlet(), testid: "name-back" } }
     page Button { route: "/button"  body: Text { "a page", testid: "name-page" } }
+    // A projection's rows have no `id`.
+    page Titles {
+      route: "/titles"
+      body: QueryView { of: SalesApi.listTitled(),
+        data: rows => Table { rows: rows, Column { "Code", r => Text { r.code } }, testid: "titles" } }
+    }
     page Search {
       route: "/search"
       state { txt: string = Desk.q }

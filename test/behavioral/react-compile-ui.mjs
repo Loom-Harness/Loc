@@ -144,5 +144,15 @@ export async function reactCompileProbe(page, origin) {
   await page.goto(`${origin}/button`);
   await say("name-page", "a page", "names");
 
+  // A table over a projection's rows.
+  await page.goto(`${origin}/titles`);
+  const cell = await page
+    .getByTestId("titles")
+    .getByText("kiln", { exact: true })
+    .waitFor({ timeout: 15000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!cell) why.push("titles: the table shows no projection row");
+
   return why;
 }
