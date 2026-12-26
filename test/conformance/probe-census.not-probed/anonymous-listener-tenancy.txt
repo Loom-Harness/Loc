@@ -1,0 +1,13 @@
+d: concurrency on GET /api/entries/{id} :: no claim values satisfy currentUser.isSystem
+d: concurrency on GET /api/orgs/{id} :: no claim values satisfy currentUser.isSystem
+d: concurrency on POST /api/orgs/{id}/update :: no claim values satisfy currentUser.isSystem and currentUser.isSystem
+d: requires on DELETE /api/orgs/{id} :: no claim values satisfy currentUser.isSystem
+d: requires on POST /api/entries :: no claim values satisfy currentUser.isSystem
+d: requires on POST /api/orgs :: no claim values satisfy currentUser.isSystem
+d: requires on POST /api/orgs/{id}/update :: no claim values satisfy currentUser.isSystem
+d: tenancy-floor on DELETE /api/orgs/{id} :: no claim values satisfy currentUser.isSystem
+d: tenancy-floor on GET /api/entries :: no claim values satisfy currentUser.isSystem
+d: tenancy-floor on GET /api/entries/{id} :: no claim values satisfy currentUser.isSystem
+d: tenancy-floor on GET /api/orgs :: no claim values satisfy currentUser.isSystem
+d: tenancy-floor on GET /api/orgs/{id} :: no claim values satisfy currentUser.isSystem
+d: tenancy-floor on POST /api/orgs/{id}/update :: no claim values satisfy currentUser.isSystem
