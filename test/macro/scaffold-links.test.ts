@@ -2,11 +2,11 @@
 // any other host.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { isUi, type Ui } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
 import { livePages } from "../_helpers/live-pages.js";
 import { parseString } from "../_helpers/parse.js";
+import { validate } from "../_helpers/versioned.js";
 
 const system = (o: { header?: string; body?: string; design?: string; aggregates?: string } = {}) =>
   livePages(`system S {

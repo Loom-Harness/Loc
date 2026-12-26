@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 // `loom.test-statement-invalid` — the statement vocabulary of the test tiers
 // `loom.aggregate-test-context` never covered. Before it, every refused model

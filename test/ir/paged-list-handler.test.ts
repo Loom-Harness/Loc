@@ -4,7 +4,7 @@
 // on an aggregate whose list read is not paged in SQL it is refused too.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 const SRC = (opts: { agg?: string; ret?: string; handler?: "query" | "command" } = {}) => `
 system S {

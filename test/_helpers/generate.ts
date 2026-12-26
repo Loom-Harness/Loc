@@ -382,6 +382,16 @@ export async function generateSystemFilesFromLoom(
   options: GenerateSystemOptions = {},
   context = "loaded model",
 ): Promise<Map<string, string>> {
+  return withHatchStubs(await emissionFromLoom(loom, options, context));
+}
+
+/** `generateSystemFilesFromLoom`, with the hatch files kept apart from the
+ *  generated ones. */
+export async function emissionFromLoom(
+  loom: EnrichedLoomModel,
+  options: GenerateSystemOptions = {},
+  context = "loaded model",
+): Promise<SystemEmission> {
   // Phases ⑤/⑥ then ⑦ — the same order, and the same two calls, the
   // single-source path makes in `assertGeneratable`.
   assertLoomModelVerifies(loom, context);
@@ -393,7 +403,7 @@ export async function generateSystemFilesFromLoom(
     );
   }
   const { generateSystemsFromLoom } = await import("../../src/system/index.js");
-  return withHatchStubs(generateSystemsFromLoom(loom, options));
+  return generateSystemsFromLoom(loom, options);
 }
 
 /** A whole `language Name { term X { … } … }` block. */
@@ -418,6 +428,9 @@ export async function generateBackendFiles(
   platform: "node" | "dotnet",
   options: GenerateSystemOptions = {},
 ): Promise<Map<string, string>> {
+  // The contexts are spliced into a system, so a fixture file's own `version`
+  // line goes; its line stays, blank.
+  contexts = contexts.replace(/^version \d+[ \t]*$/m, "");
   // A leading `user { … }` block is the system's principal: hoisted out of
   // the subdomain the contexts are spliced into.
   const userBlock = /^\s*user\s*\{[^{}]*\}/.exec(contexts)?.[0];

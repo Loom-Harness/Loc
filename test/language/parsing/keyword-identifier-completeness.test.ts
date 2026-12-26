@@ -30,12 +30,12 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AstUtils, GrammarAST } from "langium";
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { DddGrammar } from "../../../src/language/generated/grammar.js";
 import { lowerFirst, snake, upperFirst } from "../../../src/util/naming.js";
 import { regularPlural, withPlurals } from "../../_helpers/plurals.js";
+import { parseHelper } from "../../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SNAPSHOT = path.join(here, "keyword-identifier-coverage.snapshot.json");

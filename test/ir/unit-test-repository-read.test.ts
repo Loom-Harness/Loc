@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 // A unit `test` has no repository, so a repository verb in one is refused; the
 // same read in a context `test` runs against a store and stays admitted.

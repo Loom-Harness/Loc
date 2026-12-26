@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 // Which whole records a route may read off a request.  What a route does with
 // an admitted one is the `handler-record-body` corpus fixture's.

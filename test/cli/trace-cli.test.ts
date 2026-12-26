@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -11,7 +12,7 @@ const cli = path.join(repoRoot, "bin", "cli.js");
 
 // `confirm`'s body carries a `let` whose RHS gets a `targetCol` region from
 // span-tracking emission (M15) — real content for the column-aware e2e below.
-const DDL = `
+const DDL = asRoot(`
   system Shop {
     subdomain Sales {
       context Orders has handlers {
@@ -32,7 +33,7 @@ const DDL = `
       serves: none
 }
   }
-`;
+`);
 
 let tmp: string;
 let ddd: string;

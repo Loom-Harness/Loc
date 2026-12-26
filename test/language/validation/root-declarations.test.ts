@@ -2,7 +2,7 @@
 // inside a context.  Each row is one defect, written in both places.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const model = (root: string, inContext: string) => `${root}
 system M {

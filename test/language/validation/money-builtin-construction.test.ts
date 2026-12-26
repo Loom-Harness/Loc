@@ -5,7 +5,7 @@
 // skips every one of these checks.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const model = (op: string): string => `
 system S { subdomain A { context One {

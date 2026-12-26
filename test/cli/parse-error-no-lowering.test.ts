@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { parseString } from "../_helpers/parse.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -49,7 +50,7 @@ const BROKEN_APPLY = `system Ledger {
 function write(source: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-parse-err-"));
   const file = path.join(dir, "main.ddd");
-  fs.writeFileSync(file, source);
+  fs.writeFileSync(file, asRoot(source));
   return file;
 }
 

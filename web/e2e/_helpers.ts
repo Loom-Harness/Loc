@@ -1,4 +1,9 @@
 import { type Locator, type Page, expect } from "@playwright/test";
+import { LANGUAGE_VERSION } from "../../src/util/toolchain-version";
+
+/** A spec's inline model as a model root: it opens with the current `version`
+ *  line, on its own first line, so its line numbers stay as written. */
+export const asRoot = (source: string): string => `version ${LANGUAGE_VERSION}; ${source}`;
 
 // Probe the npm registry from the page context so the test can decide
 // whether to exercise the network-dependent bundle/boot stages.  The

@@ -6,6 +6,7 @@ import {
   accumulateSseStream,
   createOpenAiCompatibleComplete,
 } from "../../web/src/agent/openai-transport.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // Token-level streaming (M-T8.3) — the SSE accumulation, the streaming transport
@@ -13,10 +14,10 @@ import {
 // SSE bodies are built as in-memory ReadableStreams, no network.
 // ---------------------------------------------------------------------------
 
-const CLEAN = `context Sales {
+const CLEAN = asRoot(`context Sales {
   aggregate Order { total: int }
 }
-`;
+`);
 
 /** Build an SSE body from a list of `delta` objects (+ the trailing [DONE]). */
 function sseStream(deltas: object[]): ReadableStream<Uint8Array> {

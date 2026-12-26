@@ -3,7 +3,9 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { applyPatches } from "../../src/api/index.js";
 import { generateSystemFiles, generateSystemFilesFromProject } from "../_helpers/generate.js";
+import { asRoot, asRoots } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -49,8 +51,12 @@ describe("multi-file regression — byte-identical with the single-file baseline
       // Copy the original into the temp dir under a different name,
       // and create a main.ddd that does nothing but import it.
       const innerName = path.basename(example);
-      fs.copyFileSync(sourceAbs, path.join(tmp, innerName));
-      fs.writeFileSync(path.join(tmp, "main.ddd"), `import "./${innerName}"\n`, "utf8");
+      // The `version` line moves with the root.
+      const inner = await applyPatches(fs.readFileSync(sourceAbs, "utf8"), [
+        { op: "remove", target: "version" },
+      ]);
+      fs.writeFileSync(path.join(tmp, innerName), inner.text);
+      fs.writeFileSync(path.join(tmp, "main.ddd"), asRoot(`import "./${innerName}"\n`), "utf8");
 
       const wrapped = await generateProject(path.join(tmp, "main.ddd"));
       expectEqualFileMaps(baseline, wrapped);
@@ -111,7 +117,7 @@ describe("multi-file regression — byte-identical with the single-file baseline
   });
 
   function writeProject(rootDir: string, files: Record<string, string>): void {
-    for (const [rel, content] of Object.entries(files)) {
+    for (const [rel, content] of Object.entries(asRoots(files))) {
       const full = path.join(rootDir, rel);
       fs.mkdirSync(path.dirname(full), { recursive: true });
       fs.writeFileSync(full, content, "utf8");

@@ -2,7 +2,7 @@
 // a component the generator derives for the API contract.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 const model = (type: string, field = "string") => `
 system S {

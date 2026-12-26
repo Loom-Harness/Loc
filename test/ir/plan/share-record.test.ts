@@ -5,7 +5,7 @@
 // this pins the admission boundary, which no booted tier can see.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const system = (members: string, policy: string) => `
 system S {
