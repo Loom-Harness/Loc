@@ -31,6 +31,7 @@ import {
 import { API_BASE_PATH, AUTH_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
+import { INT32_MAX } from "../../../util/numeric-range.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import {
   BASELINE_SECURITY_HEADERS,
@@ -961,6 +962,10 @@ export function renderHttpIndex(
       ...(fileUpload
         ? [
             `  const maxUpload = Number(process.env.${RUNTIME_ENV.maxUploadBytes} ?? ${DEFAULT_UPLOAD_LIMIT});`,
+            // `!(… <= …)` also refuses text that is no number, which would lift the limit.
+            `  if (!(maxUpload <= ${INT32_MAX})) {`,
+            `    throw new Error(\`${RUNTIME_ENV.maxUploadBytes} must be a number of bytes up to ${INT32_MAX}: a file's size is a 32-bit integer. Got "\${process.env.${RUNTIME_ENV.maxUploadBytes}}".\`);`,
+            "  }",
             '  app.use("*", limitBody((path) => (path === "/files" || path === "/api/files" ? maxUpload : maxBody)));',
           ]
         : ['  app.use("*", limitBody(() => maxBody));']),

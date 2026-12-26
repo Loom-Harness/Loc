@@ -1629,7 +1629,7 @@ counted, and no more than the limit is kept.
 | Variable | Default | Applies to |
 | -------- | ------- | ---------- |
 | `MAX_BODY_BYTES` | `1048576` (1 MB) | every request body except an upload |
-| `MAX_UPLOAD_BYTES` | `26214400` (25 MB) | `POST /files` |
+| `MAX_UPLOAD_BYTES` | `26214400` (25 MB) | `POST /files`; the app does not start with a value over `2147483647` |
 
 Declared [`bytes(max: N)`](language-reference/04-type-system.md#byte-strings--bytesmax-n)
 fields come on top of `MAX_BODY_BYTES`, at their base64 size, so a model that
