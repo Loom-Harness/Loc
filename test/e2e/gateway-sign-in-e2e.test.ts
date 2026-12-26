@@ -100,7 +100,9 @@ describe.skipIf(!ENABLED)("gateway — one sign-in over the parts it gathers", (
     const { loom } = await generateGatewayFilesAndLoom(source);
     // A German tree with one translation: the gateway's label for the console.
     const catalog = buildMessageCatalog(loom.systems[0]!);
-    const opsKey = Object.keys(catalog).find((k) => catalog[k] === "Operations");
+    const opsKey = Object.keys(catalog).find(
+      (k) => k.startsWith("site.apps.") && catalog[k] === "Operations",
+    );
     expect(opsKey).toBeDefined();
     const translations = new Map([["de", { [opsKey as string]: "Betrieb" }]]);
     writeGenerated(out, await generateGatewayFiles(source, { translations }));

@@ -91,6 +91,8 @@ async function snapshot(browser, target, origin) {
     await page.waitForFunction(() => !!document.querySelector("flt-semantics-placeholder"), null, { timeout: 120_000, polling: 250 });
     await page.evaluate(() => document.querySelector("flt-semantics-placeholder").click());
     await page.waitForFunction(() => !!document.querySelector("flt-semantics"), null, { timeout: 60_000, polling: 250 });
+    // No landmark is what the waiver expects, so an app that never paints would match it.
+    await page.getByRole("heading", { name: "Shop" }).waitFor({ timeout: 60_000 });
   } else {
     await page.waitForFunction(() => document.body.innerText.trim().length > 0, null, { timeout: 60_000, polling: 250 });
   }
