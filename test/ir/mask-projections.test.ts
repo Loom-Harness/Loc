@@ -157,6 +157,7 @@ describe("a row read as another principal", () => {
   const system = (own: string, sibling: string) => `system S {
     roles { hr staff }
     user { id: string  role: string }
+    auth { provider: keycloak  enforcement: opt }
     user Payroll { role: hr }
     subdomain M {
       context C has handlers {
