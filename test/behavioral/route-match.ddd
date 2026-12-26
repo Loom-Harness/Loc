@@ -6,6 +6,7 @@
 //     `GET /notices/summary` is not, and its path fits both.
 //   - `Task` needs sign-in, so `GET /tasks/{id}` does; `GET /tasks/open` is
 //     anonymous, and its path fits both.
+//   - Under `/signs` and `/keys` the pattern is declared before the fixed path.
 system RouteMatch {
   user { id: string }
   auth {
@@ -18,15 +19,27 @@ system RouteMatch {
       aggregate Task is optimisticallyConcurrent has crud { title: string }
       query Summary { }
       query Open { }
+      query Sign { name: string }
+      query Key { name: string }
+      query SignSummary { }
+      query KeyOpen { }
       response Line { text: string }
       queryHandler GetSummary(q: Summary): Line { return Line { text: "summary" } }
       queryHandler GetOpen(q: Open): Line requires true { return Line { text: "open" } }
+      queryHandler GetSign(q: Sign): Line requires true { return Line { text: "anonymous" } }
+      queryHandler GetKey(q: Key): Line { return Line { text: "signed-in" } }
+      queryHandler GetSignSummary(q: SignSummary): Line { return Line { text: "signed-in" } }
+      queryHandler GetKeyOpen(q: KeyOpen): Line requires true { return Line { text: "anonymous" } }
       policy { read Notice requires true }
     }
   }
   api TownApi has routes(of: Town) {
     route GET "/notices/summary" -> Board.GetSummary
     route GET "/tasks/open" -> Board.GetOpen
+    route GET "/signs/{name}" -> Board.GetSign
+    route GET "/signs/summary" -> Board.GetSignSummary
+    route GET "/keys/{name}" -> Board.GetKey
+    route GET "/keys/open" -> Board.GetKeyOpen
   }
   storage primary { type: postgres }
   resource state { for: Board, kind: state, use: primary }

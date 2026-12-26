@@ -62,6 +62,14 @@ export async function run() {
     await holds("signed-in pattern: an anonymous route whose path fits it answers without one", "GET", "/api/tasks/open", [200, 200]);
     await holds("another verb on the anonymous pattern is no anonymous route", "DELETE", "/api/notices/" + ID, [401, 404]);
 
+    // The pattern declared first: whichever route answers, its own rule held.
+    for (const path of ["/api/signs/summary", "/api/keys/open"]) {
+      const r = await booted.app.fetch(new Request("http://x" + path));
+      const text = r.status === 200 ? (await r.json()).text : null;
+      check("pattern declared first: no signed-in route answers without a token at " + path,
+        r.status === 401 || (r.status === 200 && text === "anonymous"), { status: r.status, text });
+    }
+
     // No other spelling of the path reaches the handler without a token.
     for (const path of ["/api/notices/%73ummary", "/api/notices/summary/", "/api/notices//summary", "/api/notices/x%2F..%2Fsummary",
       "/api/notices/%2e/summary", "/api/notices/summary%20", "/api/NOTICES/summary", "/api/notices/Summary", "/api%2Fnotices/summary",
