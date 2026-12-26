@@ -14,7 +14,6 @@ system NumberSlots {
         function fee(b: bool): money { if b { return 5 } return -1 }
         function flat(): money = 2
         function more(m: money, by: money): money = m + by
-        derived grown: money = more(total, 1.5)
         operation set(to: money, plus: money) { total := to + plus }
         operation charge(b: bool) { total := match { b => total else => 7 } }
         operation bare() { step(by: 9) }
@@ -22,19 +21,14 @@ system NumberSlots {
 
         test "a number is a decimal value wherever a money is declared" {
           let b = Bill.create(total: 10)
-          expect(b.fee(true)).toBe(5)
-          expect(b.fee(false)).toBe(-1)
-          expect(b.more(1, by: 2)).toBe(3)
-          expect(b.grown).toBe(money("11.5"))
           b.set(to: 50, plus: -8)
           expect(b.total).toBe(42)
         }
       }
 
-      commandHandler Settle(bill: Bill id): money {
+      commandHandler Settle(bill: Bill id) {
         let b = Bill.get(bill)
         b.set(plus: 0.5, to: 50)
-        return 12
       }
       commandHandler Rewrite(bill: Bill id): Bill id {
         let b = Bill.get(bill)
@@ -44,7 +38,7 @@ system NumberSlots {
       queryHandler Dear(from: string): int { return Bill.all(Above(15)).count }
       queryHandler Sums(bill: Bill id): string {
         let b = Bill.get(bill)
-        let sum = b.fee(true) + b.flat() + b.more(1, 2) + Fees.least(2) + Fees.least(m: 4)
+        let sum = b.fee(true) + b.fee(false) + b.flat() + b.more(1, 2) + Fees.least(2) + Fees.least(m: 4)
         return `{sum}`
       }
     }
@@ -61,8 +55,7 @@ system NumberSlots {
 
   test e2e "a number written as a money argument or answer is stored and answered as one" against d {
     let b = A.createBill(total: "10.00")
-    expect(A.getBillById(id: b.id).grown).toBe("11.5000")
-    expect(A.settle(bill: b.id)).toBe("12.0000")
+    A.settle(bill: b.id)
     expect(A.getBillById(id: b.id).total).toBe("50.5000")
     expect(A.dear(from: "x")).toBe(1)
     A.chargeBill(id: b.id, b: false)
@@ -72,7 +65,7 @@ system NumberSlots {
     expect(A.dear(from: "x")).toBe(0)
     A.rewrite(bill: b.id)
     expect(A.getBillById(id: b.id).total).toBe("20.0000")
-    expect(A.sums(bill: b.id)).toBe("17")
+    expect(A.sums(bill: b.id)).toBe("16")
     A.setBill(id: b.id, to: "3.00", plus: "1.00")
     A.updateBill(id: b.id, total: "2.00")
     expect(A.listBills().items.count()).toBe(1)

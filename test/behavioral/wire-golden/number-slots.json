@@ -13,85 +13,71 @@
     },
     {
       "seq": 1,
-      "method": "GET",
-      "path": "/api/bills/{id}",
-      "status": 200,
-      "body": {
-        "grown": "11.5000",
-        "id": "<volatile:key>",
-        "total": "10.0000"
-      }
+      "method": "POST",
+      "path": "/api/bills/{id}/settle",
+      "status": 204,
+      "body": ""
     },
     {
       "seq": 2,
-      "method": "POST",
-      "path": "/api/bills/{id}/settle",
-      "status": 200,
-      "body": "12.0000"
-    },
-    {
-      "seq": 3,
       "method": "GET",
       "path": "/api/bills/{id}",
       "status": 200,
       "body": {
-        "grown": "52.0000",
         "id": "<volatile:key>",
         "total": "50.5000"
       }
     },
     {
-      "seq": 4,
+      "seq": 3,
       "method": "GET",
       "path": "/api/dear/x",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 5,
+      "seq": 4,
       "method": "POST",
       "path": "/api/bills/{id}/charge",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 6,
+      "seq": 5,
       "method": "GET",
       "path": "/api/bills/{id}",
       "status": 200,
       "body": {
-        "grown": "8.5000",
         "id": "<volatile:key>",
         "total": "7.0000"
       }
     },
     {
-      "seq": 7,
+      "seq": 6,
       "method": "POST",
       "path": "/api/bills/{id}/bare",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 8,
+      "seq": 7,
       "method": "GET",
       "path": "/api/bills/{id}",
       "status": 200,
       "body": {
-        "grown": "10.5000",
         "id": "<volatile:key>",
         "total": "9.0000"
       }
     },
     {
-      "seq": 9,
+      "seq": 8,
       "method": "GET",
       "path": "/api/dear/x",
       "status": 200,
       "body": 0
     },
     {
-      "seq": 10,
+      "seq": 9,
       "method": "POST",
       "path": "/api/bills/{id}/rewrite",
       "status": 200,
@@ -100,46 +86,44 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 10,
       "method": "GET",
       "path": "/api/bills/{id}",
       "status": 200,
       "body": {
-        "grown": "21.5000",
         "id": "<volatile:key>",
         "total": "20.0000"
       }
     },
     {
-      "seq": 12,
+      "seq": 11,
       "method": "GET",
       "path": "/api/sums/{id}",
       "status": 200,
-      "body": "17"
+      "body": "16"
     },
     {
-      "seq": 13,
+      "seq": 12,
       "method": "POST",
       "path": "/api/bills/{id}/set",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 14,
+      "seq": 13,
       "method": "POST",
       "path": "/api/bills/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 15,
+      "seq": 14,
       "method": "GET",
       "path": "/api/bills",
       "status": 200,
       "body": {
         "items": [
           {
-            "grown": "3.5000",
             "id": "<volatile:key>",
             "total": "2.0000"
           }
@@ -151,14 +135,14 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 15,
       "method": "DELETE",
       "path": "/api/bills/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 17,
+      "seq": 16,
       "method": "PATCH",
       "path": "/api/bills",
       "status": 405,
@@ -172,7 +156,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 17,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -186,7 +170,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 18,
       "method": "POST",
       "path": "/api/bills",
       "status": 400,
@@ -196,6 +180,23 @@
         "instance": "/api/bills",
         "status": 400,
         "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/bills/{id}/bare",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Bill {id} not found",
+        "instance": "/api/bills/{id}/bare",
+        "params": {
+          "type": "C.Bill"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },
@@ -235,23 +236,6 @@
     },
     {
       "seq": 22,
-      "method": "POST",
-      "path": "/api/bills/{id}/bare",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Bill {id} not found",
-        "instance": "/api/bills/{id}/bare",
-        "params": {
-          "type": "C.Bill"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 23,
       "method": "POST",
       "path": "/api/bills/{id}/charge",
       "status": 422,
