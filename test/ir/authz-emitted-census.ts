@@ -124,6 +124,9 @@ export interface FilterFact {
   /** The `currentUser.<claim>` names the conjunct reads — what its emitted
    *  rendering must reference.  Empty for `deny`. */
   readonly claims: readonly string[];
+  /** The claims of a conjunct that reads no column (`claims` is empty then): the
+   *  host language decides it, so its rendering names them outside the query. */
+  readonly decidedBy?: readonly string[];
   /** The capability that contributed it (`contextFilterOrigins`), if any —
    *  what an `ignoring <Cap>` clause resolves against. */
   readonly origin: string | undefined;
@@ -177,10 +180,10 @@ const NO_BYPASS: BypassFact = { bypassAll: false, bypassCaps: [] };
  *  (`currentUser.role == "clerk"`, a policy `when`) reads no column: every
  *  backend decides it in the host language and drops a constant into the
  *  query, so its claims never appear as a query parameter and are not counted. */
-function claimsOf(e: ExprIR): string[] {
+function claimsOf(e: ExprIR, terms = false): string[] {
   const out = new Set<string>();
   const visit = (n: ExprIR): void => {
-    if (principalTerm(n)) return;
+    if (!terms && principalTerm(n)) return;
     if (n.kind === "member" && n.receiver.kind === "ref" && n.receiver.refKind === "current-user") {
       out.add(n.member);
     }
@@ -192,8 +195,14 @@ function claimsOf(e: ExprIR): string[] {
 
 function filterFact(e: ExprIR, origin: string | undefined): FilterFact | undefined {
   if (e.kind === "authz-filter") return { kind: "deny", claims: [], origin };
-  if (exprUsesCurrentUser(e)) return { kind: "principal", claims: claimsOf(e), origin };
-  return undefined;
+  if (!exprUsesCurrentUser(e)) return undefined;
+  const claims = claimsOf(e);
+  return {
+    kind: "principal",
+    claims,
+    ...(claims.length === 0 ? { decidedBy: claimsOf(e, true) } : {}),
+    origin,
+  };
 }
 
 /** Every aggregate that carries at least one authorization conjunct, with the
@@ -434,6 +443,10 @@ function carriesClaims(window: string, f: FilterFact, spell: (claim: string) => 
   return f.claims.length > 0 && f.claims.every((c) => spell(c).test(window));
 }
 
+/** `carriesClaims` for node, whose window also shows a conjunct the host decides. */
+const nodeCarries = (window: string, f: FilterFact): boolean =>
+  carriesClaims(window, f.decidedBy ? { ...f, claims: f.decidedBy } : f, NODE_PRINCIPAL);
+
 const TS_METHOD =
   /^[ \t]*(?:(?:public|private|protected|static|async|override)\s+)*(?!(?:if|for|while|switch|catch|return|function|await|const|let|new|else)\b)([A-Za-z_]\w*)\s*\([^)\n]*\)\s*(?::[^\n]*)?\{[ \t]*$/m;
 const TS_FUNCTION = /^[ \t]*(?:export\s+)?(?:async\s+)?function\s+(\w+)/m;
@@ -444,12 +457,49 @@ const TS_REGISTER = /^[ \t]*(register\w+)\(/m;
 /** The in-app spelling of the deny carve-out: an always-false conjunct inside a
  *  document read's predicate (`… && (false)`). */
 const INAPP_FALSE = /(?:&&|\band\b)\s*\(\s*false\s*\)|\(\s*false\s*\)\s*(?:&&|\band\b)/i;
+/** The same carve-out as a folded stream's whole predicate. */
+const FOLDED_FALSE = /\.filter\(\(x\) => \(false\)\)|\breturn \(false\) \? \(?inst\b[^:\n]*: null/;
 
 const TS_FILES = (p: string): boolean =>
   p.endsWith(".ts") &&
   !p.endsWith(".d.ts") &&
   !/\.(test|spec)\.ts$/.test(p) &&
   !/(^|\/)(e2e|tests?|web|migrations?)\//.test(p);
+
+/** An event-sourced aggregate's reads, spelled so a locator finds them.  A stream is
+ *  read from its context's event log, whose name no aggregate matches: the read names
+ *  the aggregate it is of (`streamType`) in the log's place.  Every other read of the
+ *  repository goes through `_loadAll`, so each call becomes a read that shows the
+ *  scope the call runs under: the one it passes, else the parameter's default.  The
+ *  read of one stream's history is left as it stands once `findById` admits the
+ *  aggregate to the caller, and is a read like any other without that line. */
+export function nameStreamReads(text: string): string {
+  const agg = /\bstreamType(?:, |: )"(\w+)"/.exec(text)?.[1];
+  if (agg === undefined) return text;
+  const load = /(\basync _loadAll\()(?:scope: .+? \| null = (.+) \?\? null)?(\): Promise<)/.exec(
+    text,
+  );
+  const gated =
+    /\n {2}async readEventStream\([^\n]*\n\s*if \(!\(await this\.findById\(id\)\)\) return null;[\s\S]*?\n {2}\}\n/.exec(
+      text,
+    );
+  if (gated) {
+    const blank = gated[0].replace(/[^\n]/g, "");
+    return nameStreamReads(text.replace(gated[0], () => blank));
+  }
+  return text
+    .replace(
+      /\.from\(schema\.\w+\)(?=\s*\.where\((?:and\()?eq\(schema\.\w+\.streamType, "(\w+)")/g,
+      ".from(schema.$1)",
+    )
+    .replace(/\bem\.(find|count)\(\w+(?=, \{ streamType: "(\w+)")/g, "em.$1($2")
+    .replace(load?.[0] ?? /$^/, `${load?.[1]}${load?.[3]}`)
+    .replace(
+      /\bthis\._loadAll\((\w*)\)/g,
+      (_call, given: string) => `this.streamOf(${agg}, ${given || (load?.[2] ?? "")})`,
+    );
+}
+const TS_STREAM_READ = /\bthis\.streamOf\((\w+),/;
 
 /** Node's classification is shared by the two node adapters: the repository
  *  class methods, then the route handlers. */
@@ -461,6 +511,8 @@ function tsClassify(label: string): ReadKind | undefined {
   // pending rows in every tenant, and reads theirs across tenants to claim one
   // per tenant.  Crossing the tenant floor is the point of it.
   if (l === "bind") return "write";
+  // The loader of an event-sourced repository: each call to it is a read of its own.
+  if (l === "loadall") return "helper";
   // `findPage` is the polymorphic base reader's paged list (its count and its
   // window): a root read carrying the same conjuncts as `findAll`.
   if (
@@ -548,14 +600,16 @@ export const LOCATORS: Record<VariantId, Locator> = {
     files: TS_FILES,
     nodeMethods: true,
     openers: [TS_METHOD, TS_FUNCTION, TS_ROUTE_PATH, TS_ROUTE_CALL, TS_REGISTER],
-    reads: [/\.from\((schema\.\w+)\)/],
-    prepare: (files, text) => inlineDrizzleScope(files, text),
+    reads: [/\.from\((schema\.\w+)\)/, TS_STREAM_READ],
+    prepare: (files, text) => inlineDrizzleScope(files, nameStreamReads(text)),
     helpers: TS_CRITERION_HELPERS,
     classify: tsClassify,
     carries: (f, site) =>
       f.kind === "deny"
-        ? /\band\(isNull\([^)]*\),\s*isNotNull\(/.test(site.window) || INAPP_FALSE.test(site.window)
-        : carriesClaims(site.window, f, NODE_PRINCIPAL),
+        ? /\band\(isNull\([^)]*\),\s*isNotNull\(/.test(site.window) ||
+          INAPP_FALSE.test(site.window) ||
+          FOLDED_FALSE.test(site.window)
+        : nodeCarries(site.window, f),
   },
 
   // ── Hono + MikroORM ───────────────────────────────────────────────────────
@@ -573,14 +627,17 @@ export const LOCATORS: Record<VariantId, Locator> = {
     reads: [
       /\bem\.(?:find|findOne|findOneOrFail|count|findAndCount)\((\w+)/,
       /\.createQueryBuilder\((\w+)/,
+      TS_STREAM_READ,
     ],
+    prepare: (_files, text) => nameStreamReads(text),
     classify: tsClassify,
     carries: (f, site, _agg, files) => {
       const inline =
         f.kind === "deny"
           ? /\{\s*id:\s*null\s*\},\s*\{\s*id:\s*\{\s*\$ne:\s*null\s*\}\s*\}/.test(site.window) ||
-            INAPP_FALSE.test(site.window)
-          : carriesClaims(site.window, f, NODE_PRINCIPAL);
+            INAPP_FALSE.test(site.window) ||
+            FOLDED_FALSE.test(site.window)
+          : nodeCarries(site.window, f);
       if (inline) return true;
       const name = mikroFilterName(f, site.storage, files);
       if (name === undefined) return false;

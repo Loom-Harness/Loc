@@ -1199,6 +1199,49 @@ const NOT_EMITTED: Readonly<Record<string, readonly string[]>> = {
   "tenant-links × mikroorm": ["loom.with-operation", "loom.observe-persistence-unsupported"],
 };
 
+describe("mutation proofs — a leak in the reads of an event stream (node)", () => {
+  const repository = /orders\/order\.repository\.ts$/;
+  it.each([
+    [
+      "a by-id read without its scope",
+      {
+        file: repository,
+        after: "async findById(",
+        from: ", orderStreamScope({ by: this.work.caller })",
+        to: "",
+      },
+      "node missing:principal Order@findById (orders/order.repository.ts)",
+    ],
+    [
+      "a list read that switches the scope off",
+      { file: repository, after: "async all(", from: "this._loadAll()", to: "this._loadAll(null)" },
+      "node missing:principal Order@all (orders/order.repository.ts)",
+    ],
+    [
+      "a history read that asks nobody",
+      {
+        file: repository,
+        after: "async readEventStream(",
+        from: "if (!(await this.findById(id))) return null;",
+        to: "",
+        deleteLine: true,
+      },
+      "node unclassified Order@readEventStream (orders/order.repository.ts)",
+    ],
+  ] as const)(
+    "names %s",
+    async (_what, edit, finding) => {
+      const c = caseOf("corpus/es-tenant-bypass");
+      const files = await filesOf(c.key, VARIANTS.find((v) => v.id === "node")!);
+      const findings = (f: ReadonlyMap<string, string>) =>
+        scopeFilterSweep("node", f, c.agg).findings.map(findingKey);
+      expect(findings(files)).toEqual([]);
+      expect(findings(seed(files, [edit]))).toContain(finding);
+    },
+    TIMEOUT,
+  );
+});
+
 describe("mutation proofs — a refusal the plan decides, taken out of the emitted code (node)", () => {
   for (const [what, key, path, line] of PLANNED_REFUSALS) {
     for (const v of VARIANTS.filter((x) => isNodeVariant(x.id))) {
