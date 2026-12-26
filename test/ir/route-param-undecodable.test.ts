@@ -90,7 +90,10 @@ describe("loom.route-param-undecodable", () => {
     ["the query string", `route GET "/on" send C.StartOn`, "query"],
     ["the path", `route POST "/on/{e}" send C.StartOn`, "path"],
   ])("refuses a record on %s", async (_what, route, from) => {
-    const got = await refusals(sys(handler("Rename"), route));
+    // A GET that starts a workflow is refused for its method too.
+    const got = (await refusals(sys(handler("Rename"), route))).filter(
+      (m) => !m.startsWith("loom.route-get-command"),
+    );
     expect(got).toHaveLength(1);
     expect(got[0]).toContain(`from the ${from}`);
   });
