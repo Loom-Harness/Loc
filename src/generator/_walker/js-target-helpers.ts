@@ -363,8 +363,7 @@ function renderPlainAnswer(
   unnamed: readonly string[],
 ): string {
   const indent = (body: readonly string[], by: string): string[] => body.map((s) => `${by}${s}`);
-  const value = spec.arms.find((a) => a.tag !== "none");
-  const none = spec.arms.find((a) => a.tag === "none");
+  const value = spec.arms[0];
   const run = (by: string): string[] => [
     ...(value?.binding ? [`${by}const ${value.binding} = answer.value${answer.path};`] : []),
     ...indent(value?.body ?? spec.elseBody ?? [], by),
@@ -383,7 +382,7 @@ function renderPlainAnswer(
           "    if (answer.value != null) {",
           ...run("      "),
           "    } else {",
-          ...indent(none?.body ?? spec.elseBody ?? [], "      "),
+          ...indent(spec.elseBody ?? [], "      "),
           "    }",
         ]
       : run("    ")),

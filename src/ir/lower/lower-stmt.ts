@@ -48,6 +48,7 @@ import {
   lowerExprAsDeclared,
   lowerExprInContext,
   pageApiOpCall,
+  pageRouteCall,
   passTargetSteps,
   passType,
   patchCallArgs,
@@ -479,7 +480,9 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       if (env.ui && lv.call && lv.tail.length === 1 && !env.locals.has(lv.head)) {
         const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
         const argNames = (lv.args ?? []).map((a) => a.name || undefined);
-        const expr = pageApiOpCall(lv.head, lv.tail[0]!, args, argNames);
+        const expr =
+          pageApiOpCall(lv.head, lv.tail[0]!, args, argNames) ??
+          pageRouteCall(lv.head, lv.tail[0]!, args, argNames);
         if (expr) return { stmt: { kind: "expression", expr }, envAfter: env };
       }
       // `files.put(k, v)` — a verb call on an ambient resource handle written

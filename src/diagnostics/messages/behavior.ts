@@ -259,6 +259,9 @@ export const messages = {
   "loom.match-unknown-variant#no-result": (p: { varType: unknown }) =>
     `Variant 'match' arm names '${p.varType}', but the operation returns nothing, so no value of ` +
     `any type is answered.  Write its success arm \`Ok => …\`.`,
+  "loom.match-unknown-variant#answer": (p: { varType: unknown; answers: unknown }) =>
+    `Variant 'match' arm names '${p.varType}', but the route answers '${p.answers}'.  Write its ` +
+    `success arm \`${p.answers} answer => …\`; \`else\` runs when the write fails.`,
   "loom.match-unknown-variant#ok-binding": (p: { binding: unknown }) =>
     `The \`Ok\` arm binds '${p.binding}', but the operation returns nothing.  Write \`Ok => …\`.`,
   "loom.match-unknown-variant#ok-on-value": () =>

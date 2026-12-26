@@ -4134,6 +4134,18 @@ function routeOpCall(
   };
 }
 
+/** `<Api>.<handler>(args)` for an explicit route of `api`; undefined when it
+ *  routes no handler of that name. */
+export function pageRouteCall(
+  api: string,
+  handler: string,
+  args: ExprIR[],
+  argNames: (string | undefined)[],
+): ExprIR | undefined {
+  const route = findApiRouteOperation(api, handler);
+  return route && routeOpCall(api, route, args, argNames);
+}
+
 /** `<Api>.<operationId>(args)` from a page or component body, resolved against
  *  the api's operation set; undefined when `api` is no indexed api or routes no
  *  operation of that name. */

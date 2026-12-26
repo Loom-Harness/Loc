@@ -48,6 +48,7 @@ import {
   walkWorkflowStmtsDeep,
 } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+import { typeText } from "./page-call-checks.js";
 import { walkExpr } from "./shared.js";
 import { checkVariantMatchShape } from "./variant-match-shape.js";
 // ---------------------------------------------------------------------------
@@ -903,6 +904,9 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
                   arms: s.arms,
                   hasElse: s.elseBody !== undefined,
                   answersNothing,
+                  ...(answer.kind === "value" && answer.type.kind !== "union"
+                    ? { answers: typeText(answer.type) }
+                    : {}),
                 },
                 source,
                 diags,

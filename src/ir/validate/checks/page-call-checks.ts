@@ -85,7 +85,8 @@ function argKind(t: TypeIR | undefined): ArgKind | undefined {
   }
 }
 
-function typeText(t: TypeIR): string {
+/** `t` as a model spells it. */
+export function typeText(t: TypeIR): string {
   switch (t.kind) {
     case "optional":
       return `${typeText(t.inner)}?`;

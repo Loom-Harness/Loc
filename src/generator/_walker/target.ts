@@ -665,9 +665,9 @@ export interface VariantMatchSpec {
   /** The operation answers nothing: the `Ok` arm's statements, run when the
    *  write succeeds, and `elseBody` when it is refused.  No result is read. */
   okBody?: readonly string[];
-  /** The write answers one plain value: the arm that is not `none` binds it, at
-   *  `path` on what the mutation answers.  `absent`: the value may be missing,
-   *  which the `none` arm answers. */
+  /** The write answers one plain value: the arm binds it, at `path` on what the
+   *  mutation answers.  `absent`: the value may be missing, which `else`
+   *  answers. */
   answer?: { path: string; absent: boolean };
   /** The ui takes new rendering: an arm runs only for the failure it names. */
   live?: boolean;

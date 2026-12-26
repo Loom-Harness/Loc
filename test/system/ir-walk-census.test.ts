@@ -780,7 +780,7 @@ const WAIVERS: Record<string, Waiver> = {
   },
   "src/platform/hono/shared/adapters/api-client.ts#visit": TYPE_IMPORT_COLLECTOR,
   "src/generator/_frontend/aggregate-model.ts#reachesMoney": TYPE_PREDICATE,
-  "src/generator/_frontend/api-module.ts#member": TYPE_POSITION,
+  "src/generator/_frontend/api-module.ts#unionMemberSchema": TYPE_POSITION,
   "src/generator/_frontend/api-module.ts#recordRefsToEntities": TYPE_PREDICATE,
   "src/generator/_frontend/api-module.ts#formStateDiffers": TYPE_PREDICATE,
   "src/generator/_frontend/form-helpers.ts#initialValueTs": TYPE_POSITION,

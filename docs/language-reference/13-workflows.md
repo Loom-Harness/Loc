@@ -1409,6 +1409,6 @@ A typed call (`resource … { kind: api, use: <Api> }`) is tried again on a netw
 
 ## Reaching a workflow from elsewhere
 
-- **From a page.** A page drives a workflow through `WorkflowForm` / an `action` body ([UI primitives](16-ui-walker-primitives.md)); a `match await` on an *aggregate instance* operation needs the page's route `:id` to identify the record — a paramless page is `loom.instance-effect-needs-route-id`.
+- **From a page.** A page starts a workflow through a `WorkflowForm` ([UI primitives](16-ui-walker-primitives.md)) or from an action, `match await <Api>.start<Workflow>(…) { … }` ([Actions](../actions.md#match-await--awaiting-a-remote-command)), whose success arm is the declared result of its `create`, or `Ok`. A `match await` on an *aggregate instance* operation needs the page's route `:id` to identify the record — a paramless page is `loom.instance-effect-needs-route-id`.
 - **From a projection.** A `projection` is the passive read-half — state fields plus pure `on(e: Event)` folds over foreign events, `keyed by` an explicit column, with no command side. It can fold the events a workflow emits; see [Repositories, queries & projections](10-repositories-and-queries.md#projection--the-read-model).
 - **From another deployable.** Events leave the process over a `channel` (and its `channelSource` binding). Within ONE deployable no channel is needed — the `on(e: E)` subscribes in-process on its own (**D-PROJECTION-IMPLICIT-SUB**) — [APIs, storage, resources & channels](14-apis-storage-resources-channels.md#channel--channelsource).

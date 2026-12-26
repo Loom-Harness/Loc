@@ -48,6 +48,9 @@ export interface VariantMatchShape {
   /** The subject is a write that answers nothing (`awaitedAnswer`): its success
    *  arm is `Ok => …`, which binds nothing. */
   answersNothing?: boolean;
+  /** The subject is a write that answers one plain value: its type, as a model
+   *  spells it.  Its success arm is that type's. */
+  answers?: string;
   /** True when an `else` / `otherwise` branch is present — it makes any
    *  uncovered variant intentional, so the exhaustiveness warning stands down. */
   hasElse: boolean;
@@ -92,6 +95,23 @@ export function checkVariantMatchShape(
       }
     }
     return;
+  }
+  const { answers } = m;
+  if (answers !== undefined) {
+    const known = m.subjectType?.kind === "union" ? m.subjectType.variants.map(typeKey) : [];
+    const strangers = m.arms.filter((a) => a.ok || !known.includes(typeKey(a.varType)));
+    for (const arm of strangers) {
+      diags.push({
+        severity: "error",
+        code: "loom.match-unknown-variant",
+        message: diagMessage("loom.match-unknown-variant#answer", {
+          varType: arm.ok ? "Ok" : variantTag(arm.varType),
+          answers,
+        }),
+        source,
+      });
+    }
+    if (strangers.length > 0) return;
   }
   if (m.arms.some((a) => a.ok)) {
     diags.push({
