@@ -85,5 +85,12 @@
     "getById GET /api/audit_entries/{id}": "trailGate",
     "explicitHandler POST /api/dead_letters/{id}/retry": "sharedTenancyIdentity",
     "explicitHandler POST /api/dead_letters/{id}/discard": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 4,
+      "why": "the 4 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }

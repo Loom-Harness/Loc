@@ -55,5 +55,16 @@
     "explicitHandler POST /api/dead_letters/{id}/discard": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/notes": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 3,
+      "why": "the 3 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    },
+    "unknown{unresolved-name}": {
+      "n": 2,
+      "why": "a bare `settle`: a statement word, not a value — lowering reads it off the syntax, and the pass finds no `settle` in scope"
+    }
   }
 }
