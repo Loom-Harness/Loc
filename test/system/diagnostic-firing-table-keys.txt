@@ -1,6 +1,7 @@
 loom.absent-receiver-invalid
 loom.abstract-aggregate-contains
 loom.access-record-builtin
+loom.action-sign-in
 loom.action-sign-out
 loom.adapter-port-not-hosted
 loom.adapter-setting-type
@@ -83,6 +84,7 @@ loom.cross-tenant-event-ui
 loom.cross-tenant-rung-ungated
 loom.cross-tenant-write
 loom.crud-hard-delete
+loom.current-user-may-be-absent
 loom.current-user-needs-auth-ui
 loom.datasource-context-unlisted
 loom.datasource-duplicate
@@ -387,8 +389,8 @@ loom.removed-scaffold
 loom.removed-string-permission
 loom.removed-string-role
 loom.removed-tenancy-by
-loom.removed-ui-api-param
 loom.removed-timer-clause
+loom.removed-ui-api-param
 loom.removed-ui-channel
 loom.removed-union-bar
 loom.removed-valueobject

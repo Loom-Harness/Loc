@@ -78,7 +78,8 @@ it with the pages. The menu has a section per context, headed with its name, hol
 workflows (the index of workflows from several contexts sits under "Workflows"), then every page you wrote
 that has a route and no parameters. The banner holds the system's name, `OrgSwitch` when the ui's apis route
 the two reads of one tenancy that binds a `membership`, `LocaleSwitcher`, and under `auth: ui` a
-`SessionMenu` component that signs out.
+`SessionMenu` component that signs out. With a [public page](auth.md#public-pages) in the ui it
+offers `signIn()` to a visitor instead.
 
 ```ddd
 ui Web has pages(of: [SalesApi]), home {
