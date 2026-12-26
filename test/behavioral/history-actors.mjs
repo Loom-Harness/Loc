@@ -247,9 +247,9 @@ export async function run() {
 
     // The reaction to a shared event runs as the system.  It names who raised the
     // event only in the tenant they worked in.
-    const board = (await ok(olga, "POST", "/api/boards", { title: "board" })).id;
-    await ok(olga, "POST", "/api/boards/" + board + "/announce", { tenant: A1, label: "announced to A1" });
-    await ok(olga, "POST", "/api/boards/" + board + "/announce", { tenant: B1, label: "announced to B1" });
+    const overview = (await ok(olga, "POST", "/api/overviews", { title: "overview" })).id;
+    await ok(olga, "POST", "/api/overviews/" + overview + "/announce", { tenant: A1, label: "announced to A1" });
+    await ok(olga, "POST", "/api/overviews/" + overview + "/announce", { tenant: B1, label: "announced to B1" });
     const idOf = async (label) => (await q("select id from people.accounts where label = '" + label + "'"))[0]?.id;
     await until(async () => (await idOf("announced to A1")) && (await idOf("announced to B1")));
     // The entry of a block names the tenant entered twice, on itself and in its actor.

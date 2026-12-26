@@ -28,6 +28,7 @@
 // host the registry is refused (`entersUnseenTenant`).
 
 import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../types/loom-ir.js";
+import { loweredAggregate } from "../types/lowered.js";
 import { classifyTenantStance } from "../util/tenant-stance.js";
 import { entersTenant } from "./override-record.js";
 
@@ -69,7 +70,7 @@ function registryOf(sys: Pick<SystemIR, "subdomains" | "tenancy">): AskedRegistr
     for (const context of sd.contexts) {
       const aggregate = context.aggregates.find((a) => a.name === name);
       if (!aggregate) continue;
-      const closable = (aggregate.contextFilters ?? []).some(hidesSoftDeleted);
+      const closable = loweredAggregate(aggregate).contextFilters.some(hidesSoftDeleted);
       return { aggregate, context, ...(closable ? { closedField: SOFT_DELETE_FLAG } : {}) };
     }
   }

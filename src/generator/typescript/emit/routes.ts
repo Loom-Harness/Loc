@@ -57,6 +57,7 @@ import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
 import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
 import { databaseUnavailableArmLines } from "../database-unavailable-arm.js";
+import { indexRowTooLargeArm } from "../index-row-arm.js";
 import {
   authModule,
   barrel,
@@ -68,7 +69,7 @@ import {
   routesModule,
 } from "../layout.js";
 import { openRepository } from "../open-repository.js";
-import { recordsFoldedRows, recordsRow } from "../read-record.js";
+import { recordsFoldedRows, recordsHistory, recordsRow, requestWork } from "../read-record.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
@@ -317,9 +318,8 @@ function renderTestResetRoute(
     ? "        await db.getConnection().execute(statement);"
     : `        await db.execute(${T.sql}.raw(statement));`;
   return [
-    "  // Dev-only state reset for the emitted e2e suite — see the note on",
-    "  // `renderTestResetRoute`.  Registered only when an operator opts in by",
-    "  // name AND supplies a shared secret; never inferred from a profile.",
+    "  // Dev-only state reset for the e2e suite.  Registered only when an operator",
+    "  // opts in by name AND supplies a shared secret.",
     `  const testResetToken = process.env.${TEST_RESET_TOKEN_ENV} ?? "";`,
     `  if (process.env.${TEST_RESET_ENV} === "1" && testResetToken === "") {`,
     "    console.warn(",
@@ -547,7 +547,8 @@ export function renderHttpIndex(
       existsReadAggregates(a).length > 0 ||
       isChangeAudited(a);
     const repoArg = `${openRepository(`${a.name}Repository`, "db", "events")}`;
-    const args = needsTx ? `${repoArg}, db, events` : repoArg;
+    const recorded = hosted.some((c) => c.aggregates.includes(a) && recordsHistory(a, c));
+    const args = `${repoArg}${needsTx ? ", db, events" : ""}${recorded ? `, ${requestWork()}` : ""}`;
     return `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${lowerFirst(a.name)}Routes(${args}));`;
   });
   // Extern operations (extern (b)) re-home to aggregate-owned hooks
@@ -630,7 +631,7 @@ export function renderHttpIndex(
     ? `  app.route("${API_BASE_PATH}/workflows", ${T.workflowsRoutes}(db, events));`
     : null;
   const projectionMount = hasProjections
-    ? `  app.route("${API_BASE_PATH}/projections", ${T.projectionsRoutes}(db${hosted.some(recordsFoldedRows) ? ", events" : ""}));`
+    ? `  app.route("${API_BASE_PATH}/projections", ${T.projectionsRoutes}(db${hosted.some(recordsFoldedRows) ? `, ${requestWork()}` : ""}));`
     : null;
   // Query-time projection router — a second sub-app mounted at the same
   // `/projections` prefix (Hono merges routers by prefix); reads through the
@@ -822,6 +823,7 @@ export function renderHttpIndex(
         ]
       : []),
     ...savePreconditionArmLines([ctx]),
+    ...indexRowTooLargeArm(""),
     // The file routes call the object store from this app.
     ...(fileUpload
       ? [
@@ -1215,9 +1217,7 @@ export function renderHttpIndex(
       `    ${renderHonoBaseLogCall("internalError", `error: message, status: ${wireStatus("internal")}`)}`,
       `    return frameworkProblem(c, ${wireStatus("internal")}, ${JSON.stringify(wireFixedDetail("internal"))});`,
       "  });",
-      "  // OpenAPI 3.1 spec assembled from every sub-router's createRoute()",
-      "  // calls.  Diffed against the .NET-emitted /openapi.json by",
-      "  // the cross-platform contract check.",
+      "  // OpenAPI 3.1 document assembled from every router's createRoute() calls.",
       ...(authRequired
         ? [
             // The middleware authenticates every operation the document

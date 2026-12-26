@@ -61,8 +61,8 @@ describe("handler factory call — positional and named are one create", () => {
   it("node: the positional create is constructed from a record and saved", async () => {
     const files = await generateSystemFiles(sys("node", "Survey.create(e.ticket, e.subject)"));
     const wf = files.get("api/desk/dispatch.ts") ?? "";
-    expect(wf).toContain("const s = Survey.create({ ticket: e.ticket, note: e.subject });");
-    expect(wf).toContain("await surveys.save(s);");
+    expect(wf).toContain("const s = await newSurvey(work, { ticket: e.ticket, note: e.subject });");
+    expect(wf).toContain("await surveys.insert(s);");
   });
 
   it("maps positions onto a declared create's parameters, not the property order", async () => {
@@ -72,7 +72,7 @@ describe("handler factory call — positional and named are one create", () => {
     );
     expect(differing(named, declared)).toStrictEqual([]);
     const wf = declared.get("api/desk/dispatch.ts") ?? "";
-    expect(wf).toContain("const s = Poll.create({ label: e.subject, ticket: e.ticket });");
+    expect(wf).toContain("const s = await newPoll(work, { label: e.subject, ticket: e.ticket });");
   });
 });
 

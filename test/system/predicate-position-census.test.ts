@@ -169,7 +169,7 @@ ${bodyFor(position, shapes)}
  *  that compiles and throws at runtime is not an emission (the find census's
  *  lesson). */
 const STUB_SENTINELS = [
-  "loom:unrendered",
+  "codegen:unrendered",
   "this find's predicate is not yet supported",
   "does not support this find's predicate",
   "this retrieval's predicate is not yet supported",

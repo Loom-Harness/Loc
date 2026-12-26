@@ -17,15 +17,12 @@ system Reaping {
   subdomain Ops {
     context Orders has handlers {
       aggregate Sweep is optimisticallyConcurrent { runId: string }
-      event SweepTick { sweep: Sweep id, at: datetime }
-      event SweepRan  { sweep: Sweep id, at: datetime }
+      event SweepTick { at: datetime }
+      event SweepRan  { at: datetime }
       event HealthTick { at: datetime }
       channel Ticks { carries: SweepTick  retention: ephemeral }
-      workflow SweepRun persistedAs: eventLog {
-        sweep: Sweep id
-        firedAt: datetime
-        create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at } }
-        apply(r: SweepRan) { firedAt := r.at }
+      workflow SweepRun {
+        on(t: SweepTick) { emit SweepRan { at: t.at } }
       }
     }
   }
@@ -88,7 +85,6 @@ describe("timerSource → Hono durable scheduler", () => {
     expect(scheduler).not.toMatch(/INSERT INTO|SELECT |\.execute\(/);
 
     // The tick struct: mint an id per tick, stamp the fire time.
-    expect(scheduler).toContain("Ids.newSweepId()");
     expect(scheduler).toContain("at: new Date()");
 
     // node-cron is gone entirely.
@@ -151,7 +147,7 @@ describe("timerSource → Hono durable scheduler", () => {
 system T {
   subdomain Up { context Clock has handlers {
     aggregate Run is optimisticallyConcurrent, has crud { label: string }
-    published event Tick { run: Run id, at: datetime }
+    published event Tick { at: datetime }
     channel Ticks { carries: Tick  retention: ephemeral } } }
   subdomain Down { context Billing {
     aggregate Cut is optimisticallyConcurrent, has crud { at: datetime }
@@ -161,7 +157,7 @@ system T {
       return o.id
     }
 
-    workflow OnTick { run: Clock.Run id  create(t: Clock.Tick) by t.run { send CreateCut { at: t.at } } } response CutResponse { at: datetime, rowVersion: int } } }
+    workflow OnTick { on(t: Clock.Tick) { send CreateCut { at: t.at } } } response CutResponse { at: datetime, rowVersion: int } } }
   storage pg { type: postgres }
   storage bus { type: redis }
   resource clockState { for: Clock, kind: state, use: pg }

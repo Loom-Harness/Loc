@@ -31,6 +31,7 @@ import { rowBinderFor } from "../../_frontend/form-row-binding.js";
 import { clientPrefilled, formFieldSpec, operationFormSpec } from "../../_frontend/form-spec.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
+import { instancePageRoute } from "../../_frontend/workflow-landing.js";
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
@@ -83,6 +84,7 @@ import {
   walk,
 } from "../walker-core.js";
 import type { WalkerAggregate, WalkerHome } from "../walker-model.js";
+import { operationNameSuffix } from "../walker-model.js";
 import { emitActionThen } from "./controls.js";
 import { selectPlaceholderAttr } from "./inputs.js";
 
@@ -460,18 +462,13 @@ function emitFormOfOperationByName(
     );
   }
   const opLabel = opModelText(ctx, home, agg.name, op.name);
-  addImport(
-    ctx,
-    `../api/${lowerFirst(agg.name)}`,
-    `${upperFirst(op.name)}${agg.name}Request`,
-    `use${upperFirst(op.name)}${agg.name}`,
-  );
+  addImport(ctx, `../api/${lowerFirst(agg.name)}`, `${op.baseName}Request`, `use${op.baseName}`);
   ctx.collectedTestids.add(testidNamespace);
   ctx.collectedTestids.add(`${testidNamespace}-form`);
   ctx.collectedTestids.add(`${testidNamespace}-submit`);
   // The request schema carries every param, a masked merge-patch key the form
   // leaves out included, so its money fields decide the generics.
-  const opFormStateType = formStateTypeFor(`${upperFirst(op.name)}${agg.name}`, op.params, home);
+  const opFormStateType = formStateTypeFor(op.baseName, op.params, home);
   if (opFormStateType) addTypeImport(ctx, `../api/${lowerFirst(agg.name)}`, opFormStateType);
   const gate = autoGate ? opGateFor(ctx, agg, op) : undefined;
   if (gate) addImport(ctx, `../api/${lowerFirst(agg.name)}`, gate.hook);
@@ -506,7 +503,7 @@ function emitFormOfOperationByName(
   return renderBareOperationFormTrigger(
     ctx,
     opLabel?.markup ?? humanize(op.name),
-    agg.name,
+    operationNameSuffix(op, agg.name),
     op.name,
     gate,
   );
@@ -592,6 +589,11 @@ interface FieldArraySpec {
 /** Whether this target's enum inputs start with nothing chosen (the reference
  *  frontend and pack; a frozen one keeps its pre-selected first value). */
 function blanksEnums(ctx: WalkContext): boolean {
+  return isReferencePair(ctx);
+}
+
+/** Whether the walk renders React on a live pack. */
+function isReferencePair(ctx: WalkContext): boolean {
   return ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
 }
 
@@ -1035,7 +1037,17 @@ function emitFormRuns(
   );
   ctx.collectedTestids.add(`${testidNamespace}-submit`);
   const onSubmitJs = emitFormOnSubmit(ctx, call, prepared.idTargets, "run");
-  const resultSegment = workflow.resultSegment;
+  // A started instance has a page of its own; otherwise a run that answers the
+  // created record's id opens that record.
+  const instanceRoute = isReferencePair(ctx)
+    ? instancePageRoute(workflow, ctx.pageRoutes)
+    : undefined;
+  const resultSegment = instanceRoute ? undefined : workflow.resultSegment;
+  const redirectStmt = instanceRoute
+    ? `navigate(\`${instanceRoute.replace("/:id", `/\${encodeURIComponent(String(values.${workflow.instanceKey}))}`)}\`)`
+    : resultSegment
+      ? `navigate(\`/${resultSegment}/\${result}\`)`
+      : `navigate("/workflows")`;
   const wfFormStateType = formStateTypeFor(wfPascalForImport, fields, home);
   if (wfFormStateType) addTypeImport(ctx, "../api/workflows", wfFormStateType);
   ctx.formOfs.push({
@@ -1054,8 +1066,6 @@ function emitFormRuns(
     onSubmitJs,
   });
   return renderFormOfPrimitive(ctx, call, depth, testidNamespace, prepared.fieldHtmls, onSubmitJs, {
-    // A run that answers the created record's id opens it; otherwise the
-    // workflows index.
     mutationCall: resultSegment
       ? "const result = await run.mutateAsync(values);"
       : "await run.mutateAsync(values);",
@@ -1063,9 +1073,7 @@ function emitFormRuns(
       onSubmitJs === null
         ? localizedPageChromeValue(ctx, sentenceChromeName("completed", workflow.name))
         : "",
-    redirectStmt: resultSegment
-      ? `navigate(\`/${resultSegment}/\${result}\`)`
-      : `navigate("/workflows")`,
+    redirectStmt,
     submitPendingExpr: "run.isPending",
     submitLabel: workflowRunModelText(ctx, home, workflow.name) ?? "Run",
   });
@@ -1170,17 +1178,18 @@ function emitFormOfOperation(
     testidNamespace,
     seedRecordVar,
     (name) => paramLabelOwner(agg, name),
-    formSeedTs(spec, home, { recordVar: seedRecordVar }, ctx.model.formSpecEnv(home).payloadFields),
+    formSeedTs(
+      spec,
+      home,
+      { recordVar: seedRecordVar },
+      ctx.model.formSpecEnv(home).payloadFields,
+      blanksEnums(ctx),
+    ),
     false,
     wordChoices(op.invariants),
   );
   const opLabel = opModelText(ctx, home, agg.name, op.name);
-  addImport(
-    ctx,
-    `../api/${lowerFirst(agg.name)}`,
-    `${upperFirst(op.name)}${agg.name}Request`,
-    `use${upperFirst(op.name)}${agg.name}`,
-  );
+  addImport(ctx, `../api/${lowerFirst(agg.name)}`, `${op.baseName}Request`, `use${op.baseName}`);
   // The threaded record prop is typed as the aggregate's response type
   // (`<Agg>Response`).  When the instance is a function-top param (a component
   // prop) the shell's props-interface channel already imports it — importing it
@@ -1194,7 +1203,7 @@ function emitFormOfOperation(
   ctx.collectedTestids.add(`${testidNamespace}-submit`);
   // The request schema carries every param, a masked merge-patch key the form
   // leaves out included, so its money fields decide the generics.
-  const opFormStateType = formStateTypeFor(`${upperFirst(op.name)}${agg.name}`, op.params, home);
+  const opFormStateType = formStateTypeFor(op.baseName, op.params, home);
   if (opFormStateType) addTypeImport(ctx, `../api/${lowerFirst(agg.name)}`, opFormStateType);
   const gate = autoGate ? opGateFor(ctx, agg, op) : undefined;
   if (gate) addImport(ctx, `../api/${lowerFirst(agg.name)}`, gate.hook);
@@ -1245,7 +1254,7 @@ function emitFormOfOperation(
   return renderBareOperationFormTrigger(
     ctx,
     opLabel?.markup ?? humanize(op.name),
-    agg.name,
+    operationNameSuffix(op, agg.name),
     op.name,
     gate,
   );
@@ -1489,7 +1498,8 @@ export function emitModal(
   const modal = renderPrimitive(ctx, "primitive-modal", {
     label,
     emphasisPrimary: triggerPrimary,
-    aggregateName: opState?.kind === "operation" ? opState.agg.name : "",
+    aggregateName:
+      opState?.kind === "operation" ? operationNameSuffix(opState.op, opState.agg.name) : "",
     opPascal: upperFirst(opName),
     opCamel: escapeTsIdent(lowerFirst(opName)),
     testidAttr: testidAttr(triggerArg, ctx),

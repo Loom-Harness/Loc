@@ -59,28 +59,27 @@ describe("the table", () => {
     },
     "only `platform/auth/callers.ts`": {
       line: 'import { reactionScope } from "../platform/store";',
-      admits: [
-        "platform/auth/callers.ts",
-        "platform/ambient-work.ts",
-        "sales/order.test.ts",
-        "host/projections.ts",
-      ],
+      admits: ["platform/auth/callers.ts", "platform/ambient-work.ts", "host/projections.ts"],
     },
     "only a module that starts work opens a store": {
       line: 'import { type Db, systemScope } from "../platform/store";',
-      admits: ["host/scheduler.ts", "sales/order.test.ts"],
+      admits: ["host/scheduler.ts"],
     },
     "only a module that starts work names": {
       line: 'import { reactionTo } from "../platform/auth/callers";',
-      admits: ["host/scheduler.ts", "sales/order.test.ts"],
+      admits: ["host/scheduler.ts"],
     },
     "only a module that starts work opens a `work`": {
       line: 'import { type Work, withWork } from "../platform/work";',
-      admits: ["host/app.ts", "sales/order.test.ts"],
+      admits: ["host/app.ts"],
     },
     "only the bridge for code": {
       line: 'import { unboundedWork } from "../platform/work";',
-      admits: ["platform/ambient-work.ts", "sales/order.test.ts"],
+      admits: ["platform/ambient-work.ts"],
+    },
+    "only a store, or the recorder of a context's reads": {
+      line: 'import { systemFor } from "../platform/auth/callers";',
+      admits: ["sales/order.repository.ts", "sales/history.store.ts", "sales/read-recorder.ts"],
     },
     "only a store or a gates module": {
       line: 'import { own } from "../platform/work";',
@@ -121,6 +120,19 @@ describe("the table", () => {
     expect(write("sales/bus.ts", line)).toThrow(why);
     for (const file of admits) expect(write(file, line), file).not.toThrow();
     expect(admits.length).toBeGreaterThanOrEqual(rule.only.length > 1 ? rule.only.length : 1);
+  });
+});
+
+describe("a generated test", () => {
+  // It runs as the user it names; any other caller would be a way around a gate.
+  it.each([
+    'import { systemScope } from "../platform/store";',
+    'import { principalScope } from "../platform/store";',
+    'import { reactionTo } from "../platform/auth/callers";',
+    'import { systemFor } from "../platform/auth/callers";',
+    'import { withWork } from "../platform/work";',
+  ])("makes no caller: %s", (line) => {
+    expect(write("sales/order.test.ts", line)).toThrow();
   });
 });
 

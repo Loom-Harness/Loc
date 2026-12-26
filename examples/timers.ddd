@@ -1,8 +1,8 @@
 // timers.ddd — `timerSource`: time as an event source (scheduling.md, M-T4.1).
 //
 // A `timerSource` fires a plain domain `event` on a wall-clock cadence; a
-// workflow reacts to that tick with the EXISTING `create(e) by` / `on(e)`
-// triggers — there is no `schedule` trigger and no new workflow grammar.  The
+// stateless workflow reacts to that tick with the ordinary `on(e)`
+// trigger — there is no `schedule` trigger and no new workflow grammar.  The
 // cadence lives on the system-scope binding (swappable per environment), the
 // same domain/infra split as `channel` / `channelSource`.
 //
@@ -17,22 +17,24 @@ system Reaping {
         firedAt: datetime
       }
 
-      // A tick is an ordinary event — a fact, carrying the fire time (`at`) and
-      // a fresh instance id the reactor correlates by.  No marked subtype:
-      // timer-ness is derived from membership in a timerSource's `for:`.
-      event SweepTick { sweep: Sweep id, at: datetime }
+      // A tick is an ordinary event — a fact carrying the fire time (`at`) and
+      // nothing else.  No marked subtype: timer-ness is derived from membership
+      // in a timerSource's `for:`.
+      event SweepTick { at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
 
       // The dispatcher is channel-routed, so the tick is carried like any event.
       channel Ticks { carries: SweepTick  retention: ephemeral }
 
-      // React with the EXISTING event-triggered create — one saga instance per
-      // tick, correlated by the tick's id.  Zero new workflow grammar.
-      workflow SweepRun persistedAs: eventLog {
-        sweep: Sweep id
-        firedAt: datetime
-        create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at } }
-        apply(r: SweepRan) { firedAt := r.at }
+      // A stateless reaction listens keylessly and picks what it works on.
+      criterion EverySweep of Sweep = true
+
+      workflow SweepRun {
+        on(t: SweepTick) {
+          for sweep in Sweep.all(EverySweep, page: { offset: 0, limit: 100 }) {
+            emit SweepRan { sweep: sweep.id, at: t.at }
+          }
+        }
       }
     }
   }

@@ -12,6 +12,11 @@
       "why": "the handler reads `ignoring *`"
     },
     {
+      "app": "observe-gated/d",
+      "finding": "gate write Line DELETE /api/orders/{id}",
+      "why": "an observer's append is the model's own act: the author wrote the `observe`, and had to write `isSystem` into the line's create gate for it to compile (docs/decisions/D-GATED-WRITES.md)"
+    },
+    {
       "app": "registry-rung/d",
       "finding": "tenancy read Customer GET /api/customers/every_org",
       "why": "the handler reads `ignoring tenantOwned`"

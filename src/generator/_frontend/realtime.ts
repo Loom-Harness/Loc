@@ -87,7 +87,7 @@ export function renderRealtimeClient(
   });`
     : "";
   return `// Auto-generated.  Do not edit by hand.
-// Realtime SSE client (channels.md Part I) — subscribes to the backend's
+// Realtime client — subscribes to the backend's
 // GET /realtime/events stream.  Events carried by a \`delivery: broadcast\`
 // channel arrive as \`{ type, ...fields }\`; the connection auto-reconnects
 // (EventSource semantics).  The authorized read remains the gate — refetch

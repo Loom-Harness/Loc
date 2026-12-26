@@ -3,9 +3,10 @@
 //
 //   openOrgs(db, systemScope("…")).stateOf(tenant)        // open, closed or unknown
 //   openOrgs(db, systemScope("…")).recordEntry(…)      // the access record
+//   openOrgs(db, systemScope("…")).openTenants()       // every tenant that is not closed
 //   orgReadable(db, tenant)                               // the caller can read the row
 //
-// The first two name the table directly: no caller has entered a tenant yet, and
+// `openOrgs` names the table directly: no caller has entered a tenant yet, and
 // the registry's read scope hides the very row a closed tenant is.  `orgReadable` is
 // the opposite question, so it runs under the registry's read scope as the
 // principal of the frame it is asked in.  Which of them a request needs, and in
@@ -22,7 +23,7 @@ import {
 import { registryTableSql } from "../../../generator/_persistence/registry-table.js";
 import { tsTableConst } from "../../../generator/_symbols/plan.js";
 import { rowClassOf } from "../../../generator/typescript/emit/mikroorm-entities.js";
-import { barrel, repositoryModule } from "../../../generator/typescript/layout.js";
+import { barrel, NODE_MODULES, repositoryModule } from "../../../generator/typescript/layout.js";
 import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { drizzleScopeFnName } from "../../../generator/typescript/repository-find-predicate.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -39,12 +40,18 @@ export interface OrgsStoreOptions {
   readonly asked: AskedRegistry | undefined;
   /** Set when the deployable admits a tenant other than the caller's own. */
   readonly admission: OrgAdmission | undefined;
+  /** A body hosted here loops over every tenant (`for o in Org.all()`). */
+  readonly listsTenants?: boolean;
 }
+
+/** How many tenants the loop over all of them reads at a time. */
+const TENANT_PAGE = 200;
 
 export function renderOrgsStore(o: OrgsStoreOptions): string {
   const methods = [
     ...(o.asked ? stateOf(o.sys, o.asked, o.usingMikro) : []),
     ...(o.admission?.recorded ? recordEntry(o.sys, o.usingMikro) : []),
+    ...(o.listsTenants ? openTenants(o.sys, o.asked, o.usingMikro) : []),
   ];
   return lines(
     "// Auto-generated — the tenancy registry, read before a request is in a tenant.",
@@ -66,13 +73,74 @@ export function renderOrgsStore(o: OrgsStoreOptions): string {
   );
 }
 
+/** The condition of a registry row whose tenant is closed. */
+function closedSql(plan: AskedRegistry): string {
+  if (plan.closedField === undefined) return "false";
+  return plan.aggregate.savingShape === "document"
+    ? `("data"->>'${plan.closedField}')::boolean`
+    : `"${snake(plan.closedField)}"`;
+}
+
+/** `platform/every-tenant.ts`: the tenants of `for o in Org.all()`
+ *  (`src/ir/plan/tenant-loop.ts`).  It makes its own system scope, as
+ *  `claimDelivery` does, so the reaction that loops opens none.  `database` names
+ *  the registry's database on a deployable with several: the reaction's
+ *  transaction may be on another. */
+export function renderEveryTenant(database: string | undefined): string {
+  const on =
+    database === undefined
+      ? "handle"
+      : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
+  return lines(
+    "// Auto-generated — the tenants a job works through, one after another.",
+    "",
+    "/** The id of every tenant that is not closed, read beside a body that holds",
+    " *  `handle`. */",
+    `export function everyTenant(handle: ${TT.Db}): AsyncGenerator<{ id: string }> {`,
+    `  return ${T.openOrgs}(${on}, ${T.systemScope}("a job for every tenant")).openTenants();`,
+    "}",
+    "",
+  );
+}
+
+/** Page by key, not by offset: the loop's body runs between two pages, on the
+ *  same connection when it shares the handle, so no cursor stays open and a
+ *  tenant closed or founded meanwhile moves no page.  Only the id leaves the
+ *  store. */
+function openTenants(
+  sys: SystemIR,
+  asked: AskedRegistry | undefined,
+  usingMikro: boolean,
+): string[] {
+  const open = asked?.closedField === undefined ? [] : [`not coalesce(${closedSql(asked)}, false)`];
+  const text = (after: string | undefined): string => {
+    const where = [...open, ...(after === undefined ? [] : [`"id" > ${after}`])];
+    return (
+      `select "id" from ${registryTableSql(sys)}` +
+      `${where.length > 0 ? ` where ${where.join(" and ")}` : ""} order by "id" limit ${TENANT_PAGE}`
+    );
+  };
+  const run = (after: boolean): string =>
+    usingMikro
+      ? `conn.execute(${JSON.stringify(text(after ? "?" : undefined))}${after ? ", [after]" : ""})`
+      : `conn.execute(${T.sql}\`${text(after ? "${after}" : undefined)}\`)`;
+  return [
+    "    /** The id of every tenant that is not closed, in id order. */",
+    "    async *openTenants(): AsyncGenerator<{ id: string }> {",
+    "      let after: string | null = null;",
+    "      for (;;) {",
+    `        const found: unknown = after === null ? await ${run(false)} : await ${run(true)};`,
+    `        const page = ${usingMikro ? "found as { id: string }[]" : "(found as { rows: { id: string }[] }).rows"};`,
+    "        for (const row of page) yield { id: String(row.id) };",
+    `        if (page.length < ${TENANT_PAGE}) return;`,
+    "        after = String(page[page.length - 1]!.id);",
+    "      }",
+    "    },",
+  ];
+}
+
 function stateOf(sys: SystemIR, plan: AskedRegistry, usingMikro: boolean): string[] {
-  const closed =
-    plan.closedField === undefined
-      ? "false"
-      : plan.aggregate.savingShape === "document"
-        ? `("data"->>'${plan.closedField}')::boolean`
-        : `"${snake(plan.closedField)}"`;
+  const closed = closedSql(plan);
   const text = (org: string): string =>
     `select ${closed} as "closed" from ${registryTableSql(sys)} where "id" = ${org} limit 1`;
   const rows = usingMikro

@@ -270,7 +270,10 @@ const STMT: {
     return [];
   },
   "for-each": (s, w, body) => {
-    bind(body, s.var, carries(w.ctx, s.iterable, w.rows), blocksOf(w, s.iterable));
+    // A tenant loop hands out ids, never a row another tenant owns.
+    if (s.over === "rows")
+      bind(body, s.var, carries(w.ctx, s.iterable, w.rows), blocksOf(w, s.iterable));
+    else bind(body, s.var, false);
     return [];
   },
   "variant-match": (s, w, body) => {

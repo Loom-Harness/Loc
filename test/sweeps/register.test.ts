@@ -146,6 +146,12 @@ describe("the sweep's cells", () => {
     const alone = names("export const zz9 = 1;\nconst rows = 2;\n");
     expect(alone).toEqual(expect.arrayContaining(["Await", "New", "Rows"]));
     expect(names("const rows = schema.zz9;\n")).toEqual([]);
+    // A parameter is a name too, on one line or several, whatever its type.
+    expect(
+      names(
+        "export function f(\n  db: Db<typeof schema>,\n  cb: (e: Ev) => void,\n): void {\n  const zz9 = 1;\n}\n",
+      ),
+    ).toEqual(expect.arrayContaining(["Cb", "Db"]));
     expect(names("const zz9Routes = 1;\nconst authRoutes = 2;\nconst rows = 3;\n")).toEqual([
       "Auth",
     ]);

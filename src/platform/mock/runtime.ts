@@ -222,7 +222,7 @@ function repair(root: unknown, path: ReadonlyArray<PropertyKey>, attempt: number
 }
 
 /** \`value\`, repaired until \`schema\` accepts it.  A value no candidate
- *  repairs is a bug in the emitted model description, so it throws. */
+ *  repairs is a bug in the model description, so it throws. */
 function settle(schema: WireSchema, value: unknown, what: string): unknown {
   const attempts = new Map<string, number>();
   for (let round = 0; round < 400; round++) {

@@ -7,6 +7,7 @@ import type { AnyTypeScope } from "../../ir/util/reachable-types.js";
 import { snake, upperFirst } from "../../util/naming.js";
 import { contractHomes } from "../_walker/walker-model.js";
 import { fillBlock, type SelectStyle } from "./page-objects-builder.js";
+import { instancePageRoute } from "./workflow-landing.js";
 
 /** What a workflow's page object renders from: the start form's params, the
  *  type scope they resolve in, and the identifier base of its request type.
@@ -18,6 +19,8 @@ export interface WorkflowPageObjectInput {
   readonly params: readonly { readonly name: string; readonly type: TypeIR }[];
   readonly scope: AnyTypeScope;
   readonly requestBase: string;
+  /** The instance page a submit lands on; absent, it lands on the index. */
+  readonly instanceRoute?: string;
 }
 
 /** The input of workflow `name`, looked up first in `context`. */
@@ -31,6 +34,8 @@ export type WorkflowPageObjectResolver = (
 export function workflowPageObjectsOfContract(
   contract: FrontendContract,
   contextNames: readonly string[],
+  /** The ui's page routes by page name, on the reference frontend. */
+  pageRoutes?: ReadonlyMap<string, string>,
 ): WorkflowPageObjectResolver {
   const served = contract.wire.workflows.filter((w) => contextNames.includes(w.context));
   const homes = contractHomes(contract, contextNames);
@@ -40,7 +45,9 @@ export function workflowPageObjectsOfContract(
       served.find((w) => w.name === name);
     const scope = wf && homes.get(wf.context);
     if (!wf || !scope) return undefined;
+    const instanceRoute = instancePageRoute(wf, pageRoutes);
     return {
+      ...(instanceRoute ? { instanceRoute } : {}),
       name: wf.name,
       params: wf.params ?? [],
       scope,
@@ -97,7 +104,10 @@ export function buildWorkflowPageObject(
   lines.push("");
   lines.push(`  async submit(): Promise<void> {`);
   lines.push(`    await this.page.getByTestId("workflow-${slug}-submit").click();`);
-  lines.push(`    await this.page.waitForURL(/\\/workflows$/);`);
+  const landed = wf.instanceRoute
+    ? wf.instanceRoute.replaceAll("/", "\\/").replace(":id", "[^\\/]+")
+    : "\\/workflows";
+  lines.push(`    await this.page.waitForURL(/${landed}$/);`);
   lines.push(`  }`);
   lines.push("");
   lines.push(`  async run(input: ${requestType}): Promise<void> {`);

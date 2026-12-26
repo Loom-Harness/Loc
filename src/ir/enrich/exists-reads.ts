@@ -1,4 +1,5 @@
 import { PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
+
 // Phase ⑥ — `exists <Agg> [for write] as <row> where …` beyond the plain read.
 //
 // Two derivations, both pure functions of facts enrichment already holds:
@@ -41,6 +42,7 @@ import type {
   RepositoryIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import { loweredAggregate } from "../types/lowered.js";
 import { findUsesCurrentUser } from "../types/queries.js";
 import { inAppExists } from "../util/in-app-exists.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
@@ -99,9 +101,10 @@ function deriveContext(
     any = true;
     if (!expr.forWrite || DERIVED.has(expr)) return;
     const target = aggregateOf(expr.aggregate);
-    if (target?.writeScopeFilter) {
+    const stored = target && loweredAggregate(target).writeScopeFilter;
+    if (stored) {
       DERIVED.set(expr, expr.where);
-      expr.where = and(expr.where, rebindThis(target.writeScopeFilter, expr));
+      expr.where = and(expr.where, rebindThis(stored, expr));
     }
   });
   if (!any) return;

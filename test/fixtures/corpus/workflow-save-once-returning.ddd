@@ -109,7 +109,7 @@ system WorkflowSaveOnceReturning {
     let closed = StoreApi.createBin(label: "closed", stock: 0)
     expect(StoreApi.closeBin(id: closed.id)).toThrow(409)
     StoreApi.destroyBin(id: closed.id)
-    StoreApi.takeOneBin(id: b.id)
+    StoreApi.takeOne(id: b.id)
     let direct = StoreApi.getBinById(id: b.id)
     expect(direct.stock).toBe(2)
     expect(direct.rowVersion).toBe(after.rowVersion + 2)

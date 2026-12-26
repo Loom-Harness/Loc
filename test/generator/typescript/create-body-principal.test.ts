@@ -46,7 +46,7 @@ system S {
         }
       }
       criterion OrgWithId(i: Org id) of Org = this.id == i
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.isSystem || currentUser.tenantId == "root" }
       seed default { Org { name: "Root" } }
     }
   }
@@ -72,31 +72,30 @@ describe("create body that reads currentUser (node)", () => {
     expect(org).toContain("inst._createBody(currentUser);");
   });
 
-  it("binds the principal in the create route and passes it", async () => {
+  it("passes the work's principal to the factory", async () => {
     const files = await generateSystemFiles(SRC);
-    const routes = file(files, "-api/routes.ts") + file(files, "/dispatch.ts");
-    expect(routes).toContain('.get("currentUser")');
-    expect(routes).toMatch(/Org\.create\(\{[^}]*\}, currentUser\)/);
+    expect(file(files, "/c/dispatch.ts")).toMatch(/newOrg\(work, \{/);
+    expect(file(files, "/org.gates.ts")).toContain("Org.create(input, work.caller.user)");
   });
 
   it("runs a workflow's send inside `with` as the block's principal", async () => {
     const files = await generateSystemFiles(SRC);
     const wf = file(files, "host/workflows.ts");
     expect(wf).toMatch(/runInOrg\([^\n]*async \(currentUser\) => \{/);
-    expect(file(files, "/c/dispatch.ts")).toMatch(/Stamp\.create\(\{[^}]*\}, currentUser\)/);
+    expect(file(files, "/stamp.gates.ts")).toContain("Stamp.create(input, work.caller.user)");
   });
 
   it("seeds the aggregate as the system principal", async () => {
     const files = await generateSystemFiles(SRC);
     const seed = file(files, "host/seed.ts");
-    expect(seed).toMatch(/Org\.create\(\{[^}]*\}, systemPrincipalFor\(null\)\)/);
-    expect(seed).toMatch(/import \{[^}]*systemPrincipalFor[^}]*\} from "[^"]*auth\/middleware";/);
+    expect(seed).toMatch(/orgRepo\.insert\(await newOrg\(work, \{[^}]*\}\)\)/);
+    expect(seed).toContain('reactionTo(null, "seed C/default")');
   });
 
   it("leaves a create that does not read the principal unchanged", async () => {
     const files = await generateSystemFiles(SRC);
     const plain = file(files, "/plain.ts");
     expect(plain).not.toContain("currentUser");
-    expect(file(files, "/dispatch.ts")).toMatch(/Plain\.create\(\{[^}]*\}\);/);
+    expect(file(files, "/plain.gates.ts")).toContain("Plain.create(input)");
   });
 });

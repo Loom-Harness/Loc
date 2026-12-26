@@ -1,6 +1,6 @@
 {
-  "kind": "byte-identical",
-  "why": "main's derived-operations import move merged with reading audited and field masks through ir/util accessors; same output",
+  "kind": "flow-through",
+  "why": "main's derived-operations import move merged with reading audited and field masks through ir/util accessors; same output. The delete-refused built-in is named Referenced, looked up by the new name and spelled so in comments (#8601). On top: main's derived-operations import move merged with reading audited and field masks through ir/util accessors; same output. On top: An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
   "reviewUntil": "2027-01-24",
-  "hash": "19d239ab02823c707a592efe7a81d67f7a13f880eb5da2f86f00abeca9bdfd7b"
+  "hash": "0d61eb06fcfb7da65078717a676d8bcf25f31baa93e7057cb0cfb05802258b5c"
 }

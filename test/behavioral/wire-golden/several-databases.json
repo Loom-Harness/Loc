@@ -95,7 +95,7 @@
     {
       "seq": 9,
       "method": "POST",
-      "path": "/api/orders",
+      "path": "/api/bills",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -104,12 +104,126 @@
     {
       "seq": 10,
       "method": "POST",
+      "path": "/api/holds",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/holds/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/holds/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "ref": "held",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/holds?dir=asc&sort=ref",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "ref": "held",
+            "rowVersion": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/bills/{id}/settle",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/bills/{id}/settle",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/bills/{id}",
+      "status": 200,
+      "body": {
+        "amt": 4,
+        "id": "<volatile:key>",
+        "ref": "held",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "DELETE",
+      "path": "/api/holds/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/bills/{id}/settle",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/bills/{id}",
+      "status": 200,
+      "body": {
+        "amt": 0,
+        "id": "<volatile:key>",
+        "ref": "held",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 19,
+      "method": "DELETE",
+      "path": "/api/bills/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
       "path": "/api/orders/{id}/place",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 11,
+      "seq": 22,
       "method": "GET",
       "path": "/api/bills?dir=asc&sort=ref",
       "status": 200,
@@ -129,7 +243,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 23,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -143,7 +257,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 24,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -157,7 +271,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 25,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -171,16 +285,16 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 26,
       "method": "POST",
-      "path": "/api/orders/{id}/place",
+      "path": "/api/bills/{id}/settle",
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/place",
+        "detail": "Bill {id} not found",
+        "instance": "/api/bills/{id}/settle",
         "params": {
-          "type": "Sales.Order"
+          "type": "Billing.Bill"
         },
         "status": 404,
         "title": "Not Found",
@@ -188,16 +302,16 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 27,
       "method": "POST",
-      "path": "/api/orders/{id}/place",
+      "path": "/api/bills/{id}/settle",
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/place",
+        "detail": "Bill {id} not found",
+        "instance": "/api/bills/{id}/settle",
         "params": {
-          "type": "Sales.Order"
+          "type": "Billing.Bill"
         },
         "status": 404,
         "title": "Not Found",
@@ -205,16 +319,16 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 28,
       "method": "POST",
-      "path": "/api/orders/{id}/place",
+      "path": "/api/bills/{id}/settle",
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/place",
+        "detail": "Bill {id} not found",
+        "instance": "/api/bills/{id}/settle",
         "params": {
-          "type": "Sales.Order"
+          "type": "Billing.Bill"
         },
         "status": 404,
         "title": "Not Found",
@@ -222,7 +336,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 29,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 404,

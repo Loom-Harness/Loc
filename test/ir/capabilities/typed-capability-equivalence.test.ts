@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { AggregateIR } from "../../../src/ir/types/loom-ir.js";
+import { loweredAggregate } from "../../../src/ir/types/lowered.js";
 import { buildHostedModel, responseRows } from "../../_helpers/ir.js";
 import { parseString } from "../../_helpers/parse.js";
 
@@ -65,8 +66,8 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     `);
     const a = findAgg(viaCapability, "Order");
     const b = findAgg(handWritten, "Order");
-    expect(JSON.stringify(stripOrigin(a.contextFilters))).toEqual(
-      JSON.stringify(stripOrigin(b.contextFilters)),
+    expect(JSON.stringify(stripOrigin(loweredAggregate(a).contextFilters))).toEqual(
+      JSON.stringify(stripOrigin(loweredAggregate(b).contextFilters)),
     );
     expect(responseRows(viaCapability, a).map((f) => f.name)).toEqual(
       responseRows(handWritten, b).map((f) => f.name),
@@ -121,7 +122,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     `);
     for (const name of ["Order", "Invoice"]) {
       const agg = findAgg(ir, name);
-      expect(agg.contextFilters?.length).toBe(1);
+      expect(loweredAggregate(agg).contextFilters?.length).toBe(1);
       expect(responseRows(ir, agg).some((f) => f.name === "isDeleted")).toBe(true);
     }
   });
@@ -154,7 +155,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     `);
     for (const name of ["Order", "Invoice"]) {
       const agg = findAgg(ir, name);
-      expect(agg.contextFilters?.length).toBe(1);
+      expect(loweredAggregate(agg).contextFilters?.length).toBe(1);
       expect(responseRows(ir, agg).some((f) => f.name === "isDeleted")).toBe(true);
     }
   });
@@ -240,7 +241,9 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     `);
     const a = findAgg(viaImplements, "Order");
     const b = findAgg(viaWith, "Order");
-    expect(JSON.stringify(a.contextFilters)).toEqual(JSON.stringify(b.contextFilters));
+    expect(JSON.stringify(loweredAggregate(a).contextFilters)).toEqual(
+      JSON.stringify(loweredAggregate(b).contextFilters),
+    );
     expect(responseRows(viaImplements, a).map((f) => f.name)).toEqual(
       responseRows(viaWith, b).map((f) => f.name),
     );
@@ -261,7 +264,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     `);
     for (const name of ["Order", "Invoice"]) {
       const agg = findAgg(ir, name);
-      expect(agg.contextFilters?.length).toBe(1);
+      expect(loweredAggregate(agg).contextFilters?.length).toBe(1);
       expect(responseRows(ir, agg).some((f) => f.name === "isDeleted")).toBe(true);
     }
   });

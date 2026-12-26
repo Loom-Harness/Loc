@@ -82,9 +82,9 @@ describe("can o.op(args) lowers to the operation's gates on o", () => {
 
   it("answers true for an operation with no gate", async () => {
     expect(await answer(`operation ship(c: string) { }`)).toMatchObject({
-      kind: "literal",
-      lit: "bool",
-      value: "true",
+      kind: "paren",
+      inner: { kind: "literal", lit: "bool", value: "true" },
+      can: { op: "ship" },
     });
   });
 });

@@ -48,7 +48,7 @@ api OrdersApi {
 }
 ```
 
-The routes mount under `/api`, each with its handler's name as operationId. The paths read `orders` because a [`language`](24-language-dictionary.md) block declares that plural; without one they are `/order`. The samples in this chapter declare it.
+The routes mount under `/api`, each with its handler's name as operationId. The paths read `orders` because a [`language`](24-language-dictionary.md) block declares that plural; without one they are `/order`. The samples in this chapter declare it. A node backend mounts nothing else; a frozen backend also derives each served aggregate's routes from the model.
 
 ::: tabs backend
 == node
@@ -224,7 +224,7 @@ An optional **binding block** after the record takes named fields from elsewhere
 
 ```ddd
 command StripeEvent { payload: bytes(max: 64)  signature: string }
-commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature requires true extern;
+commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature extern requires true;
 
 api BillingApi has routes(of: Billing) {
   httpStatus InvalidSignature -> 401
@@ -356,13 +356,16 @@ On node the entry exists for a routed handler. A handler whose result is an expe
 
 A deployable mounts an api's routes only if it `serves:` that api — hosting a context never mounts its routes on its own. Every route of an api carries the api's name as its OpenAPI tag, and declares exactly the error statuses its handler can answer: `400` and `415` where it reads a JSON body, `404` where its body loads a row, `403` where a `requires` gate guards it, `409` where it reads `If-Match`, refuses an operation in the wrong state or deletes a referenced row, `422` where it parses a request part or runs a command. A route that takes no parameter (`operation confirm()`) reads no body and accepts any request, whatever its content type.
 
-A deployable must host what it serves. Serving an api whose `routes(of: …)` subdomain has **none** of its contexts in the deployable's `contexts:`, or one of whose explicit routes targets a context the deployable does not host, is refused with **`loom.serves-context-unhosted`**: that surface would not be mounted. Hosting **some** of the subdomain's contexts is fine — one api can be split across deployables, each serving the hosted part:
+A deployable must host what it serves. Serving an api with a route to a context that is not in the deployable's `contexts:` is refused with **`loom.serves-context-unhosted`**, whether the route is written out or comes from `routes(of: …)`: it would not be mounted. So one api belongs to one deployable. A subdomain whose contexts run in two deployables is written as two subdomains, with an api each:
 
 ```ddd
-api OrdersApi has routes(of: Sales)      // Sales = { Ordering, Shipping }
-deployable ordersSvc { platform: node  contexts: [Ordering]  serves: OrdersApi  … }  // ok
-deployable shipSvc   { platform: node  contexts: [Shipping]  serves: OrdersApi  … }  // ok
-deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi  … }  // loom.serves-context-unhosted
+subdomain Sales    { context Ordering has handlers { … } }
+subdomain Delivery { context Shipping has handlers { … } }
+api OrdersApi   has routes(of: Sales)
+api ShippingApi has routes(of: Delivery)
+deployable ordersSvc { platform: node  contexts: [Ordering]  serves: OrdersApi    … }  // ok
+deployable shipSvc   { platform: node  contexts: [Shipping]  serves: ShippingApi  … }  // ok
+deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi    … }  // loom.serves-context-unhosted
 ```
 
 A ui renders a form only where the server it targets serves what the form reads: a `<X> id` field's picker lists X with `GET /<x>`, so a form over an unrouted list is `loom.ui-aggregate-unserved`.
@@ -400,7 +403,7 @@ On `platform: node`, every command a deployable with a database serves is dedupe
 
 A request without the header runs as usual. A 5xx answer releases the key, so a retry runs again. Keys are kept at least 24 hours. A running request renews its hold on the key; if its process dies, a retry takes the key over after 30 seconds. A request at `repeatable read` or `serializable` does not renew: one that runs longer than 30 seconds can lose the key to a retry; it is then rolled back, so the change is made once.
 
-On `platform: node` a keyed request and its stored answer commit together: the request runs in one transaction that also writes the answer, so a process that dies leaves both, or neither, and a retry runs once. The transaction runs at the isolation level the handler or workflow declares, and the events the request raised in process go out after the commit. A commit refused at `serializable` or `repeatable read` answers 500 and releases the key, so a retry with the same key runs again. On a deployable that keeps state in several databases, this covers the writes to the database that holds the keys. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
+On `platform: node` a keyed request and its stored answer commit together: the request runs in one transaction that also writes the answer, so a process that dies leaves both, or neither, and a retry runs once. The transaction runs at the isolation level the handler or workflow declares, and the events the request raised in process go out after the commit. A commit refused at `serializable` or `repeatable read` answers 500 and releases the key, so a retry with the same key runs again. A `rateLimited` entry takes its count first, outside that transaction, so a request that fails keeps its count and no counter row stays locked while the body runs. On a deployable that keeps state in several databases, this covers the writes to the database that holds the keys. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
 
 ### Request refusals
 
@@ -803,7 +806,7 @@ channels:
     messages:
       "OrderPlaced":
         name: "OrderPlaced"
-    x-loom:
+    x-messaging:
       delivery: queue
       retention: work
       key: "order"

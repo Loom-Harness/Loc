@@ -459,7 +459,7 @@ function flutterDeferrals(c: ComponentIR, ctx: DeferCtx): ComponentDeferral[] {
  *                                    id="x" score={3} />`
  *    flutter                         NOTHING — the call site renders a
  *                                    `const SizedBox.shrink()` carrying the
- *                                    walker's `loom:unrendered
+ *                                    walker's `unrendered:
  *                                    [loom.unknown-page-element] unknown layout
  *                                    component: X` give-up comment
  *

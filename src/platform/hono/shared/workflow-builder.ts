@@ -11,6 +11,7 @@ import { requestComponentNamer } from "../../../generator/_openapi/request-compo
 import { PG_FOREIGN_KEY_VIOLATION } from "../../../generator/_persistence/pg-sqlstate.js";
 import { databaseUnavailableArmLines } from "../../../generator/typescript/database-unavailable-arm.js";
 import type { OpFragment } from "../../../generator/typescript/emit/aggregate.js";
+import { indexRowTooLargeArm } from "../../../generator/typescript/index-row-arm.js";
 import {
   authModule,
   barrel,
@@ -76,7 +77,6 @@ import { commandNameIn } from "./command-entry.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
 import { rateLimitArmLines } from "./error-ladder.js";
-import { plainNameImports } from "./explicit-handlers/dispatch-files.js";
 import { failureSchemas } from "./explicit-handlers/responses.js";
 import { instanceAnswer, servedInstanceReads } from "./instance-answer.js";
 import { recordSchema } from "./record-body.js";
@@ -104,7 +104,7 @@ import { emitWorkflowFnHelpers, emitWorkflowRoute, startTakesRecord } from "./wo
 import { handlerName, settlingUnit, storeLog, wfDbType } from "./workflow/shared.js";
 import { type SentRecord, sendOnDatabaseDecl } from "./workflow-send-builder.js";
 
-export { type CountedEntry, countedEntryLines, takeLine } from "./workflow/counted.js";
+export { type CountedEntry, countedEntryLines, countLines, takeLine } from "./workflow/counted.js";
 export { entryResultLines, savedRow, taggedRecord } from "./workflow/exits.js";
 export {
   emitInstanceResponseSchemas,
@@ -548,6 +548,7 @@ export function buildWorkflowsFile(
     `    if (err instanceof ${T.ExternHandlerError}) { ${renderHonoLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")} return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId }); }`,
   );
   body.push(
+    ...indexRowTooLargeArm(""),
     // FRAMEWORK fault, not a domain one — hono raises `HTTPException` for the
     // faults it detects itself (a malformed JSON body is the common one, at
     // 400).  Without this arm it falls past every domain check into the
@@ -620,8 +621,7 @@ export function buildWorkflowsFile(
     );
   }
   // Every name another module declares is a reference: the finalizer writes each
-  // slot's import from the ones that survive.  The statement renderer still
-  // spells some names as text (`plainNameImports`).
+  // slot's import from the ones that survive.
   const lines = [
     "// Auto-generated.  Do not edit by hand.",
     `import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";`,
@@ -633,7 +633,8 @@ export function buildWorkflowsFile(
     tsImportSlot(barrel("events")),
     tsImportSlot(NODE_MODULES.realtime),
     ...WORKFLOW_RUNTIME_SLOTS,
-    ...plainNameImports(body, [ctx]),
+    tsImportSlot(barrel("value-objects")),
+    tsImportSlot(barrel("services")),
     "",
     tsDeclSlot(enumSchemaDecls(enumPool(ctx))),
     tsDeclSlot(valueObjectSchemaDecls(valueObjectPool(ctx), { decimal: "exact" })),

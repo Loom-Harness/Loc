@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { livePages } from "../../_helpers/live-pages.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
 // FU1 — scaffolded Detail-page op modals seed a `this.<field>` param default
@@ -9,7 +10,8 @@ import { withPlurals } from "../../_helpers/plurals.js";
 // (`seedsOpFormRecord`) into the op-form's `defaultValues` — closing the gap the
 // by-name (sibling) form left as type-zero.
 
-const SRC = (design = "") => `
+const SRC = (design = "") =>
+  livePages(`
   system S {
     subdomain Sales {
       context Sales has handlers {
@@ -27,7 +29,7 @@ const SRC = (design = "") => `
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
     deployable web { platform: web ${design.includes("design:") ? "" : "design: mantine"} targets: api ui: WebApp { SalesApi: api }${design} port: 3001 }
   }
-`;
+`);
 
 describe("scaffolded Detail op-modal this-relative seeding", () => {
   it("threads the loaded record and seeds defaultValues from it (mantine)", async () => {

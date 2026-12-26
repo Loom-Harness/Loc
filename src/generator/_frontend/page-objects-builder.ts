@@ -49,7 +49,7 @@ export function buildPageObjectModule(
   // and dead `import type {}` lines fail the generated-code Biome gate.
   const candidateApiTypes: string[] = [];
   if (restCreate) candidateApiTypes.push(`Create${agg.name}Request`);
-  for (const op of ops) candidateApiTypes.push(`${upperFirst(op.name)}${agg.name}Request`);
+  for (const op of ops) candidateApiTypes.push(`${op.baseName}Request`);
   candidateApiTypes.push(`${agg.name}Response`);
 
   const lines: string[] = [];
@@ -186,7 +186,6 @@ export function buildPageObjectModule(
   }
   // Per-operation method.
   for (const op of ops) {
-    const opCap = upperFirst(op.name);
     if (op.paramCount === 0) {
       lines.push(`  /** ${op.name} (no parameters). */`);
       lines.push(`  async ${lowerFirst(op.name)}(): Promise<this> {`);
@@ -201,9 +200,7 @@ export function buildPageObjectModule(
       lines.push("");
     } else {
       lines.push(`  /** ${op.name} — opens the modal, fills the form, submits. */`);
-      lines.push(
-        `  async ${lowerFirst(op.name)}(input: ${opCap}${agg.name}Request): Promise<this> {`,
-      );
+      lines.push(`  async ${lowerFirst(op.name)}(input: ${op.baseName}Request): Promise<this> {`);
       lines.push(`    await this.page.getByTestId("${slug}-op-${op.name}").click();`);
       lines.push(`    await this.page.getByTestId("${slug}-op-${op.name}-form").waitFor();`);
       // The form leaves the masked merge-patch keys out.
