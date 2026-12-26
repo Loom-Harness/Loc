@@ -1,9 +1,11 @@
 // The behavioural tier's OIDC issuer: the emulated provider behind the Node
 // kit's loopback host (test/support/fakes/oidc.mjs), configured with the
 // tier's two principals.  The generated verifier validates its tokens through
-// the real discovery + JWKS path (no dev-stub short-circuit), and the generated
+// the real discovery + JWKS path (nothing short-circuits it), and the generated
 // login handshake completes against its authorization and token endpoints.
 
+import { randomUUID } from "node:crypto";
+import { startTestIssuer } from "../support/bearer.mjs";
 import { start } from "../support/fakes/oidc.mjs";
 
 /** The tier's principals.  `agent` satisfies every `auth-oidc` gate; `visitor`
@@ -45,9 +47,10 @@ const RUN_LIFETIME_S = 24 * 3600;
 /** Start the issuer.  `issuer` / `env` → the backend's OIDC env; `token` →
  *  E2E_BEARER_TOKEN (the authorized principal); `unauthorizedToken` → the
  *  authenticated-but-not-authorized one.  The authorization endpoint signs
- *  `agent` in without a login page. */
+ *  `agent` in without a login page.  Every other caller is a
+ *  `bearer` token of the same issuer. */
 export async function startMockIssuer() {
-  const fake = await start({ personas: BEHAVIOURAL_PERSONAS, autoLogin: "agent" });
+  const fake = await startTestIssuer({ personas: BEHAVIOURAL_PERSONAS, autoLogin: "agent" });
   const exp = Math.floor(Date.now() / 1000) + RUN_LIFETIME_S;
   return {
     ...fake,
@@ -66,8 +69,13 @@ export const DEMO_PERSONA = {
   claims: { sub: "00000000-0000-0000-0000-0000000000d1", realm_access: { roles: "user" } },
 };
 
+/** A login principal holding `role`, named after it. */
+const rolePersona = (role) => ({ username: role, password: role, claims: { sub: randomUUID(), role } });
+
 /** Start the issuer a signed-in UI suite logs in through: no auto-login, so the
- *  suite's own global setup has to fill the login page. */
-export async function startLoginIssuer() {
-  return start({ personas: [DEMO_PERSONA], autoLogin: null });
+ *  suite's own global setup has to fill the login page.  With `demoRole` the
+ *  demo user holds that role; `roles` adds a user for each. */
+export async function startLoginIssuer({ demoRole, roles = [] } = {}) {
+  const demo = demoRole ? { ...DEMO_PERSONA, claims: { ...DEMO_PERSONA.claims, role: demoRole } } : DEMO_PERSONA;
+  return start({ personas: [demo, ...roles.map(rolePersona)], autoLogin: null, audience: "loom-behavioural" });
 }

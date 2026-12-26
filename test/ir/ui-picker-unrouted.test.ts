@@ -24,7 +24,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: Runs, kind: state, use: pg }
   resource st2 { for: Flows, kind: state, use: pg }
-  ui Web { page P { route: "/p/:id"  body: ${body} } }
+  ui Web { page P(id: Runs.Run id) { route: "/p/:id"  body: ${body} } }
   deployable d { platform: node contexts: [Runs, Flows] dataSources: [st, st2] serves: [RunApi, Engine] port: 8080 }
   deployable w { platform: web design: shadcn targets: d ui: Web port: 8081 }
 }`);

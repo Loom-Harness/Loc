@@ -19,7 +19,7 @@
         "method": "GET",
         "path": "/api/orders",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
@@ -29,7 +29,7 @@
         "method": "GET",
         "path": "/api/orders/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
@@ -42,7 +42,7 @@
           "code": "ladder create"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 201
         }
@@ -55,7 +55,7 @@
           "code": "ladder update"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 204
         }
@@ -65,18 +65,17 @@
         "method": "DELETE",
         "path": "/api/orders/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 204
         }
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 403,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
+    }
   },
   "behavioural": {
     "xfail": {

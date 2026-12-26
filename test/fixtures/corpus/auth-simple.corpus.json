@@ -70,7 +70,7 @@
           "text": "ladder create"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 201
         }
@@ -92,7 +92,7 @@
         "path": "/api/tickets/00000000-0000-4000-8000-0000000000aa/close",
         "body": {},
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 404
         }
@@ -102,7 +102,7 @@
         "method": "DELETE",
         "path": "/api/notes/00000000-0000-4000-8000-0000000000ab",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 404
         }
@@ -115,7 +115,7 @@
           "text": "rewritten"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 404
         }
@@ -137,7 +137,7 @@
           "if-match": "\"999\""
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 409
         }
@@ -155,7 +155,7 @@
         "path": "/api/tickets/{id}/reopen",
         "body": {},
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 409
         }
@@ -168,7 +168,7 @@
           "secret": "rewritten"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 404,
           "authorized": 404
         }
@@ -185,18 +185,17 @@
         "method": "GET",
         "path": "/api/tickets/{id}/can_reopen",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "authorized": 200
         }
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 403,
       "authorized": 204
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   },
   "apiCaller": {
     "uncalled": {

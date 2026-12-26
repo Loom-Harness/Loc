@@ -31,6 +31,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import pg from "pg";
+import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
+import { bearer } from "../support/bearer.mjs";
+import { startMockIssuer } from "./oidc-mock.mjs";
 import { stopServer, waitForPort } from "./proc.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -48,7 +51,7 @@ const probePort = () =>
     });
   });
 
-async function query(url, text) {
+export async function query(url, text) {
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {
@@ -70,7 +73,7 @@ async function freshDatabase(url, name) {
 /** Generate `source` for `persistence`, boot its deployable on an empty
  *  database (and an empty one for each variable in `extra`) and run `body`
  *  with a client for it, signed in with `claims`. */
-async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims, pool }, body) {
+export async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims, pool }, body) {
   const results = [];
   const check = (label, ok, detail) => results.push({ name: `${persistence}: ${label}`, ok: !!ok, detail });
   const genDir = mkdtempSync(join(tmpdir(), `loom-${name}-`));
@@ -79,7 +82,7 @@ async function booted(databaseUrl, persistence, source, { dir, name, extra = [],
     const src = join(genDir, "system.ddd");
     writeFileSync(
       src,
-      source.replace(/__PLATFORM__/, persistence === "mikroorm" ? "node { persistence: mikroorm }" : "node"),
+      withAuthBlock(source).replace(/__PLATFORM__/, persistence === "mikroorm" ? "node { persistence: mikroorm }" : "node"),
     );
     const out = join(genDir, "out");
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", out], { stdio: "pipe" });
@@ -87,7 +90,7 @@ async function booted(databaseUrl, persistence, source, { dir, name, extra = [],
     if (pool && persistence === "mikroorm") limitMikroPool(deployable, pool);
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deployable, stdio: "pipe" });
     const url = await freshDatabase(databaseUrl, `${name}_${persistence}`);
-    const env = { ...process.env, DATABASE_URL: url, DEV_AUTH: "1" };
+    const env = { ...process.env, DATABASE_URL: url };
     if (pool) env.DATABASE_POOL_MAX = String(pool);
     for (const variable of extra)
       env[variable] = await freshDatabase(databaseUrl, `${name}_${persistence}_${variable.toLowerCase()}`);
@@ -105,7 +108,7 @@ async function booted(databaseUrl, persistence, source, { dir, name, extra = [],
         method,
         headers: {
           "content-type": "application/json",
-          ...(claims ? { "x-dev-claims": Buffer.from(JSON.stringify(claims)).toString("base64") } : {}),
+          ...(claims ? { authorization: bearer(claims) } : {}),
           ...(key ? { "idempotency-key": key } : {}),
         },
         signal: AbortSignal.timeout(20_000),
@@ -134,7 +137,7 @@ function limitMikroPool(deployable, max) {
   writeFileSync(config, source.replace(find, `${find}\n  pool: { min: 0, max: ${max} },`));
 }
 
-const idOf = (res) => JSON.parse(res.body).id;
+export const idOf = (res) => JSON.parse(res.body).id;
 
 /** Two keyed requests at once on a `serializable` handler. */
 const checkIsolation = (databaseUrl, persistence) =>
@@ -332,6 +335,7 @@ export async function reportKeyedIsolation(databaseUrl) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const url = process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/app";
   process.exit((await reportKeyedIsolation(url)) === 0 ? 0 : 1);
 }

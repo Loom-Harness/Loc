@@ -117,7 +117,16 @@ describe("ddd new — auth guidance under the denyByDefault language default", (
     expect(irWarnings).toEqual([]);
   });
 
-  it("both README auth blocks declare an audience", () => {
-    for (const fence of fences) expect(fence).toMatch(/oidc \{[^}]*audience:/);
+  it("both README auth blocks require an audience, and the README names the variables", async () => {
+    for (const fence of fences) {
+      const { model } = await parseString(withAuth(fence), { validate: false });
+      expect(lowerModel(model).systems[0]?.auth?.oidc.audience).toEqual({
+        kind: "env",
+        env: "OIDC_AUDIENCE",
+      });
+    }
+    for (const name of ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_AUDIENCE"]) {
+      expect(readme).toContain(name);
+    }
   });
 });

@@ -228,7 +228,7 @@ describe("provenanced — TypeScript emission", () => {
     expect(files.has("api/kernel/provenance.ts")).toBe(true);
     expect(files.get("api/kernel/provenance.ts")!).toContain("export interface ProvLineage");
     const cart = files.get("api/c/cart.ts")!;
-    expect(cart).toContain('import { type ProvLineage } from "../kernel/provenance";');
+    expect(cart).toContain('import type { ProvLineage } from "../kernel/provenance";');
     // co-located backing field + getter + history buffer + drain
     expect(cart).toContain("private _totalProvenance: ProvLineage | null;");
     expect(cart).toContain("get totalProvenance(): ProvLineage | null");
@@ -243,7 +243,7 @@ describe("provenanced — TypeScript emission", () => {
   it("persists the co-located column and the history table in the schema", async () => {
     const files = await generateSystemFiles(SYSTEM(""));
     const schema = nodeFile(files, "api/db/schema.ts")!;
-    expect(schema).toContain("  jsonb,\n} from");
+    expect(schema).toMatch(/import \{[^}]*\bjsonb,[^}]*\} from "drizzle-orm\/pg-core";/);
     expect(schema).toContain('totalProvenance: jsonb("total_provenance").$type<');
     // In the context's schema, behind the per-aggregate lookup the writers use.
     expect(schema).toContain(

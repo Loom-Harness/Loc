@@ -524,27 +524,24 @@
       "seq": 35,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 36,
-      "method": "POST",
-      "path": "/api/products/{id}/sell",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Product {id} not found",
-        "instance": "/api/products/{id}/sell",
-        "params": {
-          "type": "Catalog.Product"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "role": "agent"
       }
     },
     {
@@ -584,6 +581,23 @@
     {
       "seq": 39,
       "method": "POST",
+      "path": "/api/products/{id}/sell",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Product {id} not found",
+        "instance": "/api/products/{id}/sell",
+        "params": {
+          "type": "Catalog.Product"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
       "path": "/api/products/{id}/update",
       "status": 404,
       "body": {
@@ -599,7 +613,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 41,
       "method": "POST",
       "path": "/api/products",
       "status": 201,
@@ -608,7 +622,21 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/products/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/products/{id}/update",
+        "instance": "/api/products/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
       "method": "POST",
       "path": "/api/products/{id}/update",
       "status": 403,
@@ -622,7 +650,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 44,
       "method": "POST",
       "path": "/api/products/{id}/update",
       "status": 403,

@@ -2,6 +2,7 @@
 // other deployable calls.  Checked by `request-dedupe.mjs`.
 system RequestDedupe {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Shop {
     context Counters has handlers {
       aggregate Counter is optimisticallyConcurrent, has crud {

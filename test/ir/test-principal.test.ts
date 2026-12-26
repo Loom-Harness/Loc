@@ -206,6 +206,17 @@ describe("test principal: negative gates", () => {
     });
   }
 
+  it("under sign-in a `test e2e` principal carries a bool and an id claim: they travel in a token", async () => {
+    const codes = await codesOf(
+      principalSys({
+        user: "  user { id: guid  verified: bool }",
+        extra: "  auth { provider: keycloak  enforcement: opt }",
+        e2e: `  test e2e "e" against d as { id: "00000000-0000-0000-0000-000000000001", verified: true } { let n = A.createNote(text: "a") }`,
+      }),
+    );
+    expect(codes).toEqual([]);
+  });
+
   it("a context test principal does not require dev-stub carriage (optional / id claims are settable)", async () => {
     const codes = await codesOf(
       principalSys({

@@ -650,28 +650,25 @@
       "seq": 42,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin",
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 43,
-      "method": "POST",
-      "path": "/api/dossiers/{id}/seal",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Dossier {id} not found",
-        "instance": "/api/dossiers/{id}/seal",
-        "params": {
-          "type": "Customers.Dossier"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "role": "agent",
+        "tenantId": "<volatile:key>"
       }
     },
     {
@@ -710,6 +707,23 @@
     },
     {
       "seq": 46,
+      "method": "POST",
+      "path": "/api/dossiers/{id}/seal",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Dossier {id} not found",
+        "instance": "/api/dossiers/{id}/seal",
+        "params": {
+          "type": "Customers.Dossier"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
       "method": "POST",
       "path": "/api/orders/{id}/refer",
       "status": 422,
