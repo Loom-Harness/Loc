@@ -55,8 +55,8 @@ context Sales has handlers {
   workflow transferCredit transactional {
     create(src: Customer id, dst: Customer id, amount: decimal) {
       precondition amount > 0
-      send DeductCreditCustomer { id: src, amount: amount }
-      send AddCreditCustomer { id: dst, amount: amount }
+      send DeductCredit { id: src, amount: amount }
+      send AddCredit { id: dst, amount: amount }
     }
   }
 }
@@ -339,7 +339,7 @@ workflow FulfillOrder {
   function slaDays(priority: int): int = priority > 5 ? 1 : 5
 
   create(orderId: Order id, priority: int) {
-    send ScheduleShipmentOrder { id: orderId, days: slaDays(priority) }   // ← call
+    send ScheduleShipment { id: orderId, days: slaDays(priority) }   // ← call
   }
 }
 ```
@@ -354,7 +354,7 @@ per-backend-cased name.  The Hono/TS backend:
 // generated api/http/workflows.ts
 function fulfillOrderSlaDays(priority: number): number { return priority > 5 ? 1 : 5; }
 // … inside the create handler:
-await dispatchScheduleShipmentOrder(tx, deferredEvents, { id: orderId, days: fulfillOrderSlaDays(priority) });
+await dispatchScheduleShipment(tx, deferredEvents, { id: orderId, days: fulfillOrderSlaDays(priority) });
 ```
 
 and the Python/FastAPI backend:
@@ -364,7 +364,7 @@ and the Python/FastAPI backend:
 def fulfill_order_sla_days(priority: int) -> int:
     return 1 if priority > 5 else 5
 # … inside the create handler:
-await handle_schedule_shipment_order(session, ScheduleShipmentOrder(id=order_id, days=fulfill_order_sla_days(priority)))
+await handle_schedule_shipment(session, ScheduleShipment(id=order_id, days=fulfill_order_sla_days(priority)))
 ```
 
 Both body forms an aggregate `function` supports are allowed, identically — the
