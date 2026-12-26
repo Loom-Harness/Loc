@@ -20,6 +20,9 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Logger",
     "ProblemParams",
     "RequestContext",
+    // Skeleton form C's shell (`src/http.ts`): it declares no domain type, only
+    // the contract's records.
+    "Refused",
     // The kit's reply writer (`platform/reply.ts`) binds no model name.
     "AnswerContext",
     "Wire",
