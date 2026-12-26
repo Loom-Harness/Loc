@@ -19,5 +19,40 @@
     "java",
     "python",
     "vanilla"
-  ]
+  ],
+  "authzLadder": {
+    "//": "Only the system principal writes an entry and an organisation: both harness principals are refused, and neither gate reads a row, so each answers before any load.",
+    "seed": {
+      "path": "/api/requests",
+      "body": {
+        "who": "ladder"
+      }
+    },
+    "gated": [
+      {
+        "label": "a caller cannot create an entry",
+        "method": "POST",
+        "path": "/api/entries",
+        "body": {
+          "who": "manual"
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": 401,
+      "unauthorized": 403,
+      "authorized": 403
+    }
+  },
+  "authzGate": {
+    "create POST /api/requests": "admitsEveryCaller",
+    "getById GET /api/requests/{id}": "admitsEveryCaller",
+    "find GET /api/requests": "admitsEveryCaller",
+    "getById GET /api/entries/{id}": "admitsEveryCaller",
+    "find GET /api/entries": "admitsEveryCaller",
+    "explicitHandler GET /api/requests/{id}": "admitsEveryCaller",
+    "explicitHandler GET /api/entries/{id}": "admitsEveryCaller",
+    "explicitHandler GET /api/requests": "admitsEveryCaller",
+    "explicitHandler GET /api/entries": "admitsEveryCaller"
+  }
 }
