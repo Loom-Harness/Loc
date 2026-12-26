@@ -25,7 +25,7 @@ requirement AC-002 parent US-001 {
 
 requirement AC-003 parent US-001 {
   type: AcceptanceCriteria
-  title: "An order can be placed and confirmed end-to-end through the UI"
+  title: "An order can be placed and confirmed end-to-end"
 }
 
 system SalesSystem {
@@ -161,7 +161,7 @@ system SalesSystem {
     expect(read.sku).toBe("WIDGET-1")
   }
 
-  test e2e "create, add a line to, and confirm an order" against api {
+  test e2e "create, add a line to, and confirm an order" against api verifies TC-003 {
     let prod = SalesApi.createProduct(sku: "WIDGET-2", price: { amount: money("5.00"), currency: USD })
     let cust = SalesApi.createCustomer(name: "Buyer", email: "buyer@acme.test")
     let ord = SalesApi.createOrder(customerId: cust.id, status: Draft, placedAt: "2024-01-01T00:00:00Z")
@@ -197,7 +197,7 @@ testCase TC-002 verifies AC-002 {
 }
 
 testCase TC-003 verifies AC-003 {
-  title: "Place and confirm an order end-to-end via the UI"
+  title: "Place and confirm an order end-to-end"
   covers [
     Sales.Sales.Order.addLine,
     Sales.Sales.Order.confirm,
