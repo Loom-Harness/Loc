@@ -15,11 +15,11 @@ const MARK = "77031";
 
 const errorsOf = async (source: string): Promise<string[]> => {
   const { model, diagnostics } = await parseString(source, { validate: true });
-  const found = diagnostics.filter((d) => d.severity === 1).map((d) => d.message);
+  const found = diagnostics.filter((d) => d.severity === 1).map((d) => String(d.message));
   if (found.length > 0) return found;
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
     .filter((d) => d.severity === "error")
-    .map((d) => d.message);
+    .map((d) => String(d.message));
 };
 
 /** The kind of each literal that holds the marked number, anywhere in the lowered model. */
