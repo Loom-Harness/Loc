@@ -3,6 +3,9 @@
 // The app's own build type-checks every page; `react-compile-ui.mjs` then
 // drives the built app and reads the values back.  React with the `shadcn`
 // pack only.
+// A root-level `error`, returned by an operation of a second context.
+error Full { why: string }
+
 system ReactCompileUi {
   subdomain Sales {
     context Orders has handlers {
@@ -19,12 +22,25 @@ system ReactCompileUi {
       queryHandler DueAfter(since: datetime): Task paged { return Task.all(DueLater(since)) }
     }
   }
+  subdomain Studio {
+    context Kilns has handlers {
+      aggregate Kiln has crud {
+        name: string
+        operation claim(): Kiln or Full {
+          if name == "full" { fail Full { why: "no shelf left" } }
+          return this
+        }
+      }
+    }
+  }
+  api KilnApi has routes(of: Studio) { httpStatus Full -> 409 }
   api SalesApi has routes(of: Sales) {
     route GET "/due" -> Orders.DueAfter
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
 
+  resource kilnState { for: Kilns, kind: state, use: primary }
   storage files { type: localDisk }
   resource taskFiles { for: Orders, kind: objectStore, use: files }
 
@@ -44,6 +60,13 @@ system ReactCompileUi {
         FileUpload { "Doc", bind: doc, testid: "attach-file" },
         Button { "Save", onClick: save, testid: "attach-save" }
       }
+    }
+    page Claim {
+      route: "/claim/:id"
+      action claim() {
+        match await KilnApi.claimKiln(id: id) { Kiln k => { toast(k.name) }  Full f => { toast(f.why) } }
+      }
+      body: Button { "Claim", onClick: claim, testid: "claim" }
     }
     page Search {
       route: "/search"
@@ -123,14 +146,15 @@ system ReactCompileUi {
 
   deployable api {
     platform: node
-    contexts: [Orders]
-    dataSources: [ordersState, taskFiles]
-    serves: SalesApi
+    contexts: [Orders, Kilns]
+    dataSources: [ordersState, kilnState, taskFiles]
+    serves: [SalesApi, KilnApi]
     port: 3000
   }
-  deployable web { platform: web  design: shadcn  targets: api  ui: Web { SalesApi: api }  port: 3001 }
+  deployable web { platform: web  design: shadcn  targets: api  ui: Web { SalesApi: api, KilnApi: api }  port: 3001 }
 }
 
 language Domain {
   term Task { plural: Tasks }
+  term Kiln { plural: Kilns }
 }

@@ -732,7 +732,8 @@ async function runCase(c) {
     //    URIs when the bundle loads, so the port is chosen first.
     let port = 0;
     // The `localDisk` store of the upload case writes under the case's own dir.
-    if (c.textProbe === "upload-time" || c.textProbe === "react-compile") process.env.UPLOADS_DIR = join(workDir, "uploads");
+    if (c.textProbe === "upload-time") process.env.UPLOADS_DIR = join(workDir, "uploads");
+    if (c.textProbe === "react-compile") process.env.TASK_FILES_DIR = join(workDir, "uploads");
     if (c.oidcLogin) {
       issuer = await startLoginIssuer();
       port = await freePort();

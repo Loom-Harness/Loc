@@ -125,5 +125,11 @@ export async function reactCompileProbe(page, origin) {
   await page.getByTestId("attach-save").click();
   await toast("attached");
 
+  // The error arm of the second context's operation.
+  const kiln = await post(origin, "/kilns", { name: "full" });
+  await page.goto(`${origin}/claim/${kiln.id}`);
+  await page.getByTestId("claim").click();
+  await toast("no shelf left");
+
   return why;
 }
