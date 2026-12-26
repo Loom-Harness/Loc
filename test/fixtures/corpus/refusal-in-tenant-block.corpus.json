@@ -1,0 +1,58 @@
+{
+  "title": "A refusal raised inside a `with currentTenant` block answers its status, code and text, and none of the values its rule read",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The fixture's subject is what a refusal answers.  The CRUD surface around it is driven elsewhere.",
+    "uncalled": {
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:POST /api/products/{id}/raise": "domainOp",
+      "route:POST /api/products/{id}/update": "crudishUpdate",
+      "route:DELETE /api/products/{id}": "destroy",
+      "route:GET /api/products": "autoFindAll"
+    }
+  },
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here every refusal is a rule's.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/products": "sharedTenancyIdentity",
+    "getById GET /api/products/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/products/{id}": "sharedTenancyIdentity",
+    "operation POST /api/products/{id}/raise": "sharedTenancyIdentity",
+    "operation POST /api/products/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/products": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/products/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/products/{id}/raise": "sharedTenancyIdentity",
+    "explicitHandler POST /api/products/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/products/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/products": "sharedTenancyIdentity",
+    "explicitHandler POST /api/raise": "tenancyProvenByFixture",
+    "explicitHandler POST /api/raise-in": "tenancyProvenByFixture",
+    "explicitHandler POST /api/match-in": "tenancyProvenByFixture",
+    "explicitHandler POST /api/cap-in": "tenancyProvenByFixture",
+    "explicitHandler POST /api/few-in": "tenancyProvenByFixture",
+    "explicitHandler POST /api/rate-in": "tenancyProvenByFixture",
+    "explicitHandler POST /api/raise-around": "tenancyProvenByFixture"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the two seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}
