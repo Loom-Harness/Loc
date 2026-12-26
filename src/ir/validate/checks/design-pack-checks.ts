@@ -39,19 +39,18 @@ import {
 } from "../../../util/design-pack-defects.js";
 import { snake } from "../../../util/naming.js";
 import { FRAME_PRIMITIVES } from "../../../util/post-freeze-constructs.js";
-import type { EnrichedDeclaredSystemIR, UiIR } from "../../types/loom-ir.js";
+import type { EnrichedDeclaredSystemIR, ExprIR, UiIR } from "../../types/loom-ir.js";
+import { allUiBodies } from "../../util/bodies.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** One defect per frame primitive `ui` renders whose template the pack leaves
  *  out. */
 function unwrittenButUsed(ui: UiIR, unwritten: readonly string[]): PackDefect[] {
-  const bodies = [
-    ...(ui.frames ?? []).map((f) => f.markup),
-    ...(ui.subframes ?? []).map((f) => f.markup),
-    ...ui.pages.map((p) => p.body),
-    ...ui.components.map((c) => c.body),
-  ];
+  const bodies: ExprIR[] = [];
+  allUiBodies(ui, (b) => {
+    if (b.form === "expr") bodies.push(b.expr);
+  });
   return FRAME_PRIMITIVES.flatMap((name) => {
     const template = `primitive-${snake(name).replaceAll("_", "-")}`;
     if (!unwritten.includes(template) || !bodies.some((b) => bodyUsesPrimitive(b, name))) return [];

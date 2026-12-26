@@ -72,7 +72,7 @@ export function hasWrittenPermissionQuery(op: Operation): boolean {
  *  repository to evaluate it, so no other body may call the operation.  The AST
  *  twin of the IR's in-app `exists` read, for the scaffold, which expands before
  *  the IR exists. */
-export function gatesReadRepository(op: Operation): boolean {
+function gatesReadRepository(op: Operation): boolean {
   return [...requiresGateExprs(op), ...(op.when ? [op.when] : [])].some((e) =>
     AstUtils.streamAst(e).some(isExistsExpr),
   );
