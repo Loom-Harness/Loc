@@ -377,7 +377,7 @@ test e2e "create, add a line to, and confirm an order" against api {
 }
 ```
 
-With `api SalesApi has routes(of: Sales)`, `createOrder` is `POST /api/orders`, `getOrderById` is `GET /api/orders/{id}`, `addLineOrder` is `POST /api/orders/{id}/add_line`, and `destroyOrder` is `DELETE /api/orders/{id}` (asserted as 204 + empty body).
+With `api SalesApi has routes(of: Sales)`, `createOrder` is `POST /api/orders`, `getOrderById` is `GET /api/orders/{id}`, `addLine` is `POST /api/orders/{id}/add_line`, and `destroyOrder` is `DELETE /api/orders/{id}` (asserted as 204 + empty body).
 
 **Status assertions.** `expect(<call>).toThrow()` passes on any non-2xx answer; `toThrow(<status>)` pins the status. A broken `precondition` answers **422** (400 is for a malformed body) and a missing aggregate **404**, on every backend. A broken `invariant` or `check` answers 422 on a create or an update and **500** when an operation body breaks it; the frozen backends answer 422 there.
 

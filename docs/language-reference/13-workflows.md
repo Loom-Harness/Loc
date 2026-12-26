@@ -809,7 +809,7 @@ workflow fulfil {
   function slaDays(priority: int): int = priority > 5 ? 1 : 5
   create(orderId: Order id) {
     let order = Order.get(orderId)
-    send ScheduleShipmentOrder { id: orderId, days: slaDays(order.priority) }
+    send ScheduleShipment { id: orderId, days: slaDays(order.priority) }
   }
 }
 ```
@@ -820,14 +820,14 @@ workflow fulfil {
 // host/workflows.ts
 function fulfilSlaDays(priority: number): number { return priority > 5 ? 1 : 5; }
 // …
-await dispatchScheduleShipmentOrder(tx, deferredEvents, { id: orderId, days: fulfilSlaDays(order.priority) });
+await dispatchScheduleShipment(tx, deferredEvents, { id: orderId, days: fulfilSlaDays(order.priority) });
 ```
 == dotnet
 ```csharp
 // <Context>/Application/Workflows/FulfilFunctions.cs
 public static int SlaDays(int priority) => priority > 5 ? 1 : 5;
 // FulfilHandler.cs
-await _sender.Send(new ScheduleShipmentOrderCommand(command.OrderId, FulfilFunctions.SlaDays(order.Priority)), cancellationToken);
+await _sender.Send(new ScheduleShipmentCommand(command.OrderId, FulfilFunctions.SlaDays(order.Priority)), cancellationToken);
 ```
 == python
 ```python
@@ -835,14 +835,14 @@ await _sender.Send(new ScheduleShipmentOrderCommand(command.OrderId, FulfilFunct
 def fulfil_sla_days(priority: int) -> int:
     return (1 if priority > 5 else 5)
 # …
-await send_c(session, ScheduleShipmentOrder(id=order_id, days=fulfil_sla_days(order.priority)))
+await send_c(session, ScheduleShipment(id=order_id, days=fulfil_sla_days(order.priority)))
 ```
 == java
 ```java
 // <context>/application/CWorkflows.java
 private int fulfilSlaDays(int priority) { return priority > 5 ? 1 : 5; }
 // …
-cBus.send(new ScheduleShipmentOrder(orderId, this.fulfilSlaDays(order.priority())));
+cBus.send(new ScheduleShipment(orderId, this.fulfilSlaDays(order.priority())));
 ```
 == elixir
 ```elixir
@@ -868,7 +868,7 @@ workflow fulfillment {
     let order = Order.get(placed.order)
   }
   on(paid: PaymentReceived) by paid.order {        // routed by paid.order
-    send MarkSettledOrder { id: orderId }   // orderId = the loaded instance's correlation
+    send MarkSettled { id: orderId }   // orderId = the loaded instance's correlation
   }
 }
 ```
@@ -921,7 +921,7 @@ export async function fulfillmentOnPaymentReceived(
     requestLog().warn({ event: "event_unrouted", workflow: "fulfillment", event_type: "PaymentReceived", key: key });
     return;
   }
-  await dispatchMarkSettledOrder(db, events, { id: state.orderId });
+  await dispatchMarkSettled(db, events, { id: state.orderId });
   await saveFulfillment(db, state);
 }
 
@@ -1182,6 +1182,8 @@ A full multi-backend `persistedAs: eventLog` workflow lives in [`test/fixtures/c
 
 ## `send`
 
+The records `has handlers` writes are named after the operation ([Handler names](../scaffold-macros.md#handler-names)).
+
 A workflow changes aggregates **only** by sending a `command` record to the one handler that catches it (`loom.workflow-changes-aggregate`), and reads through a `query` record the same way. `send Reserve { qty: n }` names a record of the workflow's own context; `send Billing.Charge { amount: n }` names one of another context. `let r = send Reserve { … }` binds the handler's declared result; a result that can be an error (`T or E`) is matched (`loom.workflow-send-result-unmatched`).
 
 Every block of a workflow (`create`, `on(e) by key`, `on(cmd) by key`) is one transaction: the sends into the workflow's own database, its state write and the outbox rows of its `emit`s commit together, and a failure keeps none of them. There are no steps in `version 1`: `step`, `undo` and `final` belong to a later language version and are refused, and a sequence of stages is written as reactions to events, with compensation as an explicit reaction to the failure event ([`../workflow.md`](../workflow.md#sequences-and-compensation)).
@@ -1296,8 +1298,8 @@ A command handler is one transaction too, and pins its level with `commandHandle
 workflow transferCredit transactional(serializable) {
   create(payer: Customer id, payee: Customer id, amount: int) {
     precondition amount > 0
-    send DeductCreditCustomer { id: payer, amount: amount }
-    send AddCreditCustomer { id: payee, amount: amount }
+    send DeductCredit { id: payer, amount: amount }
+    send AddCredit { id: payee, amount: amount }
   }
 }
 ```
@@ -1310,8 +1312,8 @@ The isolation level is threaded into each backend's native transaction API, for 
 // host/workflows.ts — POST /api/workflows/transfer_credit
 await db.transaction(async (tx) => {
   if (!(amount > 0)) throw new DomainError("Business rule violated", "precondition");
-  await dispatchDeductCreditCustomer(tx, deferredEvents, { id: payer, amount: amount });
-  await dispatchAddCreditCustomer(tx, deferredEvents, { id: payee, amount: amount });
+  await dispatchDeductCredit(tx, deferredEvents, { id: payer, amount: amount });
+  await dispatchAddCredit(tx, deferredEvents, { id: payee, amount: amount });
 }, { isolationLevel: "serializable" });
 ```
 == dotnet
@@ -1321,8 +1323,8 @@ await using var tx = await _unitOfWork.BeginTransactionAsync(IsolationLevel.Seri
 try
 {
     if (!(command.Amount > 0)) throw new DomainException("Invalid value");
-    await _sender.Send(new DeductCreditCustomerCommand(command.Payer, command.Amount), cancellationToken);
-    await _sender.Send(new AddCreditCustomerCommand(command.Payee, command.Amount), cancellationToken);
+    await _sender.Send(new DeductCreditCommand(command.Payer, command.Amount), cancellationToken);
+    await _sender.Send(new AddCreditCommand(command.Payee, command.Amount), cancellationToken);
     await tx.CommitAsync(cancellationToken);
 }
 catch { await tx.RollbackAsync(cancellationToken); throw; }
@@ -1337,8 +1339,8 @@ async def transfer_credit_workflow(body: TransferCreditRequest, session: Session
     amount = body.amount
     if not (amount > 0):
         raise DomainError("Invalid value")
-    await send_sales(session, DeductCreditCustomer(id=payer, amount=amount))
-    await send_sales(session, AddCreditCustomer(id=payee, amount=amount))
+    await send_sales(session, DeductCredit(id=payer, amount=amount))
+    await send_sales(session, AddCredit(id=payee, amount=amount))
     return Response(status_code=204)
 ```
 == java
@@ -1350,8 +1352,8 @@ public void transferCredit(TransferCreditRequest request) {
     var payee = new CustomerId(request.payee());
     var amount = request.amount();
     if (!(amount > 0)) throw new DomainException("Invalid value");
-    salesBus.send(new DeductCreditCustomer(payer, amount));
-    salesBus.send(new AddCreditCustomer(payee, amount));
+    salesBus.send(new DeductCredit(payer, amount));
+    salesBus.send(new AddCredit(payee, amount));
 }
 ```
 ::: end
