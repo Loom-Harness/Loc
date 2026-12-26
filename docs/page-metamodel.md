@@ -1280,6 +1280,11 @@ const tasks = useTaskList({ page: pageNum, pageSize: 20, sort: sortKey, dir: sor
 <button type="button" disabled={pageNum >= Math.max(1, tasks.data.totalPages)} onClick={() => setPageNum(pageNum + 1)}>Next</button>
 ```
 
+A paged handler's read (`pagedHandler`, or a `queryHandler … paged`) pages the
+same way, its page passed beside its own parameters:
+`TasksApi.listTaskByAbove(least: 3, page: pageNum, pageSize: 20)`. The quick fix
+leaves sorting out there, since a handler may keep the order of its read.
+
 The editor's quick fix (the diagnostic's `fixHint`) writes this form over the
 bare table, and `node scripts/codemod-paged-table.mjs <files…>` applies it to
 whole files.

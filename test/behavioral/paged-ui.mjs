@@ -61,7 +61,7 @@ async function seed(base) {
         return fetch(`${base}/api/widgets`, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name: `w${pad(N - 1 - i)}`, rank: i }),
+          body: JSON.stringify({ name: `w${pad(N - 1 - i)}`, rank: i, price: { amount: "1.00", currency: i % 2 === 0 ? "EUR" : "USD" } }),
         });
       }),
     );

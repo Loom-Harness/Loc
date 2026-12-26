@@ -39,6 +39,7 @@ import {
   isProperty,
   isStateBlock,
   type Lambda,
+  type MemberSuffix,
   type Page,
   type PostfixChain,
 } from "./generated/ast.js";
@@ -61,8 +62,10 @@ export interface UnpagedTable {
   readonly of: BuilderEntry;
   readonly read: PostfixChain;
   readonly data: Lambda;
-  /** The aggregate the read lists. */
-  readonly aggregate: Aggregate;
+  /** The aggregate the read lists, which its list operation also sorts by a
+   *  column.  Unset for a paged handler's read: the page and its size are all
+   *  the fix can pass, since a handler may keep the order of its read. */
+  readonly aggregate: Aggregate | undefined;
 }
 
 /** One replacement in the document's text (an insertion when `start === end`). */
@@ -83,15 +86,19 @@ function binderOf(node: AstNode, name: string): Lambda | undefined {
   return undefined;
 }
 
-/** The read of a `QueryView`, when it passes no arguments. */
-function argumentlessRead(of: Expression): PostfixChain | undefined {
-  if (!isPostfixChain(of) || of.suffixes.length === 0) return undefined;
-  const last = of.suffixes.length - 1;
-  const bare = of.suffixes.every(
-    (s, i) => isMemberSuffix(s) && (!s.call || (i === last && s.args.length === 0)),
-  );
-  return bare ? of : undefined;
+/** The read of a `QueryView`: a member path, called at its end or not at all. */
+function readPath(of: Expression): { read: PostfixChain; last: MemberSuffix } | undefined {
+  if (!isPostfixChain(of)) return undefined;
+  const last = of.suffixes[of.suffixes.length - 1];
+  if (!isMemberSuffix(last)) return undefined;
+  return of.suffixes.every((s) => isMemberSuffix(s) && (s === last || !s.call))
+    ? { read: of, last }
+    : undefined;
 }
+
+/** Whether a call passes the page it wants. */
+const passesPage = (last: MemberSuffix): boolean =>
+  last.args.some((a) => a.name === "page" || a.name === "pageSize");
 
 /** `table`, when it shows only the first page of a paged read. */
 export function unpagedTable(table: BuilderCall): UnpagedTable | undefined {
@@ -106,21 +113,23 @@ export function unpagedTable(table: BuilderCall): UnpagedTable | undefined {
   if (entry(view, "data") !== dataEntry) return undefined;
   if (entry(view, "paged") || entry(view, "single")) return undefined;
   const of = entry(view, "of");
-  const read = of && argumentlessRead(of.value);
-  if (!of || !read) return undefined;
+  const path = of && readPath(of.value);
+  if (!of || !path) return undefined;
+  const { read, last } = path;
   const typing = typingFor(rows.value);
   const type = typing.synthAt(rows.value);
   if (type?.kind !== "array" || !type.pagedMeta) return undefined;
   const element = type.element;
-  const aggregate =
+  const listed =
     element.kind === "record" && element.shape.of === "aggregate" ? element.shape.ref : undefined;
-  // Only the list read takes its page from the caller; a paged handler's own read
-  // has no paging arguments a page can pass.
-  const last = read.suffixes[read.suffixes.length - 1];
-  if (!aggregate || !implicitAllPaged(aggregate) || !isMemberSuffix(last)) return undefined;
-  if (last.member !== "all" && last.member !== typing.index.listCall(aggregate.name))
-    return undefined;
-  return { table, rows, view, of, read, data, aggregate };
+  const site = { table, rows, view, of, read, data };
+  if (listed && (last.member === "all" || last.member === typing.index.listCall(listed.name)))
+    return last.args.length === 0 && implicitAllPaged(listed)
+      ? { ...site, aggregate: listed }
+      : undefined;
+  // `<Api>.<operation>(…)` of a paged handler, its own parameters passed or not.
+  if (read.suffixes.length !== 1 || !last.call || passesPage(last)) return undefined;
+  return { ...site, aggregate: undefined };
 }
 
 /** The page or component whose `state` a paged table writes. */
@@ -136,14 +145,14 @@ function hostMembers(host: Page | Component): AstNode[] {
 
 /** The three state fields, under names the host does not use yet: a second
  *  paged table of one page pages on its own. */
-function stateNames(host: Page | Component, aggregate: Aggregate) {
+function stateNames(host: Page | Component, rows: string) {
   const used = new Set<string>();
   for (const n of AstUtils.streamAllContents(host)) {
     if (isNameRef(n)) used.add(n.name);
     const name = (n as { name?: unknown }).name;
     if (typeof name === "string" && !isBuilderCall(n) && n.$type !== "BuilderEntry") used.add(name);
   }
-  const own = aggregate.name.charAt(0).toLowerCase() + aggregate.name.slice(1);
+  const own = rows.charAt(0).toLowerCase() + rows.slice(1);
   for (let i = 0; ; i++) {
     const prefix = i === 0 ? "" : i === 1 ? own : `${own}${i}`;
     const named = (base: string) =>
@@ -186,6 +195,9 @@ function ownLineIndent(text: string, offset: number): string | undefined {
   return /^[ \t]*$/.test(lead) ? lead : undefined;
 }
 
+/** The length of a called member's text from its argument list on. */
+const callStart = (text: string): number => text.length - text.indexOf("(");
+
 /** The edits that write `site` in its paged form, or undefined when there is no
  *  form to write: the table filters in the browser, which a server-paged table cannot. */
 export function pagedFormEdits(site: UnpagedTable): PagedFormEdit[] | undefined {
@@ -194,24 +206,33 @@ export function pagedFormEdits(site: UnpagedTable): PagedFormEdit[] | undefined 
   const root = host && AstUtils.findRootNode(host).$cstNode;
   if (!host || !root || entry(table, "filter")) return undefined;
   const text = root.root.fullText;
-  const state = stateNames(host, aggregate);
+  const state = stateNames(host, aggregate?.name ?? data.param);
   const edits: PagedFormEdit[] = [];
   const insert = (at: number, added: string) => edits.push({ start: at, end: at, text: added });
 
-  if (!writeState(host, state, text, insert)) return undefined;
+  const fields = [`${state.page}: int = 1`];
+  if (aggregate) fields.push(`${state.key}: string = ""`, `${state.dir}: string = "asc"`);
+  if (!writeState(host, fields, text, insert)) return undefined;
 
   // The read, fed by the state, so a pager or header click fetches again.
   const last = read.suffixes[read.suffixes.length - 1]!;
   if (!isMemberSuffix(last) || !read.$cstNode || !of.$cstNode) return undefined;
   const written = read.$cstNode.text;
+  const own = last.args.map((a) => a.$cstNode?.text ?? "");
   const args =
-    last.member === "all"
+    aggregate && last.member === "all"
       ? `${state.page}, ${PAGE_SIZE}, ${state.key}, ${state.dir}`
-      : `page: ${state.page}, pageSize: ${PAGE_SIZE}, sortKey: ${state.key}, sortDir: ${state.dir}`;
+      : [
+          ...own,
+          `page: ${state.page}`,
+          `pageSize: ${PAGE_SIZE}`,
+          ...(aggregate ? [`sortKey: ${state.key}`, `sortDir: ${state.dir}`] : []),
+        ].join(", ");
+  const call = last.call ? last.$cstNode && callStart(last.$cstNode.text) : undefined;
   edits.push({
     start: read.$cstNode.offset,
     end: read.$cstNode.end,
-    text: `${last.call ? written.slice(0, written.lastIndexOf("(")) : written}(${args})`,
+    text: `${call === undefined ? written : written.slice(0, written.length - call)}(${args})`,
   });
   const ofIndent = ownLineIndent(text, of.$cstNode.offset);
   insert(of.$cstNode.end, ofIndent === undefined ? ", paged: true" : `,\n${ofIndent}paged: true`);
@@ -229,19 +250,20 @@ export function pagedFormEdits(site: UnpagedTable): PagedFormEdit[] | undefined 
   }
 
   const controls =
-    `page: ${state.page}, sortKey: ${state.key}, sortDir: ${state.dir}, ` +
+    `page: ${state.page}, ` +
+    (aggregate ? `sortKey: ${state.key}, sortDir: ${state.dir}, ` : "") +
     `serverPaged: true, totalPages: ${data.param}.totalPages`;
   if (!rows.$cstNode) return undefined;
   const indent = ownLineIndent(text, rows.$cstNode.offset);
   insert(rows.$cstNode.end, indent === undefined ? `, ${controls}` : `,\n${indent}${controls}`);
 
-  for (const { value: column } of table.entries) {
+  for (const { value: column } of aggregate ? table.entries : []) {
     if (!isBuilderCall(column) || column.type !== "Column") continue;
     if (entry(column, "sortable") || entry(column, "field")) continue;
     const accessor = column.entries.find((c) => !c.name && isLambda(c.value))?.value;
     const field = isLambda(accessor) ? columnField(accessor) : undefined;
     const end = column.entries[column.entries.length - 1]?.$cstNode?.end;
-    if (field && end !== undefined && sortsBy(aggregate, field))
+    if (field && end !== undefined && aggregate && sortsBy(aggregate, field))
       insert(end, `, sortable: true, field: "${field}"`);
   }
   return edits;
@@ -251,15 +273,10 @@ export function pagedFormEdits(site: UnpagedTable): PagedFormEdit[] | undefined 
  *  before the body.  False when the host has no body to put it before. */
 function writeState(
   host: Page | Component,
-  names: { page: string; key: string; dir: string },
+  fields: readonly string[],
   text: string,
   insert: (at: number, added: string) => void,
 ): boolean {
-  const fields = [
-    `${names.page}: int = 1`,
-    `${names.key}: string = ""`,
-    `${names.dir}: string = "asc"`,
-  ];
   const block = hostMembers(host).find((m) => isStateBlock(m) && m.fields.length > 0);
   if (isStateBlock(block)) {
     const last = block.fields[block.fields.length - 1]?.$cstNode;
