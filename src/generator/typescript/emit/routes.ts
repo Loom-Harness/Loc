@@ -57,6 +57,7 @@ import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
 import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
 import { databaseUnavailableArmLines } from "../database-unavailable-arm.js";
+import { indexRowTooLargeArm } from "../index-row-arm.js";
 import {
   authModule,
   barrel,
@@ -821,6 +822,7 @@ export function renderHttpIndex(
         ]
       : []),
     ...savePreconditionArmLines([ctx]),
+    ...indexRowTooLargeArm(""),
     // The file routes call the object store from this app.
     ...(fileUpload
       ? [

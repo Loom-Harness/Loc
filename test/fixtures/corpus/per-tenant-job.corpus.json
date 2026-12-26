@@ -1,0 +1,58 @@
+{
+  "title": "A job for every tenant — a timer listener lists the registry through the platform and enters each open tenant in turn",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The closings are created by the timer's listener, through the command.",
+    "uncalled": {
+      "route:DELETE /api/closings/{id}": "destroy",
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:GET /api/closings/{id}": "getById",
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/closings": "create",
+      "route:POST /api/closings/{id}/update": "crudishUpdate",
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/close": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow"
+    }
+  },
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here each caller lists its own tenant's closings alone.",
+    "create POST /api/closings": "sharedTenancyIdentity",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "destroy DELETE /api/closings/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/closings/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/closings": "sharedTenancyIdentity",
+    "explicitHandler GET /api/closings/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/closings/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/close": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/closings": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/closings/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/closings/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/close": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 3,
+      "why": "the three seed rows (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

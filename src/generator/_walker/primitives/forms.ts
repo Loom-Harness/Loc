@@ -1178,7 +1178,13 @@ function emitFormOfOperation(
     testidNamespace,
     seedRecordVar,
     (name) => paramLabelOwner(agg, name),
-    formSeedTs(spec, home, { recordVar: seedRecordVar }, ctx.model.formSpecEnv(home).payloadFields),
+    formSeedTs(
+      spec,
+      home,
+      { recordVar: seedRecordVar },
+      ctx.model.formSpecEnv(home).payloadFields,
+      blanksEnums(ctx),
+    ),
     false,
     wordChoices(op.invariants),
   );

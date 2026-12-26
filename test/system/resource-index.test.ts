@@ -151,7 +151,7 @@ describe("resource index: — validation", () => {
 
   it.each([
     ["relational", "", ["Item.price", "Item.fees", "Item.tags", "Line.cost"]],
-    ["embedded", "shape: { Item: embedded },", parts],
+    ["embedded", "shape: { Item: embedded },", ["Item.price", ...parts]],
     ["document", "shape: { Item: document },", [...all, ...parts]],
   ])("refuses the fields with no column of their own (%s)", async (_shape, clause, expected) => {
     expect(await refused(stored([...all, ...parts].join(", "), clause))).toEqual(expected);
@@ -159,7 +159,7 @@ describe("resource index: — validation", () => {
 
   it.each([
     ["relational", "", ["Item.price", "Item.fees", "Item.tags", "Line.cost"]],
-    ["embedded", "shape: { Item: embedded },", parts],
+    ["embedded", "shape: { Item: embedded },", ["Item.price", ...parts]],
   ])("every entry it admits indexes a column the table has (%s)", async (_shape, clause, no) => {
     const admitted = [...all, ...parts].filter((e) => !no.includes(e));
     const sql = sqlOf(await generateSystemFiles(stored(admitted.join(", "), clause)));
@@ -235,6 +235,7 @@ describe("resource index: on an aggregate that shares or has no table", () => {
     ["", "Log.note"],
     ["inheritanceUsing: { Ghost: ownTable },", "Ghost.label"],
     ["", "Rel.size"],
+    ["shape: { Rel: embedded },", "Rel.size"],
     ["", "Rel.sizes"],
     ["", "Rel.tags"],
   ])("refuses an entry no column can carry (%s %s)", async (layout, index) => {
@@ -245,7 +246,7 @@ describe("resource index: on an aggregate that shares or has no table", () => {
 
   it("accepts the fields that do have a column", async () => {
     expect(await diags(hierarchy("shape: { Doc: embedded },", "Doc.title, Rel.words"))).toEqual([]);
-    expect(await diags(hierarchy("shape: { Rel: embedded },", "Rel.size, Rel.tags"))).toEqual([]);
+    expect(await diags(hierarchy("shape: { Rel: embedded },", "Rel.tags"))).toEqual([]);
   });
 });
 

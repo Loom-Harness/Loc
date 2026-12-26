@@ -29,6 +29,7 @@ import {
   repoPortRef,
 } from "../../../generator/typescript/repository-port-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { bodyRaisedFilePaths } from "../../../ir/plan/file-columns.js";
 import { bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import type { HandlerHatch } from "../../../ir/plan/handler-hatch.js";
 import { byIdLoadScope } from "../../../ir/plan/load-scope.js";
@@ -102,6 +103,11 @@ export function renderHatchWrapper(
   const out: string[] = [];
   let inTx = false;
   let txOpts = "";
+  // The events the hand-written body raised, their files checked in its unit of work.
+  const admits = (pad: string, handle: string): string[] =>
+    hatch.ctx.emit && Object.keys(bodyRaisedFilePaths(ctx)).length > 0
+      ? [`${pad}for (const ev of workflowEvents) await ${T.admitEventFiles}(ev, ${handle});`]
+      : [];
   for (const step of hatch.steps) {
     switch (step.kind) {
       case "gates": {
@@ -143,6 +149,7 @@ export function renderHatchWrapper(
           out.push(`      await ${txWrapperCall(env.usingMikro)}`);
           out.push(...callLines(hatch, env, "        ", "tx", "__deferred"));
           out.push(`        if (${errorTest(declaredErrors)}) throw __rollback;`);
+          out.push(...admits("        ", "tx"));
           out.push(...recorded("        "));
           out.push(`      }${txOpts});`);
           out.push(`    } catch (err) {`);
@@ -151,6 +158,7 @@ export function renderHatchWrapper(
         } else if (inTx) {
           out.push(`    await ${txWrapperCall(env.usingMikro)}`);
           out.push(...callLines(hatch, env, "      ", "tx", "__deferred"));
+          out.push(...admits("      ", "tx"));
           out.push(...recorded("      "));
           out.push(`    }${txOpts});`);
         } else {
@@ -319,7 +327,9 @@ export function renderHatchContract(
   let requestType: string;
   if (hatch.request.kind === "record") {
     const rec = requestRecordFor(hatch.request.param.type, ctx);
-    const fields = (rec?.fields ?? []).map((f) => `${f.name}: ${renderTsType(f.type)}`);
+    const fields = [...(rec?.fields ?? []), ...hatch.request.controls].map(
+      (f) => `${f.name}: ${renderTsType(f.type)}`,
+    );
     requestType = `{ ${fields.join("; ")} }`;
   } else {
     const fields = hatch.request.params.map((p) => `${p.name}: ${renderTsType(p.type)}`);
