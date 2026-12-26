@@ -11,6 +11,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
+import { spellMarkers } from "../../src/generator/_imports/symbol.js";
 import { renderCsType } from "../../src/generator/dotnet/render-expr.js";
 import { mapTypeToEcto } from "../../src/generator/elixir/vanilla/schema-emit.js";
 import { renderTsType } from "../../src/generator/typescript/render-expr.js";
@@ -63,9 +64,13 @@ describe("json emission — Drizzle schema column", () => {
     const { renderSchema } = await import("../../src/generator/typescript/emit.js");
     const { systemTablesOf } = await import("../../src/ir/plan/system-tables.js");
     const ctx = await webhooksCtx();
-    const out = renderSchema(ctx, {
-      systemTables: systemTablesOf({ name: "api", platform: "node" }),
-    });
+    const out = spellMarkers(
+      renderSchema(ctx, {
+        systemTables: systemTablesOf({ name: "api", platform: "node" }),
+        ownEnum: () => true,
+        enumModule: (name) => name,
+      }),
+    );
     expect(out).toContain('payload: jsonb("payload")');
     expect(out).toContain('headers: jsonb("headers")');
   });
