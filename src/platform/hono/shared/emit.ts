@@ -2966,6 +2966,7 @@ export function generateTypeScriptForContexts(
         orglessEventNames(system.sys),
         chPlan?.outboxEvents,
         chPlan.streamedFromBroker,
+        merged,
       ),
     );
   }

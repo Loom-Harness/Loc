@@ -4,7 +4,8 @@
 // that share one message id; and an event whose durable channel the deployable
 // does not list is still delivered to its local listener and published to the
 // ephemeral channel it does list.  A broker that refuses the ephemeral publish
-// loses that message only: the row is done and the durable one goes out.
+// loses that message only: the row is done and the durable one goes out.  The
+// envelope's `data` carries the wire forms (RS-12, RS-38).
 //
 //   node mixed-durability.mjs        (from test/behavioral, after `npm ci`)
 //
@@ -47,15 +48,15 @@ export async function run() {
     const transport = {
       async publish(address, envelope) {
         if (refusePings && address.endsWith(".Pings")) throw new Error("broker down");
-        published.push({ channel: address.split(".").at(-1), type: envelope.type, id: envelope.id });
+        published.push({ channel: address.split(".").at(-1), type: envelope.type, id: envelope.id, data: envelope.data });
       },
       async subscribe() { return async () => {}; },
       async close() {},
     };
     const transports = new Map([["lifecycleBus", transport], ["pingBus", transport]]);
     const app = createApp(db, channelPublishTee(transports, createOutboxDispatcher(db, createInProcessDispatcher(db))));
-    const call = async (path) => {
-      const r = await app.fetch(new Request("http://x" + path, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }));
+    const call = async (path, sent = {}) => {
+      const r = await app.fetch(new Request("http://x" + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(sent) }));
       const text = await r.text();
       if (r.status >= 300) throw new Error("POST " + path + " → " + r.status + " " + text);
       return text ? JSON.parse(text) : null;
@@ -73,12 +74,17 @@ export async function run() {
     const on = (channel, type) => published.filter((p) => p.channel === channel && p.type === "Orders." + type);
 
     const { id } = await call("/api/orders");
-    await call("/api/orders/" + id + "/place");
+    await call("/api/orders/" + id + "/place", { at: "2026-01-02T03:04:05.000Z", fee: "12.5" });
     await drained();
     const durable = on("Lifecycle", "OrderPlaced");
     const ephemeral = on("Pings", "OrderPlaced");
     check("an event on both channels reaches the durable one once", durable.length === 1, published);
     check("and the ephemeral one once", ephemeral.length === 1, published);
+    check(
+      "the envelope spells a datetime and a money as a REST read does",
+      [...durable, ...ephemeral].every((p) => p.data.at === "2026-01-02T03:04:05Z" && p.data.fee === "12.5000"),
+      published,
+    );
     check("under one message id", durable[0] && ephemeral[0] && durable[0].id === ephemeral[0].id, published);
 
     await call("/api/orders/" + id + "/archive");
@@ -89,7 +95,7 @@ export async function run() {
 
     published.length = 0;
     refusePings = true;
-    await call("/api/orders/" + id + "/place");
+    await call("/api/orders/" + id + "/place", { at: "2026-01-02T03:04:05.000Z", fee: "12.5" });
     await drained();
     const parked = await q("select destination, last_error from d.__outbox where dead_at is not null");
     check("a refused ephemeral publish parks nothing", parked.length === 0, parked);
