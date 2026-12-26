@@ -45,6 +45,14 @@ type Create = Extract<WorkflowStmtIR, { kind: "factory-let" }>;
 type Call = Extract<WorkflowStmtIR, { kind: "op-call" }>;
 type Remove = Extract<WorkflowStmtIR, { kind: "repo-delete" }>;
 
+/** The name `st` binds in the `i`th of its bodies (`nestedSaveScopes`): it hides a row
+ *  of the same name there, and only there. */
+function boundBy(st: WorkflowStmtIR, i: number): string | undefined {
+  if (st.kind === "for-each") return st.var;
+  if (st.kind === "if-let") return i === 0 ? st.var : undefined;
+  return st.kind === "variant-match" ? st.arms[i]?.binding : undefined;
+}
+
 /** What the body around the acts knows. */
 export interface ActEnv {
   readonly ctx: BoundedContextIR;
@@ -142,7 +150,12 @@ export function bodyActs(env: ActEnv): BodyActs {
         const create = visible.get(st.target);
         if (create) createOf.set(st, create);
       }
-      for (const nested of nestedSaveScopes(st)) collect(nested.body, visible);
+      nestedSaveScopes(st).forEach((nested, i) => {
+        const inside = new Map(visible);
+        const own = boundBy(st, i);
+        if (own !== undefined) inside.delete(own);
+        collect(nested.body, inside);
+      });
     }
   };
   collect(statements, new Map());
