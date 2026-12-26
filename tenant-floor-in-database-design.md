@@ -1,162 +1,131 @@
 # The tenant floor enforced in the database: solution design
 
-Design study of 26 December 2026 against `origin/main` at `9f983a6cf7`. Evidence comes from the emitters, the plan modules and node output generated from twelve corpus fixtures; one trial ran on PGlite. Nothing is built. Sizes are estimates.
+Design study of 26 December 2026 against `origin/main`. Evidence comes from the emitters, the plan modules, node output generated from twelve corpus fixtures and one trial on PGlite. Nothing is built. Sizes are estimates.
 
-## What it is, in one paragraph
+The owner's direction: the generated mechanisms and the core may change to fit the design; no quirks are kept to save work.
 
-Every Postgres table that holds a tenant's rows gets a row-level-security policy, derived from the same fact that says the table is tenant-owned. The node backend tells the database which tenant each statement runs for. A statement that is not marked as system work and does not carry `ignoring tenantOwned` can then read or change only rows of that tenant, whatever the generated filter says. The filters stay and remain what produces the right answers (404, 403, 422). No language is added: a model without tenancy generates nothing.
+## What it is
+
+Every Postgres table that holds a tenant's rows has the tenant in an ordinary column, and carries one row-level-security policy. The backend opens each request's transaction with the tenant set. The connection that serves requests has no way to lift the policy. The generated filters stay: they are what answers 404, 403 and 422. No language is added, and a model without tenancy generates none of this.
 
 ```ddd
 context Billing has handlers, multitenancy {
-  aggregate Invoice is optimisticallyConcurrent has crud { number: string }
+  aggregate Invoice is optimisticallyConcurrent has crud {
+    number: string
+    lines: Line[]
+    entity Line { sku: string  qty: int }
+  }
 }
 ```
 
 ```sql
--- applied by the migrator after each migrate, from migrations/row-security.json
+-- schema: the tenant is a typed column on the root and on its part
+CREATE TABLE billing.invoices      (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, number text NOT NULL, …,
+                                    UNIQUE (tenant_id, id));
+CREATE TABLE billing.invoice_lines (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, invoice_id uuid NOT NULL, …,
+                                    FOREIGN KEY (tenant_id, invoice_id) REFERENCES billing.invoices (tenant_id, id) ON DELETE CASCADE);
+
+-- the same policy text on every tenant table, applied by the migrator after each migrate
 ALTER TABLE billing.invoices ENABLE ROW LEVEL SECURITY;
 CREATE POLICY loom_floor ON billing.invoices
-  USING      (tenant_id = current_setting('loom.tenant', true)
-              OR current_setting('loom.scope', true) IN ('ignoring', 'system'))
-  WITH CHECK (tenant_id = current_setting('loom.tenant', true)
-              OR current_setting('loom.scope', true) = 'system');
+  USING      (tenant_id = current_setting('loom.tenant', true)::uuid)
+  WITH CHECK (tenant_id = current_setting('loom.tenant', true)::uuid);
 ```
 
-## Findings that shape the design
+```ts
+// node: where the request's unit of work opens its transaction
+await tx.execute(sql`select set_config('loom.tenant', ${caller.operatingTenant}, true)`);
+```
 
-| Finding | Consequence |
-|---|---|
-| There is no transaction per request. Reads are single statements on the pool; a list is two statements that may use two connections. Transactions open in about six emitters. | The tenant cannot be set "at the start of the transaction". It has to travel with every statement. |
-| `with currentTenant = x { … }` and the delivery of a shared row's events change the operating tenant inside a running transaction. | The setting is re-issued whenever the frame changes. |
-| Node already names every access that has no tenant: `systemScope(why)`, `tenantScope(tenant, why)`, `anonymousScope()` in `platform/store.ts`, with fifteen distinct reasons. | The database frame is a function of the scope object, not of each query. |
-| Seventeen designed mechanisms reach a row outside the caller's operating tenant (shares, partners, memberships, the registry, `ignoring`, `with`, the relay, files, history actors, seeds). | A bare `tenant_id = current tenant` policy would break legal behaviour. Each mechanism needs a stated answer (table below). |
-| Role and permission arms are evaluated in the app and inlined as `true` / `false`. | The database mirrors the floor and the share arms only; reach, deny, gates and masks stay in the app. |
-| Part, value-collection and join tables have no tenant column; document-shaped aggregates keep it inside the JSON. | Their policy is "my owner row is visible" or a JSON expression. |
-| `tenantPurge` (`src/ir/plan/ops-jobs.ts`) already answers "which tables hold a tenant's rows, and by which key". | One plan fact serves the purge and the policies. |
-| The runtime role exists and its grants are re-applied after every migrate from `migrations/runtime-grants.json`. Migrations have no policy operation. | Policies are applied the same way, as desired state, not as chain entries. Existing chains do not change. |
-| MikroORM, the cron scheduler, boot seeds and operator jobs connect as the table owner; nothing checks at boot that the runtime role is not the owner. | Owner paths bypass by design; the service must refuse to start when its runtime role would bypass. |
-| `ddd test` and the behaviour tier run on PGlite as a superuser. Trial: after `SET ROLE` to a plain role, no tenant set returned no rows, one tenant returned its row, a write for another tenant was refused. | The fast tiers can exercise the policies with one added role switch. |
+## Part 1: align the schema
 
-## The three parts
-
-### 1. The frame: what the backend tells the database
-
-Three settings, sent before a statement whenever they differ from what that connection last received:
-
-| Setting | Value |
-|---|---|
-| `loom.tenant` | The operating tenant; empty when there is none |
-| `loom.user` | The caller's id; empty for system work |
-| `loom.scope` | `tenant` (default), `ignoring` (a read written `ignoring tenantOwned`), `system` (a named `systemScope`) |
-
-- It is set in one place, the kit's unit of work, from the scope the statement runs under. No emitter decides it.
-- An unset or empty tenant matches no tenant-owned row.
-- Cost: one extra round trip per stand-alone statement, per transaction and per change of frame.
-- Precondition: every statement goes through the unit of work. Today most transactions are opened by emitters directly; finishing that move is already under way in the architecture work.
-
-### 2. The policies: what each table admits
-
-One plan fact, extended from `tenantPurge`, classifies every table. The classification is exhaustive and typed, so a new table kind fails the typecheck until it has an answer.
-
-| Table | Policy | Slice |
+| Today | Aligned | Why |
 |---|---|---|
-| Tenant-owned aggregate root | own tenant | 1 |
-| Membership | own tenant, or the row's `user` is the caller | 1 |
-| Partnership | own tenant | 1 |
-| `<Agg>Share` from `has sharing` | own tenant, or addressed to the caller's tenant or user | 1 |
-| Aggregate with `has sharing` | own tenant, or a share row points at it; the subquery runs under the share table's policy, so only shares the caller may see count | 1 |
-| `audit_entries`, `access_records` | tenant or operating tenant is the caller's | 1 |
-| Part, value-collection, join tables | the owner row is visible | 2 |
-| Document-shaped aggregate | the JSON's tenant is the caller's | 2 |
-| Event log | no tenant on the stream, or the caller's | 2 |
-| Workflow instances, folded projections | tenant-less marker or the caller's | 2 |
-| Outbox (with dead letters), uploads | no tenant, or the caller's; the relay runs as `system` | 3 |
-| Registry | none: its visibility depends on role and permission arms the database does not see | exempt, listed |
-| Aggregate with a hand-written share rule | none until the rule can be compiled to a policy | exempt, listed |
-| Shared data, idempotency, rate-limit, timer, send-result, ledgers | none: they carry no tenant | not applicable |
+| `tenant_id TEXT`, from the prelude field `tenantId: string`; compared with the registry's `uuid` id through casts (`orgs.id::text = m.tenant_id`, `lower(tenant_id::text) = lower($1::text)`) | `tenant_id` has the type of the registry's id. A tenant-owned aggregate needs a tenancy (`loom.tenant-owned-without-tenancy`) and every tenant source carries the tenant id, so the value is always a registry id. | One type, no casts; a malformed tenant claim is refused at sign-in instead of matching nothing |
+| Part, value-collection and join tables have no tenant column | They carry `tenant_id`, stamped from the owner, with a composite foreign key `(tenant_id, owner_id)` to the owner's `(tenant_id, id)` | The database itself guarantees a child row is in its owner's tenant |
+| Document-shaped aggregates keep the tenant inside the JSON and are filtered in the app after the read | A `tenant_id` column beside `data`; the JSON does not repeat it | Filtered in SQL like every other shape |
+| Outbox and uploads call the column `tenant` | `tenant_id` everywhere | One name |
+| Workflow instances use `''` for "no tenant" and `'?'` for "unknown" | `NULL` means "belongs to no tenant", everywhere. The key becomes a unique index with `NULLS NOT DISTINCT`. Adding tenancy to a table with rows needs a backfill in the migration, or the change is refused as breaking for data. | No sentinel values; an unknown tenant cannot exist |
+| Folded projections read `tenant_id IN ('', tenant)` | `tenant_id IS NULL OR tenant_id = tenant` | Same rule as above |
+| The idempotency store keeps response bodies with no tenant column | It carries `tenant_id` | It holds tenant data, and the purge job can then remove it |
+| A save's `UPDATE` / `DELETE` is `WHERE id AND row_version` | They include `tenant_id` | The app layer checks the write itself, not only the load before it |
 
-Rules the table follows:
+With this, a table is in exactly one of three classes, and the plan fact behind the tenant purge (`tenantPurge`, `src/ir/plan/ops-jobs.ts`) states it for every table:
 
-- **Never narrower than the visibility law.** A policy may be coarser than the app filter (it ignores revoked shares and partner links); it may never refuse what the law admits.
-- **Inserts are strict.** A new row's tenant must be the frame's tenant, except under `system`.
-- **Exemptions are visible.** The generated system documentation lists every table and its class.
+| Class | Column | Policy |
+|---|---|---|
+| Tenant data | `tenant_id NOT NULL` | `tenant_id = current tenant` |
+| Mixed (event log, outbox, uploads, audit records, workflow instances and folds of tenant-less events) | `tenant_id` nullable; `NULL` = no tenant | `tenant_id IS NULL OR tenant_id = current tenant` |
+| Shared data and machinery with no tenant data (rate limits, timers, ledgers) | none | none |
 
-### 3. Applying and checking
+The purge job no longer walks foreign keys or reads JSON: it deletes by `tenant_id`.
 
-- `migrations/row-security.json` is generated from the plan fact. After each migrate the migrator enables row security on the listed tables, drops its own policies and creates the current ones, in one transaction.
-- `/ready` already compares the schema with the catalog; it also reports a listed table without its policy.
-- At boot the service refuses to start when tenancy tables exist and its runtime role is a superuser, owns those tables or has `BYPASSRLS`.
-- A statement the database refuses is a bug in generated code: it answers 500 and logs `row_security_refused`.
+## Part 2: align the transactions and the connections
 
-## How each designed crossing is answered
-
-| Mechanism | Answer |
+| Today | Aligned |
 |---|---|
-| Shares (`has sharing`), partner shares | Share-table and host-table policies above |
-| Hand-written share rules | Table exempt, listed |
-| Registry reads, search, rung, closed check, reference to a tenant | Registry exempt |
-| `GET /me/memberships`, registry visibility through membership | Membership policy's `user` arm |
-| Switch gate, invite binding, access record, per-tenant loop, relay, inbox, timers, upload cleanup | Already `systemScope(why)`: frame `system` |
-| `ignoring tenantOwned` | Frame `ignoring` for that read only |
-| `with currentTenant = x { … }`, events of a shared row | Frame tenant becomes `x` for the block |
-| History actors of a shared row | Already `tenantScope(viewed tenant, why)` |
-| Reference admission, cross-context `exists` | Ordinary frame; the target's policy applies |
-| Boot seeds, operator jobs, cron | Owner role, outside the layer by design |
-| `npm run db:seed` on the runtime role | Needs the `system` frame |
+| No transaction per request. A read is single statements on the pool; a list is two statements that may use two connections. About six emitters open transactions. | One unit of work per request is one transaction, read-only for a read. It is the only place a transaction opens, and it sets the tenant there, transaction-local. |
+| `with currentTenant = x { … }` swaps the caller inside the running transaction | Unchanged in the source; the unit of work re-sets the tenant on entry and on exit |
+| System work (relay, switch gate, invite binding, access record, per-tenant loop, cleanup) runs on the request pool under `systemScope(why)` | It runs on a platform pool with its own database role, which the policies do not bind. The runtime role cannot lift a policy. |
+| `ignoring tenantOwned` drops a predicate in the app | The read runs on the platform connection, as the visible, audited widening it is |
+| MikroORM connects as the table owner | It connects as the runtime role |
+| A service whose runtime role owns the tables boots normally | It refuses to start when tenancy tables exist and its role would bypass the policies |
 
-## What it proves and what it does not
+One semantic change follows: an `ignoring tenantOwned` read does not see rows the same request has written and not yet committed.
 
-It holds when a generated read or write forgets or mis-scopes the floor. It does not hold when:
+## Part 3: the policies
 
-- the plan never marks a table as tenant-owned (filter and policy share that blind spot);
-- the source itself widens (`ignoring tenantOwned`, `with currentTenant = <a value from the request>`);
-- the app is compromised: the runtime role sets its own frame, so this guards against bugs, not against an attacker who runs SQL;
-- a table is exempt.
+- Applied as desired state after each migrate, from a generated `migrations/row-security.json`, the way the runtime role's grants are applied today. They are a pure function of the schema, so they are not entries of the migration chain.
+- `/ready` reports a tenant table without its policy.
+- A statement the database refuses is a bug in generated code: 500 and `row_security_refused` in the log.
+
+### The designed crossings
+
+Seventeen mechanisms reach a row outside the caller's operating tenant. After the alignment they fall into four groups:
+
+| Group | Mechanisms | Answer |
+|---|---|---|
+| Changes the tenant | `with currentTenant`, delivery of a shared row's events, reactors in the event's tenant, history actors of a viewed row | The unit of work sets that tenant |
+| Platform work | Switch gate, closed-tenant check, invite binding, access record, per-tenant loop, relay, inbox, timers, upload cleanup, `ignoring tenantOwned`, seeds, operator jobs | Platform connection |
+| Shares | `has sharing`, partner shares, hand-written share rules | The host table's policy adds "or a share row points at this row"; the share table's policy adds "or addressed to the caller". Both come from the proof the compiler already makes for every share rule (`shareProof`). |
+| By the caller's identity | `GET /me/memberships`, registry visibility through membership | The membership table's policy adds "or the row's `user` is the caller", with the caller's id set beside the tenant |
+
+The registry table has no policy: its visibility depends on role and permission arms that stay in the app. Reach, deny, gates and masks stay in the app as well.
+
+A policy may be coarser than the filter (it ignores a revoked share or a missing partner link); it never refuses what the visibility law admits.
+
+## What it proves
+
+On the request connection, no statement reads or changes a row of another tenant unless a share row grants it, whatever the generated code or a hand-written handler does. It does not cover a table the plan never marks as tenant data, a widening written in the source (`ignoring tenantOwned`, `with currentTenant = <a request value>`), or the platform connection.
 
 ## Tests
 
-1. **Not narrower:** the behaviour corpus, the conformance gate and the attack sweep run with policies on; any legal read the policies break fails a wire golden.
-2. **Independent:** the planted-leak proof (`test/conformance/planted-leaks.ts`) runs with policies on. A dropped tenant filter must then be stopped by the database.
-3. **App layer unchanged:** the existing runs with policies off keep proving the filters.
-4. **Census:** every table has a class; the plan fact is the only place that decides it.
+1. The behaviour corpus, the conformance gate and the attack sweep run with policies on: a legal read the policies break fails a wire golden.
+2. The planted-leak proof (`test/conformance/planted-leaks.ts`) runs with policies on: a dropped tenant filter must be stopped by the database.
+3. The same runs with policies off keep proving the filters.
+4. A census: every table has one of the three classes, decided in one plan fact.
+5. The fast tiers run on PGlite as a superuser today; they switch to a plain role after migrating. Trial: with no tenant set no row is returned, with a tenant its row, and a write for another tenant is refused.
+
+## Frozen targets
+
+The schema comes from one shared derivation, and a frozen backend cannot be given new rendering (stamping a child's tenant). So the aligned schema is a capability the live backend has and a frozen backend lacks, stated as a target fact; a frozen backend keeps today's schema until it returns. A returning backend then implements one contract: open the request's transaction with the tenant set, use the platform connection for platform work.
 
 ## Size and order
 
-| Slice | Content | Pull requests |
+| Step | Content | Pull requests |
 |---|---|---|
-| 0 | Every statement through the unit of work; boot guard on the runtime role; role switch in the fast test runner | 8–12, part of work already planned |
-| 1 | Frame in the kit, manifest and migrator step, slice-1 policies, the three test runs | 20–30 |
-| 2 | Child, document, event-log, workflow and projection tables | 10–15 |
-| 3 | Outbox and uploads, MikroORM on a runtime role, documentation, promise P-1's second proof, policy SQL in the skeleton bundle | 10–15 |
+| A | Typed `tenant_id`; the claim parsed at sign-in; casts removed | 10–15 |
+| B | Tenant column and composite key on child tables; document column; `tenant_id` naming; idempotency store; purge simplified | 15–22 |
+| C | `NULL` for no tenant; workflow and fold keys; backfill-or-refuse when tenancy is added to a table with rows | 6–10 |
+| D | One unit of work per request; writes carry the tenant | 10–20, overlaps the architecture work under way |
+| E | Platform role and pool; `ignoring` reads on it; MikroORM on the runtime role; boot guard | 8–12 |
+| F | Manifest, migrator step, policies, readiness check, the test runs, documentation, promise P-1's second proof | 12–18 |
 
-Total 50–70, about three weeks for one lane working in trains. Confidence medium-low. Because policies are applied as desired state and not through the migration chain, no slice changes an existing model's chain, so nothing forces this before the `version 1` cut.
+Total 60–95, three to four weeks for one lane working in trains; confidence medium-low. A to C change the schema of every tenant model and D changes generated output, so they belong before the `version 1` cut, while every model still lives in this repository. E and F add no schema and can follow.
 
-## The cleaner shape, if the core is aligned to it
+## Open decisions
 
-The design above fits the backend as it is today. Several of its awkward parts come from the generated mechanisms, not from the idea, and each can be changed. Aligning them first gives a simpler and stronger result:
-
-| Change to the generated mechanisms | What it removes from the design | What else it buys |
-|---|---|---|
-| One unit of work per request, reads included, as one transaction (read-only for a read) | Per-statement frame traffic and the per-connection cache; the frame is set once, transaction-local, and cannot leak to another request | A list's count and rows come from one snapshot; one place opens transactions |
-| A `tenant_id` column on every table that holds a tenant's rows: parts, value collections, joins, and document-shaped aggregates (beside the JSON) | The owner-subquery and JSON policies; every policy is the same one-line comparison | Document aggregates are filtered in SQL; the purge job needs no walk over foreign keys |
-| One spelling and one meaning for the column: `tenant_id` everywhere (outbox and uploads use `tenant` today), `NULL` for "no tenant" in place of `''` and `'?'` | The per-table special cases for sentinels | One rule to document |
-| Writes carry the tenant in their `WHERE` | Nothing in the policy, but the app layer no longer leans on the load before the write | The two layers check the same thing independently |
-| System work on its own database role and pool; the runtime role has no way to lift the floor | The `system` and `ignoring` arms in every policy. The layer then holds against anything running on the runtime connection, not only against generator bugs | Database logs separate request work from platform work |
-| `ignoring tenantOwned` reads run as a separate read on the platform connection | The last bypass on the runtime role | The widening is visible in the database, not only in the source |
-| Every share rule is compiled from its proof (`shareProof` already finds the share table and the grantee) | The exemption for hand-written share rules | The same proof drives filter and policy |
-| MikroORM connects as a runtime role, like Drizzle | The "Drizzle only" limit | The append-only revokes bind there too |
-
-What stays in the app either way: reach, deny, gates, masks, and the registry's role and permission arms.
-
-With these changes the slices become: align the mechanisms (most of it is architecture work with its own value), then one uniform policy per tenant table, then the tests. I expect the total to stay in the same range, 50–80 pull requests, with more of it in the alignment and less in special cases; the result is easier to carry to another target, because a target then needs only "open the request's transaction with the tenant set".
-
-One semantic change to accept: an `ignoring tenantOwned` read on a separate connection does not see rows the same request has written and not yet committed.
-
-## Decisions for the owner
-
-1. Registry table exempt (recommended) or mirrored with role and permission settings.
-2. Hand-written share rules: table exempt (recommended first) or refused until compiled.
-3. One extra round trip per statement (recommended) or one read-only transaction per request, which holds a pooled connection for the whole request.
-4. Accept that the layer guards against generator bugs, not a compromised app.
-5. Which slices belong in `version 1`.
-6. Fit the design to today's mechanisms, or align the mechanisms first (recommended, given that they can change).
+1. `tenant_id` typed as the registry's id (recommended) or kept as text.
+2. The semantic change for `ignoring tenantOwned` reads.
+3. Whether A to D enter `version 1`.
+4. The registry stays with the app (recommended).
