@@ -178,7 +178,7 @@ export function dispatchFunction(
   const params = [
     `${readsLocalName(text, "db") ? "db" : "_db"}: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${schema}>`}`,
     `${readsLocalName(text, "events") ? "events" : "_events"}: ${TT.DomainEventDispatcher}`,
-    `${recordName}: ${record}`,
+    `${readsLocalName(text, recordName) ? recordName : `_${recordName}`}: ${record}`,
     ...(usesUser ? [`__currentUser?: import("${authModule("user-types")}").User`] : []),
     ...(isCounted(h, ctx) ? ["__entry = false"] : []),
     ...(handlerConcurrency(ctx, h) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
