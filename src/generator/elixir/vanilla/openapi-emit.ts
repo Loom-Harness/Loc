@@ -668,7 +668,7 @@ function errorResponses(
   refs: SchemaRefs,
   guarded = false,
   /** Structural-conflict resolver — routes the destroy FK-restrict
-   *  409 (`ReferencedInUse`) through the `httpStatus` mapper so the OpenAPI
+   *  409 (`Referenced`) through the `httpStatus` mapper so the OpenAPI
    *  declaration moves with the runtime arm.  Omitted ⇒ literal 409. */
   resolve?: (name: string) => number,
   /** Body facts the `kind` cannot carry — `readsAggregate` for the workflow

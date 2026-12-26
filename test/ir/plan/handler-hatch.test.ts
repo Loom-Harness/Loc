@@ -23,7 +23,7 @@ system S {
     commandHandler PlaceOrder(cmd: Place): Order id extern;
     queryHandler GetQuote(q: Quote): string extern;
     commandHandler Bump(n: int, note: string) extern;
-    commandHandler Gated(code: string) requires code != "" requires true extern;
+    commandHandler Gated(code: string) extern requires code != "" requires true;
     error OutOfStock { code: string }
     error Closed { code: string }
     commandHandler Reserve(code: string): Order id or OutOfStock or Closed extern;
@@ -146,7 +146,7 @@ system S {
       operation hold() extern { precondition code != "" }
     }
     error OutOfStock { code: string }
-    commandHandler PlaceOrder(code: string): Order id requires true extern;
+    commandHandler PlaceOrder(code: string): Order id extern requires true;
     commandHandler Plain(code: string): Order id extern;
     commandHandler Reserve(code: string): Order id or OutOfStock extern;
   } }

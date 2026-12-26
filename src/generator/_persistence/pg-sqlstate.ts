@@ -17,7 +17,7 @@
 // ---------------------------------------------------------------------------
 
 /** `restrict_violation` — matched alongside 23503 on the still-referenced →
- *  `ReferencedInUse` arm. */
+ *  `Referenced` arm. */
 export const PG_RESTRICT_VIOLATION = "23001";
 
 /** `foreign_key_violation` — a write named a reference row that does not exist,

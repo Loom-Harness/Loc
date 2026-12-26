@@ -92,7 +92,7 @@ system Probe {
           note := events + sagaStateRepository
         }
       }
-      projection Board keyed by order {
+      projection Overview keyed by order {
         order: Order id
         total: int
         on(e: OrderBumped) {
@@ -122,5 +122,5 @@ language Domain {
   term LetW { plural: LetWs }
   term NoParam { plural: NoParams }
   term Saga { plural: Sagas }
-  term Board { plural: Boards }
+  term Overview { plural: Overviews }
 }

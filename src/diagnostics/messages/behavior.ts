@@ -108,7 +108,7 @@ export const messages = {
   // src/language/validators/handlers.ts
   // ----------------------------------------------------------------------
   "loom.extern-handler-has-body": (p: { kind: unknown; name: unknown }) =>
-    `extern ${p.kind} '${p.name}': it has no body — the implementation is a scaffold-once, user-owned file the generated wrapper calls after the header's 'requires' gates pass. Move this statement into that file (a gate into the header: 'requires <expr> extern;'), or drop 'extern' to write the handler in Loom.`,
+    `extern ${p.kind} '${p.name}': it has no body — the implementation is a scaffold-once, user-owned file the generated wrapper calls after the header's 'requires' gates pass. Move this statement into that file (a gate into the header: 'extern requires <expr>;'), or drop 'extern' to write the handler in Loom.`,
   "loom.handler-duplicate": (p: { kind: unknown; record: unknown; handlers: unknown }) =>
     `${p.kind} '${p.record}' is caught by '${p.handlers}'. A record has at most one handler; keep one and give the others their own record.`,
   "loom.handler-missing-body": (p: { kind: unknown; name: unknown }) =>

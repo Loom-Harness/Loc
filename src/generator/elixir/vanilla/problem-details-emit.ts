@@ -52,7 +52,7 @@ export function renderVanillaProblemDetailsModule(
   /** Resolved statuses for the remaining rungs that reach `problem_response/4`
    *  — the `requires` authorization gate (`Forbidden`, 403 by default), the
    *  `when` state gate (`Disallowed`, 409) and the FK-restrict destroy
-   *  (`ReferencedInUse`, 409).  They are not written into a response body here;
+   *  (`Referenced`, 409).  They are not written into a response body here;
    *  they key the CATALOG-EVENT classifier below.  A literal
    *  `case status do 403 … 409 … 404` there silently reclassifies every
    *  remapped rung as `domain_error`; the defaults here are those same literal
@@ -217,7 +217,7 @@ export function renderVanillaProblemDetailsModule(
   const classifyArms = (
     [
       [forbiddenStatus, forbiddenArm],
-      // `Disallowed`, `UniquenessConflict` and `ReferencedInUse` all classify as
+      // `Disallowed`, `UniquenessConflict` and `Referenced` all classify as
       // the `disallowed` catalog event — matching the four non-elixir backends,
       // which choose the event at the THROW site (by exception class) and are
       // therefore immune to a status remap by construction.

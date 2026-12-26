@@ -90,7 +90,7 @@ rules:
       `:all`, `:tenant_owned` or `:tenancy`.
     paths:
       include: ["**/query_projections/*.ex"]
-    pattern-regex: '\b(?:count|sum|avg|min|max)\((?:(?!\n\s*\n)[\s\S]){0,400}?\bRepo\.(?:one|all)\([^\n]*skip_filters: (?::all\b|\[[^\]]*:(?:tenant_owned|tenancy)\b)'
+    pattern-regex: '\b(?:count|sum|avg|min|max)\((?:(?!\n\s*\n)[\s\S]){0,400}?\bRepo(?:Records)?\.(?:one|all)\([^\n]*skip_filters: (?::all\b|\[[^\]]*:(?:tenant_owned|tenancy)\b)'
     metadata: { family: forbidden, leak: A1 }
 
   # ------------------------------------------------------------------- auth --

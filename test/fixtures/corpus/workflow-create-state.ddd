@@ -17,8 +17,8 @@
 // in four of the five emitted projects — so this fixture's job is to put that
 // pairing in front of `corpus-{tsc,dotnet,java,python,elixir}-build`.
 //
-// The reactor is not decoration: it is the OBSERVABLE half.  It routes by the
-// omitted-`by` name-match rule to the very row the command create must have
+// The reactor is not decoration: it is the OBSERVABLE half.  It routes by its
+// `by` key to the very row the command create must have
 // persisted, so a backend that binds the receiver but skips the save still
 // compiles and still drops the event.
 //
@@ -56,8 +56,7 @@ system WorkflowCreateState {
       }
 
       // SPELLING 1 — the correlation field (`orderId`) is supplied by the
-      // create param of the SAME NAME: the command-side twin of the reactor's
-      // omitted-`by` rule.
+      // create param of the SAME NAME.
       workflow Fulfillment {
         orderId: Order id
         status: string
@@ -83,8 +82,8 @@ system WorkflowCreateState {
           credit -= money("0.50")
         }
 
-        // Routes by name-match onto the row the create above persisted.
-        on(e: OrderShipped) {
+        // Routes by its key onto the row the create above persisted.
+        on(e: OrderShipped) by e.orderId {
           status := "Shipped"
           attempts := attempts + 1
           retries += 1
@@ -149,7 +148,7 @@ system WorkflowCreateState {
     expect(running.items.length).toBe(1)
 
     // ③ The same row by its CORRELATION key — the order's id, which is what
-    // `by`-less name-matching routes on.
+    // the reactor's `by` yields.
     let started = FulfilApi.getFulfillmentInstance(id: ord.id)
     expect(started.orderId).toBe(ord.id)
     expect(started.status).toBe("Pending")
