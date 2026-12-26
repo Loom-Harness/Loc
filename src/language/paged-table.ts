@@ -140,8 +140,9 @@ export function unpagedDirectRead(table: BuilderCall): PostfixChain | undefined 
   if (table.type !== "Table") return undefined;
   if (entry(table, "page") || entry(table, "serverPaged")) return undefined;
   const rows = entry(table, "rows");
-  const read = rows && argumentlessRead(rows.value);
-  if (!read) return undefined;
+  const path = rows && readPath(rows.value);
+  if (!path || path.last.args.length > 0) return undefined;
+  const { read, last } = path;
   const typing = typingFor(read);
   const type = typing.synthAt(read);
   const row =
@@ -151,8 +152,7 @@ export function unpagedDirectRead(table: BuilderCall): PostfixChain | undefined 
         ? type.element
         : undefined;
   if (row?.kind !== "record" || row.shape.of !== "aggregate") return undefined;
-  const last = read.suffixes[read.suffixes.length - 1];
-  if (!implicitAllPaged(row.shape.ref) || !isMemberSuffix(last)) return undefined;
+  if (!implicitAllPaged(row.shape.ref)) return undefined;
   const lists = last.member === "all" || last.member === typing.index.listCall(row.shape.ref.name);
   return lists ? read : undefined;
 }
