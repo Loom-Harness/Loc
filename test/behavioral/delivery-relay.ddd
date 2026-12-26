@@ -41,7 +41,20 @@ system DeliverySys {
         }
       }
       event Posted { account: Account id, label: string, poison: bool, ghost: Account id }
-      channel Feed { carries: Posted  delivery: queue  retention: work }
+      // Stored in the event log and delivered through the outbox: a field with
+      // a default was added after its first release.
+      event Opened { journal: Journal id, title: string, via: string = "web" }
+      aggregate Journal persistedAs: eventLog {
+        title: string
+        create open(title: string) { emit Opened { journal: id, title: title, via: "app" } }
+        apply(e: Opened) { title := e.title }
+      }
+      projection Openings keyed by journal {
+        journal: Journal id
+        via: string
+        on(e: Opened) { via := e.via }
+      }
+      channel Feed { carries: [Posted, Opened]  delivery: queue  retention: work }
       projection Trail keyed by account {
         account: Account id
         seen: string
@@ -61,7 +74,8 @@ system DeliverySys {
   api LedgerApi has routes(of: Ledger)
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
-  deployable d { platform: node contexts: [Ledger] dataSources: [ledgerState] serves: LedgerApi port: 4000 }
+  resource ledgerLog { for: Ledger, kind: eventLog, use: pg }
+  deployable d { platform: node contexts: [Ledger] dataSources: [ledgerState, ledgerLog] serves: LedgerApi port: 4000 }
 }
 
 language Domain {
@@ -70,6 +84,8 @@ language Domain {
   term Tag { plural: Tags }
   term Stamp { plural: Stamps }
   term Untag { plural: Untags }
+  term Journal { plural: Journals }
+  term Openings { plural: Openings }
   term Trail { plural: Trails }
   term Audit { plural: Audits }
 }

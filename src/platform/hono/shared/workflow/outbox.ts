@@ -5,6 +5,7 @@ import { ref } from "../../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
 import { MIKRO_OUTBOX_ROW_CLASS } from "../../../../generator/typescript/emit/mikroorm.js";
 import { authModule, barrel } from "../../../../generator/typescript/layout.js";
+import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { systemHasCrossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import {
@@ -31,16 +32,39 @@ import { pgIsolationLevel } from "../command-entry.js";
 import { reviveTs } from "../json-revive.js";
 import { OUTBOX, renderExprWithParams, settlingUnit } from "./shared.js";
 
-/** `json` (an event a reaction run saved) as the event `event`: its fields
- *  revived by type, its `type` tag kept. */
+/** `json` (a stored event) as the event `event`: its fields revived by type, its
+ *  `type` tag kept.  A field with a default reads it where the event was stored
+ *  before the field existed, as the event log's fold does; a row that lacks any
+ *  other required field fails (`holding`). */
 function reviveEventTs(event: string, json: string, contexts: readonly BoundedContextIR[]): string {
-  const ev = contexts.flatMap((c) => c.events).find((e) => e.name === event);
+  const declared = contexts.flatMap((c) => c.events).find((e) => e.name === event)?.fields ?? [];
+  const needed = declared.filter((f) => !f.optional && f.type.kind !== "optional" && !f.default);
+  const stored = `holding(${JSON.stringify(event)}, ${json}, [${needed.map((f) => JSON.stringify(f.name)).join(", ")}])`;
   const o = `(${json} as Record<string, unknown>)`;
-  const fields = (ev?.fields ?? []).map(
-    (f) =>
-      `${f.name}: ${reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, `${o}[${JSON.stringify(f.name)}]`, contexts)}`,
-  );
-  return `({ ...${o}${fields.map((f) => `, ${f}`).join("")} } as ${TT.Events}.${event})`;
+  const fields = declared.map((f) => {
+    const at = `${o}[${JSON.stringify(f.name)}]`;
+    const read = reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, at, contexts);
+    return `${f.name}: ${f.default ? `${at} === undefined ? ${renderModuleExpr(f.default)} : ${read}` : read}`;
+  });
+  return `({ ...${needed.length > 0 ? stored : o}${fields.map((f) => `, ${f}`).join("")} } as ${TT.Events}.${event})`;
+}
+
+/** The checks a stored event passes before a listener sees it.  A row of an
+ *  older version of the app can hold an event in a shape no listener reads:
+ *  its delivery fails, so it is retried, parks and shows among the dead
+ *  letters. */
+function storedEventChecks(declared: readonly string[]): string[] {
+  return [
+    `/** \`payload\` as stored, or an error naming the first of \`needed\` it lacks. */`,
+    `function holding(type: string, payload: Record<string, unknown>, needed: readonly string[]): Record<string, unknown> {`,
+    `  const lacks = needed.find((f) => payload[f] === undefined || payload[f] === null);`,
+    `  if (lacks !== undefined) throw new Error(\`the stored \${type} has no '\${lacks}': it was written in an older shape\`);`,
+    `  return payload;`,
+    `}`,
+    "",
+    `const DECLARED_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${declared.map((t) => JSON.stringify(t)).join(", ")}]);`,
+    "",
+  ];
 }
 
 /** The relay's knobs, defaulting to the shared relay policy. */
@@ -173,7 +197,9 @@ export function emitOutboxMachinery(
   // A drained row's payload is the event as JSON: its datetimes, money and
   // value objects come back as their wire form, so each durable event is
   // revived to its declared field types before a listener sees it.
+  const declared = [...new Set(contexts.flatMap((c) => c.events.map((e) => e.name)))].sort();
   out.push(
+    ...storedEventChecks([...new Set([...declared, ...durable])].sort()),
     `function reviveRelayed(type: string, payload: Record<string, unknown>): Record<string, unknown> {`,
     `  switch (type) {`,
     ...[...durable]
@@ -182,7 +208,9 @@ export function emitOutboxMachinery(
         (t) =>
           `    case ${JSON.stringify(t)}: return ${reviveEventTs(t, "payload", contexts)} as unknown as Record<string, unknown>;`,
       ),
-    `    default: return payload;`,
+    `    default:`,
+    `      if (!DECLARED_EVENT_TYPES.has(type)) throw new Error(\`the stored event \${type} is no longer declared\`);`,
+    `      return payload;`,
     `  }`,
     `}`,
     "",
