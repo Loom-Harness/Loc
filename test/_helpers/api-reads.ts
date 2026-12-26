@@ -92,7 +92,10 @@ export function apiReads(src: string, whole: string = src): string {
             .map((a) => a.trim())
             .filter(Boolean);
           const named = values.map((v, i) => `${params?.[i] ?? "arg"}: ${v}`).join(", ");
-          return `${api}.list${upper(agg)}By${crit}(${named})`;
+          // The aggregate-shaped read takes no page, and a table over the api's has to:
+          // it asks for one page, long enough for an example's rows.
+          const page = "page: 1, pageSize: 100";
+          return `${api}.list${upper(agg)}By${crit}(${named ? `${named}, ` : ""}${page})`;
         },
       )
       .replace(
