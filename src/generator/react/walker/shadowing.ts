@@ -11,7 +11,7 @@ import { mapExprChildren } from "../../../ir/util/walk.js";
 
 /** Every name the module binds at its top level, imports and declarations, one
  *  entry per binding. */
-export function moduleBindings(source: string): string[] {
+function moduleBindings(source: string): string[] {
   const names: string[] = [];
   for (const [, clause] of source.matchAll(/^import (?:type )?(.+?) from "/gm)) {
     const braces = /\{(.*)\}/.exec(clause!);
