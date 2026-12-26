@@ -2,7 +2,8 @@
 
 import { carriesFieldMask } from "../enrich/mask-members.js";
 import { type PolymorphicRead, polymorphicReadFor } from "../enrich/read-scope.js";
-import type { AggregateIR, BoundedContextIR, ExprIR, FindIR, RouteIR } from "../types/loom-ir.js";
+import type { AggregateIR, BoundedContextIR, FindIR, RouteIR } from "../types/loom-ir.js";
+import { type LoweredFindIR, loweredFind } from "../types/lowered.js";
 import { type ApiOperationIR, apiStatusContext } from "../util/api-surface.js";
 import { deriveContextOperations } from "../util/derived-operations.js";
 import { derivePolymorphicReadOperations } from "../util/operation-shape.js";
@@ -12,9 +13,9 @@ import { routedApiOperations } from "../util/routed-api-operations.js";
 export interface PolymorphicReadGate {
   /** The concrete whose own `all` carries the gate. */
   readonly aggregate: string;
-  /** That `all` find: its `requires` is the predicate, its name the 403's
-   *  `Forbidden: find <name>` label. */
-  readonly find: FindIR & { readonly requires: ExprIR };
+  /** That `all` find: its `findLadder` holds the predicate, its name is the
+   *  403's `Forbidden: find <name>` label. */
+  readonly find: FindIR;
 }
 
 /** The concrete list-read gates a polymorphic base read checks before it
@@ -32,8 +33,11 @@ export function polymorphicReadGates(
   const out: PolymorphicReadGate[] = [];
   for (const v of read.variants) {
     const all = concreteAll(v.aggregate, ctx);
-    if (all?.requires)
-      out.push({ aggregate: v.aggregate, find: { ...all, requires: all.requires } });
+    const requires = loweredFind(all)?.requires;
+    if (all && requires) {
+      const find = { ...all, requires } satisfies Partial<LoweredFindIR>;
+      out.push({ aggregate: v.aggregate, find });
+    }
   }
   return out;
 }

@@ -24,6 +24,7 @@ import type {
   SystemIR,
   WorkflowStmtIR,
 } from "../../src/ir/types/loom-ir.js";
+import { loweredFind } from "../../src/ir/types/lowered.js";
 import { requestRecordFor } from "../../src/ir/util/handler-contracts.js";
 import { tenancyViews } from "../../src/ir/util/tenancy-view.js";
 import { TENANT_OWNED_TENANT_ID_FIELD } from "../../src/ir/util/tenant-stance.js";
@@ -185,9 +186,10 @@ function baseReads(ctx: BoundedContextIR): Owing[] {
   return ctx.aggregates
     .filter((a) => a.isAbstract)
     .flatMap((base) => {
-      const gates = readLadderGates(readLadder(base, ctx)).filter(
-        (g) => !literalTrue(g.find.requires),
-      );
+      const gates = readLadderGates(readLadder(base, ctx)).filter((g) => {
+        const gate = loweredFind(g.find).requires;
+        return !gate || !literalTrue(gate);
+      });
       const owes = [...new Set(gates.map((g) => g.find.name))].map((find): Owed => {
         const times = gates.filter((g) => g.find.name === find).length;
         return {

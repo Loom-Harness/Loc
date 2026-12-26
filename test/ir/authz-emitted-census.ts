@@ -56,7 +56,12 @@ import {
   type StmtIR,
   type WorkflowStmtIR,
 } from "../../src/ir/types/loom-ir.js";
-import { loweredAggregate } from "../../src/ir/types/lowered.js";
+import {
+  loweredAggregate,
+  loweredFind,
+  loweredProjectionQuery,
+  loweredWorkflow,
+} from "../../src/ir/types/lowered.js";
 import { canonicalCreate, canonicalDestroy } from "../../src/ir/util/canonical-lifecycle.js";
 import { requestRecordFor } from "../../src/ir/util/handler-contracts.js";
 import { tableOwnerName } from "../../src/ir/util/inheritance.js";
@@ -1676,7 +1681,8 @@ export function gateFacts(model: LoomModel): GateFact[] {
           for (const f of repo.finds) {
             // `requires true` admits every caller: there is no refusal to emit,
             // so whether a backend writes the always-passing guard is spelling.
-            if (!f.requires || isLiteralTrue(f.requires)) continue;
+            const gate = loweredFind(f).requires;
+            if (!gate || isLiteralTrue(gate)) continue;
             out.push({
               key: `find ${repo.aggregateName}.${f.name}`,
               details: [`Forbidden: find ${f.name}`],
@@ -1684,7 +1690,8 @@ export function gateFacts(model: LoomModel): GateFact[] {
               owner: repo.aggregateName,
             });
           }
-          if (repo.historyFind?.requires && !isLiteralTrue(repo.historyFind.requires)) {
+          const historyGate = loweredFind(repo.historyFind)?.requires;
+          if (repo.historyFind && historyGate && !isLiteralTrue(historyGate)) {
             out.push({
               key: `history ${repo.aggregateName}`,
               details: [`Forbidden: find ${repo.historyFind.name}`],
@@ -1694,7 +1701,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
           }
         }
         for (const p of ctx.projections ?? []) {
-          if (!p.query?.requires) continue;
+          if (!(p.query && loweredProjectionQuery(p.query).requires)) continue;
           out.push({
             key: `projection ${p.name}`,
             details: [`Forbidden: projection ${p.name}`],
@@ -1702,7 +1709,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
           });
         }
         for (const wf of ctx.workflows) {
-          if (wf.instanceReadGate) {
+          if (loweredWorkflow(wf).instanceReadGate) {
             out.push({
               key: `workflowInstances ${wf.name}`,
               details: [`Forbidden: workflow ${wf.name} instances`],

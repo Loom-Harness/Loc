@@ -7,6 +7,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { joinedMembers, maskCovers } from "../../src/ir/plan/gathered-read.js";
 import { echoedParams, readMasks } from "../../src/ir/plan/mask-points.js";
+import { loweredProjectionQuery } from "../../src/ir/types/lowered.js";
 import { wireMask } from "../../src/ir/util/mask-of.js";
 import { responseWireFor } from "../../src/ir/util/response-wire.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -79,7 +80,7 @@ describe("a policy function on a masked value", () => {
     const filtered = await query(
       "projection R { a: string  from P as p where Over(p.pay)  select a = p.name }",
     );
-    expect(filtered.requires).toBeDefined();
+    expect(loweredProjectionQuery(filtered).requires).toBeDefined();
   });
 
   it("is admitted in an operation's gate, whose outcome may depend on it", async () => {

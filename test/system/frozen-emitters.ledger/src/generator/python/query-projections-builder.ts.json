@@ -1,6 +1,6 @@
 {
-  "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
-  "reviewUntil": "2027-01-23",
-  "hash": "62869d80ff96c12b1ff7ebe24e457352dd2d9697343f23a3c9f46fb0dd12f9ef"
+  "kind": "byte-identical",
+  "why": "The read gates left the public find, projection-query and workflow types (#8505); each read is now the same value from findLadder/projectionLadder. Output lock unchanged.",
+  "reviewUntil": "2027-01-24",
+  "hash": "c2454f03dd2b81e6db19baa0898314f0c7982a02a6d30f82e58c1538e01ef4bf"
 }

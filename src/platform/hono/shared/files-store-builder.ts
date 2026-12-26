@@ -52,6 +52,7 @@ import {
   partParentKey,
   type StoredFile,
 } from "../../../ir/plan/file-columns.js";
+import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { UPLOAD_ATTACH_HOURS } from "../../../ir/plan/upload-records.js";
@@ -285,9 +286,9 @@ export function buildFilesStore(o: FilesStoreOptions): string {
     const repo = ref(tsNamed(repositoryModule(agg.name), `${agg.name}Repository`));
     // The gate of the aggregate's own by-id read, default-deny included, so a
     // file is never read where the row is refused.
-    const gate = byIdRouteFind(
-      ctx.repositories.find((r) => r.aggregateName === agg.name),
-    )?.requires;
+    const [gate] = ladderPredicates(
+      findLadder(byIdRouteFind(ctx.repositories.find((r) => r.aggregateName === agg.name))),
+    );
     // With several databases, a holder is read on its own database's
     // connection: the handle in hand may be another's transaction.
     const database = o.databaseOf(ctx.name);

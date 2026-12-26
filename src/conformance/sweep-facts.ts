@@ -24,6 +24,10 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
+import {
+  declaredInstanceReadGates,
+  declaredProjectionReadGates,
+} from "../ir/util/declared-read-gates.js";
 import { hasObservers } from "../ir/util/has-observers.js";
 import { fieldMask } from "../ir/util/mask-of.js";
 import { declaredRoleGrants } from "../ir/util/role-names.js";
@@ -265,13 +269,13 @@ export function sweepFacts(
     }
     for (const wf of ctx.workflows) {
       tables.push(workflowTable(sys, ctx, wf));
-      if (wf.instanceReadGate) predicates.push(wf.instanceReadGate);
+      predicates.push(...declaredInstanceReadGates(wf));
       for (const c of wf.creates) predicates.push(...requiresOf(c.statements));
     }
     for (const p of ctx.projections) {
       if (p.handlers.length === 0) continue;
       tables.push(foldTable(sys, contexts, p));
-      if (p.query?.requires) predicates.push(p.query.requires);
+      predicates.push(...declaredProjectionReadGates(p));
     }
     for (const h of [...ctx.commandHandlers, ...ctx.queryHandlers]) {
       predicates.push(...requiresOf(h.statements));
@@ -436,7 +440,7 @@ function workflowTable(sys: SystemIR, ctx: BoundedContextIR, wf: WorkflowIR): Ta
     segment: snake(wf.name),
     ownership: owned ? "tenant" : "shared",
     ...(events.length > 0 || wf.subscriptions.length > 0 ? { byEvents: true as const } : {}),
-    read: wf.instanceReadGate ? [wf.instanceReadGate] : [],
+    read: declaredInstanceReadGates(wf),
     hidden: hiddenColumns(wf.stateFields, sys, ctx.valueObjects),
   };
 }
@@ -459,7 +463,7 @@ function foldTable(
     segment: snake(p.name),
     ownership: sys.tenancy && !orgless ? "tenant" : "shared",
     byEvents: true,
-    read: p.query?.requires ? [p.query.requires] : [],
+    read: declaredProjectionReadGates(p),
     hidden: hiddenColumns(
       p.stateFields,
       sys,

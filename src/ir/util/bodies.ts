@@ -93,11 +93,15 @@ import { aggregateArg } from "../types/loom-ir.js";
 import {
   type LoweredAggregateIR,
   type LoweredFieldIR,
+  type LoweredFindIR,
   type LoweredProjectionIR,
   type LoweredProjectionOnIR,
+  type LoweredProjectionQueryIR,
   type LoweredWireField,
+  type LoweredWorkflowIR,
   loweredAggregate,
   loweredField,
+  loweredFind,
   loweredProjection,
   loweredProjectionOn,
   loweredWireField,
@@ -479,7 +483,7 @@ const VALUE_OBJECT: Slots<ValueObjectIR> = {
 const EVENT: Slots<EventIR> = { fields: (ev, at, e) => fields(ev.fields, at, e) };
 const PAYLOAD: Slots<PayloadIR> = { fields: (p, at, e) => fields(p.fields, at, e) };
 
-const FIND: Slots<FindIR> = {
+const FIND: Slots<LoweredFindIR> = {
   params: (f, at, e) => params(f.params, at, e),
   requires: (f, at, e) => exprBody(e, at, "find-gate", f, "FindIR.requires", f.requires),
   filter: (f, at, e) => exprBody(e, at, "find-filter", f, "FindIR.filter", f.filter),
@@ -490,7 +494,14 @@ const FIND: Slots<FindIR> = {
   },
 };
 
-const finds = (fs: readonly FindIR[], at: Ctx, e: Emit): void => each(FIND, fs, at, byName, e);
+const finds = (fs: readonly FindIR[], at: Ctx, e: Emit): void =>
+  each(
+    FIND,
+    fs.map((f) => loweredFind(f)),
+    at,
+    byName,
+    e,
+  );
 
 const REPOSITORY: Slots<RepositoryIR> = {
   finds: (r, at, e) => finds(r.finds, at, e),
@@ -528,7 +539,7 @@ const ON: Slots<OnIR> = {
     }),
 };
 
-const WORKFLOW: Slots<WorkflowIR> = {
+const WORKFLOW: Slots<LoweredWorkflowIR> = {
   params: (w, at, e) => params(w.params, at, e),
   statements: (w, at, e) =>
     body(
@@ -551,7 +562,7 @@ const WORKFLOW: Slots<WorkflowIR> = {
   appliers: (w, at, e) => appliers(w.appliers, at, e),
 };
 
-const PROJECTION_QUERY: Slots<ProjectionQueryIR> = {
+const PROJECTION_QUERY: Slots<LoweredProjectionQueryIR> = {
   filter: (q, at, e) =>
     exprBody(e, at, "projection-filter", q, "ProjectionQueryIR.filter", q.filter),
   requires: (q, at, e) =>

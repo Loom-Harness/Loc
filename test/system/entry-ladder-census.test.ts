@@ -9,12 +9,13 @@
 // sweep in `route-scope-census.test.ts`.  This file holds the readers:
 //
 //   readers   no emitter takes a route's gates from the declaration — a
-//             `lifecycleGates(…)` call, a find's or a projection query's
-//             `.requires`, a workflow's `instanceReadGate`.  It takes them from
-//             the ladder (`ladderGates`, `ladderPredicates`), so a change to
-//             where a gate runs lands once, in the plan.  A file that still
-//             reads the declaration carries a dated deferral with its count;
-//             a count that drops must drop here too, so the table ratchets.
+//             `lifecycleGates(…)` call, or the two reads the conformance sweep
+//             takes of a workflow's and a projection's read gate
+//             (`ir/util/declared-read-gates.ts`).  It takes them from the
+//             ladder (`ladderGates`, `ladderPredicates`), so a change to where
+//             a gate runs lands once, in the plan.  A find's and a projection
+//             query's `requires` and a workflow's `instanceReadGate` are not on
+//             the types a generator holds, so `tsc` refuses those reads.
 //
 // The comparison is on comment-stripped text, so prose never counts.
 
@@ -28,8 +29,7 @@ import { liveSourceFiles } from "../_helpers/live-sources.js";
 const SCANNED = ["src/generator", "src/platform"];
 
 /** A route reading its gates from the declaration instead of the ladder. */
-const DECLARED_GATES =
-  /\blifecycleGates\s*\(|\binstanceReadGate\b|\b[A-Za-z]*[Ff]ind\??\.requires\b|\bquery\??\.requires\b/g;
+const DECLARED_GATES = /\blifecycleGates\s*\(|\bdeclared(?:Instance|Projection)ReadGates\b/g;
 
 /** The file's text with comments blanked, so prose is not code. */
 function code(rel: string): string {

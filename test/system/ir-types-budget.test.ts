@@ -112,8 +112,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `keyPrefix` and `ttl` are absent when not declared.  A system's `roles`
   // is absent when it declares no catalogue.  An aggregate's
   // `writeScopeFilter` is absent where nothing narrows its writes beyond its
-  // reads, and its `observers` when it declares no `observe` member.
-  "lowered.ts": 8,
+  // reads, and its `observers` when it declares no `observe` member.  A
+  // workflow's `instanceReadGate` is absent where it declares no `requires`.
+  "lowered.ts": 9,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
@@ -182,7 +183,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // in a form the frozen targets refuse;
   // `rateLimit` (command handler, query handler, create):
   // present only on a header with a `rateLimited(…)` clause.
-  "workflow.ts": 19,
+  "workflow.ts": 18,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and
   // `single` (only `P.get()`), and `op-call`'s `fromRecord` (only `update(cmd)`).

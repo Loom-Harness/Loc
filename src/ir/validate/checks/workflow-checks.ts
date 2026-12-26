@@ -47,6 +47,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
+import { loweredWorkflow } from "../../types/lowered.js";
 import { eachContextBody } from "../../util/bodies.js";
 import { aggregateOpResolver } from "../../util/domain-service-tier.js";
 import { bodyEffects } from "../../util/effects.js";
@@ -1274,7 +1275,7 @@ function validateWorkflowCorrelation(
         }),
       });
     }
-    if (wf.instanceReadGate) {
+    if (loweredWorkflow(wf).instanceReadGate) {
       diags.push({
         ...base,
         code: "loom.workflow-gate-not-current-user",

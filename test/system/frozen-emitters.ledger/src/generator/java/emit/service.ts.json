@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does. On top: audited is read through commandAudited: the member left OperationIR, each read is a one-for-one swap. On top: An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
-  "reviewUntil": "2027-01-24",
-  "hash": "74ee6c4435ee8d90085fad2a087e0bb3cb9bbf56ca26b831b99e55d9f654bccc"
+  "why": "An operation's request type and operationId are read from its declared record (#7750), under readable generated names (#8267-#8269, #8601): the changes already declared here. On top, byte-identical: the read gates left the public find, projection-query and workflow types; each read takes the same value from findLadder/projectionLadder (#8505).",
+  "reviewUntil": "2027-01-25",
+  "hash": "27baea0c698021405fc4329c2890ce1728daa8216975e86711c19064b250dec2"
 }

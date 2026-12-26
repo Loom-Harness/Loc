@@ -85,6 +85,7 @@ import {
   instanceLadder,
   type LadderCheck,
   type LadderKind,
+  ladderPredicates,
   operationLadder,
   projectionLadder,
   routedGates,
@@ -855,7 +856,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (!repo?.historyFind || !mounted) continue;
       http("history", "get", `${API_BASE_PATH}/${aggregateSegment(agg.name)}/{id}/history`, {
         tenancy: tenancyOn ? classifyTenantStance(agg, sys) : "none",
-        gates: repo.historyFind.requires ? [repo.historyFind.requires] : [],
+        gates: ladderPredicates(findLadder(repo.historyFind)),
         owner: { context, aggregate: agg.name },
         rowScopes: aggregateRouteTargets(context, agg.name, "read"),
         checks: findLadder(repo.historyFind),
@@ -890,7 +891,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         });
       }
       if (wf.instanceWireShape && mounted) {
-        const gates = wf.instanceReadGate ? [wf.instanceReadGate] : [];
+        const gates = ladderPredicates(instanceLadder(wf));
         const rowScopes = [workflowInstanceTarget(context, wf.name)];
         const checks = instanceLadder(wf);
         const maskPoints: MaskPoint[] = [{ kind: "workflowInstance", context, workflow: wf.name }];
@@ -916,7 +917,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
     for (const p of mounted ? (ctx.projections ?? []) : []) {
       const base = `${API_BASE_PATH}/projections/${snake(p.name)}`;
       const owner = { context, projection: p.name };
-      const gates = p.query?.requires ? [p.query.requires] : [];
+      const gates = ladderPredicates(projectionLadder(p));
       const read = {
         tenancy: callerTenant,
         gates,
@@ -1164,7 +1165,8 @@ function operationEntryGates(
   if (op.kind === "destroy" && agg) {
     return [...readGates, ...lifecycleGates(canonicalDestroy(agg)).map((g) => g.expr)];
   }
-  if (op.find?.requires) return [op.find.requires];
+  const [findGate] = ladderPredicates(findLadder(op.find));
+  if (findGate) return [findGate];
   return [];
 }
 

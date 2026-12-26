@@ -28,6 +28,7 @@ import { aggregateIsOrgless } from "../../plan/event-org.js";
 import { membershipRole } from "../../plan/membership-role.js";
 import { tenantlessBodies } from "../../plan/tenant-scope.js";
 import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../../types/loom-ir.js";
+import { loweredWorkflow } from "../../types/lowered.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { isCurrentTenantRead } from "../../util/current-tenant.js";
 import { callerGates, lifecycleGates } from "../../util/op-gates.js";
@@ -143,7 +144,7 @@ export function validateOrglessGates(sys: SystemIR, diags: LoomDiagnostic[]): vo
         const orglessStart = tenantlessBodies(ctx, sys).some(
           (b) => b.workflow === wf && b.label.startsWith(`${wf.name}.create(`),
         );
-        const read = orglessStart ? orgRead(wf.instanceReadGate) : undefined;
+        const read = orglessStart ? orgRead(loweredWorkflow(wf).instanceReadGate) : undefined;
         if (!read) continue;
         diags.push({
           severity: "error",

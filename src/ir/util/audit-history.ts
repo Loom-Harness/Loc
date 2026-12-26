@@ -39,7 +39,14 @@
 import { AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
 import { partContentMask } from "../enrich/mask-members.js";
 import { isChangeAudited } from "../plan/change-audit.js";
-import type { AggregateIR, FindIR, PayloadIR, TypeIR, WireField } from "../types/loom-ir.js";
+import type {
+  AggregateIR,
+  ExprIR,
+  FindIR,
+  PayloadIR,
+  TypeIR,
+  WireField,
+} from "../types/loom-ir.js";
 import { PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
 import { aggHasAuditedTarget } from "./audit-capability.js";
 import { declaredResponseFor } from "./declared-response.js";
@@ -54,7 +61,7 @@ export {
   AUDIT_HISTORY_FIND,
 } from "../../util/audit-names.js";
 
-import { loweredWireField } from "../types/lowered.js";
+import { type LoweredFindIR, loweredWireField } from "../types/lowered.js";
 import { type MaskedWireField, maskedWireFields, wireMaskable } from "./mask-of.js";
 
 /** The fixed history wire shapes, which read no mask: re-exported from the
@@ -143,13 +150,13 @@ export function aggServesHistory(payloads: readonly PayloadIR[], agg: AggregateI
  *  read exactly as it scopes the entity read.  `auditHistory` marks it for the
  *  emitters, which serve it from `audit_records` rather than the aggregate
  *  table — the generic find-route and repository builders skip it. */
-export function buildHistoryFind(agg: AggregateIR, requires?: FindIR["requires"]): FindIR {
+export function buildHistoryFind(agg: AggregateIR, requires?: ExprIR): FindIR {
   return {
     ...PLAIN_FIND_FLAGS,
     name: AUDIT_HISTORY_FIND,
     params: [{ name: "id", type: { kind: "id", targetName: agg.name } }],
     returnType: { kind: "array", element: { kind: "primitive", name: "json" } },
     auditHistory: true,
-    ...(requires ? { requires } : {}),
+    ...(requires ? ({ requires } satisfies Partial<LoweredFindIR>) : {}),
   };
 }

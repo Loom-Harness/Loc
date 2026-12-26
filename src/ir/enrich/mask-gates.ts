@@ -46,7 +46,12 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import { loweredAggregate } from "../types/lowered.js";
+import {
+  type LoweredFindIR,
+  loweredAggregate,
+  loweredFind,
+  loweredProjectionQuery,
+} from "../types/lowered.js";
 import { inAppExists } from "../util/in-app-exists.js";
 import { fieldMask } from "../util/mask-of.js";
 import { TENANT_OWNED_CAPABILITY } from "../util/tenant-stance.js";
@@ -439,11 +444,11 @@ function withFindGates(
       const owed = [...(mask ? [mask] : []), ...asked];
       const requires = owed.reduce<ExprIR | undefined>(
         (gate, m) => (gate && conjoins(gate, m) ? gate : withMask(gate, m)),
-        f.requires,
+        loweredFind(f).requires,
       );
-      if (requires === f.requires) return f;
+      if (requires === loweredFind(f).requires) return f;
       changed = true;
-      return { ...f, requires };
+      return { ...f, requires } satisfies Partial<LoweredFindIR>;
     });
     return changed ? { ...r, finds } : r;
   });
@@ -706,7 +711,7 @@ function withReadMasks(
   { rowMasks, joinMasks, gate }: ProjectionReadMasks,
 ): ProjectionIR {
   if (!p.query || (rowMasks.length === 0 && joinMasks.length === 0 && !gate)) return p;
-  const own = p.query.requires;
+  const own = loweredProjectionQuery(p.query).requires;
   const requires =
     !gate || (own && conjoins(own, gate)) ? own : conjoinPredicates([...(own ? [own] : []), gate]);
   return {
