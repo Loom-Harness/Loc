@@ -19,7 +19,7 @@ system Storefront {
         // with `Decode.int64`).  Both reach the create form, so the
         // encoders + the numeric form guard compile here too.
         weight:   decimal
-        sold:     long
+        sold:     int
         // F-017 Bug B — a `guid`-typed PROPERTY.  No .ddd on any
         // feliz gate declared one, so nothing ever compiled the pair
         // `typeToFs` and `decoderExprFor` disagreed about: the record

@@ -750,7 +750,7 @@ export function generateReactFromContract(
   // block (money already imports `z`) or, money-free, ships the standalone
   // provenance file.  Emitted only when something in the project uses either.
   // The form text-parse rule every form's request schema parses through.
-  out.set("src/lib/form-text.ts", formTextModuleTs("zod", "digits"));
+  out.set("src/lib/form-text.ts", formTextModuleTs("zod"));
   if (usesMoney || usesProvenance) {
     let schemas = usesMoney ? REACT_LIB_SCHEMAS_MONEY_TS : "";
     if (usesProvenance) {
@@ -846,6 +846,7 @@ export function generateReactFromContract(
   // A `long` has its JSON form from this module, so the entry loads it first.
   if (holdsLong(ui) || [...out.values()].some((c) => /"[./]*\/long"/.test(c))) {
     out.set("src/lib/long.ts", LONG_MODULE_TS);
+    out.replace("src/lib/form-text.ts", formTextModuleTs("zod", "digits"));
     out.replace("src/main.tsx", `import "./lib/long";\n${out.get("src/main.tsx")}`);
   }
   emitShellFiles(pack, out, { brand: brandTokens(host.theme) });

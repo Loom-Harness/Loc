@@ -2910,7 +2910,7 @@ export function generateTypeScriptForContexts(
     if (app)
       out.replace(
         NODE_FILES.hostApp,
-        app.replace(/^import /m, `import "../platform/lib/long";\nimport `),
+        app.replace(/^import /m, `import "${NODE_MODULES.long}";\nimport `),
       );
   }
 
