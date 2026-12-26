@@ -160,7 +160,7 @@ field :meta,        :map
 ```
 ::: end
 
-`json` is an **opaque blob** — `JSONB` in SQL, never structurally expanded (`z.unknown()` / `JsonElement` / `JsonNode` / `object` / `:map`). In the OpenAPI document it is the unconstrained schema `{}`, a leaf that is never expanded or diffed. Use a `valueObject` when the shape is known.
+`json` is an **opaque blob** — `JSONB` in SQL, never structurally expanded (`z.unknown()` / `JsonElement` / `JsonNode` / `object` / `:map`). In the OpenAPI document it is the unconstrained schema `{}`, a leaf that is never expanded or diffed. Use a `valueObject` when the shape is known. A request may nest a `json` value at most 100 levels deep, objects and lists counted alike; a deeper one is refused at the field with 422.
 
 ### Numeric representation rules
 

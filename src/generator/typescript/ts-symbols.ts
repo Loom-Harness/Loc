@@ -213,6 +213,7 @@ const TS_SYM = {
   readPart: tsNamed(NODE_MODULES.problemDetails, "readPart"),
   answerProblem: tsNamed(NODE_MODULES.wire, "answerProblem"),
   moneySchema: tsNamed(NODE_MODULES.libSchemas, "moneySchema"),
+  JsonValue: tsNamed(NODE_MODULES.jsonValue, "JsonValue"),
   Events: tsNamespace(barrel("events"), "Events"),
   raw: tsNamed("@mikro-orm/core", "raw"),
   EntityManager: tsNamed("@mikro-orm/postgresql", "EntityManager"),
