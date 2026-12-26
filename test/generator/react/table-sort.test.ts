@@ -47,10 +47,10 @@ async function genPage(
 describe("Table client-side sort (React)", () => {
   it("sortable columns emit clickable headers + a sorted rows chain", async () => {
     const content = await genPage(
-      `QueryView { of: SalesApi.listCustomer(), data: rows => Table {
+      `QueryView { of: SalesApi.listCustomer(), paged: true, data: rows => Table {
         Column { "Name", o => o.name, sortable: true },
         Column { "Tier", o => o.tier, sortable: true },
-        rows: rows, sortKey: sortKey, sortDir: sortDir } }`,
+        rows: rows.items, sortKey: sortKey, sortDir: sortDir } }`,
     );
     // Clickable header toggling sort state.
     expect(content).toMatch(/onClick=\{\(\) => \{ if \(sortKey === "name"\)/);
@@ -69,10 +69,10 @@ describe("Table client-side sort (React)", () => {
 
   it("a non-sortable column keeps a plain header", async () => {
     const content = await genPage(
-      `QueryView { of: SalesApi.listCustomer(), data: rows => Table {
+      `QueryView { of: SalesApi.listCustomer(), paged: true, data: rows => Table {
         Column { "Name", o => o.name, sortable: true },
         Column { "Tier", o => o.tier },
-        rows: rows, sortKey: sortKey, sortDir: sortDir } }`,
+        rows: rows.items, sortKey: sortKey, sortDir: sortDir } }`,
     );
     // "Tier" header is plain text (translated, per the `columnHeader` slot),
     // not wrapped in a clickable sort button.
@@ -82,18 +82,18 @@ describe("Table client-side sort (React)", () => {
 
   it("an explicit field: overrides the accessor-derived sort key", async () => {
     const content = await genPage(
-      `QueryView { of: SalesApi.listCustomer(), data: rows => Table {
+      `QueryView { of: SalesApi.listCustomer(), paged: true, data: rows => Table {
         Column { "Customer", o => o.name, sortable: true, field: "name" },
-        rows: rows, sortKey: sortKey, sortDir: sortDir } }`,
+        rows: rows.items, sortKey: sortKey, sortDir: sortDir } }`,
     );
     expect(content).toContain('setSortKey("name")');
   });
 
   it("a Table without sort args is unaffected (no sort chain, no clickable header)", async () => {
     const content = await genPage(
-      `QueryView { of: SalesApi.listCustomer(), data: rows => Table {
+      `QueryView { of: SalesApi.listCustomer(), paged: true, data: rows => Table {
         Column { "Name", o => o.name },
-        rows: rows } }`,
+        rows: rows.items } }`,
       `state { }`,
     );
     expect(content).not.toContain(".sort((a, b)");

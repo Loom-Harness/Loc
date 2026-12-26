@@ -47,7 +47,7 @@ import { DIAGNOSTIC_MESSAGES } from "../../../src/diagnostics/messages.js";
 import { GIVE_UP_RE, GIVE_UP_SENTINEL } from "../../../src/generator/_walker/give-up.js";
 import { WALKER_PRIMITIVES } from "../../../src/generator/_walker/registry.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
-import { generateSystemFiles } from "../../_helpers/generate.js";
+import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** The catalogued codes a give-up may name. */
@@ -249,7 +249,13 @@ describe("the body walker never declines without a code", () => {
         mark("CtlE"),
         ...reaching.flatMap((n) => [mark(`${n}B`), `${n} { }`, mark(`${n}E`)]),
       ].join(", ");
-      const files = await generateSystemFiles(source(body, target));
+      const model = source(body, target);
+      const files = await (target.name === "react"
+        ? generateSystemFilesUnchecked(
+            model,
+            "a live ui with an incomplete page is refused; what the walker writes in its place is the subject",
+          )
+        : generateSystemFiles(model));
       const pages = [...files].filter(([p]) => target.rendered.test(p));
       expect(pages.length, `${target.name}: no rendered page files emitted`).toBeGreaterThan(0);
       const whole = pages.map(([, c]) => c).join("\n");

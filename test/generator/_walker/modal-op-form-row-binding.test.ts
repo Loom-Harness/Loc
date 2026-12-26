@@ -27,7 +27,7 @@
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
-import { generateSystemFiles } from "../../_helpers/index.js";
+import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
 
 const ROW_MODAL_SYSTEM = bindUiApis(`
   system Boards {
@@ -80,9 +80,12 @@ function allFiles(files: Map<string, string>): string {
   return all;
 }
 
+const REFUSED =
+  "a live ui with an incomplete page is refused; what the walker writes in its place is the subject";
+
 describe("Modal { OperationForm { <row>.<op> } } inside a For — refuses", () => {
   it("react: emits no dialog for a form that declined", async () => {
-    const out = allFiles(await generateSystemFiles(ROW_MODAL_SYSTEM));
+    const out = allFiles(await generateSystemFilesUnchecked(ROW_MODAL_SYSTEM, REFUSED));
     // Never declared, so rendering it is a compile error the gates downstream
     // of codegen report only after the page has been written as if it worked.
     expect(out).not.toContain("ConfirmOrderDialog");
@@ -91,7 +94,7 @@ describe("Modal { OperationForm { <row>.<op> } } inside a For — refuses", () =
   });
 
   it("react: names the row binding rather than calling it unresolvable", async () => {
-    const out = allFiles(await generateSystemFiles(ROW_MODAL_SYSTEM));
+    const out = allFiles(await generateSystemFilesUnchecked(ROW_MODAL_SYSTEM, REFUSED));
     expect(out).toContain("'o' binds a ROW of Order");
     expect(out).not.toContain("'o' is not an in-scope aggregate instance");
   });

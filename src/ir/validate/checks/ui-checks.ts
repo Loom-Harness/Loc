@@ -17,6 +17,7 @@ export {
 } from "./ui-collection-display-checks.js";
 export { validateUiPageIdentity } from "./ui-page-identity-checks.js";
 
+import { hostReadsThroughApis } from "../../../platform/reads-through-apis.js";
 import { camelId } from "../../../util/openapi-ids.js";
 import { frameworksWithScope } from "../../../util/target-capabilities.js";
 import type {
@@ -230,6 +231,20 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
     }
     for (const ui of sys.uis) {
       const readHosts = readHostsByUi.get(ui.name) ?? [];
+      // Only the reference pair refuses a page element left incomplete: a frozen
+      // target takes no new refusal of what it renders as a comment.
+      const hosts = sys.deployables.filter(
+        (d) => d.uiName === ui.name || (d.hostedUiNames ?? []).includes(ui.name),
+      );
+      const onReferencePair =
+        hosts.length > 0 &&
+        hosts.every((d) =>
+          hostReadsThroughApis({
+            platform: d.platform,
+            framework: ui.framework,
+            design: d.design,
+          }),
+        );
       const handles = new Set<string>([
         ...ui.apiParams.map((p) => p.name),
         ...aggNames,
@@ -316,7 +331,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkPrimitiveNamedArgs(page, pageWhere(page), diags);
         checkPrimitiveNamedArgValues(page, pageWhere(page), diags);
         checkPrimitiveArgForms(page, pageWhere(page), diags);
-        checkPrimitiveNeeds(page, pageWhere(page), diags);
+        if (onReferencePair) checkPrimitiveNeeds(page, pageWhere(page), diags);
         checkOfReadResolves(
           page,
           pageWhere(page),
@@ -409,7 +424,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkPrimitiveNamedArgs(host, shell.where, diags);
         checkPrimitiveNamedArgValues(host, shell.where, diags);
         checkPrimitiveArgForms(host, shell.where, diags);
-        checkPrimitiveNeeds(host, shell.where, diags);
+        if (onReferencePair) checkPrimitiveNeeds(host, shell.where, diags);
         checkSubPrimitivePlacement(host, shell.where, diags);
       }
       for (const comp of ui.components) {
@@ -486,7 +501,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkPrimitiveNamedArgs(comp, `component '${comp.name}'`, diags);
         checkPrimitiveNamedArgValues(comp, `component '${comp.name}'`, diags);
         checkPrimitiveArgForms(comp, `component '${comp.name}'`, diags);
-        checkPrimitiveNeeds(comp, `component '${comp.name}'`, diags);
+        if (onReferencePair) checkPrimitiveNeeds(comp, `component '${comp.name}'`, diags);
         checkSubPrimitivePlacement(comp, `component '${comp.name}'`, diags);
         checkDataGridSelection(comp.body, comp.state, `component '${comp.name}'`, diags);
         checkChartArgs(

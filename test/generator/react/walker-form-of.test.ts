@@ -245,7 +245,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
   });
 
   it("missing 'of:' or unknown aggregate emits a visible TSX comment placeholder", async () => {
-    const files = await buildAndGenerate(
+    const files = await generateSystemFilesUnchecked(
       bindUiApis(`
       system S {
         subdomain M { context C has handlers { } }
@@ -258,6 +258,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
     `),
+      "a live ui with an incomplete page is refused; what the walker writes in its place is the subject",
     );
     const tsx = files.get("web/src/pages/broken.tsx")!;
     expect(tsx).toBeDefined();
