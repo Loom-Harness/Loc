@@ -59,7 +59,7 @@ describe("Hono canonical-destroy → DELETE route", () => {
     expect(routes).toContain('operationId: "destroyWidget"');
     // 404 guard then hard delete.
     expect(dispatch).toContain("await widgets.getById(cmd.id);");
-    expect(dispatch).toContain("await widgets.delete(widget.id, widget.rowVersion);");
+    expect(dispatch).toContain("await widgets.remove(await destroyWidget(work, widget");
     expect(routes).toContain("return answerEmpty(c, 204);");
     // Still-referenced → 409 (the shared error ladder maps ReferencedInUseError).
     // The SQLSTATE is `restrict_violation` (23001), not `foreign_key_violation`
@@ -71,11 +71,11 @@ describe("Hono canonical-destroy → DELETE route", () => {
     expect(dispatch).toContain('throw new ReferencedInUseError("Widget")');
   });
 
-  it("emits an `async delete(id)` method on the crud aggregate's repository", async () => {
+  it("deletes by id behind `remove` on the crud aggregate's repository", async () => {
     const files = await build();
     const repo = find(files, /widget\.repository\.ts$/i);
     expect(repo).toContain(
-      "async delete(id: Ids.WidgetId, expectedVersion?: number): Promise<void>",
+      "async #delete(id: Ids.WidgetId, expectedVersion?: number): Promise<void>",
     );
     expect(repo).toContain("tx.delete(schema.widgets).where(and(eq(schema.widgets.id, id), ");
   });
@@ -85,7 +85,7 @@ describe("Hono canonical-destroy → DELETE route", () => {
     const routes = find(files, /ops-api\/routes\.ts$/);
     const dispatch = find(files, /ops\/dispatch\.ts$/);
     expect(routes).not.toMatch(/method: "delete",\s+path: "\/gadgets\/\{id\}"/);
-    expect(dispatch).not.toContain("gadgets.delete(");
+    expect(dispatch).not.toMatch(/gadgets\.(delete|remove)\(/);
     const repo = find(files, /gadget\.repository\.ts$/i);
     expect(repo).not.toContain("async delete(");
   });

@@ -36,7 +36,7 @@ import {
 import { requestNamesForContexts } from "../../ir/util/request-names.js";
 import { aggregateIsVersioned } from "../../ir/util/versioned-capability.js";
 import { emitsCommandRoute, workflowResultSegment } from "../../ir/util/workflow-command-route.js";
-import { snake } from "../../util/naming.js";
+import { snake, upperFirst } from "../../util/naming.js";
 import { formSpecEnvOf } from "../_frontend/form-spec.js";
 import { recordDerivedFields, recordFields } from "./record-fields.js";
 import {
@@ -64,11 +64,12 @@ export function walkerModelOf(opts: {
  *  its own preconditions; given no `agg`, its preconditions alone. */
 function walkerOperationOf(
   op: OperationIR,
-  agg?: Pick<AggregateIR, "invariants" | "capabilities">,
+  agg?: Pick<AggregateIR, "name" | "invariants" | "capabilities">,
 ): WalkerOperation {
   const clientGates = clientActionGates(op);
   return {
     name: op.name,
+    baseName: `${upperFirst(op.name)}${agg?.name ?? ""}`,
     visibility: op.visibility,
     segment: snake(op.routeSlug ?? op.name),
     ifMatch: op.name === "update" && !!agg && aggregateIsVersioned(agg),

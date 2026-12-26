@@ -872,10 +872,12 @@ emitters that the registered package calls.
 | `generator/typescript/emit/routes.ts` | `host/app.ts` composer (CORS + sub-router mount + `/openapi.json`). |
 | `generator/typescript/emit/tests.ts` | Per-aggregate vitest spec when `test` blocks present. |
 | `generator/typescript/emit/migrations.ts` | Per-module Drizzle SQL migration file from the `MigrationsIR` slice. |
-| `generator/typescript/repository-builder.ts` | Per-aggregate repository — find-by-id (load + hydrate), get-by-id (throws), save (upsert + diff-sync + dispatch), find-all + user finds (with Drizzle `where`-clause lowering). Its `toWire` / `toWireMasked` methods call the serializer module. |
+| `generator/typescript/repository-builder.ts` | Per-aggregate repository — find-by-id (load + hydrate), get-by-id (throws), insert and save (one write, for a new row or a stored one: root + diff-sync + dispatch), remove, find-all + user finds (with Drizzle `where`-clause lowering). Its `toWire` / `toWireMasked` methods call the serializer module. |
 | `generator/typescript/aggregate-wire.ts` | `<context>/<agg>.wire.ts` — the aggregate's pure serializers ([D-TYPED-EXITS](decisions/D-TYPED-EXITS.md)). |
 | `platform/hono/shared/*-store-builder.ts` | Store modules (`*.store.ts`) for rows that are not an aggregate's: folded projections, files, and the platform tables. |
 | `generator/typescript/restricted-imports.ts` | Which generated modules may import the serializer marks, the database handle and the tables. |
+| `generator/typescript/gates-builder.ts` | `<context>/<agg>.gates.ts` — the functions that change a row, each with its gate ([D-GATED-WRITES](decisions/D-GATED-WRITES.md)). |
+| `platform/hono/shared/body-acts.ts` | How a handler, workflow or reaction body calls those functions and saves what they return. |
 | `kit/node/platform/` | Real TypeScript copied into the generated app, such as `store.ts` and `wire.ts`, tested in `test/kit/`. |
 | `generator/typescript/repository-imports-builder.ts` | Imports the per-aggregate repository needs (drizzle ops, id types, etc.). |
 | `generator/typescript/extern-builder.ts` | Generated handler stubs for `extern` operations. |

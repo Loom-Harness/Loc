@@ -6,7 +6,7 @@ import type { DeclaredSystemIR } from "../ir/types/loom-ir.js";
 // bounded-context-model's "events as channels" placeholder: one AsyncAPI
 // channel object per `channel`, its carried events as messages, the
 // `delivery`/`retention`/`key` knobs and the `channelSource` binding under
-// `x-loom`.
+// `x-messaging`.
 //
 // Like every other derived artifact (`mermaid.ts`, `datasources.ts`, …) this is a derived view, not a contract — no DSL
 // keyword controls it.  It exists for diff-based contract-change detection:
@@ -78,7 +78,7 @@ export function renderAsyncApi(sys: DeclaredSystemIR): string {
     } else {
       out.push("    messages: {}");
     }
-    out.push("    x-loom:");
+    out.push("    x-messaging:");
     out.push(`      delivery: ${ch.delivery}`);
     out.push(`      retention: ${ch.retention}`);
     if (ch.key) out.push(`      key: ${yamlStr(ch.key)}`);
@@ -103,7 +103,7 @@ export function renderAsyncApi(sys: DeclaredSystemIR): string {
       const opName = `${ctx}.${wf}.on.${sub.event}`;
       out.push(`  ${yamlStr(opName)}:`);
       out.push("    action: receive");
-      out.push("    x-loom:");
+      out.push("    x-messaging:");
       out.push(`      workflow: ${yamlStr(`${ctx}.${wf}`)}`);
       out.push(`      event: ${yamlStr(sub.event)}`);
       if (sub.correlation) out.push("      correlated: true");

@@ -24,14 +24,16 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
+import { hasObservers } from "../ir/util/has-observers.js";
 import { fieldMask } from "../ir/util/mask-of.js";
 import { declaredRoleGrants } from "../ir/util/role-names.js";
+import { aggregatesAskedByScopes } from "../ir/util/scope-asks.js";
 import {
   classifyTenantStance,
   eventOrg,
   TENANT_OWNED_TENANT_ID_FIELD,
 } from "../ir/util/tenant-stance.js";
-import { walkExprChildren, walkExprDeep, walkWorkflowStmtsDeep } from "../ir/util/walk.js";
+import { walkExprChildren, walkWorkflowStmtsDeep } from "../ir/util/walk.js";
 import { ACCESS_RECORD, AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
 import { snake, workflowStateTableName } from "../util/naming.js";
 import { routeSegmentFor, tableNameFor } from "../util/storage-names.js";
@@ -308,17 +310,7 @@ export function sweepFacts(
  *  answers by declaration. */
 function asksOf(ctx: BoundedContextIR, contexts: readonly BoundedContextIR[]): AskedRow[] {
   const gated = new Set(contexts.flatMap((c) => c.policyReadGates.map((g) => g.aggregate)));
-  for (const c of contexts) {
-    const scopes = [
-      ...c.aggregates.flatMap((a) => a.contextFilters ?? []),
-      ...c.policyRowRules.map((r) => r.where),
-      ...[...c.policyReadLevels, ...c.policyWriteLevels].map((l) => l.where),
-    ];
-    for (const s of scopes)
-      walkExprDeep(s, (e) => {
-        if (e.kind === "exists") gated.delete(e.aggregate);
-      });
-  }
+  for (const name of aggregatesAskedByScopes(contexts)) gated.delete(name);
   const out: AskedRow[] = [];
   const ask = (about: string, e: ExprIR): void => {
     if (e.kind === "paren" && e.exposed) return;
@@ -479,9 +471,7 @@ function foldTable(
 /** Who the model lets read the recorded changes of `agg`'s rows. */
 function trailOf(ctx: BoundedContextIR, agg: AggregateIR): readonly ExprIR[] | undefined {
   const lines = ctx.policyReadGates.filter((g) => g.aggregate === AUDIT_ENTRY_AGGREGATE);
-  return lines.length > 0 && (agg.observers ?? []).length > 0
-    ? lines.map((g) => g.gate)
-    : undefined;
+  return lines.length > 0 && hasObservers(agg) ? lines.map((g) => g.gate) : undefined;
 }
 
 /** The fields some caller may not read.  The tenant field `tenantOwned` adds is

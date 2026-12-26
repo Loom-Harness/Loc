@@ -65,7 +65,8 @@ const ARMS: Record<string, Record<string, RegExp>> = {
     // `let stamped = e.at` — bound, and the assignment that reads it resolves.
     let: /const stamped = e\.at;[\s\S]*state\.at = stamped;/,
     "add (int)": /state\.entries = \(state\.entries \?\? 0\) \+ e\.amount/,
-    "add (money)": /state\.charged = new Decimal\(state\.charged \?\? 0\)\.plus\(e\.fee\)/,
+    "add (money)":
+      /state\.charged = storedMoney\(\s*new Decimal\(state\.charged \?\? 0\)\.plus\(e\.fee\)/,
     "remove (int)": /state\.entries = \(state\.entries \?\? 0\) - e\.amount/,
     "remove (collection)": /state\.tags = \(state\.tags \?\? \[\]\)\.filter\(/,
   },

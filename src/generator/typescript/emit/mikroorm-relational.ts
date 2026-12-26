@@ -43,7 +43,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { joinColumnName } from "../emit.js";
 import { mikroInviteGuardLines } from "../invite-guard.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
-import { markedWrites, saveOpening, storedRowType } from "../marked-rows.js";
+import { insertAllMember, removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import {
@@ -58,7 +58,7 @@ import { deserializeField } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
 import { hydrateEntityExpr } from "../repository-find-hydrate.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
-import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
+import { implementedPorts, repoPortImportSlot } from "../repository-port-builder.js";
 import {
   projectFieldEntries,
   projectionObject,
@@ -70,7 +70,6 @@ import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
   rowGone,
-  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -78,13 +77,9 @@ import {
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import {
   aggregateIsAudited,
-  hasUpdateOnlyStamps,
-  insertStampEntries,
   stampImportLine,
   stampInsertCall,
   stampUpdateCall,
-  stampUpsertCall,
-  updateStampEntries,
 } from "./audit-stamp.js";
 import {
   joinRowClassOf,
@@ -327,7 +322,7 @@ function partProjection(
     { fieldName: "id", expr: `${varExpr}.id as string` },
     { fieldName: "parentId", expr: parentIdExpr ?? `${varExpr}.parentId as string` },
     ...part.fields.flatMap((f) =>
-      isValueCollectionType(f.type) ? [] : projectFieldEntries(f, varExpr, ctx),
+      isValueCollectionType(f.type) ? [] : projectFieldEntries(f, varExpr, ctx, true),
     ),
   ]);
 }
@@ -753,42 +748,16 @@ export function renderMikroRepository(
   // same shared entries the drizzle root projection uses.  Empty for a plain
   // aggregate → byte-identical mikro output.
   const provEntries = provColumnEntries(agg.fields, "aggregate");
-  const saveProjection = projectionObject("aggregate", [
-    { fieldName: "id", expr: "aggregate.id as string" },
-    ...kindProjection,
-    ...scalarFields.flatMap((f) => projectFieldEntries(f, "aggregate", ctx)),
-    ...provEntries,
-  ]);
+  const projectionOf = (instance: string): string =>
+    projectionObject(instance, [
+      { fieldName: "id", expr: `${instance}.id as string` },
+      ...kindProjection,
+      ...scalarFields.flatMap((f) => projectFieldEntries(f, instance, ctx)),
+      ...provColumnEntries(agg.fields, instance),
+    ]);
+  const saveProjection = projectionOf("aggregate");
 
-  // Persist-time audit stamping (node-persist-time-auditing): on an audited
-  // aggregate the upsert payload is wrapped in `stampInsert(...)` so the audit
-  // columns are filled from the ambient request principal at save time, and
-  // the create-only columns (createdAt/createdBy — insert-set minus update-set)
-  // are excluded from the conflict UPDATE via `onConflictExcludeFields`, so a
-  // re-save leaves them at their on-disk values (immutable).  A non-audited
-  // aggregate keeps the byte-identical bare upsert.
   const audited = aggregateIsAudited(agg);
-  const upsertCall = audited
-    ? (() => {
-        const updateFields = new Set(updateStampEntries(agg).map((e) => e.field));
-        const createOnly = insertStampEntries(agg)
-          .map((e) => e.field)
-          .filter((f) => !updateFields.has(f));
-        const opts =
-          createOnly.length > 0
-            ? `, { onConflictExcludeFields: [${createOnly.map((f) => JSON.stringify(f)).join(", ")}] }`
-            : "";
-        return [
-          ...(hasUpdateOnlyStamps(agg)
-            ? [
-                `    const existed = (await em.count(${tableRow}, { id: aggregate.id as string }, { filters: false })) > 0;`,
-              ]
-            : []),
-          `    await em.upsert(${row}, ${stampUpsertCall(agg, saveProjection, "existed", workStamp())}${opts});`,
-        ].join("\n");
-      })()
-    : `    await em.upsert(${row}, ${saveProjection});`;
-
   // Versioned optimistic-concurrency save (M-T3.4, default-on) — the MikroORM
   // analogue of the drizzle guarded write (repository-save-builder.ts).  No
   // existing row → `em.insert` seeding `version: 1`.  Existing row → a guarded
@@ -835,8 +804,7 @@ export function renderMikroRepository(
     // UPDATE goes through the concrete's Row, whose discriminator the ORM adds,
     // so a foreign-subtype id matches nothing and raises ConcurrencyError
     // instead of rewriting that row.
-    `    const existing = await em.findOne(${tableRow}, { id: aggregate.id as string }, { filters: false });`,
-    `    if (existing === null && !${T.isStored}(aggregate)) {`,
+    `    if (isNew) {`,
     `      await em.insert(${row}, ${insertValues});`,
     savedVersionOnInsert("      "),
     `    } else {`,
@@ -872,11 +840,11 @@ export function renderMikroRepository(
     ...provEntries,
   ]);
   const unversionedSaveLines = [
-    `    if (${T.isStored}(aggregate)) {`,
+    `    if (isNew) {`,
+    `      await em.insert(${row}, ${audited ? stampInsertCall(agg, saveProjection, workStamp()) : saveProjection});`,
+    `    } else {`,
     `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string }, ${audited ? stampUpdateCall(agg, unversionedUpdate, workStamp()) : unversionedUpdate}, { filters: false });`,
     rowGone("      ", "affected === 0", agg.name),
-    `    } else {`,
-    ...upsertCall.split("\n").map((l) => `  ${l}`),
     `    }`,
   ];
 
@@ -1074,7 +1042,7 @@ export function renderMikroRepository(
           )
         : hasChildren
           ? lines(
-              `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+              `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
               ...deleteLines(
                 [
                   // The root goes first, as a save locks it first: the other order
@@ -1086,7 +1054,7 @@ export function renderMikroRepository(
               `  }`,
             )
           : lines(
-              `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+              `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
               ...queryLines([
                 `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
               ]),
@@ -1122,13 +1090,12 @@ export function renderMikroRepository(
       ),
     ]),
     versioned && applySavedVersion("    "),
-    rowSaved("    "),
     `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     `  }`,
   ];
 
   const body = lines(
-    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     ...mikroWorkMembers(database),
     "",
     `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)} | null> {`,
@@ -1161,7 +1128,13 @@ export function renderMikroRepository(
     deleteMethod ? "" : null,
     deleteMethod || null,
     "",
-    markedWrites(agg, ctx),
+    removeMethod(agg, ctx),
+    ...insertAllMember(
+      agg,
+      ctx,
+      `this.#query((em) => em.insertMany(${row}, ROWS))`,
+      projectionOf("entry"),
+    ),
     ...findMethods.flatMap((m) => ["", m]),
     ...retrievalMethods.flatMap((m) => ["", m]),
     "",

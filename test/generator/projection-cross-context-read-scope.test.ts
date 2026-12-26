@@ -10,8 +10,9 @@
 // own context, where it is not declared.  node and python read one merged
 // context per deployable; they are pinned here too so the five agree.
 //
-// The per-row (repository-sourced) arm is exercised on java and elixir only:
-// node, python and .NET refuse it cross-context
+// The per-row (repository-sourced) arm is exercised here on java and elixir; on
+// node the corpus fixture `sibling-read-policy` runs it, and python and .NET
+// refuse it cross-context
 // (`loom.projection-cross-context-source-unsupported`).
 
 import { readFileSync } from "node:fs";

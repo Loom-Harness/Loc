@@ -30,7 +30,7 @@ import {
   stampUpdateCall,
 } from "./emit/audit-stamp.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
-import { markedWrites, saveOpening, storedRowType } from "./marked-rows.js";
+import { removeMethod, saveOpening, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, queryMember, workMember } from "./open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
@@ -71,14 +71,13 @@ import {
   savePreconditionGuardedWrite,
 } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
-import { repoPortImportSlot, repoPortRef } from "./repository-port-builder.js";
+import { implementedPorts, repoPortImportSlot } from "./repository-port-builder.js";
 import { projectFieldEntries, STAMP, saveTransaction } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
   rowGone,
-  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -280,7 +279,7 @@ export function buildEmbeddedRepositoryFile(
   const criterionFns = [...criterionFnByName.values()];
 
   const classStr = lines(
-    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
     ...workMember(database),
@@ -351,8 +350,7 @@ export function buildEmbeddedRepositoryFile(
           ]
         : versioned
           ? [
-              `      const existing = await tx.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-              `      if (existing.length === 0 && !${T.isStored}(aggregate)) {`,
+              `      if (isNew) {`,
               `        await tx.insert(schema.${tableName}).values(${inserted(rootRowInsert)});`,
               savedVersionOnInsert("        "),
               `      } else {`,
@@ -362,16 +360,15 @@ export function buildEmbeddedRepositoryFile(
               `      }`,
             ]
           : [
-              `      if (${T.isStored}(aggregate)) {`,
+              `      if (isNew) {`,
+              `        await tx.insert(schema.${tableName}).values(${inserted("rootRow")});`,
+              `      } else {`,
               `        const updated = await tx.update(schema.${tableName}).set(${updated("rootRow")}).where(eq(schema.${tableName}.id, aggregate.id)).returning({ id: schema.${tableName}.id });`,
               rowGone("        ", "updated.length === 0", agg.name),
-              `      } else {`,
-              `        await tx.insert(schema.${tableName}).values(${inserted("rootRow")}).onConflictDoUpdate({ target: schema.${tableName}.id, set: ${updated("rootRow")} });`,
               `      }`,
             ]),
     ]),
     versioned && !guarded && applySavedVersion("    "),
-    rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `  }`,
     "",
@@ -383,13 +380,13 @@ export function buildEmbeddedRepositoryFile(
         : deletesByRowVersion(agg)
           ? [...rowVersionDeleteMethod(agg, { idType: idVar, tableName }), ""]
           : [
-              `  async delete(id: ${idVar}): Promise<void> {`,
+              `  async #delete(id: ${idVar}): Promise<void> {`,
               `    await this.#query((__conn) => __conn.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id)));`,
               `  }`,
               "",
             ]
       : []),
-    markedWrites(agg, ctx),
+    removeMethod(agg, ctx),
     "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),

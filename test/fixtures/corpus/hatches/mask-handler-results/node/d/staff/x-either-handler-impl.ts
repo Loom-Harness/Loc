@@ -1,18 +1,9 @@
 // Hand-written body the corpus ships for the node behavioural leg: it returns
 // domain objects, as a user's implementation would; the generated wrapper owns
 // their wire projection and the field masks.
-import type { Employee } from "./employee";
-import type { User } from "../platform/auth/user-types";
-import type { EmployeeRepository } from "./employee.repository";
+import type { XEitherCtx, XEitherRequest, XEitherResult } from "./x-either-handler-contract";
 
-/** What the hand-written body reaches: this context's repositories (inside the
- *  handler's unit of work), the caller. */
-export interface XEitherCtx {
-  repositories: { employees: EmployeeRepository };
-  currentUser?: User;
-}
-
-export async function xEitherImpl(request: { n: string }, ctx: XEitherCtx): Promise<({ type: "Employee"; value: Employee } | { type: "Gone"; why: string })> {
+export async function xEitherImpl(request: XEitherRequest, ctx: XEitherCtx): Promise<XEitherResult> {
   const [e] = await named(request.n, ctx);
   if (!e) return { type: "Gone", why: request.n };
   return { type: "Employee", value: e };

@@ -6,6 +6,8 @@
 //   reactionTo(origin, why)                the caller of a reaction to an event
 //   inTenant(work, org, …, body)           `with currentTenant = org { … }`
 //   asPrincipal(work, …, body)             `with currentUser = Janitor | cause { … }`
+//   systemFor(caller, why)                 the system, for a row a store creates of its
+//                                          own accord because of what the caller did
 //   raisedBy(caller, events, rowTenant)    the origin each event carries
 //
 // What a frame has to look up before it opens (the caller's role in the tenant,
@@ -23,12 +25,18 @@ export function renderAnonymousCallers(): string {
   return `${lines(
     "// Auto-generated.",
     "// Who a body runs for: nobody signs in to this app.",
-    `import type { AnonymousScope } from "${NODE_MODULES.store}";`,
+    `import { type AnonymousScope, anonymousScope } from "${NODE_MODULES.store}";`,
     `import type { Raised } from "${NODE_MODULES.work}";`,
     "",
     "export type Anyone = AnonymousScope;",
     "/** Who a store is opened for. */",
     "export type StoreCaller = AnonymousScope;",
+    "",
+    "/** The caller of a reaction, and of the first-boot seed: nobody. */",
+    "export const reactionTo = (_origin: null, _why: string): AnonymousScope => anonymousScope();",
+    "",
+    "/** Who a store creates a row of its own accord as: nobody. */",
+    "export const systemFor = (_caller: Anyone, _why: string): AnonymousScope => anonymousScope();",
     "",
     "/** `events`, raised for nobody.  The third argument is the row's tenant in an app that",
     " *  has them. */",
@@ -208,6 +216,12 @@ export function renderCallers(plan: CallersPlan): string {
     "  return delivered(origin, caller.enteredFrom ?? null, origin.tenant);",
     "}",
     "",
+    "/** The system, for a row a store creates of its own accord because of what `caller`",
+    " *  did.  A gate judges it as it does a reaction. */",
+    "export function systemFor(caller: Anyone, why: string): ReactionScope<User> {",
+    "  return reactionTo(originOf(caller), why);",
+    "}",
+    "",
     "/** `events`, raised by `caller` on a row of `rowTenant`, or into it: a second",
     " *  crossing when that is not the tenant the caller works in.  A row not stamped",
     " *  yet names none, and is the caller's own. */",
@@ -383,19 +397,21 @@ function renderInTenant(plan: CallersPlan): string[] {
           "    keepHomeTenant(user, homeTenantOf(caller.user as unknown as Record<string, unknown>));",
         ]
       : []),
-    '    next = caller.kind === "reaction"',
-    "      ? reactionScope(user, target, entry.site, enteredFrom)",
-    "      : principalScope(user, target, enteredFrom);",
     ...(plan.membership && plan.idField
       ? [
           `    const id = String(user.${plan.idField});`,
           ...(isMember ? [`    if (${isMember.slice(4)}) {`] : ["    {"]),
-          "      const role = await lookups().roleIn(work.as(next), id);",
+          "      // Asked as the caller there, who has no role yet.",
+          "      const asking = principalScope<User>({ ...user }, target, enteredFrom);",
+          "      const role = await lookups().roleIn(work.as(asking), id);",
           "      (user as { role?: string | null }).role = role;",
           ...(plan.grants === "membership" ? ["      applyRolePermissions(user, role);"] : []),
           "    }",
         ]
       : []),
+    '    next = caller.kind === "reaction"',
+    "      ? reactionScope(user, target, entry.site, enteredFrom)",
+    "      : principalScope(user, target, enteredFrom);",
     "  }",
     "  requestLog().info(",
     '    { event: "tenant-override", provider: "currentTenant", value: target, site: entry.site, fromOrgless: enteredFrom === null, causedBy },',
@@ -437,7 +453,6 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
     "  const tenant = origin?.tenant ?? null;",
     '  const enteredFrom = caller.kind === "anonymous" ? null : (caller.enteredFrom ?? null);',
     "  const user: User = { ...systemPrincipalFor(origin), isSystem: false };",
-    "  const next = principalScope(user, tenant, enteredFrom);",
     "  let id: string | null = null;",
     "  let role: string | null = null;",
     ...(asksCause ? ["  let admitted: Record<string, unknown> | null = null;"] : []),
@@ -452,7 +467,7 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
     ...(plan.membership
       ? [
           "    if (origin !== null && id !== null && tenant !== null) {",
-          "      role = await lookups().roleIn(work.as(next), id);",
+          "      role = await lookups().roleIn(work.as(principalScope<User>({ ...user }, tenant, enteredFrom)), id);",
           ...(asksCause
             ? ["      if (role === null) admitted = await causeAdmitted(work, origin, tenant);"]
             : []),
@@ -482,7 +497,7 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
     '    { event: "principal-override", principal: principal === "cause" ? "cause" : `service:${principal.service}`, site: entry.site, causedBy: origin?.causedBy ?? null },',
     '    "principal override",',
     "  );",
-    "  return logFrame(id, () => body(work.as(next)));",
+    "  return logFrame(id, () => body(work.as(principalScope(user, tenant, enteredFrom))));",
     "}",
     ...(asksCause ? renderCauseAdmitted(plan) : []),
   ];

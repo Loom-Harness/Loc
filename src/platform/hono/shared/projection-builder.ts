@@ -20,6 +20,7 @@ import {
   servedArg,
   servedParam,
   servedStateLines,
+  workParam,
 } from "../../../generator/typescript/read-record.js";
 import type { TsRenderContext } from "../../../generator/typescript/render-expr.js";
 import { renderModuleExpr as renderTsExpr } from "../../../generator/typescript/render-module-expr.js";
@@ -72,7 +73,7 @@ import {
   openProjectionStore,
   storedProjectionRow,
 } from "./projection-store-builder.js";
-import { zodForResponse } from "./routes-builder.js";
+import { responseKeyZod, zodForResponse } from "./routes-builder.js";
 import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -156,8 +157,7 @@ export function buildProjectionsFile(
   // claims `(projection, event_id)` in the inbox before it applies.
   const dedupe = foldsDedupe(ctx, receivesDurable);
   const body: string[] = [];
-  const paged = pagedListReads(ctx).projections;
-  for (const p of folded) body.push(...emitResponseSchemas(p, paged.has(p.name)), "");
+  for (const p of folded) body.push(...emitResponseSchemas(p), "");
   for (const p of folded) {
     // A projection with no `on` handler at all keeps its READ surface (the row
     // table and its routes still exist — the model declared them) but emits no
@@ -206,12 +206,11 @@ export function buildProjectionsFile(
 
 /** The response DTO (one row) + its list carrier, over the projection's wire
  *  shape — the correlation field as an id string, then the state properties. */
-function emitResponseSchemas(p: ProjectionIR, paged: boolean): string[] {
+function emitResponseSchemas(p: ProjectionIR): string[] {
   const T = N.type(p.name);
-  // A paged route in the api's module declares its rows by it.
-  const out = [`${paged ? "export " : ""}const ${projectionRowSchemaName(p)} = z.object({`];
+  const out = [`export const ${projectionRowSchemaName(p)} = z.object({`];
   for (const f of p.wireShape ?? []) {
-    if (f.source === "id") out.push(`  ${f.name}: z.string(),`);
+    if (f.source === "id") out.push(`  ${f.name}: ${responseKeyZod(f.type)},`);
     else out.push(`  ${f.name}: ${zodForResponse(f.type, true)},`);
   }
   out.push(`}).openapi("${T}Response");`);
@@ -297,6 +296,14 @@ function foldContext(p: ProjectionIR, decls?: EnrichedBoundedContextIR): TsRende
       if (t && decls && isFlattenedValueObject(t, decls))
         return hydrateValueObjectColumns(name, t, "state", decls);
       const prim = unwrapOptional(t);
+      if (
+        prim?.kind === "array" &&
+        prim.element.kind === "primitive" &&
+        (prim.element.name === "money" || prim.element.name === "decimal")
+      ) {
+        const element = numericEncode(TS_NUMERIC, prim.element.name, "repo-read", "__v");
+        return `(state.${name} ?? []).map((__v) => ${element})`;
+      }
       if (prim?.kind !== "primitive" || (prim.name !== "money" && prim.name !== "decimal"))
         return undefined;
       const column = `state.${name}`;
@@ -328,6 +335,17 @@ function renderFoldStep(
           ...voLeafValues(field, step.type, voFields, tmp).map(
             (l) => `  state.${l.prop} = ${l.value};`,
           ),
+        ].join("\n");
+      }
+      const stored = toColumn(step.type, "__value");
+      // An absent value of an optional field is stored as `null`; only a
+      // present one has a column text.
+      if (step.type?.kind === "optional" && stored !== "__value") {
+        return [
+          "  {",
+          `    const __value = ${rendered};`,
+          `    state.${field} = __value == null ? null : ${stored};`,
+          "  }",
         ].join("\n");
       }
       return `  state.${field} = ${toColumn(step.type, rendered)};`;
@@ -366,7 +384,7 @@ function accumulate(t: TypeIR | undefined, field: string, op: "+" | "-", value: 
     );
   }
   if (p?.kind === "primitive" && p.name === "decimal") {
-    return `String(Number(${cur} ?? 0) ${op} ${value})`;
+    return numericEncode(TS_NUMERIC, "decimal", "repo-write", `Number(${cur} ?? 0) ${op} ${value}`);
   }
   return `(${cur} ?? 0) ${op} ${value}`;
 }
@@ -665,7 +683,7 @@ function emitProjectionRoutes(
   const anyGate = projections.some((p) => ladderPredicates(projectionLadder(p)).length > 0);
   const out = [
     ...projections.flatMap((p) => emitProjectionReaders(p, operatingScope, paged.has(p.name), ctx)),
-    `export function projectionsRoutes(db: ${TT.Db}${projections.some((p) => recordsProjection(p, ctx)) ? `, events: ${TT.DomainEventDispatcher}` : ""}): ${TS.OpenAPIHono} {`,
+    `export function projectionsRoutes(db: ${TT.Db}${projections.some((p) => recordsProjection(p, ctx)) ? workParam() : ""}): ${TS.OpenAPIHono} {`,
     `  const app = new ${TS.OpenAPIHono}();`,
     "",
   ];
@@ -711,7 +729,7 @@ function emitProjectionRoutes(
       ? `rows.map((row) => ${projectionWireName(p)}(row${servedArg}))`
       : `rows.map(${projectionWireName(p)})`;
     out.push(
-      `      return ${answer}(__c, ${recordedAnswer(`${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(${rows})`, p.name, "request")}, 200);`,
+      `      return ${answer}(__c, ${recordedAnswer(`${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(${rows})`, p.name, "handed")}, 200);`,
     );
     out.push(`    },`);
     out.push(`  );`);
@@ -742,7 +760,7 @@ function emitProjectionRoutes(
     // by-id read.
     out.push(`      if (!row) ${tsNotFoundThrow(T, "key")}`);
     const one = `${projectionWireName(p)}(row${recorded ? servedArg : ""})`;
-    out.push(`      return ${answer}(__c, ${recordedAnswer(one, p.name, "request")}, 200);`);
+    out.push(`      return ${answer}(__c, ${recordedAnswer(one, p.name, "handed")}, 200);`);
     out.push(`    },`);
     out.push(`  );`);
     if (!servesDerivedRoute(ctx, "get", `${base}/{key}`)) out.splice(byKeyAt);

@@ -265,7 +265,7 @@ export const messages = {
     method: unknown;
     path: unknown;
   }) =>
-    `denyByDefault: extern ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add it to the header, \`requires <expr> extern;\` (use \`requires true\` to allow anonymous access); the generated wrapper checks it before your implementation runs.`,
+    `denyByDefault: extern ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add it to the header, \`extern requires <expr>;\` (use \`requires true\` to allow anonymous access); the generated wrapper checks it before your implementation runs.`,
   // `AuditEntry` is the record a history read answers; it stands only where a
   // query handler returns that read.
   "loom.audit-entry-position": (p: { position: unknown; positions: unknown }) =>
@@ -364,7 +364,7 @@ export const messages = {
   // declines to render a construct.  They are unusual in this catalog:
   // today they are attached at the EMISSION site (`giveUp()` in
   // `src/generator/_walker/give-up.ts` renders the code into the
-  // `loom:unrendered [<code>] …` comment) rather than raised as a
+  // `unrendered: [<code>] …` comment) rather than raised as a
   // diagnostic, because codegen has no diagnostic channel.  The wording
   // still lives here, for the one reason the catalog exists: the text a
   // user reads about a `loom.*` code must have exactly one home, whichever

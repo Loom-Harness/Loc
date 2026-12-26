@@ -66,10 +66,10 @@ describe("scaffold detail page — operation modals", () => {
     const files = await buildAndGenerate(SRC);
     const tsx = files.get("web/src/pages/orders/detail.tsx")!;
     expect(tsx).toMatch(/const confirm = useConfirmOrder\(id \?\? ""\)/);
-    expect(tsx).toMatch(/const addLine = useAddLineOrder\(id \?\? ""\)/);
+    expect(tsx).toMatch(/const addLine = useAddLine\(id \?\? ""\)/);
     // Imports merged into a single api line (no duplicate-identifier).
     expect(tsx).toMatch(
-      /import \{[^}]*useAddLineOrder[^}]*useConfirmOrder[^}]*\} from "\.\.\/\.\.\/api\/order"/,
+      /import \{[^}]*useAddLine[^}]*useConfirmOrder[^}]*\} from "\.\.\/\.\.\/api\/order"/,
     );
     // useForm imported exactly once even though two ops use it.
     expect(tsx.match(/from "react-hook-form"/g)!.length).toBe(1);

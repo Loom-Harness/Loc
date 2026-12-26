@@ -3,5 +3,5 @@ system S { subdomain D { context C {
   aggregate Item is optimisticallyConcurrent { n: int }
   event Moved { item: Item id? }
   projection P keyed by item { item: Item id  n: int  on(e: Moved) { n := n + 1 } }
-  workflow W { item: Item id  seen: int  on(e: Moved) { seen := 1 } }
+  workflow W { item: Item id  seen: int  on(e: Moved) by e.item { seen := 1 } }
 } } }

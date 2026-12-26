@@ -81,39 +81,58 @@ interface BackendSpec {
 }
 
 const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
+  // The gate lives in the gated function; the handler's act is the call of it.
   node: {
     create: {
       region: {
-        file: "warehouse/dispatch.ts",
-        from: "export async function dispatchCreateShipment(",
+        file: "warehouse/shipment.gates.ts",
+        from: "export async function newShipment(",
         to: "\n}\n",
       },
-      gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage")))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: ["const shipment = Shipment.create(", "await shipments.save(shipment);"],
+      gate: 'if (!(((!work.caller.user.isSystem) && ((work.caller.user.permissions).includes("ops.manage"))) as boolean)) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
+      before: ['return pass(Shipment.create(input), "new")'],
     },
     destroy: {
       region: {
-        file: "warehouse/dispatch.ts",
-        from: "export async function dispatchDestroyShipment(",
+        file: "warehouse/shipment.gates.ts",
+        from: "export async function destroyShipment(",
         to: "\n}\n",
       },
-      gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage") && shipment.quantity === 0))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
-      after: ["const shipment = await shipments.getById(cmd.id);"],
-      before: ["await shipments.delete(shipment.id, shipment.rowVersion);"],
+      gate: 'if (!(((!work.caller.user.isSystem) && ((work.caller.user.permissions).includes("ops.manage") && shipment.quantity === 0)) as boolean)) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
+      before: [
+        "await onAllowed?.();",
+        'return pass(shipment, "removed") as unknown as RemovedShipment;',
+      ],
     },
     ungatedCreate: {
-      file: "warehouse/dispatch.ts",
-      from: "export async function dispatchCreateCrate(",
+      file: "warehouse/crate.gates.ts",
+      from: "export async function newCrate(",
       to: "\n}\n",
     },
     principalOnlyDestroy: {
       region: {
-        file: "warehouse/dispatch.ts",
-        from: "export async function dispatchDestroyCrate(",
+        file: "warehouse/crate.gates.ts",
+        from: "export async function mayDestroyCrate(",
         to: "\n}\n",
       },
-      gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage")))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: ["await crates.getById(cmd.id);", "await crates.delete(crate.id, crate.rowVersion);"],
+      gate: 'if (!(((!work.caller.user.isSystem) && ((work.caller.user.permissions).includes("ops.manage"))) as boolean)) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
+      before: [],
+    },
+    extra: (files) => {
+      const crate = region(
+        read(files, "warehouse/dispatch.ts"),
+        "export async function dispatchDestroyCrate(",
+        "\n}\n",
+      );
+      const order = [
+        "await mayDestroyCrate(work);",
+        "crates.getById(cmd.id)",
+        "crates.remove(await destroyCrate(work, crate",
+      ];
+      const at = order.map((t) => indexOfOrThrow(crate, t));
+      expect(at, "the early check, the load, the gated delete").toEqual(
+        [...at].sort((x, y) => x - y),
+      );
     },
   },
   dotnet: {

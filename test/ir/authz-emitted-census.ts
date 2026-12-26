@@ -56,6 +56,7 @@ import {
   type StmtIR,
   type WorkflowStmtIR,
 } from "../../src/ir/types/loom-ir.js";
+import { loweredAggregate } from "../../src/ir/types/lowered.js";
 import { canonicalCreate, canonicalDestroy } from "../../src/ir/util/canonical-lifecycle.js";
 import { requestRecordFor } from "../../src/ir/util/handler-contracts.js";
 import { tableOwnerName } from "../../src/ir/util/inheritance.js";
@@ -211,12 +212,11 @@ export function aggregateFacts(model: LoomModel): AggFacts[] {
 function contextFacts(ctx: BoundedContextIR, contexts: readonly BoundedContextIR[]): AggFacts[] {
   const out: AggFacts[] = [];
   for (const agg of ctx.aggregates) {
-    const filters = (agg.contextFilters ?? [])
-      .map((f, i) => filterFact(f, agg.contextFilterOrigins?.[i]))
+    const filters = (loweredAggregate(agg).contextFilters ?? [])
+      .map((f, i) => filterFact(f, loweredAggregate(agg).contextFilterOrigins?.[i]))
       .filter((f): f is FilterFact => f !== undefined);
-    const writeScope = agg.writeScopeFilter
-      ? filterFact(agg.writeScopeFilter, undefined)
-      : undefined;
+    const storedWrite = loweredAggregate(agg).writeScopeFilter;
+    const writeScope = storedWrite ? filterFact(storedWrite, undefined) : undefined;
     const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
     const finds: ReadFact[] = [
       ...(repo?.finds ?? []).map((f) => ({
@@ -1647,7 +1647,11 @@ export function gateFacts(model: LoomModel): GateFact[] {
                 key: `operation ${agg.name}.${op.name}`,
                 ...gateDetail(g),
                 anchors: [op.name],
-                owner: agg.name,
+                // A handler named by the operation alone (`ChangeRole`) says
+                // which aggregate by being unambiguous, not by spelling it.
+                ...(routedHandlers.has(`${ctx.name}.${upperFirst(op.name)}`)
+                  ? {}
+                  : { owner: agg.name }),
               });
             }
           }
@@ -2218,7 +2222,7 @@ export function maskSweep(
           !/=/.test(line.split("(")[0] ?? "")
         )
           continue;
-        const own = `(\\w+): ${esc(fact.aggregate)}\\): unknown \\{$`;
+        const own = `(\\w+): ReadOnly${esc(fact.aggregate)}\\): unknown \\{$`;
         if (new RegExp(`^\\s*toWire\\(${own}`).test(line)) continue;
         // node: the snapshot function's declaration, and the one line of the
         // repository's `toWire` that calls it.

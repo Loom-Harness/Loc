@@ -1290,13 +1290,25 @@ Every entry writes one structured `tenant-override` log line (provider, value, s
 An event that carries `tenantOwned` — written `event X is tenantOwned { … }`, or applied by its context's `has multitenancy` — is a tenant event: it carries the tenant of the row it is raised on, else the raiser's. Every other event is shared (tenant-less) and carries no tenant. A reaction to a timer tick or to a shared event is a **tenant-less body**: it runs as the system principal with no tenant, so it does tenant work — create a tenant-owned row, raise a tenant event, send — only inside a tenant scope block. Inside `with currentTenant = x { … }` the body runs as the system principal in tenant `x`: a registry row's id is its own tenant, a tenant-owned row (read under `ignoring tenantOwned`) carries its `tenantId`. What the block creates or changes is saved at its end, inside that tenant.
 
 ```ddd
-event NightTick { run: NightRun id  at: datetime }   // shared: carries no tenant
+event NightTick { at: datetime }   // shared: carries no tenant
 workflow nightly {
-  run: NightRun id
-  create(t: NightTick) by t.run {
+  on(t: NightTick) {
     let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
       with currentTenant = o.tenantId { send CreateReminder { invoice: o.number } }
+    }
+  }
+}
+```
+
+A job for every tenant loops over the registry itself, `for o in Org.all()`. The platform reads the open tenants (a closed one is skipped) page by page, so the registry may sit in another context of the same deployable, and `o` has its `id` and nothing else. The loop is part of the reaction's one transaction ([A job for every tenant](../tenancy.md#a-job-for-every-tenant)):
+
+```ddd
+workflow closeDay {
+  run: NightRun id
+  create(t: NightTick) by t.run {
+    for o in Org.all() {
+      with currentTenant = o.id { send Ledger.CloseDay { day: t.at } }
     }
   }
 }
@@ -1307,6 +1319,9 @@ A shared event is raised only by its timer, an operation of a shared aggregate, 
 | Situation | Diagnostic |
 | --- | --- |
 | A tenant-less body creates a tenant-owned row, raises a tenant event or sends a command that is not limited to shared data outside a `with currentTenant` block (`#create` / `#emit` / `#send`), or — reacting to a shared event — reads a tenant-owned aggregate without `ignoring tenantOwned` (`#read`) | `loom.tenantless-tenant-work` |
+| `for o in Org.all()` in a body that runs in a caller's tenant | `loom.tenant-loop-placement` |
+| The body of `for o in Org.all()` reads anything but `o.id` | `loom.tenant-loop-field` |
+| A deployable runs `for o in Org.all()` without hosting the registry | `loom.tenancy-registry-remote-unsupported` |
 | `as tenant o { … }` (removed; write the `with` form) | `loom.removed-as-tenant` |
 | A `timerSource`'s `for:` event carries a tenant (a timer fires with none: declare the tick tenant-less) | `loom.timer-event-tenant` |
 | A shared (tenant-less) event raised from a tenant's request or reaction | `loom.cross-tenant-event-raised` |

@@ -64,6 +64,9 @@ const SORTED = [
    *  the subquery and the in-app gate read that context's rows inside its read
    *  scope (`src/ir/validate/checks/exists-checks.ts`). */
   "expr:existsCrossContext@query",
+  /** A query `where` testing a column against a list parameter
+   *  (`ids.contains(this.id)`, `src/ir/util/list-membership.ts`). */
+  "expr:listMembership@query",
   /** `Money(m)` over a built-in `Money`: the page shows `m.amount` with the
    *  code `m.currency` (`moneyDisplayValue`, `src/ir/plan/money-ops.ts`). */
   "expr:moneyDisplay@ui",
@@ -80,6 +83,10 @@ const SORTED = [
   /** `snapshot(x)` / `changes(a, b)` (`src/ir/plan/snapshot.ts`): an aggregate's
    *  snapshot record and the field-level difference of two. */
   "expr:snapshot@body",
+  /** A paging field in a paged query handler's own record (`query ListBig
+   *  { page: int  pageSize: int }`): it declares the route's paging parameter
+   *  (`pagingControls`, `src/ir/util/paged-run.ts`). */
+  "field:pagingControl@queryRecord",
   /** A folded projection over shared and tenant events: what the shared ones
    *  write is kept in a table of its own (`src/ir/plan/fold-parts.ts`). */
   "fold:sharedEvents@projection",
@@ -172,8 +179,9 @@ const SORTED = [
    *  aggregate: each entry's actor is resolved when the trail is read, from the
    *  viewed tenant's memberships (`src/ir/plan/history-actor.ts`). */
   "read:historyActors@context",
-  /** A projection whose \`from\` source carries a \`mask unless\` field it does
-   *  not read (\`projectionMaskReads\`, \`src/ir/plan/projection-mask-reads.ts\`). */
+  /** A projection whose `from` source carries a `mask unless` field, or whose
+   *  row a mask nulls in part (`projectionReadMasks`,
+   *  `src/ir/enrich/projection-read-masks.ts`). */
   "read:maskedSource@projection",
   /** A `tenantMembership` aggregate: every request into a tenant needs the
    *  caller's active membership there, and `currentUser.role` is that
@@ -241,6 +249,10 @@ const SORTED = [
    *  union-typed value re-dispatched — in one of its arms
    *  (`ReturnVariantIR.arms`, `EntryResultLeaf.nested`). */
   "result:nestedMatch@return",
+  /** A hand-written (`extern`) query handler answering `T paged`: its request
+   *  carries the paging controls (`writtenPageControls`,
+   *  `src/ir/util/paged-run.ts`). */
+  "result:pagedExtern@queryHandler",
   /** A command or query handler, or a workflow `create`, whose answered
    *  `return match { cond => value, …, else => value }` yields different
    *  variants of a `T or E` result: each arm answers its own tag
@@ -280,6 +292,9 @@ const SORTED = [
    *  body: the delivery hooks the reference renders
    *  (`src/ir/plan/test-delivery.ts`). */
   "stmt:settle@e2e",
+  /** `for o in Org.all() { … }` in a tenant-less body: the platform reads every
+   *  open tenant's id, page by page (`src/ir/plan/tenant-loop.ts`). */
+  "stmt:tenantLoop@workflow",
   /** An aggregate operation raising an event in another tenant (an `emit`
    *  inside its `with currentTenant = …` block): the save checks it
    *  against the partner rows and keeps its tenant

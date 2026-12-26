@@ -31,22 +31,20 @@ system Helpdesk {
       event TicketAssigned { ticket: Ticket id, agent: Agent id }
       event TicketResolved { ticket: Ticket id, at: datetime }
       event SlaBreached { ticket: Ticket id, priority: Priority }
-      event SlaTick { sweep: SlaSweep id, at: datetime }
+      event SlaTick { at: datetime }
 
-      aggregate SlaSweep is optimisticallyConcurrent {
-        at: datetime
-      }
       channel Ticks { carries: SlaTick  retention: ephemeral }
 
       criterion Overdue(at: datetime) of Ticket = status != Resolved && status != Closed && breached == false
       retrieval OverdueTickets(at: datetime) of Ticket = Overdue(at)
 
-      workflow slaWatch requires currentUser.role == agent {
-        sweep: SlaSweep id
-        create(t: SlaTick) by t.sweep {
+      // No state field, so it is a stateless reaction: each tick runs the body
+      // once, with no saga row.
+      workflow slaWatch {
+        on(t: SlaTick) {
           let due = Ticket.all(OverdueTickets(t.at))
           for ticket in due {
-            send FlagBreachedTicket { id: ticket.id }
+            send FlagBreached { id: ticket.id }
           }
         }
       }
@@ -186,7 +184,6 @@ system Helpdesk {
 
       policy { read Customer requires currentUser.role == agent }
       policy { read Agent requires currentUser.role == agent }
-      policy { read SlaSweep requires currentUser.role == agent }
       criterion TicketsMyQueue of Ticket = assignee == currentUser.agentId && status != Resolved && status != Closed
       criterion TicketsUnassigned of Ticket = assignee == null && status == Open
       criterion TicketsMine of Ticket = customer == currentUser.customerId
@@ -234,7 +231,6 @@ migration "opened-at-becomes-created-at" {
 }
 
 language Domain {
-  term SlaSweep { plural: SlaSweeps }
   term slaWatch { plural: slaWatches }
   term openTicket { plural: openTickets }
   term notifyResolved { plural: notifyResolveds }

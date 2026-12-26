@@ -10,7 +10,8 @@ system P {
       state { draft: Shipping }
       action setZip(z: string) { draft.address.zip := z }
       action setMethod(m: string) { draft.method := m }
-      body: Stack { Heading { "H", level: 1 }, Button { "b", onClick: setMethod } }
+      action reset() { draft.method := "std" }
+      body: Stack { Heading { "H", level: 1 }, Button { "b", onClick: reset } }
     }
   }
   deployable api { platform: node contexts: [C] port: 3000  serves: none }

@@ -26,7 +26,8 @@ const phi = (field: string, id: string): Disclosed => ({
   of: ["Patient", id],
 });
 
-const at: ReadsAt = { db: {}, events: {} };
+// The recorded reads hand it on and look at nothing in it.
+const at = {} as ReadsAt;
 
 function recorder() {
   const calls: { at: ReadsAt; name: string; rows: readonly ServedRow[] }[] = [];

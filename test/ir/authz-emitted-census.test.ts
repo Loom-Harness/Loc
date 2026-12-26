@@ -893,8 +893,8 @@ const CLOSE_GUARD = 'Forbidden: currentUser.role == \\"agent\\"';
 const NOOP_GATE: Record<VariantId, Edit[]> = {
   node: [
     {
-      file: /support\/dispatch\.ts$/,
-      after: "export async function dispatchCloseTicket",
+      file: /support\/ticket\.gates\.ts$/,
+      after: "export function closeTicket",
       from: CLOSE_GUARD,
       to: "",
       deleteLine: true,
@@ -902,8 +902,8 @@ const NOOP_GATE: Record<VariantId, Edit[]> = {
   ],
   mikroorm: [
     {
-      file: /support\/dispatch\.ts$/,
-      after: "export async function dispatchCloseTicket",
+      file: /support\/ticket\.gates\.ts$/,
+      after: "export function closeTicket",
       from: CLOSE_GUARD,
       to: "",
       deleteLine: true,
@@ -1256,7 +1256,13 @@ describe("reach — every body the plan gives a refusal is found, and a renamed 
             const renamed = new Map(got.files);
             for (const [path, text] of got.files) {
               let out = text;
-              for (const l of labels) out = out.replace(new RegExp(`\\b${l}\\b`, "g"), "movedAway");
+              for (const l of labels) {
+                // A private method keeps its `#`.
+                const [name, moved] = l.startsWith("#")
+                  ? [l, "#movedAway"]
+                  : [`\\b${l}`, "movedAway"];
+                out = out.replace(new RegExp(`${name}\\b`, "g"), moved);
+              }
               renamed.set(path, out);
             }
             const found = nodeCallFindings(renamed, got.gates, got.emitted);

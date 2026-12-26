@@ -1069,7 +1069,7 @@ projection and workflow-state tables.
 - The audit and provenance logs: append-only history of what was written at
   the time. Rewriting it would falsify the record.
 - JSON storage — a `shape: document` aggregate's `data`, an embedded
-  containment, a value object collapsed to one column — and the payloads of an
+  containment or value-object list — and the payloads of an
   event-sourced stream's log. Their layout is each backend's serialisation, and
   an event log is the immutable history its state, folded from (it is read by
   stream, never queried by value). A rename whose enum reaches one is announced
@@ -1761,8 +1761,8 @@ columns **forced nullable** and de-duplicated by name. A TPH concrete's containe
 parts FK to the shared base table. See [`inheritance.md`](inheritance.md).
 
 **Other persistence shapes.** `shape: document` → a `(id, data jsonb, version int)`
-triple; `shape: embedded` → a queryable root row with one JSONB column per
-containment; `persistedAs: eventLog` and `persistedAs: eventLog` workflows → an append-only
+triple; `shape: embedded` → a queryable root row (a value object is its leaf
+columns, as on a relational root) with one JSONB column per containment; `persistedAs: eventLog` and `persistedAs: eventLog` workflows → an append-only
 `<name>_events` stream keyed by `(stream_id, version)`. Correlation-bearing
 workflows get a state table; a durable channel adds the deployable's outbox
 (`__outbox` on node). A deployable hosting a context whose folds or workflow handlers can receive a durably

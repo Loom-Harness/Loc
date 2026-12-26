@@ -38,6 +38,7 @@ import type {
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
+import { walkStmtsDeep } from "../../../ir/util/walk.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
@@ -49,8 +50,9 @@ import {
   tsServiceOpFn,
   tsServiceSiblingScope,
 } from "../../_symbols/plan.js";
+import { readOnlyRow } from "../gates-builder.js";
 import { aggregateModule, barrel, NODE_MODULES } from "../layout.js";
-import { renderTsType, type TsRenderContext } from "../render-expr.js";
+import { renderTsType, rowsOf, type TsRenderContext } from "../render-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
 import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
 import { refsTsSymbol } from "../ts-symbols.js";
@@ -86,7 +88,10 @@ export function renderDomainServices(ctx: BoundedContextIR): string | undefined 
     sigTypeNames.has(n) || new RegExp(`\\b${n}\\b`).test(scanBody);
 
   const usedVoOrEnum = [...voNames, ...enumNames].filter(referenced).sort();
-  const usedAggs = [...aggNames].filter(referenced).sort();
+  // A signature types a row read-only (`serviceType`), so only a body names a class.
+  const usedAggs = [...aggNames]
+    .filter((n) => new RegExp(`\\b${n}\\b`).test(spellMarkers(scanBody)))
+    .sort();
   const usesMoney = refsTsSymbol(scanBody, "Decimal") || /money/.test([...sigTypeNames].join(" "));
   // Domain-error classes the rendered bodies throw.  A `precondition` in a
   // domain-service operation renders `throw new DomainError(...)` exactly as an
@@ -101,7 +106,7 @@ export function renderDomainServices(ctx: BoundedContextIR): string | undefined 
 
   return (
     lines(
-      "// Domain services — stateless pure calculators (domain-services.md).",
+      "// Domain services — stateless pure calculators.",
       "// Auto-generated: do not edit.",
       usesMoney ? 'import Decimal from "decimal.js";' : null,
       tsImportSlot(barrel("ids")),
@@ -125,16 +130,13 @@ export function renderDomainServices(ctx: BoundedContextIR): string | undefined 
 }
 
 function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
-  const handles = (service: string, op: string): string[] =>
-    serviceOpReadRepos(ctx, service, op).map((p) => tsRepoHandle(p.repo));
   const fnName = (op: DomainServiceOperationIR): string =>
     tsServiceOpFn(ctx.domainServices, svc.name, op.name);
   const scope: TsRenderContext = {
     thisName: "this",
     freeCall: tsServiceSiblingScope(ctx.domainServices, svc),
-    freeCallPorts: (op) => handles(svc.name, op),
-    readRepoArgs: handles,
     queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
+    readOnlyRows: rowsOf(ctx),
   };
   return lines(
     ...svc.operations.map((op) => renderOperation(svc, op, fnName(op), ctx, scope)),
@@ -143,6 +145,22 @@ function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
     "} as const;",
     "",
   );
+}
+
+/** The parameter an operation takes each repository in: the repository's own
+ *  handle, unless the operation binds that name itself (`let rows = Row.all(…)`),
+ *  which would redeclare it. */
+function portHandles(op: DomainServiceOperationIR): (repoName: string) => string {
+  const taken = new Set(op.params.map((p) => DOMAIN_NAMES.ts.binding(p.name)));
+  for (const st of op.body)
+    walkStmtsDeep(st, (s) => {
+      if (s.kind === "let") taken.add(DOMAIN_NAMES.ts.binding(s.name));
+    });
+  return (repoName) => {
+    let handle = tsRepoHandle(repoName);
+    while (taken.has(handle)) handle = `${handle}Repo`;
+    return handle;
+  };
 }
 
 function renderOperation(
@@ -161,22 +179,42 @@ function renderOperation(
   // `async` (the repo methods are awaited), and its return type is wrapped in a
   // Promise.
   const ports = serviceOpReadRepos(ctx, svc.name, op.name);
-  const portParams = ports.map((p) => `${tsRepoHandle(p.repo)}: ${repoPortRef(p.aggregate)}`);
+  const repoHandle = portHandles(op);
+  const handles = (service: string, name: string): string[] =>
+    serviceOpReadRepos(ctx, service, name).map((p) => repoHandle(p.repo));
+  const portParams = ports.map((p) => `${repoHandle(p.repo)}: ${repoPortRef(p.aggregate)}`);
   const userParams = op.params.map(
-    (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`,
+    (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${serviceType(p.type, ctx)}`,
   );
   const params = [...portParams, ...userParams].join(", ");
   const isReading = ports.length > 0;
   const kw = isReading ? "async function" : "function";
-  const inner = op.returnType ? renderOperationReturnType(op.returnType, ctx) : "void";
+  const inner = op.returnType ? serviceReturnType(op.returnType, ctx) : "void";
   const ret = isReading ? `Promise<${inner}>` : inner;
   return lines(
     `${kw} ${fnName}(${params}): ${ret} {`,
-    renderTsStatements(op.body, false, undefined, scope),
+    renderTsStatements(op.body, false, undefined, {
+      ...scope,
+      repoHandle,
+      freeCallPorts: (name) => handles(svc.name, name),
+      readRepoArgs: handles,
+    }),
     "}",
     "",
   );
 }
+
+/** A type in a service's signature.  A service changes no row, so an aggregate is
+ *  the read-only one: a body hands over the row it loaded or changed as it is. */
+function serviceType(t: TypeIR, ctx: BoundedContextIR): string {
+  return renderTsType(t, (_kind, name) => {
+    const agg = ctx.aggregates.find((a) => a.name === name);
+    return agg ? readOnlyRow(agg, ctx) : name;
+  });
+}
+
+const serviceReturnType = (t: TypeIR, ctx: BoundedContextIR): string =>
+  t.kind === "union" ? renderOperationReturnType(t, ctx) : serviceType(t, ctx);
 
 /** Collect every named type (enum / valueobject / entity / id targetName)
  *  reachable through a TypeIR — drives signature-import narrowing. */

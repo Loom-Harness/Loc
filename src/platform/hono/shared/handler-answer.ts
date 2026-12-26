@@ -353,6 +353,8 @@ function answeredFieldTypes(t: TypeIR, ctx: BoundedContextIR): TypeIR[] {
       return answeredFieldTypes(t.inner, ctx);
     case "array":
       return answeredFieldTypes(t.element, ctx);
+    case "genericInstance":
+      return t.ctor === "paged" ? answeredFieldTypes(t.arg, ctx) : [t];
     case "union":
       return t.variants.flatMap((v) => answeredFieldTypes(v, ctx));
     case "entity": {
@@ -365,7 +367,6 @@ function answeredFieldTypes(t: TypeIR, ctx: BoundedContextIR): TypeIR[] {
     case "id":
     case "enum":
     case "valueobject":
-    case "genericInstance":
     case "none":
     case "slot":
     case "action":

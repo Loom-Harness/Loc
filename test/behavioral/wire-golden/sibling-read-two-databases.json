@@ -321,13 +321,96 @@
     },
     {
       "seq": 22,
+      "method": "GET",
+      "path": "/api/projections/vault_code",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "V-1"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/projections/dossier_title?min=1",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "pages": 3,
+            "title": "open"
+          },
+          {
+            "pages": 7,
+            "title": "closing"
+          },
+          {
+            "pages": 1,
+            "title": "open"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/projections/dossier_title?min=7",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "pages": 7,
+            "title": "closing"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/reports/long_dossiers?min=2",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "pages": 3,
+            "title": "open"
+          },
+          {
+            "pages": 7,
+            "title": "closing"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 26,
       "method": "POST",
       "path": "/api/dossiers/{id}/seal",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 23,
+      "seq": 27,
       "method": "GET",
       "path": "/api/projections/dossier_pages?min=1",
       "status": 200,
@@ -346,14 +429,49 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/projections/dossier_title?min=7",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/reports/long_dossiers?min=1",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "pages": 3,
+            "title": "open"
+          },
+          {
+            "pages": 1,
+            "title": "open"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 30,
       "method": "POST",
       "path": "/api/dossiers/{id}/seal",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 25,
+      "seq": 31,
       "method": "GET",
       "path": "/api/dossiers/{id}",
       "status": 404,
@@ -370,7 +488,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 32,
       "method": "GET",
       "path": "/api/dossiers?dir=asc&sort=title",
       "status": 200,
@@ -391,7 +509,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 33,
       "method": "GET",
       "path": "/api/projections/order_card",
       "status": 200,
@@ -415,7 +533,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 34,
       "method": "GET",
       "path": "/api/vaults/{id}",
       "status": 403,
@@ -429,7 +547,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 35,
       "method": "GET",
       "path": "/api/customers/{id}",
       "status": 200,
@@ -441,7 +559,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 36,
       "method": "GET",
       "path": "/api/projections/order_card",
       "status": 200,
@@ -465,7 +583,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 37,
       "method": "GET",
       "path": "/api/projections/vault_count",
       "status": 200,
@@ -474,7 +592,20 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/projections/vault_code",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 39,
       "method": "PATCH",
       "path": "/api/customers",
       "status": 405,
@@ -488,7 +619,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 40,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -502,7 +633,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 41,
       "method": "POST",
       "path": "/api/customers",
       "status": 400,
@@ -516,7 +647,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 42,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -527,7 +658,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 43,
       "method": "POST",
       "path": "/api/dossiers/{id}/seal",
       "status": 404,
@@ -544,7 +675,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 44,
       "method": "POST",
       "path": "/api/dossiers/{id}/seal",
       "status": 404,
@@ -561,7 +692,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 45,
       "method": "POST",
       "path": "/api/dossiers/{id}/seal",
       "status": 404,
@@ -578,7 +709,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 46,
       "method": "POST",
       "path": "/api/orders/{id}/refer",
       "status": 422,

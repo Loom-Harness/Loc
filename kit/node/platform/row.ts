@@ -46,10 +46,12 @@ export type Removed<Row> = Row & RemovedMark;
 /** `Row` as a body reads it: without its operations and the store's own hooks,
  *  every field and list read-only. */
 export type ReadOnlyRow<Row, Operations extends keyof Row = never> = {
-  readonly [K in keyof Row as K extends Operations | "pullEvents" | `_${string}`
+  readonly [K in keyof Row as K extends Operations | "drainLineage" | "pullEvents" | `_${string}`
     ? never
-    : K]: Row[K] extends readonly (infer Item)[] ? readonly Item[] : Row[K];
+    : K]: ReadOnlyList<Row[K]>;
 };
+/** A list, or each list in a union: a list that may be absent is one too. */
+type ReadOnlyList<Value> = Value extends readonly (infer Item)[] ? readonly Item[] : Value;
 
 /** What an aggregate's `create` takes. */
 export type CreateInput<Class extends { create(input: never, ...rest: never[]): unknown }> =
@@ -65,16 +67,3 @@ export type ResultOf<Row, Operation extends keyof Row> = Row[Operation] extends 
   ? Result
   : never;
 
-const stored = new WeakSet<object>();
-
-/** `row`, remembered as one the database holds: a store calls it on each row it
- *  loads, and on one it has saved. */
-export function storedRow<Row extends object>(row: Row): Row {
-  stored.add(row);
-  return row;
-}
-
-/** Whether a store loaded or saved `row`.  A save of such a row only updates: when
- *  the update finds nothing, another request deleted the row, and inserting it
- *  again would undo a delete that was answered. */
-export const isStored = (row: object): boolean => stored.has(row);

@@ -6,10 +6,10 @@
 // `loom.page-primitive-arg-missing`), and when that decline is the whole body
 // the comment sits in ROOT position:
 //
-//   React:  return ( {/* loom:unrendered … */} );   // the empty object `{}` —
+//   React:  return ( {/* codegen:unrendered … */} );   // the empty object `{}` —
 //           TS2786 "'Gone' cannot be used as a JSX component"
 //   Feliz:  let view (model) (dispatch) =
-//               (* loom:unrendered … *)               // no expression at all
+//               (* codegen:unrendered … *)               // no expression at all
 //
 // The `wrapCommentOnlyRoot` seam fixes exactly that shape: an empty fragment on
 // React, a trailing `Html.none` on Feliz.  Vue/Svelte/Angular accept a

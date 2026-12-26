@@ -528,8 +528,8 @@ export async function asMigrator<D extends NodePgDatabase<any>, T>(
 ): Promise<T> {
   const url = process.env[migratorUrl];
   if (!url) return fn(db);
-  // Loaded by a computed specifier: the browser playground bundles this module
-  // and has no \`pg\`; it never sets MIGRATOR_DATABASE_URL, so it never gets here.
+  // Loaded by a computed specifier, so that a bundle for a host without \`pg\` still
+  // builds; such a host never sets MIGRATOR_DATABASE_URL.
   const load = (...parts: string[]): Promise<any> => import(parts.join(""));
   const { default: pg } = await load("p", "g");
   const { drizzle } = await load("drizzle-orm", "/node-postgres");

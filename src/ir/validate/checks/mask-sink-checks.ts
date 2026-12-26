@@ -41,12 +41,22 @@ import {
   unservedLineageInputs,
 } from "../../plan/mask-stores.js";
 import { projectionMaskReads } from "../../plan/projection-mask-reads.js";
-import type { BoundedContextIR, FieldIR, LoomModel, SystemIR } from "../../types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  ExprIR,
+  FieldIR,
+  LoomModel,
+  ProjectionIR,
+  SystemIR,
+} from "../../types/loom-ir.js";
 import { loweredUniqueKey } from "../../types/lowered.js";
 import { isQueryTimeProjection } from "../../types/projection.js";
+import { eachContextBody, entryName } from "../../util/bodies.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { fieldMask } from "../../util/mask-of.js";
 import { lifecycleGates } from "../../util/op-gates.js";
+import { typeLabel } from "../../util/type-label.js";
+import { walkExprDeep, walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { isNeverRead } from "../../util/wire-access.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { firstNonGateRef, GATE_ALLOWED_REFS } from "./query-checks.js";
@@ -97,7 +107,8 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
     ...ctx.projections.map((p) => ({ fields: p.stateFields })),
     ...ctx.workflows.map((w) => ({ fields: w.stateFields ?? [] })),
   ].some((h) => h.fields.some((f) => fieldMask(f) || f.access === "secret"));
-  if (!hides) return;
+  // A row computed from a sibling context's masked field hides a value too.
+  if (!hides && !ctx.projections.some((p) => p.query?.rowMasks ?? p.query?.joinMasks)) return;
   for (const { unit, via, exit, secret } of maskedAnswers(ctx)) {
     const source = `${ctx.name}/${unit}`;
     if (secret) {
@@ -246,6 +257,53 @@ export function validateProjectionMaskReads(
       });
     }
   }
+}
+
+/** A body that takes a field a mask may null off a projection's row must see
+ *  it as optional. */
+export function validateMaskedRowReads(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const masked = new Map(
+    ctx.projections.flatMap((p) => (p.query?.rowMasks ? [[p.name, p] as const] : [])),
+  );
+  if (masked.size === 0) return;
+  /** The rows each entry point binds, by its declaration: its answer names
+   *  them too. */
+  const bound = new Map<unknown, Map<string, ProjectionIR>>();
+  const told = new Set<string>();
+  eachContextBody(ctx, {}, (b) => {
+    const rows = bound.get(b.decl) ?? new Map<string, ProjectionIR>();
+    bound.set(b.decl, rows);
+    const visit = (e: ExprIR): void => {
+      if (e.kind !== "member" || e.receiver.kind !== "ref") return;
+      const p = rows.get(e.receiver.name);
+      if (!p?.query?.rowMasks?.some((m) => m.field === e.member)) return;
+      const field = p.stateFields.find((f) => f.name === e.member);
+      if (!field || field.optional || field.type.kind === "optional") return;
+      const at = `${b.source} ${p.name}.${field.name}`;
+      if (told.has(at)) return;
+      told.add(at);
+      diags.push({
+        severity: "error",
+        code: "loom.projection-select-optional",
+        message: diagMessage("loom.projection-select-optional#masked", {
+          reader: entryName(b),
+          name: p.name,
+          field: field.name,
+          type: typeLabel(field.type),
+        }),
+        source: b.source,
+        origin: p.origin,
+      });
+    };
+    if (b.form === "expr") walkExprDeep(b.expr, visit);
+    if (b.form !== "workflow") return;
+    for (const st of b.stmts)
+      walkWorkflowStmtsDeep(st, (n) => {
+        const p = n.kind === "projection-let" ? masked.get(n.projectionName) : undefined;
+        if (n.kind === "projection-let" && p) rows.set(n.name, p);
+      });
+    for (const st of b.stmts) walkWorkflowStmtExprsDeep(st, visit);
+  });
 }
 
 /** Every `exposed(…)`: a warning naming what it accepts, or an error when

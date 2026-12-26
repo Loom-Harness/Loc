@@ -1,3 +1,6 @@
+// The generated gated functions (D-GATED-WRITES): what a handler can write against
+// them, and what they do when they run.
+
 import ts from "typescript";
 import { beforeAll, describe, expect, it } from "vitest";
 import { gateNames } from "../../../src/generator/typescript/gates-builder.js";
@@ -237,6 +240,9 @@ async function run(body: string, sealed = false): Promise<unknown> {
     }).outputText;
     const require = (spec: string): Record<string, unknown> => {
       if (spec === "uuidv7") return { uuidv7: () => String(++ids) };
+      // The acts log and count; the packages behind that are absent here.
+      if (spec.endsWith("/platform/obs/als")) return { requestLog: () => ({ info: () => {} }) };
+      if (spec.endsWith("/platform/obs/metrics")) return { recordDomainOperation: () => {} };
       const to = new URL(`${spec}.ts`, `http://x/${file}`).pathname.slice(1);
       if (to === "desk/seal.repository.ts")
         return {
@@ -258,7 +264,7 @@ async function run(body: string, sealed = false): Promise<unknown> {
   };
   const { main } = load(
     "desk/x.ts",
-    `import { assertSettled } from "../platform/gate";
+    `import { assertPassed } from "../platform/gate";
 import { anonymousScope, principalScope, reactionScope } from "../platform/store";
 import { withWork } from "../platform/work";
 import * as ledgers from "./ledger.gates";
@@ -275,7 +281,7 @@ const open = (caller: any): any => {
 const as = (role: string): any => open(principalScope({ id: role, role }, null));
 const system: any = open(reactionScope({ id: "", role: "", isSystem: true }, null, "test"));
 const nobodys: any = open(anonymousScope());
-const order = (code = "A"): Promise<any> => orders.newOrder(system, { code });
+const order = (code = "A"): Promise<any> => orders.newOrder(as("agent"), { code });
 const told = async (f: () => unknown) => { try { await f(); return "ran"; } catch (e) { return (e as Error).message.split(":")[0]; } };
 export async function main() {
   const note: any = await notes.newNote(as("agent"), { title: "t", size: 1, tags: ["a"] });
@@ -286,14 +292,14 @@ export async function main() {
 }
 
 describe("the generated functions", () => {
-  it("judge a signed-in caller's create, and let a reaction's through", async () => {
+  it("judge every caller's create, a reaction's included", async () => {
     expect(
       await run(`return [
   await told(() => orders.newOrder(as("agent"), { code: "A" })),
   await told(() => orders.newOrder(as("manager"), { code: "A" })),
   await told(() => orders.newOrder(system, { code: "A" })),
 ];`),
-    ).toEqual(["ran", "Forbidden", "ran"]);
+    ).toEqual(["ran", "Forbidden", "Forbidden"]);
   });
 
   it("judge a create by a caller who is nobody", async () => {
@@ -308,8 +314,8 @@ describe("the generated functions", () => {
   it("keep a changed row from being saved while a second act was not awaited", async () => {
     expect(
       await run(`const once = await orders.shipOrder(as("agent"), await order(), "DHL");
-return [await told(() => { orders.archiveOrder(system, once); assertSettled(once); })];`),
-    ).toEqual(["archiveOrder was not awaited before the row was saved"]);
+return [await told(() => { orders.archiveOrder(system, once); assertPassed(once, "changed", "Order"); })];`),
+    ).toEqual(["archiveOrder was not awaited before the row was saved (UngatedRow)"]);
   });
 
   it("judge the row and the arguments as they are at the call", async () => {
@@ -382,12 +388,12 @@ return [
   it("keep a row from being saved while a queried gate is still open", async () => {
     expect(
       await run(
-        `const early = await told(() => { notes.relabelNote(as("agent"), note, "x"); assertSettled(note); });
+        `const early = await told(() => { notes.relabelNote(as("agent"), note, "x"); assertPassed(note, "changed", "Order"); });
 await new Promise((done) => setTimeout(done, 5));
-return [early, await told(() => assertSettled(note))];`,
+return [early, await told(() => assertPassed(note, "new", "Order"))];`,
         true,
       ),
-    ).toEqual(["relabelNote was not awaited before the row was saved", "ran"]);
+    ).toEqual(["relabelNote was not awaited before the row was saved (UngatedRow)", "ran"]);
   });
 
   it("run an event-sourced create and its operations", async () => {

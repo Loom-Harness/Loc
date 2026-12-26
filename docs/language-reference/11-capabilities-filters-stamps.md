@@ -116,7 +116,7 @@ query = from(record in Api.Sales.Order, where: (record.region == ^r) and (not re
 
 ::: tabs backend
 == node
-Persist-time, in the Drizzle upsert: `platform/audit-stamp.ts` holds one `stampInsert<Agg>` / `stampUpdate<Agg>` pair per stamping aggregate, so each save applies only its own aggregate's stamps. The insert branch stamps the create fields; the update branch overlays only the update fields (create-only columns stay immutable). A bare `currentUser` becomes the ambient actor id. A save with no signed-in user (seed, timer, reactor) takes the user whose request caused the work, else the all-zero system id:
+Persist-time, in the Drizzle write: `platform/audit-stamp.ts` holds one `stampInsert<Agg>` / `stampUpdate<Agg>` pair per stamping aggregate, so each save applies only its own aggregate's stamps. An insert stamps the create fields; an update overlays only the update fields (create-only columns stay immutable). A bare `currentUser` becomes the ambient actor id. A save with no signed-in user (seed, timer, reactor) takes the user whose request caused the work, else the all-zero system id:
 ```ts
 // platform/audit-stamp.ts
 export function stampInsertOrder<T extends Record<string, unknown>>(row: T): T {
@@ -291,26 +291,26 @@ aggregate Order is optimisticallyConcurrent, has crud {
 }
 ```
 
-On node the observer method returns the rows and the repository writes them in the save's transaction:
+The row is created by the [system principal](../auth.md#the-system-principal--currentuserissystem), not by the user whose write it follows: `currentUser.isSystem` is true in `X`'s `create` and its `requires` gate, and `causedBy` names the user. So a gate has to admit it, `requires currentUser.isSystem || …`; one that never does is refused (`loom.observe-gate-unsatisfiable`), and one that refuses for the row's own values fails the command with 403. The stamps of the row name the user whose save caused it. So `createdBy` on an observed row can name someone the gate would refuse if they created the row themselves: it says whose change led to the row, not that they were allowed to write one.
+
+On node the observer method returns what to create, and the repository creates and inserts it in the save's transaction:
 
 ```ts
 // order.ts
-_observeOnUpdate(persisted: Order): Ledger[] {
-  const appended: Ledger[] = [];
+_observeOnUpdate(persisted: Order): { into: "Ledger"; input: CreateInput<typeof Ledger> }[] {
+  const appended: { into: "Ledger"; input: CreateInput<typeof Ledger> }[] = [];
   if (this._qty !== persisted.qty) {
-    appended.push(Ledger.create({ note: this._title, qty: this._qty }));
+    appended.push({ into: "Ledger", input: { note: this._title, qty: this._qty } });
   }
   return appended;
 }
 
-// order.repository.ts, inside `save`'s `db.transaction(async (tx) => …)`
-if (persisted !== null) await this._writeAppended(aggregate._observeOnUpdate(persisted), pendingEvents, tx);
+// order.repository.ts, inside `save`'s `work.transaction(async (work) => …)`
+if (persisted !== null) await this._writeAppended(order._observeOnUpdate(persisted), work);
 
-private async _writeAppended(rows: readonly Ledger[], pendingEvents: ReturnType<Order["pullEvents"]>, tx: Tx): Promise<void> {
-  for (const row of rows) {
-    pendingEvents.push(...row.pullEvents());
-    if (row instanceof Ledger) await new LedgerRepository(tx, this.events).save(row);
-  }
+private async _writeAppended(rows: readonly { into: "Ledger"; input: CreateInput<typeof Ledger> }[], work: Work<StoreCaller>): Promise<void> {
+  const system = work.as(systemFor(work.caller, "observer of Order"));
+  for (const { input } of rows) await new LedgerRepository(work).insert(await newLedger(system, input));
 }
 ```
 

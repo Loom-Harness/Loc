@@ -45,7 +45,7 @@ const ROOTS = ["src/generator/typescript", "src/platform/hono"];
 const IMPORT_LITERAL = /["'`]import (type )?[{*\w]/;
 
 /** Live count — lower it in the PR that removes sites. */
-const CEILING = 80;
+const CEILING = 76;
 
 const SAME_LINE = /(\?|:|&&|\|\||=>|\bpush\(|\badd\(|\bunshift\()\s*$/;
 const PREV_LINE = /(\?|&&|\|\||=>)\s*$/;

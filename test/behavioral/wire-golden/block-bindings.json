@@ -1,0 +1,608 @@
+{
+  "case": "block-bindings",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/twice",
+      "status": 200,
+      "body": 3
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "marks": 0,
+            "rowVersion": 1,
+            "text": "first"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": 2,
+            "rowVersion": 1,
+            "text": "second"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": 3,
+            "rowVersion": 1,
+            "text": "third"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/either",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "marks": 0,
+        "rowVersion": 1,
+        "text": "old"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "marks": 0,
+            "rowVersion": 1,
+            "text": "old"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": 1,
+            "rowVersion": 1,
+            "text": "made"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/either",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "marks": 5,
+        "rowVersion": 2,
+        "text": "old"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "marks": 5,
+            "rowVersion": 2,
+            "text": "old"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": 1,
+            "rowVersion": 1,
+            "text": "made"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/arms",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "marks": 6,
+        "rowVersion": 3,
+        "text": "old"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "marks": 6,
+            "rowVersion": 3,
+            "text": "old"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": 1,
+            "rowVersion": 1,
+            "text": "made"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": 6,
+            "rowVersion": 1,
+            "text": "fits"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/arms",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "marks": 5,
+        "rowVersion": 4,
+        "text": "old"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "marks": 5,
+            "rowVersion": 4,
+            "text": "old"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": 1,
+            "rowVersion": 1,
+            "text": "made"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": 6,
+            "rowVersion": 1,
+            "text": "fits"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/after",
+      "status": 200,
+      "body": 6
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "marks": 6,
+            "rowVersion": 5,
+            "text": "old"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": 1,
+            "rowVersion": 1,
+            "text": "made"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": 6,
+            "rowVersion": 1,
+            "text": "fits"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": 0,
+            "rowVersion": 1,
+            "text": "inner"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/notes/{id}/mark",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/loops",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "marks": 4,
+        "rowVersion": 2,
+        "text": "a"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "marks": 1,
+        "rowVersion": 2,
+        "text": "b"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "marks": 4,
+            "rowVersion": 2,
+            "text": "a"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": 1,
+            "rowVersion": 2,
+            "text": "b"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": 4,
+            "rowVersion": 1,
+            "text": "copy"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/hidden",
+      "status": 200,
+      "body": 7
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "marks": 2,
+        "rowVersion": 3,
+        "text": "b"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "marks": 4,
+            "rowVersion": 2,
+            "text": "a"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": 2,
+            "rowVersion": 3,
+            "text": "b"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": 4,
+            "rowVersion": 1,
+            "text": "copy"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": 7,
+            "rowVersion": 2,
+            "text": "outer"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/remove",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "marks": 4,
+        "rowVersion": 2,
+        "text": "a"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Note {id} not found",
+        "instance": "/api/notes/{id}",
+        "params": {
+          "type": "Desk.Note"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "DELETE",
+      "path": "/api/notes/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/notes/{id}/mark",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/notes/{id}/mark",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/notes",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/twice",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/twice",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "PATCH",
+      "path": "/api/twice",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/twice",
+        "instance": "/api/twice",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/twice",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/twice",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin",
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/notes/{id}/mark",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "by is required",
+            "pointer": "/by"
+          }
+        ],
+        "instance": "/api/notes/{id}/mark",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

@@ -20,9 +20,8 @@ export class ApiError extends Error {
   // 422, carrying the per-field `errors[]`) so the form decoder
   // (`applyServerErrors`) can map field errors back onto inputs.
   body?: unknown;
-  // Explicit field declarations + constructor assignments, not
-  // parameter properties — the latter is non-erasable sugar Node's
-  // type stripping rejects; see src/generator/typescript/emit/value-objects.ts.
+  // Declared and assigned rather than written as parameter properties, which
+  // Node's type stripping rejects.
   constructor(status: number, message: string, body?: unknown) {
     super(message);
     this.status = status;
@@ -31,13 +30,9 @@ export class ApiError extends Error {
   }
 }
 
-// The wire's error contract is RFC 7807 `application/problem+json`:
-// `{ type, title, status, detail, instance, errors[] }` — the API
-// emits exactly that and never an `error` key, so the message a user reads
-// is `detail` (the domain sentence: "Order is still referenced and cannot be
-// deleted.") falling back to `title` (the reason phrase) and only then to the
-// bare status text.  Reading a non-existent key instead is what made every
-// failure render as "Conflict" / "Unprocessable Entity".
+// The message a user reads: an RFC 7807 body's `detail` ("Order is still
+// referenced and cannot be deleted."), else its `title`, else the bare status
+// text.
 function problemMessage(body: unknown, fallback: string): string {
   if (body && typeof body === "object") {
     const problem = body as { detail?: unknown; title?: unknown };
@@ -50,11 +45,9 @@ function problemMessage(body: unknown, fallback: string): string {
   return fallback;
 }
 
-// An error response is not guaranteed to be JSON: a gateway 502/504 answers
-// HTML, a proxy 413 answers plain text.  Parsing before the `response.ok` check threw
-// a `SyntaxError` from inside the client, so the status was lost and nothing
-// downstream (`applyServerErrors`, every `instanceof ApiError` branch) could
-// classify the failure.  Parse leniently and let the caller decide.
+// An error response is not always JSON: a gateway answers 502 with HTML, a proxy
+// 413 with plain text.  Such a body reads as null, so the caller still gets the
+// status.
 function parseBody(text: string): unknown {
   if (!text) return null;
   try {
@@ -189,15 +182,14 @@ async function rawUpload(path: string, form: FormData): Promise<unknown> {
 /**
  * One URL PATH SEGMENT, percent-encoded.
  *
- * Every generated call interpolates a caller-supplied value straight into the
+ * Every call puts a caller-supplied value straight into the
  * path -- `/customers/${pathSegment(id)}`, `/orders/${pathSegment(id)}/history` -- and the
  * value is not always a UUID: an id type can be a `string` the user chose, and
  * a find argument can be arbitrary text.  Unencoded, a `/` in it silently
  * re-routes the request to a different endpoint, a `?` truncates the path into
  * a query string, and a `#` drops everything after it before the request is
  * even sent.  `encodeURIComponent` is the correct escape for a path segment
- * (it encodes `/ ? # % & +` and spaces); a UUID passes through unchanged, so
- * the common case is byte-identical on the wire.
+ * (it encodes `/ ? # % & +` and spaces); a UUID passes through unchanged.
  *
  * Deliberately NOT applied inside `request()`: by then the segments have
  * already been concatenated into one string and are indistinguishable from the
@@ -207,9 +199,7 @@ async function rawUpload(path: string, form: FormData): Promise<unknown> {
  * `undefined` is in the parameter type because it is in the CALL SITES' type:
  * a by-id read hook takes `id: string | undefined` (it is `enabled: !!id`
  * guarded, so the URL is built but never fetched on the undefined pass).  The
- * interpolation this replaced was a bare `${id}`, and a template literal
- * accepts anything -- so narrowing the parameter to `string | number` did not
- * make those call sites safer, it just failed to compile them.  `String(...)`
+ * URL is never sent in that case.  `String(...)`
  * reproduces the old spelling exactly, `"undefined"` included.
  */
 export const pathSegment = (value: string | number | undefined): string =>
@@ -238,8 +228,7 @@ export type FileRef = {
  *
  * The value is a strong entity-tag -- QUOTED, per RFC 9110 §8.8.3, and byte
  * -identical to the `ETag` the read answered with.  `undefined` (the record
- * was never read into the cache) yields no header, which is exactly the
- * previous behaviour.
+ * was never read into the cache) sends no header.
  */
 export const ifMatch = (
   version: number | undefined,

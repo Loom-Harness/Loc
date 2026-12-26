@@ -36,7 +36,11 @@ import {
   readLadder,
   readLadderGates,
 } from "../../ir/plan/index.js";
-import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  EnrichedAggregateIR,
+  EnrichedBoundedContextIR,
+} from "../../ir/types/loom-ir.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
 import { isValueCollectionType } from "../../ir/util/value-collections.js";
 import { reasonPhrase, wireStatus } from "../../ir/util/wire-policy.js";
@@ -50,6 +54,7 @@ import { aggregateWireName, aggregateWireRef } from "./aggregate-wire-names.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
 import { mikroQueryMember } from "./emit/mikroorm-work.js";
+import { readOnlyRow } from "./gates-builder.js";
 import { instanceLocal } from "./instance-names.js";
 import {
   aggregateModule,
@@ -68,7 +73,14 @@ import {
   workMember,
 } from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
-import { recordedAnswer, recordsRow, servedArg, servedParam } from "./read-record.js";
+import {
+  recordedAnswer,
+  recordsRow,
+  requestWork,
+  servedArg,
+  servedParam,
+  workParam,
+} from "./read-record.js";
 import { renderTsExpr } from "./render-expr.js";
 import { hydrateRootExpr } from "./repository-find-hydrate.js";
 import {
@@ -85,28 +97,25 @@ const N = DOMAIN_NAMES.ts;
 const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
 
 /** The `<Base> = Concrete | …` discriminated-union type (TS structural union
- *  of the concrete domain classes). Lives in `domain/<base>.ts`.  `layout`
+ *  of the concretes' read-only rows). Lives in `domain/<base>.ts`.  `layout`
  *  only tunes the explanatory comment: TPH discriminates on a shared `kind`
  *  column; TPC discriminates structurally across per-concrete tables. */
 export function buildBaseUnionFile(
   base: EnrichedAggregateIR,
   concretes: EnrichedAggregateIR[],
+  ctx: BoundedContextIR,
   layout: "sharedTable" | "ownTable" = "sharedTable",
 ): string {
-  const imports = concretes.map(
-    (c) => `import type { ${c.name} } from "${aggregateModule(c.name)}";`,
-  );
   const discriminatorNote =
     layout === "sharedTable"
       ? "// (discriminated by the shared table's `kind` column at the data layer)."
       : "// (each concrete is its own table; the union is resolved per-table by the base reader).";
   return lines(
     "// Auto-generated.  Do not edit by hand.",
-    ...imports,
     "",
     `// Polymorphic ${base.name} — the tagged union of its concrete subtypes`,
     discriminatorNote,
-    `export type ${base.name} = ${concretes.map((c) => c.name).join(" | ")};`,
+    `export type ${base.name} = ${concretes.map((c) => readOnlyRow(c, ctx)).join(" | ")};`,
     "",
   );
 }
@@ -594,7 +603,7 @@ export function buildBaseRoutesFile(
     `export const ${SCHEMA_NAMES.response(B)} = z.discriminatedUnion("type", [${members.join(", ")}]).openapi("${SCHEMA_NAMES.response(B)}");`,
     `export const ${SCHEMA_NAMES.paged(base.name)} = z.object({ items: z.array(${SCHEMA_NAMES.response(B)}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${SCHEMA_NAMES.paged(base.name)}");`,
     "",
-    `export function ${N.stem(B)}Routes(repo: ${B}Repository${recorded ? `, db: ${TT.NodePgDatabase}<typeof ${TT.schema}>, events: ${TT.DomainEventDispatcher}` : ""}): ${T.OpenAPIHono} {`,
+    `export function ${N.stem(B)}Routes(repo: ${B}Repository${recorded ? workParam() : ""}): ${T.OpenAPIHono} {`,
     `  const app = newApp();`,
     "",
     ...(mounts("find")
@@ -616,7 +625,7 @@ export function buildBaseRoutesFile(
           ...handlerHead,
           `      const params = c.req.valid("query");`,
           `      const result = await repo.findPage(params.page, params.pageSize);`,
-          `      return ${kit("answer")}(c, ${recordedAnswer(list, readName("find"), "request")}, 200);`,
+          `      return ${kit("answer")}(c, ${recordedAnswer(list, readName("find"), "handed")}, 200);`,
           `    },`,
           `  );`,
           "",
@@ -704,7 +713,7 @@ function byIdRouteLines(
     `      const { id } = c.req.valid("param");`,
     `      const found = await repo.findById(${T.Ids}.${B}Id(id));`,
     `      if (!found) ${tsNotFoundThrow(B, "id")}`,
-    `      return ${kit("answer")}(c, ${recordedAnswer(`${aggregateWireRef(B)}(found${wireArgs})`, read, "request")}, 200);`,
+    `      return ${kit("answer")}(c, ${recordedAnswer(`${aggregateWireRef(B)}(found${wireArgs})`, read, "handed")}, 200);`,
     `    },`,
     `  );`,
     "",
@@ -713,5 +722,5 @@ function byIdRouteLines(
 
 /** The `createApp` mount line for a routed polymorphic read. */
 export function baseRoutesMount(base: EnrichedAggregateIR, records: boolean): string {
-  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${N.stem(base.name)}Routes(${openRepository(`${base.name}Repository`, "db", "events")}${records ? ", db, events" : ""}));`;
+  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${N.stem(base.name)}Routes(${openRepository(`${base.name}Repository`, "db", "events")}${records ? `, ${requestWork()}` : ""}));`;
 }

@@ -6,9 +6,11 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { buildLoomModel, generateSystemFiles } from "../../_helpers/index.js";
+import { livePages } from "../../_helpers/live-pages.js";
 
 const SRC = (design: string, framework = ""): string =>
-  bindUiApis(`
+  livePages(
+    bindUiApis(`
 system Shop {
   user { id: string  tenantId: string }
   auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
@@ -28,7 +30,8 @@ system Shop {
   deployable web { platform: web design: ${design} targets: api ui: Web port: 3001 auth: ui }
 }
 language Domain { term Organization { plural: Organizations } term Plan { plural: Plans } }
-`);
+`),
+  );
 
 const page = (files: Map<string, string>, path: string): string => {
   const hit = files.get(path);

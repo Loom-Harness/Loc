@@ -259,7 +259,7 @@ A domain `error` record is **HTTP-blind** — it carries no status code. The api
 |---|---|---|---|---|
 | `NotFound` | 404 | | `Forbidden` | 403 |
 | `ParseError` | 400 | | `ValidationError` / `DomainError` | 422 |
-| `TransportFailure` / `UnexpectedStatus` / `DeserializeError` | 502 | | `UniquenessConflict` / `ConcurrencyConflict` / `Disallowed` / `ReferencedInUse` | 409 |
+| `TransportFailure` / `UnexpectedStatus` / `DeserializeError` | 502 | | `UniquenessConflict` / `ConcurrencyConflict` / `Disallowed` / `Referenced` | 409 |
 | *(any other, user-declared)* | 500 → `loom.unmapped-error-status` | | | |
 
 The four 409 names are the **structural-conflict built-ins** the framework raises itself (a tripped `unique (…)`, an optimistic-lock miss, a `when` state gate, an FK `RESTRICT`); declaring an `error` with one of those names shadows the framework's status and warns (`loom.reserved-structural-error-name` — a warning, not an error; the model still generates).
@@ -283,8 +283,8 @@ For the `reserve(): string or OutOfStock` above, the error variant becomes a `40
 == node
 ```ts
 // <api>/order.routes.ts — the reserve handler
-const result = aggregate.reserve(body.sku);
-await repo.save(aggregate);
+const { row, result } = await reserveOrder(work, aggregate, body.sku);
+await repo.save(row);
 if (result.type === "OutOfStock") {
   return c.json({ ...result, type: "/errors/out-of-stock", title: "Out Of Stock", status: 409, detail: "Out Of Stock", instance: c.req.path }, 409, { "content-type": "application/problem+json" });
 }

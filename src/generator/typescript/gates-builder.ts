@@ -25,11 +25,12 @@ import {
   createLadder,
   destroyLadder,
   type GateCheck,
+  gatesReadParam,
   ladderGates,
   operationLadder,
-  rungReadsParam,
 } from "../../ir/plan/gate-ladder.js";
 import type {
+  AggregateIR,
   BoundedContextIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -40,7 +41,7 @@ import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { disallowedDetail } from "../../ir/util/denial-detail.js";
 import { existsReadsIn } from "../../ir/util/in-app-exists.js";
-import { isMergePatchUpdate } from "../../ir/util/merge-patch.js";
+import { isMergePatchUpdate, provenancedPatchFields } from "../../ir/util/merge-patch.js";
 import {
   createBodyUsesCurrentUser,
   operationBodyUsesCurrentUser,
@@ -51,6 +52,7 @@ import { gateForAnyPrincipal } from "../../ir/util/row-scope.js";
 import { lines } from "../../util/code-builder.js";
 import { lowerFirst, upperFirst } from "../../util/naming.js";
 import { refType, tsNamed } from "../_imports/ts.js";
+import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { aggregateGatesModule, aggregateModule, barrel } from "./layout.js";
 import { renderTsExpr, renderTsType } from "./render-expr.js";
@@ -64,7 +66,6 @@ export interface GateNames {
   readonly readOnly: string;
   readonly loaded: string;
   /** The class instance and the loaded row at once: what a store hands out. */
-  readonly stored: string;
   readonly changed: string;
   readonly fresh: string;
   readonly removed: string;
@@ -81,8 +82,9 @@ export interface GateNames {
 }
 
 /** The operations a body may run. */
-const publicOperations = (agg: Pick<EnrichedAggregateIR, "operations">): readonly OperationIR[] =>
-  agg.operations.filter((op) => op.visibility === "public");
+const bodyOperations = (agg: Pick<EnrichedAggregateIR, "operations">): readonly OperationIR[] =>
+  // `row.patch(cmd)` is an operation lowering writes, private to the handlers.
+  agg.operations.filter((op) => op.visibility === "public" || op.patch);
 
 /** The model names a gate or a parameter spells plainly. */
 const modelNames = (ctx: BoundedContextIR) => ({
@@ -116,7 +118,6 @@ export function gateNames(
   const fixed = {
     readOnly: take(`ReadOnly${A}`),
     loaded: take(`Loaded${A}`),
-    stored: take(`Stored${A}`),
     changed: take(`Changed${A}`),
     fresh: take(`New${A}`),
     removed: take(`Removed${A}`),
@@ -125,7 +126,7 @@ export function gateNames(
     mayDestroy: take(`mayDestroy${A}`),
     is: take(`is${A}`),
   };
-  const ops = publicOperations(agg);
+  const ops = bodyOperations(agg);
   const run = new Map(ops.map((op) => [op.name, take(`${lowerFirst(op.name)}${A}`)]));
   return {
     ...fixed,
@@ -153,6 +154,32 @@ const rungsOf = (ladder: readonly GateCheck[]): Rungs => ({
   late: ladderGates(ladder, "row-requires"),
 });
 
+/** The gates `may<Op><Agg>` holds: those that read no row.  A masked field of a patch
+ *  is judged only when it is sent, which that function is not told. */
+export const operationEntryGates = (op: OperationIR): readonly RequiresStmtIR[] =>
+  ladderGates(operationLadder(op, { readsIfMatch: false }), "requires").filter(
+    (g) => !(isMergePatchUpdate(op) && g.maskWriteOf !== undefined),
+  );
+const destroyGates = (agg: Pick<AggregateIR, "destroys">): Rungs =>
+  rungsOf(destroyLadder(canonicalDestroy(agg), { readsIfMatch: false }));
+export const destroyEntryGates = (agg: Pick<AggregateIR, "destroys">): readonly RequiresStmtIR[] =>
+  destroyGates(agg).early;
+
+/** Whether `<op><Agg>` runs a gate, so that it takes `onAllowed`. */
+export function pausesBeforeAct(op: OperationIR): boolean {
+  const { early, late } = rungsOf(operationLadder(op, { readsIfMatch: false }));
+  return early.length + late.length > 0 || (op.when !== undefined && queries([op.when]));
+}
+
+/** Whether `destroy<Agg>` runs a gate, so that it takes `onAllowed`. */
+export function destroyPauses(agg: Pick<AggregateIR, "destroys">): boolean {
+  const { early, late } = destroyGates(agg);
+  return early.length + late.length > 0;
+}
+
+/** What runs between the gates and the act. */
+const ON_ALLOWED = "onAllowed?: () => void | Promise<void>";
+
 /** Whether evaluating one of `exprs` asks the database. */
 const queries = (exprs: readonly ExprIR[]): boolean =>
   exprs.some((e) => existsReadsIn(e).length > 0);
@@ -172,6 +199,8 @@ const FRAME = [
   "input",
   "result",
   "gatedAsync",
+  "requestLog",
+  "recordDomainOperation",
   "ForbiddenError",
   "DisallowedError",
 ];
@@ -194,7 +223,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
    *  type is let go: a store whose rows are a user's refuses nobody itself. */
   const existsWork = `${T.own}(work) as never`;
   const { readOnly } = names;
-  const ops = publicOperations(agg);
+  const ops = bodyOperations(agg);
   const body: string[] = [];
 
   // A parameter that would shadow a name the function needs is bound with a
@@ -212,6 +241,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     const expr = gateForAnyPrincipal(g.expr);
     const pred = renderTsExpr(expr, {
       thisName: row,
+      readOnlyThis: true,
       principalExpr: "work.caller.user",
       existsWork,
       paramExpr,
@@ -247,8 +277,6 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     `/** ${A} as a body holds it: everything to read, nothing to change. */`,
     `export type ${readOnly} = ${TT.ReadOnlyRow}<${A}, ${operationMembers(ops)}>;`,
     `export type ${names.loaded} = ${TT.Loaded}<${readOnly}>;`,
-    "/** What the repository hands out: a body acts on it here, or calls it. */",
-    `export type ${names.stored} = ${A} & ${names.loaded};`,
     `export type ${names.changed} = ${TT.Changed}<${readOnly}>;`,
     `export type ${names.fresh} = ${TT.New}<${readOnly}>;`,
     "",
@@ -276,15 +304,8 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         frame(readsUser(gates) || passesUser, gates.length > 0 || passesUser),
         `input: ${TT.CreateInput}<typeof ${A}>`,
       ].join(", ")}): Promise<${names.fresh}> {`,
-      ...(gates.length > 0
-        ? [
-            // The one place that says a reaction's create runs no gate.
-            `  if (work.caller.kind !== "reaction") {`,
-            ...gates.map((g) => `    ${check(g, input)}`),
-            "  }",
-          ]
-        : []),
-      `  return ${A}.create(input${passesUser ? ", work.caller.user" : ""}) as unknown as ${names.fresh};`,
+      ...gates.map((g) => `  ${check(g, input)}`),
+      `  return ${T.pass}(${A}.create(input${passesUser ? ", work.caller.user" : ""}), "new") as unknown as ${names.fresh};`,
       "}",
     );
   }
@@ -299,8 +320,10 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     const exprs = [...exprsOf(all), ...(state ? [state] : [])];
     const patch = isMergePatchUpdate(op);
     const passesUser = operationBodyUsesCurrentUser(op);
+    const carried = patch ? provenancedPatchFields(op) : [];
     const params = op.params.map((p) => `${local(p.name)}: ${renderTsType(p.type)}`);
-    early(own.may, gates.early, rungReadsParam(ladder, "requires") ? params : []);
+    const entry = operationEntryGates(op);
+    early(own.may, entry, gatesReadParam(entry) ? params : []);
     if (patch) {
       body.push(
         "",
@@ -310,7 +333,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         "}",
       );
     }
-    const pauses = gates.late.length > 0 || state !== undefined;
+    const pauses = pausesBeforeAct(op);
     const run = [
       ...(patch
         ? op.params.map(
@@ -319,16 +342,27 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
           )
         : []),
       ...all.map((g) => check(g, local, patch)),
-      ...(pauses ? ["onAllowed?.();"] : []),
+      ...(pauses ? ["await onAllowed?.();"] : []),
+      // Announced once it is allowed: a refused act was not invoked.
+      renderHonoStoreLogCall(
+        "operationInvoked",
+        `aggregate: ${JSON.stringify(A)}, op: ${JSON.stringify(op.name)}, id: ${row}.id as string`,
+        T.requestLog,
+      ),
+      `${T.recordDomainOperation}(${JSON.stringify(A)}, ${JSON.stringify(op.name)});`,
       ...(state
         ? [
-            `if (!(${renderTsExpr(state, { thisName: row, paramExpr: local, existsWork })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
+            `if (!(${renderTsExpr(state, { thisName: row, readOnlyThis: true, paramExpr: local, existsWork })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
           ]
         : []),
-      `${op.returnType ? "const result = " : ""}writable(${row}).${N.method(lowerFirst(op.name))}(${[
+      `${op.returnType ? "const result = " : ""}${T.change}(${row}, ${JSON.stringify(own.run)}, () => writable(${row}).${N.method(lowerFirst(op.name))}(${[
         ...op.params.map((p) => local(p.name)),
         ...(passesUser ? ["work.caller.user"] : []),
-      ].join(", ")});`,
+        // A field the patch leaves out keeps its lineage.
+        ...(carried.length > 0
+          ? [`{ ${carried.map((n) => `${n}: patch.${N.field(n)} !== undefined`).join(", ")} }`]
+          : []),
+      ].join(", ")}));`,
       op.returnType
         ? `return { row: ${row} as unknown as ${acted}, result };`
         : `return ${row} as unknown as ${acted};`,
@@ -341,7 +375,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       frame(reads, reads || queries(exprs)),
       `${row}: ${taken}`,
       ...(patch ? [`patch: ${own.patch}`] : params),
-      ...(pauses ? ["onAllowed?: () => void"] : []),
+      ...(pauses ? [ON_ALLOWED] : []),
     ].join(", ");
     body.push(
       "",
@@ -358,7 +392,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
 
   const destroy = canonicalDestroy(agg);
   if (destroy) {
-    const gates = rungsOf(destroyLadder(destroy, { readsIfMatch: false }));
+    const gates = destroyGates(agg);
     const all = [...gates.early, ...gates.late];
     const reads = readsUser(all);
     early(names.mayDestroy, gates.early, []);
@@ -368,11 +402,11 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       `export async function ${names.destroy}(${[
         frame(reads, reads || queries(exprsOf(all))),
         `${row}: ${held}`,
-        ...(gates.late.length > 0 ? ["onAllowed?: () => void"] : []),
+        ...(all.length > 0 ? [ON_ALLOWED] : []),
       ].join(", ")}): Promise<${names.removed}> {`,
       ...all.map((g) => `  ${check(g, local)}`),
-      ...(gates.late.length > 0 ? ["  onAllowed?.();"] : []),
-      `  return ${row} as unknown as ${names.removed};`,
+      ...(all.length > 0 ? ["  await onAllowed?.();"] : []),
+      `  return ${T.pass}(${row}, "removed") as unknown as ${names.removed};`,
       "}",
     );
   }

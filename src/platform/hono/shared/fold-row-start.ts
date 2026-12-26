@@ -4,7 +4,7 @@
 
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
-import { renderModuleExpr as renderTsExpr } from "../../../generator/typescript/render-module-expr.js";
+import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import { type FoldRowSeed, foldRowSeeds } from "../../../ir/plan/index.js";
 import { isFlattenedValueObject, voLeaves } from "../../../ir/plan/value-object-columns.js";
 import type { EnrichedBoundedContextIR, ProjectionIR, TypeIR } from "../../../ir/types/loom-ir.js";
@@ -21,7 +21,7 @@ export function foldSeedLines(
     if (sd.kind === "default" && isFlattenedValueObject(sd.field.type, ctx)) {
       const tmp = `__seed_${sd.field.name}`;
       return {
-        pre: [`  const ${tmp} = ${renderTsExpr(sd.expr, { thisName: "state" })};`],
+        pre: [`  const ${tmp} = ${renderModuleExpr(sd.expr, { thisName: "state" })};`],
         entries: voLeafValues(sd.field.name, sd.field.type, ctx, tmp).map(
           (l) => `${l.prop}: ${l.value}`,
         ),
@@ -46,7 +46,7 @@ export function foldRowProps(p: ProjectionIR, ctx: EnrichedBoundedContextIR): st
  *  representation (decimal and money columns hold strings). */
 function tsRowSeed(sd: FoldRowSeed): string {
   if (sd.kind === "default") {
-    return toColumn(sd.field.type, renderTsExpr(sd.expr, { thisName: "state" }));
+    return toColumn(sd.field.type, renderModuleExpr(sd.expr, { thisName: "state" }));
   }
   switch (sd.zero) {
     case "int":
@@ -109,10 +109,20 @@ export function voLeafValues(
  *  projection carrying a money column.  Every other type stores as-is and
  *  renders byte-identically. */
 export function toColumn(t: TypeIR | undefined, value: string): string {
-  const p = unwrapOptional(t);
+  // An absent optional stays absent; a list converts element by element.
+  if (value === "null") return value;
+  if (t?.kind === "optional") {
+    const stored = toColumn(t.inner, value);
+    return stored === value ? value : `${value} == null ? null : ${stored}`;
+  }
+  if (t?.kind === "array") {
+    const element = toColumn(t.element, "__v");
+    return element === "__v" ? value : `(${value}).map((__v) => ${element})`;
+  }
+  const p = t;
   if (p?.kind !== "primitive") return value;
-  if (p.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-write", `(${value})`);
-  if (p.name === "decimal") return `String(${value})`;
+  if (p.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-write", value);
+  if (p.name === "decimal") return numericEncode(TS_NUMERIC, "decimal", "repo-write", value);
   return value;
 }
 

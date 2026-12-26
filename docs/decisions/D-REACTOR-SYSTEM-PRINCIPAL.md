@@ -30,6 +30,12 @@ are **evaluated against it** — never skipped.
   (`systemAdmits`, `src/ir/util/row-scope.ts`). A reactor that reaches a gate
   the system principal can never satisfy gets a compile-time **warning**,
   `loom.reactor-gate-unsatisfiable`.
+- **Seeds.** A first-boot `seed` row that goes through a `create` has no request
+  either: on node it runs as the system principal with no origin, as a timer's
+  tick does. A gate that can never admit it is the **error**
+  `loom.seed-gate-unsatisfiable` whatever the backend, although a frozen backend
+  seeds past the gate; on node one that refuses for what the database holds
+  stops the start, naming the dataset and the row.
 - **Tenancy.** Filters and stamps use the event's tenant. In-process, that is
   the tenant of the request that raised the event (the system principal copies
   the dispatching principal's tenancy claim and `orgPath`).
@@ -66,8 +72,9 @@ snapshots the raising frame's **event origin** — `{tenant, orgPath, causedBy}`
 - **Delivery:** the relay (per drained row) and the channel consumer (per
   received envelope) open an ambient frame whose principal IS the system
   principal of that origin, so the reactor's gates, tenant filters and stamps —
-  everything reading the ambient principal — see the event's tenant. No origin
-  (an auth-less producer, a timer-raised event) ⇒ the frame is not opened and
+  everything reading the ambient principal — see the event's tenant. A timer tick has no
+  request: the scheduler dispatches it in the system principal's frame with no
+  tenant. No origin (an auth-less producer) ⇒ the frame is not opened and
   the reactor runs tenant-less, exactly as before (fail-closed).
 
 A system principal propagates its own origin, so an event a reactor raises
@@ -92,4 +99,4 @@ auth (`channels.md` § Broker auth) is the boundary, not the attribute.
 `docs/tenancy.md`; `docs/workflow.md`; `docs/channels.md`;
 `src/ir/validate/checks/reactor-principal-checks.ts`.
 
-**Enforced by:** `test/fixtures/corpus/system-gate.ddd`
+**Enforced by:** `test/fixtures/corpus/system-gate.ddd`, `test/fixtures/corpus/seed-gated.ddd`, `test/ir/reactor-system-principal.test.ts`

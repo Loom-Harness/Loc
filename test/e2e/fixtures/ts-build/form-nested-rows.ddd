@@ -14,7 +14,7 @@ system NestedRows {
     }
   }
   api SalesApi has routes(of: Sales)
-  ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  ui Web has pages(of: [SalesApi]), home { }
   storage db { type: postgres }
   resource state { for: Quoting, kind: state, use: db }
   deployable api { platform: node  contexts: [Quoting]  dataSources: [state]  serves: SalesApi  port: 3000 }

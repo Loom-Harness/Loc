@@ -223,7 +223,7 @@ language Domain { term Order { plural: Orders } }
     const { files } = await emit(RETRIEVAL_SRC);
     const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain(
-      "async findBulkOrders(min: number, page?: { offset?: number; limit?: number }): Promise<StoredOrder[]>",
+      "async findBulkOrders(min: number, page?: { offset?: number; limit?: number }): Promise<LoadedOrder[]>",
     );
     // where → FilterQuery (enum value + scalar $gte), page → limit/offset,
     // sort → orderBy.
@@ -403,14 +403,14 @@ language Domain { term Order { plural: Orders } }
     );
     // …so the plain read states only its own where…
     expect(repo).toContain(
-      'async findActive(customer: string, page?: { offset?: number; limit?: number }): Promise<StoredOrder[]> {\n    return this.#query(async (em) => {\n      const rows = await em.find(OrderRow, { customer: customer }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
+      'async findActive(customer: string, page?: { offset?: number; limit?: number }): Promise<LoadedOrder[]> {\n    return this.#query(async (em) => {\n      const rows = await em.find(OrderRow, { customer: customer }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
     );
     // …and a read that bypasses it by name or with `*` switches that filter off.
     expect(repo).toContain(
-      'async findFirstOrdersWithDeletedIgnoringSoftDeletable(customer: string): Promise<StoredOrder | null> {\n    return this.#query(async (em) => {\n      const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
+      'async findFirstOrdersWithDeletedIgnoringSoftDeletable(customer: string): Promise<LoadedOrder | null> {\n    return this.#query(async (em) => {\n      const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
     );
     expect(repo).toContain(
-      'async findFirstOrdersReallyAllIgnoringAll(customer: string): Promise<StoredOrder | null> {\n    return this.#query(async (em) => {\n      const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
+      'async findFirstOrdersReallyAllIgnoringAll(customer: string): Promise<LoadedOrder | null> {\n    return this.#query(async (em) => {\n      const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
     );
   });
 });
@@ -534,15 +534,13 @@ language Domain { term Widget { plural: Widgets } term Gadget { plural: Gadgets 
     expect(seed).not.toContain("drizzle");
     expect(seed).toContain("type Db = EntityManager;");
     // Domain-`create` path via the mikro repository.
+    expect(seed).toContain("const widgetRepo = new WidgetRepository(work);");
     expect(seed).toContain(
-      "const widgetRepo = new WidgetRepository(ambientWork(db, NoopDomainEventDispatcher));",
+      'widgetRepo.insert(await newWidget(work, { name: "Alpha", size: 1, tier: Tier.Free }))',
     );
-    expect(seed).toContain(
-      'await widgetRepo.save(Widget.create({ name: "Alpha", size: 1, tier: Tier.Free }));',
-    );
-    // Raw path + the _seed marker via the connection.
-    expect(seed).toContain('await db.getConnection().execute("INSERT INTO \\"widgets\\"');
-    expect(seed).toContain('db.getConnection().execute(\'SELECT 1 FROM "api".__seed');
+    // Raw path + the _seed marker in the transaction of the dataset.
+    expect(seed).toContain('await db.execute("INSERT INTO \\"widgets\\"');
+    expect(seed).toContain('db.execute(\'SELECT 1 FROM "api".__seed');
     // Mikro CLI inits the ORM and seeds the migrated schema; it never diffs it.
     const cli = files.get("api/host/seed-cli.ts")!;
     expect(cli).toContain('import { MikroORM } from "@mikro-orm/postgresql";');
@@ -1567,7 +1565,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
           emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          send MarkTrackedShipment { id: s.shipment }
+          send MarkTracked { id: s.shipment }
         }
       }
     }
@@ -1715,7 +1713,7 @@ language Domain { term Doc { plural: Docs } }
     const repo = files.get("api/o/doc.repository.ts")!;
     // The method whose signature names `User` — if this stops being emitted the
     // assertion below would pass vacuously, so pin it first.
-    expect(repo).toContain("toWireMasked(doc: Doc, currentUser: User | null)");
+    expect(repo).toContain("toWireMasked(doc: ReadOnlyDoc, currentUser: User | null)");
     expect(repo).toContain('import type { User } from "../platform/auth/user-types";');
   });
 });

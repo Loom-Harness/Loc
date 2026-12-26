@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { livePages } from "../../_helpers/live-pages.js";
 
 // ---------------------------------------------------------------------------
 // Audit #2864 § Papercuts — a value-object collection's ROW sub-fields must
@@ -38,7 +39,8 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 /** The React pack families whose `field-input-array` row arm renders pickers. */
 const REACT_PACKS = ["mantine", "chakra", "mui", "shadcn"] as const;
 
-const SOURCE = (design: string): string => `
+const SOURCE = (design: string): string =>
+  livePages(`
 system Freight {
   subdomain Ops {
     context Shipping has handlers {
@@ -56,7 +58,7 @@ system Freight {
   deployable web { platform: web, targets: api, ui: Web { OpsApi: api }, port: 3000, design: ${design} }
 }
 language Domain { term Location { plural: Locations } term Voyage { plural: Voyages } term Cargo { plural: Cargos } }
-`;
+`);
 
 /** The scaffolded Create page — where the `Leg[]` subform is rendered. */
 async function cargoNewPage(design: string): Promise<string> {
