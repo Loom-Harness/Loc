@@ -113,9 +113,7 @@ export function renderHatchWrapper(
   // The events the hand-written body raised, their files checked in its unit of work.
   const admits = (pad: string): string[] =>
     hatch.ctx.emit && Object.keys(bodyRaisedFilePaths(ctx)).length > 0
-      ? [
-          `${pad}for (const ev of workflowEvents) await ${WORK}.run((db) => ${T.admitEventFiles}(ev, db));`,
-        ]
+      ? [`${pad}for (const ev of workflowEvents) await ${T.admitEventFiles}(ev, ${WORK});`]
       : [];
   const raised = (pad: string): string[] =>
     hatch.ctx.emit ? [...admits(pad), raiseCollected(pad)] : [];

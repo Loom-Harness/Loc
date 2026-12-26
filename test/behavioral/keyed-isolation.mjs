@@ -344,6 +344,9 @@ const checkPool = (databaseUrl, persistence) =>
     },
   );
 
+/** The tenant a block enters: one the registry holds. */
+const TENANT = "a0000000-0000-4000-8000-000000000001";
+
 /** `foreign-id-two-databases.ddd` with a workflow that creates a customer in one database
  *  and orders for it in the other. */
 function blockSource() {
@@ -384,7 +387,7 @@ const checkBlock = (databaseUrl) =>
     databaseUrl,
     "drizzle",
     blockSource(),
-    { dir: "d", name: "block_pool", extra: ["DATABASE_URL_PG"], claims: { id: "mona", tenantId: "acme", role: "manager" } },
+    { dir: "d", name: "block_pool", extra: ["DATABASE_URL_PG"], claims: { id: "mona", tenantId: TENANT, role: "manager" } },
     async ({ env, post, check, log }) => {
       const run = (name) => post("/workflows/welcome", { name }).then((r) => r.status, (e) => e.name);
       const one = await run("one");
@@ -394,7 +397,7 @@ const checkBlock = (databaseUrl) =>
       check("block: thirty at once all answer, each with its row", answers.every((s) => s === 204) && n === 31, { answers, n, log: log() });
       const customer = idOf(await post("/customers", { name: "Ada" }));
       const place = (i) =>
-        post("/place-in", { tenant: "acme", item: `t${i}`, customer }, `with-${i}`).then((r) => r.status, (e) => e.name);
+        post("/place-in", { tenant: TENANT, item: `t${i}`, customer }, `with-${i}`).then((r) => r.status, (e) => e.name);
       const placed = await Promise.all(Array.from({ length: 30 }, (_, i) => place(i)));
       const [{ m }] = await query(env.DATABASE_URL_PG, "select count(*)::int as m from orders.orders where item like 't%'");
       check("with: thirty keyed `with currentTenant` blocks at once all answer, each with its row", placed.every((s) => s === 200) && m === 30, { placed, m, log: log() });

@@ -25,7 +25,7 @@ import { ref } from "../../_imports/symbol.js";
 // so consumer-side idempotency markers dedup broker redeliveries.
 
 import { DELIVERY_ENVELOPE } from "../../../ir/plan/delivery.js";
-import type { EventIR, TypeIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
+import type { EventIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import {
@@ -36,8 +36,8 @@ import {
 } from "../../_channels/bindings.js";
 import { CHANNEL_CONSUMER, CHANNEL_RECONNECT } from "../../_channels/delivery-policy.js";
 import { decodeField, type WireValueObjectFields } from "../../_channels/wire-codec.js";
-import { jsGlobal, tsImportSlot, tsNamed } from "../../_imports/ts.js";
-import { freshName, TS_RUNTIME } from "../../_symbols/plan.js";
+import { jsGlobal, refType, tsImportSlot, tsNamed, tsPrivate } from "../../_imports/ts.js";
+import { TS_RUNTIME } from "../../_symbols/plan.js";
 import { tsEnvelopeInstant } from "../codec-spelling.js";
 import { authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { T, TT } from "../ts-symbols.js";
@@ -129,45 +129,7 @@ export function renderChannelsModule(
     .filter((b) => b.retention === "ephemeral" && b.events.some((ev) => captured.has(ev)))
     .map((b) => b.address);
   const carried = carriedEvents.filter((e) => routed.has(e.name));
-  // Which domain-type imports the decoders reach for.  Same walk
-  // `emit/events.ts` does for the event interfaces themselves — the decoder
-  // names the very types those interfaces declare, so the two agree by
-  // construction.
-  // A VO the decoder REBUILDS (`new Price(…)`) is a value import, and its
-  // own field types are reached too — a `money` or an enum inside it needs
-  // the same import a top-level field of that type would.
-  const voImports = new Set<string>();
-  const voValueImports = new Set<string>();
-  const enumImports = new Set<string>();
-  let decoderUsesDecimal = false;
-  const visitType = (t: TypeIR): void => {
-    if (t.kind === "valueobject" || t.kind === "entity") {
-      const fields = t.kind === "valueobject" ? vos.get(t.name) : undefined;
-      if (fields && !voValueImports.has(t.name)) {
-        voValueImports.add(t.name);
-        for (const f of fields) visitType(f.type);
-      } else if (!fields) voImports.add(t.name);
-    }
-    if (t.kind === "enum") enumImports.add(t.name);
-    if (t.kind === "primitive" && t.name === "money") decoderUsesDecimal = true;
-    if (t.kind === "array") visitType(t.element);
-    if (t.kind === "optional") visitType(t.inner);
-  };
-  for (const ev of carried) for (const f of ev.fields) visitType(f.type);
-  for (const n of voValueImports) voImports.delete(n);
-  const domainTypeImports = [...voImports, ...enumImports].sort();
-  const domainValueImports = [...voValueImports].sort();
-  const eventImports = [
-    ...carried.map((e) => e.name),
-    "DomainEvent",
-    "DomainEventDispatcher",
-  ].sort();
-  // The decoded-event alias sits beside every event and value-object name the
-  // module imports, so it takes a spelling none of them holds.
-  const consumedType = freshName(
-    TS_RUNTIME.consumedEvent,
-    new Set([...eventImports, ...domainTypeImports, ...domainValueImports]),
-  );
+  const consumedType = tsPrivate(TS_RUNTIME.consumedEvent);
   return (
     lines(
       "// Auto-generated.",
@@ -176,16 +138,12 @@ export function renderChannelsModule(
       "// the consumer loop feeds received events into the same in-process",
       "// dispatcher local reactors use.",
       tsImportSlot("amqplib"),
-      decoderUsesDecimal ? 'import Decimal from "decimal.js";' : null,
+      tsImportSlot("decimal.js"),
       tsImportSlot("ioredis"),
       tsImportSlot("kafkajs"),
-      `import type { ${eventImports.join(", ")} } from "${barrel("events")}";`,
+      tsImportSlot(barrel("events")),
       tsImportSlot(barrel("ids")),
-      domainValueImports.length > 0
-        ? `import { ${[...domainValueImports, ...domainTypeImports.map((n) => `type ${n}`)].join(", ")} } from "${barrel("value-objects")}";`
-        : domainTypeImports.length > 0
-          ? `import type { ${domainTypeImports.join(", ")} } from "${barrel("value-objects")}";`
-          : null,
+      tsImportSlot(barrel("value-objects")),
       tsImportSlot(authModule("middleware")),
       tsImportSlot("node:crypto"),
       `import { baseLogger } from "${obsModule("log")}";`,
@@ -765,7 +723,7 @@ export function renderChannelsModule(
       // The rest is the event's own fields; widening it to the envelope's
       // `Record<string, unknown>` is an ordinary, checked assignment.
       "function envelopeFor(",
-      `  event: DomainEvent & { readonly ${DELIVERY_ENVELOPE.eventIdKey}?: string; readonly ${DELIVERY_ENVELOPE.destinationKey}?: string; readonly ${DELIVERY_ENVELOPE.frameKey}?: boolean },`,
+      `  event: ${TT.DomainEvent} & { readonly ${DELIVERY_ENVELOPE.eventIdKey}?: string; readonly ${DELIVERY_ENVELOPE.destinationKey}?: string; readonly ${DELIVERY_ENVELOPE.frameKey}?: boolean },`,
       "  address: string,",
       "): EventEnvelope {",
       `  const { type, ${DELIVERY_ENVELOPE.eventIdKey}, ${DELIVERY_ENVELOPE.destinationKey}: _destination, ${DELIVERY_ENVELOPE.frameKey}: _frame, ...fields } = event;`,
@@ -879,7 +837,7 @@ export function renderChannelsModule(
       "  opts: { fromRelay?: boolean } = {},",
       `): ${TT.DomainEventDispatcher} {`,
       "  return {",
-      "    async dispatch(event: DomainEvent): Promise<void> {",
+      `    async dispatch(event: ${TT.DomainEvent}): Promise<void> {`,
       // A relayed channel row names the address it is published to; a relayed
       // listener row names no channel and re-enters the local chain.
       `      const destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
@@ -949,7 +907,7 @@ export function renderChannelsModule(
       " * consumer-side idempotency marker.  It is NOT a declared field of any",
       " * event, so it is typed on the way in rather than cast past the type",
       " * system — the reactor reads it back off this exact shape. */",
-      `type ${consumedType}<E extends DomainEvent> = E & { readonly ${DELIVERY_ENVELOPE.eventIdKey}: string };`,
+      `type ${consumedType}<E extends ${TT.DomainEvent}> = E & { readonly ${DELIVERY_ENVELOPE.eventIdKey}: string };`,
       "",
       "/** Per-event-type wire decoders — the typed inverse of the envelope",
       " * `data` the producer publishes.",
@@ -968,10 +926,10 @@ export function renderChannelsModule(
       " * host form.  A decoder that stopped at the wire form does not build. */",
       "const CHANNEL_EVENT_DECODERS: Record<",
       "  string,",
-      `  ((data: Record<string, unknown>, eventId: string) => ${consumedType}<DomainEvent>) | undefined`,
+      `  ((data: Record<string, unknown>, eventId: string) => ${consumedType}<${TT.DomainEvent}>) | undefined`,
       "> = {",
       ...carried.flatMap((ev) => [
-        `  ${ev.name}: (data, eventId): ${consumedType}<${ev.name}> => ({`,
+        `  ${ev.name}: (data, eventId): ${consumedType}<${refType(tsNamed(barrel("events"), ev.name))}> => ({`,
         `    type: ${JSON.stringify(ev.name)},`,
         ...ev.fields.map((f) => `    ${f.name}: ${decodeField("data", f, TS_WIRE_DECODE, vos)},`),
         `    ${DELIVERY_ENVELOPE.eventIdKey}: eventId,`,
@@ -987,7 +945,7 @@ export function renderChannelsModule(
       "  type: string,",
       "  data: Record<string, unknown>,",
       "  eventId: string,",
-      `): ${consumedType}<DomainEvent> | null {`,
+      `): ${consumedType}<${TT.DomainEvent}> | null {`,
       "  const decode = CHANNEL_EVENT_DECODERS[type];",
       "  return decode ? decode(data, eventId) : null;",
       "}",

@@ -24,6 +24,10 @@ system Perms {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
+      // A block enters only a tenant the registry holds.
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+      }
 
       policy {
         write Org requires currentUser.tenantId == "root"
@@ -43,7 +47,7 @@ system Perms {
       }
 
       seed default raw {
-        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "acme", user: "ada", role: "admin", name: "Ada", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ada", role: "admin", name: "Ada", status: "active" }
       }
     }
   }
@@ -62,34 +66,34 @@ system Perms {
   }
 
   test e2e "a member's permissions are the role's grants, not the token's" against d {
-    as { id: "ada", tenantId: "acme", permissions: [] }
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
     PermsApi.createMember(email: "cleo@x.test", role: "clerk")
     PermsApi.createMember(email: "max@x.test", role: "manager")
     let o = PermsApi.createOrder(title: "Desk")
-    as { id: "cleo", tenantId: "acme", email: "cleo@x.test", emailVerified: true, permissions: ["shop.ordersClose"] }
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "cleo@x.test", emailVerified: true, permissions: ["shop.ordersClose"] }
     expect(PermsApi.closeOrder(id: o.id)).toThrow(403)
-    as { id: "max", tenantId: "acme", email: "max@x.test", emailVerified: true, permissions: [] }
+    as { id: "max", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "max@x.test", emailVerified: true, permissions: [] }
     PermsApi.closeOrder(id: o.id)
     expect(PermsApi.getOrderById(id: o.id).open).toBe(false)
   }
 
   test e2e "the token's permissions do not admit a member to a gate their role does not grant" against d {
-    as { id: "ada", tenantId: "acme", permissions: [] }
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
     PermsApi.createMember(email: "mia@x.test", role: "manager")
-    as { id: "mia", tenantId: "acme", email: "mia@x.test", emailVerified: true, permissions: ["shop.membersAdd"] }
+    as { id: "mia", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "mia@x.test", emailVerified: true, permissions: ["shop.membersAdd"] }
     expect(PermsApi.createMember(email: "zoe@x.test", role: "clerk")).toThrow(403)
-    as { id: "ada", tenantId: "acme", permissions: [] }
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
     PermsApi.createMember(email: "zoe@x.test", role: "clerk")
-    as { id: "zoe", tenantId: "acme", email: "zoe@x.test", emailVerified: true, permissions: [] }
+    as { id: "zoe", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "zoe@x.test", emailVerified: true, permissions: [] }
     expect(PermsApi.myMemberships().first().role).toBe("clerk")
   }
 
   test e2e "the erasure fan-out runs as the system principal" against d {
-    as { id: "ada", tenantId: "acme", permissions: [] }
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
     let f = PermsApi.createMember(email: "fay@x.test", role: "clerk")
-    as { id: "fay", tenantId: "acme", email: "fay@x.test", emailVerified: true, permissions: [] }
+    as { id: "fay", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "fay@x.test", emailVerified: true, permissions: [] }
     let r = PermsApi.createMemberErasure(user: "fay")
-    as { id: "ada", tenantId: "acme", permissions: [] }
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
     expect(PermsApi.getMemberById(id: f.id).status).toBe(erased)
     // A shared event starts the fan-out workflow, so its instance has no tenant
     // and no reader: its instance reads are closed.

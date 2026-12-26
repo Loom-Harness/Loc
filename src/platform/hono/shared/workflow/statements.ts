@@ -365,7 +365,7 @@ export function honoWorkflowStmtTarget(
           : [
               `${indent}{`,
               `${indent}  const raised: ${TT.Events}.DomainEvent = ${event};`,
-              `${indent}  await ${WORK}.run((db) => ${T.admitEventFiles}(raised, db));`,
+              `${indent}  await ${T.admitEventFiles}(raised, ${WORK});`,
               `${indent}  workflowEvents.push(raised);`,
               `${indent}}`,
             ];

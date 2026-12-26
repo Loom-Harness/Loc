@@ -20,9 +20,9 @@ export interface RequestContext {
    *  typed. */
   currentUser: unknown;
   /** Who a refusal raised in this frame is answered to, where that is not
-   *  `currentUser` alone: a `with` block runs as somebody else, and its error
+   *  `currentUser`: a `with currentUser` block runs as somebody else, and its error
    *  still goes to the caller of the request.  Read by `answerMayCarry`. */
-  answersTo?: readonly unknown[];
+  answersTo?: { readonly user: unknown };
   /** The principal's id, stamped by auth alongside currentUser — null before
    *  auth has run / when the deployable carries no auth.  The carrier's
    *  who-computed slice that audit / provenance read. */
@@ -59,25 +59,14 @@ export function requestContext(): RequestContext | undefined {
 }
 
 /** Whether a refusal raised here may carry a value `sees` guards: it holds for
- *  everyone the answer goes to, and there is somebody.  It decides for the `params` of
+ *  whom the answer goes to, and there is somebody.  It decides for the `params` of
  *  a refused rule, which depend on who is asking.  A body that answers such a value
  *  itself never gets here: a model where one would is refused by the same rule, before
  *  this code is written. */
 export function answerMayCarry<User>(sees: (user: User) => boolean): boolean {
   const frame = requestContext();
-  return answersTo(frame).every((user) => user != null && sees(user as User));
-}
-
-const answersTo = (frame: RequestContext | undefined): readonly unknown[] =>
-  frame?.answersTo ?? [frame?.currentUser];
-
-/** `answersTo` inside a `with currentTenant` block that `frame` enters as
- *  `there`.  The caller is judged twice, by their role at home and by the one
- *  they hold there: a role in one tenant shows nothing of another.  Entered as
- *  somebody else, what the caller may see there is unknown, so nobody does. */
-export function answersToThere(frame: RequestContext, there: unknown): readonly unknown[] {
-  const readers = answersTo(frame);
-  return [...readers, readers.at(-1) === frame.currentUser ? there : null];
+  const user = frame?.answersTo ? frame.answersTo.user : frame?.currentUser;
+  return user != null && sees(user as User);
 }
 
 /** Run `fn` inside a fresh CHILD frame of the current request context: a new

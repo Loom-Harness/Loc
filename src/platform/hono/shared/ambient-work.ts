@@ -46,6 +46,9 @@ export interface WorkPlan {
   readonly reacts: boolean;
   /** It keeps state in several databases. */
   readonly several: boolean;
+  /** Then the databases a `with` block reads as it opens: the registry's, and the
+   *  memberships'. */
+  readonly doorReads?: readonly string[];
 }
 
 function renderAmbientWork(plan: WorkPlan): string {
@@ -106,6 +109,19 @@ function renderAmbientWork(plan: WorkPlan): string {
   )}\n`;
 }
 
+/** The frame's body, with what the block's own reads run on: the open transaction, or
+ *  that of each database they are on. */
+function opening({ several, doorReads = [] }: WorkPlan, call: string): string[] {
+  if (!several) return [`  return work.run((db) => ${call} db));`];
+  const names = [...new Set(doorReads)];
+  const handles = names.map((name, i) => `[${JSON.stringify(name)}, db${i + 1}]`).join(", ");
+  const open = names.reduceRight(
+    (inner, name, i) => `work.on(${JSON.stringify(name)}).run((db${i + 1}) => ${inner})`,
+    `${call} new ${T.OpenHandles}([${handles}]))`,
+  );
+  return [`  return ${open};`];
+}
+
 /** The two `with` blocks as `callers.ts` has them, for as long as something a block
  *  calls still reads the ambient frame: they open that frame too. */
 function renderFrames(plan: WorkPlan): string[] {
@@ -118,7 +134,7 @@ function renderFrames(plan: WorkPlan): string[] {
     "  entry: { site: string },",
     "  body: (work: Work<SignedIn>) => Promise<T>,",
     "): Promise<T> {",
-    `  return work.run((db) => ${run}, entry, () => body(work.as(ambientCaller())), db));`,
+    ...opening(plan, `${run}, entry, () => body(work.as(ambientCaller())),`),
     "}",
   ];
   return [

@@ -271,12 +271,9 @@ const STMT: {
   },
   "for-each": (s, w, body) => {
     // A tenant loop hands out ids, never a row another tenant owns.
-    bind(
-      body,
-      s.var,
-      s.over === "rows" && carries(w.ctx, s.iterable, w.rows),
-      s.over === "rows" ? blocksOf(w, s.iterable) : undefined,
-    );
+    if (s.over === "rows")
+      bind(body, s.var, carries(w.ctx, s.iterable, w.rows), blocksOf(w, s.iterable));
+    else bind(body, s.var, false);
     return [];
   },
   "variant-match": (s, w, body) => {

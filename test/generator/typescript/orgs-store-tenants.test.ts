@@ -39,9 +39,9 @@ async function store(closable: boolean, usingMikro: boolean, rows: Row[]) {
     renderOrgsStore({
       sys,
       usingMikro,
-      asked: undefined,
+      asked: closableRegistry(sys),
       admission: undefined,
-      listsTenants: { closable: closableRegistry(sys) },
+      listsTenants: true,
     }),
   );
   const pages: string[] = [];

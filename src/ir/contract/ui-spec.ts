@@ -259,6 +259,7 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
     expr,
     source: keep,
     maskWriteOf: deny("mask enforcement is server-side"),
+    maskLookup: deny("mask enforcement is server-side"),
     origin: drop,
   },
   let: { name: keep, expr, type: typeRule, origin: drop },

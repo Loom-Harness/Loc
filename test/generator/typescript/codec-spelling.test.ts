@@ -4,6 +4,7 @@
 // equivalence of the money regex to the fact's grammar.
 
 import { describe, expect, it } from "vitest";
+import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import {
   drizzleIdColumn,
   drizzleScalarColumn,
@@ -21,21 +22,25 @@ import type { TypeIR } from "../../../src/ir/types/loom-ir.js";
 
 describe("drizzle columns", () => {
   it("spells each scalar column as the schema emitter always has", () => {
-    expect(drizzleScalarColumn("int", "n")).toBe('integer("n")');
-    expect(drizzleScalarColumn("long", "n")).toBe('bigint("n", { mode: "number" })');
-    expect(drizzleScalarColumn("decimal", "n")).toBe('numeric("n")');
-    expect(drizzleScalarColumn("money", "n")).toBe('numeric("n", { precision: 19, scale: 4 })');
-    expect(drizzleScalarColumn("string", "n")).toBe('text("n")');
-    expect(drizzleScalarColumn("bool", "n")).toBe('boolean("n")');
-    expect(drizzleScalarColumn("date", "n")).toBe('date("n", { mode: "string" })');
-    expect(drizzleScalarColumn("datetime", "n")).toBe('timestamp("n", { withTimezone: true })');
-    expect(drizzleScalarColumn("guid", "n")).toBe('uuid("n")');
-    expect(drizzleScalarColumn("json", "n")).toBe('jsonb("n")');
-    expect(drizzleScalarColumn("File", "n")).toBe('jsonb("n")');
+    expect(spellMarkers(drizzleScalarColumn("int", "n"))).toBe('integer("n")');
+    expect(spellMarkers(drizzleScalarColumn("long", "n"))).toBe('bigint("n", { mode: "number" })');
+    expect(spellMarkers(drizzleScalarColumn("decimal", "n"))).toBe('numeric("n")');
+    expect(spellMarkers(drizzleScalarColumn("money", "n"))).toBe(
+      'numeric("n", { precision: 19, scale: 4 })',
+    );
+    expect(spellMarkers(drizzleScalarColumn("string", "n"))).toBe('text("n")');
+    expect(spellMarkers(drizzleScalarColumn("bool", "n"))).toBe('boolean("n")');
+    expect(spellMarkers(drizzleScalarColumn("date", "n"))).toBe('date("n", { mode: "string" })');
+    expect(spellMarkers(drizzleScalarColumn("datetime", "n"))).toBe(
+      'timestamp("n", { withTimezone: true })',
+    );
+    expect(spellMarkers(drizzleScalarColumn("guid", "n"))).toBe('uuid("n")');
+    expect(spellMarkers(drizzleScalarColumn("json", "n"))).toBe('jsonb("n")');
+    expect(spellMarkers(drizzleScalarColumn("File", "n"))).toBe('jsonb("n")');
   });
 
   it("spells an id column as the guid's uuid", () => {
-    expect(drizzleIdColumn("id")).toBe('uuid("id")');
+    expect(spellMarkers(drizzleIdColumn("id"))).toBe('uuid("id")');
   });
 });
 
