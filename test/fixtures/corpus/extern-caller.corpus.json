@@ -67,5 +67,12 @@
     "getById GET /api/parcels/{id}": "sharedTenancyIdentity",
     "explicitHandler POST /api/parcels/{id}/ship": "sharedTenancyIdentity",
     "operation POST /api/parcels/{id}/ship": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the 2 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }
