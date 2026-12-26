@@ -18,6 +18,7 @@
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { intrinsicFor } from "../../util/intrinsics.js";
 import type { BoundedContextIR, ExprIR, TypeIR } from "../types/loom-ir.js";
+import { portCallOf } from "./ports.js";
 
 type Named = { readonly name: string; readonly type: TypeIR; readonly optional?: boolean };
 type Sig = readonly (TypeIR | undefined)[];
@@ -203,11 +204,11 @@ function callSig(
   owner: string,
   scope: Scope,
 ): Sig | undefined {
+  const port = portCallOf(e);
+  if (port) return scope.params(port.port, port.op);
   switch (e.callKind) {
     case "domain-service":
       return scope.params(e.serviceRef.service, e.serviceRef.op);
-    case "port-op":
-      return scope.params(e.portRef.port, e.portRef.op);
     case "value-object-ctor": {
       const slots = scope.fields(e.name);
       const order = [...(slots?.keys() ?? [])];
