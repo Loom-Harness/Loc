@@ -99,7 +99,7 @@ language Domain { term Customer { plural: Customers } }
         }
         api SalesApi has routes(of: Sales)
         ui WebApp {
-          page Detail {
+          page Detail(id: Customer id) {
             route: "/customers/:id"
             body: Stack {
               Heading { "Customer" },
@@ -169,7 +169,7 @@ language Domain { term Customer { plural: Customers } }
         }
         api SalesApi has routes(of: Sales)
         ui WebApp {
-          page X {
+          page X(id: Customer id) {
             route: "/x/:id"
             body: Stack {
               Text { SalesApi.listCustomers().isLoading },

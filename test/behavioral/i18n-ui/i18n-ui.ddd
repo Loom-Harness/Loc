@@ -51,7 +51,7 @@ system Ledgerfront {
       body: Heading { "Pricing page" }
     }
     page Plain { route: "/plain" body: Heading { "Plain Page" } }
-    page Invoice {
+    page Invoice(id: Invoice id) {
       route: "/invoices/:id"
       body: QueryView {
         of: BillingApi.getInvoiceById(id: id),

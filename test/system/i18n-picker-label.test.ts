@@ -1,13 +1,10 @@
 // The label of an `X id` field shown as a picker names the record, not its id.
-// The live React app reads its own catalog key for it; a frozen frontend keeps
-// the field's text, so the system catalog carries whichever keys the ui's
-// frontends read.
+// The React app reads its own catalog key for it.
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
-// A frozen pack's page names the aggregate; a page no frozen pack renders calls the api.
 const system = (designs: string[]) =>
   bindUiApis(`
 system S {
@@ -22,7 +19,7 @@ system S {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  ui W { page New { route: "/new" title: "New" body: Stack { Text { "New order" }, CreateForm { ${designs.includes("mantine") ? "of: Order" : "A.createOrder"} } } } }
+  ui W { page New { route: "/new" title: "New" body: Stack { Text { "New order" }, CreateForm { A.createOrder } } } }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
   ${designs
     .map(
@@ -46,10 +43,6 @@ async function labels(designs: string[], file = "contracts/messages.en.json") {
 }
 
 const PICKERS = { "C.Order.picker.customerId": "Customer", "C.Row.picker.customerId": "Customer" };
-const FIELDS = {
-  "C.Order.field.customerId": "Customer Id",
-  "C.Row.field.customerId": "Customer Id",
-};
 // A name with no "Id" to drop has one text.
 const BUYER = { "C.Order.field.buyer": "Buyer" };
 
@@ -57,14 +50,5 @@ describe("the label of a reference picker", () => {
   it("drops the Id on the live React app", async () => {
     expect(await labels(["shadcn"])).toEqual({ ...PICKERS, ...BUYER });
     expect(await labels(["shadcn"], "web0/src/locales/en.json")).toEqual({ ...PICKERS, ...BUYER });
-  });
-
-  it("keeps the field's text on a frozen pack", async () => {
-    expect(await labels(["mantine"])).toEqual({ ...FIELDS, ...BUYER });
-    expect(await labels(["mantine"], "web0/src/locales/en.json")).toEqual({ ...FIELDS, ...BUYER });
-  });
-
-  it("carries both texts for a ui both render", async () => {
-    expect(await labels(["shadcn", "mantine"])).toEqual({ ...PICKERS, ...FIELDS, ...BUYER });
   });
 });

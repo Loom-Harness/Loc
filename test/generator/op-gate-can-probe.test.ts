@@ -89,7 +89,7 @@ system Library {
     framework: ${target}
     ${
       target === "react"
-        ? `page TaskView {
+        ? `page TaskView(id: Task id) {
       route: "/tasks/:id"
       body: QueryView { of: CoreApi.getTaskById(id: id), single: true,
         loading: Text { "…" }, error: Text { "err" }, empty: Text { "none" },
@@ -109,7 +109,8 @@ system Library {
 const ACTION_CASES: { target: string; disabled: string; ungated: RegExp }[] = [
   {
     target: "react",
-    disabled: "disabled={canCompleteTask.data?.allowed === false}",
+    // …and while its own call is under way.
+    disabled: "disabled={ (canCompleteTask.data?.allowed === false) || completeTask.isPending }",
     ungated: /canArchive|can_archive/,
   },
   {

@@ -29,7 +29,7 @@ const STAGE2 = `
     storage primarySql { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primarySql }
     ui Web {
-      page OrderDetail {
+      page OrderDetail(id: Order id) {
         route: "/orders/:id"
         state { message: string = "" }
         action submit() {
@@ -127,7 +127,7 @@ const MULTI = `
     storage primarySql { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primarySql }
     ui Web {
-      page OrderDetail {
+      page OrderDetail(id: Order id) {
         route: "/orders/:id"
         state { message: string = "" }
         action submit() {

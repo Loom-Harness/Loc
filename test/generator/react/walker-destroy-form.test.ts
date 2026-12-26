@@ -17,7 +17,7 @@ const sys = (body: string, aggExtras = ""): string =>
     } }
     api A has routes(of: M)
     ui WebApp {
-      page OrderAdmin {
+      page OrderAdmin(id: Order id) {
         route: "/orders/:id/admin"
         body: Stack { ${body} }
       }
@@ -84,7 +84,7 @@ describe("DestroyForm — canonical destroy confirmation", () => {
           aggregate Note is optimisticallyConcurrent { text: string }
         } }
         ui WebApp {
-          page NoteAdmin {
+          page NoteAdmin(id: Note id) {
             route: "/notes/:id/admin"
             body: Stack { DestroyForm { of: Note } }
           }

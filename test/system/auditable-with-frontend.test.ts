@@ -29,17 +29,21 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 /** The six UI frameworks whose deployables mount a scaffolded UI. */
 const FRONTENDS = ["react", "vue", "svelte", "angular", "feliz", "flutter"] as const;
 
-/** `auditable` + a scaffolded frontend, with the principal properly declared.
- *  The minimal shape the audit's repro was missing. */
+/** `auditable` + a frontend, with the principal properly declared.  Only React
+ *  renders pages over the aggregate; the others mount a static one. */
 const WITH_PRINCIPAL = (frontend: string) => {
   const own = frontend === "feliz" || frontend === "flutter";
+  const ui =
+    frontend === "react"
+      ? "ui Console has pages(of: [ShopApi]), home { framework: react }"
+      : `ui Console { ${own ? "" : `framework: ${frontend}`} page Home { route: "/" body: Heading { "Console" } } }`;
   return bindUiApis(`
 system AuditUi {
   user { id: string  email: string }
   subdomain Shop { context Shop has handlers {
     aggregate Widget is timestamped, attributed has crud { code: string }
   } }
-  ui Console has pages(of: [ShopApi]), home { ${own ? "" : `framework: ${frontend}`} }
+  ${ui}
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
@@ -124,8 +128,8 @@ describe("`auditable` + a frontend — the principal is not a domain aggregate",
     }
 
     // What it renders as instead: the stamped value, read-only.
-    expect(detail).toContain("<Text>{widget.data.createdBy}</Text>");
-    expect(detail).toContain("<Text>{widget.data.updatedBy}</Text>");
+    expect(detail).toMatch(/<p [^>]*>\{widget\.data\.createdBy\}<\/p>/);
+    expect(detail).toMatch(/<p [^>]*>\{widget\.data\.updatedBy\}<\/p>/);
     // The list leaves the principal stamps out entirely — bookkeeping, not a
     // column a reader scans by (`listShapeForAggregate`); Detail keeps them.
     expect(list).not.toContain("row.createdBy");
@@ -134,10 +138,10 @@ describe("`auditable` + a frontend — the principal is not a domain aggregate",
   it("the stamped fields stay out of the create form — they are `managed`, not inputs", async () => {
     const files = await generateSystemFiles(WITH_PRINCIPAL("react"));
     const create = files.get("web/src/pages/widgets/new.tsx")!;
-    expect(create).toContain('register("code")');
+    expect(create).toContain('name="code"');
     for (const managed of ["createdBy", "updatedBy", "createdAt", "updatedAt"]) {
       expect(create, `\`${managed}\` is a managed stamp, never a form input`).not.toContain(
-        `register("${managed}")`,
+        `name="${managed}"`,
       );
     }
   });

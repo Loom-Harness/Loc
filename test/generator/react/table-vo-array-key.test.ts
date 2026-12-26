@@ -25,7 +25,7 @@ const page = (table: string) =>
       }
     }
     ui WebApp {
-      page ProductBreaks {
+      page ProductBreaks(id: Product id) {
         route: "/products/:id"
         body: QueryView {
           of:      CatalogApi.getProductById(id: id),

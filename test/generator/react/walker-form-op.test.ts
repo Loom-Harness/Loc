@@ -53,10 +53,10 @@ describe("scaffold detail page — operation modals", () => {
     const tsx = files.get("web/src/pages/orders/detail.tsx");
     expect(tsx, "Order detail page is generated").toBeDefined();
     expect(tsx!).toMatch(/^function ConfirmOrderDialog\(\{ mutation \}/m);
-    expect(tsx!).toMatch(/^function AddLineOrderDialog\(\{ mutation \}/m);
+    expect(tsx!).toMatch(/^function AddLineDialog\(\{ mutation \}/m);
     // The page renders each dialog, handing it the operation's mutation.
     expect(tsx!).toContain("<ConfirmOrderDialog mutation={ confirm } />");
-    expect(tsx!).toContain("<AddLineOrderDialog mutation={ addLine } />");
+    expect(tsx!).toContain("<AddLineDialog mutation={ addLine } />");
   });
 
   it("declares the use<Op><Agg> mutation hook bound to the route id", async () => {

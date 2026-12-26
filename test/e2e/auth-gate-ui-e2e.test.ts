@@ -111,7 +111,7 @@ const DESIGN_FOR: Readonly<Record<string, string>> = {
 /** The job page only React serves: the read of one job, and its operation button,
  *  gated by `approve`'s own `requires`. */
 const JOB_PAGE = `
-    page Job {
+    page Job(id: Job id) {
       route: "/jobs/:id"
       body: QueryView {
         of: OpsApi.getJobById(id: id),

@@ -154,7 +154,7 @@ describe("D2 — the App shell imports where the conventional page really landed
         ui WebApp has pages(of: [SalesApi]), home {
           area Sales {
             area Orders {
-              page Audit {
+              page Audit(id: Order id) {
                 route: "/orders/:id/audit"
                 body: Stack { Heading { "My own order audit", level: 1 }, testid: "my-audit" }
               }

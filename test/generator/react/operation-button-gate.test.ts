@@ -56,7 +56,7 @@ system Helpdesk {
     auth: required
   }
   ui WebApp has pages(of: [SalesApi]), home {
-    page OrderConsole {
+    page OrderConsole(id: Order id) {
       route: "/console/:id"
       ${opts.pageGate ?? ""}body: QueryView {
         of: SalesApi.getOrderById(id: id),

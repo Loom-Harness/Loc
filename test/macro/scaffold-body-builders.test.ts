@@ -33,6 +33,7 @@ const text = (name: string): ScaffoldColumn => ({
 const links: SiteLinks = {
   to: (path, args) => ({ name: "to", value: pageLink(path, args) }),
   home: () => ({ name: "to", value: pageLink(["Home"]) }),
+  workflows: () => ({ name: "to", value: pageLink(["WorkflowsIndex"]) }),
 };
 const api = "SalesApi";
 

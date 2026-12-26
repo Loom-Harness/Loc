@@ -116,7 +116,7 @@ describe("the sibling shape that MUST keep working — a single-record data bind
       }
       api SalesApi has routes(of: Sales)
       ui Web {
-        page Detail {
+        page Detail(id: Order id) {
           route: "/orders/:id"
           body: QueryView {
             of: SalesApi.getOrderById(id: id),

@@ -28,7 +28,7 @@ const SYSTEM = (body: string) =>
       }
     }
     ui WebApp {
-      page ShipmentOps {
+      page ShipmentOps(id: Shipment id) {
         route: "/shipments/:id/ops"
         body:  ${body}
       }
