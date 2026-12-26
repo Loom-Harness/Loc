@@ -234,6 +234,9 @@ export const messages = {
     `'${p.record}' as its wire record, which carries fields only — no frontend can call ` +
     `'${p.member}()' on it.  Expose the value as a \`derived\` field (derived fields ship on ` +
     `the wire), or compute it in the ui from the record's fields.`,
+  "loom.unknown-member#not-answered": (p: { member: unknown; response: unknown }) =>
+    `'${p.member}' is not in '${p.response}', so the api never sends it and a ui cannot read it.  ` +
+    `Read a field the response carries, or answer the value from a query handler.`,
   "loom.unknown-method": (p: {
     member: unknown;
     shape: unknown;
