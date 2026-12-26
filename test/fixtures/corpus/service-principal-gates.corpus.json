@@ -9,5 +9,87 @@
     "java",
     "python",
     "vanilla"
-  ]
+  ],
+  "authzLadder": {
+    "//": "The routes the visitor may not call themselves.  The dev verifier knows no caller without a token; `service-principal-anonymous` has that arm.",
+    "seed": {
+      "path": "/api/bookings",
+      "body": {
+        "guest": "ladder",
+        "trial": true
+      }
+    },
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 204
+    },
+    "gated": [
+      {
+        "label": "create",
+        "method": "POST",
+        "path": "/api/bookings",
+        "body": {
+          "guest": "gus",
+          "trial": true
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "confirm",
+        "method": "POST",
+        "path": "/api/bookings/{id}/confirm",
+        "body": {
+          "amount": 4
+        }
+      },
+      {
+        "label": "cancel",
+        "method": "POST",
+        "path": "/api/bookings/{id}/cancel"
+      },
+      {
+        "label": "confirm a row the visitor loads",
+        "method": "POST",
+        "path": "/api/book/{id}/loaded"
+      },
+      {
+        "label": "by id",
+        "method": "GET",
+        "path": "/api/bookings/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "list",
+        "method": "GET",
+        "path": "/api/bookings",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "destroy",
+        "method": "DELETE",
+        "path": "/api/bookings/{id}"
+      }
+    ]
+  },
+  "authzGate": {
+    "//": "The public routes: what their blocks do is judged for the service principal, which the fixture's own `test e2e` shows refused and admitted.",
+    "explicitHandler POST /api/book": "admitsEveryCaller",
+    "explicitHandler POST /api/book/confirm": "admitsEveryCaller",
+    "explicitHandler POST /api/book/cancel": "admitsEveryCaller",
+    "explicitHandler POST /api/book/void": "admitsEveryCaller",
+    "explicitHandler POST /api/book/drop": "admitsEveryCaller"
+  }
 }

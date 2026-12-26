@@ -63,7 +63,7 @@ import { lifecycleGates, operationGates, type RequiresStmtIR } from "../util/op-
 import { declaringContext } from "../util/projection-source.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
-import { callerStatements, eachStmtAs } from "../util/run-as.js";
+import { callerStatements, walkStmtsRunAsDeep } from "../util/run-as.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { commandStarts, workflowRunPath } from "../util/workflow-command-route.js";
@@ -1445,6 +1445,11 @@ function commandCreates(wf: WorkflowIR) {
   return wf.creates.filter((c) => c.triggerKind === "command");
 }
 
+const LIFECYCLE_CALLS: ReadonlySet<WorkflowStmtIR["kind"]> = new Set([
+  "repo-delete",
+  "factory-let",
+]);
+
 /** Every `requires` a workflow body evaluates for its own caller at `door`, in source
  *  order: its own `requires` statements and the lifecycle gates of each row it creates
  *  (`start` only) or removes.  One inside a block that runs as a service principal is
@@ -1455,12 +1460,10 @@ function workflowGates(
   door: CallDoor = "in-process",
 ): ExprIR[] {
   const out: ExprIR[] = [];
-  eachStmtAs(statements, (s, service) => {
+  walkStmtsRunAsDeep(statements, (s, service) => {
     if (service !== undefined) return;
     if (s.kind === "requires") out.push(s.expr);
-    if (s.kind === "repo-delete" || s.kind === "factory-let") {
-      out.push(...callGates(s, ctx, door).map((g) => g.expr));
-    }
+    else if (LIFECYCLE_CALLS.has(s.kind)) out.push(...callGates(s, ctx, door).map((g) => g.expr));
   });
   return out;
 }

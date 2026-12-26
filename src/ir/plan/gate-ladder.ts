@@ -68,7 +68,7 @@ import {
   type RequiresStmtIR,
 } from "../util/op-gates.js";
 import { BY_ID_FIND_NAME, byIdRouteFind } from "../util/read-gates.js";
-import { eachStmtAs } from "../util/run-as.js";
+import { walkStmtsRunAsDeep } from "../util/run-as.js";
 import { mapExprChildren, walkExprDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { lookupOp } from "./operation-lookup.js";
 import type { RoutedHandler } from "./route-handler.js";
@@ -733,7 +733,7 @@ export function bodyRequires(
 ): BodyGate[] {
   const out: BodyGate[] = [];
   const addressed = addressedLoads(statements, ctx, door, entry);
-  eachStmtAs(statements, (s, service) => {
+  walkStmtsRunAsDeep(statements, (s, service) => {
     const add = (g: { expr: ExprIR; source: string }) =>
       out.push({ expr: g.expr, source: g.source, at: s, ...(service ? { service } : {}) });
     if (s.kind === "requires") add(s);

@@ -287,6 +287,84 @@
         "id": "<volatile:key>",
         "rowVersion": 5
       }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/bookings",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/bookings",
+        "instance": "/api/bookings",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/bookings",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/bookings",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/bookings",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "amount": 4,
+            "guest": "gus",
+            "id": "<volatile:key>",
+            "rowVersion": 2
+          },
+          {
+            "amount": 4,
+            "guest": "ladder",
+            "id": "<volatile:key>",
+            "rowVersion": 5
+          },
+          {
+            "amount": 2,
+            "guest": "gus",
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          },
+          {
+            "amount": 2,
+            "guest": "gus",
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          },
+          {
+            "amount": 2,
+            "guest": "gus",
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          },
+          {
+            "amount": 0,
+            "guest": "gus",
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 6,
+        "totalPages": 1
+      }
     }
   ]
 }

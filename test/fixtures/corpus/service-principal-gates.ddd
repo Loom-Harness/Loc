@@ -8,9 +8,9 @@
 //
 // The deployable platform is substituted per leg.
 system ServicePrincipalGates {
-  roles { booker grants [bookingsConfirm]  auditor  guest }
+  roles { agent grants [bookingsConfirm]  auditor  guest }
   user { id: string  role: string  permissions: string[] }
-  user Booker { role: booker }
+  user Booker { role: agent }
   user Auditor { role: auditor }
 
   subdomain Desk {
@@ -21,7 +21,7 @@ system ServicePrincipalGates {
         amount: int = 0
         trial: bool = false
         cancelled: bool = false
-        create(guest: string, trial: bool) requires currentUser.role == booker {
+        create(guest: string, trial: bool) requires currentUser.role == agent {
           guest := guest
           trial := trial
         }
@@ -29,11 +29,11 @@ system ServicePrincipalGates {
           amount := amount
         }
         operation cancel() requires currentUser.role == auditor || trial { cancelled := true }
-        destroy requires currentUser.role == booker { }
+        destroy requires currentUser.role == agent { }
       }
       criterion OfGuest(g: string) of Booking = guest == g
       policy {
-        read Booking requires currentUser.role == booker
+        read Booking requires currentUser.role == agent
       }
 
       command RequestBooking { guest: string  amount: int  trial: bool }
@@ -91,7 +91,7 @@ system ServicePrincipalGates {
     route POST "/book/cancel" send Desk.PublicCancel
     route POST "/book/void" send Desk.VoidBooking
     route POST "/book/drop" send Desk.DropBookings
-    route POST "/book/loaded" send Desk.ConfirmLoaded
+    route POST "/book/{id}/loaded" send Desk.ConfirmLoaded
   }
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }
@@ -113,7 +113,7 @@ system ServicePrincipalGates {
     // The gate reads the argument, for the service principal.
     expect(DeskApi.placeBooking(guest: "gus", amount: 0, trial: true)).toThrow(403)
 
-    as { id: "bo", role: "booker", permissions: [] }
+    as { id: "bo", role: "agent", permissions: [] }
     let own = DeskApi.listBookings().items
     expect(own.count).toBe(2)
     let trial = own.where(x => x.trial).first
@@ -128,7 +128,7 @@ system ServicePrincipalGates {
     expect(DeskApi.cancelPublic(id: paid.id)).toThrow(403)
     DeskApi.cancelPublic(id: trial.id)
 
-    as { id: "bo", role: "booker", permissions: [] }
+    as { id: "bo", role: "agent", permissions: [] }
     expect(DeskApi.getBookingById(id: paid.id).amount).toBe(5)
     expect(DeskApi.getBookingById(id: paid.id).cancelled).toBe(false)
     expect(DeskApi.getBookingById(id: trial.id).cancelled).toBe(true)

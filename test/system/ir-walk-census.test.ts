@@ -853,6 +853,10 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "closed substitution over the boolean skeleton of an `authzTruth` result (paren / ! / && / || and the `isSystem` / presence atoms it builds); any other kind is an atom left as written, which keeps the fold undecided — fail closed",
   },
+  "src/ir/util/row-scope.ts#serviceReading": {
+    standing:
+      "closed substitution over the boolean skeleton of a gate (paren / ! / && / ||) and the tests of the principal a model decides; any other kind is an atom left as written, which keeps the fold undecided, so the gate is not refused at compile time and still runs",
+  },
   "src/ir/util/row-scope.ts#foldConst": {
     standing:
       "constant fold of the boolean skeleton; any other kind answers undefined (undecided), which `systemAdmits` reads as not admitted — fail closed",

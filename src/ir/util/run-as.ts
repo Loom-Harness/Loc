@@ -10,7 +10,7 @@ import { walkWorkflowStmtChildren } from "./walk.js";
 
 /** Visits every statement of a body, at any depth, with the service principal it runs
  *  as: the innermost `with currentUser` block decides, and `undefined` is the caller. */
-export function eachStmtAs(
+export function walkStmtsRunAsDeep(
   statements: readonly WorkflowStmtIR[],
   visit: (s: WorkflowStmtIR, service: string | undefined) => void,
   service?: string,
@@ -19,7 +19,7 @@ export function eachStmtAs(
     visit(s, service);
     const within = s.kind === "with-user" ? serviceOf(s) : service;
     walkWorkflowStmtChildren(s, {
-      workflowStmt: (c) => eachStmtAs([c], visit, within),
+      workflowStmt: (c) => walkStmtsRunAsDeep([c], visit, within),
     });
   }
 }

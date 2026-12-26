@@ -81,7 +81,22 @@
           "unauthorized": 403,
           "authorized": 200
         }
+      },
+      {
+        "label": "list still signs in",
+        "method": "GET",
+        "path": "/api/bookings",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 200
+        }
       }
     ]
+  },
+  "authzGate": {
+    "//": "The ladder's anonymous arm drives the 204 of both.",
+    "explicitHandler POST /api/book": "admitsEveryCaller",
+    "explicitHandler POST /api/book/{id}/confirm": "admitsEveryCaller"
   }
 }

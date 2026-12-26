@@ -61,7 +61,7 @@ import {
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { operationGates, type RequiresStmtIR } from "../../util/op-gates.js";
 import { systemRefuses } from "../../util/row-scope.js";
-import { eachStmtAs } from "../../util/run-as.js";
+import { walkStmtsRunAsDeep } from "../../util/run-as.js";
 import { reactorBodies } from "../../util/system-principal.js";
 import { hasTenantOwned } from "../../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -235,7 +235,7 @@ export function validateReactorGates(
       };
       const asUser = sentAsUser(body.statements);
       const asCause = sentAsUser(body.statements, "cause");
-      eachStmtAs(body.statements, (s, service) => {
+      walkStmtsRunAsDeep(body.statements, (s, service) => {
         // A gate in a block that runs as a service principal is judged for that one
         // (`loom.service-gate-unsatisfiable`).
         if (service !== undefined) return;

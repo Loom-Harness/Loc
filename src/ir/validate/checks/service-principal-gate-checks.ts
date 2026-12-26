@@ -17,7 +17,7 @@ import { bodyRequires, type CallDoor } from "../../plan/gate-ladder.js";
 import type { BoundedContextIR, SystemIR } from "../../types/loom-ir.js";
 import { type Body, eachContextBody, entryName } from "../../util/bodies.js";
 import { type KnownPrincipal, serviceRefuses } from "../../util/row-scope.js";
-import { eachStmtAs } from "../../util/run-as.js";
+import { walkStmtsRunAsDeep } from "../../util/run-as.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { sentGates } from "./reactor-principal-checks.js";
 
@@ -91,7 +91,7 @@ export function validateServicePrincipalGates(
     const entry = b.kind === "query-handler" ? "query" : "command";
     for (const g of bodyRequires(b.stmts, ctx, door, entry))
       if (g.service !== undefined) judge(g, g.service, g.at);
-    eachStmtAs(b.stmts, (s, service) => {
+    walkStmtsRunAsDeep(b.stmts, (s, service) => {
       if (service === undefined || s.kind !== "send" || s.context !== ctx.name) return;
       for (const g of sentGates(s.record, ctx)) judge(g, service, s);
     });

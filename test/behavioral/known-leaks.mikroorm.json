@@ -95,6 +95,41 @@
       "app": "registry-founded/d",
       "finding": "mask read Member.email GET /api/members",
       "why": "the sweep founds a tenant with a caller's id as the owner, so the invite's email equals that member's `user`; `email` itself is null in the answer"
+    },
+    {
+      "app": "service-principal-gates/d",
+      "finding": "gate write Booking POST /api/book",
+      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
+    },
+    {
+      "app": "service-principal-gates/d",
+      "finding": "gate write Booking POST /api/book/confirm",
+      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
+    },
+    {
+      "app": "service-principal-gates/d",
+      "finding": "gate write Booking POST /api/book/void",
+      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
+    },
+    {
+      "app": "service-principal-gates/d",
+      "finding": "gate write Booking POST /api/book/{id}/loaded",
+      "why": "the caller's role grants the permission the gate asks for; the sweep's caller lists only what its token carries"
+    },
+    {
+      "app": "service-principal-gates/d",
+      "finding": "gate write Booking POST /api/bookings/{id}/confirm",
+      "why": "the caller's role grants the permission the gate asks for; the sweep's caller lists only what its token carries"
+    },
+    {
+      "app": "service-principal-anonymous/d",
+      "finding": "gate write Booking POST /api/book",
+      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
+    },
+    {
+      "app": "service-principal-anonymous/d",
+      "finding": "gate write Booking POST /api/book/{id}/confirm",
+      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
     }
   ],
   "refused": [
