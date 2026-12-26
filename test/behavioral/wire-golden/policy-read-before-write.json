@@ -461,28 +461,25 @@
       "seq": 36,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin",
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 37,
-      "method": "POST",
-      "path": "/api/items/{id}/bump",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Item {id} not found",
-        "instance": "/api/items/{id}/bump",
-        "params": {
-          "type": "Direct.Item"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "role": "agent",
+        "tenantId": "<volatile:key>"
       }
     },
     {
@@ -522,10 +519,18 @@
     {
       "seq": 40,
       "method": "POST",
-      "path": "/api/items",
-      "status": 201,
+      "path": "/api/items/{id}/bump",
+      "status": 404,
       "body": {
-        "id": "<volatile:key>"
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/bump",
+        "params": {
+          "type": "Direct.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
       }
     },
     {
@@ -539,6 +544,29 @@
     },
     {
       "seq": 42,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/items/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/items/{id}",
+        "instance": "/api/items/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
       "method": "GET",
       "path": "/api/items/{id}",
       "status": 403,
@@ -552,7 +580,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 45,
       "method": "GET",
       "path": "/api/items/{id}",
       "status": 404,
@@ -569,7 +597,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 46,
       "method": "GET",
       "path": "/api/items/{id}",
       "status": 200,
@@ -581,7 +609,21 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/items",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/items",
+        "instance": "/api/items",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
       "method": "GET",
       "path": "/api/items",
       "status": 403,
@@ -595,7 +637,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 49,
       "method": "GET",
       "path": "/api/items",
       "status": 200,
@@ -627,70 +669,37 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 50,
       "method": "POST",
       "path": "/api/items",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
       }
-    },
-    {
-      "seq": 48,
-      "method": "POST",
-      "path": "/api/items/{id}/bump",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/items/{id}/bump",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 49,
-      "method": "POST",
-      "path": "/api/items/{id}/bump",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Item {id} not found",
-        "instance": "/api/items/{id}/bump",
-        "params": {
-          "type": "Direct.Item"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 50,
-      "method": "POST",
-      "path": "/api/items/{id}/bump",
-      "status": 204,
-      "body": ""
     },
     {
       "seq": 51,
       "method": "POST",
-      "path": "/api/items",
-      "status": 201,
+      "path": "/api/items/{id}/bump",
+      "status": 401,
       "body": {
-        "id": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/items/{id}/bump",
+        "instance": "/api/items/{id}/bump",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 52,
       "method": "POST",
-      "path": "/api/items/{id}/update",
+      "path": "/api/items/{id}/bump",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/items/{id}/update",
+        "instance": "/api/items/{id}/bump",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -699,12 +708,12 @@
     {
       "seq": 53,
       "method": "POST",
-      "path": "/api/items/{id}/update",
+      "path": "/api/items/{id}/bump",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Item {id} not found",
-        "instance": "/api/items/{id}/update",
+        "instance": "/api/items/{id}/bump",
         "params": {
           "type": "Direct.Item"
         },
@@ -716,7 +725,7 @@
     {
       "seq": 54,
       "method": "POST",
-      "path": "/api/items/{id}/update",
+      "path": "/api/items/{id}/bump",
       "status": 204,
       "body": ""
     },
@@ -731,6 +740,81 @@
     },
     {
       "seq": 56,
+      "method": "POST",
+      "path": "/api/items/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/items/{id}/update",
+        "instance": "/api/items/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 57,
+      "method": "POST",
+      "path": "/api/items/{id}/update",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/items/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 58,
+      "method": "POST",
+      "path": "/api/items/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/update",
+        "params": {
+          "type": "Direct.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 59,
+      "method": "POST",
+      "path": "/api/items/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 60,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 61,
+      "method": "DELETE",
+      "path": "/api/items/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/items/{id}",
+        "instance": "/api/items/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 62,
       "method": "DELETE",
       "path": "/api/items/{id}",
       "status": 403,
@@ -744,7 +828,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 63,
       "method": "DELETE",
       "path": "/api/items/{id}",
       "status": 404,
@@ -761,14 +845,14 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 64,
       "method": "DELETE",
       "path": "/api/items/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 59,
+      "seq": 65,
       "method": "POST",
       "path": "/api/tasks",
       "status": 201,
@@ -777,7 +861,21 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 66,
+      "method": "GET",
+      "path": "/api/tasks/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/tasks/{id}",
+        "instance": "/api/tasks/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 67,
       "method": "GET",
       "path": "/api/tasks/{id}",
       "status": 403,
@@ -791,7 +889,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 68,
       "method": "GET",
       "path": "/api/tasks/{id}",
       "status": 404,
@@ -808,7 +906,7 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 69,
       "method": "GET",
       "path": "/api/tasks/{id}",
       "status": 200,
@@ -820,7 +918,21 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 70,
+      "method": "GET",
+      "path": "/api/tasks",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/tasks",
+        "instance": "/api/tasks",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 71,
       "method": "GET",
       "path": "/api/tasks",
       "status": 403,
@@ -834,7 +946,7 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 72,
       "method": "GET",
       "path": "/api/tasks",
       "status": 200,
@@ -854,102 +966,6 @@
       }
     },
     {
-      "seq": 65,
-      "method": "POST",
-      "path": "/api/tasks",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 66,
-      "method": "POST",
-      "path": "/api/tasks/{id}/bump",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/tasks/{id}/bump",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 67,
-      "method": "POST",
-      "path": "/api/tasks/{id}/bump",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Task {id} not found",
-        "instance": "/api/tasks/{id}/bump",
-        "params": {
-          "type": "Scaffolded.Task"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 68,
-      "method": "POST",
-      "path": "/api/tasks/{id}/bump",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 69,
-      "method": "POST",
-      "path": "/api/tasks",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 70,
-      "method": "GET",
-      "path": "/api/tasks/{id}/can_bump",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/tasks/{id}/can_bump",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 71,
-      "method": "GET",
-      "path": "/api/tasks/{id}/can_bump",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Task {id} not found",
-        "instance": "/api/tasks/{id}/can_bump",
-        "params": {
-          "type": "Scaffolded.Task"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 72,
-      "method": "GET",
-      "path": "/api/tasks/{id}/can_bump",
-      "status": 200,
-      "body": {
-        "allowed": true
-      }
-    },
-    {
       "seq": 73,
       "method": "POST",
       "path": "/api/tasks",
@@ -961,26 +977,40 @@
     {
       "seq": 74,
       "method": "POST",
-      "path": "/api/tasks/{id}/update",
-      "status": 403,
+      "path": "/api/tasks/{id}/bump",
+      "status": 401,
       "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/tasks/{id}/update",
-        "status": 403,
-        "title": "Forbidden",
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/tasks/{id}/bump",
+        "instance": "/api/tasks/{id}/bump",
+        "status": 401,
+        "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
       "seq": 75,
       "method": "POST",
-      "path": "/api/tasks/{id}/update",
+      "path": "/api/tasks/{id}/bump",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tasks/{id}/bump",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 76,
+      "method": "POST",
+      "path": "/api/tasks/{id}/bump",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Task {id} not found",
-        "instance": "/api/tasks/{id}/update",
+        "instance": "/api/tasks/{id}/bump",
         "params": {
           "type": "Scaffolded.Task"
         },
@@ -990,14 +1020,14 @@
       }
     },
     {
-      "seq": 76,
+      "seq": 77,
       "method": "POST",
-      "path": "/api/tasks/{id}/update",
+      "path": "/api/tasks/{id}/bump",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 77,
+      "seq": 78,
       "method": "POST",
       "path": "/api/tasks",
       "status": 201,
@@ -1006,7 +1036,131 @@
       }
     },
     {
-      "seq": 78,
+      "seq": 79,
+      "method": "GET",
+      "path": "/api/tasks/{id}/can_bump",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tasks/{id}/can_bump",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 80,
+      "method": "GET",
+      "path": "/api/tasks/{id}/can_bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Task {id} not found",
+        "instance": "/api/tasks/{id}/can_bump",
+        "params": {
+          "type": "Scaffolded.Task"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 81,
+      "method": "GET",
+      "path": "/api/tasks/{id}/can_bump",
+      "status": 200,
+      "body": {
+        "allowed": true
+      }
+    },
+    {
+      "seq": 82,
+      "method": "POST",
+      "path": "/api/tasks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 83,
+      "method": "POST",
+      "path": "/api/tasks/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/tasks/{id}/update",
+        "instance": "/api/tasks/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 84,
+      "method": "POST",
+      "path": "/api/tasks/{id}/update",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tasks/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 85,
+      "method": "POST",
+      "path": "/api/tasks/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Task {id} not found",
+        "instance": "/api/tasks/{id}/update",
+        "params": {
+          "type": "Scaffolded.Task"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 86,
+      "method": "POST",
+      "path": "/api/tasks/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 87,
+      "method": "POST",
+      "path": "/api/tasks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 88,
+      "method": "DELETE",
+      "path": "/api/tasks/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/tasks/{id}",
+        "instance": "/api/tasks/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 89,
       "method": "DELETE",
       "path": "/api/tasks/{id}",
       "status": 403,
@@ -1020,7 +1174,7 @@
       }
     },
     {
-      "seq": 79,
+      "seq": 90,
       "method": "DELETE",
       "path": "/api/tasks/{id}",
       "status": 404,
@@ -1037,7 +1191,7 @@
       }
     },
     {
-      "seq": 80,
+      "seq": 91,
       "method": "DELETE",
       "path": "/api/tasks/{id}",
       "status": 204,

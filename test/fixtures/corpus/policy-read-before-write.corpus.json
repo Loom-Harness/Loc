@@ -54,7 +54,7 @@
         "method": "GET",
         "path": "/api/items/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "otherTenant": 404,
           "authorized": 200
@@ -65,7 +65,7 @@
         "method": "GET",
         "path": "/api/items",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
@@ -82,7 +82,7 @@
         "method": "POST",
         "path": "/api/items/{id}/bump",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "otherTenant": 404,
           "authorized": 204
@@ -104,7 +104,7 @@
           "hits": 0
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "otherTenant": 404,
           "authorized": 204
@@ -122,7 +122,7 @@
         "method": "DELETE",
         "path": "/api/items/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "otherTenant": 404,
           "authorized": 204
@@ -140,7 +140,7 @@
         "method": "GET",
         "path": "/api/tasks/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "otherTenant": 404,
           "authorized": 200
@@ -151,7 +151,7 @@
         "method": "GET",
         "path": "/api/tasks",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
@@ -168,7 +168,7 @@
         "method": "POST",
         "path": "/api/tasks/{id}/bump",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "otherTenant": 404,
           "authorized": 204
@@ -208,7 +208,7 @@
           "hits": 0
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "otherTenant": 404,
           "authorized": 204
@@ -226,7 +226,7 @@
         "method": "DELETE",
         "path": "/api/tasks/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "otherTenant": 404,
           "authorized": 204
@@ -234,11 +234,10 @@
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 403,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
+    }
   },
   "behavioural": {
     "xfail": {

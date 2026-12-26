@@ -90,6 +90,8 @@ export interface CallersPlan {
   readonly registry: boolean;
   /** The principal's own names for the system principal's members. */
   readonly slots: SystemSlots;
+  /** A rule may refuse with `params` inside a `with currentTenant` block. */
+  readonly refusesInBlocks: boolean;
   /** The members the registry's read rules may ask a cause for, beyond its id
    *  and home tenant. */
   readonly causeMembers: readonly ("role" | "permissions")[];
@@ -420,13 +422,19 @@ function renderInTenant(plan: CallersPlan): string[] {
     '    { event: "tenant-override", provider: "currentTenant", value: target, site: entry.site, fromOrgless: enteredFrom === null, causedBy },',
     '    "tenant override",',
     "  );",
+    ...(plan.refusesInBlocks
+      ? [
+          "  // What a rule read in this tenant stays in it, whoever the answer goes to.",
+          `  const inside = async (): Promise<T> => { try { return await body(work.as(next)); } catch (err) { throw ${T.withoutParams}(err); } };`,
+        ]
+      : ["  const inside = (): Promise<T> => body(work.as(next));"]),
     ...(plan.entersTenants
       ? [
           "  // The log names the cause only where the caller still does.",
-          "  if (next.user.isSystem) return logFrame(next.user.causedBy ?? null, () => body(work.as(next)));",
+          "  if (next.user.isSystem) return logFrame(next.user.causedBy ?? null, inside);",
         ]
       : []),
-    "  return body(work.as(next));",
+    "  return inside();",
     "}",
   ];
 }

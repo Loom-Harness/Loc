@@ -224,7 +224,7 @@ import {
   type OrgAdmission,
   orgAdmission,
 } from "../../../ir/plan/org-admission.js";
-import { recordsOverrides } from "../../../ir/plan/override-record.js";
+import { entersTenant, recordsOverrides } from "../../../ir/plan/override-record.js";
 import { withPageMethodNames } from "../../../ir/plan/query-method.js";
 import { keepsRateLimits } from "../../../ir/plan/rate-limit.js";
 import {
@@ -448,6 +448,29 @@ export type DomainErrorKind = "precondition" | "invariant";
 
 `;
 
+/** `InvariantError` and the check that raises it.  It is not a `DomainError`, so
+ *  every router's catch-all answers it: the rule goes to the log, and the 500
+ *  body says nothing about it. */
+const INVARIANT_ERROR_TS = `/** The model's own code left an aggregate in a state its \`invariant\` forbids:
+ *  a bug, answered 500.  The rule it broke is \`cause\`; it is for the log and
+ *  never reaches a response. */
+export class InvariantError extends Error {
+  declare readonly cause: DomainError;
+  constructor(during: string, cause: DomainError) {
+    super(\`\${during} broke an invariant: \${cause.message}\`, { cause });
+    this.name = "InvariantError";
+  }
+}
+/** Run \`check\` on the state \`during\` left behind. */
+export function assertKept(during: string, check: () => void): void {
+  try {
+    check();
+  } catch (err) {
+    throw err instanceof DomainError && err.kind === "invariant" ? new InvariantError(during, err) : err;
+  }
+}
+`;
+
 /** The base `DomainError`.  It carries the refusing rung as `kind`; with the
  *  domain-floor code carriage on a named invariant / field
  *  check / precondition also throws its wire `<Ctx>.<Owner>.rule.<name>` code and RFC 6901
@@ -513,6 +536,21 @@ function domainErrorTs(domainFloorCodes: boolean): string {
 `;
 }
 
+/** `withoutParams`: a refusal that leaves a `with currentTenant` block.  The rule sits in
+ *  code that routes and blocks share, where nobody can tell a value the request sent from
+ *  one read in the tenant entered, so none of them is answered. */
+function withoutParamsTs(domainFloorCodes: boolean): string {
+  const error = domainFloorCodes ? "DomainError" : "ValueObjectInvariantError";
+  return `/** \`err\`, a refusal raised in a tenant the caller entered for one block: it is answered
+ *  without the values its rule read, which may be that tenant's. */
+export function withoutParams(err: unknown): unknown {
+  if (err instanceof ${error}) (err as { params: ${error}["params"] }).params = undefined;
+  return err;
+}
+
+`;
+}
+
 /** `domainFloorProblem` — the domain-floor `errors[]` answer: a value object's
  *  invariant refused inside a body and, with the code carriage on, a
  *  NAMED invariant / check / precondition tripped at the domain floor.
@@ -554,13 +592,14 @@ function errorsTs(
   emitDomainFloorCodes = false,
   emitSavePrecondition = false,
   emitReferencedInUse = false,
+  emitWithoutParams = false,
 ): string {
   // `message` names the failed gate and feeds the `forbidden` log line every
   // onError arm writes; `detail` is what the 403 BODY says.  The gate is DSL
   // source, so the body never carries it, under any verifier.
   const forbiddenDetailInit = JSON.stringify(CONSTANT_FORBIDDEN_DETAIL);
   return `// Auto-generated.
-${domainErrorTs(emitDomainFloorCodes)}${emitValueObjectInvariant ? valueObjectInvariantErrorTs(emitDomainFloorCodes) : ""}export class AggregateNotFoundError extends Error {
+${domainErrorTs(emitDomainFloorCodes)}${emitValueObjectInvariant ? valueObjectInvariantErrorTs(emitDomainFloorCodes) : ""}${INVARIANT_ERROR_TS}${emitWithoutParams ? withoutParamsTs(emitDomainFloorCodes) : ""}export class AggregateNotFoundError extends Error {
   constructor(message: string) { super(message); this.name = "AggregateNotFoundError"; }
 }
 /** Authorization failure — raised by \`requires\` expressions in
@@ -1331,6 +1370,9 @@ export function generateTypeScriptForContexts(
   // carriage rides on a named aggregate rule the same way.
   const emitVoInvariant = hasValueObjectInvariants(merged);
   const emitDomainFloorCodes = nodeHasDomainFloorMessages(merged);
+  // A rule may refuse with `params` inside a `with currentTenant` block.
+  const refusesInBlocks =
+    (emitVoInvariant || emitDomainFloorCodes) && contexts.some((c) => entersTenant(c));
   out.set(NODE_FILES.problemParamsType, kitFile("node", NODE_FILES.problemParamsType));
   out.set(
     NODE_FILES.errors,
@@ -1344,6 +1386,7 @@ export function generateTypeScriptForContexts(
       // raises the still-referenced refusal; a project where neither deletes
       // stays byte-identical.
       handlersDeleteRows([merged]) || workflowsReachDelete([merged]),
+      refusesInBlocks,
     ),
   );
   // The server never translates a response: every refusal carries the
@@ -2585,6 +2628,7 @@ export function generateTypeScriptForContexts(
       ],
       membershipFeedRoutes(surface, system.sys),
       usesWork,
+      refusesInBlocks,
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's

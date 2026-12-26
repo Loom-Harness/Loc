@@ -127,13 +127,29 @@
       "seq": 11,
       "method": "GET",
       "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/auth/me",
       "status": 200,
       "body": {
         "causeCopy": null,
         "email": null,
         "emailVerified": null,
         "id": "<volatile:key>",
-        "permissions": [],
+        "permissions": [
+          "ops.manage"
+        ],
         "role": null,
         "sentFrom": null,
         "tenantId": "<volatile:key>"

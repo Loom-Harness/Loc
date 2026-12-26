@@ -33,9 +33,8 @@
 import { expect, test } from "./fixtures";
 import { WidgetDetailPage, WidgetListPage } from "./pages/widget";
 
-/** The dev stub's built-in principal: one type-shaped value per declared `user`
- *  field, so its `guid` id is the zero uuid. */
-const DEV_PRINCIPAL = "00000000-0000-0000-0000-000000000000";
+/** The id of `demo`, whom the emitted suite signs in as (`DEMO_PERSONA`). */
+const DEMO_ID = "00000000-0000-0000-0000-0000000000d1";
 
 test("create → list → detail round-trips through the rendered LiveView", async ({ page }) => {
   const list = await new WidgetListPage(page).goto();
@@ -154,7 +153,7 @@ test("the LiveView create and update stamp the session principal", async ({ page
   await page.getByTestId("meters-new-input-fee").fill("9");
   await page.getByTestId("meters-new-submit").click();
   await expect(page).toHaveURL(/\/meters\/[0-9a-f-]{8,}$/i);
-  await expect(page.getByTestId("meters-detail-createdBy")).toContainText(DEV_PRINCIPAL);
+  await expect(page.getByTestId("meters-detail-createdBy")).toContainText(DEMO_ID);
 
   // The merge-patch update seam, through the detail page's own update form.
   await page.getByRole("button", { name: "Update" }).first().click();
@@ -162,7 +161,7 @@ test("the LiveView create and update stamp the session principal", async ({ page
   await modal.locator('input[name="update[reading]"]').fill("6");
   await modal.locator('button[type="submit"]').click();
   await expect(page.getByTestId("meters-detail-reading")).toContainText("6");
-  await expect(page.getByTestId("meters-detail-updatedBy")).toContainText(DEV_PRINCIPAL);
+  await expect(page.getByTestId("meters-detail-updatedBy")).toContainText(DEMO_ID);
 });
 
 // The theme names a web font (`heex-ui.ddd`): the asset pipeline bundles its
@@ -206,7 +205,7 @@ test("the theme's web font is bundled and loaded", async ({ page }) => {
 
 // A create form opens pre-filled with the defaults the server would otherwise
 // fill (D-FORM-PREFILL): `readAt` the server's clock at mount, `readBy`
-// the session principal's role (the dev stub's built-in "admin").  Submitted
+// the session principal's role (`demo` holds "admin").  Submitted
 // with those two untouched, the form event carries both as shown and no
 // server-owned key, and the stored meter holds what the form showed.
 test("a create form opens pre-filled from the clock and the session and stores what it showed", async ({
@@ -247,7 +246,7 @@ test("a create form opens pre-filled from the clock and the session and stores w
   expect(Date.parse(row.readAt), "the stored readAt is the shown one").toBe(opened);
   expect(row.readBy, "the stored readBy is the shown one").toBe(shownAs);
   // `auditable` stamps the creator from the LiveView's session principal.
-  expect(row.createdBy, "the stored createdBy is the session principal").toBe(DEV_PRINCIPAL);
+  expect(row.createdBy, "the stored createdBy is the session principal").toBe(DEMO_ID);
 });
 
 // A refused button submit is a toast: the second `bump` breaks the invariant

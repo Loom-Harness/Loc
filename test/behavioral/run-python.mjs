@@ -35,16 +35,17 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, fileProbesOf, otherTenantCredentials, resetDatabase, awaitOutboxDrained, settlesOutbox, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
+import { AUTHZ_LADDERS, declaresE2e, featureCases, fileProbesOf, resetDatabase, awaitOutboxDrained, settlesOutbox, sharedSystemCases } from "./cases.mjs";
 import { writeCaseSource } from "./case-source.mjs";
 import { stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
+import { signIns } from "./principals.mjs";
 import { httpRequest, PROBE_RETURN_ENV, probeCodeFlow } from "../support/oidc-code-flow.mjs";
 
-/** In-process mock OIDC issuer, started when the corpus has an `auth {}` case. */
+/** In-process mock OIDC issuer, started when a case signs callers in. */
 let oidc = null;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -129,9 +130,8 @@ function runPytestUnit(deplDir) {
 
 /** The e2e-run entry (bundled by esbuild): loads the emitted api suite and
  *  dispatches each request over real HTTP at the booted FastAPI server. */
-function entrySource(e2eFile, bearerToken, hasAuth, authzLadder, unauthorizedCreds, otherTenantCreds, fileProbes) {
+function entrySource(e2eFile, caller, authzLadder, fileProbes) {
   const J = JSON.stringify;
-  const bearerEnv = bearerToken ? `, E2E_BEARER_TOKEN: ${J(bearerToken)}` : "";
   return `
 ${recorderPreamble()}
 import { loadApiTests } from ${J(join(REPO, "web/src/testing/run-api-tests.ts"))};
@@ -140,12 +140,12 @@ import { transform as esbuildTransform } from "esbuild";
 import { readFileSync } from "node:fs";
 
 const E2E_FILE = ${J(e2eFile)};
-const DEV_CLAIMS = ${J(DEV_CLAIMS)};
-const BEARER_ENV = { E2E_DEV_CLAIMS: DEV_CLAIMS${bearerEnv} };
+const RUNNER_BEARER = ${J(caller.bearer)};
+const BEARER_ENV = ${J(caller.env)};
 const BASE = ${J(BASE)};
 const AUTHZ_LADDER = ${J(authzLadder ?? null)};
-const UNAUTHORIZED_CREDS = ${J(unauthorizedCreds ?? null)};
-const OTHER_TENANT_CREDS = ${J(otherTenantCreds ?? null)};
+const UNAUTHORIZED_CREDS = ${J(caller.unauthorized)};
+const OTHER_TENANT_CREDS = ${J(caller.otherTenant)};
 
 export async function run() {
   const compile = async (ts) => (await esbuildTransform(ts, { loader: "ts", format: "cjs" })).code;
@@ -169,7 +169,7 @@ export async function run() {
   const results = await runTests(cases);
   // RS-9 — appended AFTER the tier so the probes never shift the ordinals the
   // golden aligns on, and so a failing tier is diagnosed on its own requests.
-  await __frameworkProbes(dispatch, { auth: ${J(!!hasAuth)}, files: ${J(fileProbes)} });
+  await __frameworkProbes(dispatch, { auth: ${J(caller.signsIn)}, files: ${J(fileProbes)} });
   // M-T9.28 — the authorization ladder, on the cases that declare one.  Runs
   // last and off the RECORDER (see __authzLadder) so it neither shifts wire
   // ordinals nor perturbs the tier it follows.  Returned SEPARATELY from
@@ -208,26 +208,19 @@ async function runCase(c) {
     // that DECLARES e2e and emits nothing is still an error.
     if (!e2eFile && declaresE2e(c.source)) throw new Error("no emitted e2e suite (the system declares no `test e2e … against <python>`)");
 
-    // OIDC (`auth {}` block) → the generated verifier validates a real bearer
-    // JWT against the issuer's JWKS.  Point the backend at the in-process mock
-    // issuer (OIDC_ISSUER) and forward its signed token via E2E_BEARER_TOKEN.
-    // Detect from the SOURCE (backend-agnostic) — the emitted verifier path
-    // differs per backend (app/platform/auth/oidc.py, src/…/Oidc.cs, …).
-    const isOidc = /\n\s*auth\s*\{/.test(c.source);
-    // Does this case's backend deployable enforce auth (either flavour —
-    // dev stub or OIDC)?  A frontend's `auth: ui` rides its target's.
-    // Drives the anonymous `/api/auth/me` probe — see __frameworkProbes.
-    const hasAuth = /\n\s*auth:\s*required\b/.test(c.source);
+    // Who calls: signed tokens of the in-process issuer, which the backend
+    // checks against its JWKS (principals.mjs).  NO_PROXY keeps that fetch on
+    // the loopback.
+    const caller = await signIns(srcPath, c.source, oidc);
     // Does this deployable mount the root /files pair (M-T6.39)?  Drives the
     // file probes — see __frameworkProbes.
     const fileProbes = fileProbesOf(c);
     // NO_PROXY: the mock issuer is on loopback; without it the backend's JWKS
     // fetch would be routed through any ambient HTTP(S)_PROXY and fail.
     const oidcEnv =
-      isOidc && oidc
-        ? { OIDC_ISSUER: oidc.issuer, OIDC_CLIENT_ID: "loom-behavioural", ...PROBE_RETURN_ENV, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" }
+      caller.signsIn
+        ? { ...oidc.env, ...PROBE_RETURN_ENV, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" }
         : {};
-    const bearerToken = isOidc && oidc ? oidc.token : null;
 
     const out = [];
 
@@ -282,11 +275,8 @@ async function runCase(c) {
         entry,
         entrySource(
           e2eFile,
-          bearerToken,
-          hasAuth,
+          caller,
           AUTHZ_LADDERS[c.name] ?? null,
-          unauthorizedCredentials(isOidc ? "oidc" : hasAuth ? "devstub" : "none", isOidc && oidc ? oidc.unauthorizedToken : null),
-          otherTenantCredentials(isOidc ? "oidc" : hasAuth ? "devstub" : "none"),
           fileProbes,
         ),
       );
@@ -297,7 +287,7 @@ async function runCase(c) {
       for (const r of api.results) out.push({ tier: "api", ...r });
       for (const r of api.authz ?? []) out.push(r);
       // The OIDC authorization-code handshake against the fake issuer (off the recorder).
-      for (const r of isOidc && oidc ? await probeCodeFlow({ request: httpRequest(BASE), oidc }) : []) out.push(r);
+      for (const r of caller.own ? await probeCodeFlow({ request: httpRequest(BASE), oidc }) : []) out.push(r);
       // A durable event reaches the broker on the relay's own poll: read the
       // broker effects once the outbox holds nothing still owed delivery.
       if (!EXTERNAL_BASE && fakes.kinds.includes("broker")) await awaitOutboxDrained(DATABASE_URL.replace("+asyncpg", ""));
@@ -320,8 +310,8 @@ const corpus = [...(await featureCases("python", "python", WORK, "python")), ...
   (c) => only.length === 0 || only.includes(c.name),
 );
 
-// Stand up the mock OIDC issuer once if any case carries an `auth {}` block.
-if (corpus.some((c) => /\n\s*auth\s*\{/.test(c.source))) {
+// One issuer for the run, if any case signs callers in.
+if (corpus.some((c) => /\bauth:\s*required\b/.test(c.source))) {
   oidc = await startMockIssuer();
 }
 

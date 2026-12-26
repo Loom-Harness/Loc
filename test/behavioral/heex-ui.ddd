@@ -42,11 +42,11 @@ system HeexUiSystem {
     fontFamily: "Lato, system-ui, sans-serif"
   }
 
-  // The dev-stub principal.  `heex-ui-auth.pw.ts` drives the LiveView as three
-  // roles through the `x-dev-claims` header the dev-stub :browser pipeline
-  // seeds the session from; with no header the page runs as the stub's built-in
-  // principal (role "admin"), which is what the Widget legs use.
+  // `heex-ui-auth.pw.ts` drives the LiveView as three users, one per role, each
+  // signed in at the emulated provider.  `demo`, whom the emitted suite signs in
+  // as and the Widget legs use, holds the role "admin".
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Catalog {
     context Catalog has handlers {
@@ -176,7 +176,7 @@ system HeexUiSystem {
       }
 
       // Covers every read of Claim: the list LiveView, the detail LiveView,
-      // and the REST list / by-id routes.  `admin` is the dev stub's built-in
+      // and the REST list / by-id routes.  `admin` is `demo`'s
       // principal, which the emitted smoke spec navigates as; the read-gate
       // leg reads as `clerk`.
       policy { read Claim requires currentUser.role == adjuster || currentUser.role == viewer || currentUser.role == admin }
