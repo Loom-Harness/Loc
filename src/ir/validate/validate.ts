@@ -59,6 +59,7 @@ import {
   validateBrokerEventMasks,
   validateExposures,
   validateHiddenRowFields,
+  validateMaskedRowReads,
   validateMaskSinks,
   validateMigrationMasks,
   validateProjectionMaskReads,
@@ -591,6 +592,7 @@ function validateLoomModelIn(
     validateReactorGates(
       withReadsBeforeWrites(c, live),
       diags,
+      host,
       member?.context === c ? member.aggregate.name : undefined,
     );
     validateSeedGates(c, diags);
@@ -626,6 +628,7 @@ function validateLoomModelIn(
     validateMaskSinks(c, diags);
     validateSecretFilters(c, systemOfContext.get(c), diags);
     validateProjectionMaskReads(c, systemOfContext.get(c), diags);
+    validateMaskedRowReads(c, diags);
     validateStateMasks(c, diags);
     validateHiddenRowFields(c, diags);
     validateExposures(c, systemOfContext.get(c), diags);

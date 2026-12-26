@@ -19,13 +19,13 @@ system DropdownUiSystem {
       route: "/menu"
       title: "Menu"
       body: Stack {
-        Button { "Before", to: "/menu" },
+        Button { "Before", to: AccountMenu() },
         Dropdown {
           testid: "account-menu",
           trigger: Text { "Account" },
           label: "Account menu",
-          Anchor { "Profile", to: "/menu" },
-          Anchor { "Settings", to: "/menu" }
+          Anchor { "Profile", to: AccountMenu() },
+          Anchor { "Settings", to: AccountMenu() }
         }
       }
     }

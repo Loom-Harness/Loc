@@ -53,6 +53,8 @@ export const EmployeeResponse = z.object({
 }).openapi("EmployeeResponse");
 ```
 
+A record value is assignable to another record with exactly the same field names, so a handler declared to return `B` may return an `A` of the same shape. A [named union](#named-union--payload-foo--a-or-b) slot stays nominal: it takes only its listed variants.
+
 ### Where a record resolves as a type
 
 A payload or event is admitted as a **type** only at a *transport boundary*: a workflow `create` parameter or result, a `commandHandler` / `queryHandler` parameter or return, or a variant of an inline `or` union. Anywhere else — an aggregate field, a payload field (other than the `<Part>Response` of a containment, above), an `operation` parameter or return, a carrier argument (`Address paged`) — it is refused with `loom.transport-type-position`, which names the record and the position:
@@ -257,7 +259,7 @@ A domain `error` record is **HTTP-blind** — it carries no status code. The api
 |---|---|---|---|---|
 | `NotFound` | 404 | | `Forbidden` | 403 |
 | `ParseError` | 400 | | `ValidationError` / `DomainError` | 422 |
-| `TransportFailure` / `UnexpectedStatus` / `DeserializeError` | 502 | | `UniquenessConflict` / `ConcurrencyConflict` / `Disallowed` / `ReferencedInUse` | 409 |
+| `TransportFailure` / `UnexpectedStatus` / `DeserializeError` | 502 | | `UniquenessConflict` / `ConcurrencyConflict` / `Disallowed` / `Referenced` | 409 |
 | *(any other, user-declared)* | 500 → `loom.unmapped-error-status` | | | |
 
 The four 409 names are the **structural-conflict built-ins** the framework raises itself (a tripped `unique (…)`, an optimistic-lock miss, a `when` state gate, an FK `RESTRICT`); declaring an `error` with one of those names shadows the framework's status and warns (`loom.reserved-structural-error-name` — a warning, not an error; the model still generates).

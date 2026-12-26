@@ -36,7 +36,7 @@ system DeclaredTimestamps {
 
   test e2e "declared timestamp-named columns round-trip on a root and a part" against d {
     let c = CartsApi.createCart(name: "c", insertedAt: "2024-01-02T03:04:05Z")
-    CartsApi.addLineCart(id: c.id, sku: "A", at: "2024-02-03T04:05:06Z")
+    CartsApi.addLine(id: c.id, sku: "A", at: "2024-02-03T04:05:06Z")
     let read = CartsApi.getCartById(id: c.id)
     expect(read.insertedAt).toBeSameInstant("2024-01-02T03:04:05Z")
     expect(read.lines.length).toBe(1)

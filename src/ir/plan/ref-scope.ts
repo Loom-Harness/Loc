@@ -59,9 +59,10 @@ import type {
 } from "../types/loom-ir.js";
 import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
 import { isTphConcrete } from "../util/inheritance.js";
+import { declaringContext } from "../util/projection-source.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { hasTenantOwned } from "../util/tenant-stance.js";
-import { declaringContext, sharesStorage } from "./gathered-read.js";
+import { sharesStorage } from "./gathered-read.js";
 
 /** Where a persisted reference must resolve. */
 export type RefScope =

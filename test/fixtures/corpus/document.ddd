@@ -75,7 +75,7 @@ system DocSys {
 
   test e2e "document aggregate round-trips the jsonb tree" against d {
     let a = CmsApi.createArticle(title: "T1", viewCount: 0)
-    CmsApi.addSectionArticle(id: a.id, heading: "H", body: "B")
+    CmsApi.addSection(id: a.id, heading: "H", body: "B")
     let read = CmsApi.getArticleById(id: a.id)
     expect(read.title).toBe("T1")
     expect(read.stage).toBe(Pending)

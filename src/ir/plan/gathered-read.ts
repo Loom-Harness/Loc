@@ -28,6 +28,7 @@ import type {
   ProjectionIR,
   SystemIR,
 } from "../types/loom-ir.js";
+import { declaringContext } from "../util/projection-source.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { walkExprDeep } from "../util/walk.js";
 import { type ReadMask, readMasks } from "./mask-points.js";
@@ -125,17 +126,6 @@ export interface GatherScope<C extends Ctx = BoundedContextIR> {
     sys: Pick<SystemIR, "dataSources">;
     dep: Pick<DeployableIR, "contextNames" | "dataSourceNames">;
   };
-}
-
-/** The context declaring aggregate `name`: `host` first, then the others in
- *  order. */
-export function declaringContext<C extends Ctx>(
-  name: string,
-  host: C,
-  contexts: readonly C[],
-): C | undefined {
-  const declares = (c: C) => c.aggregates.some((a) => a.name === name);
-  return declares(host) ? host : contexts.find(declares);
 }
 
 /** Every aggregate projection `p` (hosted in `host`) reads — its `from`

@@ -168,18 +168,28 @@ language Domain { term Line { plural: Lines } term Order { plural: Orders } }
 });
 
 describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
-  it("warns when an event starter reaches a claims gate with no isSystem disjunct", async () => {
+  it("refuses a sent command whose claims gate has no isSystem disjunct", async () => {
     const { ast, ir } = await diags(reactor(CLAIMS_GATE));
     expect(ast).toEqual([]);
     const hit = ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable");
     expect(hit).toHaveLength(1);
-    expect(hit[0]!.severity).toBe("warning");
+    expect(hit[0]!.severity).toBe("error");
     expect(hit[0]!.message).toContain("closeOrder.create(e: Shipped)");
     expect(hit[0]!.message).toContain("the command 'FinishOrder'");
     expect(hit[0]!.message).toContain(`currentUser.isSystem || ${CLAIMS_GATE}`);
   });
 
-  it("warns for an `on(e)` subscription too", async () => {
+  it("only warns about the reactor's own gate", async () => {
+    const src = reactor("true").replace(
+      "create(e: Shipped) by e.order {",
+      `create(e: Shipped) by e.order requires ${CLAIMS_GATE} {`,
+    );
+    const { ir } = await diags(src);
+    const hit = ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable");
+    expect(hit.map((d) => d.severity)).toEqual(["warning"]);
+  });
+
+  it("asks the same of an `on(e)` subscription", async () => {
     const src = reactor(CLAIMS_GATE).replace(
       "create(e: Shipped) by e.order {",
       "create(orderRef: Order id) { }\n        on(e: Shipped) by e.order {",
@@ -189,7 +199,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     expect(hit.map((d) => d.message.includes("closeOrder.on(e: Shipped)"))).toEqual([true]);
   });
 
-  it("warns when `isSystem` stands beside a claim test it cannot satisfy", async () => {
+  it("is not satisfied when `isSystem` stands beside a claim test it cannot satisfy", async () => {
     // The claim is absent for the system principal, so neither conjunct order
     // nor a negation lets it through; mentioning `isSystem` is not enough.
     for (const gate of [`currentUser.isSystem && !${CLAIMS_GATE}`, `!${CLAIMS_GATE}`]) {
@@ -198,7 +208,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     }
   });
 
-  it("warns when the sent handler loads a row behind a read gate", async () => {
+  it("fires when the sent handler loads a row behind a read gate", async () => {
     const src = (read: string) =>
       reactor("true").replace(
         "      event Shipped is",
@@ -283,7 +293,8 @@ system Sweeper {
     tenancy using Organization
     context Jobs has handlers {
       aggregate Sweep { runId: string }
-      event SweepTick { sweep: Sweep id, at: datetime }
+      criterion EverySweep of Sweep = true
+      event SweepTick { at: datetime }
       aggregate Job is tenantOwned has crud {
         code: string
         done: bool
@@ -292,8 +303,7 @@ system Sweeper {
       }
       criterion ByCode(c: string) of Job = this.code == c
       workflow sweepRun {
-        sweep: Sweep id
-        create(t: SweepTick) by t.sweep {
+        on(t: SweepTick) {
           ${
             read === "scoped" || read === "anyTenant"
               ? `let js = Job.all(ByCode("x"))${read === "anyTenant" ? " ignoring tenantOwned" : ""}
@@ -330,20 +340,19 @@ describe("loom.timer-tenant-read (ruling D1)", () => {
   });
 
   it("names the surface verb for a let-bound id read, never the IR method", async () => {
+    // A tick carries no id, so the reaction gets one from a row it looped over.
     const src = timer("scoped")
       .replace(
-        `create(t: SweepTick) by t.sweep {
-          let js = Job.all(ByCode("x"))
-          for j in js { send CloseJob { id: j.id } }
-        }`,
-        `create(t: SweepTick) by t.sweep {
-          let j = Job.get(t.job)
-          send CloseJob { id: j.id }
-        }`,
+        "aggregate Sweep { runId: string }",
+        "aggregate Sweep { runId: string  job: Job id }",
       )
       .replace(
-        "event SweepTick { sweep: Sweep id, at: datetime }",
-        "event SweepTick { sweep: Sweep id, job: Job id, at: datetime }",
+        `let js = Job.all(ByCode("x"))
+          for j in js { send CloseJob { id: j.id } }`,
+        `for s in Sweep.all(EverySweep, page: { offset: 0, limit: 10 }) {
+            let j = Job.get(s.job)
+            send CloseJob { id: j.id }
+          }`,
       );
     const { ir } = await diags(src);
     const hit = ir.filter((d) => d.code === "loom.timer-tenant-read");

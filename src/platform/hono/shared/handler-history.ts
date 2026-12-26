@@ -21,7 +21,7 @@ import { T } from "../../../generator/typescript/ts-symbols.js";
 import type { AnnouncingSave } from "../../../ir/plan/after-save.js";
 import { leavesLineage } from "../../../ir/plan/handler-audit.js";
 import type { ObservedOperation } from "../../../ir/plan/handler-observation.js";
-import { saveSteps } from "../../../ir/plan/save-order.js";
+import { type PlacedSave, saveSteps } from "../../../ir/plan/save-order.js";
 import type { SaveEntry } from "../../../ir/plan/workflow-saves.js";
 import type { BoundedContextIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
 import type { BodyActs } from "./body-acts.js";
@@ -82,8 +82,7 @@ export function handlerAnnouncer(
     return [];
   };
 
-  const announce = (at: AnnouncingSave | undefined, indent: string): string[] => {
-    if (!at) return [];
+  const announce = (at: AnnouncingSave, indent: string): string[] => {
     if (at.queued) {
       return queued.has(at)
         ? [`${indent}for (const announce of ${queue(at)}.splice(0)) await announce();`]
@@ -98,26 +97,28 @@ export function handlerAnnouncer(
     owed: readonly SaveEntry[],
     siteOf: (e: SaveEntry) => AnnouncingSave | undefined,
     indent: string,
-  ): string[] =>
-    saveSteps(owed, ctx.aggregates, (e) => acts.inserts(e, siteOf(e))).flatMap((step) =>
+  ): string[] => {
+    const placed = owed.flatMap((save): PlacedSave[] => {
+      const at = siteOf(save);
+      if (at !== undefined) return [{ save, at }];
+      // A service is handed read-only rows here, so it changed nothing.
+      if (plan.handedOnly(save)) return [];
+      throw new Error(`internal: a body saves '${save.name}', which no statement wrote`);
+    });
+    return saveSteps(placed, ctx.aggregates).flatMap((step) =>
       step.kind === "one"
-        ? [
-            ...acts.save(step.save, siteOf(step.save), indent),
-            ...afterSave(step.save, siteOf(step.save), indent),
-          ]
+        ? [...acts.save(step.one.save, step.one.at, indent), ...afterSave(step.one, indent)]
         : [
-            ...acts.saveAll(
-              step.saves.map((entry) => ({ entry, at: siteOf(entry) })),
-              indent,
-            ),
-            ...step.saves.flatMap((e) => afterSave(e, siteOf(e), indent)),
+            ...acts.saveAll(step.saves, indent),
+            ...step.saves.flatMap((one) => afterSave(one, indent)),
           ],
     );
+  };
 
-  const afterSave = (e: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[] => [
+  const afterSave = ({ save, at }: PlacedSave, indent: string): string[] => [
     ...announce(at, indent),
-    ...(lineage(e)
-      ? [`${indent}await ${history(e.aggName)}.lineage(${DOMAIN_NAMES.ts.binding(e.name)});`]
+    ...(lineage(save)
+      ? [`${indent}await ${history(save.aggName)}.lineage(${DOMAIN_NAMES.ts.binding(save.name)});`]
       : []),
   ];
 

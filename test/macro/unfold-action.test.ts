@@ -8,6 +8,10 @@ import { validationHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import type { CodeAction, Position, TextEdit } from "vscode-languageserver";
 import { createDddServices } from "../../src/language/ddd-module.js";
+import type { Model } from "../../src/language/generated/ast.js";
+import { generateSystemFiles } from "../_helpers/generate.js";
+import { toLoomModel } from "../_helpers/ir.js";
+import { parseString } from "../_helpers/parse.js";
 
 const services = createDddServices(NodeFileSystem);
 const validate = validationHelper(services.Ddd);
@@ -98,6 +102,29 @@ language Domain { term Order { plural: Orders } }
     // Operations materialized into the aggregate body:
     expect(unfolded).toMatch(/operation softDelete/);
     expect(unfolded).toMatch(/operation restore/);
+  });
+
+  it("writes the capability `softDelete` applied, where the source had none", async () => {
+    for (const [is, header] of [
+      ["", "aggregate Order is softDeletable {"],
+      [
+        "is optimisticallyConcurrent ",
+        "aggregate Order is optimisticallyConcurrent, softDeletable {",
+      ],
+    ]) {
+      const source = `
+context Sales {
+  aggregate Order ${is}has softDelete {
+    subject: string
+  }
+}
+
+language Domain { term Order { plural: Orders } }
+`;
+      const unfolded = await unfold(source, "softDelete");
+      expect(unfolded).toContain(header);
+      expect((await parseString(unfolded)).errors).toEqual([]);
+    }
   });
 
   it("re-parses to a working program after unfold", async () => {
@@ -435,7 +462,7 @@ language Domain { term Item { plural: Items } }
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
   });
 
-  it("unfolds `has sharing` into the share surface, keeping the marker", async () => {
+  it("unfolds `has sharing` into the share surface and writes `is shareable`", async () => {
     const source = `
 system S {
   roles { manager }
@@ -475,24 +502,22 @@ language Domain { term Org { plural: Orgs } term Doc { plural: Docs } }
       "policy DocSharedWithMe(x: Doc): bool = exists DocShare as s where",
       "allow read on DocShare as s where DocGranteeIsMe(s)",
       "allow write on Doc as x where",
-      "aggregate Doc is tenantOwned, optimisticallyConcurrent has sharing, crud {",
+      "aggregate Doc is tenantOwned, optimisticallyConcurrent, shareable has crud {",
     ])
       expect(out).toContain(line);
     // A plain share names one person: no grantee kind, no tenant (D4).
     expect(out).not.toContain("granteeKind");
     expect(out).not.toContain("enum ShareGranteeKind");
-    // The ejected source is ordinary Loom: it validates clean, and a second
-    // unfold finds nothing left to eject.
+    // The ejected source is ordinary Loom: it validates clean, and the share
+    // gate still finds its aggregate.
     const again = await freshValidate(out);
     const errors = again.diagnostics.filter((d) => d.severity === 1);
     expect(errors.map((d) => d.message)).toEqual([]);
-    const pos = positionOf(out, "sharing, crud");
-    const actions = (await fresh.Ddd.lsp.CodeActionProvider!.getCodeActions(again.document, {
-      textDocument: { uri: again.document.textDocument.uri },
-      range: { start: pos, end: pos },
-      context: { diagnostics: [] },
-    })) as CodeAction[];
-    expect(actions.find((a) => a.title.startsWith("Unfold macro"))).toBeUndefined();
+    const loom = toLoomModel(again.document.parseResult.value as Model);
+    const share = loom.systems[0]!.subdomains[0]!.contexts[0]!.aggregates.find(
+      (a) => a.name === "DocShare",
+    )!;
+    expect(share.creates[0]!.statements[0]).toMatchObject({ source: "allow share on Doc" });
   });
 
   it("does not offer unfold when cursor isn't on a macro call", async () => {
@@ -514,5 +539,46 @@ language Domain { term Order { plural: Orders } }
       context: { diagnostics: [] },
     })) as CodeAction[];
     expect(actions.find((a) => a.title.startsWith("Unfold macro"))).toBeUndefined();
+  });
+});
+
+describe("unfolding a macro that writes operations", () => {
+  const system = (aggregate: string) => `
+system S {
+  subdomain Sales {
+    context Ordering has handlers {
+      ${aggregate}
+    }
+  }
+  api A has routes(of: Sales)
+  storage pg { type: postgres }
+  resource st { for: Ordering, kind: state, use: pg }
+  deployable d { platform: node  contexts: [Ordering]  dataSources: [st]  serves: A  port: 3000 }
+}
+`;
+
+  /** `METHOD path operationId` of every operation the deployable serves. */
+  async function routes(source: string): Promise<string[]> {
+    const files = await generateSystemFiles(source);
+    const contract = [...files].find(([path]) => path.endsWith("d.openapi.json"))![1];
+    const paths = JSON.parse(contract).paths as Record<
+      string,
+      Record<string, { operationId: string }>
+    >;
+    return Object.entries(paths)
+      .flatMap(([path, ops]) =>
+        Object.entries(ops).map(([method, op]) => `${method} ${path} ${op.operationId}`),
+      )
+      .sort();
+  }
+
+  // An unfold is a refactor: the public names it leaves are the ones it found.
+  it("keeps every route and operationId", async () => {
+    const source = system("aggregate Order is softDeletable has softDelete, crud { code: string }");
+    const unfolded = await unfold(source, "softDelete, crud");
+    expect(unfolded).toContain("operation softDelete");
+    const before = await routes(source);
+    expect(before.join("\n")).toContain("softDeleteOrder");
+    expect(await routes(unfolded)).toEqual(before);
   });
 });

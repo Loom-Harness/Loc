@@ -304,7 +304,7 @@ const TABLE: Readonly<Record<WireRejectionClass, WireRejectionRow>> = {
     stage: "persist",
   },
   "referenced-in-use": {
-    status: { resolves: "ReferencedInUse" },
+    status: { resolves: "Referenced" },
     title: "reason-phrase",
     detail: { kind: "sentence", suffix: "is still referenced and cannot be deleted." },
     errors: "none",
@@ -933,7 +933,7 @@ export function noneVariantResponse(): ErrorVariantResponse {
 
 /** The rejection class a stdlib rung name resolves through. */
 const RESOLVED_CLASS: Readonly<Record<string, WireRejectionClass>> = {
-  ReferencedInUse: "referenced-in-use",
+  Referenced: "referenced-in-use",
   DomainError: "domain-floor",
   Forbidden: "forbidden",
   NotFound: "not-found",

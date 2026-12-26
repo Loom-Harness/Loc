@@ -2,6 +2,7 @@
 // outside the database an answer names (`src/ir/plan/outside-effects.ts`).  What the
 // order does under two requests at once runs in `test/behavioral/save-order.mjs`.
 import { beforeAll, describe, expect, it } from "vitest";
+import { announcementPlan } from "../../../src/ir/plan/after-save.js";
 import { outsideEffects } from "../../../src/ir/plan/outside-effects.js";
 import { type SaveStep, saveSteps, writesTogether } from "../../../src/ir/plan/save-order.js";
 import type { EnrichedBoundedContextIR } from "../../../src/ir/types/loom-ir.js";
@@ -83,21 +84,23 @@ const handler = (name: string) => {
   if (!h) throw new Error(`no ${name} among ${ctx.commandHandlers.map((x) => x.name)}`);
   return h;
 };
-const spelled = (s: SaveStep) => (s.kind === "one" ? s.save.name : s.saves.map((e) => e.name));
+const spelled = (s: SaveStep) =>
+  s.kind === "one" ? s.one.save.name : s.saves.map((e) => e.save.name);
+/** The steps of the saves at the end of the handler `name`. */
+const endSteps = (name: string) => {
+  const { statements, savesAtExit } = handler(name);
+  const plan = announcementPlan(statements, savesAtExit);
+  const placed = savesAtExit.map((save) => ({ save, at: plan.atEnd(statements, save.name)! }));
+  return saveSteps(placed, ctx.aggregates).map(spelled);
+};
 
 describe("the order of a body's saves", () => {
   it("inserts the created rows first, then writes the loaded ones together", () => {
-    const { savesAtExit } = handler("Two");
-    expect(saveSteps(savesAtExit, ctx.aggregates, (s) => s.name === "z").map(spelled)).toEqual([
-      "z",
-      ["x", "y"],
-    ]);
+    expect(endSteps("Two")).toEqual(["z", ["x", "y"]]);
   });
 
   it("keeps the body's order for an aggregate with a unique key", () => {
-    expect(
-      saveSteps(handler("Reseat").savesAtExit, ctx.aggregates, () => false).map(spelled),
-    ).toEqual(["x", "y"]);
+    expect(endSteps("Reseat")).toEqual(["x", "y"]);
   });
 
   it("gives the write of several rows only to the repositories that need it", () => {

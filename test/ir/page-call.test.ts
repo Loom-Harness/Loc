@@ -142,6 +142,34 @@ describe("a page's call on an api operation", () => {
     expect(await codes('NotesApi.createNote(title: "x")')).not.toContain("loom.api-call-unmatched");
   });
 
+  it("refuses a write in every position that sends nothing", async () => {
+    const write = 'NotesApi.createNote(title: "x")';
+    const matched = `action go() { match await ${write} { } }`;
+    const positions: Record<string, [string, string]> = {
+      "bound to a let": [`action go() { let r = ${write} }`, "go"],
+      "bound to a let inside an arm": [
+        `action go() { match await ${write} { Ok => { let r = ${write} } } }`,
+        "go",
+      ],
+      "an argument": [`action go() { toast(${write}) }`, "go"],
+      "a handler written in the body": [matched, `e => { let r = ${write} }`],
+    };
+    for (const [position, [action, onClick]] of Object.entries(positions)) {
+      const src = system(write)
+        .replace(matched, action)
+        .replace("onClick: go", `onClick: ${onClick}`);
+      const found = validateLoomModel(await lowered(src)).map((d) => d.code);
+      expect(found, position).toContain("loom.api-call-unmatched");
+    }
+    const read = system(write).replace(
+      matched,
+      'action go() { let r = NotesApi.getNoteById(id: "n-1") }',
+    );
+    expect(diagCodes(validateLoomModel(await lowered(read)))).not.toContain(
+      "loom.api-call-unmatched",
+    );
+  });
+
   it("refuses an api the page's backend does not serve (the planted leak)", async () => {
     // Said once, at the binding: the call itself adds nothing to it.
     const { errors } = await parseString(system('TasksApi.createTask(name: "x")'));
@@ -241,17 +269,17 @@ language Domain { term Order { plural: Orders } }
       .map((d) => d.code);
 
   it("reads the api's routed probe", async () => {
-    expect(await problems('!(can SalesApi.shipOrder("o-1"))')).toEqual([]);
+    expect(await problems('!(can SalesApi.shipOrder(id: "o-1"))')).toEqual([]);
   });
 
   it("refuses a write the api routes no probe for", async () => {
-    expect(await problems('!(can SalesApi.noteOrder("o-1"))')).toEqual([
+    expect(await problems('!(can SalesApi.noteOrder(id: "o-1"))')).toEqual([
       "loom.api-call-unrouted-probe",
     ]);
   });
 
   it("refuses the probe on a frozen frontend", async () => {
-    expect(await problems('!(can SalesApi.shipOrder("o-1"))', "vue")).toContain(
+    expect(await problems('!(can SalesApi.shipOrder(id: "o-1"))', "vue")).toContain(
       "loom.target-frozen-unsupported",
     );
   });
@@ -514,7 +542,7 @@ describe("a link to a route that binds wire names", () => {
       aggregate Order has crud { customerId: string }
       response OrdersCsv { content: string  name: string }
       query ExportOrders { code: string  since: string  trace: string? }
-      queryHandler ExportOrders(q: ExportOrders): OrdersCsv requires true extern;
+      queryHandler ExportOrders(q: ExportOrders): OrdersCsv extern requires true;
     }
   }
   api SalesApi has routes(of: Sales) {
@@ -577,14 +605,14 @@ describe("a page reads an explicit route", () => {
       response Target { url: string }
       query ExportOrders { code: string }
       query Go { code: string }
-      queryHandler ExportOrders(q: ExportOrders): OrdersCsv requires true extern;
+      queryHandler ExportOrders(q: ExportOrders): OrdersCsv extern requires true;
       queryHandler Go(q: Go): Target { return Target { url: "/landing/" + q.code } }
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
       queryHandler ListByCustomer(customerId: string): Order[] {
         let r = Order.all(OrdersByCustomer(customerId))
         return r
       }
-      commandHandler Touch(customerId: string): Order[] requires true extern;
+      commandHandler Touch(customerId: string): Order[] extern requires true;
     }
   }
   api SalesApi has routes(of: Sales) {

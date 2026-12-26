@@ -30,7 +30,10 @@ const records = new WeakMap<object, RowRecord>();
 
 const recordOf = (row: object): RowRecord => {
   let record = records.get(row);
-  if (record === undefined) records.set(row, (record = { acts: [] }));
+  if (record === undefined) {
+    record = { acts: [] };
+    records.set(row, record);
+  }
   return record;
 };
 

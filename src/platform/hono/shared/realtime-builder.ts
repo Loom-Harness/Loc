@@ -28,10 +28,9 @@
 //     room from the verified principal at connect (never a client-supplied
 //     value); an unauthenticated connection joins no room.
 
-import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { barrel, NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
-import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
+import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import { wireProjectionValue } from "../../../generator/typescript/repository-wire-builder.js";
 import { TT } from "../../../generator/typescript/ts-symbols.js";
 import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
@@ -51,7 +50,7 @@ import type {
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
-import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-types.js";
+import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../../ir/util/realtime-rooms.js";
 import { noticeType } from "../../../util/read-model-notice.js";
 
@@ -95,7 +94,7 @@ export function buildRealtimeFile(
     ...[...eventReadGates(ctx)].filter(([name]) => types.includes(name)),
     ...notices.filter(([, predicates]) => predicates.length > 0),
   ];
-  const gated = gates.length === 0 ? built : withAdmission(built, ctx, gates, plan.tenantScoped);
+  const gated = gates.length === 0 ? built : withAdmission(built, gates, plan.tenantScoped);
   // The listeners' copy of a fanned-out event carries `__streamed`.
   const admitted = fanOut
     ? gated.replace(
@@ -136,7 +135,7 @@ export async function connectNoticeBackplane(transport: ChannelTransport, subjec
     deliverNotice(envelope.type, envelope.data as { key: string; tenant?: string });
   });
   forward = (type, row) =>
-    transport.publish(subject, { type, data: row } as unknown as LoomEventEnvelope);
+    transport.publish(subject, { type, data: row } as unknown as EventEnvelope);
 }
 
 ${deliver}${doc}export function publishNotice(type: string, row: { key: string; tenant?: string } | undefined): void {
@@ -156,7 +155,7 @@ ${deliver}${doc}export function publishNotice(type: string, row: { key: string; 
   return backplane
     ? announced.replace(
         eventsImport,
-        `import type { ChannelTransport, LoomEventEnvelope } from "${NODE_MODULES.channels}";\n${eventsImport}`,
+        `import type { ChannelTransport, EventEnvelope } from "${NODE_MODULES.channels}";\n${eventsImport}`,
       )
     : announced;
 }
@@ -188,33 +187,23 @@ export function workflowNotice(type: string, key: string, tenant?: string): Even
  *  refused caller gets no frame at all: the id alone says the row exists. */
 function withAdmission(
   source: string,
-  ctx: EnrichedBoundedContextIR,
   gates: readonly (readonly [string, readonly ExprIR[]])[],
   tenantScoped: boolean,
 ): string {
   const table = gates
     .map(([name, predicates]) => {
       const all = predicates
-        .map((p) => `(${renderTsExpr(p, { thisName: "this", principalExpr: "user" })})`)
+        .map((p) => `(${renderModuleExpr(p, { thisName: "this", principalExpr: "user" })})`)
         .join(" && ");
       const key = /^\w+$/.test(name) ? name : JSON.stringify(name);
       return `  ${key}: (user) => ${all},`;
     })
     .join("\n");
-  // An enum a gate names is imported through its symbol.
-  const table2 = enumPool(ctx).reduce(
-    (text, e) =>
-      text.replace(
-        new RegExp(`\\b${e.name}\\.`, "g"),
-        `${ref(tsNamed(barrel("value-objects"), e.name))}.`,
-      ),
-    table,
-  );
   const helper = `/** Who may receive the events of a read-gated source (\`policy { read X
  *  requires … }\`, a workflow's instance read gate).  An event not listed here
  *  reaches every subscriber. */
 const REALTIME_ADMITS: Readonly<Record<string, (user: ${TT.User}) => boolean>> = {
-${table2}
+${table}
 };
 
 function realtimeAdmits(type: string, user: ${TT.User} | undefined): boolean {
@@ -371,7 +360,7 @@ ${encode}${drop}  return wire(frame);
 /** v1 broadcast-to-all wire — kept byte-identical for untenanted contexts. */
 function buildBroadcastRealtime(typeList: string): string {
   return `// Auto-generated.  Do not edit by hand.
-// Realtime SSE wire (channels.md, Part I): events carried by a
+// Realtime events over SSE: events carried by a
 // \`delivery: broadcast\` channel stream to connected browsers at
 // GET /realtime/events.  v1 is broadcast-to-all (no rooms); the
 // authorized read remains the gate — clients refetch through it.
@@ -447,8 +436,7 @@ export function realtimeRoutes(): OpenAPIHono {
 }
 
 /** Tenant-scoped wire — the relay's connection registry is keyed by the
- *  tenant key; tenant-scoped events reach only the emitter's tenant room
- *  (channels.md rooms + policy-derived routing v1). */
+ *  tenant key; tenant-scoped events reach only the emitter's tenant room */
 function buildRoomScopedRealtime(typeList: string, plan: RealtimeRoomPlan): string {
   const tenantTypes = [...plan.tenantEventTypes].sort();
   // The principal member carrying the room key — `tenant: user.<claim>`.
@@ -473,7 +461,7 @@ function buildRoomScopedRealtime(typeList: string, plan: RealtimeRoomPlan): stri
     })
     .join("\n");
   return `// Auto-generated.  Do not edit by hand.
-// Realtime SSE wire (channels.md — rooms + policy-derived routing v1).
+// Realtime events over SSE.
 // Events carried by a \`delivery: broadcast\` channel stream to connected
 // browsers at GET /realtime/events.  This context hosts tenant-owned
 // aggregates, so delivery is scoped by the tenant key

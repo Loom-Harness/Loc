@@ -108,7 +108,7 @@ async function drizzleErrorCodes(body: string, systemTail = "", depTail = ""): P
 /** Query-time projection (`from … select …`) — `http/query-projections.ts`.
  *  CLOSED by M-T6.23 slice 4 (kept here as the ratchet). */
 const QUERY_TIME_PROJECTION = `
-      projection Board {
+      projection Overview {
         rowId: Order id
         status: string
         from Order as o

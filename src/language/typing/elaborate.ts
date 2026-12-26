@@ -14,6 +14,7 @@
 
 import { type AstNode, AstUtils } from "langium";
 import type { DataSourceKind, PrimitiveName } from "../../ir/types/loom-ir.js";
+import { operationBaseName } from "../../macros/stdlib/scaffold/_operation-names.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { CURRENCY } from "../../util/builtin-type-names.js";
 import { collectionOp, isCollectionOp } from "../../util/collection-ops.js";
@@ -29,6 +30,7 @@ import {
   type MoneyOperand,
   moneyOp,
 } from "../../util/money-algebra.js";
+import { lowerFirst, upperFirst } from "../../util/naming.js";
 import {
   COMMAND_MEMBERS,
   COMMAND_NAME,
@@ -349,6 +351,20 @@ function restCreateOpName(agg: Aggregate): string {
 
 /** The public operation `name` of `agg` or an ancestor: the verb the e2e
  *  clients call on a record. */
+/** Whether the call `opId` of an api names the operation `m` of `agg`: by the
+ *  operation alone where that is its handler's name (`addLine`), else by the
+ *  aggregate too (`confirmOrder`). */
+function callsOperation(opId: string, m: Operation, agg: Aggregate): boolean {
+  if (opId === camelId(opOperation(agg.name, m.name))) return true;
+  return opId === lowerFirst(m.name) && operationBaseName(m.name, agg) === upperFirst(m.name);
+}
+
+/** The same for its permission query (`canAddLine`, `canConfirmOrder`). */
+function callsProbe(opId: string, m: Operation, agg: Aggregate): boolean {
+  if (opId === camelId(["can", m.name, agg.name])) return true;
+  return opId === camelId(["can", m.name]) && operationBaseName(m.name, agg) === upperFirst(m.name);
+}
+
 function publicOperation(agg: Aggregate, name: string): Operation | undefined {
   for (const o of ownerChain(agg)) {
     for (const m of o.members as AstNode[]) {
@@ -977,7 +993,7 @@ export class Elaborator {
       // `o` is an aggregate with that operation, and the arguments fit its
       // parameters, is `checkCanExpr`'s (validators/can-expr.ts).
       this.synth(e.receiver, scope);
-      for (const a of e.args) this.synth(a, scope);
+      for (const a of e.args) this.synth(a.value, scope);
       return Ty.prim("bool");
     }
     if (isExistsExpr(e)) {
@@ -1720,9 +1736,9 @@ export class Elaborator {
         for (const o of ownerChain(agg)) {
           for (const m of o.members as AstNode[]) {
             if (!isOperation(m)) continue;
-            if (opId === camelId(opOperation(agg.name, m.name)))
+            if (callsOperation(opId, m, agg))
               return m.returnType ? this.resolveType(m.returnType, scope) : Ty.never;
-            if (opId === camelId(["can", m.name, agg.name])) return Ty.prim("bool");
+            if (callsProbe(opId, m, agg)) return Ty.prim("bool");
           }
         }
       }
@@ -1769,9 +1785,7 @@ export class Elaborator {
           (opId === camelId(opGetById(agg.name)) ||
             opId === camelId(opDestroy(agg.name)) ||
             ownerChain(agg).some((o) =>
-              (o.members as AstNode[]).some(
-                (m) => isOperation(m) && opId === camelId(opOperation(agg.name, m.name)),
-              ),
+              (o.members as AstNode[]).some((m) => isOperation(m) && callsOperation(opId, m, agg)),
             )),
       ),
     );
@@ -1792,8 +1806,7 @@ export class Elaborator {
           return index === 0 ? restCreate(agg) : undefined;
         for (const o of ownerChain(agg)) {
           for (const m of o.members as AstNode[]) {
-            if (isOperation(m) && opId === camelId(opOperation(agg.name, m.name)))
-              return index === 1 ? m : undefined;
+            if (isOperation(m) && callsOperation(opId, m, agg)) return index === 1 ? m : undefined;
           }
         }
       }

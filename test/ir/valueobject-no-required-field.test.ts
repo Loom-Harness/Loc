@@ -55,14 +55,14 @@ describe(CODE, () => {
         "has crud",
         "contains lines: Line[]\n          entity Line { sku: string  note: Note? }",
         `event Noted { person: Person id, note: Note? }
-        projection Board keyed by person {
+        projection Overview keyed by person {
           person: Person id
           note: Note?
           on(e: Noted) { note := e.note }
         }`,
       ),
     );
-    expect(ds.map((d) => d.source).sort()).toEqual(["People/Board", "People/Line"]);
+    expect(ds.map((d) => d.source).sort()).toEqual(["People/Line", "People/Overview"]);
   });
 
   it("stays silent when the value object has a required field", async () => {

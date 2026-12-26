@@ -1,5 +1,5 @@
 // The pg-boss surface the cron timers use, and its in-memory stand-in for a
-// host with no Postgres connection to give pg-boss (the browser playground).
+// host with no Postgres connection to give pg-boss.
 // The stand-in arms one timer per scheduled queue at the next cron boundary and
 // runs its worker there; `send` runs the worker at once (the catch-up replay).
 // It is announced at warn level, because what pg-boss adds — durability, retry,

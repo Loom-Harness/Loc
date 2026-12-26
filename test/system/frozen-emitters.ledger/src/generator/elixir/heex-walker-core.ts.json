@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
-  "reviewUntil": "2027-01-23",
-  "hash": "dfd351165e2c2a505d9f85ac1248273108dca7800ab649e0e2c07bdcff8033ac"
+  "why": "give-up marker comment renamed to codegen:unrendered (shared tool-name rule)",
+  "reviewUntil": "2027-01-24",
+  "hash": "f723e9c14d700deca88bff214372f1d7abe85b20de3ff93a05ea0b7749895117"
 }

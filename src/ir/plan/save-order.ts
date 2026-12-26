@@ -21,42 +21,42 @@
 
 import type { AggregateIR, BoundedContextIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { aggregatesHaveUniqueKeys } from "../util/aggregate-flags.js";
-import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { type AnnouncingSave, announcementPlan } from "./after-save.js";
 import { parentFirstSaves } from "./workflow-parent-saves.js";
 import { nestedSaveScopes, type SaveEntry } from "./workflow-saves.js";
 
-/** Whether the save of the row `name` that `at` describes is the one that first
- *  stores it: `creates` holds the statement that creates each created row. */
-export function firstStores(
-  at: AnnouncingSave | undefined,
-  name: string,
-  creates: ReadonlyMap<string, WorkflowStmtIR>,
-): boolean {
-  const create = creates.get(name);
-  return create !== undefined && (at === undefined || at.writes.includes(create));
+type Create = Extract<WorkflowStmtIR, { kind: "factory-let" }>;
+
+/** The create of the row `name` that the save `at` first stores.  A create is always
+ *  among the writes of the save that stores its row (`announcementPlan`). */
+export const firstStored = (at: AnnouncingSave, name: string): Create | undefined =>
+  at.writes.find((w): w is Create => w.kind === "factory-let" && w.name === name);
+
+/** A save, and what it stores. */
+export interface PlacedSave {
+  readonly save: SaveEntry;
+  readonly at: AnnouncingSave;
 }
 
 /** One step of a list's saves: a single row, or loaded rows written together. */
 export type SaveStep =
-  | { readonly kind: "one"; readonly save: SaveEntry }
-  | { readonly kind: "together"; readonly saves: readonly SaveEntry[] };
+  | { readonly kind: "one"; readonly one: PlacedSave }
+  | { readonly kind: "together"; readonly saves: readonly PlacedSave[] };
 
-/** The steps that store `saves`, the rows one point of a body writes.  `inserts`:
- *  the save is the one that first stores its row (`firstStores`). */
+/** The steps that store `saves`, the rows one point of a body writes. */
 export function saveSteps(
-  saves: readonly SaveEntry[],
+  saves: readonly PlacedSave[],
   aggregates: readonly AggregateIR[],
-  inserts: (save: SaveEntry) => boolean,
 ): SaveStep[] {
-  const one = (save: SaveEntry): SaveStep => ({ kind: "one", save });
-  const loaded = saves.filter((s) => !inserts(s));
-  const type = loaded[0]?.aggName;
+  const one = (save: PlacedSave): SaveStep => ({ kind: "one", one: save });
+  const created = (s: PlacedSave): boolean => firstStored(s.at, s.save.name) !== undefined;
+  const loaded = saves.filter((s) => !created(s));
+  const type = loaded[0]?.save.aggName;
   const sameType =
-    type !== undefined && loaded.length > 1 && loaded.every((s) => s.aggName === type);
+    type !== undefined && loaded.length > 1 && loaded.every((s) => s.save.aggName === type);
   if (!sameType || aggregatesHaveUniqueKeys(aggregates.filter((a) => a.name === type)))
     return saves.map(one);
-  return [...saves.filter(inserts).map(one), { kind: "together", saves: loaded }];
+  return [...saves.filter(created).map(one), { kind: "together", saves: loaded }];
 }
 
 /** Whether some generated command handler of `ctx` writes rows of `aggregate`
@@ -68,18 +68,18 @@ export function writesTogether(
   return (ctx.commandHandlers ?? []).some((h) => {
     if (h.extern) return false;
     const plan = announcementPlan(h.statements, h.savesAtExit);
-    const creates = new Map<string, WorkflowStmtIR>();
-    for (const st of h.statements)
-      walkWorkflowStmtsDeep(st, (s) => {
-        if (s.kind === "factory-let") creates.set(s.name, s);
-      });
     const together = (
       saves: readonly SaveEntry[],
-      at: (save: SaveEntry) => AnnouncingSave | undefined,
-    ): boolean =>
-      saveSteps(saves, ctx.aggregates, (s) => firstStores(at(s), s.name, creates)).some(
-        (step) => step.kind === "together" && step.saves[0]?.aggName === aggregate,
+      siteOf: (save: SaveEntry) => AnnouncingSave | undefined,
+    ): boolean => {
+      const placed = saves.flatMap((save): PlacedSave[] => {
+        const at = siteOf(save);
+        return at ? [{ save, at }] : [];
+      });
+      return saveSteps(placed, ctx.aggregates).some(
+        (step) => step.kind === "together" && step.saves[0]?.save.aggName === aggregate,
       );
+    };
     const inList = (list: readonly WorkflowStmtIR[], saves: readonly SaveEntry[]): boolean => {
       const { before, remaining } = parentFirstSaves(list, saves);
       return (

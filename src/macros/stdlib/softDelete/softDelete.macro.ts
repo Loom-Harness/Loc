@@ -1,4 +1,7 @@
+import { wordedCalls } from "../../../language/decl-header.js";
+import { type Aggregate, isAggregate, isBoundedContext } from "../../../language/generated/ast.js";
 import {
+  applyCapability,
   assignStmt,
   callExpr,
   defineMacro,
@@ -8,21 +11,37 @@ import {
 } from "../../api/index.js";
 import { boolLit, nowExpr } from "../../api/ui-factories.js";
 
+const CAPABILITY = "softDeletable";
+
+/** Whether `softDeletable` reaches the aggregate without this macro: written on
+ *  it, on its context (`is softDeletable`, or `has softDelete`, which applies
+ *  it), or on a base it extends.  Read off the written names, since macros run
+ *  before linking. */
+function isSoftDeletable(agg: Aggregate, seen: ReadonlySet<Aggregate> = new Set()): boolean {
+  if (seen.has(agg)) return false;
+  const ctx = agg.$container;
+  const written = (header: Aggregate["header"]) =>
+    wordedCalls(header).some((i) => i.word === "is" && i.call.name === CAPABILITY);
+  if (written(agg.header)) return true;
+  if (!isBoundedContext(ctx)) return false;
+  if (written(ctx.header) || wordedCalls(ctx.header).some((i) => i.call.name === "softDelete"))
+    return true;
+  const base = ctx.members.find(
+    (m): m is Aggregate => isAggregate(m) && m.name === agg.superType?.$refText,
+  );
+  return base !== undefined && isSoftDeletable(base, new Set([...seen, agg]));
+}
+
 /** Soft-delete operations (typed-capabilities.md).
  *
- * Adds the `softDelete()` / `restore()` mutations to an aggregate.  A capability
- * is a pure mixin (fields + filter + stamp), so the operations live here, in a
- * macro, while the STATE + query FILTER come from the built-in `softDeletable`
- * capability.  Compose them:
+ * Adds the `softDelete()` / `restore()` mutations to an aggregate.  The state
+ * and the query filter are the built-in `softDeletable` capability's, which the
+ * macro applies to its host when nothing else does:
  *
- *   aggregate Order is softDeletable has softDelete { subject: string }
+ *   aggregate Order has softDelete { subject: string }
  *
- *   ↓  softDeletable (capability) → isDeleted, deletedAt, filter !this.isDeleted
- *      softDelete    (macro)      → operation softDelete() / restore()
- *
- * (Pre-Phase-3 this name was the *context* macro that declared the
- * `filter for "softDeletable"` predicate; the capability now co-locates that
- * filter, so `softDelete` is repurposed as the aggregate-level ops macro.)
+ *   ↓  is softDeletable → isDeleted, deletedAt, filter !this.isDeleted
+ *      operation softDelete() / restore()
  *
  * AUTHORIZATION (`requires:`).  Both emitted operations are public commands
  * with macro-owned bodies, so — exactly like `crud` — under
@@ -31,7 +50,7 @@ import { boolLit, nowExpr } from "../../api/ui-factories.js";
  * no surface to gate.  Hand the macro a function-form `policy` and both
  * operations open with `requires <Policy>()`:
  *
- *   is softDeletable, has softDelete(requires: RecordsManager) */
+ *   has softDelete(requires: RecordsManager) */
 export default defineMacro({
   name: "softDelete",
   target: "aggregate",
@@ -43,10 +62,10 @@ export default defineMacro({
     requires: { kind: "ref", of: "Policy", optional: true },
   },
   description:
-    "Adds softDelete()/restore() operations to an aggregate.  Pair with the " +
-    "built-in `softDeletable` capability, which supplies the isDeleted/deletedAt " +
-    "state and the read filter.",
-  expand({ args }) {
+    "Adds softDelete()/restore() operations to an aggregate, and applies the " +
+    "built-in `softDeletable` capability (the isDeleted/deletedAt state and the " +
+    "read filter) when the aggregate does not have it.",
+  expand({ target, args }) {
     // `requires:` resolves to the function-form `policy` node itself.  A
     // parameterised policy can't be called from here (the macro has nothing
     // to pass it), so refuse it at the call site rather than emit a body that
@@ -63,6 +82,7 @@ export default defineMacro({
     // bodies need two statements, not one shared node.
     const gate = () => (policy?.name ? [requiresStmt(callExpr(policy.name, []))] : []);
     return [
+      ...(isSoftDeletable(target as Aggregate) ? [] : [applyCapability(CAPABILITY)]),
       operation(
         "softDelete",
         [],

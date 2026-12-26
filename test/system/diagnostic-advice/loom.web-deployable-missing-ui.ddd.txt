@@ -1,4 +1,4 @@
-// advice: ui <UiName> has scaffold(subdomains: [...], api: [...]) { }
+// advice: ui <UiName> has pages(of: [...]), home { }
 system P {
   subdomain D { context Orders has handlers {
     aggregate Order has crud { name: string }
@@ -6,7 +6,7 @@ system P {
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   api Api0 has routes(of: D)
-  ui W has scaffold(subdomains: [D], api: [Api0]) { }
+  ui W has pages(of: [Api0]), home { }
   deployable api { platform: node contexts: [Orders] dataSources: [st] port: 3000  serves: Api0 }
   deployable web { platform: web design: shadcn targets: api port: 3001 ui: W { Api0: api } }
 }

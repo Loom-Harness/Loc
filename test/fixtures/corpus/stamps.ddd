@@ -4,7 +4,7 @@
 // "auditable"` group; a capability now co-locates the stamps it contributes.)
 system Stamped {
   capability timestamped {
-    createdAt: datetime, updatedAt: datetime
+    createdAt: datetime  updatedAt: datetime
     stamp onCreate { createdAt := now()  updatedAt := now() }
     stamp onUpdate { updatedAt := now() }
   }

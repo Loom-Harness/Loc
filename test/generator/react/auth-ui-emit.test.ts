@@ -6,8 +6,10 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { livePages } from "../../_helpers/live-pages.js";
 
-const BASE = (authUi: boolean, design?: string) => `
+const BASE = (authUi: boolean, design?: string) =>
+  livePages(`
 system Helpdesk {
   user { id: string role: string }
   auth {
@@ -27,7 +29,7 @@ system Helpdesk {
   ui WebApp has scaffold(subdomains: [Support], api: [SupportApi]) { }
   deployable web { platform: web targets: api ui: WebApp { SupportApi: api } port: 3001 design: ${design ?? "mantine"}${authUi ? " auth: ui" : ""} }
 }
-`;
+`);
 
 function find(files: Map<string, string>, suffix: string): string {
   for (const [k, v] of files) if (k.endsWith(suffix)) return v;

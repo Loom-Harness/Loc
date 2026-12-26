@@ -373,6 +373,7 @@ loom.removed-backfill-equals
 loom.removed-binding-shape-scalar
 loom.removed-cross-tenant
 loom.removed-event-sourced
+loom.removed-extern-last
 loom.removed-implements
 loom.removed-layout
 loom.removed-macro-name
@@ -381,6 +382,7 @@ loom.removed-repository
 loom.removed-resource-kind
 loom.removed-resource-knob
 loom.removed-retrieval-where-colon
+loom.removed-scaffold
 loom.removed-string-permission
 loom.removed-string-role
 loom.removed-tenancy-by
@@ -455,8 +457,6 @@ loom.save-precondition-event-sourced
 loom.save-precondition-expr-invalid
 loom.save-precondition-token-ambiguous
 loom.save-precondition-unknown-error
-loom.scaffold-api-required
-loom.scaffold-api-unrouted
 loom.scaffold-name-taken
 loom.seed-abstract-aggregate
 loom.seed-dataset-name-collision

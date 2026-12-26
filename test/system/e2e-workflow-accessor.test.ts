@@ -44,7 +44,7 @@ const sys = (body: string, opts: { workflows?: string } = {}): string => `
           create(orderId: Order id) {
             status := "Pending"
           }
-          on(e: OrderShipped) {
+          on(e: OrderShipped) by e.orderId {
             status := "Shipped"
           }
         }`

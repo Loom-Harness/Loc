@@ -9,10 +9,13 @@
 // optional level and narrows each chain prefix a guard names, so the receiver
 // type a suffix sees is already the narrowed one; this check only reads it.
 //
-// Two kinds of read are not refused:
+// Three kinds of read are not refused:
 //   - a FIELD read in a `ui` / `component` body: the frontends spell it
 //     null-safe (`p.budget?.amount`, `_frontend/optional-member.ts`), so a
 //     detail page reads an optional value object's leaves without a guard;
+//   - a text test over an optional column in a query condition
+//     (`!this.nick.contains(q)`), which lowering guards
+//     (`language/optional-column-test.ts`);
 //   - anything in a `test` body: a null there fails the test, which is what an
 //     assertion over the value (`expect(p.office.line1).toBe(…)`) means.  A
 //     collection op on an optional list is still refused in a unit `test`: it
@@ -30,6 +33,7 @@ import {
   type MemberSuffix,
   type Model,
 } from "../generated/ast.js";
+import { optionalColumnTest } from "../optional-column-test.js";
 import { typeToString } from "../type-system.js";
 import { typingFor } from "../typing/shared.js";
 import type { Ty } from "../typing/ty.js";
@@ -52,6 +56,7 @@ export function checkNullableReceivers(model: Model, accept: ValidationAcceptor)
   for (const chain of modelContents(model).filter(isPostfixChain)) {
     const inUnitTest = AstUtils.getContainerOfType(chain, isTestBlock) !== undefined;
     if (AstUtils.getContainerOfType(chain, isTestE2E)) continue;
+    if (optionalColumnTest(chain) !== undefined) continue;
     const typing = typingFor(chain);
     const frontend = inFrontend(chain);
     let recv = typing.synthAt(chain.head);

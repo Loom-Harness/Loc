@@ -42,6 +42,7 @@ import { aggregateSegment, explicitRouteSlot, routeSlot } from "./api-surface.js
 import { bytesType } from "./bytes-type.js";
 import { emitsRestCreate } from "./canonical-lifecycle.js";
 import { requestRecordFor, routedAbsenceAnswers404 } from "./handler-contracts.js";
+import { pagingControls } from "./paged-run.js";
 import { routePathTokens } from "./route-path.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
 import { walkWorkflowStmtsDeep } from "./walk.js";
@@ -159,18 +160,21 @@ export interface RoutedParamBinding {
 
 /** Every handler param of `h` with the wire slots `route` parses for it, in
  *  declared order.  A paged run reads its non-path slots from the query
- *  string beside `page` / `pageSize` / `sort` / `dir`.  Every backend's
- *  explicit-route and paged-run emitter binds by this. */
+ *  string beside `page` / `pageSize` / `sort` / `dir`; a record field that
+ *  declares one of those is the control itself (`pagingControls`), so it is no
+ *  slot of its own.  Every backend's explicit-route and paged-run emitter binds
+ *  by this. */
 export function routedParamBindings(
   route: RouteIR,
   h: CommandHandlerIR | QueryHandlerIR,
   ctx: BoundedContextIR,
 ): RoutedParamBinding[] {
   const paged = routedPagedRun(h);
+  const controls = paged ? pagingControls(h as QueryHandlerIR) : [];
   return h.params.map((p) => {
     const rec = requestRecordFor(p.type, ctx);
     const fields: readonly { name: string; type: TypeIR; default?: ExprIR }[] = rec
-      ? rec.fields
+      ? rec.fields.filter((f) => !controls.includes(f.name))
       : [p];
     const slots = fields.map((f) => ({
       name: f.name,
@@ -304,7 +308,7 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
  *     `requires`, its call-site gates, a query's by-id read deny);
  *   - 409 where the route reads `If-Match` (`routeConcurrency`) and where an
  *     operation's `when` refuses;
- *   - the context's `ReferencedInUse` status where the body reaches a delete
+ *   - the context's `Referenced` status where the body reaches a delete
  *     of a row another row can still name, itself or through a `send`
  *     (`referenced-delete.ts`);
  *   - the context's `UniquenessConflict` status where the body writes a row

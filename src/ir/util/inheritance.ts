@@ -109,7 +109,7 @@ export function ownFieldsOf(concrete: AggregateIR, base: AggregateIR): FieldIR[]
  *  ancestor's (already merged) filter list, in order.  0 when `ancestor` is
  *  `agg` itself or carries no filter. */
 export function inheritedFilterCount(agg: AggregateIR, ancestor: AggregateIR): number {
-  return ancestor === agg ? 0 : (loweredAggregate(ancestor).contextFilters.length ?? 0);
+  return ancestor === agg ? 0 : loweredAggregate(ancestor).contextFilters.length;
 }
 
 // ---------------------------------------------------------------------------

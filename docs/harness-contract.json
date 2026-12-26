@@ -1,5 +1,5 @@
 {
-  "harnessContract": 3,
+  "harnessContract": 4,
   "requirements": [
     {
       "id": "H1-base-url",
@@ -70,6 +70,16 @@
       "config": [
         "reset.token"
       ]
+    },
+    {
+      "id": "H8-member",
+      "title": "Test member entry",
+      "level": "optional",
+      "statement": "`POST <baseUrl>/__test/member` with header `x-test-reset-token: <token>`: the body `{ \"user\", \"tenant\", \"role\", \"email\" }` (`email` may be null) gives that person one active membership in that tenant with that role, replacing the role of the one they hold, and answers 2xx. A wrong token answers 403. Served only when the operator enables it, never in production.",
+      "why": "Needed only by a model that binds a membership and whose `test e2e` suite names a role (`as { role: … }`, run with `--suite`): without it those blocks fail. The probes seat their members through the model's own invite.",
+      "config": [
+        "reset.token"
+      ]
     }
   ],
   "notRequired": [
@@ -122,7 +132,8 @@
         "enum": [
           1,
           2,
-          3
+          3,
+          4
         ]
       },
       "baseUrl": {

@@ -36,25 +36,36 @@ api OrdersApi has routes(of: Sales) {
 }
 ```
 
-The contract mounts under `/api/<aggregate-plural>`; CRUD routes are derived from the aggregate's wire shape:
+An api serves exactly the routes it lists, written by hand or printed by the macros (`has routes(of:)`); nothing is derived from an aggregate. For an `aggregate Order has crud` in `context Orders has handlers`, `routes(of: Sales)` writes this, and `unfold` shows the same lines:
+
+```ddd
+api OrdersApi {
+  route GET    "/orders/{id}"        send Orders.GetOrderById
+  route POST   "/orders"             send Orders.CreateOrder
+  route POST   "/orders/{id}/update" send Orders.UpdateOrder
+  route DELETE "/orders/{id}"        send Orders.DestroyOrder
+  route GET    "/orders"             -> Orders.ListOrders
+}
+```
+
+The routes mount under `/api`, each with its handler's name as operationId. The paths read `orders` because a [`language`](24-language-dictionary.md) block declares that plural; without one they are `/order`. The samples in this chapter declare it. A node backend mounts nothing else; a frozen backend also derives each served aggregate's routes from the model.
 
 ::: tabs backend
 == node
 ```ts
-// host/app.ts — the api's aggregates each mount a sub-router under /api
-app.route("/api/orders", orderRoutes(new OrderRepository(db, events)));
-app.route("/api/realtime", realtimeRoutes());   // present only when a channel is declared
+// host/app.ts
+app.route("/api", ordersApiRoutes(db, events));
 
-// <api>/order.routes.ts — derived CRUD, one createRoute() per operation
-createRoute({ method: "post", path: "/",      operationId: "createOrder", /* … */ });
-createRoute({ method: "get",  path: "/{id}",  operationId: "getOrder",    /* … */ });
-createRoute({ method: "get",  path: "/",      operationId: "listOrders",  /* … */ });
+// orders-api/routes.ts — one createRoute() per listed route
+createRoute({ method: "post", path: "/orders",      operationId: "createOrder",  /* … */ });
+createRoute({ method: "get",  path: "/orders/{id}", operationId: "getOrderById", /* … */ });
+createRoute({ method: "get",  path: "/orders",      operationId: "listOrders",   /* … */ });
 ```
 ::: end
 
 ### `route` — the explicit transport binding
 
-Derived CRUD covers the aggregate surface; a `route` binds **one explicit path** to a context-level `commandHandler` / `queryHandler` (chapter 3, [`commandHandler` / `queryHandler`](03-domain-modeling.md#commandhandler--queryhandler)). `HandlerRef` is `<Context>.<Handler>` — an unknown context or handler name is `loom.route-handler-unresolved`.
+The `routes` macro covers the aggregate surface; a hand-written `route` binds **one explicit path** to a context-level `commandHandler` / `queryHandler` (chapter 3, [`commandHandler` / `queryHandler`](03-domain-modeling.md#commandhandler--queryhandler)). `HandlerRef` is `<Context>.<Handler>` — an unknown context or handler name is `loom.route-handler-unresolved`.
 
 ```ddd
 context Orders {
@@ -74,7 +85,7 @@ api OrdersApi has routes(of: Sales) {
 }
 ```
 
-Routes emit only on a deployable that **`serves:` that api**; the derived `/api/<plural>` CRUD of a hosted context mounts only when a served api covers the context's subdomain, so a deployable that hosts a context and serves no api over it mounts none of it — nor its history (`/{id}/history`), projection (`/projections/…`) or workflow (`/workflows/…`) routes.  An explicit route on one of those paths owns the slot, and the derived route is not mounted beside it. A `{brace}` path segment binds a same-named handler parameter as a path param. On a `GET` / `DELETE` route every other parameter is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" -> C.GetOrderByCode` with a `code: string` parameter answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`getHandler`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body. An explicit route is matched ahead of the derived `/api/<plural>/{id}` route on every backend.
+Routes emit only on a deployable that **`serves:` that api**: a deployable that hosts a context and serves no api over it answers none of its routes, and that includes history (`/{id}/history`), projection (`/projections/…`) and workflow (`/workflows/…`) routes. A hand-written route on a path `routes(of:)` would print takes that slot, and the macro leaves it out. A `{brace}` path segment binds a same-named handler parameter as a path param. On a `GET` / `DELETE` route every other parameter is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" -> C.GetOrderByCode` with a `code: string` parameter answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`getHandler`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body. A literal path is matched ahead of a `/{id}` route on every backend.
 
 ::: tabs backend
 == node
@@ -213,7 +224,7 @@ An optional **binding block** after the record takes named fields from elsewhere
 
 ```ddd
 command StripeEvent { payload: bytes(max: 64)  signature: string }
-commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature requires true extern;
+commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature extern requires true;
 
 api BillingApi has routes(of: Billing) {
   httpStatus InvalidSignature -> 401
@@ -260,6 +271,8 @@ const cmd = { cv: await readPart(form.cv, 16), caption: form.caption };
 ::: end
 
 The binding block renders on the reference backend only: a frozen backend refuses it (`loom.target-frozen-unsupported`).
+
+A signed webhook is written with these pieces: an `extern` `commandHandler` in a context without `has multitenancy` asks a [port](21-externs.md#port-and-adapter) `read verify(payload, signature)` whether the signature holds, and emits one event; the adapter holds the signing secret. A reaction `on(…)` then picks the tenant and does the work inside `with currentTenant = … { }`.
 
 ### `reply` — the wire form of the answer
 
@@ -343,13 +356,16 @@ On node the entry exists for a routed handler. A handler whose result is an expe
 
 A deployable mounts an api's routes only if it `serves:` that api — hosting a context never mounts its routes on its own. Every route of an api carries the api's name as its OpenAPI tag, and declares exactly the error statuses its handler can answer: `400` and `415` where it reads a JSON body, `404` where its body loads a row, `403` where a `requires` gate guards it, `409` where it reads `If-Match`, refuses an operation in the wrong state or deletes a referenced row, `422` where it parses a request part or runs a command. A route that takes no parameter (`operation confirm()`) reads no body and accepts any request, whatever its content type.
 
-A deployable must host what it serves. Serving an api whose `routes(of: …)` subdomain has **none** of its contexts in the deployable's `contexts:`, or one of whose explicit routes targets a context the deployable does not host, is refused with **`loom.serves-context-unhosted`**: that surface would not be mounted. Hosting **some** of the subdomain's contexts is fine — one api can be split across deployables, each serving the hosted part:
+A deployable must host what it serves. Serving an api with a route to a context that is not in the deployable's `contexts:` is refused with **`loom.serves-context-unhosted`**, whether the route is written out or comes from `routes(of: …)`: it would not be mounted. So one api belongs to one deployable. A subdomain whose contexts run in two deployables is written as two subdomains, with an api each:
 
 ```ddd
-api OrdersApi has routes(of: Sales)      // Sales = { Ordering, Shipping }
-deployable ordersSvc { platform: node  contexts: [Ordering]  serves: OrdersApi  … }  // ok
-deployable shipSvc   { platform: node  contexts: [Shipping]  serves: OrdersApi  … }  // ok
-deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi  … }  // loom.serves-context-unhosted
+subdomain Sales    { context Ordering has handlers { … } }
+subdomain Delivery { context Shipping has handlers { … } }
+api OrdersApi   has routes(of: Sales)
+api ShippingApi has routes(of: Delivery)
+deployable ordersSvc { platform: node  contexts: [Ordering]  serves: OrdersApi    … }  // ok
+deployable shipSvc   { platform: node  contexts: [Shipping]  serves: ShippingApi  … }  // ok
+deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi    … }  // loom.serves-context-unhosted
 ```
 
 A ui renders a form only where the server it targets serves what the form reads: a `<X> id` field's picker lists X with `GET /<x>`, so a form over an unrouted list is `loom.ui-aggregate-unserved`.
@@ -371,6 +387,8 @@ api OrdersApi has routes(of: Sales) {
 ```
 
 An `api` that **no** backend deployable lists in `serves:` is dead — nothing mounts its routes or pins its contract — and raises the warning **`loom.api-unserved`** naming the api and the backends that could serve it. It stays quiet for a system with no deployables at all (a domain-only model), and for an api a `resource { kind: api, use: … }` binds, which already fails with `loom.resource-api-unserved`.
+
+On `platform: node`, `/openapi.json`, `/metrics` and `/info` answer only with the scrape token (`Authorization: Bearer $SCRAPE_TOKEN`, 401 otherwise, and always 401 when the variable is unset). `/health` and `/ready` are anonymous.
 
 ### Request dedupe (`Idempotency-Key`)
 
@@ -524,6 +542,8 @@ resource bad { for: Orders, kind: state, use: blobs }
 
 A deployable keeps state in one database per Postgres storage its `state` and `eventLog` resources bind, and each context lives in exactly one of them: the database of its `kind: state` resource, else the deployable's first. A context's own database resources bind one storage, and a second storage of any other type is refused (`loom.datasource-multiple-storages`). A transaction never spans two databases: each context's code runs on its own database's connection, and an event reaches a context of another database through that database's outbox relay. On node, each database runs the seed data of its own contexts and keeps its own seed marker, on either persistence (under `persistence: mikroorm` each database has its own MikroORM); a projection reading a sibling context of another database is two queries and a merge, through the read port generated in that sibling's folder ([`auth.md`](../auth.md)); a workflow `send` into another database is refused under `persistence: mikroorm` (`loom.datasource-several-databases-unsupported`); a frozen target refuses a second database (`loom.target-frozen-unsupported`).
 
+Moving a context between two databases of one deployable is refused (`loom.migration-context-changes-database`): add a new context in the target database, copy the rows, and drop the old one later. Each context has its own migration chain under `migrations/contexts/<Context>/`, and each deployable one for its system tables under `migrations/deployables/<deployable>/`. On `platform: node` those system tables (`__outbox`, `__inbox`, …) and the migration ledger live in a schema named after the deployable, so several deployables can share one database.
+
 ### The knobs and their guards
 
 Each optional knob is gated to the kinds / storage types where it's meaningful (all `checkDataSource`):
@@ -545,6 +565,8 @@ Each optional knob is gated to the kinds / storage types where it's meaningful (
 > **Not realized on any backend.** The `readonly` knob parses and type-checks but no emitter reads it. It is refused as `loom.target-unsupported#resource-knob-unrealized` rather than accepted as a no-op.
 >
 > `kind: cache` (with `ttl` / `keyPrefix`) is the by-id read cache — [resources.md → The by-id read cache](../resources.md#the-by-id-read-cache--kind-cache).
+
+A deployable that hosts a context on the database a cache is filled from lists the cache resource too, so that its writes evict, or it is refused (`loom.cache-writer-not-evicting`). An `inMemory` cache is listed by one deployable only (`loom.cache-in-memory-shared`); it holds a bounded number of entries and runs no timers.
 
 ### Per-aggregate layout: `shape` and `inheritanceUsing`
 
@@ -575,7 +597,7 @@ resource shopState {
 
 ### Reserved table names
 
-Table names starting with `_` belong to the generated runtime — its outbox, inbox, timer, migration and seed tables share the context's schema with the user's tables. A declaration whose derived table would start with `_`, or a `tablePrefix:` starting with `_`, is refused as `loom.persisted-table-reserved`.
+Table names starting with `_` belong to the generated runtime — its outbox, inbox, timer, migration, seed and idempotency tables. On `platform: node` they carry a `__` prefix and live in a schema named after the deployable (`"api"."__outbox"`), apart from the context's own tables; a frozen backend keeps `_outbox`, `_inbox` and the rest unqualified in `public` ([system tables](../migrations.md#system-tables)). A declaration whose derived table would start with `_`, or a `tablePrefix:` starting with `_`, is refused as `loom.persisted-table-reserved`.
 
 ```ddd
 context Billing {
@@ -674,12 +696,12 @@ The `state` resource above drives the schema-migration owner and the connection 
 
 ```
 Channel:       'channel' name=ID '{' ('carries' ':' [EventDecl]+) ('delivery' ':' …)? ('retention' ':' …) ('key' ':' …)? '}'
-ChannelSource: 'channelSource' name=LooseName '{' ('for' ':' channel=ID) ('use' ':' [Storage])? '}'
+ChannelSource: 'channelSource' name=LooseName '{' ('for' ':' channel=[Channel]) ('use' ':' [Storage])? '}'
 ChannelDelivery:  broadcast | queue
 ChannelRetention: ephemeral | log | work
 ```
 
-A `channel` (declared *inside a context*) is the **publisher contract**: which events it `carries:`, the `delivery:` semantics (`broadcast` fan-out vs `queue` competing-consumers), the `retention:` profile (`ephemeral` / `log` / `work`; required, with no default — `loom.channel-retention-missing` — because it decides whether the carried events' listeners are durable: an event carried only by `ephemeral` channels has at-most-once listeners, server-side ones included, and `work` / `log` keep them durable), and an optional partition `key:` (which must be a field of *every* carried event — `loom.channel-key-missing-field`). A `channelSource` (system-level) is its **physical binding** — the messaging twin of `resource`, mapping the channel `for:` to a `storage` that realises it.
+A `channel` (declared *inside a context*) is the **publisher contract**: which events it `carries:`, the `delivery:` semantics (`broadcast` fan-out vs `queue` competing-consumers), the `retention:` profile (`ephemeral` / `log` / `work`; required, with no default — `loom.channel-retention-missing` — because it decides whether the carried events' listeners are durable: an event carried only by `ephemeral` channels has at-most-once listeners, server-side ones included, and `work` / `log` keep them durable; `delivery: broadcast` with `retention: work` is refused, `loom.channel-pair-invalid`, because a `work` record goes to one consumer and a broadcast to every one), and an optional partition `key:` (which must be a field of *every* carried event — `loom.channel-key-missing-field`). An event no deployable of the system reads off its bound channel is read outside the system, so it is `published` (`loom.channel-internal-event`). A `channelSource` (system-level) is its **physical binding** — the messaging twin of `resource`, mapping the channel `for:` to a `storage` that realises it.
 
 ```ddd
 context Orders has handlers {
@@ -696,6 +718,8 @@ context Orders has handlers {
 storage bus { type: redis }
 channelSource lifecycleBus { for: Lifecycle, use: bus }
 ```
+
+`for:` is a reference the linker resolves to a declared channel, not a free name. Another context may read an event only when it is `published`, so a channel that another context consumes carries published events.
 
 ### Transport compatibility
 
@@ -725,6 +749,8 @@ A `channelSource` is inert until a deployable lists it: `channels: [lifecycleBus
 | `loom.channelsource-unbound` | no deployable's `channels:` lists the binding — declared but inert, events stay on in-process dispatch |
 | `loom.deployable-channel-unrelated` | a deployable lists a binding whose channel it neither produces (it doesn't host the owning context) nor consumes — the wiring routes nothing |
 | `loom.channel-consumer-unwired` | a deployable *consumes* a carried event but doesn't list the binding another deployable put on the broker — once traffic rides the broker it would silently receive nothing |
+| `loom.channel-duplicate-carrier` | two listed channels would each feed a listener of the same event (a durable channel beside a `broadcast` + `ephemeral` one is allowed: the durable one feeds the server, the other browsers) |
+| `loom.channel-producer-unlisted` | a deployable raises an event carried by a bound channel it does not list |
 | `loom.relay-target-not-subscribed` | a ui subscribes to a channel whose relay backend neither hosts the owning context nor binds the channel |
 
 ```ddd
@@ -780,7 +806,7 @@ channels:
     messages:
       "OrderPlaced":
         name: "OrderPlaced"
-    x-loom:
+    x-messaging:
       delivery: queue
       retention: work
       key: "order"
