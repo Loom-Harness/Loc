@@ -81,7 +81,12 @@ function canSpell(route: readonly string[], address: string, extended: boolean):
 
 /** The reserved address a modelled route's `path` (as written, without
  *  `API_BASE_PATH`) falls under, if any: a reserved first segment in any letter
- *  case, or a leading placeholder that can spell an address the runtime keeps. */
+ *  case, or a leading placeholder that can spell an address the runtime keeps.
+ *
+ *  Three limits keep ordinary routes legal: only the handshake is matched by
+ *  prefix (`/{team}/members` is not `/auth/me`), a placeholder of a kept address
+ *  is met by a placeholder alone (`/{tenant}/orders`), and an address of one
+ *  segment is not compared (`/{slug}`). */
 export function reservedAddressOf(path: string): string | undefined {
   const route = segmentsOf(path);
   const reserved = RESERVED_API_SEGMENTS.find((s) => s === route[0]);
