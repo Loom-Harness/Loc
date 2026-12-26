@@ -1550,6 +1550,23 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
   deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
 }`,
+  // A hand-written handler whose route takes the page from its path: a grid
+  // cannot walk its pages.
+  "loom.datagrid-paged-read": `
+system S {
+  subdomain D { context C has handlers {
+    aggregate Order has crud { name: string qty: int }
+    criterion Big of Order = this.qty > 1
+    query BigPage { page: int? pageSize: int? }
+    queryHandler BigPage(q: BigPage): Order paged extern;
+  } }
+  api Api { route GET "/big/{page}" send C.BigPage }
+  ui App { page M { route: "/m" body: DataGrid { rows: Api.bigPage(), Column { "N", o => o.name } } } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 4000 }
+  deployable web { platform: web targets: api ui: App { Api: api } design: mantine port: 3000 }
+}`,
   "loom.datasource-context-unlisted": topology(
     "deployable api2 { platform: node contexts: [Orders] dataSources: [st, other] port: 3002  serves: none }",
     { secondContext: true },

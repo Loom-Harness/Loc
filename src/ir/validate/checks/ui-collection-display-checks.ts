@@ -18,6 +18,7 @@ import {
   walkerPrimitiveNamedArgs,
 } from "../../../util/walker-primitive-args.js";
 import { WALKER_PRIMITIVE_SLOTS } from "../../../util/walker-primitive-names.js";
+import { gridRouteRead, walksPages } from "../../plan/grid-read.js";
 import { PAGED_ITEMS_MEMBER, PAGED_META_MEMBERS } from "../../stdlib/generics.js";
 import type {
   ComponentIR,
@@ -953,6 +954,28 @@ export function checkDataGridSelection(
         source: where,
       });
     }
+  });
+}
+
+/** `loom.datagrid-paged-read` — a grid over a paged handler's read whose route
+ *  takes no page controls: its pages cannot be walked (`src/ir/plan/grid-read.ts`),
+ *  so the rows after the first page would be missing without a word. */
+export function checkDataGridPagedRead(
+  body: ExprIR | undefined,
+  where: string,
+  diags: LoomDiagnostic[],
+): void {
+  walkExprDeep(body, (e) => {
+    const read = gridRouteRead(e);
+    if (!read || walksPages(read.pageApiOp.params)) return;
+    diags.push({
+      severity: "error",
+      code: "loom.datagrid-paged-read",
+      message: diagMessage("loom.datagrid-paged-read", {
+        read: `${read.pageApiOp.apiName}.${read.name}(…)`,
+      }),
+      source: where,
+    });
   });
 }
 

@@ -24,6 +24,7 @@ import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type { ExprIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { upperFirst } from "../../util/naming.js";
+import { routeRowsHookName } from "../_frontend/routes-module.js";
 import { type DetectedApiCall, tryDetectApiHook } from "./api-hook-detector.js";
 import { wholeListLocal } from "./js-target-helpers.js";
 import type { DataBinding } from "./target.js";
@@ -68,8 +69,8 @@ export interface BindOptions {
   /** Bind the operation's per-call hook (`use<Op><Agg>At()`): it takes no id at the hoist, and the
    *  invocation names the record (`mutateAsync({ id, input })`). */
   perCall?: boolean;
-  /** Bind the list's read of every page (`use<Agg>Options()`), whose `data` is
-   *  the bare array of all rows. */
+  /** Bind the read of every page (`use<Agg>Options()`, or a paged handler's
+   *  `use<OperationId>Rows(…)`), whose `data` is the bare array of all rows. */
   everyRow?: boolean;
 }
 
@@ -86,9 +87,16 @@ export function bindAccess(
   const binding = opts.everyRow
     ? {
         ...bound,
-        varName: wholeListLocal(access.aggregateName),
-        hookName: `use${upperFirst(access.aggregateName)}Options`,
-        argsRendered: [] as string[],
+        ...(access.kind === "route"
+          ? {
+              varName: `${bound.varName}Rows`,
+              hookName: routeRowsHookName(access.aggregateName),
+            }
+          : {
+              varName: wholeListLocal(access.aggregateName),
+              hookName: `use${upperFirst(access.aggregateName)}Options`,
+              argsRendered: [] as string[],
+            }),
       }
     : opts.perCall
       ? {

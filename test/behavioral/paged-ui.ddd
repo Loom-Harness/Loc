@@ -77,6 +77,18 @@ system PagedUiSystem {
         }
       }
     }
+    // The same over a paged handler's read, whose own parameter is kept.
+    page RankedGrid {
+      route: "/ranked-grid"
+      body: QueryView {
+        of: CatalogApi.listWidgetByRankedFrom(least: 100),
+        error: Alert { "The ranking could not be read" },
+        data: rows => DataGrid { rows: rows, pageSize: 25, testid: "ranked-grid",
+          Column { "Name", o => o.name, filterable: true },
+          Column { "Rank", o => o.rank, sortable: true }
+        }
+      }
+    }
   }
 
   deployable api {
