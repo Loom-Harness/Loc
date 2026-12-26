@@ -500,7 +500,7 @@ function resolveComponent(name: string, node: AstNode, model: Model): Component 
  *  a handler without a parameter ignores the value. */
 function takesFired(takes: Ty | undefined, fires: Ty | undefined): boolean {
   if (!takes) return true;
-  if (!fires) return takes.kind === "unknown";
+  if (!fires) return false;
   return isAssignable(fires, takes);
 }
 

@@ -1712,6 +1712,12 @@ export function isHeaderItem(item: unknown): item is HeaderItem {
     return reflection.isInstance(item, HeaderItem.$type);
 }
 
+export type HeadName = 'AuditEntry' | Name;
+
+export function isHeadName(item: unknown): item is HeadName {
+    return isName(item) || item === 'AuditEntry';
+}
+
 export type HttpMethod = 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT';
 
 export function isHttpMethod(item: unknown): item is HttpMethod {
@@ -2456,7 +2462,7 @@ export function isNamedType(item: unknown): item is NamedType {
 export interface NameRef extends langium.AstNode {
     readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'NameRef';
-    name: 'AuditEntry' | Name;
+    name: HeadName;
 }
 
 export const NameRef = {
