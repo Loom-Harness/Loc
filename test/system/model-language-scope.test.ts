@@ -174,6 +174,7 @@ const UNSCOPED: Record<string, string> = {
   "src/system/i18n-catalog.ts buildMessageCatalog": "keys and texts carry names as written",
   "src/system/i18n-catalog.ts renderMessageCatalog": "keys and texts carry names as written",
   "src/system/i18n-catalog.ts buildMessageSites": "keys and texts carry names as written",
+  "src/system/i18n-catalog.ts untranslatedTexts": "keys and texts carry names as written",
   "src/system/migration-diff.ts migrationIntents": "copies the model's declared steps",
   "src/system/migration-diff.ts pendingMigrations": "every name comes from `buildMigrations`",
   "src/system/traceability.ts renderTraceabilityArtifacts": "prints declaration names as written",
