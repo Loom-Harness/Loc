@@ -211,3 +211,6 @@ The registry is flat: there is no `parent` and no organisation tree.
   handlers and workflows keep their codes. Run `ddd i18n sync`: it moves the translations, your
   wording in `locales/en` and the review marks to the new keys, and until then a precondition shows
   its default text. A client that compares these codes needs the new ones.
+- On React with `shadcn`, texts in conditionals, `error:`, `toast(…)` and displayed state are in the
+  message catalog. An app with translations gets new untranslated keys, and `ddd i18n check --strict`
+  fails until they are translated.

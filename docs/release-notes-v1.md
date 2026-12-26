@@ -35,6 +35,8 @@ the [upgrade page](upgrading-to-v1.md#behaviour-that-changes-under-an-unchanged-
 - A precondition's public code names its operation
   (`Catalog.Product.reprice.rule.someQty`): run `ddd i18n sync`, and update a client that compares
   the codes.
+- More page texts on React are translatable (conditionals, `error:`, `toast(…)`, displayed state):
+  `ddd i18n check --strict` fails until the new keys are translated.
 
 ## What is supported
 
