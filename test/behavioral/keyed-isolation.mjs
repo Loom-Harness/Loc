@@ -48,7 +48,7 @@ const probePort = () =>
     });
   });
 
-async function query(url, text) {
+export async function query(url, text) {
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {
@@ -70,7 +70,7 @@ async function freshDatabase(url, name) {
 /** Generate `source` for `persistence`, boot its deployable on an empty
  *  database (and an empty one for each variable in `extra`) and run `body`
  *  with a client for it, signed in with `claims`. */
-async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims, pool }, body) {
+export async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims, pool }, body) {
   const results = [];
   const check = (label, ok, detail) => results.push({ name: `${persistence}: ${label}`, ok: !!ok, detail });
   const genDir = mkdtempSync(join(tmpdir(), `loom-${name}-`));
@@ -134,7 +134,7 @@ function limitMikroPool(deployable, max) {
   writeFileSync(config, source.replace(find, `${find}\n  pool: { min: 0, max: ${max} },`));
 }
 
-const idOf = (res) => JSON.parse(res.body).id;
+export const idOf = (res) => JSON.parse(res.body).id;
 
 /** Two keyed requests at once on a `serializable` handler. */
 const checkIsolation = (databaseUrl, persistence) =>
