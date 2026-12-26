@@ -87,6 +87,9 @@ export interface ExplicitRouterMount {
   fn: string;
   module: string;
   mountPath: string;
+  /** 0 is mounted ahead of the derived routers, any other after them, in order
+   *  (`mountRounds`). */
+  round: number;
 }
 
 /** The token check every test hook opens with. */
@@ -641,9 +644,10 @@ export function renderHttpIndex(
   // Explicit-route routers (unfoldable-api-derivation.md, A2) — one per served
   // api with resolvable `route` bindings.  Byte-identical when none.
   const explicitRouterImports = explicitRouters.map((r) => tsImportSlot(r.module));
-  const explicitRouterMounts = explicitRouters.map(
-    (r) => `  app.route("${r.mountPath}", ${ref(tsNamed(r.module, r.fn))}(db, events));`,
-  );
+  const explicitRouterMounts = [...explicitRouters]
+    .sort((a, b) => a.round - b.round)
+    .map((r) => `  app.route("${r.mountPath}", ${ref(tsNamed(r.module, r.fn))}(db, events));`);
+  const aheadOfDerived = explicitRouters.filter((r) => r.round === 0).length;
   // Auth wiring — when the deployable opts in via `auth: required`,
   // we import the middleware + verifier registry and mount the middleware
   // after CORS but before any business route.  Whether a verifier is
@@ -1121,7 +1125,8 @@ export function renderHttpIndex(
       // take `GET /api/orders/order_by_code` (`id = "order_by_code"`, a 422)
       // before the routed handler declared for that exact path.  The routers
       // of every other backend rank the literal segment first on their own.
-      ...explicitRouterMounts,
+      // A route that waits for a closer one of theirs is mounted after them.
+      ...explicitRouterMounts.slice(0, aheadOfDerived),
       ...aggregateRoutes,
       ...baseRoutes,
       workflowMount,
@@ -1129,6 +1134,7 @@ export function renderHttpIndex(
       projectionMount,
       queryProjectionMount,
       fileRoutes,
+      ...explicitRouterMounts.slice(aheadOfDerived),
       // ── framework-originated faults ──────────────────────────────────
       // Every sub-router carries its own `app.onError` mapping DOMAIN errors
       // to RFC 7807.  A request that never reaches one — an unmatched path, a

@@ -70,6 +70,23 @@ export async function run() {
         r.status === 401 || (r.status === 200 && text === "anonymous"), { status: r.status, text });
     }
 
+    // The fixed path answers whatever the declared order, under its own rule.
+    const told = async (path, headers = { authorization: "Bearer ok" }) =>
+      (await (await booted.app.fetch(new Request("http://x" + path, { headers }))).text());
+    for (const [path, want, status] of [
+      ["/api/signs/exit", '{"text":"anonymous"}', [200, 200]],
+      ["/api/signs/summary", '{"text":"signed-in"}', [401, 200]],
+      ["/api/signs/total", '{"text":"total"}', [401, 200]],
+      ["/api/keys/exit", '{"text":"signed-in"}', [401, 200]],
+      ["/api/keys/open", '{"text":"anonymous"}', [200, 200]],
+      ["/api/projections/x", '{"text":"report x"}', [200, 200]],
+      ["/api/projections/task_board", '"items":[]', [401, 200]],
+    ]) {
+      const got = await told(path);
+      check("declared order: " + path + " is answered by its own route", got.includes(want), { got, want });
+      await holds("declared order: " + path + " is held to its own rule", "GET", path, status);
+    }
+
     // No other spelling of the path reaches the handler without a token.
     for (const path of ["/api/notices/%73ummary", "/api/notices/summary/", "/api/notices//summary", "/api/notices/x%2F..%2Fsummary",
       "/api/notices/%2e/summary", "/api/notices/summary%20", "/api/NOTICES/summary", "/api/notices/Summary", "/api%2Fnotices/summary",

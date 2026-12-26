@@ -7,6 +7,7 @@
 //   - `Task` needs sign-in, so `GET /tasks/{id}` does; `GET /tasks/open` is
 //     anonymous, and its path fits both.
 //   - Under `/signs` and `/keys` the pattern is declared before the fixed path.
+//     The fixed one still answers (docs/language-reference/14, "route — the explicit transport binding").
 system RouteMatch {
   user { id: string }
   auth {
@@ -31,6 +32,18 @@ system RouteMatch {
       queryHandler GetSignSummary(q: SignSummary): Line { return Line { text: "signed-in" } }
       queryHandler GetKeyOpen(q: KeyOpen): Line requires true { return Line { text: "anonymous" } }
       policy { read Notice requires true }
+
+      // A pattern declared before a fixed path it fits, on one api, on another
+      // api, and against a route no api declares (the projection's).
+      query SignTotal { }
+      query Report { name: string }
+      queryHandler GetSignTotal(q: SignTotal): Line { return Line { text: "total" } }
+      queryHandler GetReport(q: Report): Line requires true { return Line { text: "report " + q.name } }
+      projection TaskBoard {
+        title: string
+        from Task as t
+        select title = t.title
+      }
     }
   }
   api TownApi has routes(of: Town) {
@@ -40,6 +53,10 @@ system RouteMatch {
     route GET "/signs/summary" -> Board.GetSignSummary
     route GET "/keys/{name}" -> Board.GetKey
     route GET "/keys/open" -> Board.GetKeyOpen
+    route GET "/projections/{name}" -> Board.GetReport
+  }
+  api SignApi {
+    route GET "/signs/total" -> Board.GetSignTotal
   }
   storage primary { type: postgres }
   resource state { for: Board, kind: state, use: primary }
@@ -47,7 +64,7 @@ system RouteMatch {
     platform: node
     contexts: [Board]
     dataSources: [state]
-    serves: TownApi
+    serves: [TownApi, SignApi]
     port: 4000
     auth: required
   }
