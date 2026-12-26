@@ -830,7 +830,8 @@ listener failure.
   keeps a `__idempotency_key` table in its deployable migration chain, keyed by
   the caller's principal and the key. The same key with the same request
   replays the first answer; with a different request it answers `422`; while
-  the first request still runs it answers `409`. A server failure (`5xx`) keeps
+  the first request still runs it answers `409`. A server failure (`5xx`), a
+  `429` and a commit the database refused (`409` `problem.concurrent-write`) keep
   no answer, so a retry runs again. Keys are kept 24 hours. A request without
   the header runs as before.
 - **Retries keep the key.** A network error, a `5xx` or a `429` is tried again

@@ -296,6 +296,12 @@ const checkCounted = (databaseUrl, persistence) =>
     check("counted: a replayed key counts nothing", replayed.status === 204 && (await counted()) === 16, { replayed, n: await counted() });
     const refused = await post("/workflows/tick", { seat: seats[1], who: "blocked" }, "tick-blocked");
     check("counted: a request the gate refuses counts nothing", refused.status === 403 && (await counted()) === 16, { refused, n: await counted() });
+    const late = idOf(await post("/seats", { uses: 0 }));
+    await query(url, "update d.__rate_limit set count = 20");
+    const over = await tick(late, "tick-late");
+    await query(url, "delete from d.__rate_limit"); // the window is over
+    const passes = await tick(late, "tick-late");
+    check("counted: a 429 is not stored under its key", over.status === 429 && passes.status === 204, { over, passes, log: log() });
   });
 
 /** A keyed request on a deployable keeping state in two databases. */

@@ -298,12 +298,12 @@ class Work<out Caller> extends Handed<Caller> {
   /** Store `rows` with `save`, one at a time in the order of their ids, in one
    *  transaction.  What each raises goes out in the order the rows are given: ids are
    *  random, so events sent in id order would leave in a different order each time.  An
-   *  `undefined` is skipped. */
+   *  `undefined` is skipped, and a row given twice is stored once, with all it raised. */
   async inIdOrder<Row extends { readonly id: unknown }>(
     rows: readonly (Row | undefined)[],
     save: (work: Work<Caller>, row: Row) => Promise<void>,
   ): Promise<void> {
-    const given = rows.filter((row) => row !== undefined);
+    const given = [...new Set(rows)].filter((row) => row !== undefined);
     const byId = given
       .map((row) => ({ row, id: String(row.id) }))
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));

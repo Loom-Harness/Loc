@@ -708,6 +708,22 @@ describe("rows written in id order", () => {
     ]);
   });
 
+  it("writes a row given twice once, with all it raised", async () => {
+    const log: string[] = [];
+    const twice = row("b");
+    await withWork(fake(log), ann, delivery(log), (work) =>
+      work.inIdOrder([twice, row("a"), twice], save),
+    );
+    expect(log).toEqual([
+      "1:begin",
+      "1:a",
+      "1:b",
+      "1:commit",
+      "deliver saved b",
+      "deliver saved a",
+    ]);
+  });
+
   it("records the durable ones in the transaction, in the order given", async () => {
     const log: string[] = [];
     const durable = delivery(log, {
