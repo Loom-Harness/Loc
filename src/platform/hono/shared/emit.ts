@@ -209,7 +209,12 @@ import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { callsOtherSystems } from "../../../ir/plan/database-unavailable.js";
-import { anonymousRoutes, entrySurface, requiresSignIn } from "../../../ir/plan/entry-surface.js";
+import {
+  anonymousRoutes,
+  entrySurface,
+  optionalSignInRoutes,
+  requiresSignIn,
+} from "../../../ir/plan/entry-surface.js";
 import { servesFiles } from "../../../ir/plan/file-columns.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
@@ -2567,6 +2572,7 @@ export function generateTypeScriptForContexts(
       ],
       membershipFeedRoutes(surface, system.sys),
       usesWork,
+      optionalSignInRoutes(surface),
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's

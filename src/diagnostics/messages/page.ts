@@ -11,7 +11,6 @@ import { didYouMean, type MessageEntry } from "./_shared.js";
 /** The code first-segments this family owns. */
 export const segments = [
   "page",
-  "action",
   "modal",
   "toast",
   "datagrid",
@@ -162,11 +161,6 @@ export const messages = {
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
   // --- the M-T9.56 drain of `structural.ts` -------------------------------
-  "loom.action-out-of-position": (p: { where: unknown }) =>
-    `'action' is only valid on a component's parameter list; found on ${p.where}.`,
-  "loom.action-nested-marker": (p: { argBase: unknown }) =>
-    `'action(${p.argBase})' is not allowed — the callback argument must be a data type (primitive, aggregate, value object, …), not another UI marker.`,
-
   // --- the M-T9.56 drain of `ui.ts` ---------------------------------------
   // The `theme { … }` block: an unknown key, a repeated key, and the three
   // per-value menus (hex colour / radius / colorScheme).  Each menu is DERIVED
@@ -211,14 +205,6 @@ export const messages = {
     `action '${p.name}': \`${p.sName}(…)\` is a view-scoped effect — ` +
     `a store has no router/socket to ${p.sName} on.  Move it to the calling page's ` +
     `action (the page owns navigation; the store action only mutates state).`,
-  "loom.action-sign-out#args": (p: { where: unknown; count: unknown }) =>
-    `\`signOut()\` in ${p.where} takes no arguments (found ${p.count}) — it ends the signed-in session of the ui.`,
-  "loom.action-sign-out#position": (p: { where: unknown }) =>
-    `\`signOut()\` in ${p.where} is a view effect that only an \`action\` body can carry — ` +
-    `declare \`action leave() { signOut() }\` and wire it by name (\`onClick: leave\`).`,
-  "loom.action-sign-out#no-auth": (p: { where: unknown; uiName: unknown; dName: unknown }) =>
-    `\`signOut()\` in ${p.where} ends a session, but deployable '${p.dName}' mounting ui '${p.uiName}' ` +
-    `does not declare \`auth: ui\`, so there is no session to end — add \`auth: ui\` to the deployable or drop the call.`,
   "loom.store-action-cycle": (p: { node: unknown; path: unknown }) =>
     `store action '${p.node}' is part of a call cycle (${p.path}) — ` +
     `store actions must compose acyclically so each store's update reduction terminates.`,
@@ -543,47 +529,6 @@ export const messages = {
   }) =>
     `Chart '${p.slot}: r => r.${p.field}' — '${p.field}' is not a declared row field ` +
     `of projection '${p.projName}' (declared: ${p.wireShape}).`,
-  "loom.action-op-has-params": (p: {
-    where: unknown;
-    name: unknown;
-    opName: unknown;
-    aggName: unknown;
-    length: unknown;
-    params: unknown;
-  }) =>
-    `\`Action(${p.name}.${p.opName})\` targets operation '${p.aggName}.${p.opName}', ` +
-    `which takes ${p.length} parameter(s) (${p.params}). ` +
-    `\`Action\` renders a one-shot button that submits no parameters, so they would be silently dropped. ` +
-    `Use \`OperationForm(of: ${p.aggName}, op: ${p.opName})\` — it renders the parameter inputs.`,
-  "loom.action-payload-mismatch#call-arguments": (p: { reason: unknown }) => `${p.reason}.`,
-  "loom.action-payload-mismatch#supplies-a-payload-value": (p: {
-    where: unknown;
-    name: unknown;
-    handlerSlot: unknown;
-    actionName: unknown;
-  }) =>
-    `\`${p.name} { ${p.handlerSlot}: ${p.actionName} }\` supplies a payload value, ` +
-    `but action '${p.actionName}' is nullary — declare a single payload parameter to receive it.`,
-  "loom.action-payload-mismatch#into-binding-arity": (p: {
-    where: unknown;
-    name: unknown;
-    handlerSlot: unknown;
-    actionName: unknown;
-    arity: unknown;
-    params: unknown;
-  }) =>
-    `\`${p.name} { ${p.handlerSlot}: ${p.actionName} }\` supplies no payload ` +
-    `(two-way \`into:\` binding), but action '${p.actionName}' declares ${p.arity} parameter(s) ` +
-    `(${p.params}) — remove \`into:\`, which no form takes; the action then receives the form's payload as its one parameter.`,
-  "loom.action-payload-mismatch#action-referenced-by-declares": (p: {
-    where: unknown;
-    name: unknown;
-    callName: unknown;
-    handlerSlot: unknown;
-    arity: unknown;
-  }) =>
-    `action '${p.name}' referenced by \`${p.callName} { ${p.handlerSlot}: … }\` ` +
-    `declares ${p.arity} parameters; a handler action takes at most one payload parameter.`,
   "loom.toast-message-unsupported": (p: { where: unknown; kind: unknown; detail: unknown }) =>
     `the \`toast(…)\` message ${p.detail}.  Every realtime renderer implements the ` +
     `same message subset — a literal, the handler's event binding, a member access CHAIN of ` +

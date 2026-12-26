@@ -555,6 +555,8 @@ channelSource liveBus { for: Live, use: cache }
 deployable api { … channels: [liveBus] }
 ```
 
+A browser that has not signed in has a stream only where some of what the deployable broadcasts is public: it receives those events as notices (name and source ids), and nothing else ([language reference](language-reference/15-ui-pages-structure.md#live-events--on-contextevent)).
+
 In a system with tenancy, a tenant event reaches only the browsers of its tenant:
 a browser joins the room of the tenant its request operates in, and an event is
 published to the room of the event's tenant — the tenant of the frame that emitted

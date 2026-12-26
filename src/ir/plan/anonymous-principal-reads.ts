@@ -1,12 +1,14 @@
 // What the routes answered without sign-in read off the principal.
 //
-// On an `auth: required` deployable the middleware lets the plan's anonymous
-// routes (`anonymousRoutes`, `entry-surface.ts`) through without verifying any
-// token, so no caller is ever bound there, signed in or not.  Whatever such a
-// route runs that reads the principal fails: the handler or operation body, an
-// operation or handler it calls, an `observe` block, a server-evaluated
-// default, a row filter on a read, a projection's query, and a claim stamped
-// into a required id.  This follows each route to the places it runs.
+// On an `auth: required` deployable the plan's anonymous routes
+// (`anonymousRoutes`, `entry-surface.ts`) answer a caller who presents no token,
+// so there may be no principal there.  A handler body may read `currentUser`
+// behind a test that it is not null (`src/ir/util/principal-presence.ts`), on a
+// route that knows a signed-in caller (`optionalSignInRoutes`).  Any other read
+// on such a route fails for a visitor: an operation body, an `observe` block, a
+// server-evaluated default, a row filter on a read, a projection's query, and a
+// claim stamped into a required id.  This follows each route to the places it
+// runs.
 //
 // What the reference backend serves without a principal is not listed: a
 // `mask unless` read redacts the field, a bare `currentUser` stamp takes the
@@ -25,15 +27,22 @@ import type {
 } from "../types/loom-ir.js";
 import { aggregateArg, exprUsesCurrentUser } from "../types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
-import { classifyTenantStance } from "../util/tenant-stance.js";
 import {
-  walkStmtExprsDeep,
-  walkStmtsDeep,
-  walkWorkflowStmtChildren,
-  walkWorkflowStmtOwnExprsDeep,
-} from "../util/walk.js";
+  leavesPrincipalPresent,
+  namesPrincipal,
+  untestedPrincipalReads,
+  untestedPrincipalReadsInWorkflowStmt,
+} from "../util/principal-presence.js";
+import { classifyTenantStance } from "../util/tenant-stance.js";
+import { walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
 import { handlerFor } from "./command-bus.js";
-import { anonymousRoutes, type Entry, entrySurface, requiresSignIn } from "./entry-surface.js";
+import {
+  anonymousRoutes,
+  type Entry,
+  entrySurface,
+  optionalSignInRoutes,
+  requiresSignIn,
+} from "./entry-surface.js";
 import { observersOf } from "./observers.js";
 import { type ReadBypass, rowScopeRestrictions } from "./row-scope.js";
 import { serverDefaultedFields } from "./server-default.js";
@@ -49,6 +58,9 @@ class RouteReads {
   constructor(
     private readonly ctx: BoundedContextIR,
     private readonly sys: SystemIR,
+    /** The route knows a caller who presents a token, so testing for one means
+     *  something. */
+    private readonly knowsCallers: boolean,
   ) {}
 
   private note(site: string): void {
@@ -158,19 +170,34 @@ class RouteReads {
 
   /** A workflow or handler body.  Statements under `with currentUser = …` run
    *  with a principal bound and are not read. */
-  body(site: string, statements: readonly WorkflowStmtIR[], returnValue?: ExprIR): void {
-    if (readsUser(returnValue)) this.note(site);
+  body(
+    site: string,
+    statements: readonly WorkflowStmtIR[],
+    returnValue?: ExprIR,
+    /** The body may test `currentUser` and read it behind the test. */
+    mayTest = false,
+  ): void {
+    const tests = mayTest && this.knowsCallers;
     for (const read of workflowBodyReads(statements, this.ctx, [returnValue])) {
       this.rowFilters(read.aggName, read.ignoring);
     }
-    for (const s of statements) this.bodyStatement(site, s);
+    let present = false;
+    for (const s of statements) {
+      this.bodyStatement(site, s, tests, present);
+      present ||= tests && leavesPrincipalPresent(s);
+    }
+    if (tests ? untestedPrincipalReads(returnValue, present).length > 0 : readsUser(returnValue)) {
+      this.note(site);
+    }
   }
 
-  private bodyStatement(site: string, s: WorkflowStmtIR): void {
+  private bodyStatement(site: string, s: WorkflowStmtIR, tests: boolean, present: boolean): void {
     if (s.kind === "with-user") return;
-    walkWorkflowStmtOwnExprsDeep(s, (e) => {
-      if (e.kind === "ref" && e.refKind === "current-user") this.note(site);
-    });
+    const nested: { stmt: WorkflowStmtIR; present: boolean }[] = [];
+    const untested = untestedPrincipalReadsInWorkflowStmt(s, present, (stmt, known) =>
+      nested.push({ stmt, present: known }),
+    );
+    if (tests ? untested.length > 0 : namesPrincipal(s)) this.note(site);
     switch (s.kind) {
       case "repo-let":
       case "repo-run":
@@ -205,7 +232,7 @@ class RouteReads {
         else if (target) {
           const h = this.handlerNamed(target.name);
           if (h && this.once(h)) {
-            this.body(`handler '${h.name}'`, h.statements, h.returnValue);
+            this.body(`handler '${h.name}'`, h.statements, h.returnValue, true);
           }
         }
         break;
@@ -233,7 +260,7 @@ class RouteReads {
         void never;
       }
     }
-    walkWorkflowStmtChildren(s, { workflowStmt: (c) => this.bodyStatement(site, c) });
+    for (const n of nested) this.bodyStatement(site, n.stmt, tests, n.present);
   }
 
   private handlerNamed(name: string) {
@@ -259,7 +286,7 @@ class RouteReads {
     // operation rather than off a handler that restates it.
     const routed = handler && e.kind !== "gateProbe" ? this.handlerNamed(handler) : undefined;
     if (routed) {
-      this.body(`handler '${routed.name}'`, routed.statements, routed.returnValue);
+      this.body(`handler '${routed.name}'`, routed.statements, routed.returnValue, true);
       // The door fills the record's omitted server defaults before dispatch.
       for (const p of routed.params) {
         const type = p.type;
@@ -319,12 +346,13 @@ export function anonymousPrincipalReads(sys: SystemIR): AnonymousPrincipalRead[]
     // The middleware matches on method and path, so every entry behind an open
     // route runs unsigned.
     const open = new Set(anonymousRoutes(surface));
+    const knowing = new Set(optionalSignInRoutes(surface));
     for (const e of surface.entries) {
       if (e.role !== "api" || e.trigger.via !== "http" || !e.owner.context) continue;
       const route = `${e.trigger.method.toUpperCase()} ${e.trigger.path}`;
       const context = ctxByName.get(e.owner.context);
       if (!open.has(route) || !context) continue;
-      const reads = new RouteReads(context, sys);
+      const reads = new RouteReads(context, sys, knowing.has(route));
       reads.entry(e);
       for (const site of reads.sites) {
         const key = `${context.name}/${site}`;

@@ -13,8 +13,8 @@ import { CORRELATION_ID } from "./api/client";
 import { cn } from "@/lib/utils";
 import React, { useState } from "react";
 {{/if}}
-{{#if importsUseSession}}import { useSession } from "./auth/AuthGate";
-{{/if}}{{#if authUi}}import { signOut } from "./auth/session";
+{{#if sessionHooks}}import { {{sessionHooks}} } from "./auth/AuthGate";
+{{/if}}{{#if authUi}}import { {{#if shellVisitors}}signIn, {{/if}}signOut } from "./auth/session";
 {{/if}}{{#each imports}}import {{specifier}} from "{{from}}";
 {{/each}}{{#if hasRealtimeHandlers}}import { RealtimeHandlers } from "./components/RealtimeHandlers";
 {{/if}}{{#each lazyPages}}const {{specifier}} = React.lazy(() => import("{{from}}"));
@@ -94,8 +94,7 @@ function RouteLoading() {
 {{#if hasUiFrame}}// The ui's frame: the routed page fills its main region.
 function AppShellLayout() {
 {{#if uiFrameUsesNavigate}}  const navigate = useNavigate();
-{{/if}}{{#if uiFrameUsesSession}}  const currentUser = useSession().user as Record<string, any>;
-{{/if}}{{{uiFrameStoreDecls}}}  return (
+{{/if}}{{{uiFrameSessionLine}}}{{{uiFrameStoreDecls}}}  return (
     {{{uiFrameJsx}}}
   );
 }
@@ -145,8 +144,7 @@ function NavLink({ to, label, active, testId }: NavLinkProps) {
 // padding.
 function AppShellLayout() {
   const isActive = useIsActive();
-{{#if navUsesSession}}  const currentUser = useSession().user as Record<string, any>;
-{{/if}}  const [opened, setOpened] = useState(false);
+{{{shellSessionLine}}}  const [opened, setOpened] = useState(false);
   // Mobile UX: auto-close the sidebar after a route change.  Tapping
   // a NavLink on a phone otherwise leaves the menu covering the
   // destination page.  Desktop is unaffected — the sidebar is
@@ -180,7 +178,12 @@ function AppShellLayout() {
           <div className="h-7 w-7 rounded-md bg-primary" aria-hidden="true" />
           <span className="text-lg font-semibold tracking-tight">{{systemNameHuman}}</span>
         </RouterLink>
-{{#if authUi}}        <Button variant="outline" size="sm" className="ml-auto" onClick={signOut} data-testid="sign-out">{{{chrome "signOut"}}}</Button>
+{{#if shellVisitors}}        {currentUser === null ? (
+          <Button variant="outline" size="sm" className="ml-auto" onClick={signIn} data-testid="sign-in">{{{signInText}}}</Button>
+        ) : (
+          <Button variant="outline" size="sm" className="ml-auto" onClick={signOut} data-testid="sign-out">{{{chrome "signOut"}}}</Button>
+        )}
+{{else if authUi}}        <Button variant="outline" size="sm" className="ml-auto" onClick={signOut} data-testid="sign-out">{{{chrome "signOut"}}}</Button>
 {{/if}}{{#if localeSwitcherJsx}}        <div className="{{#if authUi}}ml-3{{else}}ml-auto{{/if}}">{{{localeSwitcherJsx}}}</div>
 {{/if}}      </header>
       <div className="flex flex-1">
@@ -215,8 +218,7 @@ function AppShellLayout() {
 // Sub-frame '{{key}}' — an area's `subframe:`, inside the frame its pages inherit.
 function {{name}}() {
 {{#if usesNavigate}}  const navigate = useNavigate();
-{{/if}}{{#if usesCurrentUser}}  const currentUser = useSession().user as Record<string, any>;
-{{/if}}{{{storeDecls}}}  return (
+{{/if}}{{{sessionLine}}}{{{storeDecls}}}  return (
     {{{jsx}}}
   );
 }
@@ -227,16 +229,20 @@ function {{name}}() {
 // the default AppShellLayout.
 function {{name}}Layout() {
 {{#if usesNavigate}}  const navigate = useNavigate();
-{{/if}}{{#if usesCurrentUser}}  const currentUser = useSession().user as Record<string, any>;
-{{/if}}{{{storeDecls}}}  return (
+{{/if}}{{{sessionLine}}}{{{storeDecls}}}  return (
     {{{frameJsx}}}
   );
 }
 
 {{/each}}export default function App() {
 {{#if useLocaleStatement}}  {{{useLocaleStatement}}}
+{{/if}}{{#if realtimePerSession}}  const signedIn = useOptionalSession() !== null;
 {{/if}}  return (
-{{#if hasRealtimeHandlers}}    <>
+{{#if realtimeSignedInOnly}}    <>
+      {signedIn ? <RealtimeHandlers /> : null}
+{{else if realtimePerSession}}    <>
+      <RealtimeHandlers key={signedIn ? "signed-in" : "visitor"} />
+{{else if hasRealtimeHandlers}}    <>
       <RealtimeHandlers />
 {{/if}}    <React.Suspense fallback={<RouteLoading />}>
     <Routes>

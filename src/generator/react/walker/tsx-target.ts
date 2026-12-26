@@ -501,6 +501,10 @@ export const tsxTarget: LiveWalkerTarget = {
     return "<LocaleSwitcher />";
   },
 
+  renderCurrentUser() {
+    return "currentUser";
+  },
+
   renderOrgSwitch(_call, ctx) {
     addImport(ctx, "../components/OrgSwitch", "OrgSwitch");
     return "<OrgSwitch />";

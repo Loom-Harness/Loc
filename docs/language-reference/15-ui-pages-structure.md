@@ -489,6 +489,8 @@ On the React, Vue and Svelte targets reads are cached with TanStack Query: a res
 
 A ui listens to published events directly and renders them as they arrive; it declares no channel, and the wire (SSE) is derived. The event is `published` (`loom.ui-listener-internal-event`) and carried by a `delivery: broadcast` channel (`loom.ui-listener-uncarried`), which puts it on the browser stream. A handler body supports `toast(<expr>)` and `refetch(<Aggregate>[, …])` — anything else is `loom.ui-handler-statement-unknown`, and an unknown refetch target is `loom.ui-handler-refetch-target`. An event with a `sensitive(…)` field cannot be listened to (`loom.ui-listener-tagged-field`): a push is no audited read, so leave the field out of the event and `refetch` the row.
 
+**Without sign-in.** On a backend that requires sign-in, a visitor's stream carries only what is public: an event or completion notice whose every source reads under `requires true` (`policy { read X requires true }`), holds no tenant's rows and has no row rule. It arrives as a notice, the event's name and the ids of those sources, never its payload, so a handler that a visitor runs can `refetch` but a `toast` reads no field (`loom.ui-listener-visitor-field`). A signed-in caller's stream is unchanged.
+
 `on <Name>.updated(k)` listens to a folded projection or a workflow with state instead: it runs when a row has finished folding, or an instance has moved, with `k` bound to its key ([channels.md](../channels.md) → "Completion notices"). The target finishes a key: a folded projection or a workflow with state (`loom.ui-listener-not-read-model`).
 
 ```ddd

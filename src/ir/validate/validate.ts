@@ -85,6 +85,7 @@ import { validatePortBindings, validatePortContext } from "./checks/port-checks.
 import { validateProjections } from "./checks/projection-checks.js";
 import { validateProjectionForeignSources } from "./checks/projection-foreign-source-checks.js";
 import { validateProjectionReadGates } from "./checks/projection-read-gate-checks.js";
+import { validatePublicPages } from "./checks/public-page-checks.js";
 import {
   validatePolicyReadGates,
   validateProjectionGates,
@@ -123,7 +124,7 @@ import {
   validateSensitiveServed,
   validateSensitivityCatalogue,
 } from "./checks/sensitivity-checks.js";
-import { validateSignOutAuth } from "./checks/sign-out-checks.js";
+import { validateSessionEffectAuth } from "./checks/session-effect-checks.js";
 import { validateSnapshotCalls } from "./checks/snapshot-checks.js";
 import { validateStores } from "./checks/store-checks.js";
 import {
@@ -415,7 +416,8 @@ function validateLoomModelIn(
     validateLiveViewHoisting(sys, diags);
     validateFrontendPropTypes(sys, diags);
     validateFlutterActionBodies(sys, diags);
-    validateSignOutAuth(sys, diags);
+    validateSessionEffectAuth(sys, diags);
+    validatePublicPages(sys, diags);
     validateUiBodyStatementKinds(sys, diags);
     validateUiBodyRules(sys, diags);
     validateUiBodyVocabulary(sys, diags);

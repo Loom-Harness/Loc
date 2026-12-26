@@ -750,7 +750,10 @@ function clientSeedsJs(
     }
     if (!ctx.authUi) continue;
     const read = emitExpr(expr, ctx);
-    seeds.set(f.name, (zero) => sessionPrefillJs(ctx.target.framework, read, zero) ?? zero);
+    seeds.set(
+      f.name,
+      (zero) => sessionPrefillJs(ctx.target.framework, read, zero, ctx.visitors) ?? zero,
+    );
   }
   return seeds;
 }

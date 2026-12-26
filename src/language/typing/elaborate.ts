@@ -239,7 +239,7 @@ function isPageArg(lit: AstNode, names: readonly string[]): boolean {
 // ---------------------------------------------------------------------------
 
 /** The effect calls a ui body may make in value position. */
-const UI_EFFECTS: ReadonlySet<string> = new Set(["toast", "navigate", "signOut"]);
+const UI_EFFECTS: ReadonlySet<string> = new Set(["toast", "navigate", "signOut", "signIn"]);
 export type BindingKind =
   | "param"
   | "let"

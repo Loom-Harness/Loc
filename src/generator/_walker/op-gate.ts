@@ -2,6 +2,7 @@
 // walker primitive that renders one (`Modal { OperationForm }`, a bare
 // `OperationForm`, `Action`).
 
+import { gateForVisitors } from "../../ir/plan/public-pages.js";
 import { upperFirst } from "../../util/naming.js";
 import { tryRenderGate } from "../_frontend/gate-expr.js";
 import { opGateReasonName } from "./i18n-chrome.js";
@@ -53,7 +54,9 @@ export function opRequiresClientGate(
   if (!ctx.authUi) return null;
   const gates = op.clientGates ?? [];
   if (gates.length === 0) return null;
-  const parts = gates.map((g) => tryRenderGate(g, "currentUser"));
+  const parts = gates.map((g) =>
+    tryRenderGate(ctx.visitors ? gateForVisitors(g) : g, "currentUser"),
+  );
   if (!parts.every((p) => p !== null)) return null;
   ctx.usesCurrentUser = true;
   return parts.map((p) => `(${p})`).join(" && ");

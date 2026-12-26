@@ -15,6 +15,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { requiresSignIn } from "../../plan/entry-surface.js";
+import { visitorReach } from "../../plan/public-pages.js";
 import { noticeEvents, rowRuledEvents } from "../../plan/row-ruled-events.js";
 import { visitorStreamTypes } from "../../plan/visitor-stream.js";
 import type { EnrichedLoomModel, EnrichedSystemIR, ExprIR } from "../../types/loom-ir.js";
@@ -47,7 +48,9 @@ function checkVisitorReads(
   const anonymousUis = new Set(
     sys.deployables.flatMap((d) => {
       const target = sys.deployables.find((t) => t.name === d.targetName) ?? d;
-      return d.uiName && !d.auth?.ui && requiresSignIn(target, sys) ? [d.uiName] : [];
+      if (!d.uiName || !requiresSignIn(target, sys)) return [];
+      const ui = sys.uis.find((u) => u.name === d.uiName);
+      return !d.auth?.ui || (ui && visitorReach(ui).pages.size > 0) ? [d.uiName] : [];
     }),
   );
   for (const ui of sys.uis.filter((u) => anonymousUis.has(u.name))) {
