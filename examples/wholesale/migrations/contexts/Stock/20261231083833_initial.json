@@ -1,0 +1,773 @@
+{
+  "format": 2,
+  "version": "20261231083833",
+  "parent": null,
+  "chain": "context",
+  "module": "Stock",
+  "name": "Initial",
+  "storageName": "pg",
+  "host": "server",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "warehouses",
+        "ownerModule": "Stock",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "code",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "city",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "priority",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "capability": "timestamped"
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "capability": "timestamped"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "warehouses_tenant_id_code_uq",
+            "table": "warehouses",
+            "columns": [
+              "tenant_id",
+              "code"
+            ],
+            "unique": true
+          },
+          {
+            "name": "warehouses_tenant_id_id_idx",
+            "table": "warehouses",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "stock",
+        "savingShape": "relational",
+        "declaration": "Warehouse"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "stock_items",
+        "ownerModule": "Stock",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "warehouse",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "product",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "on_hand",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "0",
+            "default": "0"
+          },
+          {
+            "name": "free",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "0",
+            "default": "0"
+          },
+          {
+            "name": "reorder_at",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "capability": "timestamped"
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "capability": "timestamped"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "warehouse",
+            "refTable": "warehouses",
+            "onDelete": "restrict"
+          },
+          {
+            "column": "product",
+            "refTable": "products",
+            "onDelete": "restrict",
+            "refSchema": "catalog"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "stock_items_tenant_id_warehouse_product_uq",
+            "table": "stock_items",
+            "columns": [
+              "tenant_id",
+              "warehouse",
+              "product"
+            ],
+            "unique": true
+          },
+          {
+            "name": "stock_items_warehouse_idx",
+            "table": "stock_items",
+            "columns": [
+              "warehouse"
+            ],
+            "unique": false
+          },
+          {
+            "name": "stock_items_product_idx",
+            "table": "stock_items",
+            "columns": [
+              "product"
+            ],
+            "unique": false
+          },
+          {
+            "name": "stock_items_tenant_id_id_idx",
+            "table": "stock_items",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "stock",
+        "savingShape": "relational",
+        "declaration": "StockItem"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "reservation",
+        "ownerModule": "Stock",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "order",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "product",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "item",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "qty",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "open",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false,
+            "addColumnDefault": "TRUE",
+            "default": "TRUE"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "capability": "timestamped"
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "capability": "timestamped"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "order",
+            "refTable": "orders",
+            "onDelete": "restrict",
+            "refSchema": "sales"
+          },
+          {
+            "column": "product",
+            "refTable": "products",
+            "onDelete": "restrict",
+            "refSchema": "catalog"
+          },
+          {
+            "column": "item",
+            "refTable": "stock_items",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "reservation_order_idx",
+            "table": "reservation",
+            "columns": [
+              "order"
+            ],
+            "unique": false
+          },
+          {
+            "name": "reservation_product_idx",
+            "table": "reservation",
+            "columns": [
+              "product"
+            ],
+            "unique": false
+          },
+          {
+            "name": "reservation_item_idx",
+            "table": "reservation",
+            "columns": [
+              "item"
+            ],
+            "unique": false
+          },
+          {
+            "name": "reservation_tenant_id_id_idx",
+            "table": "reservation",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "stock",
+        "savingShape": "relational",
+        "declaration": "Reservation"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "reservation",
+        "ownerModule": "Stock",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "order",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "product",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "item",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "qty",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "open",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false,
+            "default": "TRUE"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "order",
+            "refTable": "orders",
+            "onDelete": "restrict",
+            "refSchema": "sales"
+          },
+          {
+            "column": "product",
+            "refTable": "products",
+            "onDelete": "restrict",
+            "refSchema": "catalog"
+          },
+          {
+            "column": "item",
+            "refTable": "stock_items",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "reservation_order_idx",
+            "table": "reservation",
+            "columns": [
+              "order"
+            ],
+            "unique": false
+          },
+          {
+            "name": "reservation_product_idx",
+            "table": "reservation",
+            "columns": [
+              "product"
+            ],
+            "unique": false
+          },
+          {
+            "name": "reservation_item_idx",
+            "table": "reservation",
+            "columns": [
+              "item"
+            ],
+            "unique": false
+          },
+          {
+            "name": "reservation_tenant_id_id_idx",
+            "table": "reservation",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "stock",
+        "savingShape": "relational",
+        "declaration": "Reservation"
+      },
+      {
+        "name": "stock_items",
+        "ownerModule": "Stock",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "warehouse",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "product",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "on_hand",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "0"
+          },
+          {
+            "name": "free",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "0"
+          },
+          {
+            "name": "reorder_at",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "warehouse",
+            "refTable": "warehouses",
+            "onDelete": "restrict"
+          },
+          {
+            "column": "product",
+            "refTable": "products",
+            "onDelete": "restrict",
+            "refSchema": "catalog"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "stock_items_tenant_id_warehouse_product_uq",
+            "table": "stock_items",
+            "columns": [
+              "tenant_id",
+              "warehouse",
+              "product"
+            ],
+            "unique": true
+          },
+          {
+            "name": "stock_items_warehouse_idx",
+            "table": "stock_items",
+            "columns": [
+              "warehouse"
+            ],
+            "unique": false
+          },
+          {
+            "name": "stock_items_product_idx",
+            "table": "stock_items",
+            "columns": [
+              "product"
+            ],
+            "unique": false
+          },
+          {
+            "name": "stock_items_tenant_id_id_idx",
+            "table": "stock_items",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "stock",
+        "savingShape": "relational",
+        "declaration": "StockItem"
+      },
+      {
+        "name": "warehouses",
+        "ownerModule": "Stock",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "code",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "city",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "priority",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "warehouses_tenant_id_code_uq",
+            "table": "warehouses",
+            "columns": [
+              "tenant_id",
+              "code"
+            ],
+            "unique": true
+          },
+          {
+            "name": "warehouses_tenant_id_id_idx",
+            "table": "warehouses",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "stock",
+        "savingShape": "relational",
+        "declaration": "Warehouse"
+      }
+    ]
+  }
+}

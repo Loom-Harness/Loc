@@ -1,0 +1,675 @@
+{
+  "format": 2,
+  "version": "20261226083833",
+  "parent": null,
+  "chain": "deployable",
+  "module": "server",
+  "name": "Initial",
+  "storageName": "pg",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "__idempotency_key",
+        "schema": "server",
+        "ownerModule": "server",
+        "columns": [
+          {
+            "name": "scope",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "key",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "request_hash",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": true
+          },
+          {
+            "name": "content_type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "body",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "locked_until",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "primaryKey": [
+          "scope",
+          "key"
+        ],
+        "foreignKeys": [],
+        "indexes": []
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "__inbox",
+        "schema": "server",
+        "ownerModule": "server",
+        "columns": [
+          {
+            "name": "consumer",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "event_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "received_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "primaryKey": [
+          "consumer",
+          "event_id"
+        ],
+        "foreignKeys": [],
+        "indexes": []
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "__outbox",
+        "schema": "server",
+        "ownerModule": "server",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "name": "occurred_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "payload",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": false
+          },
+          {
+            "name": "dispatched_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "attempts",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "0"
+          },
+          {
+            "name": "dead_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "position",
+            "type": {
+              "kind": "bigserial"
+            },
+            "nullable": false
+          },
+          {
+            "name": "message_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "kind",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "destination",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "order_key",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "tenant",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "origin",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "correlation_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "causation_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "reply_to_run",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "next_attempt_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "last_error",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "__outbox_pending_idx",
+            "table": "__outbox",
+            "columns": [
+              "occurred_at"
+            ],
+            "unique": false,
+            "predicate": "dispatched_at IS NULL AND dead_at IS NULL"
+          },
+          {
+            "name": "__outbox_key_idx",
+            "table": "__outbox",
+            "columns": [
+              "destination",
+              "order_key",
+              "position"
+            ],
+            "unique": false,
+            "predicate": "dispatched_at IS NULL"
+          }
+        ]
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "__upload",
+        "schema": "server",
+        "ownerModule": "server",
+        "columns": [
+          {
+            "name": "key",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "uploaded_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "unheld_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "settled_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [
+          "key"
+        ],
+        "foreignKeys": [],
+        "indexes": []
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "__idempotency_key",
+        "schema": "server",
+        "ownerModule": "server",
+        "columns": [
+          {
+            "name": "scope",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "key",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "request_hash",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": true
+          },
+          {
+            "name": "content_type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "body",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "locked_until",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "primaryKey": [
+          "scope",
+          "key"
+        ],
+        "foreignKeys": [],
+        "indexes": []
+      },
+      {
+        "name": "__inbox",
+        "schema": "server",
+        "ownerModule": "server",
+        "columns": [
+          {
+            "name": "consumer",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "event_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "received_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          }
+        ],
+        "primaryKey": [
+          "consumer",
+          "event_id"
+        ],
+        "foreignKeys": [],
+        "indexes": []
+      },
+      {
+        "name": "__outbox",
+        "schema": "server",
+        "ownerModule": "server",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "name": "occurred_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "payload",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": false
+          },
+          {
+            "name": "dispatched_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "attempts",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "0"
+          },
+          {
+            "name": "dead_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "position",
+            "type": {
+              "kind": "bigserial"
+            },
+            "nullable": false
+          },
+          {
+            "name": "message_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "kind",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "destination",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "order_key",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "tenant",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "origin",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "correlation_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "causation_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "reply_to_run",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "next_attempt_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "last_error",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "__outbox_pending_idx",
+            "table": "__outbox",
+            "columns": [
+              "occurred_at"
+            ],
+            "unique": false,
+            "predicate": "dispatched_at IS NULL AND dead_at IS NULL"
+          },
+          {
+            "name": "__outbox_key_idx",
+            "table": "__outbox",
+            "columns": [
+              "destination",
+              "order_key",
+              "position"
+            ],
+            "unique": false,
+            "predicate": "dispatched_at IS NULL"
+          }
+        ]
+      },
+      {
+        "name": "__upload",
+        "schema": "server",
+        "ownerModule": "server",
+        "columns": [
+          {
+            "name": "key",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "uploaded_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "default": "now()"
+          },
+          {
+            "name": "unheld_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "settled_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [
+          "key"
+        ],
+        "foreignKeys": [],
+        "indexes": []
+      }
+    ],
+    "appliedDataMigrations": [
+      "caller-copy:homeOrg->homeTenant"
+    ]
+  }
+}

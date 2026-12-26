@@ -1,0 +1,175 @@
+{
+  "format": 2,
+  "version": "20261227083833",
+  "parent": null,
+  "chain": "context",
+  "module": "Directory",
+  "name": "Initial",
+  "storageName": "pg",
+  "host": "server",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "companies",
+        "ownerModule": "Directory",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "vat_number",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "is_deleted",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false,
+            "capability": "softDeletable",
+            "addColumnDefault": "false"
+          },
+          {
+            "name": "deleted_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true,
+            "capability": "softDeletable"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "companies_vat_number_uq",
+            "table": "companies",
+            "columns": [
+              "vat_number"
+            ],
+            "unique": true,
+            "predicate": "is_deleted = false"
+          },
+          {
+            "name": "companies_name_idx",
+            "table": "companies",
+            "columns": [
+              "name"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "directory",
+        "savingShape": "relational",
+        "declaration": "Company"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "companies",
+        "ownerModule": "Directory",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "vat_number",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "is_deleted",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false
+          },
+          {
+            "name": "deleted_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "companies_vat_number_uq",
+            "table": "companies",
+            "columns": [
+              "vat_number"
+            ],
+            "unique": true,
+            "predicate": "is_deleted = false"
+          },
+          {
+            "name": "companies_name_idx",
+            "table": "companies",
+            "columns": [
+              "name"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "directory",
+        "savingShape": "relational",
+        "declaration": "Company"
+      }
+    ]
+  }
+}

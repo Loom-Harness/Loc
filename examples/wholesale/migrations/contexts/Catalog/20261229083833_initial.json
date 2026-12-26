@@ -1,0 +1,742 @@
+{
+  "format": 2,
+  "version": "20261229083833",
+  "parent": null,
+  "chain": "context",
+  "module": "Catalog",
+  "name": "Initial",
+  "storageName": "pg",
+  "host": "server",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "price_lists",
+        "ownerModule": "Catalog",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "valid_from",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "valid_to",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": true
+          },
+          {
+            "name": "active",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false,
+            "addColumnDefault": "FALSE",
+            "default": "FALSE"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "capability": "timestamped"
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "capability": "timestamped"
+          },
+          {
+            "name": "created_by",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "capability": "attributed"
+          },
+          {
+            "name": "updated_by",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "capability": "attributed"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "price_lists_tenant_id_id_idx",
+            "table": "price_lists",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "catalog",
+        "savingShape": "relational",
+        "declaration": "PriceList"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "products",
+        "ownerModule": "Catalog",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "sku",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "unit",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'Piece'",
+            "default": "'Piece'",
+            "enumOf": "Unit",
+            "enumMembers": [
+              "Piece",
+              "Box",
+              "Pallet"
+            ]
+          },
+          {
+            "name": "list_price",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "cost",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "photo",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "capability": "timestamped"
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "capability": "timestamped"
+          },
+          {
+            "name": "created_by",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "capability": "attributed"
+          },
+          {
+            "name": "updated_by",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "capability": "attributed"
+          },
+          {
+            "name": "is_deleted",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false,
+            "capability": "softDeletable",
+            "addColumnDefault": "false"
+          },
+          {
+            "name": "deleted_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true,
+            "capability": "softDeletable"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "products_tenant_id_sku_uq",
+            "table": "products",
+            "columns": [
+              "tenant_id",
+              "sku"
+            ],
+            "unique": true,
+            "predicate": "is_deleted = false"
+          },
+          {
+            "name": "products_tenant_id_id_idx",
+            "table": "products",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "products_photo_file_idx",
+            "table": "products",
+            "columns": [
+              "photo"
+            ],
+            "unique": false,
+            "using": "gin"
+          }
+        ],
+        "checks": [
+          {
+            "name": "products_unit_enum",
+            "table": "products",
+            "expression": "\"unit\" IN ('Piece', 'Box', 'Pallet')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "catalog",
+        "savingShape": "relational",
+        "declaration": "Product"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "price",
+        "ownerModule": "Catalog",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "price_list_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "product",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "min_qty",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "price",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "price_list_id",
+            "refTable": "price_lists",
+            "onDelete": "cascade"
+          },
+          {
+            "column": "product",
+            "refTable": "products",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "price_price_list_id_idx",
+            "table": "price",
+            "columns": [
+              "price_list_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "price_product_idx",
+            "table": "price",
+            "columns": [
+              "product"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "catalog",
+        "declaration": "Price"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "price",
+        "ownerModule": "Catalog",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "price_list_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "product",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "min_qty",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "price",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "price_list_id",
+            "refTable": "price_lists",
+            "onDelete": "cascade"
+          },
+          {
+            "column": "product",
+            "refTable": "products",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "price_price_list_id_idx",
+            "table": "price",
+            "columns": [
+              "price_list_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "price_product_idx",
+            "table": "price",
+            "columns": [
+              "product"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "catalog",
+        "declaration": "Price"
+      },
+      {
+        "name": "price_lists",
+        "ownerModule": "Catalog",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "valid_from",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "valid_to",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": true
+          },
+          {
+            "name": "active",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false,
+            "default": "FALSE"
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "created_by",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_by",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "price_lists_tenant_id_id_idx",
+            "table": "price_lists",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "catalog",
+        "savingShape": "relational",
+        "declaration": "PriceList"
+      },
+      {
+        "name": "products",
+        "ownerModule": "Catalog",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "sku",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "unit",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'Piece'",
+            "enumMembers": [
+              "Piece",
+              "Box",
+              "Pallet"
+            ]
+          },
+          {
+            "name": "list_price",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "cost",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "photo",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "created_by",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_by",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "is_deleted",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false
+          },
+          {
+            "name": "deleted_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "products_tenant_id_sku_uq",
+            "table": "products",
+            "columns": [
+              "tenant_id",
+              "sku"
+            ],
+            "unique": true,
+            "predicate": "is_deleted = false"
+          },
+          {
+            "name": "products_tenant_id_id_idx",
+            "table": "products",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "products_photo_file_idx",
+            "table": "products",
+            "columns": [
+              "photo"
+            ],
+            "unique": false,
+            "using": "gin"
+          }
+        ],
+        "checks": [
+          {
+            "name": "products_unit_enum",
+            "table": "products",
+            "expression": "\"unit\" IN ('Piece', 'Box', 'Pallet')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "catalog",
+        "savingShape": "relational",
+        "declaration": "Product"
+      }
+    ]
+  }
+}

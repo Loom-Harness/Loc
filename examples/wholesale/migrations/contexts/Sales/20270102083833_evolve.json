@@ -1,0 +1,778 @@
+{
+  "format": 2,
+  "version": "20270102083833",
+  "parent": "20261230083833_initial",
+  "chain": "context",
+  "module": "Sales",
+  "name": "Evolve",
+  "storageName": "pg",
+  "host": "server",
+  "steps": [
+    {
+      "op": "renameColumn",
+      "table": "customers",
+      "schema": "sales",
+      "from": "credit_limit",
+      "to": "credit_ceiling",
+      "type": {
+        "kind": "decimal",
+        "precision": 19,
+        "scale": 4
+      }
+    },
+    {
+      "op": "addColumn",
+      "table": "customers",
+      "schema": "sales",
+      "column": {
+        "name": "phone",
+        "type": {
+          "kind": "text"
+        },
+        "nullable": true
+      }
+    },
+    {
+      "op": "addColumn",
+      "table": "orders",
+      "schema": "sales",
+      "column": {
+        "name": "urgent",
+        "type": {
+          "kind": "bool"
+        },
+        "nullable": false,
+        "addColumnDefault": "FALSE",
+        "default": "FALSE"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "approval",
+        "ownerModule": "Sales",
+        "columns": [
+          {
+            "name": "order",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "total",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "asked_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "open",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'?'"
+          }
+        ],
+        "primaryKey": [
+          "tenant_id",
+          "order"
+        ],
+        "rekeyable": true,
+        "foreignKeys": [],
+        "indexes": [],
+        "schema": "sales",
+        "declaration": "Approval"
+      },
+      {
+        "name": "audit_entries",
+        "ownerModule": "Sales",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "kind",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "enumMembers": [
+              "change",
+              "read",
+              "disclosure",
+              "override"
+            ]
+          },
+          {
+            "name": "target_type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "target_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "action",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "command_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "before",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "after",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "fields",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "subject_type",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "subject_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "actor",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "operating_tenant",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "correlation_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "audit_entries_tenant_id_id_idx",
+            "table": "audit_entries",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "audit_entries_target_type_target_id_idx",
+            "table": "audit_entries",
+            "columns": [
+              "target_type",
+              "target_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "audit_entries_subject_type_subject_id_idx",
+            "table": "audit_entries",
+            "columns": [
+              "subject_type",
+              "subject_id"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "audit_entries_kind_enum",
+            "table": "audit_entries",
+            "expression": "\"kind\" IN ('change', 'read', 'disclosure', 'override')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "sales",
+        "savingShape": "relational",
+        "declaration": "AuditEntry"
+      },
+      {
+        "name": "customers",
+        "ownerModule": "Sales",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "number",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "email",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "delivery_street",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "delivery"
+          },
+          {
+            "name": "delivery_city",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "delivery"
+          },
+          {
+            "name": "delivery_postcode",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "delivery"
+          },
+          {
+            "name": "delivery_country",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "delivery"
+          },
+          {
+            "name": "prices",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": true
+          },
+          {
+            "name": "credit_ceiling",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false,
+            "default": "0"
+          },
+          {
+            "name": "contract",
+            "type": {
+              "kind": "json"
+            },
+            "nullable": true
+          },
+          {
+            "name": "phone",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "created_by",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_by",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "is_deleted",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false
+          },
+          {
+            "name": "deleted_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "prices",
+            "refTable": "price_lists",
+            "onDelete": "restrict",
+            "refSchema": "catalog"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "customers_tenant_id_number_uq",
+            "table": "customers",
+            "columns": [
+              "tenant_id",
+              "number"
+            ],
+            "unique": true,
+            "predicate": "is_deleted = false"
+          },
+          {
+            "name": "customers_prices_idx",
+            "table": "customers",
+            "columns": [
+              "prices"
+            ],
+            "unique": false
+          },
+          {
+            "name": "customers_tenant_id_id_idx",
+            "table": "customers",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "customers_contract_file_idx",
+            "table": "customers",
+            "columns": [
+              "contract"
+            ],
+            "unique": false,
+            "using": "gin"
+          }
+        ],
+        "schema": "sales",
+        "savingShape": "relational",
+        "declaration": "Customer"
+      },
+      {
+        "name": "order_line",
+        "ownerModule": "Sales",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "order_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "product",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "qty",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false
+          },
+          {
+            "name": "unit_price",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "order_id",
+            "refTable": "orders",
+            "onDelete": "cascade"
+          },
+          {
+            "column": "product",
+            "refTable": "products",
+            "onDelete": "restrict",
+            "refSchema": "catalog"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "order_line_order_id_idx",
+            "table": "order_line",
+            "columns": [
+              "order_id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "order_line_product_idx",
+            "table": "order_line",
+            "columns": [
+              "product"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "sales",
+        "declaration": "OrderLine"
+      },
+      {
+        "name": "orders",
+        "ownerModule": "Sales",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "number",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'Draft'",
+            "enumMembers": [
+              "Draft",
+              "WaitingApproval",
+              "Placed",
+              "Picked",
+              "Shipped",
+              "Cancelled"
+            ]
+          },
+          {
+            "name": "deliver_to_street",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "deliver_to"
+          },
+          {
+            "name": "deliver_to_city",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "deliver_to"
+          },
+          {
+            "name": "deliver_to_postcode",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "deliver_to"
+          },
+          {
+            "name": "deliver_to_country",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "voGroup": "deliver_to"
+          },
+          {
+            "name": "wanted_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "note",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          },
+          {
+            "name": "urgent",
+            "type": {
+              "kind": "bool"
+            },
+            "nullable": false,
+            "default": "FALSE"
+          },
+          {
+            "name": "margin",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "created_by",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_by",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "customer",
+            "refTable": "customers",
+            "onDelete": "restrict"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "orders_tenant_id_number_uq",
+            "table": "orders",
+            "columns": [
+              "tenant_id",
+              "number"
+            ],
+            "unique": true
+          },
+          {
+            "name": "orders_customer_idx",
+            "table": "orders",
+            "columns": [
+              "customer"
+            ],
+            "unique": false
+          },
+          {
+            "name": "orders_tenant_id_id_idx",
+            "table": "orders",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "orders_status_idx",
+            "table": "orders",
+            "columns": [
+              "status"
+            ],
+            "unique": false
+          },
+          {
+            "name": "orders_created_by_idx",
+            "table": "orders",
+            "columns": [
+              "created_by"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "orders_status_enum",
+            "table": "orders",
+            "expression": "\"status\" IN ('Draft', 'WaitingApproval', 'Placed', 'Picked', 'Shipped', 'Cancelled')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "sales",
+        "savingShape": "relational",
+        "declaration": "Order"
+      }
+    ],
+    "appliedDataMigrations": [
+      "caller-copy:homeOrg->homeTenant"
+    ]
+  }
+}

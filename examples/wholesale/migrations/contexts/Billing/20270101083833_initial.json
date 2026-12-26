@@ -1,0 +1,776 @@
+{
+  "format": 2,
+  "version": "20270101083833",
+  "parent": null,
+  "chain": "context",
+  "module": "Billing",
+  "name": "Initial",
+  "storageName": "pg",
+  "host": "server",
+  "steps": [
+    {
+      "op": "createTable",
+      "table": {
+        "name": "invoices",
+        "ownerModule": "Billing",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "order",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "reference",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "issued_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "due_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'Open'",
+            "default": "'Open'",
+            "enumOf": "InvoiceStatus",
+            "enumMembers": [
+              "Open",
+              "Overdue",
+              "Paid",
+              "Credited"
+            ]
+          },
+          {
+            "name": "amount",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "capability": "timestamped"
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false,
+            "capability": "timestamped"
+          },
+          {
+            "name": "created_by",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "capability": "attributed"
+          },
+          {
+            "name": "updated_by",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "capability": "attributed"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "order",
+            "refTable": "orders",
+            "onDelete": "restrict",
+            "refSchema": "sales"
+          },
+          {
+            "column": "customer",
+            "refTable": "customers",
+            "onDelete": "restrict",
+            "refSchema": "sales"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "invoices_tenant_id_order_uq",
+            "table": "invoices",
+            "columns": [
+              "tenant_id",
+              "order"
+            ],
+            "unique": true
+          },
+          {
+            "name": "invoices_order_idx",
+            "table": "invoices",
+            "columns": [
+              "order"
+            ],
+            "unique": false
+          },
+          {
+            "name": "invoices_customer_idx",
+            "table": "invoices",
+            "columns": [
+              "customer"
+            ],
+            "unique": false
+          },
+          {
+            "name": "invoices_tenant_id_id_idx",
+            "table": "invoices",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "invoices_status_due_on_idx",
+            "table": "invoices",
+            "columns": [
+              "status",
+              "due_on"
+            ],
+            "unique": false
+          },
+          {
+            "name": "invoices_issued_on_idx",
+            "table": "invoices",
+            "columns": [
+              "issued_on"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "invoices_status_enum",
+            "table": "invoices",
+            "expression": "\"status\" IN ('Open', 'Overdue', 'Paid', 'Credited')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "billing",
+        "savingShape": "relational",
+        "declaration": "Invoice"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "payment",
+        "ownerModule": "Billing",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "invoice_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "paid_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "amount",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "note",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "invoice_id",
+            "refTable": "invoices",
+            "onDelete": "cascade"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "payment_invoice_id_idx",
+            "table": "payment",
+            "columns": [
+              "invoice_id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "billing",
+        "declaration": "Payment"
+      }
+    },
+    {
+      "op": "createTable",
+      "table": {
+        "name": "periods",
+        "ownerModule": "Billing",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "month",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "addColumnDefault": "'Open'",
+            "default": "'Open'",
+            "enumOf": "PeriodStatus",
+            "enumMembers": [
+              "Open",
+              "Closed"
+            ]
+          },
+          {
+            "name": "invoiced",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false,
+            "addColumnDefault": "0",
+            "default": "0"
+          },
+          {
+            "name": "invoices",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "0",
+            "default": "0"
+          },
+          {
+            "name": "closed_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "capability": "tenantOwned"
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "addColumnDefault": "1",
+            "default": "1",
+            "capability": "optimisticallyConcurrent"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "periods_tenant_id_month_uq",
+            "table": "periods",
+            "columns": [
+              "tenant_id",
+              "month"
+            ],
+            "unique": true
+          },
+          {
+            "name": "periods_tenant_id_id_idx",
+            "table": "periods",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "periods_status_enum",
+            "table": "periods",
+            "expression": "\"status\" IN ('Open', 'Closed')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "billing",
+        "savingShape": "relational",
+        "declaration": "Period"
+      }
+    }
+  ],
+  "schema": {
+    "schemaVersion": 1,
+    "tables": [
+      {
+        "name": "invoices",
+        "ownerModule": "Billing",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "order",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "customer",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "reference",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "issued_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "due_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'Open'",
+            "enumMembers": [
+              "Open",
+              "Overdue",
+              "Paid",
+              "Credited"
+            ]
+          },
+          {
+            "name": "amount",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "created_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": false
+          },
+          {
+            "name": "created_by",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "updated_by",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "order",
+            "refTable": "orders",
+            "onDelete": "restrict",
+            "refSchema": "sales"
+          },
+          {
+            "column": "customer",
+            "refTable": "customers",
+            "onDelete": "restrict",
+            "refSchema": "sales"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "invoices_tenant_id_order_uq",
+            "table": "invoices",
+            "columns": [
+              "tenant_id",
+              "order"
+            ],
+            "unique": true
+          },
+          {
+            "name": "invoices_order_idx",
+            "table": "invoices",
+            "columns": [
+              "order"
+            ],
+            "unique": false
+          },
+          {
+            "name": "invoices_customer_idx",
+            "table": "invoices",
+            "columns": [
+              "customer"
+            ],
+            "unique": false
+          },
+          {
+            "name": "invoices_tenant_id_id_idx",
+            "table": "invoices",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          },
+          {
+            "name": "invoices_status_due_on_idx",
+            "table": "invoices",
+            "columns": [
+              "status",
+              "due_on"
+            ],
+            "unique": false
+          },
+          {
+            "name": "invoices_issued_on_idx",
+            "table": "invoices",
+            "columns": [
+              "issued_on"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "invoices_status_enum",
+            "table": "invoices",
+            "expression": "\"status\" IN ('Open', 'Overdue', 'Paid', 'Credited')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "billing",
+        "savingShape": "relational",
+        "declaration": "Invoice"
+      },
+      {
+        "name": "payment",
+        "ownerModule": "Billing",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "invoice_id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "paid_on",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "amount",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false
+          },
+          {
+            "name": "note",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": true
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [
+          {
+            "column": "invoice_id",
+            "refTable": "invoices",
+            "onDelete": "cascade"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "payment_invoice_id_idx",
+            "table": "payment",
+            "columns": [
+              "invoice_id"
+            ],
+            "unique": false
+          }
+        ],
+        "schema": "billing",
+        "declaration": "Payment"
+      },
+      {
+        "name": "periods",
+        "ownerModule": "Billing",
+        "columns": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "uuid"
+            },
+            "nullable": false
+          },
+          {
+            "name": "month",
+            "type": {
+              "kind": "date"
+            },
+            "nullable": false
+          },
+          {
+            "name": "status",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false,
+            "default": "'Open'",
+            "enumMembers": [
+              "Open",
+              "Closed"
+            ]
+          },
+          {
+            "name": "invoiced",
+            "type": {
+              "kind": "decimal",
+              "precision": 19,
+              "scale": 4
+            },
+            "nullable": false,
+            "default": "0"
+          },
+          {
+            "name": "invoices",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "0"
+          },
+          {
+            "name": "closed_at",
+            "type": {
+              "kind": "datetime"
+            },
+            "nullable": true
+          },
+          {
+            "name": "tenant_id",
+            "type": {
+              "kind": "text"
+            },
+            "nullable": false
+          },
+          {
+            "name": "row_version",
+            "type": {
+              "kind": "int"
+            },
+            "nullable": false,
+            "default": "1"
+          }
+        ],
+        "primaryKey": [
+          "id"
+        ],
+        "foreignKeys": [],
+        "indexes": [
+          {
+            "name": "periods_tenant_id_month_uq",
+            "table": "periods",
+            "columns": [
+              "tenant_id",
+              "month"
+            ],
+            "unique": true
+          },
+          {
+            "name": "periods_tenant_id_id_idx",
+            "table": "periods",
+            "columns": [
+              "tenant_id",
+              "id"
+            ],
+            "unique": false
+          }
+        ],
+        "checks": [
+          {
+            "name": "periods_status_enum",
+            "table": "periods",
+            "expression": "\"status\" IN ('Open', 'Closed')",
+            "kind": "enumValues"
+          }
+        ],
+        "schema": "billing",
+        "savingShape": "relational",
+        "declaration": "Period"
+      }
+    ]
+  }
+}

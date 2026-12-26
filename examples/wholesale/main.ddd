@@ -1,0 +1,884 @@
+// Halden Wholesale: several wholesale companies on one installation.
+// A company buys, stores and sells goods: it keeps price lists, takes orders,
+// approves the large ones, picks from several warehouses, invoices, and closes
+// each month.
+language Trade {
+  term Company { plural: Companies  description: "A wholesaler that uses the installation. Each one is a tenant." }
+  term Member { plural: Members }
+  term Product { plural: Products }
+  term PriceList { plural: PriceLists  description: "Agreed prices for a group of customers, from a date." }
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+  term Warehouse { plural: Warehouses }
+  term StockItem { plural: StockItems  description: "What one warehouse holds of one product." }
+  term Invoice { plural: Invoices }
+  term Period { plural: Periods  description: "One month of the books: open, then closed." }
+}
+
+system Wholesale {
+  roles {
+    owner      grants [membersManage, Trade.permissions.approveOrders, Trade.permissions.closeMonth]
+    sales      grants [Trade.permissions.sell]
+    warehouse  grants [Trade.permissions.handleStock]
+    accountant grants [Trade.permissions.closeMonth, Trade.permissions.auditor]
+  }
+
+  user {
+    id: string
+    tenantId: string
+    email: string?
+    emailVerified: bool?
+    permissions: string[]
+  }
+
+  auth {
+    enforcement: denyByDefault
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+      audience: env("OIDC_AUDIENCE")
+    }
+  }
+
+
+  // ------------------------------------------------------------------ Platform
+  subdomain Platform {
+    tenancy using Company {
+      membership using Member(manage: membersManage, founderRole: owner, profileReaders: MemberProfileReader)
+    }
+    sensitivity { pii }
+    permissions { companyFound, membersManage }
+
+    context Directory has handlers {
+      aggregate Company is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
+        name: string
+        vatNumber: string
+        unique (vatNumber)
+        invariant hasName: name.length > 0
+        create(name: string, vatNumber: string) requires currentUser.permissions.contains(companyFound) { }
+      }
+      seed default raw {
+        Company halden { id: "00000000-0000-4000-8000-000000000001", name: "Halden Wholesale", vatNumber: "NO-100", isDeleted: false }
+        Company bergen { id: "00000000-0000-4000-8000-000000000002", name: "Bergen Foods", vatNumber: "NO-200", isDeleted: false }
+      }
+      policy {
+        read Company requires currentUser.id != ""
+        write Company requires currentUser.permissions.contains(companyFound)
+      }
+    }
+
+    context People has multitenancy, handlers {
+      policy MemberProfileReader(): bool = currentUser.email != null
+      aggregate Member is optimisticallyConcurrent { }
+      policy {
+        read Member requires currentUser.id != "" || currentUser.isSystem
+        read MemberErasure requires false
+      }
+
+      seed default raw {
+        Member { id: "00000000-0000-4000-8000-0000000000a1", tenantId: "00000000-0000-4000-8000-000000000001", user: "olga", role: "owner", name: "Olga Owner", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000b1", tenantId: "00000000-0000-4000-8000-000000000002", user: "bram", role: "owner", name: "Bram Owner", status: "active" }
+      }
+    }
+  }
+
+  // --------------------------------------------------------------------- Trade
+  subdomain Trade {
+    permissions { sell, approveOrders, handleStock, closeMonth implies auditor, auditor, ops }
+    sensitivity { pii, commercial }
+
+    // ---------------------------------------------------------------- Catalog
+    context Catalog has multitenancy, handlers {
+      published enum Unit { Piece, Box, Pallet }
+
+      policy Sells(): bool = currentUser.role == sales || currentUser.role == owner
+      policy AnyMember(): bool = currentUser.id != ""
+
+      aggregate Product is timestamped, attributed, softDeletable, optimisticallyConcurrent has crud(updateOnly: true, requires: Sells), softDelete(requires: Sells) {
+        sku: string immutable
+        name: string
+        unit: Unit = Piece
+        listPrice: money immutable
+        cost: money sensitive(commercial) of this mask unless currentUser.role == owner || currentUser.role == accountant
+        photo: File?
+        unique (sku)
+        derived display: string = `{sku} {name}`
+        invariant pricePositive: listPrice > 0
+        invariant hasSku: sku.length > 0
+
+        create(sku: string, name: string, unit: Unit, listPrice: money, cost: money, photo: File?) requires Sells() { }
+        operation reprice(price: money) requires Sells() {
+          precondition positive: price > 0
+          listPrice := price
+          emit ProductRepriced { product: id, price: price }
+        }
+      }
+      published event ProductRepriced { product: Product id, price: money }
+
+      aggregate PriceList is timestamped, attributed, optimisticallyConcurrent {
+        name: string
+        derived display: string = name
+        validFrom: date
+        validTo: date?
+        active: bool = false
+        contains prices: Price[]
+        entity Price { product: Product id, minQty: int, price: money }
+        test "a list ends after it starts" {
+          expect(PriceList.create(name: "Spring", validFrom: "2026-03-01", validTo: "2026-02-01")).toThrow()
+        }
+        invariant ordered: validTo == null || validTo > validFrom
+
+        create(name: string, validFrom: date, validTo: date?) requires Sells() { }
+        operation setPrice(product: Product id, minQty: int, price: money) requires Sells() {
+          precondition stillDraft: !active
+          precondition someQty: minQty >= 1
+          precondition positive: price > 0
+          prices := prices.where(p => p.product != product || p.minQty != minQty)
+          prices += Price { product: product, minQty: minQty, price: price }
+        }
+        function priceFor(product: Product id, qty: int): money? =
+          active ? prices.where(p => p.product == product && p.minQty <= qty).min(p => p.price) : null
+        operation activate() requires Sells() {
+          precondition notActive: !active
+          precondition hasPrices: prices.count > 0
+          active := true
+        }
+        operation retire(lastDay: date) requires Sells() {
+          precondition isActive: active
+          validTo := lastDay
+          active := false
+        }
+      }
+
+      criterion InUse() of PriceList = this.active == true
+      criterion WithId(list: PriceList id?) of PriceList = this.id == list
+
+      // The price one customer pays: the best agreed price that is valid today, else the list price.
+      published query QuotePrice { list: PriceList id?  product: Product id  qty: int }
+      published payload Quote { product: Product id  unitPrice: money  agreed: bool }
+      queryHandler QuotePrice(q: QuotePrice): Quote requires AnyMember() {
+        let p = Product.get(q.product)
+        if let list = PriceList.find(WithId(q.list)) {
+          let best = list.priceFor(q.product, q.qty)
+          return Quote { product: p.id, unitPrice: best ?? p.listPrice, agreed: best != null }
+        } else {
+          return Quote { product: p.id, unitPrice: p.listPrice, agreed: false }
+        }
+      }
+
+      policy {
+        read Product requires AnyMember() || currentUser.isSystem
+        read PriceList requires AnyMember() || currentUser.isSystem
+      }
+    }
+
+    // ------------------------------------------------------------------ Sales
+    context Sales has multitenancy, handlers, dashboard {
+      enum OrderStatus { Draft, WaitingApproval, Placed, Picked, Shipped, Cancelled }
+
+      valueObject Address {
+        street: string
+        city: string
+        postcode: string
+        country: string
+        invariant twoLetters: country.length == 2
+      }
+
+      policy Sells(): bool = currentUser.role == sales || currentUser.role == owner
+      policy AnyMember(): bool = currentUser.id != ""
+      policy Approver(): bool = currentUser.permissions.contains(approveOrders)
+
+      error CreditExceeded { limit: money, wanted: money }
+      error NotDraft { }
+
+      aggregate Customer is timestamped, attributed, softDeletable, optimisticallyConcurrent has crud(updateOnly: true, requires: Sells), softDelete(requires: Sells) {
+        number: string immutable
+        name: string
+        email: string sensitive(pii) of this mask unless currentUser.role == sales || currentUser.role == owner || currentUser.role == accountant
+        delivery: Address
+        prices: Catalog.PriceList id?
+        creditCeiling: money = 0
+        contract: File?
+        phone: string?
+        unique (number)
+        derived display: string = `{number} {name}`
+        invariant limitNotNegative: creditCeiling >= 0
+        create(number: string, name: string, email: string, delivery: Address, prices: Catalog.PriceList id?, creditCeiling: money, contract: File?) requires Sells() { }
+      }
+
+      aggregate Order is timestamped, attributed, changeAudited, optimisticallyConcurrent {
+        number: string
+        customer: Customer id immutable
+        status: OrderStatus = Draft
+        deliverTo: Address
+        wantedOn: date
+        note: string?
+        urgent: bool = false
+        margin: money? sensitive(commercial) of this mask unless currentUser.role == owner
+        contains lines: OrderLine[]
+        entity OrderLine {
+          product: Catalog.Product id
+          qty: int
+          unitPrice: money
+          derived amount: money = unitPrice * qty
+          invariant qtyPositive: qty > 0
+        }
+        unique (number)
+        derived total: money = lines.sum(l => l.amount)
+        derived display: string = number
+
+        create(number: string, customer: Customer id, deliverTo: Address, wantedOn: date, note: string?) requires Sells() { }
+
+        operation addLine(product: Catalog.Product id, qty: int, unitPrice: money) requires Sells() when status == Draft {
+          precondition someQty: qty > 0
+          precondition once: lines.all(l => l.product != product)
+          lines += OrderLine { product: product, qty: qty, unitPrice: unitPrice }
+          emit LineAdded { order: id, product: product, qty: qty }
+        }
+        operation removeLine(product: Catalog.Product id) requires Sells() when status == Draft {
+          lines := lines.where(l => l.product != product)
+          emit LineRemoved { order: id, product: product }
+        }
+        operation submit() requires Sells() when status == Draft {
+          precondition hasLines: lines.count > 0
+          if total > 10000 {
+            status := WaitingApproval
+            emit ApprovalRequested { order: id, total: total }
+          } else {
+            status := Placed
+            emit OrderPlaced { order: id, number: number, customer: customer, total: total }
+          }
+        }
+        operation approve() requires Approver() when status == WaitingApproval {
+          status := Placed
+          emit OrderPlaced { order: id, number: number, customer: customer, total: total }
+        }
+        operation reject(reason: string) requires Approver() when status == WaitingApproval {
+          precondition said: reason.trim().length > 0
+          status := Draft
+          note := reason
+          emit ApprovalEnded { order: id }
+        }
+        operation expireApproval() requires currentUser.isSystem {
+          precondition waiting: status == WaitingApproval
+          status := Draft
+          note := "Nobody answered in time"
+          emit ApprovalEnded { order: id }
+        }
+        operation markPicked() requires currentUser.role == warehouse when status == Placed {
+          status := Picked
+        }
+        operation ship() requires currentUser.role == warehouse || currentUser.role == owner when status == Picked {
+          status := Shipped
+          emit OrderShipped { order: id, number: number, customer: customer, total: total }
+        }
+        operation cancel(reason: string) requires Sells() when status != Shipped && status != Cancelled {
+          status := Cancelled
+          note := reason
+          emit OrderCancelled { order: id }
+        }
+      }
+
+      published event LineAdded { order: Order id, product: Catalog.Product id, qty: int }
+      published event LineRemoved { order: Order id, product: Catalog.Product id }
+      published event OrderPlaced { order: Order id, number: string, customer: Customer id, total: money }
+      published event OrderShipped { order: Order id, number: string, customer: Customer id, total: money }
+      published event OrderCancelled { order: Order id }
+      // Billing and stock must never miss these.  Without this second channel the
+      // ephemeral one below would make their listeners at-most-once.
+      channel Moves { carries: [OrderPlaced, OrderShipped]  delivery: queue  retention: work }
+      // Tells every open browser that an order moved.
+      channel Live { carries: [OrderPlaced, OrderShipped]  delivery: broadcast  retention: ephemeral }
+      event ApprovalRequested { order: Order id, total: money }
+      event ApprovalEnded { order: Order id }
+
+      // An approval that nobody answers goes back to the seller after three days.
+      workflow Approval requires Approver() {
+        order: Order id
+        total: money
+        askedAt: datetime
+        open: bool
+        create(e: ApprovalRequested) by e.order {
+          total := e.total
+          askedAt := now()
+          open := true
+        }
+        on(e: ApprovalRequested) by e.order {
+          total := e.total
+          askedAt := now()
+          open := true
+        }
+        on(e: ApprovalEnded) by e.order { open := false }
+        on(e: OrderPlaced) by e.order { open := false }
+      }
+
+      // The seller names a product; the price comes from the catalogue.
+      workflow PriceLine {
+        create(order: Order id, product: Catalog.Product id, qty: int) requires Sells() {
+          let o = Order.get(order)
+          let c = Customer.get(o.customer)
+          let q = send Catalog.QuotePrice { list: c.prices, product: product, qty: qty }
+          send AddLine { id: order, product: product, qty: qty, unitPrice: q.unitPrice }
+        }
+      }
+
+      // Sent every night for each company: an approval nobody answered goes back to the seller.
+      published command ExpireApprovals { before: datetime }
+      commandHandler ExpireApprovals(cmd: ExpireApprovals) requires currentUser.isSystem {
+        let stale = Order.all(StaleApproval(cmd.before))
+        for o in stale { o.expireApproval() }
+      }
+
+      criterion Mine() of Order = this.createdBy == currentUser.id
+      criterion WithStatus(status: OrderStatus) of Order = this.status == status
+      criterion StaleApproval(before: datetime) of Order = this.status == WaitingApproval && this.updatedAt < before
+      queryHandler MyOrders(): Order[] requires AnyMember() { return Order.all(Mine()) }
+      query OrdersByStatus { status: OrderStatus }
+      queryHandler OrdersByStatus(q: OrdersByStatus): Order[] requires AnyMember() { return Order.all(WithStatus(q.status)) }
+
+      projection SalesByStatus requires AnyMember() {
+        status: OrderStatus
+        orders: int
+        from Order as o
+        group by o.status
+        select status = o.status, orders = count()
+      }
+      projection OrderBoard requires AnyMember() {
+        order: Order id
+        number: string
+        customer: string
+        city: string
+        status: OrderStatus
+        from Order as o
+        join Customer as c on o.customer
+        select order = o.id, number = o.number, customer = c.name, city = o.deliverTo.city, status = o.status
+      }
+
+      policy {
+        read Customer requires AnyMember() || currentUser.isSystem
+        read Order requires AnyMember() || currentUser.isSystem
+        // A seller works on the orders they took; the others see the company's orders.
+        allow own on Order when currentUser.role == sales
+        allow local on Order when currentUser.role == owner || currentUser.role == accountant || currentUser.role == warehouse || currentUser.isSystem
+        read AuditEntry requires currentUser.permissions.contains(auditor)
+        read DeadLetter requires currentUser.permissions.contains(ops)
+        write DeadLetter requires currentUser.permissions.contains(ops)
+      }
+    }
+
+    // ------------------------------------------------------------------ Stock
+    context Stock has multitenancy, handlers {
+      policy Stores(): bool = currentUser.role == warehouse || currentUser.role == owner
+      policy AnyMember(): bool = currentUser.id != ""
+
+      aggregate Warehouse is timestamped, optimisticallyConcurrent has crud(requires: Stores) {
+        code: string
+        city: string
+        priority: int = 1
+        unique (code)
+        derived display: string = `{code} ({city})`
+      }
+
+      // `free` is what may still be promised: a query cannot subtract, so it is kept as a field.
+      aggregate StockItem is timestamped, optimisticallyConcurrent {
+        warehouse: Warehouse id immutable
+        product: Catalog.Product id immutable
+        onHand: int = 0
+        free: int = 0
+        reorderAt: int
+        shelf: string
+        unique (warehouse, product)
+        derived reserved: int = onHand - free
+        derived display: string = `{onHand} on hand, {free} free`
+        invariant freeNotNegative: free >= 0
+        invariant notOverFree: free <= onHand
+
+        create(warehouse: Warehouse id, product: Catalog.Product id, reorderAt: int, shelf: string) requires Stores() { }
+        operation receive(qty: int) requires Stores() {
+          precondition receivesSome: qty > 0
+          onHand := onHand + qty
+          free := free + qty
+        }
+        operation takeOut(qty: int) requires Stores() {
+          precondition takesSome: qty > 0
+          precondition enoughToTake: free >= qty
+          onHand := onHand - qty
+          free := free - qty
+          if onHand < reorderAt { emit StockLow { item: id, product: product, onHand: onHand } }
+        }
+        operation reserve(qty: int) requires currentUser.isSystem {
+          precondition enoughFree: free >= qty
+          free := free - qty
+        }
+        operation release(qty: int) requires currentUser.isSystem { free := free + qty }
+        operation dispatchReserved(qty: int) requires currentUser.isSystem {
+          onHand := onHand - qty
+          if onHand < reorderAt { emit StockLow { item: id, product: product, onHand: onHand } }
+        }
+        operation countTo(qty: int) requires Stores() {
+          precondition notBelowReserved: qty >= onHand - free
+          free := qty - (onHand - free)
+          onHand := qty
+        }
+      }
+      event StockLow { item: StockItem id, product: Catalog.Product id, onHand: int }
+
+      // Goods held for one order line.  A row, so that a later event can walk them.
+      aggregate Reservation is timestamped, optimisticallyConcurrent {
+        order: Sales.Order id immutable
+        product: Catalog.Product id immutable
+        item: StockItem id immutable
+        qty: int immutable
+        open: bool = true
+        create(order: Sales.Order id, product: Catalog.Product id, item: StockItem id, qty: int) requires currentUser.isSystem { }
+        operation settle() requires currentUser.isSystem {
+          precondition stillOpen: open
+          open := false
+        }
+      }
+      criterion HeldFor(order: Sales.Order id) of Reservation = this.order == order && this.open
+      criterion HeldLine(order: Sales.Order id, product: Catalog.Product id) of Reservation =
+        this.order == order && this.product == product && this.open
+      criterion WithRoom(product: Catalog.Product id, qty: int) of StockItem = this.product == product && this.free >= qty
+
+      workflow HoldGoods {
+        on(e: Sales.LineAdded) {
+          if let item = StockItem.find(WithRoom(e.product, e.qty)) {
+            send ReserveStockItem { id: item.id, qty: e.qty }
+            send CreateReservation { order: e.order, product: e.product, item: item.id, qty: e.qty }
+          } else {
+            emit ShortOfStock { order: e.order, product: e.product, qty: e.qty }
+          }
+        }
+        on(e: Sales.LineRemoved) {
+          for r in Reservation.all(HeldLine(e.order, e.product)) {
+            send ReleaseStockItem { id: r.item, qty: r.qty }
+            send SettleReservation { id: r.id }
+          }
+        }
+        on(e: Sales.OrderCancelled) {
+          for r in Reservation.all(HeldFor(e.order)) {
+            send ReleaseStockItem { id: r.item, qty: r.qty }
+            send SettleReservation { id: r.id }
+          }
+        }
+        on(e: Sales.OrderShipped) {
+          for r in Reservation.all(HeldFor(e.order)) {
+            send DispatchReserved { id: r.item, qty: r.qty }
+            send SettleReservation { id: r.id }
+          }
+        }
+      }
+      event ShortOfStock { order: Sales.Order id, product: Catalog.Product id, qty: int }
+
+      // Both warehouses change together or not at all.
+      criterion Of(warehouse: Warehouse id, product: Catalog.Product id) of StockItem =
+        this.warehouse == warehouse && this.product == product
+      workflow Transfer transactional(serializable) {
+        create(product: Catalog.Product id, fromWarehouse: Warehouse id, toWarehouse: Warehouse id, qty: int) requires Stores() {
+          precondition twoPlaces: fromWarehouse != toWarehouse
+          let source = StockItem.getBy(warehouse: fromWarehouse, product: product)
+          let target = StockItem.getBy(warehouse: toWarehouse, product: product)
+          send TakeOut { id: source.id, qty: qty }
+          send ReceiveStockItem { id: target.id, qty: qty }
+        }
+      }
+
+      // A file from the hand scanner: one "product id;count" line per product.
+      command ImportCount { warehouse: Warehouse id  lines: string }
+      payload CountResult { changed: int  unknown: string[] }
+      commandHandler ImportCount(cmd: ImportCount): CountResult extern requires Stores();
+
+      projection LowStock requires AnyMember() {
+        item: StockItem id
+        product: string
+        warehouse: string
+        onHand: int
+        reorderAt: int
+        from StockItem as s
+        where s.onHand < s.reorderAt
+        join Catalog.Product as p on s.product
+        join Warehouse as w on s.warehouse
+        select item = s.id, product = p.name, warehouse = w.code, onHand = s.onHand, reorderAt = s.reorderAt
+      }
+
+      policy {
+        read Warehouse requires AnyMember()
+        read StockItem requires AnyMember() || currentUser.isSystem
+        read Reservation requires AnyMember() || currentUser.isSystem
+      }
+    }
+
+    // ---------------------------------------------------------------- Billing
+    context Billing has multitenancy, handlers, dashboard {
+      enum InvoiceStatus { Open, Overdue, Paid, Credited }
+      enum PeriodStatus { Open, Closed }
+
+      policy Books(): bool = currentUser.role == accountant || currentUser.role == owner
+      policy AnyMember(): bool = currentUser.id != ""
+
+      aggregate Invoice is timestamped, attributed, optimisticallyConcurrent {
+        order: Sales.Order id
+        customer: Sales.Customer id
+        reference: string
+        issuedOn: date
+        dueOn: date
+        status: InvoiceStatus = Open
+        amount: money
+        contains payments: Payment[]
+        entity Payment { paidOn: date, amount: money, note: string? }
+        unique (order)
+        derived paid: money = payments.sum(p => p.amount)
+        derived due: money = amount - paid
+        invariant notOverpaid: paid <= amount
+
+        create(order: Sales.Order id, customer: Sales.Customer id, reference: string, issuedOn: date, dueOn: date, amount: money) requires Books() || currentUser.isSystem { }
+        operation pay(paidOn: date, amount: money, note: string?) requires Books() {
+          precondition payable: status == Open || status == Overdue
+          precondition positive: amount > 0
+          precondition notTooMuch: amount <= due
+          payments += Payment { paidOn: paidOn, amount: amount, note: note }
+          if due == 0 { status := Paid }
+        }
+        operation markOverdue() requires Books() || currentUser.isSystem {
+          precondition stillOpen: status == Open
+          precondition late: dueOn < today()
+          status := Overdue
+        }
+        operation credit() requires Books() {
+          precondition notSettled: status == Open || status == Overdue
+          status := Credited
+        }
+      }
+
+      // One month of the books. Closing it freezes the totals.
+      aggregate Period is optimisticallyConcurrent {
+        month: date
+        status: PeriodStatus = Open
+        invoiced: money = 0
+        invoices: int = 0
+        closedAt: datetime?
+        unique (month)
+        invariant firstDay: month == month.startOfMonth()
+        create(month: date) requires Books() || currentUser.isSystem { }
+        operation close(invoiced: money, invoices: int) requires currentUser.permissions.contains(closeMonth) {
+          precondition notClosed: status == Open
+          status := Closed
+          invoiced := invoiced
+          invoices := invoices
+          closedAt := now()
+          emit PeriodClosed { period: id, month: month, invoiced: invoiced }
+        }
+      }
+      event PeriodClosed { period: Period id, month: date, invoiced: money }
+
+      criterion IssuedBetween(fromDay: date, toDay: date) of Invoice = this.issuedOn >= fromDay && this.issuedOn <= toDay
+      criterion Late(day: date) of Invoice = this.status == Open && this.dueOn < day
+
+      workflow CloseMonth transactional(serializable) {
+        create(period: Period id): int requires currentUser.permissions.contains(closeMonth) {
+          let p = Period.get(period)
+          let xs = Invoice.all(IssuedBetween(p.month, p.month.endOfMonth()))
+          let total: money = xs.sum(x => x.amount)
+          send ClosePeriod { id: p.id, invoiced: total, invoices: xs.count }
+          return xs.count
+        }
+      }
+
+      published command ChaseLate { day: date }
+      commandHandler ChaseLate(cmd: ChaseLate) requires currentUser.isSystem {
+        let late = Invoice.all(Late(cmd.day))
+        for i in late { i.markOverdue() }
+      }
+
+      // Shipping an order makes its invoice.
+      workflow InvoiceOnShipment {
+        on(e: Sales.OrderShipped) {
+          send CreateInvoice {
+            order: e.order, customer: e.customer, reference: e.number,
+            issuedOn: today(), dueOn: today().addDays(30), amount: e.total
+          }
+        }
+      }
+
+      projection Receivables requires Books() {
+        status: InvoiceStatus
+        invoices: int
+        amount: money
+        from Invoice as i
+        group by i.status
+        select status = i.status, invoices = count(), amount = sum(i.amount)
+      }
+
+      policy {
+        read Invoice requires Books() || currentUser.role == sales || currentUser.isSystem
+        read Period requires Books()
+      }
+    }
+
+    // ----------------------------------------------------------------- Clock
+    // Shared: a timer belongs to no company.  Each night it visits every company.
+    context Clock {
+      event NightTick { at: datetime }
+      workflow Nightly {
+        on(t: NightTick) {
+          for c in Company.all() {
+            with currentTenant = c.id {
+              send Sales.ExpireApprovals { before: t.at - days(3) }
+              send Billing.ChaseLate { day: today() }
+            }
+          }
+        }
+      }
+    }
+  }
+  timerSource nightly { for: NightTick, cron: "15 2 * * *" }
+
+  api PlatformApi has routes(of: Platform)
+  api TradeApi has routes(of: Trade) {
+    route GET "/orders/mine" -> Sales.MyOrders
+    route GET "/orders/by_status" send Sales.OrdersByStatus
+    route GET "/quote" send Catalog.QuotePrice
+    route POST "/stock/count" send Stock.ImportCount
+  }
+
+  storage pg { type: postgres }
+  storage bus { type: redis }
+  channelSource liveBus { for: Live, use: bus }
+  storage blobs { type: s3, config: { bucket: "wholesale" } }
+  resource directoryState { for: Directory, kind: state, use: pg, index: [Company.name] }
+  resource peopleState { for: People, kind: state, use: pg, index: [Member.user, Member.status] }
+  resource catalogState { for: Catalog, kind: state, use: pg }
+  resource catalogFiles { for: Catalog, kind: objectStore, use: blobs }
+  resource salesState { for: Sales, kind: state, use: pg, index: [Order.status, Order.createdBy] }
+  resource salesFiles { for: Sales, kind: objectStore, use: blobs }
+  resource stockState { for: Stock, kind: state, use: pg }
+  resource billingState { for: Billing, kind: state, use: pg, index: [Invoice.(status, dueOn), Invoice.issuedOn] }
+
+  deployable server {
+    platform: node
+    channels: [liveBus]
+    contexts: [Directory, People, Catalog, Sales, Stock, Billing, Clock]
+    dataSources: [directoryState, peopleState, catalogState, catalogFiles, salesState, salesFiles, stockState, billingState]
+    serves: [PlatformApi, TradeApi]
+    auth: required
+    tenant: user.tenantId
+    port: 4000
+  }
+
+  ui Office has pages(of: [PlatformApi, TradeApi]), home {
+    on Sales.OrderPlaced(e) { toast("An order was placed")  refetch(Order) }
+
+    // The owner's desk: what waits, and one click to decide.
+    page Approvals {
+      route: "/approvals"
+      title: "Approvals"
+      requires currentUser.permissions.contains(Trade.permissions.approveOrders)
+      state { reason: string = ""  rejecting: Order id? }
+      action approve(id: Order id) {
+        match await TradeApi.approveOrder(id: id) {
+          Ok => { toast("Approved") }
+          else => { toast("Not approved") }
+        }
+      }
+      action askWhy(id: Order id) { rejecting := id }
+      action reject(id: Order id) {
+        match await TradeApi.rejectOrder(id: id, reason: reason) {
+          Ok => { toast("Sent back")  reason := "" }
+          else => { toast("Give a reason") }
+        }
+      }
+      body: Stack {
+        Heading { "Waiting for you", level: 1 },
+        Field { "Reason, when you send one back", bind: reason },
+        QueryView {
+          of: TradeApi.ordersByStatus(status: WaitingApproval),
+          loading: Loader {},
+          error: Alert { "The orders could not be read" },
+          empty: Empty { "Nothing waits for approval" },
+          data: rows => Table {
+            rows: rows,
+            Column { "Order", o => Anchor { o.number, to: Orders.Detail(o.id) } },
+            Column { "Customer", o => IdLink { o.customer, of: Customer } },
+            Column { "Total", o => Money { o.total } },
+            Column { "", o => Group {
+              Button { "Approve", onClick: approve(o.id) },
+              Button { "Send back", onClick: reject(o.id), variant: "secondary" }
+            } }
+          }
+        }
+      }
+    }
+
+    // Order entry by product, priced from the customer's price list.
+    page QuickOrder(id: Order id) {
+      route: "/orders/:id/lines"
+      title: "Order lines"
+      body: Stack {
+        Heading { "Order lines", level: 1 },
+        QueryView {
+          of: TradeApi.getOrderById(id: id),
+          single: true,
+          loading: Loader {},
+          data: o => Stat { `Order {o.number}`, Money { o.total } }
+        },
+        QueryView {
+          of: TradeApi.listProducts(page: 1, pageSize: 50),
+          loading: Loader {},
+          empty: Empty { "No products yet" },
+          data: ps => Table {
+            rows: ps,
+            Column { "Product", p => Text { p.display } },
+            Column { "List price", p => Money { p.listPrice } }
+          }
+        },
+        Card { "Add a line at the customer's price", WorkflowForm { TradeApi.startPriceLine } }
+      }
+    }
+
+    // What to buy, and what the orders look like.
+    page Desk {
+      route: "/desk"
+      title: "Stock desk"
+      body: Stack {
+        Heading { "Stock desk", level: 1 },
+        Card { "Below the reorder level",
+          QueryView {
+            of: TradeApi.listLowStock(),
+            loading: Loader {},
+            empty: Empty { "Everything is in stock" },
+            data: rows => For { each: rows, s =>
+              KeyValueRow { `{s.product ?? "?"} in {s.warehouse ?? "?"}`, Text { `{s.onHand} on hand, reorder at {s.reorderAt}` } }
+            }
+          }
+        },
+        Card { "Orders by status", Chart { of: TradeApi.listSalesByStatus(), kind: "bar", x: r => r.status, y: r => r.orders } }
+      }
+    }
+  }
+
+  deployable office {
+    platform: web
+    design: shadcn
+    targets: server
+    ui: Office { PlatformApi: server, TradeApi: server }
+    auth: ui
+    port: 3000
+  }
+
+  // --------------------------------------------------------------------- Tests
+  test e2e "an order is priced from the customer's list, approved, shipped and invoiced" against server {
+    as { id: "olga", tenantId: "00000000-0000-4000-8000-000000000001", email: "olga@halden.test", role: owner }
+    let list = TradeApi.createPriceList(name: "Cafes", validFrom: "2026-01-01")
+    let oat = TradeApi.createProduct(sku: "OAT", name: "Oat milk", unit: Box, listPrice: "120.00", cost: "80.00")
+    TradeApi.setPrice(id: list.id, product: oat.id, minQty: 10, price: "100.00")
+    TradeApi.activatePriceList(id: list.id)
+    let cafe = TradeApi.createCustomer(number: "C-1", name: "Cafe Nord", email: "hi@nord.test", delivery: { street: "Quay 1", city: "Oslo", postcode: "0150", country: "NO" }, prices: list.id, creditCeiling: "50000.00")
+    let hall = TradeApi.createWarehouse(code: "OSL", city: "Oslo", priority: 1)
+    let item = TradeApi.createStockItem(warehouse: hall.id, product: oat.id, reorderAt: 50, shelf: "A1")
+    TradeApi.receiveStockItem(id: item.id, qty: 200)
+
+    let o = TradeApi.createOrder(number: "SO-1", customer: cafe.id, deliverTo: { street: "Quay 1", city: "Oslo", postcode: "0150", country: "NO" }, wantedOn: "2026-12-30")
+    TradeApi.startPriceLine(order: o.id, product: oat.id, qty: 150)
+    settle
+    let held = TradeApi.getStockItemById(id: item.id)
+    expect(held.free).toBe(50)
+    expect(held.onHand).toBe(200)
+
+    TradeApi.submitOrder(id: o.id)
+    settle
+    let waiting = TradeApi.getOrderById(id: o.id)
+    expect(waiting.status).toBe(WaitingApproval)
+    expect(waiting.total).toBe("15000.0000")
+    expect(TradeApi.getApprovalInstance(id: o.id).open).toBe(true)
+    TradeApi.approveOrder(id: o.id)
+    settle
+    expect(TradeApi.getApprovalInstance(id: o.id).open).toBe(false)
+
+    as { id: "wim", tenantId: "00000000-0000-4000-8000-000000000001", role: warehouse }
+    TradeApi.markPicked(id: o.id)
+    TradeApi.shipOrder(id: o.id)
+    settle
+    expect(TradeApi.getStockItemById(id: item.id).onHand).toBe(50)
+
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-000000000001", role: accountant }
+    let bills = TradeApi.listInvoices(page: 1, pageSize: 10)
+    expect(bills.total).toBe(1)
+    expect(bills.items.first().amount).toBe("15000.0000")
+  }
+
+  test e2e "an approval nobody answers goes back after three days" against server {
+    as { id: "olga", tenantId: "00000000-0000-4000-8000-000000000001", email: "olga@halden.test", role: owner }
+    let p = TradeApi.createProduct(sku: "WINE", name: "Wine", unit: Pallet, listPrice: "9000.00", cost: "7000.00")
+    let c = TradeApi.createCustomer(number: "C-2", name: "Bar", email: "b@bar.test", delivery: { street: "S 1", city: "Oslo", postcode: "1", country: "NO" }, creditCeiling: "0.00")
+    let o = TradeApi.createOrder(number: "SO-2", customer: c.id, deliverTo: { street: "S 1", city: "Oslo", postcode: "1", country: "NO" }, wantedOn: "2026-12-30")
+    TradeApi.startPriceLine(order: o.id, product: p.id, qty: 2)
+    TradeApi.submitOrder(id: o.id)
+    settle
+    expect(TradeApi.getOrderById(id: o.id).status).toBe(WaitingApproval)
+    advance 5d
+    settle
+    let back = TradeApi.getOrderById(id: o.id)
+    expect(back.status).toBe(Draft)
+    expect(back.note).toBe("Nobody answered in time")
+  }
+
+  test e2e "who sees what" against server {
+    as { id: "olga", tenantId: "00000000-0000-4000-8000-000000000001", email: "olga@halden.test", role: owner }
+    let p = TradeApi.createProduct(sku: "TEA", name: "Tea", unit: Piece, listPrice: "10.00", cost: "4.00")
+    let c = TradeApi.createCustomer(number: "C-3", name: "Tea room", email: "t@tea.test", delivery: { street: "S 1", city: "Oslo", postcode: "1", country: "NO" }, creditCeiling: "0.00")
+    let o = TradeApi.createOrder(number: "SO-3", customer: c.id, deliverTo: { street: "S 1", city: "Oslo", postcode: "1", country: "NO" }, wantedOn: "2026-12-30")
+    expect(TradeApi.getProductById(id: p.id).cost).toBe("4.0000")
+
+    // A seller sees neither the cost nor an order that someone else took.
+    as { id: "sam", tenantId: "00000000-0000-4000-8000-000000000001", role: sales }
+    expect(TradeApi.getProductById(id: p.id).cost).toBeNull()
+    expect(TradeApi.getOrderById(id: o.id)).toThrow(404)
+    let mine = TradeApi.createOrder(number: "SO-4", customer: c.id, deliverTo: { street: "S 1", city: "Oslo", postcode: "1", country: "NO" }, wantedOn: "2026-12-30")
+    expect(TradeApi.myOrders().count()).toBe(1)
+    expect(TradeApi.listInvoices(page: 1, pageSize: 10).total).toBe(0)
+
+    // The storeman reads no invoices, sells nothing and reads no customer e-mail.
+    as { id: "wim", tenantId: "00000000-0000-4000-8000-000000000001", role: warehouse }
+    expect(TradeApi.listInvoices(page: 1, pageSize: 10)).toThrow(403)
+    expect(TradeApi.submitOrder(id: mine.id)).toThrow(403)
+    expect(TradeApi.getCustomerById(id: c.id).email).toBeNull()
+
+    // Another company sees nothing at all.
+    as { id: "bram", tenantId: "00000000-0000-4000-8000-000000000002", role: owner }
+    expect(TradeApi.getOrderById(id: o.id)).toThrow(404)
+    expect(TradeApi.listProducts(page: 1, pageSize: 10).total).toBe(0)
+    expect(TradeApi.createOrder(number: "X-1", customer: c.id, deliverTo: { street: "S 1", city: "Oslo", postcode: "1", country: "NO" }, wantedOn: "2026-12-30")).toThrow(422)
+  }
+
+  test e2e "a month is closed once, with its total" against server {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-000000000001", role: accountant }
+    let m = TradeApi.createPeriod(month: "2026-11-01")
+    expect(TradeApi.startCloseMonth(period: m.id)).toBe(0)
+    let closed = TradeApi.getPeriodById(id: m.id)
+    expect(closed.status).toBe(Closed)
+    expect(closed.invoiced).toBe("0.0000")
+    expect(TradeApi.startCloseMonth(period: m.id)).toThrow(422)
+  }
+
+  test e2e "goods move between warehouses together" against server {
+    as { id: "wim", tenantId: "00000000-0000-4000-8000-000000000001", role: warehouse }
+    let a = TradeApi.createWarehouse(code: "A", city: "Oslo", priority: 1)
+    let b = TradeApi.createWarehouse(code: "B", city: "Moss", priority: 2)
+    as { id: "olga", tenantId: "00000000-0000-4000-8000-000000000001", email: "olga@halden.test", role: owner }
+    let p = TradeApi.createProduct(sku: "SALT", name: "Salt", unit: Piece, listPrice: "10.00", cost: "4.00")
+    as { id: "wim", tenantId: "00000000-0000-4000-8000-000000000001", role: warehouse }
+    let x = TradeApi.createStockItem(warehouse: a.id, product: p.id, reorderAt: 1, shelf: "A1")
+    let y = TradeApi.createStockItem(warehouse: b.id, product: p.id, reorderAt: 1, shelf: "A1")
+    TradeApi.receiveStockItem(id: x.id, qty: 10)
+    TradeApi.startTransfer(product: p.id, fromWarehouse: a.id, toWarehouse: b.id, qty: 4)
+    expect(TradeApi.getStockItemById(id: y.id).onHand).toBe(4)
+    expect(TradeApi.startTransfer(product: p.id, fromWarehouse: a.id, toWarehouse: b.id, qty: 7)).toThrow(422)
+    expect(TradeApi.getStockItemById(id: x.id).onHand).toBe(6)
+  }
+}
+
+migration "evolve" {
+  Customer.creditLimit -> creditCeiling
+  StockItem.shelf := "unknown"
+}
