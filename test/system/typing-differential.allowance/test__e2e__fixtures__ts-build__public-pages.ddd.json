@@ -1,0 +1,3 @@
+{
+  "test/e2e/fixtures/ts-build/public-pages.ddd :: ir-differs": {"n": 18, "why": "UI builder calls and component calls lower to a component record rec:<Primitive> where the pass types a slot, in the page and component bodies; and bare `null` literals in tests for null: the pass types them never?, the IR's untyped null literal carries the string placeholder", "issue": "#8478"}
+}

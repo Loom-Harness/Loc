@@ -1,0 +1,3 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#7ba51c07ea :: ir-differs": {"n": 1, "why": "the page body's `Text { … }` lowers to a component record rec:Text where the pass types a slot: the page-body IR representation"}
+}
