@@ -22,14 +22,18 @@
 //     carried) or whose new key is not in THEIRS is inert.
 //  2. INFERRED — for what no migration block names (operations, enum values, rules,
 //     error messages, anything without a block): a 1:1 pairing.
-//     Exactly one key vanished and exactly one appeared with the same shape
+//     A rule that keeps its type and name but changes the action it is keyed
+//     under (`Order.rule.inStock` -> `Order.confirm.rule.inStock`: the
+//     operation was renamed, or the rule moved) pairs by that name alone.
+//     Otherwise
+//     exactly one key vanished and exactly one appeared with the same shape
 //     AND the same source text.  Anything ambiguous is left alone, so the
 //     translation is dropped exactly as before rather than guessed.
 //
 // Pure: no fs, no parse.
 // ---------------------------------------------------------------------------
 
-import { isModelTextKey, SYSTEM_TEXT_NS } from "../util/model-text-key.js";
+import { isModelTextKey, modelTextRefOfKey, SYSTEM_TEXT_NS } from "../util/model-text-key.js";
 import { type Catalog, fileKeyOf, namespaceOf, runtimeKeyOf } from "./namespace.js";
 
 /** The rename facts the schema-evolution layer declares, as plain names. */
@@ -58,6 +62,8 @@ interface Parsed {
   ctx: string;
   type: string;
   facet: string;
+  /** The aggregate action of a precondition's key (`Order.confirm.rule.x`). */
+  action?: string;
   /** Everything after `<ctx>.<type>.` (`field.qty`, `name.one`). */
   rest: string;
   /** Present on the member facets only. */
@@ -66,15 +72,19 @@ interface Parsed {
 
 function parse(key: string): Parsed | undefined {
   if (!isModelTextKey(key)) return undefined;
+  const { action, member } = modelTextRefOfKey(key);
   const parts = key.split(".");
+  if (action !== undefined) {
+    const [ctx, type] = parts as [string, string];
+    return { ctx, type, action, facet: "rule", rest: parts.slice(2).join("."), member };
+  }
   const facet = parts[2] === "name" ? `name.${parts[3]}` : parts[2]!;
-  const hasMember = !(facet === "name.one" || facet === "name.other" || facet === "message");
   return {
     ctx: parts[0]!,
     type: parts[1]!,
     facet,
     rest: parts.slice(2).join("."),
-    member: hasMember ? parts[3] : undefined,
+    member,
   };
 }
 
@@ -174,9 +184,13 @@ export function detectRenamesReport(
   }
 
   // 2. Inferred: unique 1:1 pairs of identical source text, grouped by shape.
+  const sameRule = (p: Parsed) => (p.facet === "rule" ? `r|${p.ctx}|${p.type}|${p.member}` : "");
   const shapes: ((p: Parsed) => string)[] = [
+    // a rule keyed under another action of its type; its name identifies it, so
+    // its text may differ (an English override still waits under the old key)
+    sameRule,
     // a member renamed within its type
-    (p) => (p.member === undefined ? "" : `m|${p.ctx}|${p.type}|${p.facet}`),
+    (p) => (p.member === undefined ? "" : `m|${p.ctx}|${p.type}|${p.action ?? ""}|${p.facet}`),
     // a type's name / message renamed within its context
     (p) => (p.member === undefined ? `t|${p.ctx}|${p.facet}` : ""),
     // a type (or one of its members) moved to another context
@@ -200,7 +214,7 @@ export function detectRenamesReport(
       if (ls.length !== 1 || rs?.length !== 1) continue;
       const from = ls[0]!;
       const to = rs[0]!;
-      if (base[from] === theirs[to]) take(from, to, "inferred");
+      if (shape === sameRule || base[from] === theirs[to]) take(from, to, "inferred");
     }
   }
   return { moves: moves.sort((a, b) => a.from.localeCompare(b.from)), ambiguous };

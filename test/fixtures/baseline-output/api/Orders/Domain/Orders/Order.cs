@@ -37,16 +37,16 @@ public sealed class Order
     public bool IsMutable() => this.Status == OrderStatus.Draft;
     public void AddLine(ProductId productId, int qty)
     {
-        if (!(this.IsMutable())) throw new DomainException("Lines can only be added to draft orders", DomainErrorKind.Precondition, "Orders.Order.rule.linesCanOnlyBeAddedToDraftOrders", "");
-        if (!(qty > 0)) throw new DomainException("Quantity must be positive", DomainErrorKind.Precondition, "Orders.Order.rule.quantityMustBePositive", "/qty", new System.Collections.Generic.Dictionary<string, object?> { ["qty"] = qty });
+        if (!(this.IsMutable())) throw new DomainException("Lines can only be added to draft orders", DomainErrorKind.Precondition, "Orders.Order.addLine.rule.linesCanOnlyBeAddedToDraftOrders", "");
+        if (!(qty > 0)) throw new DomainException("Quantity must be positive", DomainErrorKind.Precondition, "Orders.Order.addLine.rule.quantityMustBePositive", "/qty", new System.Collections.Generic.Dictionary<string, object?> { ["qty"] = qty });
         _lines.Add(OrderLine.Restore(new OrderLine.State { Id = OrderLineId.New(), ParentId = this.Id, ProductId = productId, Quantity = qty }));
         AssertInvariants();
     }
 
     public void Confirm()
     {
-        if (!(this.IsMutable())) throw new DomainException("Only draft orders can be confirmed", DomainErrorKind.Precondition, "Orders.Order.rule.onlyDraftOrdersCanBeConfirmed", "");
-        if (!(this.Lines.Count > 0)) throw new DomainException("Order must have at least one line", DomainErrorKind.Precondition, "Orders.Order.rule.orderMustHaveAtLeastOneLine", "");
+        if (!(this.IsMutable())) throw new DomainException("Only draft orders can be confirmed", DomainErrorKind.Precondition, "Orders.Order.confirm.rule.onlyDraftOrdersCanBeConfirmed", "");
+        if (!(this.Lines.Count > 0)) throw new DomainException("Order must have at least one line", DomainErrorKind.Precondition, "Orders.Order.confirm.rule.orderMustHaveAtLeastOneLine", "");
         Status = OrderStatus.Confirmed;
         _domainEvents.Add(new OrderConfirmed(Order: this.Id, At: DateTime.UtcNow));
         AssertInvariants();

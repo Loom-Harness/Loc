@@ -48,7 +48,7 @@ ${domain}
 
 const NAME_CODE = "Cat.Product.rule.nameLength";
 const SKU_CODE = "Cat.Product.rule.skuRequired";
-const AMOUNT_CODE = "Cat.Product.rule.amountPositive";
+const AMOUNT_CODE = "Cat.Product.restock.rule.amountPositive";
 const ALL_CODES = [AMOUNT_CODE, NAME_CODE, SKU_CODE].sort();
 
 async function filesFor(platform: string, domain?: string): Promise<Map<string, string>> {

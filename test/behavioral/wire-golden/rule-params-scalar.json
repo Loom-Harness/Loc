@@ -24,11 +24,11 @@
       "path": "/api/bookings/{id}/place_hold",
       "status": 422,
       "body": {
-        "code": "Reservations.Booking.rule.noDuplicateHold",
+        "code": "Reservations.Booking.placeHold.rule.noDuplicateHold",
         "detail": "A hold for {reason} is already placed",
         "errors": [
           {
-            "code": "Reservations.Booking.rule.noDuplicateHold",
+            "code": "Reservations.Booking.placeHold.rule.noDuplicateHold",
             "message": "A hold for {reason} is already placed",
             "params": {
               "reason": "x"
