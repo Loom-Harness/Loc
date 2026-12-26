@@ -3,6 +3,7 @@
 // only how a node/Hono emitter interpolates a runtime subject into them, so
 // every node site renders the same sentence the same way.
 
+import { holdsLong } from "../../ir/plan/long-widening.js";
 import { echoedParams } from "../../ir/plan/mask-points.js";
 import type { BoundedContextIR, ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
 import {
@@ -69,10 +70,11 @@ function problemValue(
 ): string | undefined {
   if (t === undefined) return expr;
   const inner = t.kind === "optional" ? t.inner : t;
-  if (inner.kind === "valueobject") return wireProjectionValue(expr, t, ctx, t.kind === "optional");
+  if (inner.kind === "valueobject" || (inner.kind === "array" && holdsLong(inner)))
+    return wireProjectionValue(expr, t, ctx, t.kind === "optional");
   if (inner.kind !== "primitive") return expr;
   if (inner.name === "json") return undefined;
-  if (inner.name === "datetime" || inner.name === "money" || inner.name === "File")
+  if (["datetime", "money", "File", "long"].includes(inner.name))
     return wireProjectionValue(expr, t, ctx, t.kind === "optional");
   return expr;
 }

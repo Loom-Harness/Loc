@@ -67,5 +67,5 @@ export function e2eLongSum(
 ): string | null {
   if (e.member !== "sum" || !isLong(e.resultType)) return null;
   const item = args.length === 1 ? `(${args[0]})(__x)` : "__x";
-  return `String(${recv}.reduce((__acc, __x) => __acc + BigInt(${item}), 0n))`;
+  return `String(${recv}.reduce((__acc: bigint, __x: any) => __acc + BigInt(${item}), 0n))`;
 }

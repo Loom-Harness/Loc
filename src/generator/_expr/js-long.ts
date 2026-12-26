@@ -92,15 +92,20 @@ function summed(e: Extract<ExprIR, { kind: "method-call" }> | undefined): TypeIR
   return recv?.kind === "array" ? recv.element : undefined;
 }
 
+/** Whether a `sum` adds up `long`s. */
+export const isLongSum = (e: Extract<ExprIR, { kind: "method-call" }> | undefined): boolean =>
+  isLong(summed(e));
+
+/** A sum of `long`s, folded from `0n`. */
+export const jsLongSum = (recv: string, args: readonly string[]): string =>
+  args.length === 1
+    ? `${recv}.reduce((acc, x) => acc + (${args[0]})(x), 0n)`
+    : `${recv}.reduce((acc, x) => acc + x, 0n)`;
+
 /** `base` with a sum of `long` folded from `0n`. */
 export function withLongSums(base: JsCollectionRenderers): JsCollectionRenderers {
   return {
     ...base,
-    sum: (recv, args, e) =>
-      !isLong(summed(e))
-        ? base.sum!(recv, args, e)
-        : args.length === 1
-          ? `${recv}.reduce((acc, x) => acc + (${args[0]})(x), 0n)`
-          : `${recv}.reduce((acc, x) => acc + x, 0n)`,
+    sum: (recv, args, e) => (isLongSum(e) ? jsLongSum(recv, args) : base.sum!(recv, args, e)),
   };
 }

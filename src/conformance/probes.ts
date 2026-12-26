@@ -1014,7 +1014,8 @@ class Generator {
     exprs: readonly ExprIR[],
     row: Json,
   ): unknown[] {
-    const raw = isMoney(types.get(field)) ? { type: "number" } : props[field]!;
+    const text = textNumber(types.get(field));
+    const raw = text ? { type: text === "long" ? "integer" : "number" } : props[field]!;
     return numericCandidates(this.a.openapi, raw, exprs, field, row[field]);
   }
 
@@ -1765,8 +1766,7 @@ class Generator {
         const written = s.steps[s.steps.length - 1]!;
         const telling = this.tellingNumber(create, s.body, field.name);
         if (!single && telling !== undefined) {
-          const money = isMoney(this.fieldTypes(create).get(field.name));
-          s.body[field.name] = money ? String(telling) : telling;
+          s.body[field.name] = onWire(telling, this.fieldTypes(create).get(field.name));
           s.steps[s.steps.length - 1] = { ...written, body: s.body };
         }
         const secret = s.body[field.name];
@@ -2010,7 +2010,8 @@ class Generator {
     if (schema?.type === "boolean") return "true";
     if (schema?.format === "date-time") return "2026-01-01T00:00:00Z";
     if (schema?.format === "date") return "2026-01-01";
-    if (isMoney(type)) return "1.00";
+    if (schema?.format === "int64") return "1";
+    if (textNumber(type) === "money") return "1.00";
     return type?.kind === "primitive" && type.name === "guid" ? SAMPLE_GUID : "probe";
   }
 
@@ -2554,9 +2555,11 @@ function orAll(es: readonly ExprIR[]): ExprIR {
   return es.reduce((l, r) => ({ kind: "binary", op: "||", left: l, right: r }));
 }
 
-function isMoney(t: TypeIR | undefined): boolean {
+/** The numeric types whose JSON form is text (`codecFor`): the document says
+ *  "string" where a rule compares a number. */
+function textNumber(t: TypeIR | undefined): "money" | "long" | undefined {
   const b = t && bare(t);
-  return b?.kind === "primitive" && b.name === "money";
+  return b?.kind === "primitive" && (b.name === "money" || b.name === "long") ? b.name : undefined;
 }
 
 /** A field whose stored value is answered as it was sent. */
@@ -2569,18 +2572,18 @@ function isPlain(t: TypeIR | undefined): boolean {
   );
 }
 
-/** `body` with its money amounts as numbers, the way a rule compares them. */
+/** `body` with its money amounts and `long`s as numbers, the way a rule compares them. */
 function amounts(body: Json, types: ReadonlyMap<string, TypeIR>): Json {
   return Object.fromEntries(
     Object.entries(body).map(([k, v]) => [
       k,
-      isMoney(types.get(k)) && typeof v === "string" ? Number(v) : v,
+      textNumber(types.get(k)) && typeof v === "string" ? Number(v) : v,
     ]),
   );
 }
 
 const onWire = (v: unknown, t: TypeIR | undefined): unknown =>
-  isMoney(t) && typeof v === "number" ? String(v) : v;
+  textNumber(t) && typeof v === "number" ? String(v) : v;
 
 function nonNull(doc: OpenApiDoc, raw: unknown): Json | undefined {
   const s = resolveSchema(doc, raw);
@@ -2618,6 +2621,7 @@ function sampleValue(doc: OpenApiDoc, raw: Json, marker: string): unknown {
       if (s.format === "uuid") return undefined;
       if (s.format === "date-time") return "2026-01-01T00:00:00.000Z";
       if (s.format === "date") return "2026-01-01";
+      if (s.format === "int64") return "1";
       if (s.format === "email")
         return `probe+${marker.replace(/[^a-z0-9]/gi, "")}{{run}}@example.com`;
       if (typeof s.pattern === "string") return undefined;

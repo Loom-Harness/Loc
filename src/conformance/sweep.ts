@@ -1774,9 +1774,11 @@ class Sweep {
     if (s.format === "date") return this.instant().slice(0, 10);
     if (s.format === "email") return `${this.token()}@example.com`;
     if (s.format === "uri" || s.format === "url") return `https://example.com/${this.token()}`;
-    // A decimal travels as a string with a numeric pattern.
+    // A decimal travels as a string with a numeric pattern, a `long` as one of
+    // the `int64` format.
     if (
       s.format === "decimal" ||
+      s.format === "int64" ||
       (typeof s.pattern === "string" &&
         /\\d/.test(s.pattern) &&
         new RegExp(s.pattern).test("1234567"))

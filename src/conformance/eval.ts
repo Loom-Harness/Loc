@@ -43,6 +43,9 @@ function evalExpr(e: ExprIR, env: EvalEnv): unknown {
           return e.value;
         case "int":
         case "long":
+          // Past 2^53 a number is another integer.
+          if (!Number.isSafeInteger(Number(e.value))) throw new Undecidable("a wide integer");
+          return Number(e.value);
         case "decimal":
         case "money":
           return Number(e.value);
