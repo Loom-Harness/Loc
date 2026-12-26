@@ -170,6 +170,27 @@ describe("mask write gate", () => {
       expect(await writeGates("set", { agg })).toEqual(gates);
     });
 
+    it("a stored part picked by a function, a private operation or the fold of an event", async () => {
+      const own = `${parts}
+        function pick(x: int): Line? = x > 0 ? spare : main
+        private operation put(x: int) { if (x > 0) { main := spare } }`;
+      const by = (body: string) =>
+        writeGates("set", { agg: `${own}  operation set(x: int, t: string) { ${body} }` });
+      expect(await by("main := pick(x)")).toEqual(["Line.cost"]);
+      expect(await by("put(x)")).toEqual(["Line.cost"]);
+      const ctx = `event Moved { who: A id, pay: int }
+        event Opened { who: A id }
+        aggregate A persistedAs: eventLog {
+          contains main: Part?  contains spare: Part?
+          entity Part { cost: int mask unless currentUser.role == hr }
+          create open() { emit Opened { who: id } }
+          operation set(x: int) { emit Moved { who: id, pay: x } }
+          apply(e: Opened) { main := null }
+          apply(e: Moved) { main := e.pay > 0 ? spare : main }
+        }`;
+      expect(await writeGates("set", { ctx }, "A")).toEqual(["Part.cost"]);
+    });
+
     it("in the fold of an event", async () => {
       const ctx = `event Moved { who: A id, pay: int }
         aggregate A persistedAs: eventLog {
