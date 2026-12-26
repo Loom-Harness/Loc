@@ -126,6 +126,35 @@ describe("extern components — action params (Tier 2)", () => {
     expect(props).toMatch(/onRefresh\?: \(\) => void;/);
   });
 
+  // A type only the generated project's `tsc` reads: no booted tier typechecks.
+  it("spells the callback's argument as a data prop of its type, generated or extern", async () => {
+    const files = await buildAndGenerate(`
+      system S {
+        subdomain M { context C { } }
+        ui WebApp {
+          component Pick(n: int, at: action(int), sums: action(money[])) {
+            body: Button("x", onClick: at(n))
+          }
+          component Picker(at: action(int), sums: action(money[])) extern from "widgets/picker"
+          page P {
+            route: "/"
+            state { n: int = 0 }
+            action keep(v: int) { n := v }
+            action drop() { n := 0 }
+            body: Stack { Pick { n: 1, at: keep, sums: drop }, Picker { at: keep, sums: drop } }
+          }
+        }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
+      }
+    `);
+    const callbacks = (file: string) =>
+      [...files.get(file)!.matchAll(/^ {2}(at|sums): (.*);$/gm)].map((m) => `${m[1]}: ${m[2]}`);
+    const spelled = ["at: (arg: number) => void", "sums: (arg: Decimal[]) => void"];
+    expect(callbacks("web/src/components/Pick.tsx")).toEqual(spelled);
+    expect(callbacks("web/src/components/_extern/Picker.props.ts")).toEqual(spelled);
+  });
+
   it("call site: the lambda emits as a typed arrow walked in the caller's scope", async () => {
     const files = await buildAndGenerate(SRC);
     const board = files.get("web/src/pages/board.tsx")!;

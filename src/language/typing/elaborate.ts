@@ -2271,6 +2271,10 @@ export class Elaborator {
     }
     const local = scope.lookup(name);
     if (local?.kind === "action") return Ty.never;
+    // A component's `action(T)` parameter, fired: like a named action, it
+    // yields nothing.
+    const fired = local?.ty.kind === "optional" ? local.ty.inner : local?.ty;
+    if (fired?.kind === "action") return Ty.never;
     const owner = scope.frame.owner;
     if (owner) {
       for (const o of ownerChain(owner)) {
