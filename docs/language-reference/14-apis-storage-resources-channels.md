@@ -162,7 +162,7 @@ A handler parameter may be a whole record: a `payload` / `response` / `error`, a
 
 ### Reserved route addresses
 
-Every route is served under `/api`, and the generated runtime keeps some addresses there for its own routes: `/api/auth`, `/api/files`, `/api/realtime` and the built-in aggregates' (`/api/audit_entries`, `/api/dead_letters`, `/api/access_records`). A route whose first segment is one of them, in any letter case, is refused on every target, and so is one whose leading placeholders can spell a sign-in address (`/{a}/{b}`) → `loom.route-path-reserved`. The same holds for an aggregate whose plural gives it such an address. The routes Loom writes for a built-in aggregate stay legal when written out.
+Every route is served under `/api`, and the generated runtime keeps some addresses there for its own routes: `/api/auth`, `/api/files`, `/api/realtime` and the built-in aggregates' (`/api/audit_entries`, `/api/dead_letters`, `/api/access_records`). A route whose first segment is one of them, in any letter case, is refused on every target, and so is one whose leading placeholder can spell one of the addresses there (`/{a}/{b}`, `/{x}/me`, `/{scope}/events`) → `loom.route-path-reserved`. The same holds for an aggregate whose plural gives it such an address. The routes Loom writes for a built-in aggregate stay legal when written out.
 
 ```ddd
 route GET "/auth/login-history" -> People.LoginHistory   // refused

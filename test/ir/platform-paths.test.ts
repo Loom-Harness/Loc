@@ -23,6 +23,9 @@ describe("reservedAddressOf", () => {
     ["/{a}/{b}/{c}", "/api/auth/login"],
     ["/{a}/refresh-all", "/api/auth/refresh"],
     ["/{a}x/{b}", "/api/auth/login"],
+    // …the session probe, the event stream.
+    ["/{x}/me", "/api/auth/me"],
+    ["/{scope}/events", "/api/realtime/events"],
   ])("%s meets %s", (path, address) => {
     expect(reservedAddressOf(path)).toBe(address);
   });
@@ -35,6 +38,9 @@ describe("reservedAddressOf", () => {
     "/orders/auth/login",
     "/{slug}",
     "/{tenant}/orders",
+    "/{team}/members",
+    "/{scope}/events/{id}",
+    "/{tenant}/realtime/events",
     "/{tenant}/orders/{id}",
   ])("%s is free", (path) => {
     expect(reservedAddressOf(path)).toBeUndefined();

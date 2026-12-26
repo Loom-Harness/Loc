@@ -54,20 +54,41 @@ export const RESERVED_API_SEGMENTS: readonly string[] = [
 const segmentsOf = (path: string): string[] => path.toLowerCase().split("/").filter(Boolean);
 const isPlaceholder = (segment: string): boolean => segment.includes("{");
 
+/** The addresses of two or more segments the runtime answers under
+ *  `API_BASE_PATH`, beside the handshake. */
+const KEPT_ADDRESSES: readonly string[] = [
+  SESSION_PATH,
+  REALTIME_EVENTS_PATH,
+  `${FILES_PATH}/{key}`,
+  ...BUILTIN_AGGREGATES.map(
+    (b) => `${API_BASE_PATH}/${routeSegmentFor(b.name)}/${b.perContext ? "{context}" : "{id}"}`,
+  ),
+];
+
+/** Whether `route` can spell `address`: a placeholder spells any segment, and a
+ *  placeholder of the address is met by a placeholder alone, so
+ *  `/{tenant}/orders` does not count as the file named `orders`.  `extended`
+ *  takes a longer spelling of the last segment, and longer routes, as well. */
+function canSpell(route: readonly string[], address: string, extended: boolean): boolean {
+  const own = segmentsOf(address.slice(API_BASE_PATH.length));
+  if (extended ? route.length < own.length : route.length !== own.length) return false;
+  return own.every((s, i) => {
+    const at = route[i]!;
+    if (isPlaceholder(at)) return true;
+    return extended && i === own.length - 1 ? at.startsWith(s) : at === s;
+  });
+}
+
 /** The reserved address a modelled route's `path` (as written, without
  *  `API_BASE_PATH`) falls under, if any: a reserved first segment in any letter
- *  case, or placeholders that can spell an address of the handshake. */
+ *  case, or a leading placeholder that can spell an address the runtime keeps. */
 export function reservedAddressOf(path: string): string | undefined {
   const route = segmentsOf(path);
   const reserved = RESERVED_API_SEGMENTS.find((s) => s === route[0]);
   if (reserved) return `${API_BASE_PATH}/${reserved}`;
   if (!route[0] || !isPlaceholder(route[0])) return undefined;
-  return Object.values(HANDSHAKE_PATHS).find((p) => {
-    const own = segmentsOf(p.slice(API_BASE_PATH.length));
-    return own.every((s, i) => {
-      const at = route[i];
-      if (at === undefined) return false;
-      return isPlaceholder(at) || (i === own.length - 1 ? at.startsWith(s) : at === s);
-    });
-  });
+  return (
+    Object.values(HANDSHAKE_PATHS).find((p) => canSpell(route, p, true)) ??
+    KEPT_ADDRESSES.find((p) => canSpell(route, p, false))
+  );
 }
