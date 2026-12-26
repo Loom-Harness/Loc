@@ -872,7 +872,8 @@ body needs its answer.  An effect (an email, an enqueue, a stored object, a
 `post` or any non-`GET` call to another service) does not roll back with the
 database, so the compiler names it with the advisory
 **`loom.effect-in-transaction`** (under `Suggestions:`; it never fails a
-build).  An effect that must happen exactly when a command's change commits
+build).  It names the effect of a workflow that opens its transaction only where it
+writes as well: the call runs before the commit all the same.  An effect that must happen exactly when a command's change commits
 belongs in a reactor on an event the command emits; a reaction's own effect
 repeats if its event is redelivered, so make it safe to repeat.  A query
 handler that makes an effect call is refused with the error

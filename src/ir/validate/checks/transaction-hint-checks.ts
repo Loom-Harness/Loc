@@ -3,12 +3,13 @@
 //
 //   loom.effect-in-transaction — a call that causes an outside effect (a
 //     stored object, a queued job, a sent mail, a POST or any other non-GET
-//     call to another service, a port `effect`) runs inside a database transaction: a command
-//     handler's body or the value it returns, the command `create` of a workflow
-//     that is `transactional` or keeps its instance, or a reaction (`on`
-//     reactor, event-triggered `create`), which always runs in
-//     one.  The effect is not undone if the transaction rolls back.  A read
-//     is never flagged.
+//     call to another service, a port `effect`) runs before a commit: in a command
+//     handler's body or the value it returns, in a reaction (`on` reactor,
+//     event-triggered `create`), or in the command `create` of a workflow that writes
+//     something, whether it holds its transaction from the start (`transactional`, or
+//     one that keeps its instance) or opens it where it writes.  The effect is not
+//     undone if the commit fails.  A read is never flagged, nor is a body that commits
+//     nothing.
 //
 //   loom.effect-in-transaction is an advisory: the model is legal, and it
 //   prints under the `Suggestions:` channel (`ADVISORY_CODES`).
@@ -22,7 +23,7 @@
 // a command.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { outsideCallClass, workflowTransactionBodies } from "../../plan/index.js";
+import { outsideCallClass, workflowCommitBodies } from "../../plan/index.js";
 import type { BoundedContextIR, CreateIR, ExprIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import { type Body, eachContextBody, entryName } from "../../util/bodies.js";
 import { walkExprDeep, walkWorkflowStmtExprsDeep } from "../../util/walk.js";
@@ -61,10 +62,9 @@ export function validateTransactionHints(ctx: BoundedContextIR, diags: LoomDiagn
     entries.set(b.decl, entry);
     return entry;
   };
-  // Which workflow statements run in a transaction is the plan's decision
-  // (`workflowTransactionBodies`); the list supplies the handlers and the
-  // returned values.  An outside call in any other body has no transaction of
-  // an entry point to name.
+  // Which workflow bodies commit something is the plan's decision
+  // (`workflowCommitBodies`); the list supplies the handlers and the returned
+  // values.  An outside call in any other body stands before no commit.
   eachContextBody(ctx, {}, (b) => {
     if (b.kind === "command-handler" && b.form === "workflow") {
       into(commands, b).statements = b.stmts;
@@ -101,14 +101,21 @@ export function validateTransactionHints(ctx: BoundedContextIR, diags: LoomDiagn
   }
   for (const wf of ctx.workflows) {
     const keepsInstance = wf.correlationField !== undefined;
-    for (const body of workflowTransactionBodies(wf)) {
+    for (const body of workflowCommitBodies(wf, ctx)) {
       const where = `workflow '${wf.name}' ${body.label}`;
       const at = { source: `${ctx.name}/${wf.name}`, origin: wf.origin };
       for (const call of effectCalls(
         body.statements,
         body.create && createAnswers.get(body.create),
       )) {
-        if (!body.reaction && keepsInstance)
+        if (body.opensLate)
+          diags.push({
+            severity: "warning",
+            code: "loom.effect-in-transaction",
+            message: diagMessage("loom.effect-in-transaction#before-commit", { where, call }),
+            ...at,
+          });
+        else if (!body.reaction && keepsInstance)
           diags.push({
             severity: "warning",
             code: "loom.effect-in-transaction",

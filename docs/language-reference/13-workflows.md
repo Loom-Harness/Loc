@@ -1428,7 +1428,7 @@ public void archiveOrder(ArchiveOrderRequest request) {
 
 The dev `docker-compose` gains a sidecar per object-store / queue / smtp-mailer storage (MinIO for `s3`, `rabbitmq`, **Mailpit** for `smtp`); deployables with no such resource are byte-identical. See [`../resources.md`](../resources.md) for the kind × verb × backend matrix and interface selection.
 
-A `queryHandler` may read through a resource but not change one: an effect verb, or a port `effect`, there is the error `loom.effect-in-query`. The `loom.effect-in-transaction` hint fires in a `create` and an `on` block as in a command handler. A port is called the same way as a resource verb ([Externs](21-externs.md#port-and-adapter)).
+A `queryHandler` may read through a resource but not change one: an effect verb, or a port `effect`, there is the error `loom.effect-in-query`. The `loom.effect-in-transaction` hint fires in a `create` and an `on` block as in a command handler: for any effect that runs before the block's commit, whether or not the workflow is `transactional`. A block that writes nothing gets none. A port is called the same way as a resource verb ([Externs](21-externs.md#port-and-adapter)).
 
 `<queue>.stats()` answers `{ depth, consumers }`, and `policy { read <resource> requires … }` gates it and the other read verbs; a gated resource is read from a handler only ([`../resources.md`](../resources.md#reading-a-queues-counters-and-a-stores-keys)).
 

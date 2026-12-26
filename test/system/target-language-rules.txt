@@ -162,10 +162,9 @@ run time @ 13-workflows.md#resource-consumption <= Inside a reaction, which is a
 loom.workflow-step-cross-storage @ 13-workflows.md#transactional--isolation <= A send that cannot join its transaction is refused (`loom.workflow-step-cross-storage`).
 nothing to write @ none <= today
 nothing to write @ none <= coming
-nothing to write @ 11-capabilities-filters-stamps.md#the-built-in-capabilities <= today; the 503 is coming (it answers 500)
 nothing to write @ 13-workflows.md#returning-a-result <= A read inside a workflow body sees the rows as the body has already changed them.
 nothing to write @ none <= In the block's single write a newly created aggregate is written before any row that references it.
-loom.effect-in-transaction @ 13-workflows.md#resource-consumption <= The `loom.effect-in-transaction` hint fires for an outside call inside a command handler, a `transactional` workflow or an `on` body; it is never an error, and reads are never flagged.
+loom.effect-in-transaction @ 13-workflows.md#resource-consumption <= The `loom.effect-in-transaction` hint fires for an outside call that runs before a commit: in a command handler, an `on` body, or a workflow `create` that writes something, `transactional` or not; it is never an error, and reads are never flagged.
 nothing to write @ none <= A frozen backend commits each `send` of a workflow block on its own, a listed known difference.
 nothing to write @ 13-workflows.md#workflow--state <= A workflow's instance key is the pair (tenant, key).
 nothing to write @ 13-workflows.md#requires-on-the-header--the-instance-read-gate <= A workflow instance carries the starter's operating tenant, or the starting event's tenant.
@@ -231,9 +230,10 @@ run time @ 10-repositories-and-queries.md#query-time--from--select- <= A joined 
 nothing to write @ 10-repositories-and-queries.md#the-queryable-subset <= On an optional column a query answers as the same expression does in memory: a row with an empty value matches `!=` and `!contains`.
 nothing to write @ 03-domain-modeling.md#aggregate <= Opt-in through `is optimisticallyConcurrent`: a write checks the version it read, a client `If-Match` is honoured, and a mismatch answers `ConcurrencyConflict` (409).
 nothing to write @ 03-domain-modeling.md#aggregate <= Answers 409; the client decides.
+run time @ 13-workflows.md#two-requests-that-change-the-same-rows <= Two requests that change the same rows at once can be refused by the database: a serialization failure, or a deadlock.
 nothing to write @ 11-capabilities-filters-stamps.md#precondition-onupdateondelete--a-save-time-guard <= `precondition onUpdate persisted.status == Draft else AlreadySubmitted` makes a transition hold under concurrent edits.
 nothing to write @ 13-workflows.md#transactional--isolation <= A command handler is one transaction and reads inside it.
-run time @ 13-workflows.md#transactional--isolation <= A refused serializable commit is not retried (503).
+run time @ 13-workflows.md#two-requests-that-change-the-same-rows <= A refused serializable commit is not retried: it answers 409 (`problem.concurrent-write`).
 nothing to write @ 13-workflows.md#send <= A workflow block whose sends all target the same database commits them together;
 nothing to write @ 03-domain-modeling.md#unique---the-set-level-invariant <= The only declarative cross-row guarantee.
 nothing to write @ 13-workflows.md#resource-consumption <= A hint when an outside call precedes the commit.

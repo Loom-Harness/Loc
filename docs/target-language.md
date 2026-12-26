@@ -313,7 +313,7 @@ The delivery core runs on node before `version 1`.
 
 - A read inside a workflow body sees the rows as the body has already changed them.
 - In the block's single write a newly created aggregate is written before any row that references it.
-- The `loom.effect-in-transaction` hint fires for an outside call inside a command handler, a `transactional` workflow or an `on` body; it is never an error, and reads are never flagged. A port `read` is a read and a port `effect` an effect; an api resource `get` is a read and every other verb an effect.
+- The `loom.effect-in-transaction` hint fires for an outside call that runs before a commit: in a command handler, an `on` body, or a workflow `create` that writes something, `transactional` or not; it is never an error, and reads are never flagged. A port `read` is a read and a port `effect` an effect; an api resource `get` is a read and every other verb an effect.
 - A frozen backend commits each `send` of a workflow block on its own, a listed known difference.
 - A workflow's instance key is the pair (tenant, key).
 - A workflow instance carries the starter's operating tenant, or the starting event's tenant. An instance started by a tenant-less event has no tenant, and a gate on it reads token permissions only (section 8). Instances are read through the tenant floor plus the workflow's header gate; a workflow has no policy levels of its own.

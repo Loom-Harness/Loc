@@ -33,7 +33,7 @@ import { aggregateWireMasked } from "../../../../ir/plan/mask-points.js";
 import { outsideEffects } from "../../../../ir/plan/outside-effects.js";
 import { pageMethodName } from "../../../../ir/plan/query-method.js";
 import { readCall } from "../../../../ir/plan/read-signature.js";
-import { sendDelivery } from "../../../../ir/plan/workflow-sends.js";
+import { commitsApart } from "../../../../ir/plan/workflow-sends.js";
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,
@@ -379,9 +379,7 @@ export function emitRouteHandler(
   if (body.dispatch) dispatchSink.push(body.dispatch);
   const effects = outsideEffects(h, {
     contexts,
-    commitsApart: (send) =>
-      cacheHost !== undefined &&
-      sendDelivery(send, ctx, cacheHost.deployable, cacheHost.sys).kind === "own-database",
+    commitsApart: cacheHost ? commitsApart(ctx, cacheHost.deployable, cacheHost.sys) : () => false,
   });
   return [
     ...routeRegistration({ api, route, h, ctx, tenancyHost, request, answers, effects }),

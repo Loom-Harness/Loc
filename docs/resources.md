@@ -308,7 +308,10 @@ call, `send`). A read is never flagged: the body needs its answer. An effect is
 not undone if the transaction rolls back, and it has already happened if the
 commit fails. The compiler names each effect with the advisory
 **`loom.effect-in-transaction`** (under `Suggestions:`; it never fails a
-build). If the effect must happen exactly when a command's change commits,
+build). A workflow `create` that is not `transactional` and keeps no state opens
+its transaction only where it writes, so an effect ahead of that write runs outside
+it, but still before the commit: the compiler names it too. A body that writes
+nothing gets no hint. If the effect must happen exactly when a command's change commits,
 emit an event and make the call in a reactor on that event, which runs after
 the commit; a reaction's effect repeats when its event is redelivered, so make
 it safe to repeat.

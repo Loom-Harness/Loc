@@ -30,7 +30,13 @@
 import type { BoundedContextIR, IsolationLevel, SystemIR, WorkflowIR } from "../types/loom-ir.js";
 import { type PostBodyStep, postBodySteps } from "./workflow-post-body.js";
 import { type SendIR, sendsIn } from "./workflow-sends.js";
-import { bodyIsolation, createHoldsTransaction, sendsQuery } from "./workflow-transaction.js";
+import {
+  bodyIsolation,
+  createHoldsTransaction,
+  sendsQuery,
+  type TransactionBody,
+  workflowTransactionBodies,
+} from "./workflow-transaction.js";
 
 /** The one point where a workflow's command body writes. */
 export interface WritePoint {
@@ -92,4 +98,26 @@ export function workflowWritePoint(
     (st) => writes || (st.kind !== "commit" && st.kind !== "aggregate-events-flush"),
   );
   return { transaction: "end", steps };
+}
+
+/** The workflow's bodies that commit something: those that run inside a transaction
+ *  (`workflowTransactionBodies`), and each command `create` that opens one where it
+ *  writes.  Everything such a body does stands before its one commit, so an outside
+ *  effect in it stays when the commit fails.  A body that writes nothing is not one. */
+export function workflowCommitBodies(wf: WorkflowIR, ctx: BoundedContextIR): TransactionBody[] {
+  const inside = workflowTransactionBodies(wf);
+  const late = wf.creates
+    .filter((c) => c.triggerKind !== "event" && !inside.some((b) => b.create === c))
+    .filter((c) => {
+      const point = workflowWritePoint({ ...wf, statements: c.statements }, ctx);
+      return point.steps.some((step) => step.kind === "commit");
+    })
+    .map((c) => ({
+      label: c.name ? `create ${c.name}` : "create",
+      reaction: false,
+      opensLate: true,
+      create: c,
+      statements: c.statements,
+    }));
+  return [...late, ...inside];
 }
