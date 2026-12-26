@@ -90,6 +90,7 @@ import * as schema from ${J(join(dir, "host/schema.ts"))};`,
 });
 const MIKROORM = (dir) => ({
   imports: `
+import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
 import { MikroORM } from "@mikro-orm/postgresql";
 import config from ${J(join(dir, "mikro-orm.config.ts"))};
 import { migrate } from ${J(join(dir, "platform/migrate.ts"))};`,

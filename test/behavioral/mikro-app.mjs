@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
 import { resetDatabase } from "./cases.mjs";
 import { stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 
@@ -27,7 +28,7 @@ export async function runOnMikroApp({ model, databaseUrl, port }, body) {
     const forced = source.replace("platform: node", "platform: node { persistence: mikroorm }");
     if (forced === source) throw new Error(`${model} has no \`platform: node\` to force mikroorm onto`);
     const src = join(genDir, "system.ddd");
-    writeFileSync(src, forced);
+    writeFileSync(src, withAuthBlock(forced));
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", join(genDir, "out")], { stdio: "pipe" });
     const deplDir = join(genDir, "out", "d");
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deplDir, stdio: "pipe" });
