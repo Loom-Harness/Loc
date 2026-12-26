@@ -32,6 +32,9 @@ the [upgrade page](upgrading-to-v1.md#behaviour-that-changes-under-an-unchanged-
 
 - Comparing an absent number is false: `invariant n <= 10` on an `int?` now refuses a row without
   `n`; write `n == null || n <= 10` to let it stay empty.
+- A precondition's public code names its operation
+  (`Catalog.Product.reprice.rule.someQty`): run `ddd i18n sync`, and update a client that compares
+  the codes.
 
 ## What is supported
 

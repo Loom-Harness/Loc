@@ -204,3 +204,10 @@ The registry is flat: there is no `parent` and no organisation tree.
   `money?` and `decimal?`, in the backend and on React pages. An invariant changes with it:
   `invariant n <= 10` on an `int?` refuses a row without `n` (422). To let the field stay empty,
   write `invariant n == null || n <= 10`.
+- A precondition's public code names its operation: `precondition someQty: q > 0` in `reprice`
+  answers `Catalog.Product.reprice.rule.someQty` in `errors[].code`, not
+  `Catalog.Product.rule.someQty`; an unnamed `create` goes by its keyword
+  (`Catalog.Product.create.rule.<name>`). Invariants, field checks, and the rules of value objects,
+  handlers and workflows keep their codes. Run `ddd i18n sync`: it moves the translations, your
+  wording in `locales/en` and the review marks to the new keys, and until then a precondition shows
+  its default text. A client that compares these codes needs the new ones.
