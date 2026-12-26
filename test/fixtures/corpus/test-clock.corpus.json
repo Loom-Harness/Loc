@@ -18,11 +18,15 @@
     "uncalled": {
       "route:POST /api/invoices/{id}/update": "crudishUpdate",
       "route:DELETE /api/invoices/{id}": "destroy",
-      "route:GET /api/sweeps/{id}": "getById",
-      "route:GET /api/invoices": "autoFindAll",
-      "route:GET /api/sweeps": "autoFindAll",
-      "route:GET /api/workflows/night_run/instances/{id}": "getById",
-      "route:GET /api/workflows/poll_run/instances/{id}": "getById"
+      "route:POST /api/night_sweeps": "create",
+      "route:POST /api/night_sweeps/{id}/update": "crudishUpdate",
+      "route:DELETE /api/night_sweeps/{id}": "destroy",
+      "route:GET /api/night_sweeps/{id}": "getById",
+      "route:POST /api/poll_sweeps": "create",
+      "route:POST /api/poll_sweeps/{id}/update": "crudishUpdate",
+      "route:DELETE /api/poll_sweeps/{id}": "destroy",
+      "route:GET /api/poll_sweeps/{id}": "getById",
+      "route:GET /api/invoices": "autoFindAll"
     }
   }
 }

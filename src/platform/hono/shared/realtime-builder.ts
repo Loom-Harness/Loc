@@ -371,7 +371,7 @@ ${encode}${drop}  return wire(frame);
 /** v1 broadcast-to-all wire — kept byte-identical for untenanted contexts. */
 function buildBroadcastRealtime(typeList: string): string {
   return `// Auto-generated.  Do not edit by hand.
-// Realtime SSE wire (channels.md, Part I): events carried by a
+// Realtime events over SSE: events carried by a
 // \`delivery: broadcast\` channel stream to connected browsers at
 // GET /realtime/events.  v1 is broadcast-to-all (no rooms); the
 // authorized read remains the gate — clients refetch through it.
@@ -447,8 +447,7 @@ export function realtimeRoutes(): OpenAPIHono {
 }
 
 /** Tenant-scoped wire — the relay's connection registry is keyed by the
- *  tenant key; tenant-scoped events reach only the emitter's tenant room
- *  (channels.md rooms + policy-derived routing v1). */
+ *  tenant key; tenant-scoped events reach only the emitter's tenant room */
 function buildRoomScopedRealtime(typeList: string, plan: RealtimeRoomPlan): string {
   const tenantTypes = [...plan.tenantEventTypes].sort();
   // The principal member carrying the room key — `tenant: user.<claim>`.
@@ -473,7 +472,7 @@ function buildRoomScopedRealtime(typeList: string, plan: RealtimeRoomPlan): stri
     })
     .join("\n");
   return `// Auto-generated.  Do not edit by hand.
-// Realtime SSE wire (channels.md — rooms + policy-derived routing v1).
+// Realtime events over SSE.
 // Events carried by a \`delivery: broadcast\` channel stream to connected
 // browsers at GET /realtime/events.  This context hosts tenant-owned
 // aggregates, so delivery is scoped by the tenant key

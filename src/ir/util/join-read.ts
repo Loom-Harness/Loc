@@ -33,6 +33,15 @@ export function joinReadFieldNames(proj: ProjectionIR): ReadonlySet<string> {
   return names;
 }
 
+/** The `select` field names a row may answer null whatever the field declares:
+ *  one read through a join, and one a mask hides from the caller. */
+export function nullableSelectFields(proj: ProjectionIR): ReadonlySet<string> {
+  return new Set([
+    ...joinReadFieldNames(proj),
+    ...(proj.query?.rowMasks ?? []).map((m) => m.field),
+  ]);
+}
+
 /** The earlier join whose row a join's key is read off (`join Region as r on
  *  c.region`), by alias; undefined for a key on the source row.  `aliases` are
  *  the joins declared before it. */

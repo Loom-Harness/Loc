@@ -77,6 +77,8 @@ export const messages = {
     "`auditable` is split into `timestamped` (createdAt/updatedAt) and `attributed` (createdBy/updatedBy, needs a principal). Write `is timestamped, attributed`, or only the one the row needs.",
   "loom.removed-versioned": () =>
     "`versioned` is spelled `optimisticallyConcurrent`. Write `is optimisticallyConcurrent`: a write then checks the version it read, and a stale one answers 409.",
+  "loom.removed-extern-last": (p: { name: unknown }) =>
+    `Handler '${p.name}' writes \`extern\` after its gates. It goes right after the signature: \`extern requires <expr>;\`.`,
   "loom.removed-macro-name": (p: { name: unknown; replacement: unknown }) =>
     `The macro '${p.name}' is spelled '${p.replacement}'.`,
   "loom.removed-organization-context": () =>

@@ -151,12 +151,14 @@ system Lifecycle {
           shippingFiles.put("notes/" + note, note)
         }
       }
-      aggregate Sweep { note: string }
-      event SweepTick { sweep: Sweep id, at: datetime }
+      aggregate Fire has crud { firedAt: datetime }
+      event SweepTick { at: datetime }
+      command RecordFire { at: datetime }
+      commandHandler RecordFire(cmd: RecordFire) {
+        let s = Fire.create(firedAt: cmd.at)
+      }
       workflow SweepRun {
-        sweep: Sweep id
-        firedAt: datetime
-        create(t: SweepTick) by t.sweep { firedAt := t.at }
+        on(t: SweepTick) { send RecordFire { at: t.at } }
       }
     }
   }

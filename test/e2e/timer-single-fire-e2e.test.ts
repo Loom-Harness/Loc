@@ -70,12 +70,14 @@ function fixture(platform: Backend): string {
 system Ticker {
   subdomain Ops {
     context Clock has handlers {
-      aggregate Sweep { note: string }
-      event SweepTick { sweep: Sweep id, at: datetime }
+      aggregate Fire has crud { firedAt: datetime }
+      event SweepTick { at: datetime }
+      command RecordFire { at: datetime }
+      commandHandler RecordFire(cmd: RecordFire) {
+        let s = Fire.create(firedAt: cmd.at)
+      }
       workflow SweepRun {
-        sweep: Sweep id
-        firedAt: datetime
-        create(t: SweepTick) by t.sweep { firedAt := t.at }
+        on(t: SweepTick) { send RecordFire { at: t.at } }
       }
     }
   }
@@ -191,7 +193,7 @@ describe.runIf(RUN)("every: timer fires once per period across two replicas", ()
           out,
           project,
           `SELECT count(*), count(DISTINCT floor(extract(epoch FROM fired_at) * 1000 / ${PERIOD_MS})) ` +
-            `FROM clock.sweep_runs WHERE fired_at >= '${t0}' AND fired_at < '${t1}'`,
+            `FROM clock.fires WHERE fired_at >= '${t0}' AND fired_at < '${t1}'`,
         )
           .split("|")
           .map(Number);

@@ -41,7 +41,7 @@ describe("loom.reactor-without-starter (#2864 G2)", () => {
     workflow Settle {
       order: Order id
       st: string
-      on(e: OrderPaid) { st := "paid" }
+      on(e: OrderPaid) by e.order { st := "paid" }
     }`);
 
   const withEventStarter = wrap(`
@@ -49,7 +49,7 @@ describe("loom.reactor-without-starter (#2864 G2)", () => {
       order: Order id
       st: string
       create(e: OrderPaid) by e.order { st := "started" }
-      on(e: OrderPaid) { st := "paid" }
+      on(e: OrderPaid) by e.order { st := "paid" }
     }`);
 
   const withCommandStarter = wrap(`
@@ -57,7 +57,7 @@ describe("loom.reactor-without-starter (#2864 G2)", () => {
       order: Order id
       st: string
       create(order: Order id) { st := "started" }
-      on(e: OrderPaid) { st := "paid" }
+      on(e: OrderPaid) by e.order { st := "paid" }
     }`);
 
   it("rejects reactors with no starter — no instance can ever exist", async () => {

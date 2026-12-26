@@ -1,0 +1,14 @@
+{
+  "title": "`page` / `pageSize` / `sort` / `dir` declared in a paged query handler's record are the route's paging parameters",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: a paging field in a query record is refused on every frozen backend (`loom.target-frozen-unsupported`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

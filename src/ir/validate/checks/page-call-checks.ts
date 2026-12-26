@@ -25,7 +25,6 @@ import { routeContext, routeHandlerName } from "../../plan/route-handler.js";
 import type { DeclaredSystemIR, ExprIR, TypeIR } from "../../types/loom-ir.js";
 import { listReadCallName } from "../../util/api-surface.js";
 import { pageRouteOperationsOf } from "../../util/route-operations.js";
-import { walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** An `X id` passed where the operation takes another aggregate's id: the
@@ -387,31 +386,25 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
         source: `${ui.name}/${f.site}`,
       });
     }
-    // A write is matched: its result is read by `match await`, never dropped.
-    for (const host of [
-      ...ui.pages.map((p) => ({ site: `page ${p.name}`, actions: p.actions })),
-      ...ui.components.map((c) => ({ site: `component ${c.name}`, actions: c.actions })),
-    ]) {
-      for (const action of host.actions) {
-        for (const st of action.body) {
-          walkStmtsDeep(st, (n) => {
-            if (n.kind !== "expression" || n.expr.kind !== "call") return;
-            if (n.expr.callKind !== "page-api-op") return;
-            const op = n.expr.pageApiOp;
-            if (op.kind === "getById" || op.kind === "find" || op.kind === "gateProbe") return;
-            once({
-              severity: "error",
-              code: "loom.api-call-unmatched",
-              message: diagMessage("loom.api-call-unmatched", {
-                site: `${host.site} action '${action.name}'`,
-                api: op.apiName,
-                operation: op.operationId,
-              }),
-              source: `${ui.name}/${host.site}`,
-            });
-          });
-        }
-      }
+    // A write is sent only by `match await` or a form.  In any other position
+    // (bound to a `let`, passed as an argument, read in the body) no renderer
+    // sends it.  A `GET` route dropped as a statement is refused alike.
+    for (const c of calls) {
+      const op = c.resolved?.pageApiOp;
+      if (!op || op.bare || c.matched || c.formOperand || c.linkOperand) continue;
+      const write = op.method.toUpperCase() !== "GET";
+      if (!write && !(c.dropped && op.kind === "route")) continue;
+      const host = c.site.replace(/ \(.*\)$/, "");
+      once({
+        severity: "error",
+        code: "loom.api-call-unmatched",
+        message: diagMessage("loom.api-call-unmatched", {
+          site: c.action ? `${host} action '${c.action}'` : host,
+          api: c.api,
+          operation: c.operation,
+        }),
+        source: `${ui.name}/${host}`,
+      });
     }
     for (const l of pageLinksOf(ui, sys)) {
       if (

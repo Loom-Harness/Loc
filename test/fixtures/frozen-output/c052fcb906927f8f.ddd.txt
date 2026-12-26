@@ -7,13 +7,13 @@
         criterion ActiveNamed(needle: string) of Project = this.active == true && this.name == needle
 
         aggregate Project is optimisticallyConcurrent, has crud {
-          entity Step { label: string }
+          entity Stage { label: string }
           name: string
           description: string?
           active: bool
           parent: Project id?
           createdAt: datetime
-          contains steps: Step[]
+          contains steps: Stage[]
           operation reserve(): Project or ProjectNotFound {
             fail ProjectNotFound { resource: name }
           }
@@ -46,6 +46,6 @@
 
 language Domain {
   term Project { plural: Projects }
-  term Step { plural: Steps }
+  term Stage { plural: Stages }
   term touchActive { plural: touchActives }
 }

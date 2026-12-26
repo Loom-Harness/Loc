@@ -170,9 +170,9 @@ export function getByIdOperation(
 }
 
 // DELETE /api/<aggs>/{id} — only when the aggregate exposes a REST destroy
-// (the shared predicate next to `emitsRestCreate`).  `ReferencedInUse`
+// (the shared predicate next to `emitsRestCreate`).  `Referenced`
 // resolves through the context's `httpStatus` map, matching the emitters'
-// `resolveErrorStatus("ReferencedInUse", ctx.structuralErrorStatuses)`.
+// `resolveErrorStatus("Referenced", ctx.structuralErrorStatuses)`.
 export function destroyOperation(
   agg: AggregateIR,
   repo: RepositoryIR | undefined,
@@ -199,7 +199,7 @@ export function destroyOperation(
     // declared set is 403 + 404 + the FK-restrict conflict.  The resolver
     // widens from `structuralErrorStatuses` to the denial merge so the new
     // `Forbidden` rung honours a `httpStatus Forbidden -> <code>` override
-    // exactly as the `operation` kind does; `ReferencedInUse` is unaffected —
+    // exactly as the `operation` kind does; `Referenced` is unaffected —
     // the structural fold enumerates all four structural names by
     // construction and is spread last, so it still wins.
     [

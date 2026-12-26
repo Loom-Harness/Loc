@@ -83,7 +83,7 @@ function producesProblem(
   indent = "    ",
   /** Resolver for the structural-conflict built-ins (M-T3.4a) — threads the
    *  api's `httpStatus` overrides so `destroy`'s FK-restrict 409
-   *  (`ReferencedInUse`) declaration moves in lockstep with its runtime arm.
+   *  (`Referenced`) declaration moves in lockstep with its runtime arm.
    *  Omitted ⇒ literal 409 (byte-identical default). */
   resolve?: (name: string) => number,
 ): string[] {
@@ -252,7 +252,7 @@ export interface ControllerShape {
   extraUsings?: readonly string[];
   /** App-wide resolved HTTP statuses for the structural-conflict built-ins
    *  (M-T3.4a) — the api's `httpStatus` override map, each defaulting to 409.
-   *  Drives the destroy FK-restrict arm (`ReferencedInUse`) + its OpenAPI
+   *  Drives the destroy FK-restrict arm (`Referenced`) + its OpenAPI
    *  declaration, and the per-op `when`/versioned 409 declarations
    *  (`Disallowed` / `ConcurrencyConflict`). Undefined ⇒ 409 everywhere
    *  (byte-identical default). */
@@ -326,7 +326,7 @@ export function renderController(
   // through the api's `httpStatus` override map, defaulting each to 409. With
   // no override the resolved value is 409, so output stays byte-identical.
   const resolveStruct = wireStatusResolver(shape.structuralStatuses);
-  // FK-restrict destroy → 409 by default, or the `httpStatus ReferencedInUse`
+  // FK-restrict destroy → 409 by default, or the `httpStatus Referenced`
   // override. The default keeps the `Conflict(...)` helper (its 409 == the
   // resolved value, byte-identical); an override switches to `StatusCode(...)`
   // so the HTTP status matches the remapped value the OpenAPI declaration
@@ -570,7 +570,7 @@ export function renderController(
         ? [
             `    [HttpDelete${routeTemplate(shape.destroyApiOp!)}]`,
             "    [ProducesResponseType(204)]",
-            // The derived set already resolved `ReferencedInUse` through the
+            // The derived set already resolved `Referenced` through the
             // httpStatus map — the same `resolveStruct` the runtime arm below
             // still uses, so declaration and runtime stay in lockstep.
             ...derivedProblemDecls(shape.destroyApiOp!),

@@ -100,7 +100,7 @@ import {
   withForeignValueTypes,
 } from "../ir/util/foreign-event-types.js";
 import { routedAbsenceAnswers404 } from "../ir/util/handler-contracts.js";
-import { joinReadFieldNames } from "../ir/util/join-read.js";
+import { nullableSelectFields } from "../ir/util/join-read.js";
 import { wireMaskable } from "../ir/util/mask-of.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
 import { isMergePatchUpdate } from "../ir/util/merge-patch.js";
@@ -1145,10 +1145,11 @@ function auditSchemas(doc: Document): void {
 }
 
 /** A query-time projection's row: every declared column, each present, and a
- *  column read through a join nullable (`joinReadFieldNames`).  An enum column
+ *  column read through a join, or one a mask hides, nullable
+ *  (`nullableSelectFields`).  An enum column
  *  is its value set, since a row is computed, not stored. */
 function queryRowSchema(p: ProjectionIR, doc: Document): Schema {
-  const joined = joinReadFieldNames(p);
+  const joined = nullableSelectFields(p);
   const properties: Record<string, Schema> = {};
   const required: string[] = [];
   for (const f of p.wireShape ?? []) {
