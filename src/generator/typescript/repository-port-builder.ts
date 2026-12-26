@@ -125,7 +125,7 @@ export function renderRepositoryPortsFile(
   return (
     lines(
       "// Auto-generated.  Do not edit by hand.",
-      "// Domain-owned repository ports (hexagonal architecture — audit S7).",
+      "// Repository ports, owned by the domain and implemented by the repositories.",
       tsImportSlot(barrel("ids")),
       refsTsSymbol(nonEmpty.flatMap((s) => s.members).join("\n"), "Decimal")
         ? 'import type Decimal from "decimal.js";'

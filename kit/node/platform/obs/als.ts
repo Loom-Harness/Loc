@@ -16,8 +16,8 @@ export interface RequestContext {
    *  request logger as request_id. */
   correlationId: string;
   /** The verified principal, or null before auth has run (and always null
-   *  when the deployable has no auth).  Typed via the auth-emitted
-   *  `requireCurrentUser()` accessor. */
+   *  when the app has no auth).  `requireCurrentUser()` reads it
+   *  typed. */
   currentUser: unknown;
   /** Who a refusal raised in this frame is answered to, where that is not
    *  `currentUser` alone: a `with` block runs as somebody else, and its error
