@@ -20,8 +20,8 @@ Each check runs only when the ones before it pass; the first refusal answers.
 
 - Invariant `lines.count > 0` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Orders.Order.rule.confirmedOrderMustHaveLines`.
 - Invariant `customerId check customerId.trim().length > 0` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Orders.Order.rule.customerIdIsRequired`.
-- Precondition `isMutable()` before the body runs — refused 422, `errors[].code` = `Orders.Order.rule.linesCanOnlyBeAddedToDraftOrders`.
-- Precondition `qty > 0` before the body runs — refused 422, `errors[].code` = `Orders.Order.rule.quantityMustBePositive`.
+- Precondition `isMutable()` before the body runs — refused 422, `errors[].code` = `Orders.Order.addLine.rule.linesCanOnlyBeAddedToDraftOrders`.
+- Precondition `qty > 0` before the body runs — refused 422, `errors[].code` = `Orders.Order.addLine.rule.quantityMustBePositive`.
 - `OrderLine.productId` must name an existing `Product` row — 422 `problem.dangling-reference` otherwise.
 
 The row and its reference checks commit in one transaction.

@@ -234,7 +234,7 @@ aggregate Order is optimisticallyConcurrent {
 }
 ```
 
-`requires` is written in the header of an `operation`, `create` or `destroy` (`operation addLine(...) requires isStaff { … }`), one clause per gate (`requires a requires b`), before `when`. A `requires` statement in an operation, `create` or `destroy` body is an error (`loom.requires-in-body`, with a quick fix that moves it into the header); in a handler or workflow body it is legal after a binding, where it gates on what the body loaded. A `precondition` may be named (`precondition inStock: …`), which keys its user-facing text (`<Ctx>.<Owner>.rule.<name>`); an unnamed one answers the generic message, never its source. A refused `when` names its predicate the same way — `operation 'confirm' is not allowed in the current state of Order (when status == Status.Draft).` — identically on all five backends. Evaluation order at the call site is **requires → when → body**, so a 403 wins over a 409 wins over a 422.
+`requires` is written in the header of an `operation`, `create` or `destroy` (`operation addLine(...) requires isStaff { … }`), one clause per gate (`requires a requires b`), before `when`. A `requires` statement in an operation, `create` or `destroy` body is an error (`loom.requires-in-body`, with a quick fix that moves it into the header); in a handler or workflow body it is legal after a binding, where it gates on what the body loaded. A `precondition` may be named (`precondition inStock: …`), which keys its user-facing text (`<Ctx>.<Agg>.<action>.rule.<name>` in an aggregate action, `<Ctx>.<Owner>.rule.<name>` in a handler or workflow); an unnamed one answers the generic message, never its source. A refused `when` names its predicate the same way — `operation 'confirm' is not allowed in the current state of Order (when status == Status.Draft).` — identically on all five backends. Evaluation order at the call site is **requires → when → body**, so a 403 wins over a 409 wins over a 422.
 
 **Where each gate runs.** `when` is a property of the **domain method**: every backend emits the predicate as the first line of the generated operation, so every caller evaluates it (the route, a workflow step, a handler). The **leading run of `requires`** is deliberately *hoisted* out of the entity to the calling handler (`src/ir/util/op-gates.ts`), because authorization needs a principal the domain layer does not carry. The hoisted gate, one level up on each backend:
 
@@ -640,7 +640,7 @@ static create(input: { patient: string }): Appointment {
 }
 
 private _createBody(patient: string): void {
-  if (!([...patient].length >= 2)) throw new DomainError("Patient name length", "Scheduling.Appointment.rule.patientNameLength", "/patient");
+  if (!([...patient].length >= 2)) throw new DomainError("Patient name length", "Scheduling.Appointment.create.rule.patientNameLength", "/patient");
   this._events.push({ type: "AppointmentRequested", appointment: this._id, patient: patient });
 }
 ```
@@ -650,7 +650,7 @@ private _createBody(patient: string): void {
 def create_appointment(attrs) do
   with {:ok, appointment} <- Ecto.Changeset.apply_action(AppointmentChangeset.base_changeset(AppointmentChangeset.take_create_attrs(attrs)), :insert),
        patient = appointment.patient,
-       :ok <- ensure(length(String.to_charlist(patient)) >= 2, {:precondition_failed, %{detail: "Patient name length", code: "Scheduling.Appointment.rule.patientNameLength", pointer: "/patient"}}) do
+       :ok <- ensure(length(String.to_charlist(patient)) >= 2, {:precondition_failed, %{detail: "Patient name length", code: "Scheduling.Appointment.create.rule.patientNameLength", pointer: "/patient"}}) do
     case AppointmentRepository.insert(attrs) do
       {:ok, appointment} ->
         event = %Scheduling.Events.AppointmentRequested{appointment: appointment.id, patient: patient}

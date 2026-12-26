@@ -27,6 +27,10 @@ rename is a source change like any other, and `sync` flags the translations
 that need review rather than rewriting them. There is no named-message
 construct in the grammar, and no invariant `message` clause: an unnamed rule
 gets a generic message, a named rule gets `<Ctx>.<Agg>.rule.<name>`.
+A `precondition` of an aggregate action is keyed under the action,
+`<Ctx>.<Agg>.<action>.rule.<name>`, so two operations may use one rule name; the
+key is also the public `errors[].code`. `sync` carries the translation of a rule
+whose action changes, by the rule's name.
 
 Rejected: live with positional-only hashing (leaks source structure to the
 client), and runtime noun insertion (`{entity}`) — placeholders carry data,
