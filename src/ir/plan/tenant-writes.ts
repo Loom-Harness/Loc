@@ -6,14 +6,15 @@
 // A caller with no tenant (the system in a timer's tick, a reaction to a shared event)
 // is held to none.  A write share or a `crossTenant` write rung admits rows of other
 // tenants, and so does the registry, whose every row is a tenant of its own: there the
-// row has to be loaded or made in the tenant that changes it, because its load has
-// checked the rule for the caller it was loaded for.
+// row has to be loaded or made in the tenant that changes it, and the act asks the write
+// rules for its caller (`asksWriteRules`).
 //
 // What a body reads across tenants, and may therefore not write, is
 // `cross-tenant-writes.ts`.
 
 import type { AggregateIR, BoundedContextIR } from "../types/loom-ir.js";
 import { auditRowTenant } from "./audit-snapshot.js";
+import { rowScopeWriteGuard } from "./row-scope.js";
 
 export interface TenantWrites {
   /** The field that names a row's tenant. */
@@ -38,3 +39,11 @@ export function tenantWrites(
       ctx.policyWriteLevels.some((l) => l.aggregate === agg.name && l.level === "crossTenant"),
   };
 }
+
+/** Whether an act on a row of `agg` first asks the write rules.  A body reads rows its
+ *  caller may not write: through a find, a list or an `ignoring` read, where the rules
+ *  admit less than a read does, and of another tenant, where they admit those at all. */
+export const asksWriteRules = (
+  agg: AggregateIR,
+  ctx: Pick<BoundedContextIR, "policyRowRules" | "policyWriteLevels">,
+): boolean => rowScopeWriteGuard(agg) !== undefined || tenantWrites(agg, ctx)?.shared === true;

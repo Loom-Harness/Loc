@@ -40,7 +40,13 @@ import {
 import { storedValueObject } from "./emit/value-objects.js";
 import { inMemoryRunMethod, type RunLocals } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
-import { markLoaded, removeMethod, saveOpening, storedRowType } from "./marked-rows.js";
+import {
+  markAdmitted,
+  markLoaded,
+  removeMethod,
+  saveOpening,
+  storedRowType,
+} from "./marked-rows.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { queryMember, STORE_WORK, WORK_USER, workMember } from "./open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
@@ -480,7 +486,7 @@ export function blobGetByIdLines(
     `    const found = await this.findById(id);`,
     `    if (!found) ${notFound}`,
     ...(pred ? [`    if (!(${pred})) ${notFound}`] : []),
-    `    return found;`,
+    markAdmitted(agg, ctx),
     `  }`,
   ];
 }

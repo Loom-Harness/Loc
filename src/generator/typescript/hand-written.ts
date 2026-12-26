@@ -69,6 +69,8 @@ export const INSTEAD: Readonly<Record<string, Instead>> = {
   pass: "act",
   change: "act",
   asLoaded: "act",
+  admitted: "act",
+  mayWrite: "act",
   wire: "answer",
   snapshot: "answer",
   release: "answer",

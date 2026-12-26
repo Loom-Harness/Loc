@@ -34,7 +34,7 @@ import { QueryEmissionRefusal, refuseOutOfVocabulary } from "../../_expr/target.
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isReservedIdent } from "../../sql-reserved.js";
 import { columnTypeOf, filterOperand, isTextOperandColumn, mayBeNull } from "../filter-operand.js";
-import { storedRowType } from "../marked-rows.js";
+import { markAdmitted, storedRowType } from "../marked-rows.js";
 import { spelledForCaller } from "../open-repository.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
@@ -1076,7 +1076,7 @@ export function mikroGetByIdLines(
     ...guard,
     `    const found = await this.findById(id);`,
     `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
-    `    return found;`,
+    markAdmitted(agg, ctx),
     `  }`,
   ];
 }
@@ -1114,7 +1114,7 @@ export function mikroBlobGetByIdLines(
     `    const found = await this.findById(id);`,
     `    if (!found) ${notFound}`,
     ...(pred ? [`    if (!(${pred})) ${notFound}`] : []),
-    `    return found;`,
+    markAdmitted(agg, ctx),
     `  }`,
   ];
 }

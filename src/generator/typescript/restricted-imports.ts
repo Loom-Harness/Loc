@@ -186,14 +186,14 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   {
     // Records what a row has passed; a store takes it by that record.
     from: kit("gate"),
-    names: ["gatedAsync", "pass", "change"],
+    names: ["gatedAsync", "pass", "change", "mayWrite"],
     only: ["gates"],
     why: "only a gates module (`*.gates.ts`) acts on an aggregate's row",
   },
   {
     // An act takes a row its own request loaded.
     from: kit("gate"),
-    names: ["asLoaded"],
+    names: ["asLoaded", "admitted"],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) loads a row",
   },

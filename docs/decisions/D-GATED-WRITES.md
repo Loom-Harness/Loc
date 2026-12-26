@@ -29,7 +29,11 @@ change a row:
 - A row that belongs to a tenant is changed and stored by a caller of that tenant only
   (`src/ir/plan/tenant-writes.ts`). A caller with no tenant is held to none. Where a write
   share, a `crossTenant` rung or the registry admits rows of other tenants, the row has to
-  be loaded in the tenant that changes it, because the load checked the rule there.
+  be loaded in the tenant that changes it.
+- An act asks the write row rules (`allow write …`, `deny write`) itself, for its own
+  caller, however the body read the row: a find, a list and an `ignoring` read answer
+  rows the caller may not write. A row the rules refuse answers 404, as the generated
+  route does.
 - A row whose operation failed partway is not stored any more, since some of its fields may
   be assigned already: load it again. A refusal by the gate leaves the row as it was.
 - The repository class itself takes and answers these types, so nothing gets a row

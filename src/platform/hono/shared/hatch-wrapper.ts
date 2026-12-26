@@ -130,7 +130,6 @@ export function renderHatchWrapper(
           undefined,
           undefined,
           undefined,
-          undefined,
           gateActs(ctx, step.gates),
         );
         out.push(...renderWorkflowStmtChunks(step.gates, target, "    ").flat());

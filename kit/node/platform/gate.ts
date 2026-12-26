@@ -35,6 +35,8 @@ interface RowRecord {
   readonly entry: object;
   /** Set on a row that belongs to a tenant. */
   readonly owner?: Owner | undefined;
+  /** The caller the write rules of its aggregate admitted it for. */
+  admits?: unknown;
   /** Undefined on a row as it was loaded. */
   passed?: Passed | undefined;
   /** The act that failed partway through changing the row. */
@@ -46,8 +48,8 @@ interface Owner {
   readonly tenant: () => unknown;
   /** The tenant of the caller it was loaded or made for. */
   readonly takenIn: string | null;
-  /** The write rules of its aggregate admit rows of another tenant, and its load checked
-   *  them for that caller. */
+  /** The write rules of its aggregate admit rows of another tenant; each act asks them
+   *  (`mayWrite`). */
   readonly shared: boolean;
 }
 
@@ -128,9 +130,33 @@ export function pass<Row extends object>(
   shared = false,
 ): Row {
   if (as === "new")
-    records.set(row, { entry: entryOf(work), acts: [], owner: ownerOf(work, row, field, shared), passed: as });
+    records.set(row, { entry: entryOf(work), acts: [], owner: ownerOf(work, row, field, shared), admits: work.caller, passed: as });
   else heldBy(work, row, `no gate makes it ${as}`).passed = as;
   return row;
+}
+
+/** Records that the write rules admit `row` for the caller of `work`.  Only a store may
+ *  import it. */
+export function admitted<Row extends object>(work: HandedWork<unknown>, row: Row): Row {
+  heldBy(work, row, "a store admits no such row").admits = work.caller;
+  return row;
+}
+
+/** Asks the write rules about `row` before an act changes or removes it, however the body
+ *  read it.  `ask` loads it by the store's `getById`, which throws "not found" for a row
+ *  the caller may not write.  They are not asked about a row they admitted for this
+ *  caller, or about one that is not stored yet.  Only a gates module may
+ *  import it. */
+export async function mayWrite(
+  work: HandedWork<unknown>,
+  row: object,
+  act: string,
+  ask: () => Promise<unknown>,
+): Promise<void> {
+  const record = heldBy(work, row, act);
+  if (record.passed === "new" || record.admits === work.caller) return;
+  await ask();
+  record.admits = work.caller;
 }
 
 /** Runs an act, which leaves its row changed, or new if it was.  Until it settles the

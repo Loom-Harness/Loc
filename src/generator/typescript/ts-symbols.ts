@@ -229,6 +229,8 @@ const TS_SYM = {
   mayRaiseOn: tsNamed(NODE_MODULES.work, "mayRaiseOn"),
   assertPassed: tsNamed(NODE_MODULES.gate, "assertPassed"),
   stored: tsNamed(NODE_MODULES.gate, "stored"),
+  mayWrite: tsNamed(NODE_MODULES.gate, "mayWrite"),
+  admitted: tsNamed(NODE_MODULES.gate, "admitted"),
   asLoaded: tsNamed(NODE_MODULES.gate, "asLoaded"),
   pass: tsNamed(NODE_MODULES.gate, "pass"),
   change: tsNamed(NODE_MODULES.gate, "change"),

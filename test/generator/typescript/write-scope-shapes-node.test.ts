@@ -129,11 +129,12 @@ for (const [adapter, platform] of [
       expect(doc).toContain("async findById(");
     });
 
-    it("an aggregate with no write rule keeps the bare command load (no guard)", async () => {
+    it("a registry with no write rule keeps the bare command load (no guard)", async () => {
       const body = getByIdBody(await repoFile(denySystem(platform), "org"));
       expect(body).not.toContain("inScope");
       expect(body).not.toContain("no row is in write scope");
-      expect(body).toContain("return found;");
+      // The registry's rows are tenants of their own, so its acts ask this load.
+      expect(body).toContain("return admitted(this.#work, found);");
     });
   });
 }

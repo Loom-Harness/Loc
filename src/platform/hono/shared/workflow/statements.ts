@@ -54,7 +54,6 @@ import type { RequiresStmtIR } from "../../../../ir/util/op-gates.js";
 import { TENANT_OWNED_TENANT_ID_FIELD as TENANT_ROW_FIELD } from "../../../../ir/util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtsDeep } from "../../../../ir/util/walk.js";
 import { notFoundStmtDetail } from "../../../../ir/util/wire-policy.js";
-import type { WriteScopeContext } from "../../../../ir/util/write-scope-guards.js";
 import { type RepoOp, repoOpVerb, repoVerbMethod } from "../../../../util/repository-contract.js";
 import type { BodyActs } from "../body-acts.js";
 import { type BodyStores, currentUserLine, WORK } from "../body-frame.js";
@@ -171,10 +170,6 @@ export function honoWorkflowStmtTarget(
   /** The body's repositories, which a `with` block opens again for its caller. */
   stores: Pick<BodyStores, "reopen">,
   thisName = "this",
-  /** The body's write-scope requirement — present on a command body (a
-   *  workflow's command route, a command handler) in a context with a
-   *  narrowed write scope; a reactor passes none. */
-  writeScope?: WriteScopeContext,
   /** Present on a body that sends or steps: how its steps are rendered. */
   sends?: SendRendering,
   /** The body's emits that raise their event across tenants (`crossOrgEmits`). */
@@ -699,19 +694,6 @@ export function honoWorkflowStmtTarget(
       `${indent}${resultVar} = ${taggedRecord(st.variantTag, renderArg(st.value))};`,
       `${indent}throw __rollback;`,
     ],
-    // A held row is re-loaded through `getById` — the write-scope load every
-    // op route uses — before the statement mutates or deletes it; a row
-    // outside the caller's write scope throws the same not-found (→ 404).
-    ...(writeScope
-      ? {
-          writeScope: {
-            cx: writeScope,
-            guard: (g, indent) => [
-              `${indent}await ${handleOf(g.repoName)}.getById(${DOMAIN_NAMES.ts.binding(g.name)}.id);`,
-            ],
-          },
-        }
-      : {}),
   };
 }
 

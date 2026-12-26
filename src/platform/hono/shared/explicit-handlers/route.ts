@@ -237,7 +237,6 @@ function emitPagedRunHandler(
         undefined,
         undefined,
         undefined,
-        undefined,
         gateActs(ctx, gates),
       ),
       "    ",

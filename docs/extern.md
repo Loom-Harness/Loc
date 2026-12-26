@@ -524,6 +524,10 @@ not compile), and a repository takes back only what a gated function returned.
 The repository checks that when the body runs, too, so a cast or an `any` fails with a 500
 and stores nothing. The same goes for a row whose operation threw partway: load it again.
 
+The act asks the write row rules (`allow write own on Order`) as well, however the body read
+the row: `findById`, `all` and an `ignoring` find answer rows the caller may only read, and
+`shipOrder` answers 404 for those, as the generated route does.
+
 A `queryHandler` reads: its repositories have their reads alone, and its `ctx` has no
 `work`, so it can neither act on a row nor store one. A body that writes does not compile
 there, and belongs in a `commandHandler`:

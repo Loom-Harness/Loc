@@ -29,7 +29,7 @@ import {
   ladderGates,
   operationLadder,
 } from "../../ir/plan/gate-ladder.js";
-import { tenantWrites } from "../../ir/plan/tenant-writes.js";
+import { asksWriteRules, tenantWrites } from "../../ir/plan/tenant-writes.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -56,6 +56,7 @@ import { refType, tsNamed } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { aggregateGatesModule, aggregateModule, barrel } from "./layout.js";
+import { openOnWork, repositoryRef } from "./open-repository.js";
 import { renderTsExpr, renderTsType } from "./render-expr.js";
 import { T, TT } from "./ts-symbols.js";
 
@@ -232,6 +233,13 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
    *  type is let go: a store whose rows are a user's refuses nobody itself. */
   const existsWork = `${T.own}(work) as never`;
   const { readOnly } = names;
+  /** An act on a row the body read, ahead of its gates. */
+  const admits = (act: string): string[] =>
+    asksWriteRules(agg, ctx)
+      ? [
+          `await ${T.mayWrite}(work, ${row}, ${JSON.stringify(act)}, () => ${openOnWork(repositoryRef(A), existsWork)}.getById(${row}.id));`,
+        ]
+      : [];
   const ops = bodyOperations(agg);
   const body: string[] = [];
 
@@ -346,6 +354,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     }
     const pauses = pausesBeforeAct(op);
     const run = [
+      ...admits(own.run),
       ...(patch
         ? op.params.map(
             (p) =>
@@ -415,6 +424,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         `${row}: ${held}`,
         ...(all.length > 0 ? [ON_ALLOWED] : []),
       ].join(", ")}): Promise<${names.removed}> {`,
+      ...admits(names.destroy).map((l) => `  ${l}`),
       ...all.map((g) => `  ${check(g, local)}`),
       ...(all.length > 0 ? ["  await onAllowed?.();"] : []),
       `  return ${T.pass}(work, ${row}, "removed") as unknown as ${names.removed};`,

@@ -10,6 +10,7 @@
 // A store holds the class instance behind each of them, and is the one place that
 // writes it.
 
+import { asksWriteRules } from "../../ir/plan/tenant-writes.js";
 import type { BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import {
@@ -55,6 +56,10 @@ export const markLoaded = (
   work = "this.#work",
 ): string =>
   `${T.asLoaded}(${work}, ${expr}${tenantArgs(agg, ctx)}) as unknown as ${storedRowType(agg, ctx)}`;
+
+/** The answer of `getById`, which has asked the write rules about the row it `found`. */
+export const markAdmitted = (agg: EnrichedAggregateIR, ctx: BoundedContextIR): string =>
+  asksWriteRules(agg, ctx) ? `    return ${T.admitted}(this.#work, found);` : "    return found;";
 
 /** `save`, and the head of the private write it shares with `insert`: `aggregate` is
  *  the instance the body writes, and `isNew` whether the row is not stored yet.  A row

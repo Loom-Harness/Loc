@@ -63,7 +63,6 @@ import {
   workflowRunPath,
 } from "../../../../ir/util/workflow-command-route.js";
 import { facadeCreate } from "../../../../ir/util/workflow-own-state.js";
-import { writeScopeContext } from "../../../../ir/util/write-scope-guards.js";
 import { workflowFnCamel } from "../../../../util/naming.js";
 import {
   type BodyStores,
@@ -532,7 +531,6 @@ function routeWrites(r: RouteFacts): string[] {
         byIdLoadScope(wf, ctx),
         stores,
         r.receiver,
-        writeScopeContext(wf.statements, ctx),
         routeSends(r),
         r.crossOrg,
         handleOf,

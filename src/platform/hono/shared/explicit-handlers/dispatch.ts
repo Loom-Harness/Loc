@@ -278,7 +278,6 @@ export function entryHandlerBody(
           byIdLoadScope(h, ctx),
           acts,
           "this",
-          undefined,
           bodySends(h.statements, records),
           crossOrg,
           handleOf,
