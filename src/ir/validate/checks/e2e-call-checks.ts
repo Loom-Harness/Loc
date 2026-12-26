@@ -271,6 +271,21 @@ function checkValue(sent: Sent, key: string, value: ExprIR, type: TypeIR, t: Tes
     });
     return;
   }
+  // An object or a list is no text either, so it is refused wherever it travels.
+  if ((value.kind === "object" || value.kind === "list") && acceptedLiteralKinds(type)) {
+    diags.push({
+      severity: "error",
+      code: "loom.e2e-body-type-mismatch",
+      source,
+      message: diagMessage("loom.e2e-body-type-mismatch#composite", {
+        call,
+        key,
+        declared: describeType(type),
+        got: value.kind === "object" ? "an object" : "a list",
+      }),
+    });
+    return;
+  }
   const members =
     type.kind === "enum"
       ? t.contexts.flatMap((c) => c.enums).find((e) => e.name === type.name)?.values

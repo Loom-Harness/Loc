@@ -195,6 +195,14 @@ export const messages = {
     `e2e: '${p.call}(…)' sends ${p.got} for '${p.key}', declared '${p.declared}'. ` +
     `A test sends JSON, so the literal has to be the JSON form of the declared type — the ` +
     `backend refuses anything else (422).`,
+  "loom.e2e-body-type-mismatch#composite": (p: {
+    call: unknown;
+    key: unknown;
+    declared: unknown;
+    got: unknown;
+  }) =>
+    `e2e: '${p.call}(…)' sends ${p.got} for '${p.key}', declared '${p.declared}'. ` +
+    `Write one value: '${p.key}: …'.`,
   "loom.e2e-body-type-mismatch#record": (p: {
     call: unknown;
     key: unknown;
