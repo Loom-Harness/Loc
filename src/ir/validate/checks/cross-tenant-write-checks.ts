@@ -37,24 +37,31 @@ export function validateCrossTenantWrites(ctx: BoundedContextIR, diags: LoomDiag
       const key = `${w.row ?? ""} ${w.what}`;
       if (reported.has(key)) continue;
       reported.add(key);
+      const at = { source: body.source, origin: ctx.origin };
+      if (w.boundOutside) {
+        diags.push({
+          severity: "error",
+          code: "loom.cross-tenant-write",
+          message: diagMessage("loom.cross-tenant-write#bound-outside", {
+            where: body.where,
+            what: w.what,
+          }),
+          ...at,
+        });
+        continue;
+      }
       diags.push({
         severity: "error",
         code: "loom.cross-tenant-write",
         message:
           w.row === undefined
-            ? w.boundOutside
-              ? diagMessage("loom.cross-tenant-write#bound-outside", {
-                  where: body.where,
-                  what: w.what,
-                })
-              : diagMessage("loom.cross-tenant-write#unnamed", { where: body.where, what: w.what })
+            ? diagMessage("loom.cross-tenant-write#unnamed", { where: body.where, what: w.what })
             : diagMessage("loom.cross-tenant-write", {
                 where: body.where,
                 what: w.what,
                 row: w.row,
               }),
-        source: body.source,
-        origin: ctx.origin,
+        ...at,
       });
     }
   }
