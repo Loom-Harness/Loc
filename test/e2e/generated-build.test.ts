@@ -257,7 +257,7 @@ describe.skipIf(!ENABLED)(
           );
           const proj = path.join(outDir, "api");
           const repo = readGen(proj, "product.repository.ts");
-          expect(repo).toContain("async getBySku(sku: string): Promise<StoredProduct>");
+          expect(repo).toContain("async getBySku(sku: string): Promise<LoadedProduct>");
           expect(repo).toContain("async findByRegionAndName(region: string, name: string)");
           await linkDependencies(proj);
           await sh("npx tsc --noEmit", { cwd: proj, timeout: STEP_TIMEOUT });
@@ -558,9 +558,9 @@ describe.skipIf(!ENABLED)(
 
     // DEBT-24: a PRINCIPAL-referencing `criterion` reified into the
     // find/retrieval query-face.  The reified `<name>Criterion` fn is
-    // module-scoped, so `currentUser.<field>` must bind through the ambient
-    // `requireCurrentUser()` accessor — otherwise the fn names an unbound
-    // `currentUser` and the repository fails `tsc`.  This cell is the
+    // module-scoped, so it takes the caller of the repository's `work` and reads
+    // `currentUser.<field>` off it (`userOf(caller)`) — otherwise the fn names an
+    // unbound `currentUser` and the repository fails `tsc`.  This cell is the
     // regression guard for that bug.
     compileCase(
       "system principal `criterion` in a find/retrieval — generated project type-checks",
@@ -573,8 +573,11 @@ describe.skipIf(!ENABLED)(
           );
           const proj = path.join(outDir, "api");
           const repo = readGen(proj, "account.repository.ts");
-          // The criterion fn binds the ambient principal — no unbound `currentUser`.
-          expect(repo).toMatch(/requireCurrentUser\(\)\.tenantId/);
+          // The criterion fn compares with the caller it is given, and the read
+          // hands it its own — no unbound `currentUser`, and no ambient one.
+          expect(repo).toContain("eq(schema.accounts.tenantId, userOf(caller).tenantId)");
+          expect(repo).toContain("myTenantCriterion(this.#work.caller)");
+          expect(repo).not.toContain("requireCurrentUser");
           expect(repo).not.toMatch(/eq\(schema\.accounts\.tenantId, currentUser\./);
           await linkDependencies(proj);
           await sh("npx tsc --noEmit", { cwd: proj, timeout: STEP_TIMEOUT });
@@ -591,9 +594,9 @@ describe.skipIf(!ENABLED)(
     // DEBT-02 Slice A: a PRINCIPAL-referencing capability filter on a
     // `shape: embedded` aggregate.  The embedded aggregate's root scalars are
     // real columns, so it reuses the relational-principal path — the embedded
-    // repository reads every embedded root through `orderScope()`, whose
-    // `<context>/read-scopes.ts` helper weaves `requireCurrentUser().tenantId` in and
-    // imports `requireCurrentUser` from `../platform/auth/middleware`.
+    // repository reads every embedded root through `orderScope({ by: this.#work.caller })`,
+    // whose `<context>/read-scopes.ts` helper compares the row's tenant with that
+    // caller's.
     // Previously gated by `loom.context-filter-no-principal`.  Generated via
     // `generate system` (the user block + auth/middleware.ts are system-level);
     // this gate compiles the emitted embedded repository + the import.
@@ -612,12 +615,14 @@ describe.skipIf(!ENABLED)(
           // The embedded repository reads through the scope helper, and the
           // helper carries the principal weave.
           expect(repo).toContain('import { orderScope } from "./read-scopes"');
-          expect(repo).toContain("orderScope()");
-          const scopes = readGen(proj, "read-scopes.ts");
-          expect(scopes).toContain(
-            'import { requireCurrentUser } from "../platform/auth/middleware"',
+          // Every read of an order carries the scope, for the repository's own caller.
+          const reads = repo.split("\n").filter((l) => l.includes(".select().from(schema.orders)"));
+          expect(reads.length).toBeGreaterThan(0);
+          expect(reads.filter((l) => !l.includes("orderScope({ by: this.#work.caller })"))).toEqual(
+            [],
           );
-          expect(scopes).toContain("requireCurrentUser().tenantId");
+          const scopes = readGen(proj, "read-scopes.ts");
+          expect(scopes).toContain("eq(schema.orders.tenantId, whose(use).tenantId)");
           await linkDependencies(proj);
           await sh("npx tsc --noEmit", { cwd: proj, timeout: STEP_TIMEOUT });
         } finally {
@@ -633,9 +638,8 @@ describe.skipIf(!ENABLED)(
     // DEBT-02 Slice B: a PRINCIPAL-referencing capability filter on a
     // `shape: document` aggregate.  The whole aggregate is one jsonb column, so
     // the principal can't be a static SQL predicate — each in-app document read
-    // binds `const currentUser = requireCurrentUser();` (fail-closed) and AND-s
-    // the principal predicate over the rehydrated aggregate, importing
-    // `requireCurrentUser` from `../../auth/middleware`.  Previously gated by
+    // binds `const currentUser = userOf(this.#work.caller);` (fail-closed) and AND-s
+    // the principal predicate over the rehydrated aggregate.  Previously gated by
     // `loom.context-filter-no-principal`.  Generated via `generate system` (the
     // user block + auth/middleware.ts are system-level); this gate compiles the
     // emitted document repository + the import.
@@ -652,10 +656,8 @@ describe.skipIf(!ENABLED)(
           expect(hasGen(proj, "platform/auth/middleware.ts")).toBe(true);
           const repo = readGen(proj, "order.repository.ts");
           // The fail-closed principal weave is present in the document repository.
-          expect(repo).toContain(
-            'import { requireCurrentUser } from "../platform/auth/middleware"',
-          );
-          expect(repo).toContain("const currentUser = requireCurrentUser();");
+          expect(repo).toContain("const currentUser = userOf(this.#work.caller);");
+          expect(repo).not.toContain("requireCurrentUser");
           expect(repo).toContain("rec.tenantId === currentUser.tenantId");
           await linkDependencies(proj);
           await sh("npx tsc --noEmit", { cwd: proj, timeout: STEP_TIMEOUT });

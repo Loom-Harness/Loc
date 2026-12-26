@@ -45,6 +45,7 @@ import { TS_NUMERIC } from "./numeric-codec.js";
 import { inWork, raiseLine } from "./open-repository.js";
 import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
+import { ownList } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import {
   drizzleKindPredicate,
@@ -57,7 +58,6 @@ import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
   rowGone,
-  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -67,7 +67,7 @@ import { DB, T } from "./ts-symbols.js";
 const N = DOMAIN_NAMES.ts;
 
 /** Who the rows of a save are stamped with. */
-export const STAMP = `${T.stampedBy}(this.work.caller)`;
+export const STAMP = `${T.stampedBy}(this.#work.caller)`;
 
 /** The rows each value-object collection of `owner` (the aggregate root or an
  *  entity part) writes to its child table: per collection, the list local, the
@@ -85,7 +85,7 @@ export function valueCollectionRows(
   return valueCollectionsFor(owner).map((vc) => {
     const vo = findValueObjectInScope(ctx, vc.voName);
     const voEntries = (vo?.fields ?? []).flatMap((vf) =>
-      projectValueEntries(vf.name, vf.type, `e.${N.prop(vf.name)}`, ctx, vf.optional),
+      projectValueEntries(vf.name, vf.type, `e.${N.prop(vf.name)}`, ctx, vf.optional, true),
     );
     const rowFields = [
       `parentId: ${ownerIdExpr} as string`,
@@ -114,9 +114,8 @@ function valueCollectionSyncLines(
       "",
       `${indent}await tx.delete(schema.${vc.tableConst}).where(eq(schema.${vc.tableConst}.parentId, ${ownerIdExpr}));`,
       `${indent}const ${list} = ${items} ?? [];`,
-      `${indent}for (let i = 0; i < ${list}.length; i++) {`,
-      `${indent}  const e = ${list}[i]!;`,
-      `${indent}  await tx.insert(schema.${vc.tableConst}).values({ ${rowFields} });`,
+      `${indent}for (const __batch of ${T.batches}(${list}.map((e, i) => ({ ${rowFields} })))) {`,
+      `${indent}  await tx.insert(schema.${vc.tableConst}).values(__batch);`,
       `${indent}}`,
     ],
   );
@@ -156,8 +155,6 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     const currentIds = `__current${part.name}Ids__${nth}`;
     const removedIds = `__removed${part.name}Ids__${nth}`;
     const loopVar = `__${N.stem(part.name)}__${nth}`;
-    const rowVar = `__${N.stem(part.name)}Row__${nth}`;
-    const action = `__${N.stem(part.name)}Action__${nth}`;
     // A collection is already an array; a single containment becomes a 0-or-1
     // list so the same diff-sync (insert new / update existing / delete removed)
     // applies uniformly.
@@ -174,13 +171,27 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       `${indent}if (${removedIds}.length > 0) {`,
       `${indent}  await tx.delete(schema.${childTable}).where(and(eq(schema.${childTable}.parentId, ${ownerIdExpr}), inArray(schema.${childTable}.id, ${removedIds})));`,
       `${indent}}`,
-      `${indent}for (const ${loopVar} of ${itemsRef}) {`,
-      `${body}const ${rowVar} = ${entityProjection(part, loopVar, ctx, depth > 0 ? ownerIdExpr : undefined)};`,
-      `${body}await tx.insert(schema.${childTable}).values(${rowVar}).onConflictDoUpdate({ target: schema.${childTable}.id, set: ${rowVar} });`,
-      // Classify against the existing ids BEFORE the upsert tells us insert vs
-      // update with no second DB round-trip; ordering matters for the
-      // semantic (they reflect what was on disk, the
-      // upsert is happening now).
+      // Every child in one upsert per batch, then each child's own rows.
+      `${indent}for (const __batch of ${T.batches}(${itemsRef}.map((${loopVar}) => (${entityProjection(part, loopVar, ctx, depth > 0 ? ownerIdExpr : undefined)})))) {`,
+      `${body}await tx.insert(schema.${childTable}).values(__batch).onConflictDoUpdate({ target: schema.${childTable}.id, set: ${T.proposed}(schema.${childTable}, __batch[0]!) });`,
+      `${indent}}`,
+      ...perChild(part, { loopVar, existingIds, nth }, itemsRef, indent, depth),
+    ];
+  };
+  // What is written child by child after the upsert: the trace line, the
+  // child's value collections and its own containments.
+  const perChild = (
+    part: (typeof agg.parts)[number],
+    { loopVar, existingIds, nth }: { loopVar: string; existingIds: string; nth: number },
+    itemsRef: string,
+    indent: string,
+    depth: number,
+  ): string[] => {
+    const body = `${indent}  `;
+    const action = `__${N.stem(part.name)}Action__${nth}`;
+    const inner = [
+      // Classified against the ids read before the upsert: insert or update
+      // without a second round-trip.
       ...(emitTrace
         ? [
             `${body}const ${action} = ${existingIds}.has(${loopVar}.id as string) ? "update" : "insert";`,
@@ -193,8 +204,10 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       ...part.contains.flatMap((nested) =>
         syncContain(nested, loopVar, `${loopVar}.id`, body, depth + 1),
       ),
-      `${indent}}`,
     ];
+    return inner.length === 0
+      ? []
+      : [`${indent}for (const ${loopVar} of ${itemsRef}) {`, ...inner, `${indent}}`];
   };
   const containBlocks = agg.contains.flatMap((c) =>
     syncContain(c, "aggregate", "aggregate.id", "      ", 0),
@@ -211,11 +224,12 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     const targetCol = joinColumnName(assoc.targetFk);
     // `customerIds` and `customers` both read as customer ids.
     const stem = N.type(assoc.fieldName).replace(/Ids?$/, "");
-    const [stored, existingIds, currentIds, removedIds] = [
+    const [stored, existingIds, currentIds, removedIds, addedIds] = [
       `stored${stem}Rows`,
       `existing${stem}Ids`,
       `current${stem}Ids`,
       `removed${stem}Ids`,
+      `added${stem}Ids`,
     ];
     return [
       "",
@@ -226,9 +240,10 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       `      if (${removedIds}.length > 0) {`,
       `        await tx.delete(schema.${joinConst}).where(and(eq(schema.${joinConst}.${ownerCol}, aggregate.id), inArray(schema.${joinConst}.${targetCol}, ${removedIds})));`,
       `      }`,
-      `      for (const id of ${currentIds}) {`,
-      `        const row = { ${ownerCol}: aggregate.id as string, ${targetCol}: id };`,
-      `        await tx.insert(schema.${joinConst}).values(row).onConflictDoNothing({ target: [schema.${joinConst}.${ownerCol}, schema.${joinConst}.${targetCol}] });`,
+      // Only the pairs the table does not hold: an unchanged set writes nothing.
+      `      const ${addedIds} = [...${currentIds}].filter((id) => !${existingIds}.has(id));`,
+      `      for (const __batch of ${T.batches}(${addedIds}.map((id) => ({ ${ownerCol}: aggregate.id as string, ${targetCol}: id })))) {`,
+      `        await tx.insert(schema.${joinConst}).values(__batch).onConflictDoNothing({ target: [schema.${joinConst}.${ownerCol}, schema.${joinConst}.${targetCol}] });`,
       `      }`,
     ];
   });
@@ -308,8 +323,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     const updateSet = audited ? stampUpdateCall(agg, updateRow, STAMP) : updateRow;
     return [
       `      const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
-      `      const existingRow = await tx.select({ id: schema.${tableName}.id }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-      `      if (existingRow.length === 0 && !${T.isStored}(aggregate)) {`,
+      `      if (isNew) {`,
       `        await tx.insert(schema.${tableName}).values(${insertValues});`,
       savedVersionOnInsert("        "),
       `      } else {`,
@@ -329,11 +343,11 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   const updatedRow = kindPred ? `and(${byId}, ${kindPred})` : byId;
   return [
     `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
-    `      if (${T.isStored}(aggregate)) {`,
+    `      if (isNew) {`,
+    `        await tx.insert(schema.${tableName}).values(${insertValues});`,
+    `      } else {`,
     `        const updated = await tx.update(schema.${tableName}).set(${updateSet}).where(${updatedRow}).returning({ id: schema.${tableName}.id });`,
     rowGone("        ", "updated.length === 0", agg.name),
-    `      } else {`,
-    `        await tx.insert(schema.${tableName}).values(${insertValues}).onConflictDoUpdate({ target: schema.${tableName}.id, set: ${updateSet} });`,
     `      }`,
     ...containBlocks,
     ...assocBlocks,
@@ -420,7 +434,6 @@ export function saveMethod(
         ]
       : inWork(DB, "    ", "", deeper(body, 2), then),
     versioned && applySavedVersion("    "),
-    rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `  }`,
   );
@@ -455,17 +468,26 @@ function saveObserveLines(agg: EnrichedAggregateIR): { before: string[]; inTx: s
   const onCreate = observesAt(agg, "create");
   const onUpdate = observesAt(agg, "update");
   if (!onCreate && !onUpdate) return { before: [], inTx: [] };
-  const principal = `${T.userOf}(this.work.caller)`;
+  const principal = `${T.userOf}(this.#work.caller)`;
   const create = observerStep(agg, "create", "aggregate", PERSISTED_NAME, principal);
   const update = observerStep(agg, "update", "aggregate", PERSISTED_NAME, principal);
   const call =
     onCreate && onUpdate
-      ? [`      if (persisted === null) ${create}`, `      else ${update}`]
+      ? [
+          // A stored row its writer cannot read (one of the tenant a block left) has no
+          // row before it to show: the change is recorded as the row it leaves.
+          `      if (persisted === null) ${create}`,
+          `      else ${update}`,
+        ]
       : onCreate
-        ? [`      if (persisted === null) ${create}`]
+        ? [`      if (isNew) ${create}`]
         : [`      if (persisted !== null) ${update}`];
   return {
-    before: [`    const persisted = await this.findById(aggregate.id);`],
+    before: onUpdate
+      ? [
+          `    const persisted = isNew ? null : ((await this.findById(aggregate.id)) as unknown as ${agg.name} | null);`,
+        ]
+      : [],
     inTx: [
       ...(appendsMayRaise(agg)
         ? [
@@ -533,7 +555,7 @@ function entityProjection(
     // the part row (see `valueCollectionSyncLines`).
     ...part.fields
       .filter((f) => !isValueCollectionType(f.type))
-      .flatMap((f) => projectFieldEntries(f, varExpr, ctx)),
+      .flatMap((f) => projectFieldEntries(f, varExpr, ctx, true)),
     ...provColumnEntries(part.fields, varExpr),
   ]);
 }
@@ -554,8 +576,11 @@ export function projectFieldEntries(
   f: FieldIR,
   varExpr: string,
   ctx: BoundedContextIR,
+  /** `varExpr` is a part, whose lists are read-only (`readOnlyListType`). */
+  ofPart = false,
 ): { fieldName: string; expr: string }[] {
-  return projectValueEntries(f.name, f.type, `${varExpr}.${N.prop(f.name)}`, ctx, f.optional);
+  const value = `${varExpr}.${N.prop(f.name)}`;
+  return projectValueEntries(f.name, f.type, value, ctx, f.optional, ofPart);
 }
 
 function projectValueEntries(
@@ -564,20 +589,22 @@ function projectValueEntries(
   valueExpr: string,
   ctx: BoundedContextIR,
   optional: boolean,
+  /** The value belongs to a value object or a part.  The driver's types ask for a list
+   *  that may be changed, so a read-only one is copied. */
+  readOnly: boolean,
 ): { fieldName: string; expr: string }[] {
   if (t.kind === "optional") {
-    return projectValueEntries(fieldName, t.inner, valueExpr, ctx, true);
+    return projectValueEntries(fieldName, t.inner, valueExpr, ctx, true, readOnly);
   }
   if (t.kind === "primitive") {
     if (t.name === "decimal") {
       // An optional decimal is `number | null` on the domain object —
-      // `String(null)` would persist the literal string "null".
+      // guarded, like the optional money below.
+      const write = numericEncode(TS_NUMERIC, "decimal", "repo-write", valueExpr);
       return [
         {
           fieldName,
-          expr: optional
-            ? `${valueExpr} === null ? null : String(${valueExpr})`
-            : `String(${valueExpr})`,
+          expr: optional ? `${valueExpr} === null ? null : ${write}` : write,
         },
       ];
     }
@@ -605,8 +632,11 @@ function projectValueEntries(
     const el = t.element;
     const money = el.kind === "primitive" && el.name === "money";
     const dec = el.kind === "primitive" && el.name === "decimal";
-    if (!money && !dec) return [{ fieldName, expr: valueExpr }];
-    const mapped = `${valueExpr}.map((__v) => ${money ? numericEncode(TS_NUMERIC, "money", "repo-write", "__v") : "String(__v)"})`;
+    if (!money && !dec) {
+      const list: TypeIR = optional ? { kind: "optional", inner: t } : t;
+      return [{ fieldName, expr: readOnly ? ownList(valueExpr, list) : valueExpr }];
+    }
+    const mapped = `${valueExpr}.map((__v) => ${numericEncode(TS_NUMERIC, money ? "money" : "decimal", "repo-write", "__v")})`;
     return [{ fieldName, expr: optional ? `${valueExpr} === null ? null : ${mapped}` : mapped }];
   }
   if (t.kind === "valueobject") {
@@ -638,6 +668,7 @@ function projectValueEntries(
           `${valueExpr}!.${N.prop(vf.name)}`,
           ctx,
           false,
+          true,
         ).map((e) => ({ fieldName: e.fieldName, expr: `(${guard} ? null : ${e.expr})` })),
       );
     }
@@ -648,6 +679,7 @@ function projectValueEntries(
         `${valueExpr}.${N.prop(vf.name)}`,
         ctx,
         false,
+        true,
       ),
     );
   }
@@ -682,10 +714,10 @@ function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContext
     return [head, stmt, "    }"].join("\n");
   });
   return lines(
-    saveOpening(agg, ctx),
+    saveOpening(agg, ctx, "", false),
     `    const effect = aggregate.pullRuntimeEffect();`,
     `    const where = ${where};`,
-    `    await this.work.run(async (handle) => {`,
+    `    await this.#work.run(async (handle) => {`,
     `      const tx = ${T.sqlOf}<${DB}>(handle);`,
     arms.join("").replace(/^/gm, "  "),
     `    });`,

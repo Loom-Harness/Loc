@@ -22,6 +22,7 @@ import {
   uiFrameworkNames,
 } from "../../../platform/target-facts.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
+import { instanceRecordName } from "../../../util/instance-record.js";
 import { upperFirst } from "../../../util/naming.js";
 import {
   FRAME_PRIMITIVES,
@@ -74,6 +75,7 @@ import { rowRuledEvents } from "../../plan/row-ruled-events.js";
 import { servedRows } from "../../plan/served-rows.js";
 import { storedEventNames } from "../../plan/stored-events.js";
 import { structuralCrossings } from "../../plan/structural-crossings.js";
+import { tenantLoopsOf } from "../../plan/tenant-loop.js";
 import { movingTests } from "../../plan/test-clock.js";
 import { deliveryTests } from "../../plan/test-delivery.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
@@ -94,10 +96,13 @@ import { realtimeEventTypes } from "../../util/channels.js";
 import { registryContextName } from "../../util/current-tenant.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
+import { requestRecordFor } from "../../util/handler-contracts.js";
 import { chainsJoins } from "../../util/join-read.js";
+import { hasListMembership } from "../../util/list-membership.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
-import { pagedRowRead, returnedListRead } from "../../util/paged-run.js";
+import { pagedRowRead, pagingControls, returnedListRead } from "../../util/paged-run.js";
 import { hasParamTerm } from "../../util/param-term.js";
+import { routedPagedRun } from "../../util/routed-handler.js";
 import { tenancySlot } from "../../util/row-scope.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
@@ -120,6 +125,22 @@ const hiddenValueObjectFields = (ctx: BoundedContextIR): ConstructUse[] =>
         origin: f.origin,
       })),
   );
+
+/** The reads of `ctx` whose condition `matches`. */
+const queryConditions = (
+  ctx: BoundedContextIR,
+  matches: (condition: ExprIR) => boolean,
+): ConstructUse[] => [
+  ...ctx.repositories.flatMap((r) =>
+    r.finds
+      .filter((f) => f.filter && matches(f.filter))
+      .map((f) => ({ what: `find '${f.name}'`, source: `${ctx.name}/${r.name}.${f.name}` })),
+  ),
+  // A criterion passed to `all` / `find` reads as a retrieval.
+  ...ctx.retrievals
+    .filter((r) => matches(r.where))
+    .map((r) => ({ what: `retrieval '${r.name}'`, source: `${ctx.name}/${r.name}` })),
+];
 
 const perArm = (r: EntryResult | undefined): boolean => r !== undefined && answersPerArm(r);
 
@@ -480,6 +501,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         ...(x.origin ? { origin: x.origin } : {}),
       })),
   },
+  "expr:listMembership@query": {
+    label: "a query condition testing a column against a list parameter (`ids.contains(this.id)`)",
+    backend: (ctx) => [
+      ...queryConditions(ctx, hasListMembership),
+      ...ctx.projections
+        .filter((p) => p.query?.filter && hasListMembership(p.query.filter))
+        .map((p) => ({
+          what: `projection '${p.name}'`,
+          source: `${ctx.name}/projection/${p.name}`,
+          origin: p.origin,
+        })),
+    ],
+  },
   "expr:moneyDisplay@ui": {
     label: "`Money(m)` over a built-in `Money`",
     ui: (ui) => {
@@ -516,17 +550,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   },
   "expr:paramTerm@query": {
     label: "a query condition that reads only parameters (`type == null`)",
-    backend: (ctx) => [
-      ...ctx.repositories.flatMap((r) =>
-        r.finds
-          .filter((f) => f.filter && hasParamTerm(f.filter))
-          .map((f) => ({ what: `find '${f.name}'`, source: `${ctx.name}/${r.name}.${f.name}` })),
-      ),
-      // A criterion passed to `all` / `find` reads as a retrieval.
-      ...ctx.retrievals
-        .filter((r) => hasParamTerm(r.where))
-        .map((r) => ({ what: `retrieval '${r.name}'`, source: `${ctx.name}/${r.name}` })),
-    ],
+    backend: (ctx) => queryConditions(ctx, hasParamTerm),
   },
   "expr:snapshot@body": {
     label: "`snapshot(x)` and `changes(a, b)`",
@@ -538,6 +562,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       });
       return uses;
     },
+  },
+  "field:pagingControl@queryRecord": {
+    label: "a paging field in a paged query handler's record (`page: int`)",
+    backend: (ctx) =>
+      ctx.queryHandlers
+        .filter(
+          (h) =>
+            routedPagedRun(h) &&
+            h.params.some((p) =>
+              requestRecordFor(p.type, ctx)?.fields.some((f) => pagingControls(h).includes(f.name)),
+            ),
+        )
+        .map((h) => ({
+          what: `queryHandler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+          origin: h.origin,
+        })),
   },
   "gate:lifecycle@sentHandler": {
     label: "a sent command whose handler creates or removes a row behind a `requires` gate",
@@ -882,6 +923,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     backend: (ctx, sys) => {
       const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
       return (ctx.projections ?? []).flatMap((p) =>
+        p.query?.rowMasks !== undefined ||
         gatheredRead(p, ctx, { contexts }).some(
           (r) => r.role === "from" && carriesFieldMask(r.aggregate),
         )
@@ -1007,6 +1049,24 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         .filter((name) => carried.has(name))
         .map((name) => ({ what: `'${ctx.name}.${name}'`, source: `${ctx.name}/${name}` }));
     },
+  },
+  "record:keylessInstance@workflow": {
+    label: "a workflow's `<W>Instance` record that leaves out the workflow's key",
+    backend: (ctx) =>
+      ctx.workflows.flatMap((wf) => {
+        const record = ctx.payloads.find(
+          (p) => p.kind === "response" && p.name === instanceRecordName(wf.name),
+        );
+        if (!record || !wf.correlationField) return [];
+        if (record.fields.some((f) => f.name === wf.correlationField)) return [];
+        return [
+          {
+            what: `response '${ctx.name}.${record.name}'`,
+            source: `${ctx.name}/${record.name}`,
+            origin: record.fields[0]?.origin,
+          },
+        ];
+      }),
   },
   "ref:unchecked@aggregate": {
     label: "an `unchecked` reference",
@@ -1139,6 +1199,16 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       }
       return uses;
     },
+  },
+  "result:pagedExtern@queryHandler": {
+    label: "a hand-written (`extern`) query handler that answers a page",
+    backend: (ctx) =>
+      (ctx.queryHandlers ?? [])
+        .filter((h) => h.extern && h.returnType && pagedReturn(h.returnType))
+        .map((h) => ({
+          what: `extern handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
   },
   "result:perArmMatch@entry": {
     label: "an answered `match` whose arms yield different variants of a `T or E` result",
@@ -1334,6 +1404,15 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         : deliveryTests(sys)
             .filter((t) => t.deployableName === d.name)
             .map((t) => ({ what: `test e2e '${t.name}'`, source: `${sys.name}/${t.name}` })),
+  },
+  "stmt:tenantLoop@workflow": {
+    label: "a `for` over every tenant",
+    backend: (ctx) =>
+      tenantLoopsOf(ctx).map(({ loop, source }) => ({
+        what: `'for ${loop.var} in ${loop.varAggName}.all()' in ${source}`,
+        source,
+        origin: loop.origin,
+      })),
   },
   "stmt:withTenant@operation": {
     label: "events an operation raises in another tenant",

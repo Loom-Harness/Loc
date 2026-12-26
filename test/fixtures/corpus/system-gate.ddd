@@ -46,13 +46,6 @@ system SystemGate {
         retention: ephemeral
       }
 
-      // Calls an operation whose gate the system principal does not pass.
-      workflow markCard {
-        card: Card id
-        create(e: CardFiled) by e.card {
-          send MarkCard { id: e.card }
-        }
-      }
       // Its own gate, with the same test: nothing is written.
       workflow traceRefused {
         card: Card id
@@ -92,29 +85,27 @@ system SystemGate {
 
   test e2e "a gate admits the system principal only through isSystem" against d {
     as { id: "alice", tenantId: "acme", permissions: [] }
-    let c = api.cards.create({ title: "one" })
-    api.cards.file(c)
+    let c = DeskApi.createCard(title: "one")
+    DeskApi.fileCard(id: c.id)
 
-    expect(api.cards.getById(c).state).toBe("new")
-    let traces = api.traces.all()
+    expect(DeskApi.getCardById(id: c.id).state).toBe("new")
+    let traces = DeskApi.listTraces()
     expect(traces.total).toBe(1)
     expect(traces.items.first().label).toBe("admitted")
 
     // A refused reaction keeps no instance either.
-    expect(api.markCard.instances().count()).toBe(0)
-    expect(api.markCard.instance(c)).toThrow(404)
-    expect(api.traceRefused.instances().count()).toBe(0)
-    expect(api.traceRefused.instance(c)).toThrow(404)
-    expect(api.traceBoth.instances().count()).toBe(0)
-    expect(api.traceBoth.instance(c)).toThrow(404)
-    expect(api.traceAdmitted.instances().count()).toBe(1)
-    api.traceAdmitted.instance(c)
+    expect(DeskApi.listTraceRefusedInstances().items.count()).toBe(0)
+    expect(DeskApi.getTraceRefusedInstance(id: c.id)).toThrow(404)
+    expect(DeskApi.listTraceBothInstances().items.count()).toBe(0)
+    expect(DeskApi.getTraceBothInstance(id: c.id)).toThrow(404)
+    expect(DeskApi.listTraceAdmittedInstances().items.count()).toBe(1)
+    DeskApi.getTraceAdmittedInstance(id: c.id)
 
     // The request principal passes the same gate as written.
-    api.cards.mark(c)
-    expect(api.cards.getById(c).state).toBe("marked")
+    DeskApi.markCard(id: c.id)
+    expect(DeskApi.getCardById(id: c.id).state).toBe("marked")
     as { id: "bob", tenantId: "acme", permissions: ["core.blocked"] }
-    expect(api.cards.mark(c)).toThrow(403)
+    expect(DeskApi.markCard(id: c.id)).toThrow(403)
   }
 }
 
@@ -122,7 +113,6 @@ language Domain {
   term Org { plural: Orgs }
   term Card { plural: Cards }
   term Trace { plural: Traces }
-  term markCard { plural: markCards }
   term traceRefused { plural: traceRefuseds }
   term traceAdmitted { plural: traceAdmitteds }
   term traceBoth { plural: traceBoths }

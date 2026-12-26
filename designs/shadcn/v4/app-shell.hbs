@@ -72,7 +72,7 @@ class AppErrorBoundary extends React.Component<
 }
 
 // Route-level Suspense fallback: every routed page is a lazy chunk, so a
-// first visit renders the pack's loader in the content slot while the
+// first visit renders the loader in the content slot while the
 // chunk downloads, and the shell around it stays mounted.
 function RouteLoading() {
   return (

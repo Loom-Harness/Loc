@@ -224,9 +224,9 @@ export async function run() {
     const moved = await send(admin, "POST", "/api/change-elsewhere", { account: acct, tenant: A2, first: "changed here", then: "changed there" });
     const { rows: entries } = await pglite.query(
       "select tenant_id, operating_tenant, after->>'label' as label from people.audit_entries where after->>'label' in ('changed here', 'changed there') order by at");
-    check("tenant block: a row the caller changed ahead of the block is written in the caller's tenant first, each change under the tenant it ran in",
-      moved.status < 300 && entries.length === 2 && entries.every((e) => e.tenant_id === A1) &&
-        entries[0].label === "changed here" && entries[0].operating_tenant === A1 && entries[1].operating_tenant === A2, { status: moved.status, body: moved.body, entries });
+    const [{ label: kept }] = await q("select label from people.accounts where id = '" + acct + "'");
+    check("tenant block: a row of the caller's tenant is not changed in another one, and the change made ahead of the block goes with it",
+      moved.status === 403 && entries.length === 0 && kept !== "changed here" && kept !== "changed there", { status: moved.status, body: moved.body, entries, kept });
 
     // Neither Olga nor Tess is a member of A1.  Olga, working in B1, opens an
     // account in A1; Tess, switched into A1, changes it as the cause.
@@ -247,11 +247,16 @@ export async function run() {
 
     // The reaction to a shared event runs as the system.  It names who raised the
     // event only in the tenant they worked in.
-    const board = (await ok(olga, "POST", "/api/boards", { title: "board" })).id;
-    await ok(olga, "POST", "/api/boards/" + board + "/announce", { tenant: A1, label: "announced to A1" });
-    await ok(olga, "POST", "/api/boards/" + board + "/announce", { tenant: B1, label: "announced to B1" });
+    const overview = (await ok(olga, "POST", "/api/overviews", { title: "overview" })).id;
+    await ok(olga, "POST", "/api/overviews/" + overview + "/announce", { tenant: A1, label: "announced to A1" });
+    await ok(olga, "POST", "/api/overviews/" + overview + "/announce", { tenant: B1, label: "announced to B1" });
     const idOf = async (label) => (await q("select id from people.accounts where label = '" + label + "'"))[0]?.id;
     await until(async () => (await idOf("announced to A1")) && (await idOf("announced to B1")));
+    // The entry of a block names the tenant entered twice, on itself and in its actor.
+    const { rows: blockEntries } = await pglite.query(
+      "select operating_tenant, actor->>'operatingTenant' as acting from people.audit_entries where kind = 'override' and action = 'openAnnounced.Announced' order by at");
+    check("shared event: each entry into a tenant names that tenant, and its actor works in it",
+      JSON.stringify(blockEntries) === JSON.stringify([A1, B1].map((t) => ({ operating_tenant: t, acting: t }))), blockEntries);
     const inA1 = await history(admin, await idOf("announced to A1"));
     const inB1 = await history(olga, await idOf("announced to B1"));
     check("shared event: the tenant a reaction enters is not told which user of another tenant caused it",

@@ -28,8 +28,8 @@
 // except `DataGrid`, which LiveView refuses (a compile-time diagnostic, not a
 // blank region); `test/generator/elixir/heex-coverage.test.ts` reaches each
 // one.  A construct the walker still cannot render (a missing or unreadable primitive argument, an
-// unreachable reference) emits a `loom:unrendered [<code>]` HEEx comment via
-// `giveUpText`, naming the catalogued `loom.*` code.
+// unreachable reference) emits a `codegen:unrendered [<code>]` HEEx comment via
+// `giveUpText`, naming the catalogued diagnostic code without its prefix.
 //
 // State seam:
 //   - Template position: `state.step`  → `@step`

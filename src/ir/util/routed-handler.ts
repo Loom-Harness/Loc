@@ -1,37 +1,25 @@
 // ---------------------------------------------------------------------------
-// Routed-handler resolution — the ONE place that answers "does
-// `api.<contextSlug>.<handlerName>(…)` name an explicit `route <METHOD> <PATH>
-// -> <Context>.<Handler>` binding this compilation emits?".
+// How a `route` binds its handler: where each parameter (or request-record
+// field) rides, what the route parses, how it lays out a reply and which
+// statuses it declares.
 //
-// Shared on purpose by the three readers that must agree:
-//   • `src/ir/validate/checks/test-checks.ts`      — is the call addressable?
-//   • `src/ir/validate/checks/e2e-route-checks.ts` — does it match the route's
-//     own arity / request shape?
-//   • `src/system/e2e-render.ts`                   — what request does it emit?
-// A second copy of the match is exactly how a validator and an emitter drift
-// apart (the `create`-with-no-route case `e2e-route-checks.ts` was minted for),
-// so the lookup, the path-token split and the param BINDING all live here and
-// the three call sites only decide what to do with the answer.
-//
-// The binding mirrors what every backend's explicit-route emitter actually
-// reads (`src/platform/hono/shared/explicit-handlers/route.ts` `emitRouteHandler`,
-// `src/generator/dotnet/explicit-handlers-emit.ts` `emitExplicitRouteController`,
-// and their python / java / elixir twins): a handler param whose NAME is a
-// `{token}` in the route path binds from the URL; every other param rides the
-// JSON request body — except on the paged-run shape and on a bodyless method
-// (`GET` / `DELETE` / `HEAD`), where the emitters put them on the query string
-// instead (`routedParamSource`).
+// Every backend's explicit-route emitter, the reference OpenAPI document and
+// the api tests read these facts, so none binds a value from another place: a
+// parameter whose NAME is a `{token}` in the route path binds from the URL;
+// every other one rides the JSON request body — except on the paged-run shape
+// and on a bodyless method (`GET` / `DELETE` / `HEAD`), where it rides the
+// query string (`routedParamSource`), and except where a `send` route's
+// binding block names another place.
 // ---------------------------------------------------------------------------
 
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { resolveErrorStatus } from "../../util/error-defaults.js";
-import { lowerFirst, snake } from "../../util/naming.js";
 import { routedGates } from "../plan/gate-ladder.js";
 import { UPSTREAM_FAILED } from "../plan/ports.js";
 import { entryLimits, RATE_LIMITED_STATUS } from "../plan/rate-limit.js";
 import { bodyReachesDelete, referencedDeleteAnswer } from "../plan/referenced-delete.js";
 import { routeConcurrency } from "../plan/route-concurrency.js";
-import { resolveRoute, routeHandler } from "../plan/route-handler.js";
+import { routeHandler } from "../plan/route-handler.js";
 import { bodyCanRepeatKey, uniqueConflictStatus } from "../plan/unique-conflict.js";
 import { bodyCallsUpstream } from "../plan/upstream-answer.js";
 import { pagedReturn } from "../stdlib/generics.js";
@@ -54,6 +42,7 @@ import { aggregateSegment, explicitRouteSlot, routeSlot } from "./api-surface.js
 import { bytesType } from "./bytes-type.js";
 import { emitsRestCreate } from "./canonical-lifecycle.js";
 import { requestRecordFor, routedAbsenceAnswers404 } from "./handler-contracts.js";
+import { pagingControls, writtenPageControls } from "./paged-run.js";
 import { routePathTokens } from "./route-path.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
 import { walkWorkflowStmtsDeep } from "./walk.js";
@@ -63,22 +52,6 @@ import { wireStatus } from "./wire-policy.js";
  *  for a field a `send` route's binding block names — the raw request body,
  *  one request header, a form field or a multipart part. */
 export type RoutedParamSource = "path" | "body" | "query" | "raw-body" | "header" | "form" | "part";
-
-export interface RoutedHandlerBinding {
-  readonly param: ParamIR;
-  readonly source: RoutedParamSource;
-}
-
-export interface RoutedHandlerTarget {
-  readonly apiName: string;
-  readonly route: RouteIR;
-  readonly context: BoundedContextIR;
-  readonly handler: CommandHandlerIR | QueryHandlerIR;
-  readonly handlerKind: "command" | "query";
-  /** One entry per declared param, in DECLARED order — which is also the
-   *  positional order a `test e2e` call passes its arguments in. */
-  readonly bindings: readonly RoutedHandlerBinding[];
-}
 
 /** `GET`/`DELETE` carry no request body (`fetch` refuses one), so a handler
  *  param that is not path-bound rides their query string. */
@@ -96,48 +69,6 @@ export function isPagedRun(h: CommandHandlerIR | QueryHandlerIR): boolean {
 export function apisServedBy(d: DeployableIR, apis: readonly ApiIR[]): ApiIR[] {
   const want = new Set(d.serves ?? []);
   return apis.filter((a) => want.has(a.name));
-}
-
-/** Spellings a `test e2e` body may use for a bounded-context / handler name.
- *  Deliberately the same shapes the aggregate slug accepts (`lowerFirst` and
- *  `snake`), so one rule covers every magic receiver. */
-const matchesName = (name: string, slug: string): boolean =>
-  name === slug || lowerFirst(name) === slug || snake(name) === slug;
-
-/**
- * Resolve `api.<contextSlug>.<handlerSlug>(…)` to the routed handler it names.
- *
- * Resolution requires ALL THREE of: a bounded context on this deployable, a
- * command/query handler declared in it, and a `route … -> <Ctx>.<Handler>`
- * binding in an api the deployable serves.  Requiring the ROUTE is what keeps
- * this from shadowing an aggregate whose slug collides with a context name: a
- * handler with no route has no HTTP surface to drive, so it is not addressable
- * and the caller falls through to its ordinary aggregate error.
- */
-export function resolveRoutedHandler(
-  contextSlug: string,
-  handlerSlug: string,
-  contexts: readonly BoundedContextIR[],
-  apis: readonly ApiIR[],
-): RoutedHandlerTarget | undefined {
-  for (const api of apis) {
-    for (const route of api.routes) {
-      const resolved = resolveRoute(route, contexts);
-      if (!resolved) continue;
-      const { context: ctx, routed } = resolved;
-      if (!matchesName(ctx.name, contextSlug)) continue;
-      if (!matchesName(routed.handler.name, handlerSlug)) continue;
-      return {
-        apiName: api.name,
-        route,
-        context: ctx,
-        handler: routed.handler,
-        handlerKind: routed.kind,
-        bindings: bindParams(routed.handler, route),
-      };
-    }
-  }
-  return undefined;
 }
 
 /** Where one handler param (or request-record field) named `name` rides on
@@ -204,38 +135,6 @@ export function routeTakesRawBody(route: RouteIR): boolean {
   );
 }
 
-/** Per-param wire source, in declared order.  See the file header for why this
- *  mirrors the emitters rather than restating the wire in its own words. */
-function bindParams(
-  handler: CommandHandlerIR | QueryHandlerIR,
-  route: RouteIR,
-): RoutedHandlerBinding[] {
-  const paged = isPagedRun(handler);
-  return handler.params.map((param) => ({
-    param,
-    source: routedParamSource(param.name, route, paged),
-  }));
-}
-
-/** Every `api.<ctx>.<handler>(…)` spelling this deployable answers — the
- *  "Available:" tail of an unresolved-call diagnostic. */
-export function routedHandlerCallHints(
-  contexts: readonly BoundedContextIR[],
-  apis: readonly ApiIR[],
-): string[] {
-  const out: string[] = [];
-  for (const api of apis) {
-    for (const route of api.routes) {
-      const resolved = resolveRoute(route, contexts);
-      if (!resolved) continue;
-      out.push(
-        `api.${lowerFirst(resolved.context.name)}.${lowerFirst(resolved.routed.handler.name)}`,
-      );
-    }
-  }
-  return [...new Set(out)].sort();
-}
-
 /** One wire value a routed handler's route parses: a handler param, or one
  *  field of a `command`/`query` record param (a record binds field by field,
  *  each from where an equivalent flat param would ride). */
@@ -261,18 +160,21 @@ export interface RoutedParamBinding {
 
 /** Every handler param of `h` with the wire slots `route` parses for it, in
  *  declared order.  A paged run reads its non-path slots from the query
- *  string beside `page` / `pageSize` / `sort` / `dir`.  Every backend's
- *  explicit-route and paged-run emitter binds by this. */
+ *  string beside `page` / `pageSize` / `sort` / `dir`; a record field that
+ *  declares one of those is the control itself (`pagingControls`), so it is no
+ *  slot of its own.  Every backend's explicit-route and paged-run emitter binds
+ *  by this. */
 export function routedParamBindings(
   route: RouteIR,
   h: CommandHandlerIR | QueryHandlerIR,
   ctx: BoundedContextIR,
 ): RoutedParamBinding[] {
   const paged = routedPagedRun(h);
+  const controls = paged ? pagingControls(h as QueryHandlerIR) : [];
   return h.params.map((p) => {
     const rec = requestRecordFor(p.type, ctx);
     const fields: readonly { name: string; type: TypeIR; default?: ExprIR }[] = rec
-      ? rec.fields
+      ? rec.fields.filter((f) => !controls.includes(f.name))
       : [p];
     const slots = fields.map((f) => ({
       name: f.name,
@@ -406,7 +308,7 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
  *     `requires`, its call-site gates, a query's by-id read deny);
  *   - 409 where the route reads `If-Match` (`routeConcurrency`) and where an
  *     operation's `when` refuses;
- *   - the context's `ReferencedInUse` status where the body reaches a delete
+ *   - the context's `Referenced` status where the body reaches a delete
  *     of a row another row can still name, itself or through a `send`
  *     (`referenced-delete.ts`);
  *   - the context's `UniquenessConflict` status where the body writes a row
@@ -425,7 +327,7 @@ export function routedErrorStatuses(
   const paged = routedPagedRun(h);
   const slots = routedRequestSlots(route, h, ctx);
   const hasBody = routeReadsBody(route, h, ctx);
-  const validates = paged || slots.length > 0;
+  const validates = paged || slots.length > 0 || writtenPageControls(h, ctx).length > 0;
   const isQuery = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR);
   const answers = bodyAnswers(h, ctx);
   const routed = routeHandler(route, ctx);

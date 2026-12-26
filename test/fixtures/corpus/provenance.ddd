@@ -77,9 +77,9 @@ system OrderingSystem {
   }
 
   test e2e "provenanced total updates through an operation" against d {
-    let o = api.orders.create({ reference: "R1", quantity: 2, unitPrice: 50, discount: 0, total: 100 })
-    api.orders.reprice(o, { qty: 3, price: 40 })
-    let read = api.orders.getById(o)
+    let o = OrderingApi.createOrder(reference: "R1", quantity: 2, unitPrice: 50, discount: 0, total: 100)
+    OrderingApi.repriceOrder(id: o.id, qty: 3, price: 40)
+    let read = OrderingApi.getOrderById(id: o.id)
     expect(read.reference).toBe("R1")
     // `total` is `provenanced`, so it ships as the `Provenanced<T>` wire carrier
     // `{ value, lineage }` (M-T6.12) — the figure is behind `.value` on every
@@ -91,8 +91,8 @@ system OrderingSystem {
     // ordinary update param, so the crud path writes a provenanced field
     // DIRECTLY — the write site the provenance snapshot has to attribute to
     // `update`, and the one no test drove.
-    api.orders.update(o, { reference: "R2", quantity: 4, unitPrice: 30, discount: 0, total: 120 })
-    let updated = api.orders.getById(o)
+    OrderingApi.updateOrder(id: o.id, reference: "R2", quantity: 4, unitPrice: 30, discount: 0, total: 120)
+    let updated = OrderingApi.getOrderById(id: o.id)
     expect(updated.reference).toBe("R2")
     expect(updated.quantity).toBe(4)
     expect(updated.total.value).toBe(120)
@@ -100,17 +100,17 @@ system OrderingSystem {
     // Free adjacents: the second domain write site recomputes the same field
     // from the values the update just stored, and the declared find keys on the
     // column the update moved.
-    api.orders.applyDiscount(o, { amount: 20 })
-    let discounted = api.orders.getById(o)
+    OrderingApi.applyDiscount(id: o.id, amount: 20)
+    let discounted = OrderingApi.getOrderById(id: o.id)
     expect(discounted.total.value).toBe(100)
-    let byRef = api.ordering.getOrderByReference({ reference: "R2" })
+    let byRef = OrderingApi.getOrderByReference(reference: "R2")
     expect(byRef.total.value).toBe(100)
 
     // The lineage rides INSIDE the field's own carrier, and names this write
     // site's leaves with the values they held when the rule ran.  `adjust`
     // reads `total` (100) to write `total` (105): the input must say 100.
-    api.orders.adjust(o, { delta: 5 })
-    let adjusted = api.orders.getById(o)
+    OrderingApi.adjustOrder(id: o.id, delta: 5)
+    let adjusted = OrderingApi.getOrderById(id: o.id)
     expect(adjusted.total.value).toBe(105)
     expect(adjusted.total.lineage.computedValue).toBe(105)
     expect(adjusted.total.lineage.target.field).toBe("total")
@@ -121,26 +121,26 @@ system OrderingSystem {
     // sites have now touched `total` (a domain op, the crud update, a second
     // op) and the collection projection has to carry the final value like every
     // other read does.
-    let listed = api.orders.all()
+    let listed = OrderingApi.listOrders()
     expect(listed.items.length).toBe(1)
     expect(listed.total).toBe(1)
 
     // The aggregate arm of a union folds the carrier exactly as a read does.
-    let settled = api.orders.settle(o)
+    let settled = OrderingApi.settleOrder(id: o.id)
     expect(settled.type).toBe("Order")
     expect(settled.total.value).toBe(105)
     expect(settled.total.lineage.target.field).toBe("total")
 
     // A rule that reads no leaf records a lineage with no inputs.
-    api.orders.clear(o)
-    let cleared = api.orders.getById(o)
+    OrderingApi.clearOrder(id: o.id)
+    let cleared = OrderingApi.getOrderById(id: o.id)
     expect(cleared.total.value).toBe(0)
     expect(cleared.total.lineage.inputs.length).toBe(0)
 
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
-    expect(api.ordering.getOrderByReference({ reference: "R2" })).toThrow(404)
-    let empty = api.orders.all()
+    OrderingApi.destroyOrder(id: o.id)
+    expect(OrderingApi.getOrderById(id: o.id)).toThrow(404)
+    expect(OrderingApi.getOrderByReference(reference: "R2")).toThrow(404)
+    let empty = OrderingApi.listOrders()
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
   }

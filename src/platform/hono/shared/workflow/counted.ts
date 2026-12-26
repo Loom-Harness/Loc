@@ -80,7 +80,6 @@ export function countedEntryLines(
     acts,
     "this",
     undefined,
-    undefined,
     env.crossOrg,
     handleOf,
     undefined,
@@ -98,9 +97,19 @@ export function countedEntryLines(
     counts: true,
     lines: [
       ...(own.length > 0 ? ["    {", ...own, ...rendered, "    }"] : rendered),
-      ...h.limits.map((l) => takeLine(l, ctx, env.paramExprs, "    ", env.inDispatch)),
+      countLines(
+        h.limits.map((l) => takeLine(l, ctx, env.paramExprs, "      ", env.inDispatch)),
+        "    ",
+      ),
     ],
   };
+}
+
+/** An entry's counts, taken ahead of the request's transaction when the
+ *  request has a key (`counted`). */
+export function countLines(takes: readonly string[], pad: string): string {
+  const counted = ref(tsNamed(NODE_MODULES.work, "counted"));
+  return [`${pad}await ${counted}(${WORK}, async () => {`, ...takes, `${pad}});`].join("\n");
 }
 
 /** The count of a `rateLimited` clause.  A `dispatch<Record>` counts only when

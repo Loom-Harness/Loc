@@ -6,6 +6,7 @@ import {
   type SaveEntry,
   withParentFirstSaves,
 } from "../../ir/plan/index.js";
+import type { TenantLoop } from "../../ir/plan/tenant-loop.js";
 import type { ExprIR, WorkflowStmtIR } from "../../ir/types/loom-ir.js";
 import { walkWorkflowStmtsDeep } from "../../ir/util/walk.js";
 import {
@@ -42,6 +43,9 @@ import {
 
 type ByKind<K extends WorkflowStmtIR["kind"]> = Extract<WorkflowStmtIR, { kind: K }>;
 
+/** A `for` over a list the body bound. */
+type RowLoop = Extract<WorkflowStmtIR, { kind: "for-each"; over: "rows" }>;
+
 /** The statement kinds outside the required leaf tables: a workflow `send`.
  *  The `sequence` target carries it as an optional leaf, which a backend
  *  attaches to the targets of the bodies it renders sends in, and the
@@ -68,6 +72,12 @@ function pagedRouteOnly(st: ByKind<PagedRouteKind>): never {
   );
 }
 
+function unrenderedTenantLoop(st: TenantLoop): never {
+  throw new Error(
+    `internal: this target renders no loop over every tenant (\`for ${st.var} in ${st.varAggName}.all()\`)`,
+  );
+}
+
 function unrendered(st: ByKind<UnrenderedKind>): never {
   throw new Error(
     `workflow \`${st.kind}\` reached a backend emitter that does not render it; its backend attaches the leaves to every body that holds a send`,
@@ -88,7 +98,8 @@ type LeafPerKind<Rendered> = {
     WorkflowStmtIR["kind"],
     UnrenderedKind | PostFreezeWorkflowKind | PagedRouteKind
   > as LeafName<K>]: (
-    st: ByKind<K>,
+    // `forEach` renders a loop over rows; `forEachTenant` is a leaf of its own.
+    st: K extends "for-each" ? RowLoop : ByKind<K>,
     // biome-ignore lint/suspicious/noExplicitAny: each leaf declares its own trailing parameters
     ...rest: any[]
   ) => Rendered;
@@ -173,7 +184,12 @@ export interface WorkflowStmtTarget extends LeafPerKind<string[]> {
   /** `for-each`: `renderedBody` is the loop body already rendered at
    *  `indent + indentUnit` by the spine; the target wraps it in the backend's
    *  loop construct and appends the per-iteration saves. */
-  forEach(st: ByKind<"for-each">, indent: string, renderedBody: string[]): string[];
+  forEach(st: RowLoop, indent: string, renderedBody: string[]): string[];
+
+  /** `for o in Org.all()`: the loop over every tenant
+   *  (`src/ir/plan/tenant-loop.ts`), its body rendered as `forEach`'s is.  A
+   *  target without it refuses the statement: the validator already has. */
+  forEachTenant?(st: TenantLoop, indent: string, renderedBody: string[]): string[];
 
   /** `if-let`: `renderedThen` / `renderedElse` are the two branch bodies
    *  already rendered at `indent + indentUnit` by the spine. The target runs
@@ -388,7 +404,9 @@ function renderWorkflowStmtOwn(
         indent + target.indentUnit,
         st.savesPerIteration,
       );
-      return target.forEach(withParentFirstSaves(st) as typeof st, indent, body);
+      const loop = withParentFirstSaves(st) as typeof st;
+      if (loop.over === "rows") return target.forEach(loop, indent, body);
+      return target.forEachTenant?.(loop, indent, body) ?? unrenderedTenantLoop(loop);
     }
     case "if-let": {
       const inner = indent + target.indentUnit;
@@ -546,7 +564,7 @@ export interface WorkflowPipelineTarget extends LeafPerKind<PipelineStep[]> {
   resourceCall(st: ByKind<"resource-call">, scope: PipelineScope): PipelineStep[];
   domainServiceCall(st: ByKind<"domain-service-call">, scope: PipelineScope): PipelineStep[];
   notFound(st: ByKind<"not-found">, scope: PipelineScope): PipelineStep[];
-  forEach(st: ByKind<"for-each">, scope: PipelineScope, body: PipelineBody): PipelineStep[];
+  forEach(st: RowLoop, scope: PipelineScope, body: PipelineBody): PipelineStep[];
   ifLet(
     st: ByKind<"if-let">,
     scope: PipelineScope,
@@ -749,6 +767,7 @@ function lowerPipelineStmtOwn(
     case "send":
       return target.send(st, scope);
     case "for-each":
+      if (st.over === "tenants") return unrenderedTenantLoop(st);
       return target.forEach(st, scope, lowerPipelineBody(st.body, target, loopCarried(st)));
     case "if-let":
       return target.ifLet(

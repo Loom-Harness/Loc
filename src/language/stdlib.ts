@@ -30,7 +30,7 @@ export function stdFunctions(): ReadonlyMap<string, FunctionDecl> {
   const factory = shared.workspace.LangiumDocumentFactory;
   const out = new Map<string, FunctionDecl>();
   for (const [name, source] of Object.entries(STD_SOURCES)) {
-    const doc = factory.fromString<Model>(source, URI.parse(`memory:///loom-std/${name}.ddd`));
+    const doc = factory.fromString<Model>(source, URI.parse(`memory:///std/${name}.ddd`));
     const errors = doc.parseResult.parserErrors;
     if (errors.length > 0) {
       // A prelude that doesn't parse is a toolchain bug, not user error.

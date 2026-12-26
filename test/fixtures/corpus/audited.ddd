@@ -90,18 +90,18 @@ system AuditingSystem {
   // parity rule on every backend's behavioral leg (the structural gate is
   // test/conformance/create-required-parity.test.ts).
   test e2e "an audited command behaves like any other" against d {
-    let o = api.orders.create({ reference: "R1", quantity: 2 })
-    api.orders.cancel(o, { reason: 3 })
-    let read = api.orders.getById(o)
+    let o = OrderingApi.createOrder(reference: "R1", quantity: 2)
+    OrderingApi.cancelOrder(id: o.id, reason: 3)
+    let read = OrderingApi.getOrderById(id: o.id)
     expect(read.reference).toBe("R1")
     expect(read.status).toBe(3)
     // The declared find over the column the audited create wrote.
-    let byRef = api.ordering.getOrderByReference({ reference: "R1" })
+    let byRef = OrderingApi.getOrderByReference(reference: "R1")
     expect(byRef.status).toBe(3)
 
     // The LIST route — an ordinary read, and audit writes only on COMMANDS, so
     // it must not add a row to `audit_records` either.
-    let listed = api.orders.all()
+    let listed = OrderingApi.listOrders()
     expect(listed.items.length).toBe(1)
     expect(listed.total).toBe(1)
 
@@ -112,10 +112,10 @@ system AuditingSystem {
     // test had ever driven.  A backend that wrote the audit row AFTER the
     // delete (or outside the transaction) has an FK-less orphan or a lost row
     // here; a backend that failed the audit insert fails the delete with it.
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
-    expect(api.ordering.getOrderByReference({ reference: "R1" })).toThrow(404)
-    let empty = api.orders.all()
+    OrderingApi.destroyOrder(id: o.id)
+    expect(OrderingApi.getOrderById(id: o.id)).toThrow(404)
+    expect(OrderingApi.getOrderByReference(reference: "R1")).toThrow(404)
+    let empty = OrderingApi.listOrders()
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
   }
@@ -127,53 +127,53 @@ system AuditingSystem {
   // written — a difference that must be INVISIBLE on the response — so driving
   // exactly one of the three and not the others proved nothing.
   test e2e "the audited and unaudited commands of one aggregate behave alike" against d {
-    let s = api.shipments.create({ code: "SH-1", dispatched: false })
-    let read = api.shipments.getById(s)
+    let s = OrderingApi.createShipment(code: "SH-1", dispatched: false)
+    let read = OrderingApi.getShipmentById(id: s.id)
     expect(read.code).toBe("SH-1")
     expect(read.dispatched).toBe(false)
     // audited operation — the audit row commits in the same transaction, and
     // the response must look like any other 204.
-    api.shipments.dispatch(s)
-    let dispatched = api.shipments.getById(s)
+    OrderingApi.dispatchShipment(id: s.id)
+    let dispatched = OrderingApi.getShipmentById(id: s.id)
     expect(dispatched.dispatched).toBe(true)
     // the deliberately UNMARKED operation right beside it — same route shape,
     // same 204, no audit row.
-    api.shipments.retag(s, { code: "SH-2" })
-    let retagged = api.shipments.getById(s)
+    OrderingApi.retagShipment(id: s.id, code: "SH-2")
+    let retagged = OrderingApi.getShipmentById(id: s.id)
     expect(retagged.code).toBe("SH-2")
     // canonical crud update — also unaudited, and the third write route.
-    api.shipments.update(s, { code: "SH-3", dispatched: true })
-    let updated = api.shipments.getById(s)
+    OrderingApi.updateShipment(id: s.id, code: "SH-3", dispatched: true)
+    let updated = OrderingApi.getShipmentById(id: s.id)
     expect(updated.code).toBe("SH-3")
     expect(updated.dispatched).toBe(true)
-    let found = api.ordering.getShipmentByCode({ code: "SH-3" })
+    let found = OrderingApi.getShipmentByCode(code: "SH-3")
     expect(found.dispatched).toBe(true)
     // The list route on the per-command form: `Shipment` is NOT aggregate-wide
     // audited, so nothing on this read touches `audit_records` at all.
-    let listed = api.shipments.all()
+    let listed = OrderingApi.listShipments()
     expect(listed.items.length).toBe(1)
     expect(listed.total).toBe(1)
     // …and its canonical destroy, which — unlike `Order`'s — is UNAUDITED,
     // because on this aggregate only `dispatch` carries the marker.  The pair
     // of destroys across the two blocks is the audited/unaudited contrast on
     // the one command that removes its own subject.
-    api.shipments.destroy(s)
-    expect(api.shipments.getById(s)).toThrow(404)
-    expect(api.ordering.getShipmentByCode({ code: "SH-3" })).toThrow(404)
-    let empty = api.shipments.all()
+    OrderingApi.destroyShipment(id: s.id)
+    expect(OrderingApi.getShipmentById(id: s.id)).toThrow(404)
+    expect(OrderingApi.getShipmentByCode(code: "SH-3")).toThrow(404)
+    let empty = OrderingApi.listShipments()
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
   }
 
   test e2e "the trail holds the audited commands" against d {
-    let o = api.orders.create({ reference: "R1", quantity: 2 })
-    api.orders.cancel(o, { reason: 3 })
-    let trail = api.orders.history(o)
+    let o = OrderingApi.createOrder(reference: "R1", quantity: 2)
+    OrderingApi.cancelOrder(id: o.id, reason: 3)
+    let trail = OrderingApi.getOrderHistory(id: o.id)
     expect(trail.total).toBe(2)
     expect(trail.items.first().action).toBe("create")
-    let s = api.shipments.create({ code: "SH-1", dispatched: false })
-    api.shipments.dispatch(s)
-    let shipTrail = api.shipments.history(s)
+    let s = OrderingApi.createShipment(code: "SH-1", dispatched: false)
+    OrderingApi.dispatchShipment(id: s.id)
+    let shipTrail = OrderingApi.getShipmentHistory(id: s.id)
     expect(shipTrail.items.skip(shipTrail.total - 1).first().action).toBe("dispatch")
   }
 }

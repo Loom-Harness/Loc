@@ -406,7 +406,9 @@ export interface BoundedContextIR extends Sourced {
    *  of the context (`mountedSurfaceView`): `"unmounted"` when no api it serves
    *  covers the context, so no derived route is answered (history, projection
    *  and workflow reads included).  Absent outside a deployable's view. */
-  derivedSurface?: "unmounted" | { readonly api: string };
+  derivedSurface?:
+    | "unmounted"
+    | { readonly api: string; readonly writtenRoutes?: readonly string[] };
   /** Set by a live deployable's view of the context (`contextForDeployable`):
    *  a write that addresses an existing row passes the row's read gate before
    *  its own gates (`docs/auth.md` -> "Gate order").  Absent on a frozen
@@ -414,7 +416,7 @@ export interface BoundedContextIR extends Sourced {
   readsBeforeWrites?: true;
   /** App-wide resolved HTTP status for each structural-conflict built-in
    *  (`UniquenessConflict` / `ConcurrencyConflict` / `Disallowed` /
-   *  `ReferencedInUse` — expressible-builtins.md §3 / M-T3.4a). Folded across
+   *  `Referenced` — expressible-builtins.md §3 / M-T3.4a). Folded across
    *  every api (first-declared `httpStatus` wins), defaulting each to 409.
    *  The backend runtime arms + OpenAPI declarations for the hardcoded 409s read
    *  `structuralErrorStatuses?.[name] ?? 409` so the two cannot drift and

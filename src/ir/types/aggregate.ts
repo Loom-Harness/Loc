@@ -56,42 +56,6 @@ export interface AggregateIR extends Sourced {
   destroys: OperationIR[];
   parts: EntityPartIR[];
   tests: TestIR[];
-  /** Filter predicates contributed by `filter <expr>` declarations
-   * (hand-written or macro-emitted) on the aggregate, plus any
-   * propagated from the enclosing context.  Each entry is a lowered
-   * Loom expression evaluated against a lambda-bound row in the
-   * query layer.  Backends install them via their query-filter API
-   * (.NET: per-capability `HasQueryFilter` loops in OnModelCreating;
-   * Drizzle: query wrapper; Ecto: base query helper).
-   *
-   * Composes additively — N filters become N conjunctively-applied
-   * predicates at the storage layer. */
-  contextFilters: ExprIR[];
-  /** Per-`contextFilters` entry: set when that filter expression is
-   * *exactly* one named `criterion` reference — index-aligned with
-   * `contextFilters`, `undefined` for composed/anonymous predicates.
-   * Mirrors `FindIR.criterionRef` (the predicate itself stays inlined in
-   * `contextFilters`, so non-reifying consumers are unaffected).  Backends
-   * that reify capability filters consume this — the Hono repository calls
-   * the module-level `<name>Criterion` predicate fn instead of re-inlining
-   * the body (reified-criteria.md, the anonymous-`filter` row). */
-  contextFilterRefs: ({ name: string; args: ExprIR[] } | undefined)[];
-  /** Per-`contextFilters` entry: the name of the capability that contributed
-   * the filter (e.g. `softDeletable`), or `undefined` for a hand-written /
-   * context-level bare filter — index-aligned with `contextFilters`, set by the
-   * expander on the spliced `FilterDecl` and threaded through lowering.  This is
-   * the provenance the `ignoring <Cap>` bypass surface resolves against: a
-   * backend maps a bypassed capability name to the predicate(s) it owns.
-   * `contextFilterRefs` and this array always have exactly one slot per
-   * `contextFilters` entry; every writer that appends a filter appends both. */
-  contextFilterOrigins: (string | undefined)[];
-  /** The WRITE-scope predicate an INSTANCE mutation's command load must
-   *  satisfy, on top of the read filter the load already reuses on every
-   *  backend.  Set by enrichment for a `policy { deny write on X }` carve-out
-   *  (the always-false `buildDenyFilter` sentinel), a policy-composed write
-   *  scope, and the registry's member read (a write keeps the operating tenant's
-   *  row); `undefined` keeps the mutation seam identical to a read. */
-  writeScopeFilter?: ExprIR;
   /** The tenancy restriction exactly as `tenantOwned` (or the registry
    *  self-scope) declared it — the Floor of the row-scope law
    *  (`src/ir/plan/row-scope.ts`).  Set only where enrichment replaced that
@@ -123,9 +87,6 @@ export interface AggregateIR extends Sourced {
    * Composes additively — N stamping declarations yield N rule sets
    * concatenated per event. */
   contextStamps: ContextStampIR[];
-  /** `observe` members: bodies run after the write of their join points, in
-   *  the save's transaction.  Read through `src/ir/plan/observers.ts`. */
-  observers?: ObserverIR[];
   /** `observe onRead | onDisclose` members of the aggregate itself.  Read
    *  through `src/ir/plan/read-observers.ts`, which adds the context's. */
   readObservers?: ReadObserverIR[];
@@ -182,7 +143,9 @@ export interface AggregateIR extends Sourced {
    *  mounts none of its derived REST surface; `{ api }` naming the api whose
    *  surface the derived routes belong to, which is their OpenAPI tag.  Absent
    *  outside a deployable's view. */
-  derivedSurface?: "unmounted" | { readonly api: string };
+  derivedSurface?:
+    | "unmounted"
+    | { readonly api: string; readonly writtenRoutes?: readonly string[] };
   /** Set on a built-in aggregate (`src/util/builtin-aggregates.ts`): the
    *  runtime's own rows, read through the ordinary aggregate surface.  It has
    *  no table of its own, no Loom source, and its operations' effects are the

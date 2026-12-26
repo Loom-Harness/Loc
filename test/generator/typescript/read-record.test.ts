@@ -79,7 +79,7 @@ describe("read audit on node", () => {
 
   it("audit entries alone go out as one INSERT, with no transaction around it", () => {
     const recorder = files.get(RECORDER)!;
-    expect(recorder).toContain("new AuditEntryRepository(work).insertAll(entries)");
+    expect(recorder).toContain("await new AuditEntryRepository(work).insertAll(entries);");
     expect(recorder).not.toContain("transaction");
   });
 
@@ -88,7 +88,7 @@ describe("read audit on node", () => {
     const recorder = (await generateSystemFiles(model("", "is readAudited", emits))).get(RECORDER)!;
     expect(recorder).toContain('raised.push({ type: "Seen", shape: served.shape })');
     expect(recorder).toMatch(
-      /transaction\(async \(work\)[\s\S]*insertAll[\s\S]*work\.raise\(raisedBy\(work\.caller, raised\)\)/,
+      /work\.transaction\(async \(work\)[\s\S]*insertAll[\s\S]*work\.raise\(raisedBy\(work\.caller, raised\)\)/,
     );
   });
 });

@@ -77,8 +77,29 @@ export const messages = {
     "`auditable` is split into `timestamped` (createdAt/updatedAt) and `attributed` (createdBy/updatedBy, needs a principal). Write `is timestamped, attributed`, or only the one the row needs.",
   "loom.removed-versioned": () =>
     "`versioned` is spelled `optimisticallyConcurrent`. Write `is optimisticallyConcurrent`: a write then checks the version it read, and a stale one answers 409.",
+  "loom.removed-extern-last": (p: { name: unknown }) =>
+    `Handler '${p.name}' writes \`extern\` after its gates. It goes right after the signature: \`extern requires <expr>;\`.`,
   "loom.removed-macro-name": (p: { name: unknown; replacement: unknown }) =>
     `The macro '${p.name}' is spelled '${p.replacement}'.`,
+  "loom.removed-scaffold": (p: {
+    ui: unknown;
+    name: unknown;
+    items: unknown;
+    unrouted: unknown;
+    declare: unknown;
+    ambiguous: unknown;
+    added: unknown;
+  }) =>
+    `'${p.name}(…)' no longer builds pages: a ui names the apis it calls.  ` +
+    (p.unrouted
+      ? `No api routes ${p.unrouted}: declare ${p.declare}, then list it in \`ui ${p.ui} has pages(of: [...]), home\`.`
+      : p.ambiguous
+        ? `Several apis route ${p.ambiguous}: list the one the pages call in \`ui ${p.ui} has pages(of: [...]), home\`.`
+        : `Write \`ui ${p.ui} has ${p.items}\`.${
+            p.added
+              ? `  It builds pages for ${p.added} too, which the apis also route: unfold it and delete the ones you do not want.`
+              : ""
+          }`),
   "loom.removed-organization-context": () =>
     "'organizationContext.org' is now 'currentTenant' (the tenant this request operates in); " + // rename-tenant:keep
     "write 'currentTenant', and 'with currentTenant = <tenant id> { … }' to enter another tenant.",

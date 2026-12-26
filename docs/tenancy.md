@@ -25,10 +25,11 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 
 ```ddd
 system Billder {
-  user { id: guid  email: string  tenantId: string }
+  user { id: guid  email: string  tenantId: string  permissions: string[] }
 
   subdomain Billing {
     tenancy using Organization                  // the registry
+    permissions { orgFound }
     context Catalog has handlers {                              // shared data: no marker
       aggregate Plan is optimisticallyConcurrent { code: string  monthlyPrice: decimal }
     }
@@ -37,13 +38,13 @@ system Billder {
     }
     context Accounts has handlers {
       // The registry — named by `tenancy using`, no tenancy marker.  `has crud` is not
-      // decoration: the signup bootstrap two sections down turns on `POST
+      // decoration: the founding bootstrap two sections down turns on `POST
       // /tenants` existing, and an aggregate with no `create` emits a
       // read-only API.  `tenancy-owned.ddd` — the fixture that pins the
       // bootstrap end-to-end — declares it the same way.
       aggregate Organization is optimisticallyConcurrent, has crud { name: string }
-      // Founding a tenant is gated like any write; `true` is self-service signup.
-      policy { write Organization requires true }
+      // Founding a tenant is gated by a token permission: the new row has no tenant to hold a role in.
+      policy { write Organization requires currentUser.permissions.contains(permissions.orgFound) }
     }
   }
   storage primary { type: postgres }
@@ -71,7 +72,9 @@ system Billder {
   registry rung), so with no membership only a registry rung admits a caller,
   and such an entry carries `x-access-reason`.  The deployable needs
   `auth: required` and hosts the registry
-  (`loom.tenancy-registry-remote-unsupported` otherwise). Such a deployable has
+  (`loom.tenancy-registry-remote-unsupported` otherwise, which holds for a claim on a
+  deployable that serves tenant data too: a tenant is looked up in the registry). A
+  deployable that names its tenant by header or path has
   no home tenant and `x-tenant-context` is not used on it; a path source serves
   tenant-less routes outside the `/<tenant id>` prefix. The contract records the
   source as `x-tenant-source`, and `in { tenant: acme }` in a `test e2e` (`acme`
@@ -239,11 +242,13 @@ async all(): Promise<Organization[]> {
 So `GET /tenants/<own id>` → 200, `GET /tenants/<other id>` →
 404 (existence hidden), and the list contains exactly your own tenant.
 
-**Claim-less signup bootstrap.** Filters never gate creates and the registry
-carries no stamp, so `POST /tenants` works for any authenticated
-principal — including one whose token has **no (or a foreign) tenant claim**.
+**Founding needs no tenant claim.** Filters never gate creates and the registry
+carries no stamp, so `POST /tenants` admits any principal who passes the
+create's gate — including one whose token has **no (or a foreign) tenant claim**.
+Tenants are created by seed data or by a system admin; there is no self-service
+sign-up.
 The created tenant's `id` is then a valid `tenantId` claim value (that's the
-identity), closing the signup loop: create tenant → issue token with
+identity), closing the loop: create tenant → issue token with
 `tenantId = <tenant id>` → read it back. Pinned end-to-end by
 `test/e2e/tenancy-isolation.test.ts` (`LOOM_TENANCY_E2E=1`).
 
@@ -299,8 +304,8 @@ with a **uuid** tenancy claim, `00000000-0000-4000-8000-00000000de40`
 matches no registry row. A matching first-boot registry
 row ships through the ordinary seed path: enrichment appends a `raw` seed row
 (`id` = that uuid, a synthetic value for every other required scalar
-column) in its own dataset, `loomDemoTenant`, and the generated dev compose
-sets `SEED_DATA: "loomDemoTenant"` on the backend hosting the registry. Like
+column) in its own dataset, `demoTenant`, and the generated dev compose
+sets `SEED_DATA: "demoTenant"` on the backend hosting the registry. Like
 every non-`default` dataset it runs only when `SEED_DATA` names it, so a
 production boot never inserts a demo tenant. A registry whose required columns
 have no obvious synthetic value (a value object, an `X id` reference, a list),
@@ -885,20 +890,55 @@ workflow sweepRun {
 }
 ```
 
-### Writing to a row read across tenants
+### Writing to a row inside a tenant block
+
+A block writes the rows of the tenant it enters. Its gates ask the caller's role in
+that tenant, so a tenant-owned row the block did not read or create itself must be of
+that tenant too, whether it was read in the caller's own tenant, created there, or
+read with `ignoring`. Otherwise the request answers 403, and nothing the body wrote is
+kept (node). The block saves what it changes at its own end, in its tenant.
+
+```ddd
+let note = Note.get(cmd.note)                               // a note of the caller's tenant
+with currentTenant = cmd.org { note.stamp(cmd.text) }       // 403 when `cmd.org` is another tenant
+```
 
 `ignoring tenantOwned` (and `ignoring *`) widens a read. It admits no write: a
-row it answered is changed, saved or removed only inside a
-`with currentTenant = … { … }` block, in any workflow or handler body
-— timers and tenant-less listeners included (`loom.cross-tenant-write`). The
-block saves what it changes at its own end, in its tenant. At run time the row
-must be of the block's tenant: a block that names another tenant answers 403 and
-writes nothing of that row (node).
+row it answered is changed or removed only inside such a block, in any workflow or
+handler body — timers and tenant-less listeners included (`loom.cross-tenant-write`).
 
-Both halves follow the row, not the name of the read: through another `let`, an
+Both rules follow the row, not the name of the read: through another `let`, an
 `if let` or `match` over a local, a loop, and what a domain service reads or
-gives back. A row no name holds (`Jobs.remove(js.first)`) is refused inside a
-block too, since its tenant cannot be checked; bind it first.
+gives back. Inside a block, a row from outside it that no name holds
+(`Jobs.remove(js.first)`) is refused with the same code, since its tenant cannot be
+checked; bind it first. A name bound in a block does not outlive it.
+
+A block enters a tenant the registry holds and that is open. An id with no registry
+row, and a [closed](#closing-a-tenant) tenant, answer 403 and nothing the body wrote is
+kept, for every caller, the system included (node). The answer says only that the tenant
+cannot be entered; the log says which it was (`org_unknown_denied`,
+`org_closed_denied`). A row the same transaction has just written or removed counts. A
+listener that names no tenant of the registry is retried and parked like any other that
+fails. Only block entry asks this: a token may name a tenant the registry never held, and
+such a caller works in their own empty tenant.
+
+```ddd
+with currentTenant = cmd.org { let note = Note.create(text: cmd.text) }   // 403 when `cmd.org` is no `Org`
+```
+
+```ts
+// node, in runInOrg, before the body runs
+const state = await tenantState(target, handle);
+if (state !== "open") throw new ForbiddenError("Forbidden: the tenant cannot be entered");
+```
+
+A deployable that does not host the registry cannot ask it, so a block there is refused
+(`loom.tenancy-registry-remote-unsupported`). Put its context in the deployable that hosts
+the registry, or make the event `tenantOwned`: the listener then runs in the event's
+tenant and needs no block.
+
+The caller's membership role is read once when the request is admitted, and once at
+each block; a change to the membership counts from the next request or block.
 
 ```ddd
 let js = Job.all(ByCode("x")) ignoring tenantOwned
@@ -1043,8 +1083,8 @@ subdomain Labs {
     seed default raw { Lab delta { id: "00000000-0000-4000-8000-00000000ab01", name: "Delta" } }
   }
 }
-test e2e "a visit" against clinics { in { tenant: north }  let v = api.visits.create({ patient: "Eve" }) }
-test e2e "a sample" against labs { in { tenant: delta }  let s = api.samples.create({ code: "S-9" }) }
+test e2e "a visit" against clinics { in { tenant: north }  let v = ClinicApi.createVisit(patient: "Eve") }
+test e2e "a sample" against labs { in { tenant: delta }  let s = LabApi.createSample(code: "S-9") }
 ```
 ```ts
 // e2e/Health.e2e.test.ts
@@ -1148,8 +1188,8 @@ subdomain Core {
   the registry row, and a tenant with no row is not closed. Declare the registry
   `has crud(updateOnly: true)`.
 - **Where.** The deployable that hosts the registry answers whether a tenant is
-  closed. A deployable that serves tenant data without hosting a `softDeletable`
-  registry is refused (`loom.tenancy-registry-remote-unsupported`): it could not see
+  closed. A listener-only deployable that hosts tenant data without a `softDeletable`
+  registry is refused too (`loom.tenancy-registry-remote-unsupported`): it could not see
   the closing. Closing renders on `platform: node` and is refused on frozen targets
   (`loom.target-frozen-unsupported`).
 
@@ -1312,7 +1352,8 @@ An `emit` inside `with currentTenant = x { … }` raises its event in
 tenant `x` on behalf of the tenant the block was entered from. When the two tenants
 differ, the emit crosses tenants, and it passes only while they are partners:
 `x` holds a partner row naming the sending tenant, as the rows stand inside the
-emitting transaction. Between tenants that are not partners the emit is refused
+emitting transaction. A tenancy with no `partnership using` entry has no partner
+rows, so there such an emit is an error (`loom.cross-tenant-emit-unpartnered`). Between tenants that are not partners the emit is refused
 (403) and the body's work rolls back. A block entered from no tenant (a timer
 tick, a reaction to a shared event) sends from no tenant, so nothing is checked.
 
@@ -1682,8 +1723,8 @@ no masked field, since no caller's mask applies to a broadcast
 A reaction to a timer tick or a shared event is **tenant-less**: it runs
 as the system principal with no tenant, whichever tenant raised the event (its
 frame, the outbox row and the channel envelope all carry no tenant). It reads
-every registry row, so a per-tenant job iterates the registry, and every
-tenant's rows under `ignoring tenantOwned`, and does tenant work — creates a tenant-owned row,
+every registry row, and every tenant's rows under `ignoring tenantOwned`, and does
+tenant work — creates a tenant-owned row,
 raises a tenant event, sends a command — only inside a tenant scope block
 (`loom.tenantless-tenant-work`). A command whose handler touches shared data
 only, and raises shared events only, does no tenant work, so it may be sent
@@ -1710,6 +1751,45 @@ await inTenant(work, o.tenantId, { site: "Billing:1584" }, async (work) => {
 });
 ```
 
+### A job for every tenant
+
+A tenant-less body loops over the tenants themselves with `for o in <Registry>.all()`
+and enters each one:
+
+```ddd
+workflow Nightly {
+  run: Run id
+  create(t: NightTick) by t.run {
+    for o in Org.all() {
+      with currentTenant = o.id { send Ledger.CloseDay { day: t.at } }
+    }
+  }
+}
+```
+
+On node:
+
+```ts
+for await (const o of everyTenant(db)) {
+  await runInOrg(o.id, { site: "Directory:2000" }, async (currentUser) => {
+    void currentUser;
+    await dispatchCloseDay(db, events, { day: t.at }, currentUser);
+  }, db);
+}
+```
+
+- The platform reads the ids, page by page, and skips a [closed
+  tenant](#closing-a-tenant). No repository answers the loop, so no policy on the
+  registry applies to it, and the registry may sit in another context of the same
+  deployable.
+- `o` has its `id` and nothing else (`loom.tenant-loop-field`). Load the row
+  inside the block when the job needs more.
+- The loop runs only in a body that has no tenant (`loom.tenant-loop-placement`).
+  A request works in its caller's tenant, so it cannot list the others.
+- The reaction is one transaction: when one tenant's work fails, no tenant's
+  work is kept. To let each tenant succeed or fail on its own, raise an event in
+  the block and do the work in its listener, which runs once per tenant.
+
 ### The `with` statement
 
 `with currentTenant = <tenant id> { … }` runs its body in the named tenant in any workflow or handler body, a request frame included, and wraps the emits of an aggregate operation (see "Events between partner tenants"). The caller stays the caller. A block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; otherwise it is null there, as after a delivery between two tenants. An event the block raises in another tenant reaches it without the user, and inside the block filters, stamps, gates, masks and sends read the named tenant. Each entry writes a `tenant-override` log line; replacing a tenant the frame already has warns (`loom.with-tenant-override`) unless the block only raises events across tenants, entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
@@ -1729,9 +1809,10 @@ names the home tenant.
 
 ```ddd
 system TenantContext {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: string  permissions: string[] }
   subdomain Core {
     tenancy using Org
+    permissions { orgFound }
     context Books {
       aggregate Account is tenantOwned, optimisticallyConcurrent has crud {   // filter + stamp: currentTenant
         label: string
@@ -1739,7 +1820,7 @@ system TenantContext {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      policy { write Org requires true }   // any signed-in caller may found a tenant
+      policy { write Org requires currentUser.permissions.contains(permissions.orgFound) }
     }
   }
   // … an `auth: required`, `tenant: user.tenantId` deployable hosting Books

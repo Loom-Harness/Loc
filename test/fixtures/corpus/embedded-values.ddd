@@ -26,36 +26,34 @@ system EmbeddedValues {
   }
 
   test e2e "a value-object list round-trips on an embedded aggregate" against d {
-    let o = api.orders.create({
-      customer: "acme",
+    let o = ShopApi.createOrder(customer: "acme",
       charges: [
         { label: "freight, \"fragile\"", amount: "12.50", waived: false },
         { label: "duty {EU}", amount: "3.00", waived: true }
-      ]
-    })
-    let read = api.orders.getById(o)
+      ])
+    let read = ShopApi.getOrderById(id: o.id)
     expect(read.charges.length).toBe(2)
     expect(read.charges.first().label).toBe("freight, \"fragile\"")
     expect(read.charges.first().amount).toBe("12.5000")
     expect(read.charges.first().waived).toBe(false)
 
     // A change to something else keeps the list, in order.
-    api.orders.addLine(o, { sku: "A1" })
-    let lined = api.orders.getById(o)
+    ShopApi.addLine(id: o.id, sku: "A1")
+    let lined = ShopApi.getOrderById(id: o.id)
     expect(lined.lines.length).toBe(1)
     expect(lined.charges.length).toBe(2)
     expect(lined.charges.first().label).toBe("freight, \"fragile\"")
 
     // An update replaces it, and an empty list stays a list.
-    api.orders.update(o, { customer: "acme", charges: [{ label: "duty {EU}", amount: "4.00", waived: true }] })
-    let replaced = api.orders.getById(o)
+    ShopApi.updateOrder(id: o.id, customer: "acme", charges: [{ label: "duty {EU}", amount: "4.00", waived: true }])
+    let replaced = ShopApi.getOrderById(id: o.id)
     expect(replaced.charges.length).toBe(1)
     expect(replaced.charges.first().label).toBe("duty {EU}")
-    let none = api.orders.create({ customer: "beta", charges: [] })
-    expect(api.orders.getById(none).charges.length).toBe(0)
-    expect(api.orders.all().length).toBe(2)
-    api.orders.destroy(none)
-    expect(api.orders.getById(none)).toThrow(404)
+    let none = ShopApi.createOrder(customer: "beta", charges: [])
+    expect(ShopApi.getOrderById(id: none.id).charges.length).toBe(0)
+    expect(ShopApi.listOrders().length).toBe(2)
+    ShopApi.destroyOrder(id: none.id)
+    expect(ShopApi.getOrderById(id: none.id)).toThrow(404)
   }
 }
 

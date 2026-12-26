@@ -95,7 +95,8 @@ async function runOn(persistence) {
 
     const urls = DATABASES.map((n) => Object.assign(new URL(ADMIN_URL), { pathname: `/${n}` }).toString());
     const files = join(genDir, "uploads");
-    const env = { ...process.env, DEV_AUTH: "1", PORT: String(PORT), UPLOADS_DIR: files, FILES_DIR: files, DATABASE_URL: urls[0], DATABASE_URL_SECOND: urls[1] };
+    // Its own log level: a check that ran before this one may have silenced the process.
+    const env = { ...process.env, LOG_LEVEL: "info", DEV_AUTH: "1", PORT: String(PORT), UPLOADS_DIR: files, FILES_DIR: files, DATABASE_URL: urls[0], DATABASE_URL_SECOND: urls[1] };
     const base = `http://127.0.0.1:${PORT}`;
     const start = async () => {
       server = spawn("npm", ["run", "dev"], { cwd, env, stdio: "pipe", detached: true });
@@ -191,7 +192,7 @@ async function runOn(persistence) {
     });
     await hold("a row of the second database", (f) => create("/api/notes", { title: "n", scan: f }));
     for (const [where, op, table] of [
-      ["a folded projection", "show", "work.boards"],
+      ["a folded projection", "show", "work.overviews"],
       ["a workflow's state", "track", "work.trackers"],
       ["a workflow's stream", "log", "work.work_events"],
     ]) {
@@ -317,13 +318,13 @@ async function runOn(persistence) {
     const honest = await upload();
     const shower = await thing();
     await must("POST", `/api/things/${shower}/show`, { file: { ...honest, contentType: "image/png", size: 1 } });
-    await until("the board takes the file", () => rowNaming(first, "work.boards", honest));
-    const [board] = (await first.query("select file from work.boards where thing = $1", [shower])).rows;
-    check("event: the type and size are the upload's, not the caller's", board.file.contentType === honest.contentType && board.file.size === 5, board);
+    await until("the overview takes the file", () => rowNaming(first, "work.overviews", honest));
+    const [overview] = (await first.query("select file from work.overviews where thing = $1", [shower])).rows;
+    check("event: the type and size are the upload's, not the caller's", overview.file.contentType === honest.contentType && overview.file.size === 5, overview);
     const bobs = await upload("bob");
     const taken = await send("POST", `/api/things/${await thing()}/show`, { file: bobs });
     check("event: another user's upload is refused",
-      taken.status === 422 && !(await rowNaming(first, "work.boards", bobs)), taken);
+      taken.status === 422 && !(await rowNaming(first, "work.overviews", bobs)), taken);
 
     // Waiting for its row in a workflow, for longer than a day.
     const waiting = await upload();
@@ -340,8 +341,10 @@ async function runOn(persistence) {
     await stopServer(server);
     await waitForPortFree(PORT);
     await start();
-    await until("the server's look deletes the file", async () => (await record(last)) === "gone").catch(() => undefined);
-    check("start: the server looks when it starts", !there(last) && /"uploads_cleaned"/.test(log), await record(last));
+    // The look logs once it is through, which is after the record went.
+    const cleaned = () => /"uploads_cleaned"/.test(log);
+    await until("the server's look deletes the file", async () => (await record(last)) === "gone" && cleaned()).catch(() => undefined);
+    check("start: the server looks when it starts", !there(last) && cleaned(), { record: await record(last), there: there(last), logged: cleaned() });
   } catch (err) {
     check("harness", false, `${err instanceof Error ? err.stack : err}\n${err?.stdout ?? ""}${err?.stderr ?? ""}\n${log.slice(-2000)}`);
   } finally {

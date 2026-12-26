@@ -118,7 +118,7 @@ system SalesSystem {
           precondition quantityMustBePositive: qty > 0
           let product = Product.get(productId)
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
-          send AddLineOrder { id: order, productId: productId, qty: qty }
+          send AddLine { id: order, productId: productId, qty: qty }
           send ConfirmOrder { id: order }
         }
       }
@@ -154,19 +154,19 @@ system SalesSystem {
   // `against webApp` (Vue) lowers to Playwright page objects driven against the
   // built Vue bundle wired to the real Hono backend.
   test e2e "create a product and read it back" against api {
-    let p = api.products.create({ sku: "WIDGET-1", price: { amount: money("9.99"), currency: "USD" } })
-    let read = api.products.getById(p)
+    let p = SalesApi.createProduct(sku: "WIDGET-1", price: { amount: money("9.99"), currency: USD })
+    let read = SalesApi.getProductById(id: p.id)
     expect(read.sku).toBe("WIDGET-1")
   }
 
   test e2e "create, add a line to, and confirm an order" against api {
-    let prod = api.products.create({ sku: "WIDGET-2", price: { amount: money("5.00"), currency: "USD" } })
-    let cust = api.customers.create({ name: "Buyer", email: "buyer@acme.test" })
-    let ord = api.orders.create({ customerId: cust.id, status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
-    api.orders.addLine(ord, { productId: prod.id, qty: 3 })
-    api.orders.confirm(ord)
-    let read = api.orders.getById(ord)
-    expect(read.status).toBe("Confirmed")
+    let prod = SalesApi.createProduct(sku: "WIDGET-2", price: { amount: money("5.00"), currency: USD })
+    let cust = SalesApi.createCustomer(name: "Buyer", email: "buyer@acme.test")
+    let ord = SalesApi.createOrder(customerId: cust.id, status: Draft, placedAt: "2024-01-01T00:00:00Z")
+    SalesApi.addLine(id: ord.id, productId: prod.id, qty: 3)
+    SalesApi.confirmOrder(id: ord.id)
+    let read = SalesApi.getOrderById(id: ord.id)
+    expect(read.status).toBe(Confirmed)
     expect(read.lines.length).toBe(1)
   }
 

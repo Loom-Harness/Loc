@@ -67,12 +67,12 @@ describe("HEEx `Icon` — the builtin-registry lookup (F22)", () => {
     const { live } = await rendered(`Icon { name: "definitely-not-an-icon" }`);
     // Previously an empty span that reads on screen as a rendered icon.
     expect(live).toContain("unknown icon name 'definitely-not-an-icon'");
-    expect(live).toContain("loom.page-primitive-arg-invalid");
+    expect(live).toContain("[page-primitive-arg-invalid]");
   });
 
   it("still gives up when nothing is named at all", async () => {
     const { live } = await rendered(`Icon { }`);
     expect(live).toContain("Icon needs name: or svg:");
-    expect(live).toContain("loom.page-primitive-arg-missing");
+    expect(live).toContain("[page-primitive-arg-missing]");
   });
 });

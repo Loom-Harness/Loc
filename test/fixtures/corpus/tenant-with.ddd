@@ -34,6 +34,13 @@ system TenantWith {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
+      // The tenants the callers and the blocks name.
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+        Org { id: "00000000-0000-4000-8000-0000000000c3", name: "Initech" }
+        Org { id: "00000000-0000-4000-8000-0000000000d4", name: "Umbrella" }
+      }
       // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == admin }
     }
@@ -70,7 +77,14 @@ system TenantWith {
       aggregate Reminder is optimisticallyConcurrent has crud {
         invoice: string
         note: string
+        operation settle(): int or Settled {
+          if note == "settled" { fail Settled { invoice: invoice } }
+          note := "settled"
+          return 1
+        }
       }
+      error Settled { invoice: string }
+      criterion NotedOn(subject: string) of Reminder = this.invoice == subject
 
       event InvoiceOpened { number: string }
       event InvoiceQueued { number: string }
@@ -148,10 +162,81 @@ system TenantWith {
         }
         return 1
       }
+      // The loop saves `top` ahead of the rows that name it.  The service it is handed
+      // to afterwards cannot change it, so it is not saved a second time.
+      aggregate Link is optimisticallyConcurrent {
+        label: string
+        above: Link id?
+        create(label: string, above: Link id?) {
+          label := label
+          above := above
+        }
+      }
+      criterion Labelled(text: string) of Link = this.label == text
+      domainService Chains {
+        operation check(l: Link) { precondition l.label.length > 0 }
+      }
+      command Chain { label: string, over: string }
+      commandHandler ChainHandler(cmd: Chain): int {
+        let under = Link.all(Labelled(cmd.over))
+        let top = Link.create(label: cmd.label)
+        for u in under { let copy = Link.create(label: "under " + cmd.label, above: top.id) }
+        Chains.check(top)
+        return 1
+      }
+      // Three blocks bind one name to three rows: two created, one loaded.
+      command RemindInTurn { first: string, second: string, earlier: Reminder id }
+      commandHandler RemindInTurnHandler(cmd: RemindInTurn): int {
+        with currentTenant = cmd.first {
+          let row = Reminder.create(invoice: "in turn", note: "first")
+        }
+        with currentTenant = cmd.second {
+          let row = Reminder.create(invoice: "in turn", note: "second")
+        }
+        with currentTenant = cmd.first {
+          let row = Reminder.get(cmd.earlier)
+          row.update(invoice: "in turn", note: "changed")
+        }
+        return 1
+      }
+      // The same in the arms of an `if`, in a loop's body and in the arms of a `match`.
+      command RemindEach { subject: string, earlier: Reminder id, fresh: bool }
+      commandHandler RemindEachHandler(cmd: RemindEach): int {
+        if cmd.fresh {
+          let row = Reminder.create(invoice: cmd.subject, note: "from if")
+          row.update(invoice: cmd.subject, note: "fresh")
+        } else {
+          let row = Reminder.get(cmd.earlier)
+          row.update(invoice: cmd.subject, note: "again")
+        }
+        let noted = Reminder.all(NotedOn(cmd.subject))
+        for n in noted {
+          if n.note == "again" {
+            let row = Reminder.get(n.id)
+            row.update(invoice: cmd.subject, note: "looped")
+          } else {
+            let row = Reminder.create(invoice: cmd.subject + " copy", note: n.note)
+          }
+        }
+        let last = Reminder.get(cmd.earlier)
+        let settled = last.settle()
+        match settled {
+          int v => { let row = Reminder.create(invoice: cmd.subject, note: "settled now") }
+          Settled e => {
+            let row = Reminder.create(invoice: e.invoice, note: "settled before")
+            row.update(invoice: cmd.subject + " match", note: "settled before")
+          }
+        }
+        return 1
+      }
     }
   }
   api CoreApi has routes(of: Core) {
     route POST "/remind-org" send Billing.RemindOrg
+    route POST "/remind-in-turn" send Billing.RemindInTurn
+    route POST "/remind-each" send Billing.RemindEach
+    route POST "/chain" send Billing.Chain
+    httpStatus Settled -> 409
     route GET "/trail" -> Billing.Trail
     route POST "/post" send Billing.Post
     route POST "/post-as-janitor" send Billing.PostAsJanitor
@@ -171,97 +256,155 @@ system TenantWith {
   }
 
   test e2e "a with block creates each reminder in the named tenant, from a reactor and from a request" against d {
-    as { id: "alice", tenantId: "acme", role: "clerk" }
-    let a1 = api.invoices.create({ number: "A-1", amountDue: 5 })
-    let a2 = api.invoices.create({ number: "A-2", amountDue: 0 })
-    as { id: "bob", tenantId: "globex", role: "clerk" }
-    let g1 = api.invoices.create({ number: "G-1", amountDue: 7 })
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let a1 = CoreApi.createInvoice(number: "A-1", amountDue: 5)
+    let a2 = CoreApi.createInvoice(number: "A-2", amountDue: 0)
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    let g1 = CoreApi.createInvoice(number: "G-1", amountDue: 7)
 
-    as { id: "alice", tenantId: "acme", role: "clerk" }
-    let basic = api.plans.create({ code: "basic" })
-    api.plans.reprice(basic)
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let basic = CoreApi.createPlan(code: "basic")
+    CoreApi.repricePlan(id: basic.id)
 
     // Each tenant sees the one reminder for its own owing invoice.
-    expect(api.reminders.all().items.where(r => r.note == "repriced").count).toBe(1)
+    expect(CoreApi.listReminders().items.where(r => r.note == "repriced").count).toBe(1)
+    // The entries name the tenant here: a wire golden reads every guid as `<uuid>`.
     // The reaction entered each owing tenant once, as the system.  Alice caused it,
     // and only her own tenant is told.
-    as { id: "gaud", tenantId: "globex", role: "auditor" }
-    expect(api.billing.trail().items.where(e => e.kind == "override" && e.action == "remind").count).toBe(1)
-    as { id: "aud", tenantId: "acme", role: "auditor" }
-    expect(api.billing.trail().items.where(e => e.kind == "override" && e.action == "remind").count).toBe(1)
-    as { id: "alice", tenantId: "acme", role: "clerk" }
+    as { id: "gaud", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "auditor" }
+    expect(CoreApi.trail().items.where(e => e.kind == override && e.action == "remind" && e.operatingTenant == "00000000-0000-4000-8000-0000000000b2").count).toBe(1)
+    as { id: "aud", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
+    expect(CoreApi.trail().items.where(e => e.kind == override && e.action == "remind" && e.operatingTenant == "00000000-0000-4000-8000-0000000000a1").count).toBe(1)
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     // `remind` has no header gate and a shared event starts it: its instance
     // has no tenant, so nobody reads it.
-    expect(api.remind.instances().count()).toBe(0)
-    expect(api.remind.instance(basic)).toThrow(404)
+    expect(CoreApi.listRemindInstances().items.count()).toBe(0)
+    expect(CoreApi.getRemindInstance(id: basic.id)).toThrow(404)
     // The invoices' own routes, inside the caller's tenant.
-    expect(api.invoices.getById(a1).number).toBe("A-1")
-    api.invoices.update(a1, { number: "A-1b", amountDue: 5 })
-    expect(api.invoices.getById(a1).number).toBe("A-1b")
-    expect(api.invoices.all().total).toBe(2)
-    api.invoices.destroy(a2)
-    expect(api.invoices.getById(a2)).toThrow(404)
-    as { id: "bob", tenantId: "globex", role: "clerk" }
-    expect(api.reminders.all().items.where(r => r.note == "repriced").count).toBe(1)
+    expect(CoreApi.getInvoiceById(id: a1.id).number).toBe("A-1")
+    CoreApi.updateInvoice(id: a1.id, number: "A-1b", amountDue: 5)
+    expect(CoreApi.getInvoiceById(id: a1.id).number).toBe("A-1b")
+    expect(CoreApi.listInvoices().total).toBe(2)
+    CoreApi.destroyInvoice(id: a2.id)
+    expect(CoreApi.getInvoiceById(id: a2.id)).toThrow(404)
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    expect(CoreApi.listReminders().items.where(r => r.note == "repriced").count).toBe(1)
 
     // A request frame: acme's caller puts a reminder into globex.  The row is
     // globex's, acme still sees only its own, and the caller stays alice.
-    as { id: "alice", tenantId: "acme", role: "clerk" }
-    let sent = api.billing.remindOrgHandler({ org: "globex", note: "from acme" })
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let sent = CoreApi.remindOrgHandler(org: "00000000-0000-4000-8000-0000000000b2", note: "from acme")
     expect(sent).toBe(1)
-    expect(api.reminders.all().items.where(r => r.note == "from acme").count).toBe(0)
-    as { id: "bob", tenantId: "globex", role: "clerk" }
-    expect(api.reminders.all().items.where(r => r.note == "from acme").count).toBe(1)
+    expect(CoreApi.listReminders().items.where(r => r.note == "from acme").count).toBe(0)
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    expect(CoreApi.listReminders().items.where(r => r.note == "from acme").count).toBe(1)
   }
 
   test e2e "each entry into a tenant leaves an override entry there, also when the block fails" against d {
-    as { id: "dora", tenantId: "umbrella", role: "auditor" }
-    let before = api.billing.trail().total
+    as { id: "dora", tenantId: "00000000-0000-4000-8000-0000000000d4", role: "auditor" }
+    let before = CoreApi.trail().total
 
-    as { id: "alice", tenantId: "acme", role: "clerk" }
-    expect(api.billing.trail()).toThrow(403)
-    expect(api.billing.remindOrgHandler({ org: "umbrella", note: "kept" })).toBe(1)
-    expect(api.billing.remindOrgHandler({ org: "umbrella", note: "refused" })).toThrow(422)
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(CoreApi.trail()).toThrow(403)
+    expect(CoreApi.remindOrgHandler(org: "00000000-0000-4000-8000-0000000000d4", note: "kept")).toBe(1)
+    expect(CoreApi.remindOrgHandler(org: "00000000-0000-4000-8000-0000000000d4", note: "refused")).toThrow(422)
 
-    as { id: "dora", tenantId: "umbrella", role: "auditor" }
+    as { id: "dora", tenantId: "00000000-0000-4000-8000-0000000000d4", role: "auditor" }
     expect(before).toBe(0)
-    let trail = api.billing.trail()
+    let trail = CoreApi.trail()
     expect(trail.total).toBe(2)
-    expect(trail.items.where(e => e.kind == "override" && e.targetType == "Org" && e.targetId == "umbrella" && e.action == "RemindOrgHandler").count).toBe(2)
-    expect(api.reminders.all().items.count).toBe(1)
+    expect(trail.items.where(e => e.kind == override && e.targetType == "Org" && e.targetId == "00000000-0000-4000-8000-0000000000d4" && e.action == "RemindOrgHandler" && e.operatingTenant == "00000000-0000-4000-8000-0000000000d4").count).toBe(2)
+    expect(CoreApi.listReminders().items.count).toBe(1)
     // Entries belong to the tenant entered.
-    as { id: "alice", tenantId: "acme", role: "auditor" }
-    expect(api.billing.trail().items.where(e => e.targetId == "umbrella").count).toBe(0)
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
+    expect(CoreApi.trail().items.where(e => e.targetId == "00000000-0000-4000-8000-0000000000d4").count).toBe(0)
   }
 
   test e2e "an event raised in a create body reacts in the new row's tenant" against d {
-    as { id: "carol", tenantId: "initech", role: "clerk" }
-    let i = api.invoices.create({ number: "I-1", amountDue: 0 })
-    expect(api.reminders.all().items.where(r => r.invoice == "I-1" && r.note == "opened").count).toBe(1)
-    expect(api.reminders.all().items.where(r => r.invoice == "I-1" && r.note == "queued").count).toBe(1)
-    as { id: "bob", tenantId: "globex", role: "clerk" }
-    expect(api.reminders.all().items.where(r => r.invoice == "I-1").count).toBe(0)
+    as { id: "carol", tenantId: "00000000-0000-4000-8000-0000000000c3", role: "clerk" }
+    let i = CoreApi.createInvoice(number: "I-1", amountDue: 0)
+    expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1" && r.note == "opened").count).toBe(1)
+    expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1" && r.note == "queued").count).toBe(1)
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1").count).toBe(0)
   }
 
   test e2e "a row saved in another tenant delivers its events there with no user" against d {
-    as { id: "alice", tenantId: "acme", role: "clerk" }
-    expect(api.billing.postHandler({ org: "globex", text: "flyer" })).toBe(1)
-    expect(api.billing.postAsJanitorHandler({ org: "globex", text: "swept" })).toBe(1)
-    expect(api.heards.all().total).toBe(0)
-    as { id: "bob", tenantId: "globex", role: "clerk" }
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(CoreApi.postHandler(org: "00000000-0000-4000-8000-0000000000b2", text: "flyer")).toBe(1)
+    expect(CoreApi.postAsJanitorHandler(org: "00000000-0000-4000-8000-0000000000b2", text: "swept")).toBe(1)
+    expect(CoreApi.listHeards().total).toBe(0)
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     // No user crosses: each reaction's save is stamped by the system id.
-    let system = api.heards.all({ sort: "text", dir: "asc" }).items.where(h => h.createdBy == "00000000-0000-0000-0000-000000000000")
+    let system = CoreApi.listHeards(sortKey: "text", sortDir: "asc").items.where(h => h.createdBy == "00000000-0000-0000-0000-000000000000")
     expect(system.where(h => h.text == "posted flyer").count).toBe(1)
     expect(system.where(h => h.text == "filed flyer").count).toBe(1)
     expect(system.where(h => h.text == "flashed flyer").count).toBe(1)
     expect(system.count).toBe(6)
 
     // In the caller's own tenant nothing crosses: the user stays the cause.
-    expect(api.billing.postHandler({ org: "globex", text: "own" })).toBe(1)
-    let mine = api.heards.all({ sort: "text", dir: "asc" }).items.where(h => h.createdBy == "bob")
+    expect(CoreApi.postHandler(org: "00000000-0000-4000-8000-0000000000b2", text: "own")).toBe(1)
+    let mine = CoreApi.listHeards(sortKey: "text", sortDir: "asc").items.where(h => h.createdBy == "bob")
     expect(mine.where(h => h.text == "posted own").count).toBe(1)
     expect(mine.where(h => h.text == "filed own").count).toBe(1)
     expect(mine.where(h => h.text == "flashed own").count).toBe(1)
+  }
+
+  test e2e "blocks beside each other may bind one name to different rows" against d {
+    as { id: "stan", tenantId: "stark", role: "clerk" }
+    let earlier = CoreApi.createReminder(invoice: "own", note: "earlier")
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    expect(CoreApi.remindInTurnHandler(first: "stark", second: "wayne", earlier: earlier.id)).toBe(1)
+    as { id: "stan", tenantId: "stark", role: "clerk" }
+    let there = CoreApi.listReminders().items.where(r => r.invoice == "in turn")
+    expect(there.count).toBe(2)
+    expect(there.where(r => r.note == "first").count).toBe(1)
+    expect(CoreApi.getReminderById(id: earlier.id).note).toBe("changed")
+    as { id: "wanda", tenantId: "wayne", role: "clerk" }
+    let other = CoreApi.listReminders().items.where(r => r.invoice == "in turn")
+    expect(other.count).toBe(1)
+    expect(other.first().note).toBe("second")
+  }
+
+  test e2e "a created row handed to a service after its save is stored once" against d {
+    as { id: "hank", tenantId: "pym", role: "clerk" }
+    let first = CoreApi.createLink(label: "first")
+    expect(CoreApi.getLinkById(id: first.id).label).toBe("first")
+    expect(CoreApi.chainHandler(label: "second", over: "first")).toBe(1)
+    let links = CoreApi.listLinks().items
+    expect(links.count).toBe(3)
+    let top = links.where(l => l.label == "second").first()
+    expect(links.where(l => l.label == "under second").first().above).toBe(top.id)
+    // Another tenant's caller finds none of these rows to copy.
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    CoreApi.chainHandler(label: "elsewhere", over: "first")
+    expect(CoreApi.listLinks().items.count).toBe(1)
+    expect(CoreApi.getLinkById(id: first.id)).toThrow(404)
+  }
+
+  test e2e "arms and loop bodies may bind one name to different rows too" against d {
+    as { id: "olive", tenantId: "oscorp", role: "clerk" }
+    let row = CoreApi.createReminder(invoice: "own", note: "earlier")
+    CoreApi.remindEachHandler(subject: "r", earlier: row.id, fresh: true)
+    // The branch's row, the loop's copy of it, and the match's.
+    expect(CoreApi.listReminders().items.where(r => r.note == "fresh").count).toBe(2)
+    expect(CoreApi.listReminders().items.where(r => r.invoice == "r copy").count).toBe(1)
+    expect(CoreApi.listReminders().items.where(r => r.note == "settled now").count).toBe(1)
+    expect(CoreApi.getReminderById(id: row.id).note).toBe("settled")
+    CoreApi.remindEachHandler(subject: "r2", earlier: row.id, fresh: false)
+    // The other branch changed the row and the loop changed it again.
+    expect(CoreApi.getReminderById(id: row.id).invoice).toBe("r2")
+    expect(CoreApi.getReminderById(id: row.id).note).toBe("settled")
+    expect(CoreApi.settleReminder(id: row.id)).toThrow(409)
+    // Another tenant's caller reaches none of its rows.
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    expect(CoreApi.settleReminder(id: row.id)).toThrow(404)
+    expect(CoreApi.remindEachHandler(subject: "x", earlier: row.id, fresh: false)).toThrow(404)
+    expect(CoreApi.remindInTurnHandler(first: "globex", second: "globex", earlier: row.id)).toThrow(404)
+    as { id: "olive", tenantId: "oscorp", role: "clerk" }
+    // Settled already: the arm of the error creates its own row.
+    CoreApi.remindEachHandler(subject: "r3", earlier: row.id, fresh: true)
+    expect(CoreApi.listReminders().items.where(r => r.invoice == "r3 match" && r.note == "settled before").count).toBe(1)
   }
 }
 
@@ -276,6 +419,7 @@ language Domain {
 language Domain {
   term noteOpened { plural: noteOpeneds }
   term Flyer { plural: Flyers }
+  term Link { plural: Links }
   term Heard { plural: Heards }
   term collect { plural: collects }
   term noteQueued { plural: noteQueueds }

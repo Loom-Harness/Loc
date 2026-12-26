@@ -98,12 +98,12 @@ export async function runSaveOutboxChecks() {
     mkdirSync(join(genDir, "d", "shopping"), { recursive: true });
     writeFileSync(
       join(genDir, "d", "shopping", "imported-handler-impl.ts"),
-      `import { Cart } from "./cart";
+      `import { newCart } from "./cart.gates";
 import type { ImportedCtx, ImportedResult } from "./imported-handler-contract";
 
 export async function importedImpl(_request: object, ctx: ImportedCtx): Promise<ImportedResult> {
-  const cart = Cart.create({});
-  await ctx.repositories.carts.save(cart);
+  const cart = await newCart(ctx.work, {});
+  await ctx.repositories.carts.insert(cart);
   ctx.emit({ type: "CartTouched", cart: cart.id });
   return cart.id;
 }

@@ -74,7 +74,7 @@ interface StampEntry {
  *  access (`tenantId := currentUser.tenantId`) is NOT bare: it must read
  *  that claim off the full ambient principal instead (collapsing it to the
  *  actor id stamps a guid the tenancy read filter never matches). */
-function isBareCurrentUserRef(value: ExprIR): boolean {
+export function isBareCurrentUserRef(value: ExprIR): boolean {
   return value.kind === "ref" && value.refKind === "current-user";
 }
 
@@ -108,7 +108,7 @@ function entriesFor(
 
 /** The insert-branch field set: the create-event fields only.  Deduped by
  *  field name. */
-export function insertStampEntries(agg: EnrichedAggregateIR): StampEntry[] {
+function insertStampEntries(agg: EnrichedAggregateIR): StampEntry[] {
   const byField = new Map<string, StampEntry>();
   for (const ev of stampEventsFor("insert")) {
     for (const e of entriesFor(agg.contextStamps, ev)) byField.set(e.field, e);
@@ -120,7 +120,7 @@ export function insertStampEntries(agg: EnrichedAggregateIR): StampEntry[] {
  *  create-only fields (createdAt/createdBy) are deliberately omitted so the
  *  upsert's `set` leaves them at their on-disk values — the drizzle analog of
  *  `@Column(updatable = false)` / EF's create-only switch arm. */
-export function updateStampEntries(agg: EnrichedAggregateIR): StampEntry[] {
+function updateStampEntries(agg: EnrichedAggregateIR): StampEntry[] {
   const byField = new Map<string, StampEntry>();
   for (const ev of stampEventsFor("update")) {
     for (const e of entriesFor(agg.contextStamps, ev)) byField.set(e.field, e);
@@ -269,29 +269,6 @@ export function stampReflectLines(
     ];
   });
   return [...slot, ...methods];
-}
-
-/** True when an `onUpdate` stamp writes a field no `onCreate` stamp writes: a
- *  single `em.upsert` payload cannot carry it (the payload is also the INSERT
- *  row, which must not run the update stamp), so the save probes for the
- *  existing row first. */
-export function hasUpdateOnlyStamps(agg: EnrichedAggregateIR): boolean {
-  const created = new Set(insertStampEntries(agg).map((e) => e.field));
-  return updateStampEntries(agg).some((e) => !created.has(e.field));
-}
-
-/** The `em.upsert` payload of an audited aggregate: the insert-stamped row,
- *  overlaid with the update stamps when `existedVar` says the row exists. */
-export function stampUpsertCall(
-  agg: EnrichedAggregateIR,
-  row: string,
-  existedVar: string,
-  by?: string,
-): string {
-  if (!hasUpdateOnlyStamps(agg)) return stampInsertCall(agg, row, by);
-  // The `existed` arm evaluates the insert stamps only to keep the row's
-  // shape, so neither of its calls writes back to the instance.
-  return `${existedVar} ? { ...${rawInsertCall(agg, row, by)}, ...${rawUpdateCall(agg, row, by)} } : ${stampInsertCall(agg, row, by)}`;
 }
 
 /** The save-site call stamping a row about to be UPDATEd for `agg`. */

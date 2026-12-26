@@ -27,10 +27,11 @@ import { build, transform } from "esbuild";
 import { execFileSync, fork } from "node:child_process";
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, fileProbesOf, otherTenantCredentials, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
 import { copyHatches, localesBeside, writeCaseSource } from "./case-source.mjs";
+import { replaceAmbientCaller } from "./ambient-caller.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 const { OUTBOX_PENDING_PREDICATE } = await import(new URL("../../out/util/channels.js", import.meta.url).href);
 import { authzLadderTail, makeWireGate, recorderPreamble } from "./wire-differential.mjs";
@@ -48,6 +49,7 @@ import { runBrowserBackplaneChecks } from "./browser-backplane.mjs";
 import { runRealtimeGateChecks } from "./realtime-gate.mjs";
 import { runRealtimeOrgChecks } from "./realtime-org.mjs";
 import { runTenantGateChecks } from "./tenant-gate.mjs";
+import { runTestMemberHookChecks } from "./test-member-hook.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runClosedOrgChecks } from "./closed-org.mjs";
 import { runHandlerHistoryChecks } from "./handler-history.mjs";
@@ -63,6 +65,8 @@ import { runFoldConcurrencyChecks } from "./fold-concurrency.mjs";
 import { runSaveAfterDeleteChecks } from "./save-after-delete.mjs";
 import { runSeedRefusedChecks } from "./seed-refused.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
+import { runEventlogDestroyChecks } from "./eventlog-destroy.mjs";
+import { runTimerPrincipalChecks } from "./timer-principal.mjs";
 import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
 import { runSaveOutboxChecks } from "./save-outbox-atomic.mjs";
 import { runReactorEmitChecks } from "./reactor-emits.mjs";
@@ -85,6 +89,8 @@ import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
 // this leg relied on it being on by default, so it now opts in explicitly.
 optInTestReset();
+// The generated `/openapi.json` answers a scrape credential only.
+process.env.SCRAPE_TOKEN ??= "behavioural-scrape";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -256,6 +262,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
 ${recorderPreamble()}
 ${MIGRATOR_IMPORT}
 ${SCHEMA_AGREEMENT_IMPORT}
+import { servedDocumentGaps } from ${J(join(HERE, "served-document.mjs"))};
 import { loadApiTests } from ${J(join(REPO, "web/src/testing/run-api-tests.ts"))};
 import { createHarness, runTests } from ${J(join(REPO, "web/src/testing/harness.ts"))};
 import { computeVerification } from ${J(join(REPO, "src/verify/verification.ts"))};
@@ -325,6 +332,13 @@ export async function run() {
     ${authMode === "oidc" ? `for (const r of await probeCodeFlow({ request: (p, init) => app.fetch(new Request("http://localhost:3000" + p, init)), oidc: ${J({ issuer: oidc?.issuer, principals: oidc?.principals, token: oidc?.token, idToken: oidc?.idToken })}, sessionDepth: true })) out.push(r);` : ""}
   }
 
+  // The document the app serves, held against the reference its model renders.
+  {
+    const __served = await (await app.fetch(new Request("http://localhost:3000/openapi.json", { headers: { authorization: "Bearer " + process.env.SCRAPE_TOKEN } }))).json();
+    const __reference = JSON.parse(readFileSync(${J(join(deplDir, "..", "contracts", `${basename(deplDir)}.openapi.json`))}, "utf8"));
+    const __gaps = servedDocumentGaps(__served, __reference);
+    out.push({ tier: "probe", name: "the served document answers what the reference declares", status: __gaps.length === 0 ? "pass" : "fail", ...(__gaps.length === 0 ? {} : { error: __gaps.join("\\n") }) });
+  }
   const req = createRequire(import.meta.url);
   for (const uf of UNIT_FILES) {
     const built = await esbuildBuild({ entryPoints: [uf], bundle: true, format: "cjs", platform: "node", packages: "external", alias: { vitest: SHIM }, write: false, logLevel: "silent" });
@@ -456,6 +470,9 @@ async function runCase(c) {
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", srcPath, "-o", genDir], { stdio: "pipe" });
     fakes = await startSidecars(srcPath, c.source, { genDir, caseName: c.name });
     const deplDir = findNodeDeployable(genDir);
+    // `run-ambient-caller.mjs` sets it.
+    if (process.env.LOOM_OTHER_AMBIENT_CALLER === "1" && !replaceAmbientCaller(deplDir))
+      process.stdout.write("  ambient caller: not replaced, nobody signs in\n");
     const e2eDir = join(genDir, "e2e");
     // Tiers are DERIVED from the emitted file map, not declared: a system that
     // emits an e2e suite runs the api tier; one that emits unit tests runs the
@@ -725,6 +742,28 @@ if (runsCheck("consumed-fold")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// `destroy` removes an event-sourced row's stream (eventlog-destroy.mjs).
+if (runsCheck("eventlog-destroy")) {
+  process.stdout.write("\n▶ eventlog-destroy\n");
+  const checks = await runEventlogDestroyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A timer's listener runs as the system principal (timer-principal.mjs).
+if (runsCheck("timer-principal")) {
+  process.stdout.write("\n▶ timer-principal\n");
+  const checks = await runTimerPrincipalChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 if (runsCheck("delivery-relay")) {
   process.stdout.write("\n▶ delivery-relay\n");
   const checks = await runDeliveryChecks();
@@ -732,7 +771,7 @@ if (runsCheck("delivery-relay")) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
   }
-  deliveryFailed = checks.length === 0 || checks.some((c) => !c.ok) ? 1 : 0;
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
 // A publish ahead of the broker connection waits for it (redis-publish-ready.mjs).
@@ -811,6 +850,18 @@ if (runsCheck("history-actors")) {
 if (runsCheck("membership-default-deny")) {
   process.stdout.write("\n▶ membership-default-deny\n");
   const checks = await runMembershipDefaultDenyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The member-seating test hook (test-member-hook.mjs): an app started as it
+// ships has no such route, which a suite that needs the hook cannot show.
+if (runsCheck("test-member-hook")) {
+  process.stdout.write("\n▶ test-member-hook\n");
+  const checks = await runTestMemberHookChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

@@ -46,9 +46,14 @@ import { Tariff } from ${J(join(dir, "people/tariff.ts"))};
 import { TariffRepository } from ${J(join(dir, "people/tariff.repository.ts"))};
 import { runCommand } from ${J(join(dir, "platform/obs/command.ts"))};
 import { ambientWork } from ${J(join(dir, "platform/ambient-work.ts"))};
+import { pass as mark } from ${J(join(dir, "platform/gate.ts"))};
+import { unboundedWork } from ${J(join(dir, "platform/work.ts"))};
 import { openAccountHistory, openTariffHistory } from ${J(join(dir, "people/history.store.ts"))};
 
 const A1 = ${J(A1)}, B1 = ${J(B1)};
+
+// A row as its gates module marks it, for a store without an entry.
+const pass = (row, as) => mark(unboundedWork(null, () => null, null), row, as);
 
 export async function run() {
   process.env.HISTORY_PSEUDONYM_KEY = ${J(KEY)};
@@ -68,7 +73,7 @@ export async function run() {
     const lineages = async () => (await pg.query("select * from people.provenance_records")).rows;
     const create = (label) => as("carol", A1, A1, "create", () => db.transaction(async (tx) => {
       const a = Account.create({ label, phone: "555-0100" });
-      await accounts(tx).save(a);
+      await accounts(tx).insert(pass(a, "new"));
       return await accounts(tx).getById(a.id);
     }));
     const tick = () => new Promise((r) => setTimeout(r, 5));
@@ -85,7 +90,7 @@ export async function run() {
     const charged = await as("sam", B1, A1, "charge", () => db.transaction(async (tx) => {
       const a = await accounts(tx).getById(one.id);
       a.charge(5);
-      await accounts(tx).save(a);
+      await accounts(tx).save(pass(a, "changed"));
       await openAccountHistory(tx).lineage(a);
       await openAccountHistory(tx).lineage(a);
       return a;
@@ -102,7 +107,7 @@ export async function run() {
     await as("carol", A1, A1, "charge", () => db.transaction(async (tx) => {
       const a = await accounts(tx).getById(one.id);
       a.charge(1);
-      await accounts(tx).save(a);
+      await accounts(tx).save(pass(a, "changed"));
       await openAccountHistory(tx).lineage(a);
       throw new Error("undo");
     })).catch((err) => { if (err.message !== "undo") throw err; });
@@ -137,7 +142,7 @@ export async function run() {
 
     const shared = await as("sam", B1, B1, "create", () => db.transaction(async (tx) => {
       const t = Tariff.create({ code: "T" });
-      await new TariffRepository(ambientWork(tx, NoopDomainEventDispatcher)).save(t);
+      await new TariffRepository(ambientWork(tx, NoopDomainEventDispatcher)).insert(pass(t, "new"));
       return t;
     }));
     const [tariff] = await openTariffHistory(db).trail(shared);

@@ -153,7 +153,7 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
       expect(repo, `${file} emitted`).not.toEqual("");
       const fn = `${table.slice(0, -1)}Scope`;
       expect(repo, `${file} reads through its scope helper`).toContain(
-        `${fn}({ by: this.work.caller })`,
+        `${fn}({ by: this.#work.caller })`,
       );
       expect(scopeFn(files, fn), `${fn} scopes by tenant on the shared table`).toContain(
         "eq(schema.vehicles.tenantId, whose(use).operatingTenant)",

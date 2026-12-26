@@ -26,7 +26,6 @@ import { peelNullable } from "../../../../ir/types/wire-types.js";
 import type { EntryResult } from "../../../../ir/util/entry-result.js";
 import { routedAbsenceAnswers404 } from "../../../../ir/util/handler-contracts.js";
 import { workflowEmits } from "../../../../ir/util/walk.js";
-import { writeScopeContext } from "../../../../ir/util/write-scope-guards.js";
 import { FIND_ABSENT_DETAIL } from "../../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
 import { bodyActs } from "../body-acts.js";
@@ -177,7 +176,6 @@ export function routeBody(at: {
   // — a row outside the write scope, a later row's precondition — rolls back
   // the rows it already changed.  The body renders into `out` at the plain
   // indent and is re-indented into the transaction callback below.
-  const writeScope = writeScopeContext(h.statements, ctx);
   const role = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
   // A command handler runs in one transaction, so its history rows commit with
   // the change they record.
@@ -235,7 +233,6 @@ export function routeBody(at: {
           byIdLoadScope(h, ctx),
           acts,
           "this",
-          writeScope,
           bodySends(
             h.statements,
             records,

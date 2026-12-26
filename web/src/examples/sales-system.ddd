@@ -140,7 +140,7 @@ system SalesSystem {
           precondition quantityMustBePositive: qty > 0
           let product = Product.get(productId)
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
-          send AddLineOrder { id: order, productId: productId, qty: qty }
+          send AddLine { id: order, productId: productId, qty: qty }
           send ConfirmOrder { id: order }
         }
       }
@@ -181,14 +181,14 @@ system SalesSystem {
   // in the playground's Tests tab — the API suite against the booted PGlite
   // runtime, the UI suite by driving the preview iframe.
   test e2e "create a product and read it back" against api {
-    let p = api.products.create({ sku: "WIDGET-1", price: { amount: money("9.99"), currency: "USD" } })
-    let read = api.products.getById(p)
+    let p = SalesApi.createProduct(sku: "WIDGET-1", price: { amount: money("9.99"), currency: USD })
+    let read = SalesApi.getProductById(id: p.id)
     expect(read.sku).toBe("WIDGET-1")
     // The canonical `update` (`POST /api/products/{id}/update` → 204, empty
     // body) carries the `Money` value object inbound and must land it: the
     // crud write path of this example had no caller at all.
-    api.products.update(p, { sku: "WIDGET-1B", price: { amount: money("12.50"), currency: "EUR" } })
-    let updated = api.products.getById(p)
+    SalesApi.updateProduct(id: p.id, sku: "WIDGET-1B", price: { amount: money("12.50"), currency: EUR })
+    let updated = SalesApi.getProductById(id: p.id)
     expect(updated.sku).toBe("WIDGET-1B")
     expect(updated.price.amount).toBe("12.5000")
 
@@ -200,12 +200,12 @@ system SalesSystem {
     // one row it created is the whole table; the product is also the one no
     // order line references, which matters because `OrderLine.productId` is a
     // real foreign key.
-    let listed = api.products.all()
+    let listed = SalesApi.listProducts()
     expect(listed.items.length).toBe(1)
     expect(listed.total).toBe(1)
-    api.products.destroy(p)
-    expect(api.products.getById(p)).toThrow(404)
-    let empty = api.products.all()
+    SalesApi.destroyProduct(id: p.id)
+    expect(SalesApi.getProductById(id: p.id)).toThrow(404)
+    let empty = SalesApi.listProducts()
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
   }
@@ -214,16 +214,16 @@ system SalesSystem {
   // a runtime caller: a plain-scalar aggregate and the one whose update input
   // spans an id reference, an enum and a timestamp at once.
   test e2e "update a customer and an order through the crud write path" against api {
-    let cust = api.customers.create({ name: "Updatable", email: "up@acme.test" })
-    api.customers.update(cust, { name: "Updated", email: "up2@acme.test" })
-    let readCust = api.customers.getById(cust)
+    let cust = SalesApi.createCustomer(name: "Updatable", email: "up@acme.test")
+    SalesApi.updateCustomer(id: cust.id, name: "Updated", email: "up2@acme.test")
+    let readCust = SalesApi.getCustomerById(id: cust.id)
     expect(readCust.name).toBe("Updated")
     expect(readCust.email).toBe("up2@acme.test")
 
-    let ord = api.orders.create({ customerId: cust.id, status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
-    api.orders.update(ord, { customerId: cust.id, status: "Cancelled", placedAt: "2024-02-02T12:30:00Z" })
-    let readOrd = api.orders.getById(ord)
-    expect(readOrd.status).toBe("Cancelled")
+    let ord = SalesApi.createOrder(customerId: cust.id, status: Draft, placedAt: "2024-01-01T00:00:00Z")
+    SalesApi.updateOrder(id: ord.id, customerId: cust.id, status: Cancelled, placedAt: "2024-02-02T12:30:00Z")
+    let readOrd = SalesApi.getOrderById(id: ord.id)
+    expect(readOrd.status).toBe(Cancelled)
     expect(readOrd.customerId).toBe(cust.id)
 
     // The list and delete paths of the two remaining aggregates, in the order
@@ -231,33 +231,33 @@ system SalesSystem {
     // foreign key, so the order goes first and only then the customer it
     // pointed at.  The delete-then-list pair proves the row actually left the
     // table rather than only stopping resolving by id.
-    let orders = api.orders.all()
+    let orders = SalesApi.listOrders()
     expect(orders.items.length).toBe(1)
     expect(orders.total).toBe(1)
-    api.orders.destroy(ord)
-    expect(api.orders.getById(ord)).toThrow(404)
-    let noOrders = api.orders.all()
+    SalesApi.destroyOrder(id: ord.id)
+    expect(SalesApi.getOrderById(id: ord.id)).toThrow(404)
+    let noOrders = SalesApi.listOrders()
     expect(noOrders.items.length).toBe(0)
     expect(noOrders.total).toBe(0)
 
-    let customers = api.customers.all()
+    let customers = SalesApi.listCustomers()
     expect(customers.items.length).toBe(1)
     expect(customers.total).toBe(1)
-    api.customers.destroy(cust)
-    expect(api.customers.getById(cust)).toThrow(404)
-    let noCustomers = api.customers.all()
+    SalesApi.destroyCustomer(id: cust.id)
+    expect(SalesApi.getCustomerById(id: cust.id)).toThrow(404)
+    let noCustomers = SalesApi.listCustomers()
     expect(noCustomers.items.length).toBe(0)
     expect(noCustomers.total).toBe(0)
   }
 
   test e2e "create, add a line to, and confirm an order" against api {
-    let prod = api.products.create({ sku: "WIDGET-2", price: { amount: money("5.00"), currency: "USD" } })
-    let cust = api.customers.create({ name: "Buyer", email: "buyer@acme.test" })
-    let ord = api.orders.create({ customerId: cust.id, status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
-    api.orders.addLine(ord, { productId: prod.id, qty: 3 })
-    api.orders.confirm(ord)
-    let read = api.orders.getById(ord)
-    expect(read.status).toBe("Confirmed")
+    let prod = SalesApi.createProduct(sku: "WIDGET-2", price: { amount: money("5.00"), currency: USD })
+    let cust = SalesApi.createCustomer(name: "Buyer", email: "buyer@acme.test")
+    let ord = SalesApi.createOrder(customerId: cust.id, status: Draft, placedAt: "2024-01-01T00:00:00Z")
+    SalesApi.addLine(id: ord.id, productId: prod.id, qty: 3)
+    SalesApi.confirmOrder(id: ord.id)
+    let read = SalesApi.getOrderById(id: ord.id)
+    expect(read.status).toBe(Confirmed)
     expect(read.lines.length).toBe(1)
   }
 

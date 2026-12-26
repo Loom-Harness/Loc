@@ -73,7 +73,23 @@ export function instanceRecord(wf: WorkflowIR, ctx: BoundedContextIR): TypeIR | 
  *  form, and its ids and enums as the columns' text. */
 export function instanceInBody(row: string, wf: WorkflowIR, ctx: BoundedContextIR): string {
   if (wf.eventSourced) return row;
-  const fields = (wf.stateFields ?? []).flatMap((f) => {
+  return converted(row, ctx, wf.stateFields ?? []);
+}
+
+/** The instance `row` as its record's serializer takes it: the state the record names,
+ *  as a body holds it. */
+export function instanceOnRecord(row: string, wf: WorkflowIR, ctx: BoundedContextIR): string {
+  if (wf.eventSourced) return row;
+  const named = new Set(wf.instanceWireShape?.map((f) => f.name));
+  return converted(
+    row,
+    ctx,
+    (wf.stateFields ?? []).filter((f) => named.has(f.name)),
+  );
+}
+
+function converted(row: string, ctx: BoundedContextIR, state: readonly FieldIR[]): string {
+  const fields = state.flatMap((f) => {
     if (storedUnlikeDomain(f.type, ctx)) return [];
     const value = hydrateFieldExpr(f, row, ctx, false, domainTypeRef);
     return value === `${row}.${f.name}` ? [] : [`${f.name}: ${value}`];
@@ -86,7 +102,8 @@ const recordsInstances = (wf: { readonly name: string }, ctx: EnrichedBoundedCon
   recordsState({ kind: "workflow", name: wf.name }, declarerIn(ctx, "workflows", wf));
 
 /** How the serializer of `wf`'s instances names the one it answers, showing `fields`;
- *  undefined where nobody records them.  Another tenant's instance is never read, so
+ *  undefined where nobody records them, which is the only place a record may leave the
+ *  key out (`loom.disclosure-unnamed`).  Another tenant's instance is never read, so
  *  the entry belongs to the tenant the reader works in; one no tenant started is
  *  recorded there too. */
 export function servedInstance(
@@ -131,6 +148,6 @@ export function instanceAnswer(
 ): string {
   const served = recordsInstances(wf, ctx) ? servedArg : "";
   return instanceRecord(wf, ctx)
-    ? `${ref(tsNamed(contextModules(home).recordWires, recordWireName(instanceRecordName(wf.name))))}(${instanceInBody(row, wf, ctx)}${served})`
+    ? `${ref(tsNamed(contextModules(home).recordWires, recordWireName(instanceRecordName(wf.name))))}(${instanceOnRecord(row, wf, ctx)}${served})`
     : `${ref(tsNamed(NODE_MODULES.workflowWires, instanceWireName(wf)))}(${row}${served})`;
 }

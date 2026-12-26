@@ -585,9 +585,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     expect(paths.some((p) => /customer/i.test(p))).toBe(true);
     expect(paths.some((p) => /party\.routes/i.test(p))).toBe(true);
     const idx = files.get("api/host/app.ts") ?? "";
-    expect(idx).toMatch(
-      /app\.route\("\/api\/parties", partyRoutes\(new PartyRepository\(ambientWork\(db, events\)\)\)\)/,
-    );
+    expect(idx).toContain('app.route("/api/parties", partyRoutes())');
     // …but on Hono it DOES emit the polymorphic read home: the `Party` union
     // + a read-only `PartyRepository` that delegates to the concrete repos
     // (the `find all Party` reader — covered in detail below).
@@ -598,7 +596,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
   it("emits a TPC base reader: `find all Party` delegates to each concrete repo", async () => {
     const files = await generateSystemFiles(OWN_TABLE);
     const union = files.get("api/parties/party.ts") ?? "";
-    expect(union).toMatch(/export type Party = Customer/);
+    expect(union).toMatch(/export type Party = ReadOnlyCustomer/);
     // Not a `kind`-discriminated shared table — resolved per-table.
     expect(union).toMatch(/each concrete is its own table/);
     const reader = files.get("api/parties/party.repository.ts") ?? "";
@@ -844,7 +842,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     const files = await generateSystemFiles(TPH);
     // The abstract base's discriminated-union type.
     const union = files.get("api/parties/party.ts") ?? "";
-    expect(union).toMatch(/export type Party = Customer \| Supplier;/);
+    expect(union).toMatch(/export type Party = ReadOnlyCustomer \| ReadOnlySupplier;/);
     // A read-only repository that reads the shared table ONCE per read and
     // hydrates each row as its `kind` — one global order and page window.  The
     // restrictions it applies are pinned in hono-tph-capability-filter.test.ts.
@@ -857,7 +855,9 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
       /from\(schema\.parties\)[^;]*\.orderBy\(asc\(schema\.parties\.id\)\)\.limit\(pageSize\)\.offset\(offset\)/,
     );
     expect(reader).toMatch(/switch \(root\.kind\)/);
-    expect(reader).toMatch(/case "Customer": return \[storedRow\(Customer\._rehydrate\(/);
+    expect(reader).toMatch(
+      /case "Customer": return \[asLoaded\(this\.#work, Customer\._rehydrate\(/,
+    );
     expect(reader, "no per-subtype read concatenated").not.toMatch(/this\.customerRepo\.all\(\)/);
   });
 

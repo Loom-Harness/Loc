@@ -57,6 +57,10 @@ describe("the table", () => {
       line: 'import { gatedAsync } from "../platform/gate";',
       admits: ["sales/order.gates.ts"],
     },
+    "only a store module (`*.store.ts`, `*.repository.ts`) loads": {
+      line: 'import { asLoaded } from "../platform/gate";',
+      admits: ["sales/order.repository.ts"],
+    },
     "only `platform/auth/callers.ts` says": {
       line: 'import { reactionScope } from "../platform/store";',
       admits: ["platform/auth/callers.ts", "platform/ambient-work.ts"],
@@ -109,10 +113,6 @@ describe("the table", () => {
     "only a store or a gates module": {
       line: 'import { own } from "../platform/work";',
       admits: ["sales/order.repository.ts", "sales/order.gates.ts"],
-    },
-    "only a store module (`*.store.ts`, `*.repository.ts`) says": {
-      line: 'import { storedRow } from "../platform/row";',
-      admits: ["sales/totals.store.ts", "sales/order.repository.ts"],
     },
     "a new module takes the `work` of its entry": {
       line: 'import { ambientWork } from "../platform/ambient-work";',

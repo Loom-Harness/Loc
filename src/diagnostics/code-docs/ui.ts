@@ -22,6 +22,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.component-unknown-arg": "15-ui-pages-structure.md#component--reusable-region-tree",
   "loom.component-missing-body": "15-ui-pages-structure.md#component--reusable-region-tree",
   "loom.ui-body-statement-kind": "15-ui-pages-structure.md#state--derived--action",
+  "loom.ui-listener-tagged-field": "15-ui-pages-structure.md#state--derived--action",
+  "loom.ui-effect-in-body": "15-ui-pages-structure.md#state--derived--action",
   "loom.ui-assign-not-state": "15-ui-pages-structure.md#state--derived--action",
   "loom.ui-find-call-arity": "15-ui-pages-structure.md#queryview--page-parameters",
   "loom.ui-body-feature-unsupported": "15-ui-pages-structure.md#state--derived--action",
@@ -57,4 +59,10 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.ui-gate-expr-unsupported": "15-ui-pages-structure.md#page--route-title-body",
   "loom.ui-this-unbound": "15-ui-pages-structure.md#page--route-title-body",
   "loom.component-shadows-stdlib": "15-ui-pages-structure.md#component--reusable-region-tree",
+  // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
+  // Ruling D1 — reactors run as the system principal.
+  // The target-agnostic `match await` subject gate (audit F66) — the reference
+  // section that spells the one supported shape.
+  "loom.async-effect-subject-unsupported":
+    "15-ui-pages-structure.md#effect-markers-and-match-await",
 };

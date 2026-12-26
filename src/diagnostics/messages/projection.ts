@@ -65,7 +65,27 @@ export const messages = {
   }) =>
     `queryHandler '${p.name}' returns a \`paged\` result, and field '${p.field}' of its query record '${p.record}' ` +
     `collides with the paging query parameter '${p.key}' every paged read adds (${p.reserved}) — the request ` +
-    `would carry two values for one query key.  Rename the field (e.g. '${p.field}Filter').`,
+    `would carry two values for one query key.  Write it as '${p.key}' to declare the paging parameter itself, ` +
+    `or rename the field (e.g. '${p.field}Filter').`,
+  "loom.paged-param-reserved#no-sort": (p: { name: unknown; record: unknown; field: unknown }) =>
+    `queryHandler '${p.name}' answers rows in the order of the read itself, so field '${p.field}' of its query ` +
+    `record '${p.record}' would sort nothing.  Declare 'page' and 'pageSize' only.`,
+  "loom.paged-param-reserved#control-type": (p: {
+    name: unknown;
+    record: unknown;
+    field: unknown;
+    type: unknown;
+  }) =>
+    `field '${p.field}' of query record '${p.record}' is the paging parameter of queryHandler '${p.name}'.  ` +
+    `Declare it '${p.field}: ${p.type}' (or '${p.type}?'), with no default: a request that leaves it off ` +
+    `gets the first page at the standard size.`,
+  "loom.paged-param-reserved#control-read": (p: {
+    name: unknown;
+    param: unknown;
+    field: unknown;
+  }) =>
+    `queryHandler '${p.name}' reads '${p.param}.${p.field}', but the paged read takes the paging parameters of ` +
+    `its query record by itself.  Drop the read: \`let r = Order.all(<Criterion>(…))\` answers the requested page.`,
   "loom.paged-param-reserved#criterion": (p: {
     name: unknown;
     findName: unknown;
@@ -208,6 +228,15 @@ export const messages = {
     `projection '${p.name}': 'select ${p.field} = …' is a grouping key that can be absent, but the ` +
     `row declares '${p.field}: ${p.type}' required, so the group of rows without a value has no ` +
     `answer. Declare '${p.field}: ${p.type}?'.`,
+  "loom.projection-select-optional#masked": (p: {
+    reader: unknown;
+    name: unknown;
+    field: unknown;
+    type: unknown;
+  }) =>
+    `'${p.reader}' reads '${p.field}' of projection '${p.name}', which is null to a ` +
+    `caller the \`mask unless\` on its source refuses, but the row declares '${p.field}: ${p.type}' ` +
+    `required. Declare '${p.field}: ${p.type}?'.`,
   "loom.projection-aggregate-arity#count": (p: { name: unknown; field: unknown }) =>
     `projection '${p.name}': 'select ${p.field} = count(…)' passes a column to 'count', which ` +
     `takes none — 'count()' counts the rows (per group under 'group by'), never the values of ` +
@@ -529,7 +558,7 @@ export const messages = {
   // declines to render a construct.  They are unusual in this catalog:
   // today they are attached at the EMISSION site (`giveUp()` in
   // `src/generator/_walker/give-up.ts` renders the code into the
-  // `loom:unrendered [<code>] …` comment) rather than raised as a
+  // `unrendered: [<code>] …` comment) rather than raised as a
   // diagnostic, because codegen has no diagnostic channel.  The wording
   // still lives here, for the one reason the catalog exists: the text a
   // user reads about a `loom.*` code must have exactly one home, whichever

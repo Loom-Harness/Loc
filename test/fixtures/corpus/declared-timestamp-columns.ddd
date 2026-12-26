@@ -35,19 +35,19 @@ system DeclaredTimestamps {
   }
 
   test e2e "declared timestamp-named columns round-trip on a root and a part" against d {
-    let c = api.carts.create({ name: "c", insertedAt: "2024-01-02T03:04:05Z" })
-    api.carts.addLine(c, { sku: "A", at: "2024-02-03T04:05:06Z" })
-    let read = api.carts.getById(c)
+    let c = CartsApi.createCart(name: "c", insertedAt: "2024-01-02T03:04:05Z")
+    CartsApi.addLine(id: c.id, sku: "A", at: "2024-02-03T04:05:06Z")
+    let read = CartsApi.getCartById(id: c.id)
     expect(read.insertedAt).toBeSameInstant("2024-01-02T03:04:05Z")
     expect(read.lines.length).toBe(1)
     expect(read.lines.first().insertedAt).toBeSameInstant("2024-02-03T04:05:06Z")
     expect(read.lines.first().updatedAt).toBeSameInstant("2024-02-03T04:05:06Z")
-    api.carts.update(c, { name: "c2", insertedAt: "2025-05-06T07:08:09Z" })
-    let listed = api.carts.all()
+    CartsApi.updateCart(id: c.id, name: "c2", insertedAt: "2025-05-06T07:08:09Z")
+    let listed = CartsApi.listCarts()
     expect(listed.items.length).toBe(1)
     expect(listed.items.first().insertedAt).toBeSameInstant("2025-05-06T07:08:09Z")
-    api.carts.destroy(c)
-    expect(api.carts.all().items.length).toBe(0)
+    CartsApi.destroyCart(id: c.id)
+    expect(CartsApi.listCarts().items.length).toBe(0)
   }
 }
 

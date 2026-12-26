@@ -1,0 +1,464 @@
+{
+  "case": "refusal-params-in-blocks",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/products",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/products/reprice-as-payroll",
+      "status": 422,
+      "body": {
+        "code": "Shop.Product.rule.dearer",
+        "detail": "Dearer",
+        "errors": [
+          {
+            "code": "Shop.Product.rule.dearer",
+            "message": "Dearer",
+            "params": {
+              "cost": 412,
+              "to": 1
+            },
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/products/reprice-as-payroll",
+        "params": {
+          "cost": 412,
+          "to": 1
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/products/reprice-there",
+      "status": 422,
+      "body": {
+        "code": "Shop.Product.rule.dearer",
+        "detail": "Dearer",
+        "errors": [
+          {
+            "code": "Shop.Product.rule.dearer",
+            "message": "Dearer",
+            "params": {
+              "cost": 412,
+              "to": 1
+            },
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/products/reprice-there",
+        "params": {
+          "cost": 412,
+          "to": 1
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/products/reprice-there-as-payroll",
+      "status": 422,
+      "body": {
+        "code": "Shop.Product.rule.dearer",
+        "detail": "Dearer",
+        "errors": [
+          {
+            "code": "Shop.Product.rule.dearer",
+            "message": "Dearer",
+            "params": {
+              "cost": 412,
+              "to": 1
+            },
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/products/reprice-there-as-payroll",
+        "params": {
+          "cost": 412,
+          "to": 1
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/products/reprice-as-payroll-there",
+      "status": 422,
+      "body": {
+        "code": "Shop.Product.rule.dearer",
+        "detail": "Dearer",
+        "errors": [
+          {
+            "code": "Shop.Product.rule.dearer",
+            "message": "Dearer",
+            "params": {
+              "to": 1
+            },
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/products/reprice-as-payroll-there",
+        "params": {
+          "to": 1
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/products/{id}",
+      "status": 200,
+      "body": {
+        "cost": null,
+        "id": "<volatile:key>",
+        "name": "Lamp",
+        "price": 900,
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/products/reprice-as-payroll",
+      "status": 422,
+      "body": {
+        "code": "Shop.Product.rule.dearer",
+        "detail": "Dearer",
+        "errors": [
+          {
+            "code": "Shop.Product.rule.dearer",
+            "message": "Dearer",
+            "params": {
+              "to": 1
+            },
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/products/reprice-as-payroll",
+        "params": {
+          "to": 1
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/products/reprice-there",
+      "status": 422,
+      "body": {
+        "code": "Shop.Product.rule.dearer",
+        "detail": "Dearer",
+        "errors": [
+          {
+            "code": "Shop.Product.rule.dearer",
+            "message": "Dearer",
+            "params": {
+              "to": 1
+            },
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/products/reprice-there",
+        "params": {
+          "to": 1
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/products/reprice-there-as-payroll",
+      "status": 422,
+      "body": {
+        "code": "Shop.Product.rule.dearer",
+        "detail": "Dearer",
+        "errors": [
+          {
+            "code": "Shop.Product.rule.dearer",
+            "message": "Dearer",
+            "params": {
+              "to": 1
+            },
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/products/reprice-there-as-payroll",
+        "params": {
+          "to": 1
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/products/reprice-as-payroll-there",
+      "status": 422,
+      "body": {
+        "code": "Shop.Product.rule.dearer",
+        "detail": "Dearer",
+        "errors": [
+          {
+            "code": "Shop.Product.rule.dearer",
+            "message": "Dearer",
+            "params": {
+              "to": 1
+            },
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/products/reprice-as-payroll-there",
+        "params": {
+          "to": 1
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/products/reprice-as-payroll",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/products/{id}",
+      "status": 200,
+      "body": {
+        "cost": null,
+        "id": "<volatile:key>",
+        "name": "Lamp",
+        "price": 950,
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/products",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/products/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Product {id} not found",
+        "instance": "/api/products/{id}",
+        "params": {
+          "type": "Shop.Product"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/products/reprice-as-payroll",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Product {id} not found",
+        "instance": "/api/products/reprice-as-payroll",
+        "params": {
+          "type": "Shop.Product"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/products/reprice-there",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Product {id} not found",
+        "instance": "/api/products/reprice-there",
+        "params": {
+          "type": "Shop.Product"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/products/reprice-there",
+      "status": 422,
+      "body": {
+        "code": "Shop.Product.rule.dearer",
+        "detail": "Dearer",
+        "errors": [
+          {
+            "code": "Shop.Product.rule.dearer",
+            "message": "Dearer",
+            "params": {
+              "to": 1
+            },
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/products/reprice-there",
+        "params": {
+          "to": 1
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/products/reprice-there-as-payroll",
+      "status": 422,
+      "body": {
+        "code": "Shop.Product.rule.dearer",
+        "detail": "Dearer",
+        "errors": [
+          {
+            "code": "Shop.Product.rule.dearer",
+            "message": "Dearer",
+            "params": {
+              "to": 1
+            },
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/products/reprice-there-as-payroll",
+        "params": {
+          "to": 1
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/products/reprice-as-payroll-there",
+      "status": 422,
+      "body": {
+        "code": "Shop.Product.rule.dearer",
+        "detail": "Dearer",
+        "errors": [
+          {
+            "code": "Shop.Product.rule.dearer",
+            "message": "Dearer",
+            "params": {
+              "to": 1
+            },
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/products/reprice-as-payroll-there",
+        "params": {
+          "to": 1
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "PATCH",
+      "path": "/api/products",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/products",
+        "instance": "/api/products",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/products",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/products",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin",
+        "tenantId": "<volatile:key>"
+      }
+    }
+  ]
+}

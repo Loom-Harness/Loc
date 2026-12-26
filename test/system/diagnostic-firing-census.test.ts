@@ -489,7 +489,7 @@ ${
   opts.e2eTest
     ? `
   test e2e "wire" against d {
-    let wo = api.workOrders.create({ reference: "WO-1", status: Draft })
+    let wo = WorkApi.createWorkOrder(reference: "WO-1", status: Draft)
 ${opts.e2eTest}
   }`
     : ""
@@ -764,7 +764,7 @@ system S {
   resource tasksState { for: TasksCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
   deployable tasksApi { platform: node, contexts: [TasksCtx], dataSources: [tasksState], serves: TasksApi, port: 3002 }
-  ui Web { page Board { route: "/board"
+  ui Web { page Overview { route: "/overview"
     action go() { match await NotesApi.createNote(title: "x", colour: "r") { } }
     body: Stack { Button { "Go", onClick: go } } } }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web { NotesApi: api }, port: 3001 }
@@ -803,7 +803,7 @@ system S {
   resource tasksState { for: TasksCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
   deployable tasksApi { platform: node, contexts: [TasksCtx], dataSources: [tasksState], serves: TasksApi, port: 3002 }
-  ui Web { page Board { route: "/board"
+  ui Web { page Overview { route: "/overview"
     action go() { match await NotesApi.createNot(title: "x") { } }
     body: Stack { Button { "Go", onClick: go } } } }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web { NotesApi: api }, port: 3001 }
@@ -818,7 +818,7 @@ system S {
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
-  ui Web { page Board { route: "/board"
+  ui Web { page Overview { route: "/overview"
     action go() { NotesApi.createNote(title: "x") }
     body: Stack { Button { "Go", onClick: go } } } }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web { NotesApi: api }, port: 3001 }
@@ -833,9 +833,9 @@ system S {
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
-  ui Web { page Board { route: "/board"
+  ui Web { page Overview { route: "/overview"
     state { blocked: bool = true }
-    action go() { blocked := !(can NotesApi.createNote("x")) }
+    action go() { blocked := !(can NotesApi.createNote(id: "x")) }
     body: Stack { Button { "Go", onClick: go } } } }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web { NotesApi: api }, port: 3001 }
 }
@@ -882,7 +882,7 @@ system S {
     aggregate Note has crud { title: string }
   } }
   api NotesApi has routes(of: Notes)
-  ui Web { page Board { route: "/board"
+  ui Web { page Overview { route: "/overview"
     use notes = NotesApi
     body: Stack { Text { "x" } } } }
 }
@@ -1102,8 +1102,8 @@ system S {
   resource cState { for: C, kind: state, use: primary }
   deployable api { platform: node, contexts: [C], dataSources: [cState], serves: A, port: 3000 }
   test e2e "read" against api {
-    let t = api.things.create({ label: "x" })
-    expect(api.things.getById(t)).toBeCached()
+    let t = A.createThing(label: "x")
+    expect(A.getThingById(id: t.id)).toBeCached()
   }
 }
 `,
@@ -1166,6 +1166,26 @@ system S {
     aggregate Order has crud { total: int  operation close(n: int) { total := n } }
     queryHandler Q(id: Order id): bool { let o = Order.get(id)  let k = 1  return can k.close(1) }
   } }
+}`,
+  // A permission query inside a lambda, over rows a caller may read but not write.
+  "loom.can-write-scope": `
+system S {
+  roles { admin auditor }
+  user { id: string  tenantId: string  role: string }
+  subdomain D {
+    tenancy using Org
+    context Orders has handlers, multitenancy {
+      aggregate Org has crud { name: string }
+      aggregate Order has crud { total: int  operation close() when total > 0 { total := 0 } }
+      criterion Big(n: int) of Order = total > n
+      policy {
+        allow local on Order when currentUser.role == auditor
+        allow local on Order when currentUser.role == admin
+        allow write local on Order when currentUser.role == admin
+      }
+      queryHandler Q(n: int): bool { let os = Order.all(Big(n))  return os.any(o => can o.close()) }
+    }
+  }
 }`,
   "loom.capability-host-invalid": uiWith("timestamped", "is"),
   "loom.capability-shadowed-by-macro": `
@@ -1860,48 +1880,17 @@ system S {
   subdomain D { context C has handlers {
     aggregate Widget has crud { code: string  qty: int }
   } }
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4103, serves: none
-}
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4103, serves: A }
   test e2e "t" against d {
-    let w = api.widgets.create({ code: "W-1", qty: "not-a-number" })
+    let w = A.createWidget(code: "W-1", qty: "not-a-number")
   }
 }`),
 
-  // An e2e operation call's optional THIRD argument in a shape the renderer
-  // does not read: a test that means to send a stale `If-Match` would send
-  // none.  `{ version: 1 }` is the natural misspelling of `{ ifMatch: 1 }`.
-  "loom.e2e-call-options": withPlurals(`
-system S {
-  subdomain D { context C has handlers {
-    aggregate Note is versioned has crud { text: string }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4100, serves: none
-}
-  test e2e "t" against d {
-    let n = api.notes.create({ text: "a" })
-    api.notes.update(n, { text: "b" }, { version: 1 })
-  }
-}`),
-
-  "loom.e2e-missing-required-field": withPlurals(`
-system S {
-  subdomain D { context C has handlers {
-    aggregate Widget has crud { code: string  qty: int }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4102, serves: none
-}
-  test e2e "t" against d {
-    let w = api.widgets.create({ code: "W-1" })
-  }
-}`),
   "loom.e2e-principal-claim-not-carried": principalSys({
-    e2e: `  test e2e "e" against d as { id: "00000000-0000-0000-0000-000000000001" } { let n = api.notes.create({ text: "a" }) }`,
+    e2e: `  test e2e "e" against d as { id: "00000000-0000-0000-0000-000000000001" } { let n = A.createNote(text: "a") }`,
   }),
   "loom.e2e-principal-ui": principalSys({
     extra: `  ui WebApp {
@@ -1911,48 +1900,6 @@ system S {
   test e2e "e" against web as { role: "agent" } { expect(1).toBe(1) }`,
   }),
 
-  "loom.e2e-projection-read-arity": `
-system S {
-  subdomain D { context C has handlers {
-    event Placed is tenantOwned { orderId: Widget id  qty: int }
-    aggregate Widget has crud { code: string }
-    projection Board keyed by orderId {
-      orderId: Widget id
-      total: int
-      on(e: Placed) { total := total + e.qty }
-    }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104, serves: none
-}
-  test e2e "t" against d {
-    let w = api.widgets.create({ code: "W-1" })
-    let bs = api.board.list(w)
-  }
-}`,
-
-  // An explicit `route … -> <Ctx>.<Handler>` binding called with the WRONG
-  // ARGUMENT COUNT.  `Sum` declares two params and the body passes one — and
-  // because a routed handler's arguments bind POSITIONALLY, the miscount does
-  // not merely drop the last one: it shifts every later argument into the
-  // wrong slot and renders a literal `undefined` into a URL segment.
-  "loom.e2e-routed-handler-arity": `
-system S {
-  subdomain D { context Sales has handlers {
-    aggregate Order has crud { code: string }
-    queryHandler Sum(a: int, b: int): int { return a + b }
-  } }
-  api A has routes(of: D) { route GET "/sum/{a}/{b}" -> Sales.Sum }
-  storage pg { type: postgres }
-  resource st { for: Sales, kind: state, use: pg }
-  deployable d {
-    platform: node, contexts: [Sales], dataSources: [st], serves: A, port: 4104
-  }
-  test e2e "t" against d {
-    expect(api.sales.sum(2)).toBe(5)
-  }
-}`,
   //
   // Each fixture is minimal and ISOLATING — it raises its own code and no
   // sibling from the packet, so a future regression names one gate.  All four
@@ -1961,7 +1908,7 @@ system S {
   // precondition leaves the invariant to throw in its place.  That substitution
   // is what `toThrow()` could not see and what the kind form exists to name.
   "loom.e2e-throw-kind-invalid": throwKindProbe({
-    e2eTest: `    expect(api.workOrders.complete(wo, { })).toThrow(precondition)`,
+    e2eTest: `    expect(WorkApi.completeWorkOrder(id: wo.id)).toThrow(precondition)`,
   }),
   // Third tier, third reason (cf. `loom.e2e-ui-throw-invalid` just above): a ui
   // body asserts against RENDERED TEXT, which is always a string \u2014 so neither
@@ -2017,49 +1964,19 @@ system S {
   }
 }`,
 
-  "loom.e2e-unaddressable-call": `
+  "loom.e2e-unaddressable-call": withPlurals(`
 system S {
   subdomain D { context C has handlers {
-    aggregate Order has crud { code: string }
+    aggregate Order has crud { code: string  operation close() { } }
   } }
-  api A has routes(of: D) { }
+  api A has routes(of: D)
+  ui W has scaffold(subdomains: [D], api: [A]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
-  test e2e "t" against d {
-    let summed = api.sum({ a: 1, b: 2 })
-    expect(summed).toBe(3)
-  }
-}`,
-
-  // The PAYLOAD half of the same file (F4).  Each body drives a verb that DOES
-  // route — `Widget with crud` — so the only defect left is the one under
-  // test, and the diagnostic cannot be the routing one wearing a new code.
-  "loom.e2e-unknown-body-key": withPlurals(`
-system S {
-  subdomain D { context C has handlers {
-    aggregate Widget has crud { code: string }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4101, serves: none
-}
-  test e2e "t" against d {
-    let w = api.widgets.create({ kode: "W-1" })
-  }
-}`),
-
-  "loom.e2e-unknown-query-key": withPlurals(`
-system S {
-  subdomain D { context C has handlers {
-    aggregate Widget has crud { code: string }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104, serves: none
-}
-  test e2e "t" against d {
-    let ws = api.widgets.all({ pgae: 2 })
+  deployable w { platform: web, design: shadcn, targets: d, ui: W { A: d }, port: 4001 }
+  test e2e "t" against w {
+    ui.close()
   }
 }`),
 
@@ -2068,38 +1985,31 @@ system S {
   subdomain D { context C has handlers {
     aggregate Widget has crud { code: string }
   } }
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104, serves: none
-}
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104, serves: A }
   test e2e "t" against d {
-    let w = api.widgets.create({ code: "W-1" })
-    let g = api.widgets.getById(w)
+    let w = A.createWidget(code: "W-1")
+    let g = A.getWidgetById(id: w.id)
     expect(g.nonesuch).toBe("x")
   }
 }`),
 
-  // The one-level `api.<name>(…)` call shape in a `test e2e` body.  Every call
-  // the harness can address is TWO-level (`api.<slug>.<method>(…)`), so this
-  // resolves to nothing — and before the refusal it was rendered against a bare
-  // `api` identifier the emitted file never binds.  `sum` on purpose: it
-  // collides with the collection intrinsic, which is the arm that MIS-COMPILED
-  // (to a `.reduce(…)` fold) rather than merely failing at run time.
-  // An e2e body calling a verb whose ROUTE this same compilation does not emit:
-  // `Product` declares no `create` (no `crud`), so no backend mounts
-  // `POST /api/products` — and the emitted suite would POST there anyway.
+  // `Order` declares no `create`, so it has no New page to drive.
   "loom.e2e-unrouted-verb": withPlurals(`
 system S {
   subdomain D { context C has handlers {
-    aggregate Product { sku: string }
+    aggregate Order { code: string  operation close() { } }
   } }
+  api A has routes(of: D)
+  ui W has scaffold(subdomains: [D], api: [A]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4100, serves: none
-}
-  test e2e "t" against d {
-    let p = api.products.create({ sku: "W-1" })
-    expect(p.sku).toBe("W-1")
+  deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable w { platform: web, design: shadcn, targets: d, ui: W { A: d }, port: 4001 }
+  test e2e "t" against w {
+    let o = ui.orders.create()
   }
 }`),
 
@@ -3892,7 +3802,7 @@ system AccumOptional {
   subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id, n: int }
-    projection Board keyed by order {
+    projection Overview keyed by order {
       order: Order id
       seen: int?
       on(e: OrderPlaced) { seen += e.n }
@@ -3970,7 +3880,7 @@ system S {
   api Api has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: node contexts: [Orders, Reports] dataSources: [st] serves: Api port: 3000 }
+  deployable api { platform: python contexts: [Orders, Reports] dataSources: [st] serves: Api port: 3000 }
 }`,
 
   // A ROW COUNT over a `shape: document` source — which the column gate above
@@ -4003,7 +3913,7 @@ system NoStart {
   subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
-    projection Board keyed by order {
+    projection Overview keyed by order {
       order: Order id
       placedAt: datetime
       on(e: OrderPlaced) { placedAt := e.at }
@@ -4011,7 +3921,7 @@ system NoStart {
   } }
 }`,
   // A fill step naming no projection.
-  "loom.projection-fill-invalid": `migration "add-board" { Missing empty }
+  "loom.projection-fill-invalid": `migration "add-overview" { Missing empty }
 ${repoOnly("    aggregate Thing has crud { name: string }")}`,
   // A projection joining a context of another subdomain (row 504).
   "loom.projection-foreign-source": `
@@ -4029,7 +3939,7 @@ system KeyAssign {
   subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id }
-    projection Board keyed by order {
+    projection Overview keyed by order {
       order: Order id
       placed: bool
       on(e: OrderPlaced) { order := e.order  placed := true }
@@ -4103,7 +4013,7 @@ system S {
       published event Accepted { quote: Quote id }
       channel L { carries: Accepted  delivery: broadcast  retention: ephemeral }
       policy { allow local on Quote as q when currentUser.role == customer where q.customerId == currentUser.customerId }
-      projection Board keyed by quote {
+      projection Overview keyed by quote {
         quote: Quote id
         on(e: Accepted) { }
       }
@@ -4229,7 +4139,7 @@ system S {
     workflow Settle {
       order: Order id
       st: string
-      on(e: OrderPaid) { st := "paid" }
+      on(e: OrderPaid) by e.order { st := "paid" }
     }
   } }
 }`,
@@ -4282,6 +4192,13 @@ system S {
     "  aggregate Order { code: string }\n" +
     "  workflow Tally eventSourced {\n    count: int\n  }\n} } }",
 
+  // The old order is the point of this fixture, so keep it as written.
+  "loom.removed-extern-last":
+    "system S { subdomain M { context C {\n" +
+    "  command Ping { n: int }\n" +
+    "  commandHandler OnPing(cmd: Ping): int requires cmd.n > 0 " +
+    "extern;\n} } }",
+
   // `implements` is the point of this fixture, so keep it as written.
   "loom.removed-implements":
     "system S { subdomain M { context C has handlers {\n" +
@@ -4321,6 +4238,19 @@ system S {
     "  aggregate Order { code: string }\n" +
     '  retrieval ByCode of Order { where: code == "a" }\n} } }',
 
+  // A page macro over the domain, on a React/shadcn ui.
+  "loom.removed-scaffold": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Order has crud { name: string }
+  } }
+  api SubApi has routes(of: Sub)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
+  ui Web has scaffold(subdomains: [Sub]) { framework: react }
+  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
+}`,
   // The string spelling of a permission is the point of this fixture, so keep it as written.
   "loom.removed-string-permission":
     "system S {\n" +
@@ -4860,35 +4790,6 @@ system S {
       n: int
       precondition onDelete persisted.n == n else Nope
     }`),
-  // A React/shadcn ui whose `scaffold(...)` names no api to read through.
-  "loom.scaffold-api-required": `
-system S {
-  subdomain Sub { context C has handlers {
-    aggregate Order has crud { name: string }
-  } }
-  api SubApi has routes(of: Sub)
-  storage db { type: postgres }
-  resource st { for: C, kind: state, use: db }
-  deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
-  ui Web has scaffold(subdomains: [Sub]) { framework: react }
-  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
-}`,
-  // A scaffold whose listed apis route no context of one of its aggregates.
-  "loom.scaffold-api-unrouted": `
-system S {
-  subdomain Sub { context C has handlers {
-    aggregate Order has crud { name: string }
-  } }
-  subdomain Other { context D has handlers {
-    aggregate Item has crud { name: string }
-  } }
-  api SubApi has routes(of: Sub)
-  storage db { type: postgres }
-  resource st { for: C, kind: state, use: db }
-  deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
-  ui Web has scaffold(subdomains: [Sub, Other], api: [SubApi]) { framework: react }
-  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web { SubApi: svc }, port: 3001 }
-}`,
   // A hand-written `command` holding the name the scaffold would give the
   // `ship` operation's handler.
   "loom.scaffold-name-taken": `
@@ -5765,7 +5666,7 @@ system S {
   }
 }`,
   "loom.test-duration-verb": principalSys({
-    e2e: `  test e2e "e" against d { wait 1d  let n = api.notes.create({ text: "a" }) }`,
+    e2e: `  test e2e "e" against d { wait 1d  let n = A.createNote(text: "a") }`,
   }),
   "loom.test-principal-claim-type": principalSys({
     ctxTest: `    test "t" as { level: "3" } { let n = Note.create(text: "a") }`,
@@ -5965,7 +5866,7 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   test e2e "status must be an int literal" against api {
-    expect(api.things.create({ name: "x" })).toThrow("404")
+    expect(Api.createThing(name: "x")).toThrow("404")
   }
 }`,
   // A response record typed onto a stored aggregate field.
@@ -6308,7 +6209,7 @@ system S {
   deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
   ui Web {
     framework: react
-    page Board { route: "/board"  body: QueryView { of: Order.all, data: rows => Text { "x" } } }
+    page Overview { route: "/overview"  body: QueryView { of: Order.all, data: rows => Text { "x" } } }
   }
   deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
 }`,
@@ -7198,7 +7099,7 @@ const UNREACHABLE_PINS: Record<string, string> = {
     "emitter: test/generator/flutter/action-navigate.test.ts drives the one arm a well-formed " +
     "`.ddd` can reach (`#navigate-route-param` — `navigate(<Page>)` at a page whose route " +
     "carries a `:param` the call supplies no value for) through a real `generate system`, and " +
-    "asserts both the `loom:unrendered` sentinel and that the broken " +
+    "asserts both the `codegen:unrendered` sentinel and that the broken " +
     "`navigateTo('/products/${id}')` interpolation is NOT emitted.  Re-test by deleting that " +
     "arm: the Dart then references an unbound `id`.",
 
@@ -7298,6 +7199,10 @@ const LATENT_GATES: ReadonlyArray<{
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const DRIVEN_ELSEWHERE: Record<string, string> = {
+  // What a hand-written file of the generated project does, which no model says:
+  // the pointed-at file judges such files against a generated project.
+  "loom.handwritten-import-refused": "test/generator/typescript/hand-written-check.test.ts",
+  "loom.handwritten-cast-refused": "test/generator/typescript/hand-written-check.test.ts",
   // Root-ness is a workspace fact (no other file imports this one), and the
   // missing-line check is switched on by a flag; the pointed-at file loads a
   // two-file project and drives the check with the flag set.
@@ -7334,7 +7239,7 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // The body-walker GIVE-UP codes (M-T9.55).  Reachable from ordinary `.ddd`
   // source — `Stack { CreateForm { } }` reaches one — but never out of
   // `validate()`: they are attached in phase 8 by `giveUp()` and rendered into
-  // the emitted page as `loom:unrendered [<code>] ...`, because codegen has no
+  // the emitted page as `codegen:unrendered [<code>] ...`, because codegen has no
   // diagnostic channel.  The pointed-at file drives all four through all seven
   // frontend targets and asserts each is produced (`MUST_EXERCISE`), so this
   // pointer is the same kind of claim the macro trio's is.  They move to

@@ -165,6 +165,7 @@ describe("a caller", async () => {
     operatingTenant: tenant,
     role: "admin",
   });
+  m.bindCallerLookups({ stateOf: async () => "open" });
   const ann = () => workOf(m.principalScope(user("ann", "acme"), "acme"));
   const enter = (work: unknown, org: string) =>
     m.inTenant(work, org, at, async (inner: Loaded) => inner);
@@ -299,14 +300,17 @@ describe("another principal", async () => {
 });
 
 describe("what a frame looks up", () => {
-  it("is a closed tenant, before anything runs", async () => {
+  it("is a tenant that is closed or not there, before anything runs", async () => {
     const m = await load(await project("tenant-closed"));
     const work = workOf(m.principalScope({ id: "ann" }, "acme"));
     const enter = () => m.inTenant(work, "globex", at, async () => "ran");
     await expect(enter()).rejects.toThrow("lookups are not bound");
-    m.bindCallerLookups({ isClosed: async (_w: unknown, org: string) => org === "globex" });
-    await expect(enter()).rejects.toThrow("Forbidden: the tenant is closed");
-    m.bindCallerLookups({ isClosed: async () => false });
+    for (const state of ["closed", "unknown"]) {
+      const stateOf = async (_w: unknown, org: string) => (org === "globex" ? state : "open");
+      m.bindCallerLookups({ stateOf });
+      await expect(enter(), state).rejects.toThrow("Forbidden: the tenant cannot be entered");
+    }
+    m.bindCallerLookups({ stateOf: async () => "open" });
     await expect(enter()).resolves.toBe("ran");
   });
 
@@ -315,7 +319,7 @@ describe("what a frame looks up", () => {
     const asked: unknown[] = [];
     let partner = true;
     m.bindCallerLookups({
-      isClosed: async () => false,
+      stateOf: async () => "open",
       isPartner: async ({ caller }: Loaded, from: string) => {
         asked.push([caller.tenant, from]);
         return partner;

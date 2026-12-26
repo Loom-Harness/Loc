@@ -88,6 +88,10 @@ function pageRouteHasParam(route: string | undefined): boolean {
  *  the author is telling them to rename something they did not write. */
 const UNNAMED_CALLEE = "<expr>";
 
+/** View effects that run once when called.  A body is rendered any number of
+ *  times, so there they have no moment to run. */
+const RENDER_EFFECTS: ReadonlySet<string> = new Set(["navigate", "toast"]);
+
 /** Names a free call in a render-tree position may legitimately carry. */
 
 export interface CallableNames {
@@ -107,10 +111,35 @@ export function checkUnknownPageElements(
 ): void {
   const flagged = new Set<string>();
   for (const root of walkerRenderedExprs(host)) {
+    // What runs on an event and not on render: a command's `then:`, a form's
+    // `onResult:` arms, and a handler lambda (`loom.effect-in-lambda`'s, or a
+    // callback an extern component runs).
+    const onEvent = new Set<ExprIR>();
+    walkExprDeep(root, (e) => {
+      const handlers =
+        e.kind === "lambda"
+          ? [e]
+          : e.kind === "call"
+            ? ["then", "onResult"].flatMap((slot) => namedArg(e, slot) ?? [])
+            : [];
+      for (const h of handlers) walkExprDeep(h, (inner) => onEvent.add(inner));
+    });
     walkExprDeep(root, (e) => {
       if (e.kind !== "call" || e.callKind !== "free") return;
       const name = e.name;
       if (flagged.has(name)) return;
+      // `signOut()` outside an action is `loom.action-sign-out`'s.
+      if (RENDER_EFFECTS.has(name) && !onEvent.has(e)) {
+        flagged.add(name);
+        diags.push({
+          severity: "error",
+          code: "loom.ui-effect-in-body",
+          message: diagMessage("loom.ui-effect-in-body", { name }),
+          source: where,
+          origin: host.origin,
+        });
+        return;
+      }
       if (
         isWalkerPrimitive(name) ||
         names.components.has(name) ||
@@ -1135,8 +1164,13 @@ export interface AggregateShapedNames {
   readonly listProjections: ReadonlySet<string>;
   /** Each workflow's start, as the operation a served api names it. */
   readonly workflowStarts: ReadonlyMap<string, string>;
+  /** Each routed operation (`Order.addLine`), as the api names its call. */
+  readonly operationCalls: ReadonlyMap<string, string>;
   readonly allWorkflowNames: ReadonlySet<string>;
 }
+
+const operationCall = (agg: string, op: string, names: AggregateShapedNames): string =>
+  names.operationCalls.get(`${agg}.${op}`) ?? camelId(opOperation(agg, op));
 
 /** The api operation an aggregate-shaped spelling stands for, written as the
  *  page would call it. */
@@ -1153,7 +1187,7 @@ function apiForm(root: string, member: string, names: AggregateShapedNames): str
   if (member === "byId") return `SalesApi.${camelId(opGetById(root))}(id: id)`;
   if (member === "create") return `SalesApi.${camelId(opCreate(root))}(…)`;
   if (member === "history") return `SalesApi.get${root}History(id: id)`;
-  return `SalesApi.${camelId(opOperation(root, member))}(id: id, …)`;
+  return `SalesApi.${operationCall(root, member, names)}(id: id, …)`;
 }
 
 /** Whether `e` names an aggregate, a workflow's instances or a projection where
@@ -1228,7 +1262,7 @@ function formSpelling(
     if (agg && op) {
       return {
         spelling: `OperationForm { of: ${agg}, op: ${op} }`,
-        form: `OperationForm { SalesApi.${camelId(opOperation(agg, op))} }`,
+        form: `OperationForm { SalesApi.${operationCall(agg, op, names)} }`,
       };
     }
   }

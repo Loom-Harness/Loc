@@ -60,43 +60,43 @@ system UnionMatchArms {
   }
 
   test e2e "a return match answers each arm's own variant" against d {
-    let t = api.tickets.create({ title: "pump", closed: false })
+    let t = DeskApi.createTicket(title: "pump", closed: false)
 
     // Success arms of two different variants.
-    let repaired = api.tickets.resolve(t, { kind: "repair", notes: "seal" })
+    let repaired = DeskApi.resolveTicket(id: t.id, kind: "repair", notes: "seal")
     expect(repaired.type).toBe("Repaired")
     expect(repaired.notes).toBe("pump")
-    let replaced = api.tickets.resolve(t, { kind: "replace", notes: "impeller" })
+    let replaced = DeskApi.resolveTicket(id: t.id, kind: "replace", notes: "impeller")
     expect(replaced.type).toBe("Replaced")
     expect(replaced.part).toBe("impeller")
 
     // The first arm is the error variant: it answers only when it runs.
-    expect(api.tickets.decide(t, { kind: "reject", notes: "no part" })).toThrow(422)
-    let decided = api.tickets.decide(t, { kind: "repair", notes: "gasket" })
+    expect(DeskApi.decideTicket(id: t.id, kind: "reject", notes: "no part")).toThrow(422)
+    let decided = DeskApi.decideTicket(id: t.id, kind: "repair", notes: "gasket")
     expect(decided.type).toBe("Repaired")
     expect(decided.notes).toBe("gasket")
 
     // A mutating op: the error arm writes nothing, a success arm commits.  A
     // fresh ticket, so the read-backs see only `close`'s own writes.
-    let u = api.tickets.create({ title: "valve", closed: false })
-    expect(api.tickets.close(u, { kind: "reject", notes: "no part" })).toThrow(422)
-    let untouched = api.tickets.getById(u)
+    let u = DeskApi.createTicket(title: "valve", closed: false)
+    expect(DeskApi.closeTicket(id: u.id, kind: "reject", notes: "no part")).toThrow(422)
+    let untouched = DeskApi.getTicketById(id: u.id)
     expect(untouched.closed).toBe(false)
     expect(untouched.rowVersion).toBe(1)
-    let closed = api.tickets.close(u, { kind: "replace", notes: "seat" })
+    let closed = DeskApi.closeTicket(id: u.id, kind: "replace", notes: "seat")
     expect(closed.type).toBe("Replaced")
     expect(closed.part).toBe("seat")
-    let committed = api.tickets.getById(u)
+    let committed = DeskApi.getTicketById(id: u.id)
     expect(committed.closed).toBe(true)
     expect(committed.rowVersion).toBe(2)
 
     // The remaining generated routes.  `t` goes first: no read records its
     // `version`, which only the non-mutating calls above moved.
-    api.tickets.destroy(t)
-    expect(api.tickets.getById(t)).toThrow(404)
-    api.tickets.update(u, { title: "valve 2", closed: true })
-    expect(api.tickets.getById(u).title).toBe("valve 2")
-    let listed = api.tickets.all({ sort: "title", dir: "asc" })
+    DeskApi.destroyTicket(id: t.id)
+    expect(DeskApi.getTicketById(id: t.id)).toThrow(404)
+    DeskApi.updateTicket(id: u.id, title: "valve 2", closed: true)
+    expect(DeskApi.getTicketById(id: u.id).title).toBe("valve 2")
+    let listed = DeskApi.listTickets(sortKey: "title", sortDir: "asc")
     expect(listed.items.length).toBe(1)
   }
 }

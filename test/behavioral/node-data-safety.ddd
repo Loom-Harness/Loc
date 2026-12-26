@@ -1,9 +1,18 @@
 // Node behaviour that the frozen backends are not rendered: an `X id[]` as a
 // set, a fold reading the column it writes, a reactor saving a parent before
-// the rows under it, and `has crud` on a subtype writing inherited fields.
+// the rows under it (bound under the names the emitter writes itself), and `has crud` on a subtype writing inherited fields.
 system NodeDataSafety {
   subdomain Core {
     context Core has handlers {
+      // --- literal-contains-and-optional-ordering ---
+      enum StageKind { Start, Action, Join }
+      aggregate Stage is optimisticallyConcurrent, has crud {
+        kind: StageKind
+        note: string?
+        other: string?
+        derived edge: bool = [Start, Join].contains(kind)
+        derived after: bool = note > other
+      }
       // --- ref-collection-set ---
       aggregate Profile is optimisticallyConcurrent, has crud {
         handle: string
@@ -50,9 +59,11 @@ system NodeDataSafety {
       workflow fanOut {
         key: Trigger id
         create(a: Asked) by a.id2 {
-          let b: Batch id = send CreateBatch { name: a.name }
-          let rows = Seed.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
-          for s in rows { send CreateLine { batch: b, label: s.label } }
+          // Named after what the node emitter itself calls its database handle,
+          // dispatcher, transaction and saga row.
+          let db: Batch id = send CreateBatch { name: a.name }
+          let events = Seed.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
+          for tx in events { send CreateLine { batch: db, label: tx.label } }
         }
       }
       // --- projection-fold-reads-value-object ---
@@ -96,59 +107,67 @@ system NodeDataSafety {
     port: 4000
   }
 
+  test e2e "a literal list asks an enum, and an absent text orders after nothing" against d {
+    let a = CoreApi.createStage(kind: Join, note: "b", other: "a")
+    expect(CoreApi.getStageById(id: a.id).edge).toBe(true)
+    expect(CoreApi.getStageById(id: a.id).after).toBe(true)
+    let b = CoreApi.createStage(kind: Action, note: "b")
+    expect(CoreApi.getStageById(id: b.id).edge).toBe(false)
+    expect(CoreApi.getStageById(id: b.id).after).toBe(false)
+  }
   test e2e "appending a held member leaves the set unchanged" against d {
-    let ann = api.profiles.create({ handle: "ann" })
-    let post = api.articles.create({ title: "t", favoritedBy: [] })
+    let ann = CoreApi.createProfile(handle: "ann")
+    let post = CoreApi.createArticle(title: "t", favoritedBy: [])
 
-    expect(api.articles.favorite(post.id, { by: ann.id })).toBe(1)
-    expect(api.articles.favorite(post.id, { by: ann.id })).toBe(1)
-    expect(api.articles.getById(post.id).favoritedBy.count()).toBe(1)
+    expect(CoreApi.favoriteArticle(id: post.id, by: ann.id)).toBe(1)
+    expect(CoreApi.favoriteArticle(id: post.id, by: ann.id)).toBe(1)
+    expect(CoreApi.getArticleById(id: post.id).favoritedBy.count()).toBe(1)
   }
   test e2e "a member listed twice on a write is held once" against d {
-    let bob = api.profiles.create({ handle: "bob" })
-    let post = api.articles.create({ title: "d", favoritedBy: [bob.id, bob.id] })
-    expect(api.articles.getById(post.id).favoritedBy.count()).toBe(1)
-    api.articles.update(post.id, { title: "d2", favoritedBy: [bob.id, bob.id] })
-    expect(api.articles.getById(post.id).favoritedBy.count()).toBe(1)
+    let bob = CoreApi.createProfile(handle: "bob")
+    let post = CoreApi.createArticle(title: "d", favoritedBy: [bob.id, bob.id])
+    expect(CoreApi.getArticleById(id: post.id).favoritedBy.count()).toBe(1)
+    CoreApi.updateArticle(id: post.id, title: "d2", favoritedBy: [bob.id, bob.id])
+    expect(CoreApi.getArticleById(id: post.id).favoritedBy.count()).toBe(1)
   }
   test e2e "a fold accumulates into the column it reads" against d {
-    let a = api.accounts.create({ owner: "ann" })
-    api.accounts.pay(a.id, { amount: money("10.50"), rate: 0.25 })
-    api.accounts.pay(a.id, { amount: money("1.25"), rate: 0.5 })
-    let row = api.totals.byKey(a.id)
+    let a = CoreApi.createAccount(owner: "ann")
+    CoreApi.payAccount(id: a.id, amount: money("10.50"), rate: 0.25)
+    CoreApi.payAccount(id: a.id, amount: money("1.25"), rate: 0.5)
+    let row = CoreApi.getTotals(key: a.id)
     expect(row.times).toBe(2)
     expect(row.paid).toBe("11.7500")
     expect(row.rates).toBe(0.75)
   }
   test e2e "a fold reads the value object it wrote" against d {
-    let a = api.accounts.create({ owner: "bea" })
-    let src = api.sources.create({ name: "s" })
-    api.sources.hit(src.id, { acct: a.id, n: 3 })
-    api.sources.hit(src.id, { acct: a.id, n: 4 })
-    let row = api.last.byKey(a.id)
+    let a = CoreApi.createAccount(owner: "bea")
+    let src = CoreApi.createSource(name: "s")
+    CoreApi.hitSource(id: src.id, acct: a.id, n: 3)
+    CoreApi.hitSource(id: src.id, acct: a.id, n: 4)
+    let row = CoreApi.getLast(key: a.id)
     expect(row.total).toBe(10)
     expect(row.mark.n).toBe(4)
   }
   test e2e "a reactor saves the parent before the rows that reference it" against d {
-    api.seeds.create({ label: "a" })
-    api.seeds.create({ label: "b" })
-    let t = api.triggers.create({ name: "first" })
-    api.triggers.ask(t.id)
-    expect(api.batches.all().total).toBe(1)
-    expect(api.lines.all().total).toBe(2)
+    CoreApi.createSeed(label: "a")
+    CoreApi.createSeed(label: "b")
+    let t = CoreApi.createTrigger(name: "first")
+    CoreApi.askTrigger(id: t.id)
+    expect(CoreApi.listBatches().total).toBe(1)
+    expect(CoreApi.listLines().total).toBe(2)
   }
   test e2e "an update writes the inherited fields" against d {
-    let flat = api.flats.create({ code: "F-1", rent: money("100.00"), beds: 1 })
-    api.flats.update(flat, { code: "F-2", rent: money("200.00"), beds: 5 })
-    let read = api.flats.getById(flat)
+    let flat = CoreApi.createFlat(code: "F-1", rent: money("100.00"), beds: 1)
+    CoreApi.updateFlat(id: flat.id, code: "F-2", rent: money("200.00"), beds: 5)
+    let read = CoreApi.getFlatById(id: flat.id)
     expect(read.code).toBe("F-2")
     expect(read.rent).toBe("200.0000")
     expect(read.beds).toBe(5)
-    expect(api.flats.all().total).toBe(1)
-    expect(api.units.getById(flat).code).toBe("F-2")
-    expect(api.units.all().total).toBe(1)
-    api.flats.destroy(flat)
-    expect(api.flats.getById(flat)).toThrow(404)
+    expect(CoreApi.listFlats().total).toBe(1)
+    expect(CoreApi.getUnitById(id: flat.id).code).toBe("F-2")
+    expect(CoreApi.listUnits().total).toBe(1)
+    CoreApi.destroyFlat(id: flat.id)
+    expect(CoreApi.getFlatById(id: flat.id)).toThrow(404)
   }
 }
 
@@ -166,4 +185,5 @@ language Domain {
   term Flat { plural: Flats }
   term Source { plural: Sources }
   term Last { plural: Lasts }
+  term Stage { plural: Stages }
 }

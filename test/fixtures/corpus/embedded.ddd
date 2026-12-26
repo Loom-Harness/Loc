@@ -38,9 +38,9 @@ system EmbSys {
   // the whole tree back — asserting the containment fold (lines.length) and the
   // root scalar (customer) both round-trip across every backend.
   test e2e "embedded aggregate folds its containment collection into the jsonb row" against d {
-    let o = api.orders.create({ customer: "acme", total: "99.50" })
-    api.orders.addLine(o, { sku: "A1", qty: 3 })
-    let read = api.orders.getById(o)
+    let o = ShopApi.createOrder(customer: "acme", total: "99.50")
+    ShopApi.addLine(id: o.id, sku: "A1", qty: 3)
+    let read = ShopApi.getOrderById(id: o.id)
     expect(read.customer).toBe("acme")
     expect(read.lines.length).toBe(1)
 
@@ -49,19 +49,19 @@ system EmbSys {
     // param — must survive untouched.  That split is the whole point of
     // `shape: embedded`, and the update route is where it can break silently:
     // a backend re-writing the row from the update input alone empties `lines`.
-    api.orders.update(o, { customer: "beta", total: "125.00" })
-    let updated = api.orders.getById(o)
+    ShopApi.updateOrder(id: o.id, customer: "beta", total: "125.00")
+    let updated = ShopApi.getOrderById(id: o.id)
     expect(updated.customer).toBe("beta")
     expect(updated.lines.length).toBe(1)
     // The declared find reads the root column the update just moved.
-    let byCustomer = api.shop.listOrdersByCustomer("beta")
+    let byCustomer = ShopApi.listOrdersByCustomer(name: "beta")
     expect(byCustomer.items.length).toBe(1)
 
     // The last uncalled op on this aggregate: `retotal` writes the `money`
     // root column through an OPERATION route rather than the crud update,
     // so the decimal round-trip is proven on both write paths.
-    api.orders.retotal(o, { amount: "7.25" })
-    let retotalled = api.orders.getById(o)
+    ShopApi.retotalOrder(id: o.id, amount: "7.25")
+    let retotalled = ShopApi.getOrderById(id: o.id)
     expect(retotalled.total).toBe("7.2500")
     expect(retotalled.lines.length).toBe(1)
 
@@ -70,17 +70,17 @@ system EmbSys {
     // unbounded).  This is the bulk path: `getById` rehydrates one jsonb blob,
     // `all` rehydrates every row's blob through a different loader, so a
     // containment dropped only in bulk shows here and nowhere above.
-    let listed = api.orders.all()
+    let listed = ShopApi.listOrders()
     expect(listed.length).toBe(1)
 
     // DELETE — the root row and its folded `lines` go together (one row, no
     // child table), and the declared find over the root column must stop
     // answering too.
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
-    let empty = api.orders.all()
+    ShopApi.destroyOrder(id: o.id)
+    expect(ShopApi.getOrderById(id: o.id)).toThrow(404)
+    let empty = ShopApi.listOrders()
     expect(empty.length).toBe(0)
-    let gone = api.shop.listOrdersByCustomer("beta")
+    let gone = ShopApi.listOrdersByCustomer(name: "beta")
     expect(gone.items.length).toBe(0)
   }
 }

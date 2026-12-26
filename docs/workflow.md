@@ -467,6 +467,9 @@ Rules (all compile-time errors):
 A correlated workflow's create may answer the workflow itself: the 200 body
 is the instance state in the `<Wf>InstanceResponse` shape
 `GET /api/workflows/<wf>/instances/{id}` serves, read after the body's saves.
+Where the context declares its own `response <Wf>Instance` record, that shape is
+the state the record names
+([record forms](language-reference/09-payloads-and-unions.md#record-forms--the-five-intents)).
 
 ```ddd
 workflow Hold {
@@ -483,7 +486,7 @@ workflow Hold {
 ```ts
 // node — the 200 is the saga row in the instance shape
 workflowResult = state;
-return c.json(workflowResult as z.infer<typeof HoldInstanceResponse>, 200);
+return holdInstanceWire({ ...workflowResult, holdOf: Ids.AccountId(workflowResult.holdOf) });
 ```
 
 ### Expected failures — `create(…): T or E`

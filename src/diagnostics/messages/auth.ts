@@ -26,6 +26,7 @@ export const segments = [
   "guard",
   "default",
   "field",
+  "with",
 ] as const;
 
 type BrokerMask = {
@@ -265,7 +266,7 @@ export const messages = {
     method: unknown;
     path: unknown;
   }) =>
-    `denyByDefault: extern ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add it to the header, \`requires <expr> extern;\` (use \`requires true\` to allow anonymous access); the generated wrapper checks it before your implementation runs.`,
+    `denyByDefault: extern ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add it to the header, \`extern requires <expr>;\` (use \`requires true\` to allow anonymous access); the generated wrapper checks it before your implementation runs.`,
   // `AuditEntry` is the record a history read answers; it stands only where a
   // query handler returns that read.
   "loom.audit-entry-position": (p: { position: unknown; positions: unknown }) =>
@@ -364,7 +365,7 @@ export const messages = {
   // declines to render a construct.  They are unusual in this catalog:
   // today they are attached at the EMISSION site (`giveUp()` in
   // `src/generator/_walker/give-up.ts` renders the code into the
-  // `loom:unrendered [<code>] …` comment) rather than raised as a
+  // `unrendered: [<code>] …` comment) rather than raised as a
   // diagnostic, because codegen has no diagnostic channel.  The wording
   // still lives here, for the one reason the catalog exists: the text a
   // user reads about a `loom.*` code must have exactly one home, whichever
@@ -479,8 +480,8 @@ export const messages = {
     `or correlate an \`exists\` with it; a caller-only condition belongs in a level rule's \`when\`.`,
   "loom.policy-when-not-caller-only": (p: { source: unknown; why: unknown }) =>
     `\`${p.source}\`: a \`when\` condition is decided per caller before the query runs, so it ` +
-    `may only compare \`currentUser\` claims with each other, literals or enum values ` +
-    `(\`==\` / \`!=\`, combined with \`&&\` / \`||\` / \`!\`) — ${p.why}.  A condition on ` +
+    `may only test \`currentUser\` claims: a bool claim by itself, or claims compared with each ` +
+    `other, literals or enum values (\`==\` / \`!=\`), combined with \`&&\` / \`||\` / \`!\` — ${p.why}.  A condition on ` +
     `the row is a row rule: \`allow local on <Aggregate> as x where …\`.`,
   "loom.policy-rung-not-registry": (p: { source: unknown; target: unknown }) =>
     `\`${p.source}\`: a rule with no level and no row (\`allow [write] on X when …\`) is the registry ` +
@@ -546,4 +547,34 @@ export const messages = {
     `identity, and lets the caller forge any role, permission or tenant through the ` +
     `${RUNTIME_HEADERS.devClaims} header; default-deny enforcement is not checked.  Declare an ` +
     `\`auth { oidc { … } }\` block, or replace the stub with your own verifier, before deploying.`,
+  "loom.with-provider#current-user": (_p: Record<string, never>) =>
+    "`with currentUser = …` takes `cause` (the user whose request raised the event) or a service " +
+    "principal the system declares (`user Janitor { role: janitor }`).",
+  "loom.with-provider#unknown": (p: { provider: unknown }) =>
+    `\`with ${p.provider} = …\`: only \`currentTenant\` and \`currentUser\` can be ` +
+    "reconfigured by `with`.",
+  "loom.with-placement": (p: { owner: unknown }) =>
+    `\`with currentTenant = …\` is written in a workflow or handler body, or around ` +
+    `the emits of an aggregate operation; this one is in ${p.owner}.`,
+  "loom.with-operation#body": (p: { owner: unknown }) =>
+    `\`with currentTenant = …\` in ${p.owner} holds only \`emit\` statements: an ` +
+    "operation reads and writes its own row, so raising events in the named tenant is all the block " +
+    "does there.  Move the statement out of the block, or do the work in a workflow or handler.",
+  "loom.with-operation#event-log": (p: { aggregate: unknown; op: unknown }) =>
+    `operation '${p.aggregate}.${p.op}' raises an event in another tenant, but '${p.aggregate}' is ` +
+    "event-sourced: its events are its own stream's.  Raise the event from a workflow or handler.",
+  "loom.with-operation#persistence": (p: { aggregate: unknown; op: unknown; why: unknown }) =>
+    `operation '${p.aggregate}.${p.op}' raises an event in another tenant, which the save of ` +
+    `'${p.aggregate}' checks and tags only on the relational drizzle save; ${p.why}.  Raise the ` +
+    "event from a workflow or handler.",
+  "loom.with-tenant-without-tenancy": (p: { system: unknown }) =>
+    `\`with currentTenant = …\` in system '${p.system}', which declares no tenancy: ` +
+    "there is no tenant to run in.",
+  "loom.with-tenant-value": (p: { got: unknown }) =>
+    `\`with currentTenant = …\` takes a tenant id (the registry's id, or the string claim ` +
+    `a registry row's \`id\` carries), not ${p.got}.`,
+  "loom.with-tenant-override": (p: { body: unknown }) =>
+    `\`with currentTenant = …\` in ${p.body}: the frame already has a tenant, and the block ` +
+    "replaces it.  An explicit, audited escape hatch (every entry writes a `tenant-override` line " +
+    "naming provider, value, site and `causedBy`).",
 } satisfies Record<string, MessageEntry>;

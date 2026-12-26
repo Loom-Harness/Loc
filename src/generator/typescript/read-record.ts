@@ -20,6 +20,7 @@
 // empty field that passed its mask tells the reader there is nothing.
 
 import { auditRowTenant } from "../../ir/plan/audit-snapshot.js";
+import { isChangeAudited } from "../../ir/plan/change-audit.js";
 import {
   concretes,
   type DataSubject,
@@ -76,6 +77,10 @@ const kitType = (name: string): string => refType(tsNamed(NODE_MODULES.recording
 
 /** The serializer's parameter, and what an exit binds for it. */
 const SERVED = "__served";
+
+/** Whether the history route of `agg` records what it shows. */
+export const recordsHistory = (agg: AggregateIR, ctx: BoundedContextIR): boolean =>
+  isChangeAudited(agg) && recordsRow(agg, ctx);
 
 /** Whether the serializer of `part`, answered by itself, takes the rows its
  *  answer holds. */

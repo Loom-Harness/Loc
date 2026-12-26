@@ -269,9 +269,9 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     site: "src/ir/validate/checks/projection-backend-checks.ts#validateCrossContextRepositoryProjections",
     what:
       "a per-row (repository-sourced) query-time projection reading an aggregate declared in " +
-      "ANOTHER context, on node / python / .NET: their repository emitters synthesise the source " +
+      "ANOTHER context, on python / .NET: their repository emitters synthesise the source " +
       "find only from projections in the aggregate's own context, so the route called a method " +
-      "never emitted.  java and elixir resolve the home context and emit it; the direct-table " +
+      "never emitted.  node, java and elixir resolve the home context and emit it; the direct-table " +
       "arms work everywhere.",
     mission: "#4595",
   },
@@ -807,7 +807,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     code: "loom.tenancy-registry-remote-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/tenancy-checks.ts#validateTenantSources",
-    what: "a header or path `tenant:` source resolves the tenant only on the deployable that hosts the registry; a remote resolve comes after `version 1`",
+    what: "a header or path `tenant:` source, and a `with currentTenant` block (#8692), resolve the tenant only on the deployable that hosts the registry; a remote resolve comes after `version 1`",
     mission: "#7552",
     verified: true,
   },

@@ -542,7 +542,7 @@ function composeValueObject(
  *  the per-child loop variable for a contained part's field); `owner` names
  *  the table owner a value-object collection's child table is named for.  On
  *  an embedded aggregate's root row (`embeddedRoot`) the shared schema keeps a
- *  value object as one jsonb column and a value-object list as `jsonb[]`. */
+ *  value-object list as one `jsonb[]` column. */
 export function fieldColumns(
   f: FieldIR,
   vos: ValueObjectScope,
@@ -561,24 +561,6 @@ export function fieldColumns(
     case "id":
       return [scalarColumn(type, col, prop, acc, nullable, read)];
     case "valueobject": {
-      if (embeddedRoot) {
-        return [
-          {
-            col,
-            sql: JSON_SQL,
-            nullable,
-            rowCs: nullable ? "string?" : "string",
-            cast: JSON_CAST,
-            save: nullable
-              ? `${acc} is null ? null : System.Text.Json.JsonSerializer.Serialize(${acc})`
-              : `System.Text.Json.JsonSerializer.Serialize(${acc})`,
-            stateProp: prop,
-            hydrate: nullable
-              ? `${read} is null ? (${type.name}?)null : System.Text.Json.JsonSerializer.Deserialize<${type.name}>(${read})!`
-              : `System.Text.Json.JsonSerializer.Deserialize<${type.name}>(${read})!`,
-          },
-        ];
-      }
       const leaves = voLeaves(f.name, f.type, vos);
       if (leaves.length === 0) {
         throw new Error(`dapper: value object '${type.name}' not in scope (validator gap)`);

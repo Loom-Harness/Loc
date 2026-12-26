@@ -30,7 +30,7 @@ import {
 import {
   answerHeld,
   recordedAnswer,
-  recordsRow,
+  recordsHistory,
 } from "../../../generator/typescript/read-record.js";
 import {
   domainTypeRef,
@@ -364,7 +364,7 @@ export function buildRoutesFile(
       ),
     );
     lines.push(
-      `const Create${agg.name}Response = z.object({ id: z.string() }).openapi("Create${agg.name}Response");`,
+      `const Create${agg.name}Response = z.object({ id: ${RESPONSE_UUID} }).openapi("Create${agg.name}Response");`,
     );
     lines.push("");
   }
@@ -508,7 +508,7 @@ export function buildRoutesFile(
       ...agg.operations.flatMap((op) => (op.returnType ? [unionForFind(op.returnType, ctx)] : [])),
     ];
     const fieldZod = (f: UnionMemberField): string =>
-      f.isId ? "z.string()" : zodForResponse(f.type, f.optional);
+      f.isId ? RESPONSE_UUID : zodForResponse(f.type, f.optional);
     for (const u of unionReturns) {
       if (!u || unionSeen.has(u.name)) continue;
       unionSeen.add(u.name);
@@ -569,9 +569,12 @@ export function buildRoutesFile(
     servesDerivedRoute(ctx, "get", `${API_BASE_PATH}/${routeSegmentFor(agg.name)}/{id}/history`)
   ) {
     lines.push(
-      ...emitHistoryRoute(agg, historyFind, ctx.structuralErrorStatuses, recordsRow(agg, ctx)).map(
-        (l) => `  ${l}`,
-      ),
+      ...emitHistoryRoute(
+        agg,
+        historyFind,
+        ctx.structuralErrorStatuses,
+        recordsHistory(agg, ctx),
+      ).map((l) => `  ${l}`),
     );
     lines.push("");
   }
@@ -629,7 +632,7 @@ export function emitResponseDtoSchema(
   // so the schema, the OpenAPI spec and the wire agree by construction.
   for (const wf of responseWireFor(ctx.payloads, ent)) {
     if (wf.source === "id") {
-      lines.push(`  ${wf.name}: z.string(),`);
+      lines.push(`  ${wf.name}: ${responseKeyZod(wf.type)},`);
     } else {
       // A `mask unless` field is redacted to `null` for callers who fail the
       // predicate (see `toWireMasked`), so its response schema admits null —
@@ -860,16 +863,25 @@ export const BODY_PRIMITIVE: Record<WirePrimitive, string> = {
   AuditEntry: "z.never()",
 };
 
-const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
+/** An id the server answers.  The format is published, not checked: what the
+ *  server sends is a uuid by construction. */
+export const RESPONSE_UUID = 'z.string().openapi({ format: "uuid" })';
+
+/** A read row's key as the server answers it: an id, or the text of any other
+ *  key type. */
+export const responseKeyZod = (t: TypeIR): string =>
+  t.kind === "id" ? RESPONSE_UUID : "z.string()";
+
+export const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   int: `z.number().int()${INT32_FORMAT}`,
   long: "z.number().int()",
   decimal: "z.number()",
-  money: "z.string()",
+  money: 'z.string().openapi({ format: "decimal" })',
   string: "z.string()",
   bool: "z.boolean()",
   datetime: "z.string()",
   date: "z.string()",
-  guid: "z.string()",
+  guid: RESPONSE_UUID,
   json: REQUIRED_JSON,
   File: FILE_REF_ZOD,
   // The entry schema the history route serves (`audit/history.ts`).
@@ -1034,7 +1046,7 @@ export function zodForResponseInner(
     case "primitive":
       return RESPONSE_PRIMITIVE[info.primitive!];
     case "id":
-      return "z.string()";
+      return RESPONSE_UUID;
     case "enum":
     case "valueObject":
       return wireSchemaRef(info.base);

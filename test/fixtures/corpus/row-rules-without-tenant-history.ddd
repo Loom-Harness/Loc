@@ -31,15 +31,15 @@ system RowRulesWithoutTenantHistory {
 
   test e2e "a buyer reads the history of their own orders only" against d {
     as { id: "ann", role: "buyer" }
-    let o = api.orders.create({ note: "draft" })
-    api.orders.update(o, { note: "final" })
-    expect(api.orders.history(o).items.length).toBe(2)
+    let o = ShopApi.createOrder(note: "draft")
+    ShopApi.updateOrder(id: o.id, note: "final")
+    expect(ShopApi.getOrderHistory(id: o.id).items.length).toBe(2)
     as { id: "bob", role: "buyer" }
-    expect(api.orders.history(o)).toThrow(404)
+    expect(ShopApi.getOrderHistory(id: o.id)).toThrow(404)
     as { id: "gus", role: "guest" }
-    expect(api.orders.history(o)).toThrow(403)
+    expect(ShopApi.getOrderHistory(id: o.id)).toThrow(403)
     as { id: "ada", role: "agent" }
-    expect(api.orders.history(o).items.length).toBe(2)
+    expect(ShopApi.getOrderHistory(id: o.id).items.length).toBe(2)
   }
 }
 

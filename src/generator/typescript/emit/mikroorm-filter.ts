@@ -21,6 +21,7 @@ import {
   idColumnVsOperatingTenant,
   idColumnVsTenantColumn,
 } from "../../../ir/util/current-tenant.js";
+import { type ListMembership, listMembership } from "../../../ir/util/list-membership.js";
 import { isParamTerm } from "../../../ir/util/param-term.js";
 import { principalMembership, principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
@@ -33,8 +34,14 @@ import { renderPrincipalMembership, renderPrincipalTest } from "../../_expr/prin
 import { QueryEmissionRefusal, refuseOutOfVocabulary } from "../../_expr/target.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isReservedIdent } from "../../sql-reserved.js";
-import { columnTypeOf, filterOperand, isTextOperandColumn, mayBeNull } from "../filter-operand.js";
-import { storedRowType } from "../marked-rows.js";
+import {
+  columnTypeOf,
+  filterListOperand,
+  filterOperand,
+  isTextOperandColumn,
+  mayBeNull,
+} from "../filter-operand.js";
+import { markAdmitted, storedRowType } from "../marked-rows.js";
 import { spelledForCaller } from "../open-repository.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
@@ -383,6 +390,13 @@ function boundValue(value: ExprIR, rendered: string, column: ExprIR): string {
   return filterOperand(type, rendered, mayBeNull(value));
 }
 
+/** The list of a membership test, each value in the form the column takes. */
+function listValues(m: ListMembership, acc: string): string {
+  const list = filterValue(m.list, acc);
+  const type = columnTypeOf(m.value);
+  return type ? filterListOperand(type, list) : list;
+}
+
 function filterValue(e: ExprIR, acc: string): string {
   switch (e.kind) {
     case "ref":
@@ -551,6 +565,13 @@ function predicateEntry(
   // column this file emits.
   const membership = containsMembershipFragment(inner, acc, assocs);
   if (membership) return rawEntry(membership, "[]");
+  // `ids.contains(this.<col>)` — the column is one of a bound list.
+  const listed = listMembership(inner);
+  if (listed) {
+    const col = thisFieldColumn(listed.value);
+    if (col === null) throw new Error("mikroorm: unsupported list membership in find");
+    return `${col}: { $in: ${listValues(listed, acc)} }`;
+  }
   // A principal term (`currentUser.role == agent`) reads no column, so it
   // has no FilterQuery key: it is decided in JS against the principal and
   // enters the query as a constant raw condition, built inside the object
@@ -941,6 +962,16 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
         const test = renderPrincipalMembership(held, sc.acc, (v) => filterValue(v, sc.acc));
         return test === null ? null : `\${${test} ? "1 = 1" : "1 = 0"}`;
       }
+      // `ids.contains(<row>.<col>)`: a placeholder per listed value, since a
+      // raw fragment binds values, not arrays; an empty list matches nothing.
+      const listed = listMembership(e);
+      if (listed) {
+        const col = rawColumnSql(listed.value, sc);
+        if (col === null) return null;
+        const list = listValues(listed, sc.acc);
+        sc.params.push(`...${list}`);
+        return `\${${list}.length === 0 ? "1 = 0" : "${col} in (" + ${list}.map(() => "?").join(", ") + ")"}`;
+      }
       // `this.<refColl>.contains(x)` inside a quantifier's predicate: the join
       // table correlated to the filtered row, `x` a value or a quantified
       // row's column.
@@ -1076,7 +1107,7 @@ export function mikroGetByIdLines(
     ...guard,
     `    const found = await this.findById(id);`,
     `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
-    `    return found;`,
+    markAdmitted(agg, ctx),
     `  }`,
   ];
 }
@@ -1114,7 +1145,7 @@ export function mikroBlobGetByIdLines(
     `    const found = await this.findById(id);`,
     `    if (!found) ${notFound}`,
     ...(pred ? [`    if (!(${pred})) ${notFound}`] : []),
-    `    return found;`,
+    markAdmitted(agg, ctx),
     `  }`,
   ];
 }

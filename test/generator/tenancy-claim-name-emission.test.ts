@@ -37,7 +37,7 @@ describe("tenancy claim name — emitted principal reads follow the declaration"
   it("node: the floor and stamp read the operating tenant, homed on the DECLARED claim", async () => {
     const repo = await emitted("node", /invoice\.repository\.ts$/);
     expect(repo).toContain(
-      "eq(schema.invoices.tenantId, userOf(this.work.caller).operatingTenant)",
+      "eq(schema.invoices.tenantId, userOf(this.#work.caller).operatingTenant)",
     );
     expect(repo).not.toContain(").tenantId)");
     const stamp = await emitted("node", /audit-stamp\.ts$/);

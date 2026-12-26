@@ -64,41 +64,41 @@ system ObserveGated {
   }
 
   test e2e "an observer's row is created by the system, and names the user of the write" against d as { id: "carl", role: "clerk" } {
-    expect(api.lines.create({ note: "own", qty: 1 })).toThrow(403)
-    let o = api.orders.create({ title: "tea", qty: 2 })
-    api.orders.update(o, { title: "tea", qty: 500 })
-    let lines = api.lines.all()
+    expect(ShopApi.createLine(note: "own", qty: 1)).toThrow(403)
+    let o = ShopApi.createOrder(title: "tea", qty: 2)
+    ShopApi.updateOrder(id: o.id, title: "tea", qty: 500)
+    let lines = ShopApi.listLines()
     expect(lines.total).toBe(1)
     expect(lines.items.first().qty).toBe(500)
     expect(lines.items.first().createdBy).toBe("carl")
     expect(lines.items.first().byRole).toBe("clerk")
-    let echoes = api.echoes.all()
+    let echoes = ShopApi.listEchoes()
     expect(echoes.total).toBe(1)
-    expect(api.echoes.getById(echoes.items.first().id).note).toBe("tea")
-    expect(api.echoLine.instances().count()).toBe(1)
-    api.echoLine.instance(lines.items.first().id)
+    expect(ShopApi.getEchoById(id: echoes.items.first().id).note).toBe("tea")
+    expect(ShopApi.listEchoLineInstances().items.count()).toBe(1)
+    ShopApi.getEchoLineInstance(id: lines.items.first().id)
 
     // More than the system may book: the change fails with the line.
-    expect(api.orders.update(o, { title: "tea", qty: 1001 })).toThrow(403)
-    expect(api.orders.getById(o).qty).toBe(500)
-    expect(api.lines.all().total).toBe(1)
+    expect(ShopApi.updateOrder(id: o.id, title: "tea", qty: 1001)).toThrow(403)
+    expect(ShopApi.getOrderById(id: o.id).qty).toBe(500)
+    expect(ShopApi.listLines().total).toBe(1)
 
     // The line's invariant refuses it: the change fails with it.
-    expect(api.orders.update(o, { title: "tea", qty: -1 })).toThrow(422)
-    expect(api.orders.getById(o).qty).toBe(500)
-    expect(api.lines.all().total).toBe(1)
+    expect(ShopApi.updateOrder(id: o.id, title: "tea", qty: -1)).toThrow(422)
+    expect(ShopApi.getOrderById(id: o.id).qty).toBe(500)
+    expect(ShopApi.listLines().total).toBe(1)
 
-    api.orders.destroy(o)
-    expect(api.orders.all().total).toBe(0)
-    expect(api.lines.all().total).toBe(2)
-    let e = api.echoes.create({ note: "own" })
-    expect(api.echoes.getById(e).note).toBe("own")
+    ShopApi.destroyOrder(id: o.id)
+    expect(ShopApi.listOrders().total).toBe(0)
+    expect(ShopApi.listLines().total).toBe(2)
+    let e = ShopApi.createEcho(note: "own")
+    expect(ShopApi.getEchoById(id: e.id).note).toBe("own")
   }
 
   test e2e "who may book a line is judged when they do" against d as { id: "ada", role: "agent" } {
-    let l = api.lines.create({ note: "own", qty: 1 })
-    expect(api.lines.getById(l).createdBy).toBe("ada")
-    expect(api.lines.create({ note: "own", qty: 100 })).toThrow(403)
+    let l = ShopApi.createLine(note: "own", qty: 1)
+    expect(ShopApi.getLineById(id: l.id).createdBy).toBe("ada")
+    expect(ShopApi.createLine(note: "own", qty: 100)).toThrow(403)
   }
 }
 

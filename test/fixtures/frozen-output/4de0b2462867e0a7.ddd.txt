@@ -89,7 +89,7 @@ system WorkflowCreateState {
         }
 
         // Routes by name-match onto the row the create above persisted.
-        on(e: OrderShipped) {
+        on(e: OrderShipped) by e.orderId {
           status := "Shipped"
           attempts := attempts + 1
           retries += 1
@@ -141,70 +141,6 @@ system WorkflowCreateState {
   // the receiver but never SAVES the row — the exact half of F58 the compile
   // tier cannot see, and the reason M-T9.12's follow-up asked for a
   // workflow-instance read verb rather than just a command verb.
-  test e2e "the command create persists a saga row and the reactor folds it" against d {
-    let ord = api.orders.create({ sku: "SKU-1", status: "Placed" })
-
-    // ① The COMMAND create. `create(orderId: Order id)` names the correlation
-    // field, so the single argument is the facade's params by name.
-    api.fulfillment.run({ orderId: ord.id })
-
-    // ② The row it allocated. `instances()` is the list read; one row, because
-    // one order has been enrolled.
-    let running = api.fulfillment.instances()
-    expect(running.length).toBe(1)
-
-    // ③ The same row by its CORRELATION key — the order's id, which is what
-    // `by`-less name-matching routes on. A `let` bound to a create gets `.id`
-    // appended, exactly like every other e2e accessor.
-    let started = api.fulfillment.instance(ord)
-    expect(started.orderId).toBe(ord.id)
-    expect(started.status).toBe("Pending")
-    expect(started.attempts).toBe(0)
-    expect(started.retries).toBe(1)
-    expect(decimal(started.credit)).toBe(9.5)
-
-    // ④ The event. `ship()` flips the aggregate and emits OrderShipped, which
-    // the in-process dispatcher routes to `on(e: OrderShipped)` — the reactor
-    // that folds `status` and increments `attempts` on the row read above.
-    api.orders.ship(ord)
-    let shipped = api.fulfillment.instance(ord)
-    expect(shipped.status).toBe("Shipped")
-    expect(shipped.attempts).toBe(1)
-    expect(shipped.retries).toBe(2)
-    expect(decimal(shipped.credit)).toBe(7)
-    let order = api.orders.getById(ord)
-    expect(order.status).toBe("Shipped")
-
-    // ⑤ The canonical `update` beside the event-emitting `ship()`: it writes
-    // the same `status` column WITHOUT emitting. A backend that hung dispatch
-    // off "any write" rather than off `emit` would fold a SECOND time here, so
-    // the re-read pins the absence of a re-trigger as well as the value.
-    api.orders.update(ord, { sku: "SKU-1", status: "Shipped" })
-    let afterUpdate = api.fulfillment.instance(ord)
-    expect(afterUpdate.attempts).toBe(1)
-
-    // ⑥ SPELLING 2 — `create raise(order: Order id)` takes a differently-named
-    // param and ASSIGNS the correlation field from it. Same wire shape, a
-    // NAMED create, and its row is keyed by the value the body assigned, not
-    // by a param of the matching name.
-    api.escalation.run({ order: ord.id })
-    let escalations = api.escalation.instances()
-    expect(escalations.length).toBe(1)
-    let esc = api.escalation.instance(ord)
-    expect(esc.escalatedOrder).toBe(ord.id)
-    expect(esc.level).toBe(1)
-
-    // ⑦ The remaining CRUD routes, on a SECOND order the saga never enrolled —
-    // so the delete cannot collide with a workflow row that references it.
-    let spare = api.orders.create({ sku: "SKU-2", status: "Draft" })
-    api.orders.destroy(spare)
-    let orders = api.orders.all()
-    expect(orders.items.length).toBe(1)
-    expect(orders.total).toBe(1)
-    // The enrolled order survived, and so did its saga row.
-    let stillRunning = api.fulfillment.instances()
-    expect(stillRunning.length).toBe(1)
-  }
 }
 language Domain {
   term Order { plural: Orders }

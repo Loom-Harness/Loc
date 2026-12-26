@@ -84,38 +84,38 @@ system WorkflowSaveOnceReturning {
   }
 
   test e2e "a handler saves a row once and reads each call's own answer" against d {
-    let b = api.bins.create({ label: "main", stock: 10 })
-    let before = api.bins.getById(b)
+    let b = StoreApi.createBin(label: "main", stock: 10)
+    let before = StoreApi.getBinById(id: b.id)
 
     // The first call's answer, not the last one's.
-    expect(api.store.drain({ b: b.id })).toBe(8)
+    expect(StoreApi.drain(b: b.id)).toBe(8)
 
-    let after = api.bins.getById(b)
+    let after = StoreApi.getBinById(id: b.id)
     expect(after.stock).toBe(4)
     // One save, one version step, for three calls.
     expect(after.rowVersion).toBe(before.rowVersion + 1)
 
     // A refused call fails the handler, and the calls before it are not
     // written: the row is saved only at the body's exit.
-    let empty = api.bins.create({ label: "empty", stock: 4 })
-    expect(api.store.drain({ b: empty.id })).toThrow(422)
-    let untouched = api.bins.getById(empty)
+    let empty = StoreApi.createBin(label: "empty", stock: 4)
+    expect(StoreApi.drain(b: empty.id)).toThrow(422)
+    let untouched = StoreApi.getBinById(id: empty.id)
     expect(untouched.stock).toBe(4)
     expect(untouched.rowVersion).toBe(before.rowVersion)
 
     // The rest of the derived surface, so every route the fixture serves has
     // a caller.  Each operation route writes on its own.
-    api.bins.take(b, { n: 1 })
-    let closed = api.bins.create({ label: "closed", stock: 0 })
-    expect(api.bins.close(closed, {})).toThrow(409)
-    api.bins.destroy(closed)
-    api.bins.takeOne(b, {})
-    let direct = api.bins.getById(b)
+    StoreApi.takeBin(id: b.id, n: 1)
+    let closed = StoreApi.createBin(label: "closed", stock: 0)
+    expect(StoreApi.closeBin(id: closed.id)).toThrow(409)
+    StoreApi.destroyBin(id: closed.id)
+    StoreApi.takeOne(id: b.id)
+    let direct = StoreApi.getBinById(id: b.id)
     expect(direct.stock).toBe(2)
     expect(direct.rowVersion).toBe(after.rowVersion + 2)
-    api.bins.update(b, { label: "main", stock: 0 })
-    api.bins.destroy(empty)
-    expect(api.bins.all().total).toBe(1)
+    StoreApi.updateBin(id: b.id, label: "main", stock: 0)
+    StoreApi.destroyBin(id: empty.id)
+    expect(StoreApi.listBins().total).toBe(1)
   }
 }
 

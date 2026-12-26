@@ -130,6 +130,14 @@ const PINNED: Record<string, Pin> = {
     discipline: "per-run-reset",
     reason: "`lowerModel` calls `setAmbientEnumIndex` before lowering any body (lower.ts:271).",
   },
+  "src/ir/lower/lower-expr.ts:projectRoots": {
+    discipline: "per-run-reset",
+    reason: "`lowerProject` calls `setProjectRoots` before lowering any body.",
+  },
+  "src/ir/lower/lower-expr.ts:projectEnumIndex": {
+    discipline: "per-run-reset",
+    reason: "Built from `projectRoots` on first use; `setProjectRoots` clears it.",
+  },
   "src/ir/lower/lower-expr.ts:modelTextIndex": {
     discipline: "per-run-reset",
     reason: "`lowerProject` calls `setModelTextIndex` before lowering any body.",
@@ -147,6 +155,11 @@ const PINNED: Record<string, Pin> = {
     discipline: "keyed-cache",
     reason:
       "WeakMap keyed by a parsed AST root, bound to its workspace's import-closure lookup at the Parsed build phase; a lookup only answers for a root its workspace still holds.",
+  },
+  "src/macros/stdlib/scaffold/_operation-names.ts:projectRoots": {
+    discipline: "keyed-cache",
+    reason:
+      "WeakMap keyed by a parsed AST root, set again on every expansion of its document; dies with that root.",
   },
   "src/ir/lower/lower-expr.ts:lowerExprObserver": {
     discipline: "scoped-restore",

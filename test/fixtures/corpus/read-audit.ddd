@@ -125,6 +125,13 @@ system ReadAuditSys {
         return v.findings
       }
 
+      projection VisitNotes {
+        ward: string
+        notes: string?
+        from Visit as v
+        select ward = v.ward, notes = v.notes
+      }
+
       projection VisitTotals { visits: int  from Visit as v  select visits = count() }
       queryHandler CardCount(): int {
         let totals = VisitTotals.get()
@@ -190,69 +197,69 @@ system ReadAuditSys {
 
   test e2e "a read names its row, and a disclosure the person" against d {
     as { id: "mia", role: "medic" }
-    let ada = api.patients.create({ name: "Ada", home: { street: "Elm 1", city: "Bern" } })
-    let v = api.visits.create({ patient: ada.id, relative: null, notes: "fever", ward: "west" })
-    expect(api.visits.getById(v).notes).toBe("fever")
+    let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
+    let v = CareApi.createVisit(patient: ada.id, relative: null, notes: "fever", ward: "west")
+    expect(CareApi.getVisitById(id: v.id).notes).toBe("fever")
 
     as { id: "ann", role: "auditor" }
-    let trail = api.wards.trail(v.id).items
+    let trail = CareApi.trail(row: v.id).items
     expect(trail.count).toBe(2)
-    let read = trail.where(e => e.kind == "read").first()
-    expect(read.targetType).toBe("Visit")
-    expect(read.action).toBe("GetVisitById")
-    expect(read.subjectId).toBeNull()
-    expect(read.actor).not.toBeNull()
-    let shown = trail.where(e => e.kind == "disclosure").first()
+    let entry = trail.where(e => e.kind == read).first()
+    expect(entry.targetType).toBe("Visit")
+    expect(entry.action).toBe("GetVisitById")
+    expect(entry.subjectId).toBeNull()
+    expect(entry.actor).not.toBeNull()
+    let shown = trail.where(e => e.kind == disclosure).first()
     expect(shown.subjectType).toBe("Patient")
     expect(shown.subjectId).toBe(ada.id)
-    expect(shown.commandId).toBe(read.commandId)
+    expect(shown.commandId).toBe(entry.commandId)
 
     // Only an auditor reads the trail, by whichever route.
     as { id: "cleo", role: "clerk" }
-    expect(api.wards.trail(v.id)).toThrow(403)
-    expect(api.wards.listAuditEntries()).toThrow(403)
-    expect(api.visits.history(v)).toThrow(403)
+    expect(CareApi.trail(row: v.id)).toThrow(403)
+    expect(CareApi.listAuditEntries()).toThrow(403)
+    expect(CareApi.getVisitHistory(id: v.id)).toThrow(403)
 
     // The mask hides the notes from a clerk: the read is recorded, and nothing is disclosed.
     as { id: "cleo", role: "clerk" }
-    expect(api.visits.getById(v).notes).toBeNull()
+    expect(CareApi.getVisitById(id: v.id).notes).toBeNull()
     as { id: "ann", role: "auditor" }
-    let after = api.wards.trail(v.id).items
-    expect(after.where(e => e.kind == "disclosure").count).toBe(1)
-    expect(after.where(e => e.kind == "read").count).toBe(2)
+    let after = CareApi.trail(row: v.id).items
+    expect(after.where(e => e.kind == disclosure).count).toBe(1)
+    expect(after.where(e => e.kind == read).count).toBe(2)
   }
 
   test e2e "an empty value is disclosed like any other" against d {
     as { id: "mia", role: "medic" }
-    let eve = api.patients.create({ name: "Eve", home: { street: "Oak 2", city: "Bonn" } })
-    let v = api.visits.create({ patient: eve.id, relative: null, notes: null, ward: "west" })
-    expect(api.visits.getById(v).notes).toBeNull()
+    let eve = CareApi.createPatient(name: "Eve", home: { street: "Oak 2", city: "Bonn" })
+    let v = CareApi.createVisit(patient: eve.id, relative: null, notes: null, ward: "west")
+    expect(CareApi.getVisitById(id: v.id).notes).toBeNull()
     as { id: "ann", role: "auditor" }
-    let shown = api.wards.trail(v.id).items.where(e => e.kind == "disclosure")
+    let shown = CareApi.trail(row: v.id).items.where(e => e.kind == disclosure)
     expect(shown.count).toBe(1)
     expect(shown.first().subjectId).toBe(eve.id)
   }
 
   test e2e "a value object names the person its value is about" against d {
     as { id: "mia", role: "medic" }
-    let ada = api.patients.create({ name: "Ada", home: { street: "Elm 1", city: "Bern" } })
-    let r = api.referrals.create({ contact: { phone: "555", person: ada.id } })
-    expect(api.referrals.getById(r).contact.phone).toBe("555")
+    let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
+    let r = CareApi.createReferral(contact: { phone: "555", person: ada.id })
+    expect(CareApi.getReferralById(id: r.id).contact.phone).toBe("555")
     as { id: "ann", role: "auditor" }
-    let shown = api.wards.trail(r.id).items
+    let shown = CareApi.trail(row: r.id).items
     expect(shown.count).toBe(1)
     expect(shown.first().subjectId).toBe(ada.id)
   }
 
   test e2e "a list records each row it serves" against d {
     as { id: "mia", role: "medic" }
-    let ada = api.patients.create({ name: "Ada", home: { street: "Elm 1", city: "Bern" } })
-    let one = api.visits.create({ patient: ada.id, relative: null, notes: "a", ward: "west" })
-    let two = api.visits.create({ patient: ada.id, relative: null, notes: "b", ward: "east" })
-    expect(api.visits.all().total).toBeGreaterThanOrEqual(2)
+    let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
+    let one = CareApi.createVisit(patient: ada.id, relative: null, notes: "a", ward: "west")
+    let two = CareApi.createVisit(patient: ada.id, relative: null, notes: "b", ward: "east")
+    expect(CareApi.listVisits().total).toBeGreaterThanOrEqual(2)
     as { id: "ann", role: "auditor" }
-    let first = api.wards.trail(one.id).items.where(e => e.kind == "read")
-    let second = api.wards.trail(two.id).items.where(e => e.kind == "read")
+    let first = CareApi.trail(row: one.id).items.where(e => e.kind == read)
+    let second = CareApi.trail(row: two.id).items.where(e => e.kind == read)
     expect(first.count).toBe(1)
     expect(second.count).toBe(1)
     expect(first.first().commandId).toBe(second.first().commandId)
@@ -260,96 +267,119 @@ system ReadAuditSys {
 
   test e2e "a projection records its own row and each row it joins" against d {
     as { id: "mia", role: "medic" }
-    let ada = api.patients.create({ name: "Ada", home: { street: "Elm 1", city: "Bern" } })
-    let bob = api.patients.create({ name: "Bob", home: { street: "Elm 2", city: "Bern" } })
-    let v = api.visits.create({ patient: ada.id, relative: bob.id, notes: "a", ward: "west" })
+    let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
+    let bob = CareApi.createPatient(name: "Bob", home: { street: "Elm 2", city: "Bern" })
+    let v = CareApi.createVisit(patient: ada.id, relative: bob.id, notes: "a", ward: "west")
     // Counting the cards answers none of them.
-    expect(api.wards.cardCount()).toBeGreaterThanOrEqual(1)
-    expect(api.wards.getVisitTotals().visits).toBeGreaterThanOrEqual(1)
+    expect(CareApi.cardCount()).toBeGreaterThanOrEqual(1)
+    expect(CareApi.getVisitTotals().visits).toBeGreaterThanOrEqual(1)
     as { id: "ann", role: "auditor" }
-    expect(api.wards.trail(v.id).total).toBe(0)
+    expect(CareApi.trail(row: v.id).total).toBe(0)
 
     as { id: "mia", role: "medic" }
-    expect(api.wards.cards().items.where(c => c.patientName == "Ada").count).toBeGreaterThanOrEqual(1)
+    expect(CareApi.cards().items.where(c => c.patientName == "Ada").count).toBeGreaterThanOrEqual(1)
     as { id: "ann", role: "auditor" }
-    let card = api.wards.trail(v.id).items.where(e => e.targetType == "VisitCard")
+    let card = CareApi.trail(row: v.id).items.where(e => e.targetType == "VisitCard")
     expect(card.count).toBe(2)
     expect(card.map(e => e.subjectId).distinct.count).toBe(2)
-    let ofAda = api.wards.trail(ada.id).items
+    let ofAda = CareApi.trail(row: ada.id).items
     expect(ofAda.count).toBe(1)
     expect(ofAda.first().targetType).toBe("Patient")
     expect(ofAda.first().action).toBe("Cards")
-    expect(api.wards.trail(bob.id).total).toBe(1)
+    expect(CareApi.trail(row: bob.id).total).toBe(1)
 
     // The street is tagged and the city is not: reading one leaves the other out.
     as { id: "mia", role: "medic" }
-    expect(api.visitCity.list().count).toBeGreaterThanOrEqual(1)
+    expect(CareApi.listVisitCity().items.count).toBeGreaterThanOrEqual(1)
     as { id: "ann", role: "auditor" }
-    expect(api.wards.trail(ada.id).total).toBe(1)
+    expect(CareApi.trail(row: ada.id).total).toBe(1)
     as { id: "mia", role: "medic" }
-    expect(api.visitHome.list().count).toBeGreaterThanOrEqual(1)
+    expect(CareApi.listVisitHome().items.count).toBeGreaterThanOrEqual(1)
     as { id: "ann", role: "auditor" }
-    let street = api.wards.trail(ada.id).items.where(e => e.action != "Cards")
+    let street = CareApi.trail(row: ada.id).items.where(e => e.action != "Cards")
     expect(street.count).toBe(1)
+  }
+
+  test e2e "a projection's masked field of its own source is disclosed to whom it is shown" against d {
+    as { id: "mia", role: "medic" }
+    let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
+    let v = CareApi.createVisit(patient: ada.id, relative: null, notes: "a", ward: "north")
+    as { id: "cleo", role: "clerk" }
+    let hidden = CareApi.listVisitNotes().items.where(n => n.ward == "north").first()
+    expect(hidden.notes).toBeNull()
+    as { id: "ann", role: "auditor" }
+    let clerk = CareApi.trail(row: v.id).items
+    expect(clerk.where(e => e.kind == read).count).toBe(1)
+    expect(clerk.where(e => e.kind == disclosure).count).toBe(0)
+
+    as { id: "mia", role: "medic" }
+    let shown = CareApi.listVisitNotes().items.where(n => n.ward == "north").first()
+    expect(shown.notes).toBe("a")
+    as { id: "ann", role: "auditor" }
+    let medic = CareApi.trail(row: v.id).items.where(e => e.kind == disclosure)
+    // The projection's own row, and the visit it was read from.
+    expect(medic.map(e => e.targetType).distinct.count).toBe(2)
+    expect(medic.count).toBe(2)
+    expect(medic.where(e => e.subjectId == ada.id).count).toBe(2)
   }
 
   test e2e "a folded row, an instance and a reaction" against d {
     as { id: "mia", role: "medic" }
-    let ada = api.patients.create({ name: "Ada", home: { street: "Elm 1", city: "Bern" } })
-    let v = api.visits.create({ patient: ada.id, relative: null, notes: "a", ward: "west" })
-    api.visits.admit(v, { reason: "fall" })
+    let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
+    let v = CareApi.createVisit(patient: ada.id, relative: null, notes: "a", ward: "west")
+    CareApi.admitVisit(id: v.id, reason: "fall")
     // The reaction read the visit: nobody asked for it.
     as { id: "ann", role: "auditor" }
-    expect(api.wards.trail(v.id).total).toBe(0)
+    expect(CareApi.trail(row: v.id).total).toBe(0)
 
     as { id: "mia", role: "medic" }
-    expect(api.admissions.byKey(v).reason).toBe("fall")
-    expect(api.stay.instance(v).days).toBe(1)
-    expect(api.patients.all().items.where(p => p.name == "greeted").count).toBeGreaterThanOrEqual(1)
+    expect(CareApi.getAdmissions(key: v.id).reason).toBe("fall")
+    expect(CareApi.getStayInstance(id: v.id).days).toBe(1)
+    expect(CareApi.listPatients().items.where(p => p.name == "greeted").count).toBeGreaterThanOrEqual(1)
     as { id: "ann", role: "auditor" }
-    let trail = api.wards.trail(v.id).items
+    let trail = CareApi.trail(row: v.id).items
     expect(trail.count).toBe(1)
     expect(trail.first().targetType).toBe("Admissions")
     expect(trail.first().subjectId).toBe(ada.id)
 
     // A page of the rows records each one it serves; a body that only reads one, none.
     as { id: "mia", role: "medic" }
-    expect(api.wards.wasAdmitted(v)).toBe(true)
-    expect(api.wards.admissionPage().total).toBeGreaterThanOrEqual(1)
+    expect(CareApi.wasAdmitted(visit: v.id)).toBe(true)
+    expect(CareApi.admissionPage().total).toBeGreaterThanOrEqual(1)
     as { id: "ann", role: "auditor" }
-    expect(api.wards.trail(v.id).total).toBe(2)
-    let paged = api.wards.trail(v.id).items.where(e => e.action == "AdmissionPage")
+    expect(CareApi.trail(row: v.id).total).toBe(2)
+    let paged = CareApi.trail(row: v.id).items.where(e => e.action == "AdmissionPage")
     expect(paged.count).toBe(1)
     expect(paged.first().subjectId).toBe(ada.id)
   }
 
   test e2e "a part answered by itself, and the row's history" against d {
     as { id: "mia", role: "medic" }
-    let ada = api.patients.create({ name: "Ada", home: { street: "Elm 1", city: "Bern" } })
-    let bob = api.patients.create({ name: "Bob", home: { street: "Elm 2", city: "Bern" } })
-    let v = api.visits.create({ patient: ada.id, relative: null, notes: "a", ward: "west" })
-    api.visits.find(v, { about: bob.id, text: "rash" })
-    expect(api.wards.findings(v).first().text).toBe("rash")
+    let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
+    let bob = CareApi.createPatient(name: "Bob", home: { street: "Elm 2", city: "Bern" })
+    let v = CareApi.createVisit(patient: ada.id, relative: null, notes: "a", ward: "west")
+    CareApi.findVisit(id: v.id, about: bob.id, text: "rash")
+    expect(CareApi.findings(visit: v.id).first().text).toBe("rash")
     as { id: "ann", role: "auditor" }
-    let part = api.wards.trail(v.id).items
+    let part = CareApi.trail(row: v.id).items
     expect(part.count).toBe(2)
-    expect(part.where(e => e.kind == "disclosure").first().subjectId).toBe(bob.id)
+    expect(part.where(e => e.kind == disclosure).first().subjectId).toBe(bob.id)
 
     // The history shows the values as recorded, to whoever may read the trail.
-    expect(api.visits.history(v).items.count).toBe(2)
-    let seen = api.wards.trail(v.id).items.where(e => e.kind == "disclosure" && e.action == "GetVisitHistory")
+    expect(CareApi.getVisitHistory(id: v.id).items.count).toBe(2)
+    let seen = CareApi.trail(row: v.id).items.where(e => e.kind == disclosure && e.action == "GetVisitHistory")
     expect(seen.count).toBe(2)
     expect(seen.map(e => e.subjectId).distinct.count).toBe(2)
   }
 
   test e2e "a read that cannot be recorded is not answered" against d {
     as { id: "mia", role: "medic" }
-    let box = api.boxes.create({ label: "one" })
-    expect(api.boxes.getById(box).label).toBe("one")
-    expect(api.openings.all().total).toBe(1)
+    let box = CareApi.createBox(label: "one")
+    expect(CareApi.getBoxById(id: box.id).label).toBe("one")
+    expect(CareApi.listOpenings().total).toBe(1)
     // A unique key refuses the second entry: that is no conflict of the caller's.
-    expect(api.boxes.getById(box)).toThrow(500)
-    expect(api.openings.all().total).toBe(1)
+    expect(CareApi.getBoxById(id: box.id)).toThrow(500)
+    expect(CareApi.listOpenings().total).toBe(1)
   }
 }
 
@@ -364,6 +394,7 @@ language Domain {
   term VisitCard { plural: VisitCards }
   term VisitCity { plural: VisitCities }
   term VisitHome { plural: VisitHomes }
+  term VisitNotes { plural: VisitNoteses }
   term Stay { plural: Stays }
   term Greeter { plural: Greeters }
   term Opened { plural: Openings }

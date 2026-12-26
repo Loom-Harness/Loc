@@ -11,7 +11,7 @@
     "vanilla"
   ],
   "apiCaller": {
-    "//": "The fixture's subject is the role inside a `with` block, driven through its three handlers.  The CRUD and membership surface around it is driven by the tenancy fixtures.",
+    "//": "The fixture's subject is the role inside a `with` block, driven through its five handlers.  The CRUD and membership surface around it is driven by the tenancy fixtures.",
     "uncalled": {
       "route:GET /api/orgs/{id}": "tenantRegistryRow",
       "route:POST /api/orgs": "tenantRegistryRow",
@@ -23,8 +23,6 @@
       "route:POST /api/members/{id}/revoke": "domainOp",
       "route:POST /api/members/{id}/leave": "domainOp",
       "route:POST /api/members/{id}/erase": "domainOp",
-      "route:GET /api/notes/{id}": "getById",
-      "route:POST /api/notes": "create",
       "route:POST /api/notes/{id}/update": "crudishUpdate",
       "route:DELETE /api/notes/{id}": "destroy",
       "route:GET /api/member_erasures/{id}": "getById",
@@ -35,7 +33,8 @@
       "route:GET /api/member_erasures": "autoFindAll",
       "route:GET /api/workflows/member_erase_everywhere/instances": "autoFindAll",
       "route:GET /api/workflows/member_erase_everywhere/instances/{id}": "getById",
-      "route:GET /api/me/memberships": "autoFindAll"
+      "route:GET /api/me/memberships": "autoFindAll",
+      "route:GET /api/projections/my_org": "unwritten"
     }
   },
   "authzGate": {
@@ -64,8 +63,12 @@
     "getById GET /api/notes/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/notes/{id}": "sharedTenancyIdentity",
     "operation POST /api/notes/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/notes/{id}/stamp": "sharedTenancyIdentity",
     "find GET /api/notes": "sharedTenancyIdentity",
     "create POST /api/member_erasures": "requestDataGate",
+    "explicitHandler POST /api/restamp-in": "tenancyProvenByFixture",
+    "explicitHandler POST /api/discard-in": "tenancyProvenByFixture",
+    "explicitHandler POST /api/notes/{id}/stamp": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
     "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
@@ -81,6 +84,7 @@
     "explicitHandler GET /api/members": "sharedTenancyIdentity",
     "explicitHandler GET /api/notes": "sharedTenancyIdentity",
     "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "explicitHandler GET /api/projections/my_org": "signedInGate",
     "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity"
   },
   "typing": {
@@ -90,8 +94,8 @@
       "issue": "#8478"
     },
     "unknown{no-rule}": {
-      "n": 5,
-      "why": "the 5 seed rows: the pass has no rule for a seed row",
+      "n": 7,
+      "why": "the 7 seed rows: the pass has no rule for a seed row",
       "issue": "#6425"
     }
   }

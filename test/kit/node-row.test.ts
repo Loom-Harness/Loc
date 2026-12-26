@@ -3,14 +3,23 @@
 // stated with `@ts-expect-error`: `npm run test:typecheck` fails when one of
 // those lines starts to compile.
 import { describe, expect, it } from "vitest";
-import { assertSettled, gatedAsync } from "~/platform/gate";
+import { asLoaded, assertPassed, change, gatedAsync, pass, stored } from "~/platform/gate";
 import type { Acted, Actor, Changed, Loaded, New, ReadOnlyRow, Removed } from "~/platform/row";
-import { anonymousScope, principalScope, reactionScope } from "~/platform/store";
+import { anonymousScope, type Db, principalScope, reactionScope } from "~/platform/store";
+import {
+  type Delivery,
+  handOn,
+  LateStoreCall,
+  mayRaiseOn,
+  type Work,
+  withWork,
+} from "~/platform/work";
 
 class Order {
   private _code = "A";
   _version = 1;
   tags: string[] = ["x"];
+  extra: string[] | null = ["x"];
   get code(): string {
     return this._code;
   }
@@ -97,10 +106,14 @@ describe("a marked row", () => {
       () => loaded._version,
       // @ts-expect-error a list
       () => loaded.tags.push("y"),
+      // @ts-expect-error a list that may be absent
+      () => loaded.extra?.push("y"),
+      // @ts-expect-error
+      () => loaded.extra?.reverse(),
       // @ts-expect-error a field
       () => (loaded.tags = []),
     ];
-    expect(changes).toHaveLength(5);
+    expect(changes).toHaveLength(7);
     expect(loaded.tags[0]).toBe("x");
   });
 });
@@ -131,50 +144,216 @@ describe("whom a gate judges", () => {
   });
 });
 
+/** A `work` whose entry never ends. */
+function open<Caller>(caller: Caller): Work<Caller> {
+  let opened!: Work<Caller>;
+  void withWork({} as Db, caller, {} as Delivery, (work) => {
+    opened = work;
+    return new Promise(() => {});
+  });
+  return opened;
+}
+const work = open(principalScope({ id: "ana" }, "acme"));
+
+describe("the entry a row was changed in", () => {
+  const later = open(principalScope({ id: "bo" }, "acme"));
+  const elsewhere = /not loaded or made in this request.* load it again/;
+
+  it("is the only one whose store takes it", async () => {
+    const row = asLoaded(work, {});
+    await gatedAsync(work, row, "relabelNote", async () => undefined);
+    expect(() => assertPassed(later, row, "changed", "Order")).toThrow(elsewhere);
+    // The same request, for another caller and as a hand-written body holds it.
+    for (const same of [work.as(anonymousScope()), handOn(work)])
+      expect(() => assertPassed(same, row, "changed", "Order")).not.toThrow();
+  });
+
+  it("is the only one an act takes it in, changed or not", async () => {
+    const run = async () => undefined;
+    const row = asLoaded(work, {});
+    for (const [act, taken] of [
+      ["as it was loaded", row],
+      ["changed", await gatedAsync(work, asLoaded(work, {}), "a", run).then(() => row)],
+      ["new", pass(work, {}, "new")],
+      ["never loaded", {}],
+    ] as const) {
+      expect(() => gatedAsync(later, taken, "relabelNote", run), act).toThrow(elsewhere);
+      expect(() => pass(later, taken, "removed"), act).toThrow(elsewhere);
+    }
+    await gatedAsync(work, row, "relabelNote", run);
+    expect(() => assertPassed(work, row, "changed", "Order")).not.toThrow();
+  });
+
+  it("is over when its `work` is", async () => {
+    let kept!: Work<unknown>;
+    const row = {};
+    await withWork({} as Db, null, {} as Delivery, async (opened) => {
+      kept = opened;
+      pass(kept, row, "new");
+    });
+    for (const late of [
+      () => pass(kept, {}, "new"),
+      () => assertPassed(kept, row, "new", "Order"),
+      () => mayRaiseOn(handOn(kept)),
+    ])
+      expect(late).toThrow(LateStoreCall);
+  });
+
+  it("is not named by a `work` made by hand", () => {
+    const admin = { value: principalScope({ id: "root" }, "acme") };
+    const handed = handOn(work);
+    const Maker = handed.constructor as new (caller: unknown) => typeof handed;
+    const forged = [
+      Object.create(work, { caller: admin }),
+      Object.create(handed, { caller: admin }),
+      new Proxy(handed, {
+        get: (on, key) => (key === "caller" ? admin.value : Reflect.get(on, key)),
+      }),
+      new Maker(admin.value),
+    ];
+    for (const one of forged) {
+      const row = asLoaded(work, {});
+      expect(() => pass(one, row, "new")).toThrow("made by hand");
+      expect(() => gatedAsync(one, row, "relabelNote", async () => undefined)).toThrow(
+        "made by hand",
+      );
+      expect(() => assertPassed(work, row, "new", "Order")).toThrow("as it was loaded");
+    }
+    // What a body holds has no method that names another caller, or reaches the store.
+    for (const method of ["as", "on", "run", "transaction", "raise", "apart"])
+      expect(method in handed, method).toBe(false);
+  });
+});
+
+describe("a row that belongs to a tenant", () => {
+  const acme = "0a0a0a0a-0000-4000-8000-000000000001";
+  const globex = "0b0b0b0b-0000-4000-8000-000000000002";
+  const home = open(principalScope({ id: "gil" }, acme));
+  const inGlobex = home.as(principalScope({ id: "gil" }, globex));
+  const system = home.as(reactionScope({ id: "" }, null, "tick"));
+  const run = async () => undefined;
+  const another = /belongs to another tenant/;
+  const memo = (tenantId = acme) => ({ tenantId });
+
+  it("is changed, stored and removed by a caller of that tenant only", async () => {
+    const row = asLoaded(home, memo(), "tenantId");
+    expect(() => gatedAsync(inGlobex, row, "stampMemo", run)).toThrow(another);
+    expect(() => pass(inGlobex, row, "removed")).toThrow(another);
+    await gatedAsync(home, row, "stampMemo", run);
+    expect(() => assertPassed(inGlobex, row, "changed", "Memo")).toThrow(another);
+    expect(() => assertPassed(home, row, "changed", "Memo")).not.toThrow();
+    const upper = home.as(principalScope({ id: "gil" }, acme.toUpperCase()));
+    expect(() => assertPassed(upper, row, "changed", "Memo")).not.toThrow();
+  });
+
+  it("read across tenants is changed in its own", async () => {
+    const row = asLoaded(home, memo(globex), "tenantId");
+    expect(() => gatedAsync(home, row, "stampMemo", run)).toThrow(another);
+    await gatedAsync(inGlobex, row, "stampMemo", run);
+    expect(() => assertPassed(inGlobex, row, "changed", "Memo")).not.toThrow();
+  });
+
+  it("is held to no tenant by a caller without one", async () => {
+    const row = asLoaded(system, memo(globex), "tenantId");
+    await gatedAsync(system, row, "stampMemo", run);
+    expect(() => assertPassed(system, row, "changed", "Memo")).not.toThrow();
+  });
+
+  it("is stored where it was made", async () => {
+    const row = pass(home, memo(""), "new", "tenantId");
+    expect(() => assertPassed(inGlobex, row, "new", "Memo")).toThrow(another);
+    await gatedAsync(home, row, "stampMemo", run);
+    expect(() => assertPassed(home, row, "new", "Memo")).not.toThrow();
+  });
+
+  it("is changed where it was loaded, when a rule admits another tenant's rows", async () => {
+    const row = asLoaded(home, memo(globex), "tenantId", true);
+    await gatedAsync(home, row, "stampMemo", run);
+    const kept = asLoaded(home, memo(acme), "tenantId", true);
+    expect(() => gatedAsync(inGlobex, kept, "stampMemo", run)).toThrow(another);
+  });
+});
+
 describe("an act whose gate queries", () => {
   const settle = () => new Promise((done) => setTimeout(done, 0));
 
   it("keeps its row from being saved until it settles", async () => {
-    const row = {};
-    const act = gatedAsync(row, "relabelNote", async () => 7);
-    expect(() => assertSettled(row)).toThrow(
+    const row = asLoaded(work, {});
+    const act = gatedAsync(work, row, "relabelNote", async () => 7);
+    expect(() => assertPassed(work, row, "changed", "Order")).toThrow(
       "relabelNote was not awaited before the row was saved",
     );
     expect(await act).toBe(7);
-    expect(() => assertSettled(row)).not.toThrow();
+    expect(() => assertPassed(work, row, "changed", "Order")).not.toThrow();
   });
 
   it("hands a refusal to the caller that awaits, and crashes nobody that does not", async () => {
     const refuse = async () => {
       throw new Error("Forbidden");
     };
-    await expect(gatedAsync({}, "a", refuse)).rejects.toThrow("Forbidden");
+    await expect(gatedAsync(work, asLoaded(work, {}), "a", refuse)).rejects.toThrow("Forbidden");
     const unhandled: unknown[] = [];
     const note = (e: unknown) => unhandled.push(e);
     process.on("unhandledRejection", note);
-    const row = {};
-    void gatedAsync(row, "b", refuse);
-    expect(() => assertSettled(row)).toThrow("b was not awaited");
+    const row = asLoaded(work, {});
+    void gatedAsync(work, row, "b", refuse);
+    expect(() => assertPassed(work, row, "changed", "Order")).toThrow("b was not awaited");
     await settle();
     process.off("unhandledRejection", note);
     expect(unhandled).toEqual([]);
-    expect(() => assertSettled(row)).not.toThrow();
+    expect(() => assertPassed(work, row, "changed", "Order")).toThrow("as it was loaded");
   });
 
   it("holds back its own row only", async () => {
-    const act = gatedAsync({}, "a", async () => undefined);
-    expect(() => assertSettled({})).not.toThrow();
+    const row = asLoaded(work, {});
+    await gatedAsync(work, row, "b", async () => undefined);
+    const act = gatedAsync(work, asLoaded(work, {}), "a", async () => undefined);
+    expect(() => assertPassed(work, row, "changed", "Order")).not.toThrow();
     await act;
   });
 
+  it("takes a row by what a gate made it, whatever its type says", async () => {
+    const row = asLoaded(work, {});
+    for (const as of ["new", "changed", "removed"] as const)
+      expect(() => assertPassed(work, row, as, "Order"), as).toThrow("as it was loaded");
+    pass(work, row, "new");
+    await gatedAsync(work, row, "relabelNote", async () => undefined);
+    expect(() => assertPassed(work, row, "new", "Order")).not.toThrow();
+    expect(() => assertPassed(work, row, "changed", "Order")).toThrow("this one is new");
+    stored(row);
+    expect(() => assertPassed(work, row, "changed", "Order")).toThrow("as it was loaded");
+    await gatedAsync(work, row, "relabelNote", async () => undefined);
+    expect(() => assertPassed(work, row, "changed", "Order")).not.toThrow();
+    expect(() => assertPassed(work, row, "removed", "Order")).toThrow("this one is changed");
+  });
+
+  it("keeps a row whose gate refused, and refuses one whose operation failed partway", async () => {
+    const row = asLoaded(work, { status: "open" });
+    await gatedAsync(work, row, "relabelNote", async () => undefined);
+    const refused = gatedAsync(work, row, "shipNote", async () => {
+      throw new Error("Forbidden");
+    });
+    await expect(refused).rejects.toThrow("Forbidden");
+    expect(() => assertPassed(work, row, "changed", "Order")).not.toThrow();
+    const half = gatedAsync(work, row, "bumpNote", async () =>
+      change(row, "bumpNote", () => {
+        row.status = "bumped";
+        throw new Error("Precondition failed");
+      }),
+    );
+    await expect(half).rejects.toThrow("Precondition failed");
+    await gatedAsync(work, row, "relabelNote", async () => undefined);
+    expect(() => assertPassed(work, row, "changed", "Order")).toThrow("bumpNote failed partway");
+  });
+
   it("counts every act still running on a row", async () => {
-    const row = {};
+    const row = asLoaded(work, {});
     let finish = () => {};
-    const slow = gatedAsync(row, "slow", () => new Promise<void>((done) => (finish = done)));
-    await gatedAsync(row, "quick", async () => undefined);
-    expect(() => assertSettled(row)).toThrow("slow was not awaited");
+    const slow = gatedAsync(work, row, "slow", () => new Promise<void>((done) => (finish = done)));
+    await gatedAsync(work, row, "quick", async () => undefined);
+    expect(() => assertPassed(work, row, "changed", "Order")).toThrow("slow was not awaited");
     finish();
     await slow;
-    expect(() => assertSettled(row)).not.toThrow();
+    expect(() => assertPassed(work, row, "changed", "Order")).not.toThrow();
   });
 });

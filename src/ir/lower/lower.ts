@@ -15,7 +15,6 @@ import type {
   ConnectionSource,
   Create,
   Criterion,
-  Deployable,
   Destroy,
   DomainService,
   EntityPart,
@@ -46,7 +45,6 @@ import type {
   TimerSource,
   TypeRef,
   Ui,
-  UserBlock,
   ValueObject,
 } from "../../language/generated/ast.js";
 import {
@@ -57,7 +55,6 @@ import {
   isAuthBlock,
   isBoundedContext,
   isChannel,
-  isChannelSource,
   isColumnStep,
   isCommandHandler,
   isComponent,
@@ -95,9 +92,9 @@ import {
   isServicePrincipal,
   isSolution,
   isSqlStep,
-  isStorage,
   isSubdomain,
   isSystem,
+  isSystemMember,
   isTestAdvance,
   isTestBlock,
   isTestCase,
@@ -228,6 +225,7 @@ import {
   lowerExprInContext,
   setAmbientEnumIndex,
   setModelTextIndex,
+  setProjectRoots,
   setTopLevelFnIndex,
 } from "./lower-expr.js";
 import {
@@ -344,6 +342,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     }
   }
   setAmbientEnumIndex(ambientEnumIndex);
+  setProjectRoots(models);
   setComposedRoles(models);
   setModelTextIndex(buildModelTextIndex(models), models);
   // Project-global index of TOP-LEVEL (ambient) helper `function`s —
@@ -479,36 +478,11 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     });
   }
   const systemNodes = allMembers.filter(isSystem);
-  // Every top-level system-scoped declaration across the import graph —
-  // domain (Tier 1: subdomain / context) plus deployment (Tier 2:
-  // deployable / storage / resource / ui / theme / user / api / layout /
-  // e2e).  These fold into the project's single system.
-  const topLevelSystemMembers = allMembers.filter(
-    (
-      m,
-    ): m is
-      | Subdomain
-      | BoundedContext
-      | Deployable
-      | Storage
-      | Resource
-      | ChannelSource
-      | Ui
-      | ThemeBlock
-      | UserBlock
-      | Api
-      | TestE2E =>
-      isSubdomain(m) ||
-      isBoundedContext(m) ||
-      isDeployable(m) ||
-      isStorage(m) ||
-      isResource(m) ||
-      isChannelSource(m) ||
-      isUi(m) ||
-      isThemeBlock(m) ||
-      isUserBlock(m) ||
-      isApi(m) ||
-      isTestE2E(m),
+  // Every top-level system-scoped declaration across the import graph folds
+  // into the project's single system.  The grammar's own union decides which
+  // ones, so no kind the validator reads there is left out.
+  const topLevelSystemMembers = allMembers.filter((m): m is Extract<typeof m, SystemMember> =>
+    isSystemMember(m),
   );
   const compose = systemNodes.length === 1;
 
@@ -900,9 +874,9 @@ function lowerSystem(
   // A frontend deployable's `contextNames` inheritance from `targets:` is
   // an enrichment, not a structural lowering — see
   // `src/ir/enrich/enrichments.ts`.
-  // E2E test bodies reference the magic `api.<aggregate>.<method>(…)`
-  // chain; resolution happens at render time against the target
-  // deployable's IR.  The lowering env is minimal — bare-name lookups
+  // E2E test bodies call an api by name (`SalesApi.createOrder(…)`);
+  // resolution happens against the target deployable's IR (`plan/e2e-calls.ts`).
+  // The lowering env is minimal — bare-name lookups
   // would mostly be `unknown` anyway because e2e tests don't sit
   // inside a bounded context.  The `user` field carries the system's
   // user block down so that e2e bodies could reference `currentUser`
@@ -915,6 +889,7 @@ function lowerSystem(
   // api test (vitest+fetch).  This avoids reserving a `'ui'` keyword
   // that would shadow the body's `ui.X.Y(...)` identifiers.
   const e2eTests: TestE2EIR[] = [];
+  const apiNames = new Set(members.filter((m): m is Api => m.$type === "Api").map((a) => a.name));
   for (const b of e2eBlocks) {
     const targetName = b.deployable?.ref?.name ?? "";
     const target = deployables.find((d) => d.name === targetName);
@@ -924,14 +899,13 @@ function lowerSystem(
     //   - `dotnet` / `hono` are backend-only → only `api` (vitest+fetch).
     //   - a fullstack platform (Phoenix) can carry EITHER kind, so the
     //     block's own CALL ROOT decides: a body written against `ui.<agg>.…`
-    //     lowers to the Playwright spec, one written against `api.<agg>.…` to
-    //     the fetch spec.
+    //     lowers to the Playwright spec, one that calls an api by name to the
+    //     fetch spec.
     //
     // Emitting BOTH kinds from a fullstack block is never right: the two
-    // renderers read DIFFERENT roots (`matchUiCall` wants `ui`, `matchApiCall`
-    // wants `api`) and every call in a body has exactly one of them, so the
-    // other half would be garbage — `.ui.spec.ts` files calling an undefined
-    // `api`, and `.e2e.test.ts` files calling an undefined `ui`.  Not merely
+    // renderers read DIFFERENT roots (`ui`, or an api's name) and every call in
+    // a body has exactly one of them, so the other half would be garbage —
+    // specs calling a name the file never binds.  Not merely
     // cosmetic: a locator matcher (`toHaveText`, legal in a ui body) makes the
     // api renderer throw outright, which would fail `generate system` on a
     // perfectly valid ui block.
@@ -940,7 +914,7 @@ function lowerSystem(
     if (isFrontendOnly) {
       e2eTests.push(lowerE2E(b, e2eEnv, "ui"));
     } else if (isFullstack) {
-      for (const kind of fullstackE2EKinds(lowerE2E(b, e2eEnv, "api"))) {
+      for (const kind of fullstackE2EKinds(lowerE2E(b, e2eEnv, "api"), apiNames)) {
         e2eTests.push(lowerE2E(b, e2eEnv, kind));
       }
     } else {
@@ -1335,17 +1309,18 @@ function lowerTheme(block: ThemeBlock): ThemeIR {
 /** Which spec kind(s) a `test e2e` block against a FULLSTACK deployable
  *  (`platform: elixir`) lowers to, decided by the call root its body uses.
  *
- *  `ui.<agg>.create(…)` is the Playwright/page-object surface, `api.<agg>
- *  .create(…)` the fetch surface; the two renderers each recognise only their
+ *  `ui.<agg>.create(…)` is the Playwright/page-object surface, a call on an
+ *  api (`SalesApi.createOrder(…)`) the fetch surface; the two renderers each recognise only their
  *  own root, so a body belongs to exactly one of them. A body that names
  *  neither (or, pathologically, both) is left to emit both kinds — the
  *  pre-existing behaviour, and the only answer that cannot silently drop a
  *  test the author wrote. */
-function fullstackE2EKinds(lowered: TestE2EIR): ("api" | "ui")[] {
+function fullstackE2EKinds(lowered: TestE2EIR, apiNames: ReadonlySet<string>): ("api" | "ui")[] {
   const roots = new Set<string>();
   const visitExpr = (e: ExprIR | undefined): void => {
     if (!e) return;
-    if (e.kind === "ref" && (e.name === "ui" || e.name === "api")) roots.add(e.name);
+    if (e.kind === "ref" && e.name === "ui") roots.add("ui");
+    if (e.kind === "ref" && (e.name === "api" || apiNames.has(e.name))) roots.add("api");
     for (const child of exprChildren(e)) visitExpr(child);
   };
   for (const s of lowered.statements) {
@@ -1402,7 +1377,8 @@ function exprChildren(e: ExprIR): (ExprIR | undefined)[] {
 function lowerE2E(block: TestE2E, env: Env, kind: "api" | "ui"): TestE2EIR {
   const principal = lowerTestPrincipal(block.principal);
   const inner = block.body;
-  let curEnv = env;
+  // A bare enum value in a body that speaks JSON is that value's name.
+  let curEnv: Env = kind === "api" ? { ...env, wireValues: true } : env;
   const statements: TestStmtIR[] = [];
   for (const s of inner) {
     if (isExpectStmt(s) && isSettleMatch(s.expr, "toPark")) {

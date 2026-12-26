@@ -1,0 +1,3 @@
+d POST /api/products/reprice-as-payroll-there (refused)
+d POST /api/products/reprice-there (refused)
+d POST /api/products/reprice-there-as-payroll (refused)

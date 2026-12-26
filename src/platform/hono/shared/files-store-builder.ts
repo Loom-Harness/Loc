@@ -32,12 +32,13 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { FILE_KEY_DIGEST_TS, memberNames } from "../../../generator/typescript/file-keys.js";
 import {
+  barrel,
   NODE_MODULES,
   repositoryModule,
   resourceModule,
 } from "../../../generator/typescript/layout.js";
 import { openOnWork, STORE_WORK } from "../../../generator/typescript/open-repository.js";
-import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
+import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import { fileUrlExpr } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { partTableName } from "../../../ir/enrich/storage-names.js";
@@ -315,7 +316,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       `      ${there}.run(async (db) => (${query}).map((r) => String(r.id))),`,
       `    visible: async (work: ${STORE_WORK}, id: string) => {`,
       ...(usesUser ? [`      const currentUser = ${T.userOf}(work.caller);`] : []),
-      ...(gate === undefined ? [] : [`      if (!(${renderTsExpr(gate)})) return null;`]),
+      ...(gate === undefined ? [] : [`      if (!(${renderModuleExpr(gate)})) return null;`]),
       `      const repo = ${openOnWork(repo)};`,
       `      const row = await repo.findById(${idType}(id));`,
       `      return row ? ${wire} : null;`,
@@ -338,6 +339,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       tsImportSlot("drizzle-orm/node-postgres"),
       tsImportSlot("@mikro-orm/postgresql"),
       ...holders.map((h) => tsImportSlot(repositoryModule(h.agg.name))),
+      tsImportSlot(barrel("value-objects")),
       tsImportSlot(NODE_MODULES.errors),
       tsImportSlot(NODE_MODULES.wire),
       "",

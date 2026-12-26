@@ -322,10 +322,12 @@ describe("projection comprehension — Hono emission", () => {
     const files = await generateSystemFiles(SYS("node"));
     const qp = dotnetFile(files, "host/query-projections.store.ts");
     expect(qp, "query-projections file emitted").toBeDefined();
-    // Route + response schema.
-    const routes = dotnetFile(files, "host/query-projections.ts");
-    expect(routes).toContain(`path: "/orders_view"`);
-    expect(routes).toContain(`const OrdersViewResponse = z.array(OrdersViewRow)`);
+    // The route is the written one, over the projection's paged reader.
+    const http = dotnetFile(files, "/a/routes.ts");
+    expect(http).toContain(`path: "/projections/orders_view"`);
+    expect(http).toContain("await readQueryOrdersViewPage(");
+    const answer = dotnetFile(files, "host/query-projections.ts");
+    expect(answer).toContain(`const OrdersViewResponse = z.array(OrdersViewRow)`);
     // Sources rows via the synthesised repo find (repository-builder.ts).
     expect(qp).toContain("const rows = await repo.ordersView();");
     // `join Customer as c on o.customerId` → batched by-id load…
@@ -337,11 +339,11 @@ describe("projection comprehension — Hono emission", () => {
     // an absent join target fills the field with null instead of throwing.
     expect(qp).toContain("ordersViewWire(r, customerById.get(r.customerId as string))");
     const wire = dotnetFile(files, "host/query-projections.wire.ts");
-    expect(wire).toContain("customer: Customer | undefined,");
+    expect(wire).toContain("customer: ReadOnlyCustomer | undefined,");
     expect(wire).toContain("customerName: customer === undefined ? null : customer.name");
     // The synthesised find lands on the Order repository.
     const repo = dotnetFile(files, "/order.repository.ts");
-    expect(repo).toContain("async ordersView(): Promise<StoredOrder[]>");
+    expect(repo).toContain("async ordersView(): Promise<LoadedOrder[]>");
   });
 
   it("emits the Python twin — synthesised find + join map + alias select", async () => {

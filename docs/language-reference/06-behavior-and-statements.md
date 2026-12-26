@@ -153,7 +153,7 @@ A `private operation` is invoked from another op as a bare call (an operation th
 ```ts
 // node — <context>/order.repository.ts
 await this.db.transaction(async (tx) => {
-  await tx.insert(schema.order).values(orderRow).onConflictDoUpdate({ target: schema.order.id, set: orderRow });
+  await tx.insert(schema.order).values(orderRow); // a stored row is updated instead
   // … audit and provenance rows, on the same tx
   dispatchAfterCommit = (await this.events.recordDurable?.(pendingEvents, tx)) ?? pendingEvents;
 });
@@ -210,6 +210,8 @@ c.patchAmendCard((cmd.title === undefined ? c.title : cmd.title), (cmd.note === 
 // generated (Hono) — absent keys pass the stored value
 aggregate.update((body.title === undefined ? aggregate.title : body.title), (body.note === undefined ? aggregate.note : (body.note == null ? null : body.note)));
 ```
+
+On a merge-patch update the parameter gates and the `mask unless` write gates run after the row is loaded. A parameter gate reads the merged value (the sent one, else the stored one); a mask gate applies when the request names that field.
 
 ## Guards — `requires` (403) vs `when` (409) vs `precondition` (422)
 
@@ -742,14 +744,14 @@ static create(input: { name: string; balance: number }): Wallet {
   return new Wallet({ id: Ids.newWalletId(), name: input.name, balance: input.balance, version: 1 });
 }
 // <api>/wallet.routes.ts — POST / (operationId createWallet) …
-const created = Wallet.create({ name: body.name, balance: body.balance });
-await repo.save(created);
+const created = await newWallet(work, { name: body.name, balance: body.balance });
+await repo.insert(created);
 return c.json({ id: created.id as string }, 201);
 // … and DELETE /{id} (operationId destroyWallet) — the delete is wrapped in a
 // try/catch that turns a PG 23503 FK violation into a 409 problem+json
-await repo.getById(Ids.WalletId(id));
+const wallet = await repo.getById(Ids.WalletId(id));
 try {
-  await repo.delete(Ids.WalletId(id));
+  await repo.remove(await destroyWallet(work, wallet));
 } catch (err) { /* … 23503 → 409 "Wallet is still referenced and cannot be deleted." */ }
 return c.body(null, 204);
 ```
@@ -1244,7 +1246,7 @@ Vue / Svelte / Angular / Feliz / Flutter emit the same try-match shape through t
 
 ## Handler bodies — `commandHandler` / `queryHandler`
 
-`[extern] commandHandler Name(params) [: Return] { … }` and `[extern] queryHandler Name(params): Return { … }` are context-level, application-layer handlers — the named entry points of a context, routable from an `api { route POST "/…" -> Ctx.Name }` body. Their body is the **workflow vocabulary** (`lower-workflow.ts`, see [Workflows](13-workflows.md#body-vocabulary)): `let x = Agg.get(id)` / a single non-nullable `find`, an optional read bound as `T?` (`let c = Agg.find(<Criterion>)`, `Agg.find(id)`, `findBy`, a `T?` find), `if let x = <optional read or binding> { … } else { … }`, a statement `match` over a union or `T?` value, an operation call on the binding, `Agg.remove(x)`, `precondition` / `requires`, `emit`, `return`, `fail`. A loaded aggregate is saved automatically when an operation was invoked on it — you don't write the save. Gates: a non-`extern` handler needs a body (`loom.handler-missing-body`) and an `extern` one is bodyless `;` or holds only `requires` gates (`loom.extern-handler-has-body`); a parameter named `id` shadows the implicit entity id inside that handler, so `Order.get(id)` reads the parameter; an optional binding is not dereferenced until a null test or an `if let` narrows it (`loom.nullable-receiver`); a `queryHandler` may not mutate (`loom.query-handler-saves`) and a `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`). A handler does not start a workflow by name, and neither does a workflow's `create` or `on` body (a `queryHandler` reads a workflow's instances with `W.instances()` / `W.instance(k)`, see [Workflows](13-workflows.md#body-vocabulary)): a caller starts a workflow by emitting an event the workflow's event-started `create(e: …) by …` reacts to, after the caller commits. A body that names a workflow is `loom.handler-starts-workflow`. A handler answers once, after its body has run, so its `return` is the last top-level statement — or the whole then-branch of a final `if let x = <lookup> { return x } else { …; notFound }` (or `fail`), the single-row read [`getHandler`](22-macros.md) emits; a `return` anywhere else is `loom.handler-return-not-last`. A `commandHandler` that ends in `return` declares its result type (`commandHandler H(…): T`); one without it is `loom.handler-return-untyped`. A `commandHandler` with no `return` declares none and answers 204 No Content.
+`[extern] commandHandler Name(params) [: Return] { … }` and `[extern] queryHandler Name(params): Return { … }` are context-level, application-layer handlers — the named entry points of a context, routable from an `api { route POST "/…" -> Ctx.Name }` body. Their body is the **workflow vocabulary** (`lower-workflow.ts`, see [Workflows](13-workflows.md#body-vocabulary)): `let x = Agg.get(id)` / a single non-nullable `find`, an optional read bound as `T?` (`let c = Agg.find(<Criterion>)`, `Agg.find(id)`, `findBy`, a `T?` find), `if let x = <optional read or binding> { … } else { … }`, a statement `match` over a union or `T?` value, an operation call on the binding, `Agg.remove(x)`, `precondition` / `requires`, `emit`, `return`, `fail`. A loaded aggregate is saved automatically when an operation was invoked on it — you don't write the save. Gates: a non-`extern` handler needs a body (`loom.handler-missing-body`) and an `extern` one is bodyless `;` or holds only `requires` gates (`loom.extern-handler-has-body`); a parameter named `id` shadows the implicit entity id inside that handler, so `Order.get(id)` reads the parameter; an optional binding is not dereferenced until a null test or an `if let` narrows it (`loom.nullable-receiver`); a `queryHandler` may not mutate (`loom.query-handler-saves`) and a `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`). A handler does not start a workflow by name, and neither does a workflow's `on` body; another workflow's `create` may, by sending its start command (a `queryHandler` reads a workflow's instances with `W.instances()` / `W.instance(k)`, see [Workflows](13-workflows.md#body-vocabulary)): a caller starts a workflow by emitting an event the workflow's event-started `create(e: …) by …` reacts to, after the caller commits. A body that names a workflow is `loom.handler-starts-workflow`. A handler answers once, after its body has run, so its `return` is the last top-level statement — or the whole then-branch of a final `if let x = <lookup> { return x } else { …; notFound }` (or `fail`), the single-row read [`getHandler`](22-macros.md) emits; a `return` anywhere else is `loom.handler-return-not-last`. A `commandHandler` that ends in `return` declares its result type (`commandHandler H(…): T`); one without it is `loom.handler-return-untyped`. A `commandHandler` with no `return` declares none and answers 204 No Content.
 
 ```ddd
 context Accounts {
@@ -1426,8 +1428,7 @@ commandHandler CloseStale(n: int) {
 // node (logging left out)
 const readTicketRepository = await ticketRepository.findStale({ offset: n, limit: 100 });
 for (const t of readTicketRepository) {
-  t.close();
-  await ticketRepository.save(t);
+  await ticketRepository.save(await closeTicket(work, t));
 }
 ```
 

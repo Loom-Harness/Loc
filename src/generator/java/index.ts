@@ -580,7 +580,7 @@ function emitProjectFromContexts(
   }
   place("DomainEvent.java", "event", renderDomainEventInterface(basePkg));
   // The `DataIntegrityViolationException` advice carries BOTH integrity arms —
-  // 23503 (still referenced → `ReferencedInUse`) and 23505 (unique breach →
+  // 23503 (still referenced → `Referenced`) and 23505 (unique breach →
   // `UniquenessConflict`) — so it must be emitted when EITHER can fire.  Gating
   // the whole handler on `unique (...)` keys alone is what made a model with a
   // cross-aggregate reference and no unique key answer 500 on a still-referenced
@@ -2204,12 +2204,24 @@ function emitAggregate(
   // Wire-boundary validators — one Spring Validator per command shape, run at
   // the controller's `@Valid` seam (registered via @InitBinder in api.ts).
   const validatorPkg = pkgFor("validator", agg.name);
-  for (const v of renderJavaCommandValidators(agg, validatorPkg, basePkg, valueObjectPool(ctx))) {
+  for (const v of renderJavaCommandValidators(
+    agg,
+    validatorPkg,
+    basePkg,
+    valueObjectPool(ctx),
+    ctx.payloads,
+  )) {
     place(`${v.className}.java`, "validator", v.content, agg.name, agg.origin, construct);
   }
   // VO-invariant → 422: the `<VO>Validator`s the command validators nest-invoke
   // over each VO-typed wire request field (before the service builds domain VOs).
-  for (const v of renderJavaVoValidators(agg, valueObjectPool(ctx), validatorPkg, basePkg)) {
+  for (const v of renderJavaVoValidators(
+    agg,
+    valueObjectPool(ctx),
+    validatorPkg,
+    basePkg,
+    ctx.payloads,
+  )) {
     place(`${v.className}.java`, "validator", v.content, agg.name, agg.origin, construct);
   }
   place(

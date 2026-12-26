@@ -150,7 +150,7 @@ describe("node/Hono query-projection aggregations apply the source capability fi
     // The aggregation and the repository read in the SAME run call the same helper —
     // a divergence here is the leak.
     const repo = [...f.keys()].find((k) => k.endsWith("/order.repository.ts"));
-    expect(f.get(repo!)!).toContain("orderScope({ by: this.work.caller })");
+    expect(f.get(repo!)!).toContain("orderScope({ by: this.#work.caller })");
     expect(r).toContain('import { orderScope } from "./read-scopes";');
     expect(r).not.toContain("requireCurrentUser");
   });

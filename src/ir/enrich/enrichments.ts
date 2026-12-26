@@ -1,6 +1,7 @@
 import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
+import { instanceRecordName } from "../../util/instance-record.js";
 import { plural, pluralsOf, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
 import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
@@ -70,7 +71,8 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { isShorthandProjection, PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
-import { loweredUniqueKey } from "../types/lowered.js";
+import type { LoweredAggregateIR } from "../types/lowered.js";
+import { loweredAggregate, loweredUniqueKey } from "../types/lowered.js";
 import { apiSubdomains } from "../util/api-scope.js";
 import { explicitRouteSlot } from "../util/api-surface.js";
 import { aggServesHistory, buildHistoryFind } from "../util/audit-history.js";
@@ -684,7 +686,8 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
       aggregates: ctx.aggregates.map((agg) => {
         if (agg.name !== tenancy.registryName) return agg;
         // Already scoped (second enrichment pass) — keep byte-identical.
-        if (agg.contextFilterOrigins.includes(TENANCY_SELF_SCOPE_ORIGIN)) return agg;
+        if (loweredAggregate(agg).contextFilterOrigins.includes(TENANCY_SELF_SCOPE_ORIGIN))
+          return agg;
         // Incompatible claim type: derive nothing — IR validation rejects
         // the model (`loom.tenancy-claim-type-mismatch`).
         if (tenancy.claimField && tenancyClaimBinding(claimType) === "mismatch") return agg;
@@ -709,10 +712,13 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
         };
         return {
           ...agg,
-          contextFilters: [...agg.contextFilters, selfScope(agg, ctx.name)],
-          contextFilterRefs: [...agg.contextFilterRefs, undefined],
-          contextFilterOrigins: [...agg.contextFilterOrigins, TENANCY_SELF_SCOPE_ORIGIN],
-        };
+          contextFilters: [...loweredAggregate(agg).contextFilters, selfScope(agg, ctx.name)],
+          contextFilterRefs: [...loweredAggregate(agg).contextFilterRefs, undefined],
+          contextFilterOrigins: [
+            ...loweredAggregate(agg).contextFilterOrigins,
+            TENANCY_SELF_SCOPE_ORIGIN,
+          ],
+        } satisfies Partial<LoweredAggregateIR>;
       }),
     })),
   };
@@ -765,7 +771,7 @@ function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): Enriche
       aggregates: ctx.aggregates.map((agg) => {
         if (agg.name !== registry) return agg;
         const slot = tenancySlot(agg);
-        const prior = slot === undefined ? undefined : agg.contextFilters[slot];
+        const prior = slot === undefined ? undefined : loweredAggregate(agg).contextFilters[slot];
         if (slot === undefined || prior === undefined) return agg;
         // Already widened (second enrichment pass) — keep byte-identical.
         let widened = false;
@@ -784,7 +790,7 @@ function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): Enriche
         });
         const member = membership && buildRegistryMemberRead(agg, membership, principalId);
         if (!member) return agg;
-        const filters = [...agg.contextFilters];
+        const filters = [...loweredAggregate(agg).contextFilters];
         if (agg.tenancyFloor !== undefined) {
           // A policy-shaped registry: the member read widens the floor the row
           // scope composes from, so the read composite is the fact's rendering
@@ -798,14 +804,14 @@ function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): Enriche
             policyDenies: ctx.policyDenies ?? [],
           };
           filters[slot] = composeRowScope(rowScope(widened, "read", policy, principalId))!;
-          return { ...widened, contextFilters: filters };
+          return { ...widened, contextFilters: filters } satisfies Partial<LoweredAggregateIR>;
         }
         filters[slot] = or(prior, member);
         return {
           ...agg,
           contextFilters: filters,
-          writeScopeFilter: agg.writeScopeFilter ?? prior,
-        };
+          writeScopeFilter: loweredAggregate(agg).writeScopeFilter ?? prior,
+        } satisfies Partial<LoweredAggregateIR>;
       }),
     })),
   };
@@ -860,25 +866,28 @@ function applyPolicyDenies(m: EnrichedSubdomainIR): EnrichedSubdomainIR {
           // entitled to rely on.  `buildDenyFilter` has exactly one call site
           // that touches `contextFilters` (this one), so the guard is a no-op
           // on a first pass by construction.
-          if (readHit && !next.contextFilters.some(isDenyFilter)) {
+          if (readHit && !loweredAggregate(next).contextFilters.some(isDenyFilter)) {
             // Append the always-false term to the read filter list (deny wins:
             // it dominates every other term in the list).  Its
             // ref and origin slots are `undefined`: the deny is a bare filter,
             // never `ignoring`-bypassable — the desired semantics for a
             // carve-out.
-            next = {
-              ...next,
-              contextFilters: [...next.contextFilters, buildDenyFilter(agg)],
-              contextFilterRefs: [...next.contextFilterRefs, undefined],
-              contextFilterOrigins: [...next.contextFilterOrigins, undefined],
+            const denied: Partial<LoweredAggregateIR> = {
+              contextFilters: [...loweredAggregate(next).contextFilters, buildDenyFilter(agg)],
+              contextFilterRefs: [...loweredAggregate(next).contextFilterRefs, undefined],
+              contextFilterOrigins: [...loweredAggregate(next).contextFilterOrigins, undefined],
             };
+            next = { ...next, ...denied };
           }
           // A denied read denies writes too.  The read term above already does
           // that wherever the command load reuses the read scope; an explicit
           // write scope (a policy rule's) must say it itself.
-          if (writeHit || (readHit && next.writeScopeFilter !== undefined)) {
+          if (writeHit || (readHit && loweredAggregate(next).writeScopeFilter !== undefined)) {
             // The carve-out is the aggregate's whole write scope.
-            next = { ...next, writeScopeFilter: buildDenyFilter(agg) };
+            const denyWrite: Partial<LoweredAggregateIR> = {
+              writeScopeFilter: buildDenyFilter(agg),
+            };
+            next = { ...next, ...denyWrite };
           }
           return next;
         }),
@@ -1182,7 +1191,9 @@ export function enrichContext(
   // Derive each workflow's tail-position success type once, so the backends
   // can narrow `{:ok, term()}` to a concrete `{:ok, T}` instead of re-walking
   // the body per emitter (static-analysis-followups.md).
-  const workflows = ctx.workflows.map(enrichWorkflowReturnType).map(enrichWorkflowInstanceShape);
+  const workflows = ctx.workflows
+    .map(enrichWorkflowReturnType)
+    .map((wf) => enrichWorkflowInstanceShape(wf, ctx.payloads));
   // In-process dispatch slice: the channel-routed subscription join.
   const eventSubscriptions = deriveEventSubscriptions(ctx.channels, workflows);
   // criterion.md, use site 3: materialise the synthetic retrievals that back
@@ -1588,10 +1599,21 @@ function enrichWorkflowReturnType(wf: WorkflowIR): WorkflowIR {
  *  correlation field ⇒ no instance to read).  Event-sourced workflows DO carry
  *  it: `workflowInstanceWire` reads only `correlationField` + `stateFields`
  *  (both present on ES workflows), and the read body folds the per-correlation
- *  event stream instead of selecting a `<wf>_state` row. */
-function enrichWorkflowInstanceShape(wf: WorkflowIR): WorkflowIR {
+ *  event stream instead of selecting a `<wf>_state` row.
+ *
+ *  A `response <W>Instance` record the author wrote is what an instance is
+ *  answered as, so the shape is the state that record lists: state it leaves out
+ *  reaches no caller. */
+function enrichWorkflowInstanceShape(wf: WorkflowIR, payloads: readonly PayloadIR[]): WorkflowIR {
   if (!wf.correlationField) return wf;
-  return { ...wf, instanceWireShape: workflowInstanceWire(wf) };
+  const whole = workflowInstanceWire(wf);
+  const name = instanceRecordName(wf.name);
+  const record = payloads.find((p) => p.kind === "response" && p.name === name);
+  const listed = record?.fields.flatMap((f) => {
+    const row = whole.find((w) => w.name === f.name);
+    return row ? [{ ...row, type: f.type, optional: f.optional }] : [];
+  });
+  return { ...wf, instanceWireShape: listed ?? whole };
 }
 
 /** Derive a projection's canonical wire shape (projection.md) — the correlation

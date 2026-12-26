@@ -291,9 +291,9 @@ Enforcement returns string:
 
 // E2E test against a running deployable.  The body reuses the per-
 // aggregate TestStatement vocabulary (let / expect / bare-call), but
-// expressions can additionally reference the magic
-// `api` identifier rooted at the named deployable's HTTP surface
-// (e.g., `api.orders.create({...})`).  Renders to a vitest test file
+// expressions can additionally call an operation of an api the named
+// deployable serves, by name (`SalesApi.createOrder(sku: "A")`), or `ui`,
+// rooted at the page objects of the ui it mounts.  Renders to a vitest test file
 // at the system output root.
 TestE2E:
     'test' 'e2e' name=STRING 'against' deployable=[Deployable:LooseName]
@@ -1164,7 +1164,7 @@ ContextMember returns ContextMember:
 // handler).  Layering contracts (queryHandler must not save; a
 // commandHandler may touch only one aggregate) are enforced by the IR
 // validator, not the grammar.
-// An `extern` handler (`commandHandler H(c: C): R requires g extern;`) declares
+// An `extern` handler (`commandHandler H(c: C): R extern requires g;`) declares
 // the signature (params, header gates, return contract) but hands the implementation to a
 // scaffold-once, user-owned impl file the generated dispatch calls (one
 // external-service call around one aggregate).  `'{' … '}' | ';'` is the discriminator (distinct tokens — the
@@ -1175,12 +1175,12 @@ ContextMember returns ContextMember:
 CommandHandler:
     CallableLeadModifiers 'commandHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         (':' returnType=TypeRef)? ('isolation' '(' isolation=IsolationLevel ')')?
-        CallableGates CallableSigModifiers
+        CallableSigModifiers CallableGates
         ( '{' body+=Statement* '}' | ';' );
 
 QueryHandler:
     CallableLeadModifiers 'queryHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
-        ':' returnType=TypeRef CallableGates CallableSigModifiers
+        ':' returnType=TypeRef CallableSigModifiers CallableGates
         ( '{' body+=Statement* '}' | ';' );
 
 EnumDecl:
@@ -2821,13 +2821,13 @@ LValue:
       (call?='(' (args+=CallArg (',' args+=CallArg)* ','?)? ')')?;
 
 // A segment AFTER the head: the plural-slug keywords are admissible here (a
-// call statement `api.claims.file(rec)` names an aggregate slug), but not as
+// call statement `ui.claims.file(rec)` names an aggregate slug), but not as
 // the head — `this` there is the `thisRef` prefix.
 LValueTail returns string:
     LValueIdent | PluralSlugKeyword;
 
 // Plural-shaped HARD keywords (wave C3 D2).  An aggregate's e2e slug is
-// `snake(plural(Name))`, so `aggregate Claim` is addressed as `api.claims` —
+// `snake(plural(Name))`, so `aggregate Claim` is addressed as `ui.claims` —
 // and `claims` is the `auth { claims: … }` keyword, so the declarable
 // aggregate was unaddressable from a `test e2e` block.  Every keyword that is
 // the plural of some aggregate name is admitted after a `.` (MemberName, and
@@ -3187,10 +3187,12 @@ ExistsExpr:
 // aggregate `o` for the current caller, without running it.  It lowers to that
 // boolean expression itself, with `this` rebound to the receiver and the
 // operation's parameters to the arguments, so no target renders a new node.
+// Arguments are given by name (`can SalesApi.shipOrder(id: o.id)`); a query on a
+// loaded aggregate also takes them in order.
 // `can` is soft (see `SoftKeywordsExceptSort`): it starts this form only when a
 // name, a `.` and an operation call follow.
 CanExpr:
-    'can' receiver=NameRef '.' op=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final') '(' (args+=Expression (',' args+=Expression)* ','?)? ')';
+    'can' receiver=NameRef '.' op=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final') '(' (args+=CallArg (',' args+=CallArg)* ','?)? ')';
 
 // String interpolation — a backtick-delimited template with `{expr}` holes,
 // e.g. `Order {id} for {customer.name}`.  It lowers to plain string
@@ -3257,7 +3259,7 @@ BuilderEntry:
     | value=Expression;
 
 // Bare object literal — used inside e2e test bodies to build request
-// payloads (`api.orders.create({ customerId: "..." })`).  Distinct
+// payloads (`address: { city: "..." }`).  Distinct
 // from a typed `BuilderCall`: no type binding, no invariant checks; it
 // is a structural literal that the e2e renderer hands straight to
 // JSON.stringify.

@@ -7,22 +7,48 @@
 import type { ValidationAcceptor } from "langium";
 import { AstUtils } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { isPostfixChain, isUi, type Model } from "../generated/ast.js";
+import {
+  type Expression,
+  isBuilderEntry,
+  isCallArg,
+  isPostfixChain,
+  isUi,
+  type Model,
+} from "../generated/ast.js";
 import {
   isLinkPosition,
   namesArea,
   pageLinkShape,
   pageRoute,
+  pathLink,
   resolvePageLink,
   routePlaceholders,
 } from "../page-link.js";
 import { envForNode, isAssignable, resolveTypeRef, typeToString } from "../type-system.js";
+import { uiReadsThroughApis } from "../ui-hosts.js";
 import { canPromoteLiteralTo } from "./_shared.js";
 import { misfit } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
 
+/** `to: "/orders"` breaks without a word when the page moves, so where typed
+ *  links render only an anchor of the page or an absolute URL is a string. */
+function checkPathLink(to: Expression, accept: ValidationAcceptor): void {
+  const path = pathLink(to);
+  const ui = path && AstUtils.getContainerOfType(to, isUi);
+  if (!ui || !uiReadsThroughApis(ui)) return;
+  accept("error", diagMessage("loom.link-path-string", { path: path.text, link: path.link }), {
+    node: to,
+    code: "loom.link-path-string",
+    ...(path.link ? { data: { suggestion: path.link } } : {}),
+  });
+}
+
 export function checkPageLinks(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
+    if ((isBuilderEntry(node) || isCallArg(node)) && node.name === "to") {
+      if (isLinkPosition(node.value)) checkPathLink(node.value, accept);
+      continue;
+    }
     if (!isPostfixChain(node)) continue;
     const link = resolvePageLink(node);
     if (!link) {

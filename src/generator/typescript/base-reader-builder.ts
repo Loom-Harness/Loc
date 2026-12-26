@@ -28,6 +28,7 @@
 // and applies every concrete's guarded filter.
 
 import type { PolymorphicRead } from "../../ir/enrich/read-scope.js";
+import { servesDerivedRoute } from "../../ir/plan/derived-surface.js";
 import { findLadder, ladderPredicates } from "../../ir/plan/gate-ladder.js";
 import {
   type PolymorphicReadGate,
@@ -35,8 +36,11 @@ import {
   readLadder,
   readLadderGates,
 } from "../../ir/plan/index.js";
-import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
-import { routeSlot } from "../../ir/util/api-surface.js";
+import type {
+  BoundedContextIR,
+  EnrichedAggregateIR,
+  EnrichedBoundedContextIR,
+} from "../../ir/types/loom-ir.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
 import { isValueCollectionType } from "../../ir/util/value-collections.js";
 import { reasonPhrase, wireStatus } from "../../ir/util/wire-policy.js";
@@ -50,6 +54,7 @@ import { aggregateWireName, aggregateWireRef } from "./aggregate-wire-names.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
 import { mikroQueryMember } from "./emit/mikroorm-work.js";
+import { readOnlyRow } from "./gates-builder.js";
 import { instanceLocal } from "./instance-names.js";
 import {
   aggregateModule,
@@ -78,28 +83,25 @@ const N = DOMAIN_NAMES.ts;
 const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
 
 /** The `<Base> = Concrete | …` discriminated-union type (TS structural union
- *  of the concrete domain classes). Lives in `domain/<base>.ts`.  `layout`
+ *  of the concretes' read-only rows). Lives in `domain/<base>.ts`.  `layout`
  *  only tunes the explanatory comment: TPH discriminates on a shared `kind`
  *  column; TPC discriminates structurally across per-concrete tables. */
 export function buildBaseUnionFile(
   base: EnrichedAggregateIR,
   concretes: EnrichedAggregateIR[],
+  ctx: BoundedContextIR,
   layout: "sharedTable" | "ownTable" = "sharedTable",
 ): string {
-  const imports = concretes.map(
-    (c) => `import type { ${c.name} } from "${aggregateModule(c.name)}";`,
-  );
   const discriminatorNote =
     layout === "sharedTable"
       ? "// (discriminated by the shared table's `kind` column at the data layer)."
       : "// (each concrete is its own table; the union is resolved per-table by the base reader).";
   return lines(
     "// Auto-generated.  Do not edit by hand.",
-    ...imports,
     "",
     `// Polymorphic ${base.name} — the tagged union of its concrete subtypes`,
     discriminatorNote,
-    `export type ${base.name} = ${concretes.map((c) => c.name).join(" | ")};`,
+    `export type ${base.name} = ${concretes.map((c) => readOnlyRow(c, ctx)).join(" | ")};`,
     "",
   );
 }
@@ -231,7 +233,7 @@ export function buildBaseReaderFile(
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
     ...workMember(database).slice(0, -1),
     ...concretes.map(
-      (c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name), "this.work")};`,
+      (c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name), "this.#work")};`,
     ),
     `  }`,
     "",
@@ -469,7 +471,7 @@ export function buildMikroBaseReaderFile(
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
     ...workMember(database).slice(0, -1),
     ...concretes.map(
-      (c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name), "this.work")};`,
+      (c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name), "this.#work")};`,
     ),
     `  }`,
     "",
@@ -571,12 +573,10 @@ export function buildBaseRoutesFile(
   const wireArgs = `${masked.size > 0 ? ", currentUser" : ""}${recorded ? servedArg : ""}`;
   const readName = (kind: "find" | "getById"): string => `${B}.${kind}`;
   const list = `${kit("wirePage")}(result, (r) => ${aggregateWireRef(B)}(r${wireArgs}))`;
-  // An explicit route on a base read's slot is mounted first and answers it, so
-  // the base router leaves the slot alone: registering it too would overwrite
-  // the route's entry in the served OpenAPI document (D-EXPLICIT-ROUTE-WINS).
-  const routed = new Set(ctx.explicitRouteSlots);
+  // A base read is served where the api writes it (`plan/base-reads.ts`); any
+  // other explicit route on its slot is mounted first and answers it.
   const mounts = (kind: "find" | "getById"): boolean =>
-    ops.some((o) => o.kind === kind && !routed.has(routeSlot(o.method, o.path)));
+    ops.some((o) => o.kind === kind && servesDerivedRoute(ctx, o.method, o.path));
   const members = read.variants.map(
     (v) =>
       `${SCHEMA_NAMES.response(v.aggregate)}.extend({ type: z.literal(${JSON.stringify(v.tag)}) })`,

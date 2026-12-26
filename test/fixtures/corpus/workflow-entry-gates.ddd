@@ -12,7 +12,8 @@
 // The `test e2e` principal is the role `agent` (`id` `u1`).
 system WorkflowEntryGates {
   roles { agent manager visitor }
-  user { id: string  role: string }
+  // `grade` is an enum of the domain, which the token verifier names.
+  user { id: string  role: string  grade: Grade? }
   auth {
     enforcement: opt
     oidc {
@@ -24,6 +25,8 @@ system WorkflowEntryGates {
 
   subdomain Ops {
     context Desk has handlers {
+      enum Grade { junior senior }
+
       // Only a manager deletes.
       aggregate Ledger is optimisticallyConcurrent {
         label: string
@@ -102,57 +105,57 @@ system WorkflowEntryGates {
   }
 
   test e2e "a workflow remove runs the destroy gate" against d {
-    let ledger = api.ledgers.create({ label: "L" })
+    let ledger = DeskApi.createLedger(label: "L")
     // The derived route refuses the agent, and so does the workflow.
-    expect(api.ledgers.destroy(ledger)).toThrow(403)
-    expect(api.purgeLedger.run({ id: ledger.id })).toThrow(403)
-    expect(api.ledgers.getById(ledger).label).toBe("L")
+    expect(DeskApi.destroyLedger(id: ledger.id)).toThrow(403)
+    expect(DeskApi.startPurgeLedger(id: ledger.id)).toThrow(403)
+    expect(DeskApi.getLedgerById(id: ledger.id).label).toBe("L")
 
     // A row-reading gate: refused on the row it protects, admitted elsewhere.
-    let kept = api.drafts.create({ label: "keep" })
-    expect(api.dropDraft.run({ id: kept.id })).toThrow(403)
-    expect(api.drafts.getById(kept).label).toBe("keep")
-    let gone = api.drafts.create({ label: "drop" })
-    api.dropDraft.run({ id: gone.id })
-    expect(api.drafts.getById(gone)).toThrow(404)
-    let plain = api.drafts.create({ label: "plain" })
-    api.drafts.destroy(plain)
-    expect(api.drafts.all().total).toBe(1)
-    expect(api.ledgers.all().total).toBe(1)
+    let kept = DeskApi.createDraft(label: "keep")
+    expect(DeskApi.startDropDraft(id: kept.id)).toThrow(403)
+    expect(DeskApi.getDraftById(id: kept.id).label).toBe("keep")
+    let gone = DeskApi.createDraft(label: "drop")
+    DeskApi.startDropDraft(id: gone.id)
+    expect(DeskApi.getDraftById(id: gone.id)).toThrow(404)
+    let plain = DeskApi.createDraft(label: "plain")
+    DeskApi.destroyDraft(id: plain.id)
+    expect(DeskApi.listDrafts().total).toBe(1)
+    expect(DeskApi.listLedgers().total).toBe(1)
   }
 
   test e2e "destroying a loaded row in a handler runs the destroy gate" against d {
-    let ledger = api.ledgers.create({ label: "S" })
-    expect(api.desk.shred({ ledger: ledger.id })).toThrow(403)
-    expect(api.ledgers.getById(ledger).label).toBe("S")
-    let kept = api.drafts.create({ label: "keep" })
-    expect(api.desk.discard({ draft: kept.id })).toThrow(403)
-    expect(api.drafts.getById(kept).label).toBe("keep")
-    let gone = api.drafts.create({ label: "drop" })
-    api.desk.discard({ draft: gone.id })
-    expect(api.drafts.getById(gone)).toThrow(404)
+    let ledger = DeskApi.createLedger(label: "S")
+    expect(DeskApi.shred(ledger: ledger.id)).toThrow(403)
+    expect(DeskApi.getLedgerById(id: ledger.id).label).toBe("S")
+    let kept = DeskApi.createDraft(label: "keep")
+    expect(DeskApi.discard(draft: kept.id)).toThrow(403)
+    expect(DeskApi.getDraftById(id: kept.id).label).toBe("keep")
+    let gone = DeskApi.createDraft(label: "drop")
+    DeskApi.discard(draft: gone.id)
+    expect(DeskApi.getDraftById(id: gone.id)).toThrow(404)
   }
 
   test e2e "a command workflow refuses whom the read policy refuses" against d {
-    let v = api.vaults.create({ code: "V" })
-    expect(api.vaults.getById(v)).toThrow(403)
-    expect(api.pokeVault.run({ id: v.id })).toThrow(403)
+    let v = DeskApi.createVault(code: "V")
+    expect(DeskApi.getVaultById(id: v.id)).toThrow(403)
+    expect(DeskApi.startPokeVault(id: v.id)).toThrow(403)
     // The gate runs before the load, so a missing id answers the same.
-    expect(api.pokeVault.run({ id: "00000000-0000-4000-8000-0000000000d1" })).toThrow(403)
+    expect(DeskApi.startPokeVault(id: "00000000-0000-4000-8000-0000000000d1")).toThrow(403)
     // The derived read and write refuse the same caller.
-    expect(api.vaults.all()).toThrow(403)
-    expect(api.vaults.touch(v, {})).toThrow(403)
+    expect(DeskApi.listVaults()).toThrow(403)
+    expect(DeskApi.touchVault(id: v.id)).toThrow(403)
   }
 
   test e2e "a reactor remove is judged as the system principal" against d {
-    let t = api.tickets.create({ label: "T" })
+    let t = DeskApi.createTicket(label: "T")
     // The agent may not delete a ticket; the reactor may.
-    expect(api.tickets.destroy(t)).toThrow(403)
-    api.tickets.close(t, {})
-    expect(api.tickets.getById(t)).toThrow(404)
-    expect(api.tickets.all().total).toBe(0)
-    expect(api.sweep.instances().count()).toBe(1)
-    api.sweep.instance(t)
+    expect(DeskApi.destroyTicket(id: t.id)).toThrow(403)
+    DeskApi.closeTicket(id: t.id)
+    expect(DeskApi.getTicketById(id: t.id)).toThrow(404)
+    expect(DeskApi.listTickets().total).toBe(0)
+    expect(DeskApi.listSweepInstances().items.count()).toBe(1)
+    DeskApi.getSweepInstance(id: t.id)
   }
 
   api DeskApi has routes(of: Ops) {

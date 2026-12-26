@@ -62,13 +62,13 @@ system WorkflowSaveOnceRelations {
   }
 
   test e2e "a handler saves a row's relations once, as the body left them" against d {
-    let a = api.tags.create({ name: "a" })
-    let b = api.tags.create({ name: "b" })
-    let p = api.posts.create({ title: "p", tags: [] })
-    let v0 = api.posts.getById(p).rowVersion
+    let a = BlogApi.createTag(name: "a")
+    let b = BlogApi.createTag(name: "b")
+    let p = BlogApi.createPost(title: "p", tags: [])
+    let v0 = BlogApi.getPostById(id: p.id).rowVersion
 
-    api.blog.curate({ p: p.id, a: a.id, b: b.id })
-    let curated = api.posts.getById(p)
+    BlogApi.curate(p: p.id, a: a.id, b: b.id)
+    let curated = BlogApi.getPostById(id: p.id)
     expect(curated.rowVersion).toBe(v0 + 1)
     expect(curated.tags.length).toBe(1)
     expect(curated.tags.first()).toBe(b.id)
@@ -76,8 +76,8 @@ system WorkflowSaveOnceRelations {
     expect(curated.notes.first().text).toBe("second")
 
     // Removes what the first run stored, and adds one.
-    api.blog.prune({ p: p.id, b: b.id })
-    let pruned = api.posts.getById(p)
+    BlogApi.prune(p: p.id, b: b.id)
+    let pruned = BlogApi.getPostById(id: p.id)
     expect(pruned.rowVersion).toBe(v0 + 2)
     expect(pruned.tags.length).toBe(0)
     expect(pruned.notes.length).toBe(1)
@@ -85,21 +85,21 @@ system WorkflowSaveOnceRelations {
 
     // The rest of the derived surface, so every route the fixture serves has
     // a caller.  Each operation route writes on its own.
-    api.posts.tag(p, { t: a.id })
-    api.posts.untag(p, { t: a.id })
-    api.posts.addNote(p, { s: "fourth" })
-    api.posts.dropNote(p, { s: "third" })
-    let direct = api.posts.getById(p)
+    BlogApi.tagPost(id: p.id, t: a.id)
+    BlogApi.untagPost(id: p.id, t: a.id)
+    BlogApi.addNote(id: p.id, s: "fourth")
+    BlogApi.dropNote(id: p.id, s: "third")
+    let direct = BlogApi.getPostById(id: p.id)
     expect(direct.rowVersion).toBe(v0 + 6)
     expect(direct.notes.length).toBe(1)
-    api.posts.update(p, { title: "q", tags: [b.id] })
-    expect(api.posts.all().total).toBe(1)
-    api.tags.update(a, { name: "a2" })
-    expect(api.tags.getById(a).name).toBe("a2")
-    expect(api.tags.all().total).toBe(2)
-    let spare = api.posts.create({ title: "spare", tags: [] })
-    api.posts.destroy(spare)
-    api.tags.destroy(a)
+    BlogApi.updatePost(id: p.id, title: "q", tags: [b.id])
+    expect(BlogApi.listPosts().total).toBe(1)
+    BlogApi.updateTag(id: a.id, name: "a2")
+    expect(BlogApi.getTagById(id: a.id).name).toBe("a2")
+    expect(BlogApi.listTags().total).toBe(2)
+    let spare = BlogApi.createPost(title: "spare", tags: [])
+    BlogApi.destroyPost(id: spare.id)
+    BlogApi.destroyTag(id: a.id)
   }
 }
 

@@ -7,7 +7,7 @@ import { authModule, NODE_MODULES, repositoryModule } from "./layout.js";
 import { T } from "./ts-symbols.js";
 
 /** The repository class of `aggregate`. */
-export const repositorySymbol = (aggregate: string): ImportSymbol =>
+const repositorySymbol = (aggregate: string): ImportSymbol =>
   tsNamed(repositoryModule(aggregate), `${aggregate}Repository`);
 
 /** A reference to it. */
@@ -35,9 +35,9 @@ export const STORE_WORK = `${refType(tsNamed(NODE_MODULES.work, "Work"))}<${refT
 export function workMember(database: string | undefined): string[] {
   const own = database === undefined ? "work" : `work.on(${JSON.stringify(database)})`;
   return [
-    `  private readonly work: ${STORE_WORK};`,
+    `  readonly #work: ${STORE_WORK};`,
     `  constructor(work: ${STORE_WORK}) {`,
-    `    this.work = ${own};`,
+    `    this.#work = ${own};`,
     `  }`,
   ];
 }
@@ -53,7 +53,7 @@ export function onWork(method: string, handle: string): string {
   const body = rest.slice(0, -1).map((l) => (l === "" ? l : `  ${l}`));
   return [
     signature,
-    `    return this.work.run(async (__handle) => {`,
+    `    return this.#work.run(async (__handle) => {`,
     `      const ${CONN} = ${T.sqlOf}<${handle}>(__handle);`,
     ...body,
     "    });",
@@ -63,7 +63,7 @@ export function onWork(method: string, handle: string): string {
 
 type Lines = readonly (string | false | null | undefined)[];
 
-/** A statement at `pad` that runs `body` (over `tx`) in a transaction of `this.work`;
+/** A statement at `pad` that runs `body` (over `tx`) in a transaction of `this.#work`;
  *  `head` stands before it (`return `, `const x = `).  `then` runs in the same
  *  transaction, on its `work`.  `body` and `then` bring their own indent. */
 export function inWork(
@@ -75,7 +75,7 @@ export function inWork(
 ): string[] {
   const text = (ls: Lines): string[] => ls.filter((l): l is string => typeof l === "string");
   return [
-    `${pad}${head}await this.work.transaction(async (work) => {`,
+    `${pad}${head}await this.#work.transaction(async (work) => {`,
     `${pad}  ${then.length > 0 ? "await" : "return"} work.run(async (handle) => {`,
     `${pad}    const tx = ${T.sqlOf}<${handle}>(handle);`,
     ...text(body),
@@ -86,7 +86,7 @@ export function inWork(
 }
 
 /** The caller a repository's own reads are scoped for. */
-export const OWN_CALLER = "this.work.caller";
+export const OWN_CALLER = "this.#work.caller";
 
 /** Raise `pending` on `work`, for the row `row` of `agg`. */
 export function raiseLine(
@@ -104,7 +104,7 @@ export function queryMember(handle: string, body?: string): string[] {
   if (body !== undefined && !body.includes("this.#query(")) return [];
   return [
     `  #query<R>(read: (db: ${handle}) => Promise<R>): Promise<R> {`,
-    `    return this.work.run(async (handle) => read(${T.sqlOf}<${handle}>(handle)));`,
+    `    return this.#work.run(async (handle) => read(${T.sqlOf}<${handle}>(handle)));`,
     `  }`,
     "",
   ];

@@ -15,12 +15,14 @@ system CreateBodyStamps {
     id: string
     memberId: Directory.Member id
   }
-  subdomain Club {
-    // Not hosted by the deployable, so the `Directory.Member id` below carries no
-    // foreign key (the dev-stub principal names no stored member).
+  // Not hosted by the deployable, so a `Directory.Member id` carries no foreign
+  // key (the dev-stub principal names no stored member).
+  subdomain People {
     context Directory has handlers {
       aggregate Member is optimisticallyConcurrent, has crud { name: string }
     }
+  }
+  subdomain Club {
     context Meetings has handlers {
       enum DecisionCode { Pending, Approved }
       valueObject Decision { code: DecisionCode }
@@ -68,17 +70,17 @@ system CreateBodyStamps {
   }
 
   test e2e "a create body and its caller see the stamps and defaults" against d {
-    let slug = api.meetings.proposeHandler({ title: "Picnic" })
+    let slug = ClubApi.proposeHandler(title: "Picnic")
     expect(slug).toBe("s-Picnic")
 
-    let walk = api.proposals.create({ title: "Walk" })
-    let p = api.proposals.getById(walk)
+    let walk = ClubApi.createProposal(title: "Walk")
+    let p = ClubApi.getProposalById(id: walk.id)
     expect(p.slug).toBe("s-Walk")
-    expect(p.decision.code).toBe("Pending")
+    expect(p.decision.code).toBe(Pending)
     expect(p.labels.length).toBe(1)
 
-    expect(api.proposals.create({ title: "" })).toThrow(422)
-    expect(api.proposals.all().items.length).toBe(2)
+    expect(ClubApi.createProposal(title: "")).toThrow(422)
+    expect(ClubApi.listProposals().items.length).toBe(2)
   }
 }
 

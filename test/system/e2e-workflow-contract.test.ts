@@ -1,28 +1,8 @@
-// The WORKFLOW accessor's PAYLOAD and RESPONSE contract (P9 follow-up).
+// What a `test e2e` may send to a workflow's start and read off its instances.
 //
-// #2985 lifted three route families onto the `test e2e` surface —
-// `api.<wf>.run(…)`, `.instances()`, `.instance(key)`.  #2958 had meanwhile
-// added payload + response-field checking, but only for AGGREGATES
-// (`SHAPED_RESPONSE_VERBS` was `{getById, create}`, and `checkApiPayload` ran
-// only under a resolved aggregate), so the newly-reachable routes became the
-// only ones in the surface with no contract check at all.  Measured before
-// building, in one file:
-//
-//   api.fulfillment.run({ orderId: ord.id, bogusKey: "nope" })   → 0 error(s)
-//   let one = api.fulfillment.instance(ord); one.noSuchField     → 0 error(s)
-//   api.orders.create({ …, bogusKey: "nope" }); read.noSuchField → 2 error(s)
-//
-// The RUNTIME consequence is not the aggregate's, and the wording must not be
-// copy-pasted from it: `<Wf>Request` is a plain `z.object` on hono and a plain
-// `BaseModel` on python — neither strict — so an unknown key is SILENTLY
-// DROPPED and the POST still answers 204.  The body sends a key the workflow
-// never receives, and an assertion resting on it goes green having proved
-// nothing.  That is worse than the aggregate's 422, not milder, and the
-// diagnostic says so.
-//
-// Both contracts are pinned against the SAME inputs the emitters read —
-// `wf.params` for the request, `instanceWireShape` for the response — so a
-// change to either moves the gate with it rather than past it.
+// The start is judged against the workflow's request (`workflowRequestParams`)
+// and an instance read against the scaffolded instance record, the two lists
+// the emitters render, so a change to either moves the gate with it.
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -78,41 +58,26 @@ async function diagsFor(src: string): Promise<{ codes: string[]; messages: strin
 }
 
 // ---------------------------------------------------------------------------
-// The body half — `api.<wf>.run({…})`
+// The body half — `OrdersApi.start<Workflow>(…)`
 // ---------------------------------------------------------------------------
 
 describe("workflow `run` body — against the facade's declared parameters", () => {
   it("rejects a key the workflow does not declare", async () => {
     const { codes, messages } = await diagsFor(
-      sys(`api.fulfillment.run({ orderId: "11111111-1111-4111-8111-111111111111", bogus: "x" })`),
+      sys(
+        `OrdersApi.startFulfillment(orderId: "11111111-1111-4111-8111-111111111111", bogus: "x")`,
+      ),
     );
-    expect(codes).toEqual(["loom.e2e-unknown-body-key"]);
-    expect(messages[0]).toContain("api.fulfillment.run({…})");
+    expect(codes).toEqual(["loom.e2e-call-argument"]);
+    expect(messages[0]).toContain("OrdersApi.startFulfillment(…)");
     expect(messages[0]).toContain("'bogus'");
-    expect(messages[0]).toContain("'Fulfillment'");
-    expect(messages[0]).toContain("Accepted keys: orderId.");
-  });
-
-  it("says the key is DROPPED, not rejected — the aggregate's 422 wording would be wrong", async () => {
-    // The whole reason this message is not the aggregate's: `<Wf>Request` is a
-    // plain object schema on every backend, so the POST still answers 204 and
-    // the test goes green.  A reader told "the backend rejects it (422)" would
-    // look for a failing request that never happens.
-    const { messages } = await diagsFor(
-      sys(`api.fulfillment.run({ orderId: "11111111-1111-4111-8111-111111111111", bogus: "x" })`),
-    );
-    expect(messages[0]).toContain("DROPPED");
-    expect(messages[0]).toContain("204");
-    expect(messages[0]).not.toContain("422");
+    expect(messages[0]).toContain("It takes: orderId.");
   });
 
   it("rejects an omitted required parameter", async () => {
-    const { codes, messages } = await diagsFor(sys(`api.fulfillment.run({ })`));
-    expect(codes).toEqual(["loom.e2e-missing-required-field"]);
+    const { codes, messages } = await diagsFor(sys(`OrdersApi.startFulfillment()`));
+    expect(codes).toEqual(["loom.e2e-call-argument"]);
     expect(messages[0]).toContain("'orderId'");
-    expect(messages[0]).toContain("'Fulfillment'");
-    // Here the 422 IS the truth — a MISSING required key fails the schema even
-    // though an extra one does not. The asymmetry is the point.
     expect(messages[0]).toContain("422");
   });
 
@@ -126,11 +91,11 @@ describe("workflow `run` body — against the facade's declared parameters", () 
           }
         }`;
     const { codes, messages } = await diagsFor(
-      sys(`api.fulfillment.run({ orderId: "11111111-1111-4111-8111-111111111111" })`, {
+      sys(`OrdersApi.startFulfillment(orderId: "11111111-1111-4111-8111-111111111111")`, {
         workflow: wf,
       }),
     );
-    expect(codes).toEqual(["loom.e2e-missing-required-field"]);
+    expect(codes).toEqual(["loom.e2e-call-argument"]);
     expect(messages[0]).toContain("'tier'");
   });
 
@@ -144,7 +109,7 @@ describe("workflow `run` body — against the facade's declared parameters", () 
           }
         }`;
     const { codes } = await diagsFor(
-      sys(`api.fulfillment.run({ orderId: "11111111-1111-4111-8111-111111111111" })`, {
+      sys(`OrdersApi.startFulfillment(orderId: "11111111-1111-4111-8111-111111111111")`, {
         workflow: wf,
       }),
     );
@@ -153,30 +118,29 @@ describe("workflow `run` body — against the facade's declared parameters", () 
 
   it("a correct body is silent", async () => {
     const { codes } = await diagsFor(
-      sys(`api.fulfillment.run({ orderId: "11111111-1111-4111-8111-111111111111" })`),
+      sys(`OrdersApi.startFulfillment(orderId: "11111111-1111-4111-8111-111111111111")`),
     );
     expect(codes).toEqual([]);
   });
 });
 
 // ---------------------------------------------------------------------------
-// The read half — `let one = api.<wf>.instance(key)`
+// The read half — `let one = OrdersApi.get<Workflow>Instance(id: …)`
 // ---------------------------------------------------------------------------
 
-const SEED = `let ord = api.orders.create({ code: "A", status: "Placed" })
-      api.fulfillment.run({ orderId: ord.id })`;
+const SEED = `let ord = OrdersApi.createOrder(code: "A", status: "Placed")
+      OrdersApi.startFulfillment(orderId: ord.id)`;
 
 describe("workflow instance read — against `instanceWireShape`", () => {
   it("rejects a field the instance row does not carry", async () => {
     const { codes, messages } = await diagsFor(
       sys(`${SEED}
-      let one = api.fulfillment.instance(ord)
+      let one = OrdersApi.getFulfillmentInstance(id: ord.id)
       expect(one.noSuchField).toBe("x")`),
     );
     expect(codes).toEqual(["loom.e2e-unknown-response-field"]);
     expect(messages[0]).toContain("'one.noSuchField'");
-    expect(messages[0]).toContain("api.fulfillment.instance(…)");
-    expect(messages[0]).toContain("'Fulfillment'");
+    expect(messages[0]).toContain("OrdersApi.getFulfillmentInstance");
     // The correlation token FIRST, then the state fields — the row's own order.
     expect(messages[0]).toContain("Readable: orderId, status, attempts.");
   });
@@ -184,7 +148,7 @@ describe("workflow instance read — against `instanceWireShape`", () => {
   it("admits the correlation field and every state field", async () => {
     const { codes } = await diagsFor(
       sys(`${SEED}
-      let one = api.fulfillment.instance(ord)
+      let one = OrdersApi.getFulfillmentInstance(id: ord.id)
       expect(one.orderId).toBe(ord.id)
       expect(one.status).toBe("Pending")
       expect(one.attempts).toBe(0)`),
@@ -195,22 +159,18 @@ describe("workflow instance read — against `instanceWireShape`", () => {
   it("reports one read once, however often the body repeats it", async () => {
     const { codes } = await diagsFor(
       sys(`${SEED}
-      let one = api.fulfillment.instance(ord)
+      let one = OrdersApi.getFulfillmentInstance(id: ord.id)
       expect(one.nope).toBe("x")
       expect(one.nope).toBe("y")`),
     );
     expect(codes).toEqual(["loom.e2e-unknown-response-field"]);
   });
 
-  it("`instances()` is NOT judged — its binding is an ARRAY, so `.length` is the point", async () => {
-    // The list read answers a JSON array; a member on its binding is an array
-    // member, not an instance field.  Judging it against the row shape would
-    // reject the one read such a binding exists for — the same reason `all` is
-    // absent from the aggregate set (its paged envelope).
+  it("reads the instance list as its page", async () => {
     const { codes } = await diagsFor(
       sys(`${SEED}
-      let running = api.fulfillment.instances()
-      expect(running.length).toBe(1)`),
+      let running = OrdersApi.listFulfillmentInstances()
+      expect(running.items.length).toBe(1)`),
     );
     expect(codes).toEqual([]);
   });
@@ -239,7 +199,9 @@ describe("workflow contract checks — only on a verb that ROUTES", () => {
             status := "Shipped"
           }
         }`;
-    const { codes } = await diagsFor(sys(`api.fulfillment.run({ bogus: "x" })`, { workflow: wf }));
-    expect(codes).toEqual(["loom.e2e-unrouted-verb"]);
+    const { codes } = await diagsFor(
+      sys(`OrdersApi.startFulfillment(bogus: "x")`, { workflow: wf }),
+    );
+    expect(codes).toEqual(["loom.e2e-unknown-operation"]);
   });
 });

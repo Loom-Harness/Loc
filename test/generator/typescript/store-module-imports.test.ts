@@ -45,7 +45,7 @@ describe("an act whose gate queries", () => {
     expect(write("sales/order.gates.ts", run)).not.toThrow();
     for (const file of ["sales/order.repository.ts", "sales/dispatch.ts", "host/workflows.ts"])
       expect(write(file, run), file).toThrow(/only a gates module/);
-    const asks = 'import { assertSettled } from "../platform/gate";';
+    const asks = 'import { assertPassed } from "../platform/gate";';
     expect(write("sales/order.repository.ts", asks)).not.toThrow();
   });
 });
@@ -157,6 +157,7 @@ describe("the shrinking list of modules that ask the ambient frame", async () =>
       SIGNED_IN_BROKER,
       corpus("tenant-membership"),
       corpus("tenant-links-sharing", mikro),
+      fs.readFileSync(path.resolve(__dirname, "../../behavioral/file-link.ddd"), "utf8"),
     ].map((model) => generateSystemFiles(model)),
   );
   const asking = apps.flatMap((files) =>
@@ -170,7 +171,7 @@ describe("the shrinking list of modules that ask the ambient frame", async () =>
   );
 
   it("is this long, and only gets shorter", () => {
-    expect(AMBIENT_READERS).toHaveLength(13);
+    expect(AMBIENT_READERS).toHaveLength(14);
   });
 
   it.each(AMBIENT_READERS.map((m) => [String(m.file), m] as const))("%s still asks it", (_, m) => {

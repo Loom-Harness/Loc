@@ -139,7 +139,7 @@ export function errorStatuses(
   /** Resolver for the app-global denial-ladder rungs — maps an error name to
    *  its `httpStatus`-overridden status, defaulting to that name's stdlib code.
    *  Covers the structural conflicts (the destroy FK-restrict
-   *  `ReferencedInUse`), the `DomainError` domain floor, `Forbidden` and
+   *  `Referenced`), the `DomainError` domain floor, `Forbidden` and
    *  `NotFound`, so the DECLARED response set moves in lockstep with the
    *  runtime handler arm.  Omitted ⇒ the literal defaults
    *  (409 / 422 / 403 / 404). */
@@ -150,7 +150,7 @@ export function errorStatuses(
    *  below for why the rung needs a body fact at all. */
   opts?: { readsAggregate?: boolean; readsBody?: boolean },
 ): number[] {
-  const referencedInUse = resolve?.("ReferencedInUse") ?? 409;
+  const referencedInUse = resolve?.("Referenced") ?? 409;
   // The domain floor (RS-15: a well-formed request the domain refuses on
   // semantic grounds). 422 by default, which is ALSO the wire-validation tier's
   // status — so with no override the two collapse to a single declared 422 and
@@ -225,7 +225,7 @@ export function errorStatuses(
         : set(notFound, UNPROCESSABLE_ENTITY);
     // destroy (DELETE /<aggs>/{id}) → 404 (not found) + 409 (still
     // referenced: cross-aggregate `X id` FK is ON DELETE RESTRICT — the
-    // `ReferencedInUse` structural conflict, remappable via `httpStatus`).
+    // `Referenced` structural conflict, remappable via `httpStatus`).
     // A `requires` in the canonical `destroy` gates it AFTER the row loads (the
     // guard may read `this`), so the 403 lands between the two: an unreachable
     // id still answers 404, matching the operation routes.

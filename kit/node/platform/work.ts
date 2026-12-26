@@ -62,6 +62,8 @@ interface Unit {
   db: Db | undefined;
   /** Undefined outside a transaction; its isolation level, or null for the default. */
   readonly level: string | null | undefined;
+  /** The transaction that took its place (`countsBefore`). */
+  turned?: Unit;
   /** The unit this one runs beside: on another database, or apart. */
   readonly beside: Unit | undefined;
   readonly others: Map<string, Unit>;
@@ -76,8 +78,12 @@ interface Unit {
 type Unattended = SystemScope | ReactionScope<unknown>;
 
 interface Entry {
+  /** What tells this entry from every other (`entryOf`). */
+  readonly id: object;
   /** The innermost open transaction: only what stands in it takes a call. */
   open: Unit | undefined;
+  /** Opens the transaction of a request that is still to count its caller. */
+  begin?: () => Promise<void>;
 }
 
 interface Apart {
@@ -85,7 +91,7 @@ interface Apart {
   readonly write: () => Promise<void>;
 }
 
-const newEntry = (): Entry => ({ open: undefined });
+const newEntry = (id: object = {}): Entry => ({ id, open: undefined });
 
 const unit = (
   entry: Entry,
@@ -106,45 +112,98 @@ const unit = (
   apart: [],
 });
 
-/** A `work` as hand-written code holds it: something to pass to the generated
- *  functions and stores.  It opens no transaction, names no other caller and writes
- *  nothing apart: the handler's own transaction is not its business. */
+/** A `work` as hand-written code holds it (`handOn`): something to pass to the
+ *  generated functions.  It opens no transaction, names no other caller and writes
+ *  nothing apart: the handler's own transaction is not its business.  It has none of
+ *  those methods either, so a cast finds nothing. */
 class Handed<out Caller> {
   /** Makes the type nominal: an object with a `caller` is not one. */
   readonly #handed = true;
-  readonly caller: Caller;
+  /** Whose rows.  Assigning or defining it again throws, past a cast too. */
+  declare readonly caller: Caller;
 
-  constructor(caller: Caller) {
-    this.caller = caller;
+  constructor(caller: Caller, asked?: () => Caller) {
+    Object.defineProperty(this, "caller", { enumerable: true, ...(asked ? { get: asked } : { value: caller }) });
     void this.#handed;
   }
 }
 
 /** `within`, and every unit it runs beside: when one of them has ended, so has it. */
 function* standing(within: Unit): Generator<Unit> {
-  for (let u: Unit | undefined = within; u; u = u.beside) yield u;
+  for (let u: Unit | undefined = now(within); u; u = u.beside && now(u.beside)) yield u;
 }
 
-/** A store was used after the work it was opened for ended.  Its stack names the store. */
+/** `u`, or the transaction that took its place. */
+const now = (u: Unit): Unit => u.turned ?? u;
+
+/** A store, a gated function or the `emit` of a hand-written body was used after the work
+ *  it was opened for ended.  Its stack names which. */
 export class LateStoreCall extends Error {
-  constructor() {
-    super("a store was used after the work it was opened for ended");
+  constructor(message = "a store was used after the work it was opened for ended") {
+    super(message);
   }
 }
 
 class Work<out Caller> extends Handed<Caller> {
   readonly #connections: Connections;
-  /** Where its body stands: `#unit`, or a unit beside it that asked for its database. */
-  readonly #at: Unit;
-  readonly #unit: Unit;
+  readonly #stands: Unit;
+  readonly #within: Unit;
   readonly #delivery: Delivery;
 
-  constructor(connections: Connections, caller: Caller, delivery: Delivery, within: Unit, at = within) {
-    super(caller);
-    this.#at = at;
+  constructor(
+    connections: Connections,
+    caller: Caller,
+    delivery: Delivery,
+    within: Unit,
+    at = within,
+    asked?: () => Caller,
+  ) {
+    super(caller, asked);
+    this.#stands = at;
     this.#connections = connections;
     this.#delivery = delivery;
-    this.#unit = within;
+    this.#within = within;
+  }
+
+  get #unit(): Unit {
+    return now(this.#within);
+  }
+
+  /** Where its body stands: `#unit`, or a unit beside it that asked for its database. */
+  get #at(): Unit {
+    return now(this.#stands);
+  }
+
+  /** `work` itself, when this class made it: what inherits from one, or wraps one, does
+   *  not have its private fields. */
+  static made(work: object): Work<unknown> | undefined {
+    return #unit in work ? (work as Work<unknown>) : undefined;
+  }
+
+  /** What tells the entry of `work` from every other.  Refuses with `late` once it ended. */
+  static entry(work: Work<unknown>, late: string): object {
+    if ([work.#unit, ...standing(work.#at)].some((u) => u.ended)) throw new LateStoreCall(late);
+    return work.#unit.entry.id;
+  }
+
+  /** `work` on a unit of its own, and `turn`, which puts the transaction of another in
+   *  the place of that unit: whoever holds the first then works in the second. */
+  static turning<Caller>(work: Work<Caller>): {
+    readonly first: Work<Caller>;
+    readonly turn: (transaction: Work<Caller>) => void;
+  } {
+    const { entry, database, db, beside } = work.#unit;
+    const own = unit(entry, database, db, undefined, beside);
+    return {
+      first: new Work(work.#connections, work.caller, work.#delivery, own),
+      turn: (transaction) => {
+        own.turned = transaction.#unit;
+      },
+    };
+  }
+
+  static entered(work: Work<unknown>): Entry {
+    return work.#unit.entry;
   }
 
   /** Run one store call.  Only a store has a use for the handle: it is opaque
@@ -156,7 +215,9 @@ class Work<out Caller> extends Handed<Caller> {
     if (within.db === undefined)
       return Promise.reject(new Error("this app has several databases: say which database with `work.on(…)`"));
     const units = new Set([within, ...standing(this.#at)]);
-    const call: Promise<T> = body(within.db).finally(() => units.forEach((u) => u.calls.delete(call)));
+    const call: Promise<T> = body(within.db).finally(() => {
+      for (const u of units) u.calls.delete(call);
+    });
     for (const u of units) u.calls.add(call);
     return call;
   }
@@ -318,7 +379,10 @@ class Work<out Caller> extends Handed<Caller> {
     const db = typeof this.#connections === "function" ? this.#connections(name) : undefined;
     if (db === undefined) throw new Error(`no database '${name}'`);
     let there = at.others.get(name);
-    if (there === undefined) at.others.set(name, (there = unit(at.entry, name, db, undefined, at)));
+    if (there === undefined) {
+      there = unit(at.entry, name, db, undefined, at);
+      at.others.set(name, there);
+    }
     return new Work(this.#connections, this.caller, this.#delivery, there);
   }
 
@@ -370,11 +434,34 @@ export type ReactsOn = Db | Work<SystemScope>;
 /** Whether that is the relay's transaction. */
 export const isWork = (on: ReactsOn): on is Work<SystemScope> => on instanceof Work;
 
-/** The whole `work` behind one that was handed on.  Only a store or a gated function
- *  may import it, like `sqlOf`. */
-export function own<Caller>(work: Handed<Caller>): Work<Caller> {
-  return work as Work<Caller>;
+/** The whole `work` behind each one that was handed on. */
+const wholes = new WeakMap<object, Work<unknown>>();
+
+/** `work` for a hand-written body. */
+export function handOn<Caller>(work: Work<Caller>): Handed<Caller> {
+  const handed = new Handed(work.caller);
+  wholes.set(handed, work);
+  return handed;
 }
+
+/** The whole `work` behind one that was handed on.  Only a store or a gated function
+ *  may import it, like `sqlOf`.
+ *
+ *  What `handOn` or an entry did not make is refused: a copy with another `caller`
+ *  would be judged as somebody the request is not. */
+export function own<Caller>(work: Handed<Caller>): Work<Caller> {
+  const whole = Work.made(work) ?? wholes.get(work);
+  if (whole === undefined)
+    throw new Error("this `work` was made by hand: pass on the one the body was handed");
+  return whole as Work<Caller>;
+}
+
+/** The entry `work` belongs to: the same object for every `work` of one request, one
+ *  reaction or one run of a timer, whatever its transaction, database or caller. */
+export const entryOf = (work: Handed<unknown>): object => Work.entry(own(work), "a row was used after the work it was loaded or made in ended");
+
+/** Refuses an event raised after `work` ended: nobody would hear it. */
+export const mayRaiseOn = (work: Handed<unknown>): void => void Work.entry(own(work), "an event was raised after the work of its handler ended");
 
 /** Open the work of one entry, for as long as `body` runs. */
 export async function withWork<Caller, T>(
@@ -390,6 +477,50 @@ export async function withWork<Caller, T>(
   } finally {
     within.ended = true;
   }
+}
+
+/** Run a `route` that counts its caller before it writes (`counted`), around which
+ *  `transact` opens the request's transaction.
+ *
+ *  The route starts on a `work` outside any transaction.  Once it has counted,
+ *  `transact` opens the transaction and the same `work` stands in it.  A count taken
+ *  inside would be lost on a rollback and would lock its counter row for the whole
+ *  request; one on a second connection beside the transaction can exhaust the pool.  A
+ *  route that ends without counting has its answer stored in a transaction all the
+ *  same. */
+export async function countsBefore<Caller>(
+  work: Work<Caller>,
+  transact: (route: (work: Work<Caller>) => Promise<void>) => Promise<void>,
+  route: (work: Work<Caller>) => Promise<void>,
+): Promise<void> {
+  const { first, turn } = Work.turning(work);
+  const entry = Work.entered(work);
+  let done: Promise<void> | undefined;
+  let opened: Promise<void> | undefined;
+  entry.begin = () =>
+    (opened ??= new Promise<void>((ready, failed) => {
+      done = transact((inner) => {
+        turn(inner);
+        ready();
+        return routed;
+      });
+      done.catch(failed);
+    }));
+  const routed = route(first);
+  // The route's failure is the transaction's to report.
+  await routed.catch(() => {});
+  entry.begin = undefined;
+  await (done ?? transact((inner) => {
+    turn(inner);
+    return routed;
+  }));
+}
+
+/** Take a route's `count` ahead of the request's transaction when one is waiting for
+ *  it, and as it stands otherwise. */
+export async function counted(work: Handed<unknown>, count: () => Promise<void>): Promise<void> {
+  await count();
+  await Work.entered(own(work)).begin?.();
 }
 
 /** Let every running call finish inside the transaction, where it still can, then
@@ -421,8 +552,7 @@ function begin<T>(db: Db, level: string | undefined, body: (tx: Db) => Promise<T
   ) as Promise<T>;
 }
 
-/** The `work` of code that no entry hands one to yet.  It goes with the last such
- *  caller (#7878, step 10).
+/** The `work` of code that no entry hands one to.
  *
  *  Nothing bounds it, so it never ends, and every call is a unit of its own: two
  *  transactions side by side on one are two transactions.  `caller` is asked at each
@@ -445,6 +575,9 @@ interface Several {
   readonly connection: (name: string) => Db;
 }
 
+/** Code without an entry stands in this one. */
+const NO_ENTRY = {};
+
 class Unbounded<out Caller> extends Work<Caller> {
   readonly #caller: () => Caller;
   readonly #open: <Other>(caller: Other) => Work<Other>;
@@ -457,9 +590,9 @@ class Unbounded<out Caller> extends Work<Caller> {
     several?: Several,
   ) {
     const connections = several?.connection ?? at.db;
-    super(connections, undefined as Caller, delivery, unit(newEntry(), at.name, at.db));
+    super(connections, undefined as Caller, delivery, unit(newEntry(NO_ENTRY), at.name, at.db), undefined, caller);
     this.#caller = caller;
-    this.#open = (caller) => new Work(connections, caller, delivery, unit(newEntry(), at.name, at.db));
+    this.#open = (caller) => new Work(connections, caller, delivery, unit(newEntry(NO_ENTRY), at.name, at.db));
     this.#on = (name) => {
       if (name === at.name) return this;
       if (several === undefined) return this.#open(caller()).on(name);
@@ -467,7 +600,6 @@ class Unbounded<out Caller> extends Work<Caller> {
       const db = at.name === undefined ? several.own(name) : several.connection(name);
       return new Unbounded({ db, name }, caller, delivery, several);
     };
-    Object.defineProperty(this, "caller", { get: caller });
   }
 
   override run<T>(body: (db: Db) => Promise<T>): Promise<T> {

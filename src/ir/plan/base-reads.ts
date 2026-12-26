@@ -49,15 +49,24 @@ export function withoutBaseReadHandlers<C extends BoundedContextIR>(ctx: C): C {
   return { ...ctx, queryHandlers: (ctx.queryHandlers ?? []).filter((h) => !served.has(h.name)) };
 }
 
-/** `api` without the routes the base reader serves. */
+/** Whether `route` is a written base read: its handler is a base read and it
+ *  sits on the base's own slot. */
+export function isBaseReadRoute(route: RouteIR, ctx: BoundedContextIR): boolean {
+  const name = routeHandlerName(route, ctx);
+  const h = (ctx.queryHandlers ?? []).find((q) => q.name === name);
+  return h !== undefined && baseReadSlot(h, ctx) === explicitRouteSlot(route);
+}
+
+/** `api` without the routes the base reader serves, their slots kept on
+ *  `baseReadSlots`: a live target mounts the base reader only where one is. */
 export function withoutBaseReadRoutes(api: ApiIR, contexts: readonly BoundedContextIR[]): ApiIR {
-  const served = new Map(contexts.map((c) => [c.name, { ctx: c, slots: servedByBaseReader(c) }]));
+  const byName = new Map(contexts.map((c) => [c.name, c]));
   const reaches = (r: RouteIR): boolean => {
-    const at = served.get(routeContext(r));
-    if (!at || at.slots.size === 0) return false;
-    const name = routeHandlerName(r, at.ctx);
-    return name !== undefined && at.slots.get(name) === explicitRouteSlot(r);
+    const ctx = byName.get(routeContext(r));
+    return ctx !== undefined && isBaseReadRoute(r, ctx);
   };
   const routes = api.routes.filter((r) => !reaches(r));
-  return routes.length === api.routes.length ? api : { ...api, routes };
+  return routes.length === api.routes.length
+    ? api
+    : { ...api, routes, baseReadSlots: api.routes.filter(reaches).map(explicitRouteSlot) };
 }

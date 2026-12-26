@@ -80,7 +80,7 @@ describe("in-process event dispatch emission", () => {
     // The instances' store: load/save + the row type.
     const store = files.get("host/workflows.store.ts") ?? "";
     expect(store).toContain(
-      "type OrderFulfillmentState = typeof schema.orderFulfillments.$inferInsert;",
+      "type OrderFulfillmentState = typeof schema.orderFulfillments.$inferInsert & { orderId: Ids.OrderId };",
     );
     expect(store).toMatch(/eq\(schema\.orderFulfillments\.orderId, key\)/);
     expect(store).toMatch(/\.onConflictDoUpdate\(\{ target: schema\.orderFulfillments\.orderId/);

@@ -27,7 +27,7 @@
 system StampsPrincipal {
   user { id: string  role: string }
   capability owned {
-    createdAt: datetime, createdBy: string
+    createdAt: datetime  createdBy: string
     stamp onCreate {
       createdAt := now()
       createdBy := currentUser.id
@@ -66,42 +66,42 @@ system StampsPrincipal {
   }
 
   test e2e "a principal stamp writes the caller, and a create stamp never moves" against d {
-    let t = api.tickets.create({ title: "Printer" })
-    let read = api.tickets.getById(t)
+    let t = DeskApi.createTicket(title: "Printer")
+    let read = DeskApi.getTicketById(id: t.id)
     expect(read.title).toBe("Printer")
     // The CLAIM-valued stamp: the dev-stub principal's `role` claim…
     expect(read.ownerRole).toBe("agent")
     // …and the bare principal stamp: its id, which is not the role.
     expect(read.createdBy == read.ownerRole).toBe(false)
 
-    api.tickets.update(t, { title: "Printer 2" })
-    let updated = api.tickets.getById(t)
+    DeskApi.updateTicket(id: t.id, title: "Printer 2")
+    let updated = DeskApi.getTicketById(id: t.id)
     expect(updated.title).toBe("Printer 2")
     // Create-only stamps do not move on update.
     expect(updated.createdAt).toBe(read.createdAt)
     expect(updated.createdBy).toBe(read.createdBy)
     expect(updated.ownerRole).toBe("agent")
 
-    let listed = api.tickets.all()
+    let listed = DeskApi.listTickets()
     expect(listed.total).toBe(1)
     expect(listed.items.first().ownerRole).toBe("agent")
 
-    api.tickets.destroy(t)
-    expect(api.tickets.getById(t)).toThrow(404)
+    DeskApi.destroyTicket(id: t.id)
+    expect(DeskApi.getTicketById(id: t.id)).toThrow(404)
 
-    let n = api.notes.create({ body: "first" })
-    let note = api.notes.getById(n)
+    let n = DeskApi.createNote(body: "first")
+    let note = DeskApi.getNoteById(id: n.id)
     expect(note.body).toBe("first")
     expect(note.updatedBy).toBe(note.createdBy)
-    api.notes.update(n, { body: "second" })
-    let edited = api.notes.getById(n)
+    DeskApi.updateNote(id: n.id, body: "second")
+    let edited = DeskApi.getNoteById(id: n.id)
     expect(edited.body).toBe("second")
     expect(edited.createdBy).toBe(note.createdBy)
     expect(edited.updatedBy).toBe(note.createdBy)
-    let notes = api.notes.all()
+    let notes = DeskApi.listNotes()
     expect(notes.total).toBe(1)
-    api.notes.destroy(n)
-    expect(api.notes.getById(n)).toThrow(404)
+    DeskApi.destroyNote(id: n.id)
+    expect(DeskApi.getNoteById(id: n.id)).toThrow(404)
   }
 }
 

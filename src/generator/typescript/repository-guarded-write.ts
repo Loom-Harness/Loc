@@ -56,16 +56,16 @@ export function savePreconditionGuardedWrite(
   ];
   return [
     ...expectedLocalLine(agg, "aggregate", i),
+    `${i}if (isNew) {`,
+    `${i}  await ${db}.insert(${t}).values(${opts.insertValues});`,
+    `${i}} else {`,
     // Locked, so a row that is there stays until the guarded update: finding
     // nothing then means the precondition failed, not that the row went.  Where
     // every update is refused there is nothing to tell apart, and the lock would
     // need the UPDATE right the runtime role loses on such a table
     // (`renderRuntimeGrants`).
-    `${i}const existingRow = await ${db}.select({ id: ${t}.id }).from(${t}).where(eq(${t}.id, aggregate.id))${refusesAlways(agg, "update") ? "" : `.for("update")`};`,
-    `${i}if (existingRow.length === 0) {`,
-    rowGone(`${i}  `, `${T.isStored}(aggregate)`, agg.name),
-    `${i}  await ${db}.insert(${t}).values(${opts.insertValues});`,
-    `${i}} else {`,
+    `${i}  const existingRow = await ${db}.select({ id: ${t}.id }).from(${t}).where(eq(${t}.id, aggregate.id))${refusesAlways(agg, "update") ? "" : `.for("update")`};`,
+    rowGone(`${i}  `, "existingRow.length === 0", agg.name),
     `${i}  const updated = await ${db}.update(${t}).set(${opts.updateSet}).where(and(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
     `${i}  if (updated.length === 0) {`,
     ...failureLines(
@@ -110,7 +110,7 @@ export function savePreconditionDeleteMethod(
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];
   return [
-    `  async delete(id: ${opts.idType}${param}): Promise<void> {`,
+    `  async #delete(id: ${opts.idType}${param}): Promise<void> {`,
     ...(reads
       ? [
           `    const writer = await this.findById(id);`,
@@ -151,7 +151,7 @@ export function onHandle(observe: DeleteObserve | undefined, body: string[]): st
     return inWork(DB, "    ", "", indented(body), observe.inTx);
   }
   return [
-    `    await this.work.run(async (handle) => {`,
+    `    await this.#work.run(async (handle) => {`,
     `      const tx = ${T.sqlOf}<${DB}>(handle);`,
     ...body.map((l) => `  ${l}`),
     `    });`,
@@ -187,7 +187,7 @@ export function rowVersionDeleteMethod(
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];
   return [
-    `  async delete(id: ${opts.idType}, expectedVersion?: number): Promise<void> {`,
+    `  async #delete(id: ${opts.idType}, expectedVersion?: number): Promise<void> {`,
     ...(observe?.before ?? []),
     ...onHandle(observe, [
       `    const deleted = await tx.delete(${t}).where(and(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,

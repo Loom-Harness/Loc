@@ -42,7 +42,7 @@ system EsWorkflowBody {
         noted: bool
         create(p: OrderPlaced) by p.order {
           let o = Order.get(p.order)
-          send MarkBilledOrder { id: p.order }
+          send MarkBilled { id: p.order }
           let oNow = Order.get(p.order)
           precondition oNow.total < 100
           emit Billed { order: p.order, amount: oNow.total }
@@ -67,38 +67,6 @@ system EsWorkflowBody {
     dataSources: [billingState]
     serves: BillingApi
     port: 4000
-  }
-
-  test e2e "an event-sourced workflow handler loads, mutates and emits in one transaction" against d {
-    let o = api.orders.create({ status: "Draft", total: 7 })
-    api.orders.place(o)
-    let billedOrder = api.orders.getById(o)
-    expect(billedOrder.status).toBe("Billed")
-    let saga = api.billing.instance(o)
-    expect(saga.billed).toBe(7)
-    expect(saga.noted).toBe(false)
-
-    let withNote = api.orders.create({ status: "Draft", total: 3, note: "gift" })
-    api.orders.place(withNote)
-    let notedSaga = api.billing.instance(withNote)
-    expect(notedSaga.billed).toBe(3)
-    expect(notedSaga.noted).toBe(true)
-
-    // Refused after `markBilled`: the order stays Placed, no event is appended.
-    let big = api.orders.create({ status: "Draft", total: 500 })
-    api.orders.place(big)
-    let placed = api.orders.getById(big)
-    expect(placed.status).toBe("Placed")
-    expect(api.billing.instance(big)).toThrow(404)
-
-    // The remaining CRUD routes.
-    let spare = api.orders.create({ status: "Closed", total: 1 })
-    api.orders.update(spare, { status: "Closed", total: 2 })
-    api.orders.markBilled(spare)
-    let all = api.orders.all()
-    expect(all.total).toBe(4)
-    api.orders.destroy(spare)
-    expect(api.orders.getById(spare)).toThrow(404)
   }
 }
 

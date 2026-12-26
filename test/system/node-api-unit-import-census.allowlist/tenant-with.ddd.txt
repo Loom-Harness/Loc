@@ -3,6 +3,7 @@ tenant-with.ddd d/core-api/routes.ts repository billing/deadLetter.repository
 tenant-with.ddd d/core-api/routes.ts repository billing/flyer.repository
 tenant-with.ddd d/core-api/routes.ts repository billing/heard.repository
 tenant-with.ddd d/core-api/routes.ts repository billing/invoice.repository
+tenant-with.ddd d/core-api/routes.ts repository billing/link.repository
 tenant-with.ddd d/core-api/routes.ts repository billing/reminder.repository
 tenant-with.ddd d/core-api/routes.ts repository directory/org.repository
 tenant-with.ddd d/core-api/routes.ts repository pricing/plan.repository

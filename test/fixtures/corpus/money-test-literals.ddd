@@ -56,15 +56,15 @@ system MoneyTestLiterals {
   }
 
   test e2e "money crosses the wire as its fixed-scale string" against d {
-    let l = api.lines.create({ unitPrice: "0.10", qty: 1 })
-    api.lines.addSurcharge(l, { s: "0.20" })
-    expect(api.lines.getById(l).unitPrice).toBe("0.3000")
-    api.lines.reprice(l, { p: "2" })
-    api.lines.update(l, { unitPrice: "1.25", qty: 2 })
-    let all = api.lines.all()
+    let l = BillingApi.createLine(unitPrice: "0.10", qty: 1)
+    BillingApi.addSurcharge(id: l.id, s: "0.20")
+    expect(BillingApi.getLineById(id: l.id).unitPrice).toBe("0.3000")
+    BillingApi.repriceLine(id: l.id, p: "2")
+    BillingApi.updateLine(id: l.id, unitPrice: "1.25", qty: 2)
+    let all = BillingApi.listLines()
     expect(all.items.first().unitPrice).toBe("1.2500")
-    api.lines.destroy(l)
-    expect(api.lines.getById(l)).toThrow(404)
+    BillingApi.destroyLine(id: l.id)
+    expect(BillingApi.getLineById(id: l.id)).toThrow(404)
   }
 }
 

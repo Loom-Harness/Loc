@@ -34,7 +34,7 @@ A handler that an `api` routes takes no event: a route would let any caller forg
 
 ## Every value has a type
 
-Every expression a target generates has a type the model fixes: a declared field, parameter or result, a literal, or a rule the language derives from those (`a.total * 2`, `api.orders.getById(o).code`). An expression with no such type refuses the model with `loom.unresolved-type`, naming the expression and why; no target ever receives a guessed type.
+Every expression a target generates has a type the model fixes: a declared field, parameter or result, a literal, or a rule the language derives from those (`a.total * 2`, `SalesApi.getOrderById(id: o.id).code`). An expression with no such type refuses the model with `loom.unresolved-type`, naming the expression and why; no target ever receives a guessed type.
 
 ```ddd
 ui Web {
@@ -49,6 +49,8 @@ loom.unresolved-type orders: Cannot work out the type of 'orders': it names noth
 Most unresolved expressions already have a more specific diagnostic (an unknown name, member or e2e handle). `loom.unresolved-type` is the backstop that reports the rest, so it appears only when nothing else refuses the model.
 
 ## Primitive scalars
+
+The plural names in this chapter's samples (`orders`) come from a `language` block (`term Order { plural: Orders }`); without one a table is spelled as the name is written (`"orders"."order"`) — see [the language dictionary](24-language-dictionary.md).
 
 Eleven primitives: `int`, `long`, `decimal`, `money`, `string`, `bool`, `date`, `datetime`, `guid`, `json`, `File`. Each maps to a host-language type, a wire (DTO) type, and a SQL column per backend. (`duration` is a type in the expression language — the result of `days(3)` or `datetime - datetime` — but not a declarable field type; see [`duration`](#duration--expression-only).) `date` is a calendar day and `datetime` an instant — see [`date`](#date--a-calendar-day).
 
@@ -171,6 +173,8 @@ The four numeric types follow one cross-cutting contract (`docs/conformance-sema
 | `decimal` | `DECIMAL` | **number** (float64, lossy by design) | `number` / `System.Decimal` (→ `double` on the response) / `BigDecimal` (→ `double` on the response) / `float` (column `Decimal`) / `%Decimal{}` (→ `Decimal.to_float` on the response) |
 | `money` | `DECIMAL(19, 4)` | **string**, always 4 decimals (`"12.5000"`) | decimal.js `Decimal` / `decimal` / `BigDecimal` / `Decimal` / `%Decimal{}` |
 
+On node a plain `decimal` is narrowed to float64 before it is written, so the stored value equals what the wire carries.
+
 A query-time projection's **`avg` over a money column is `money`**, not
 `decimal` — the mean of exact money is money, and it ships as the same
 fixed-scale string every other money field does (M-T5.24). `avg` over an
@@ -221,7 +225,7 @@ placedAt: (order.placedAt as Date).toISOString().replace(/\.000Z$/, "Z"),
 
 ## `money` — precise column, string on the wire
 
-`money` is **not** `decimal`. It is a distinct primitive with two guarantees: the **column is `DECIMAL(19, 4)`** (`MONEY_WIRE_SCALE`, `src/generator/money-scale.ts`), and the **wire representation is a string at a fixed scale of 4** (`"12.5"`, `"12.50"` and `"12"` all read back as `"12.5000"`, quantized half-even, so `0.12345` reads back as `"0.1234"` and `0.12355` as `"0.1236"`; `round` on `money` and `decimal` is half-even on the exact value on every backend) — never a float, so no JSON-number rounding can corrupt an amount in transit. The matching literal form is `money("10.50")` (a `STRING` argument, never a `DECIMAL`); see [Lexical structure](01-lexical-structure.md). `money` carries no currency. An amount with its currency is the built-in `Money` value object (`{ amount: money, currency: Currency }`, an ISO 4217 enum; both names are reserved) — see its [operators](05-expressions.md#money-and-currency--operators).
+`money` behaves as a `decimal(19, 4)`, and it is **not** bare `decimal`, which has no fixed scale (the two do not mix: `money + decimal` is a type error). It is a distinct primitive with two guarantees: the **column is `DECIMAL(19, 4)`** (`MONEY_WIRE_SCALE`, `src/generator/money-scale.ts`), and the **wire representation is a string at a fixed scale of 4** (`"12.5"`, `"12.50"` and `"12"` all read back as `"12.5000"`, quantized half-even, so `0.12345` reads back as `"0.1234"` and `0.12355` as `"0.1236"`; `round` on `money` and `decimal` is half-even on the exact value on every backend) — never a float, so no JSON-number rounding can corrupt an amount in transit. The matching literal form is `money("10.50")` (a `STRING` argument, never a `DECIMAL`); see [Lexical structure](01-lexical-structure.md). `money` carries no currency. An amount with its currency is the built-in `Money` value object (`{ amount: money, currency: Currency }`, an ISO 4217 enum; both names are reserved) — see its [operators](05-expressions.md#money-and-currency--operators).
 
 ```ddd
 aggregate Invoice {
@@ -476,7 +480,9 @@ def overdue(self) -> bool:
 
 `File` is a primitive modelled on `json`: a JSONB-backed, wire-only value with no expression semantics, whose wire shape is the fixed record `FileRef = { url, key, contentType, size }`. The bytes live in an object store — a deployable hosting a `File`-bearing aggregate must bind a `kind: objectStore` dataSource (`storage blobs { type: localDisk }` or `s3`), else `loom.file-field-needs-object-storage`. Every backend then serves `POST /files` (multipart → `FileRef`) and `GET /files/{key}`; the page-side `FileUpload` / `FileLink` primitives are in [UI walker primitives](16-ui-walker-primitives.md).
 
-An upload must be put on a row within 24 hours; after that the save is refused with a field error that asks for a new upload. An upload no row holds is deleted once it is 48 hours old ([the exact rules](../resources.md#how-long-an-unused-upload-is-kept)).
+An upload must be put on a row within 24 hours; after that the save is refused with a field error that asks for a new upload. An upload no row holds is deleted once it is 48 hours old. A row holds a file wherever it is stored, in every database of the deployable, and when one of them cannot be read nothing is deleted ([the exact rules](../resources.md#how-long-an-unused-upload-is-kept)).
+
+On node, a stored file downloads only for a caller who can read a row that holds it, under that row's read rules and with the `File` field visible under its `mask unless`. An upload no row holds yet downloads only for its uploader, in the same tenant. The key is therefore not a bearer secret ([Who reads an uploaded file](../resources.md#who-reads-an-uploaded-file)).
 
 ```ddd
 aggregate Order is optimisticallyConcurrent {
@@ -534,7 +540,7 @@ It crosses only a route's request door, so it stands only as a field of a `comma
 
 ```ddd
 command Attach { blob: bytes(max: 8) }
-commandHandler MeasureAttachment(cmd: Attach): int requires true extern;
+commandHandler MeasureAttachment(cmd: Attach): int extern requires true;
 // api: route POST "/attachments" send Billing.Attach
 ```
 
@@ -646,6 +652,8 @@ field :customer, :binary_id
 add :customer, references(:customers, prefix: "orders", type: :uuid, on_delete: :restrict), null: false
 ```
 ::: end
+
+Deleting a row that another row still references answers 409 `ReferencedInUse`. A reference into another context gets the same `ON DELETE RESTRICT` foreign key when the writing deployable hosts both contexts on one storage and the target has a table of its own; a frozen backend keeps an id-only column there.
 
 On the wire the reference flattens to its id value (`customer: z.string()` / `Guid Customer` / `UUID customer` / `customer: str` / `format: :uuid`).
 

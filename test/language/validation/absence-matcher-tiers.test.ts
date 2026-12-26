@@ -71,8 +71,8 @@ ${
   opts.e2eTest
     ? `
   test e2e "wire" against api {
-    let t = api.tickets.create({ title: "Ship it" })
-    let read = api.tickets.getById(t)
+    let t = TicketApi.createTicket(title: "Ship it")
+    let read = TicketApi.getTicketById(id: t.id)
 ${opts.e2eTest}
   }`
     : ""

@@ -123,8 +123,8 @@ system DecimalExact {
   }
 
   test e2e "decimal arithmetic is exact on the wire and in storage" against d {
-    let s = api.samples.create({ a: 0.1, b: 0.2, c: 1.1, d: 0.3, tie: 1.015, total: 0.1 })
-    let read = api.samples.getById(s)
+    let s = LabApi.createSample(a: 0.1, b: 0.2, c: 1.1, d: 0.3, tie: 1.015, total: 0.1)
+    let read = LabApi.getSampleById(id: s.id)
     expect(read.sum).toBe(0.3)
     expect(read.cube).toBe(1.331)
     expect(read.ratio).toBe(3)
@@ -134,15 +134,15 @@ system DecimalExact {
 
     // The list route runs the collection serializer over the same derived
     // values — its golden entry carries every row above a second time.
-    let all = api.samples.all()
+    let all = LabApi.listSamples()
     expect(all.items.length).toBe(1)
 
     // An operation's computed value is WRITTEN to a stored column and read
     // back — the storage half of the ruling.
-    api.samples.accumulate(s, { x: 0.2 })
-    api.samples.addPart(s, { w: 0.1 })
-    api.samples.addPart(s, { w: 0.2 })
-    let after = api.samples.getById(s)
+    LabApi.accumulateSample(id: s.id, x: 0.2)
+    LabApi.addPart(id: s.id, w: 0.1)
+    LabApi.addPart(id: s.id, w: 0.2)
+    let after = LabApi.getSampleById(id: s.id)
     expect(after.total).toBe(0.3)
     expect(after.partsWeight).toBe(0.3)
   }

@@ -1,10 +1,9 @@
 // How a workflow route answers its result: the success value, an expected failure, a union arm.
 
-import { refType, tsNamed } from "../../../../generator/_imports/ts.js";
+import { groupOperand } from "../../../../generator/_expr/grouping.js";
 import { tsRepoHandle } from "../../../../generator/_symbols/plan.js";
-import { aggregateModule } from "../../../../generator/typescript/layout.js";
 import { recordMembers } from "../../../../generator/typescript/record-wire.js";
-import { renderModuleType } from "../../../../generator/typescript/render-module-expr.js";
+import { renderBodyType } from "../../../../generator/typescript/render-module-expr.js";
 import { T as TS } from "../../../../generator/typescript/ts-symbols.js";
 import { isWorkflowSelfType } from "../../../../ir/plan/index.js";
 import { isScalarVariant, variantTag } from "../../../../ir/stdlib/unions.js";
@@ -50,8 +49,9 @@ export function taggedRecord(tag: string, rendered: string): string {
  *  the version the save advanced to, which the in-memory one does not.  The id is
  *  re-branded: a bound union arm of an operation's result carries the aggregate's
  *  wire projection, whose id is a plain string. */
-export function savedRow(aggregate: string, rendered: string, repo: string): string {
-  return `await ${repo}.getById(${TS.Ids}.${aggregate}Id(String(${rendered}.id)))`;
+export function savedRow(aggregate: string, value: ExprIR, rendered: string, repo: string): string {
+  const row = groupOperand(rendered, value, { parent: "postfix" });
+  return `await ${repo}.getById(${TS.Ids}.${aggregate}Id(String(${row}.id)))`;
 }
 
 /** One answered value, tagged with the declared variant it produces: a payload /
@@ -71,7 +71,7 @@ export function taggedEntryValue(
       return taggedRecord(leaf.arm.tag, rendered);
     case "aggregate": {
       const repo = repoVarByAgg.get(leaf.arm.name) ?? tsRepoHandle(repositoryName(leaf.arm.name));
-      return `{ type: ${tag}, value: ${savedRow(leaf.arm.name, rendered, repo)} }`;
+      return `{ type: ${tag}, value: ${savedRow(leaf.arm.name, leaf.value, rendered, repo)} }`;
     }
     case "workflow":
       return `{ type: ${tag}, value: state }`;
@@ -86,7 +86,7 @@ export function workflowResultTs(
   ctx: BoundedContextIR,
 ): string {
   const self = workflowStateType(wf);
-  if (!er) return isWorkflowSelfType(wf, t) ? self : renderModuleType(t);
+  if (!er) return isWorkflowSelfType(wf, t) ? self : renderBodyType(t, ctx);
   const variants = t.kind === "union" ? t.variants : [];
   const successes = er.arms.flatMap((arm) => {
     const type = `type: ${JSON.stringify(arm.tag)}`;
@@ -99,12 +99,7 @@ export function workflowResultTs(
       case "aggregate":
       case "workflow": {
         const v = variants.find((x) => variantTag(x) === arm.tag)!;
-        const value =
-          arm.kind === "workflow"
-            ? self
-            : arm.kind === "aggregate"
-              ? refType(tsNamed(aggregateModule(arm.name), arm.name))
-              : renderModuleType(v);
+        const value = arm.kind === "workflow" ? self : renderBodyType(v, ctx);
         return [`{ ${type}; value: ${value} }`];
       }
       default:

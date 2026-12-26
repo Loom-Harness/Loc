@@ -53,38 +53,38 @@ system ValueObjectAnswer {
   }
 
   test e2e "a value object is answered as an aggregate read shows it" against d {
-    let o = api.offers.create({ title: "A", terms: { price: "4.5",
-      window: { from: "2026-01-02T03:04:05Z", factor: 1.5 }, fallback: null } })
-    let shown = api.offers.getById(o).terms
+    let o = OffersApi.createOffer(title: "A", terms: { price: "4.5",
+      window: { from: "2026-01-02T03:04:05Z", factor: 1.5 }, fallback: null })
+    let shown = OffersApi.getOfferById(id: o.id).terms
     expect(shown.price).toBe("4.5000")
     expect(shown.window.from).toBe("2026-01-02T03:04:05Z")
 
-    let terms = api.offers.termsOf(o)
+    let terms = OffersApi.termsOf(offer: o.id)
     expect(terms.price).toBe("4.5000")
     expect(terms.window.from).toBe("2026-01-02T03:04:05Z")
     expect(terms.window.factor).toBe(1.5)
     expect(terms.fallback).toBe(null)
-    expect(api.offers.fallbackOf(o)).toBe(null)
-    let quote = api.offers.quoteOf(o)
+    expect(OffersApi.fallbackOf(offer: o.id)).toBe(null)
+    let quote = OffersApi.quoteOf(offer: o.id)
     expect(quote.terms.price).toBe("4.5000")
     expect(quote.total).toBe("4.5000")
     expect(quote.note).toBe(null)
 
-    let agreed = api.offers.agree(o)
+    let agreed = OffersApi.agreeOffer(id: o.id)
     expect(agreed.price).toBe("4.5000")
     expect(agreed.window.from).toBe("2026-01-02T03:04:05Z")
-    let deal = api.deal.instance(o)
+    let deal = OffersApi.getDealInstance(id: o.id)
     expect(deal.agreed.price).toBe("4.5000")
     expect(deal.agreed.window.from).toBe("2026-01-02T03:04:05Z")
     expect(deal.total).toBe("4.5000")
-    expect(api.deal.instances().first().agreed.price).toBe("4.5000")
+    expect(OffersApi.listDealInstances().items.first().agreed.price).toBe("4.5000")
 
-    api.offers.update(o, { title: "B", terms: { price: "5",
-      window: { from: "2026-01-02T03:04:05Z", factor: 1.5 }, fallback: null } })
-    expect(api.offers.all().items.first().terms.price).toBe("5.0000")
-    expect(api.offers.termsOf(o).price).toBe("5.0000")
-    api.offers.destroy(o)
-    expect(api.offers.termsOf(o)).toThrow(404)
+    OffersApi.updateOffer(id: o.id, title: "B", terms: { price: "5",
+      window: { from: "2026-01-02T03:04:05Z", factor: 1.5 }, fallback: null })
+    expect(OffersApi.listOffers().items.first().terms.price).toBe("5.0000")
+    expect(OffersApi.termsOf(offer: o.id).price).toBe("5.0000")
+    OffersApi.destroyOffer(id: o.id)
+    expect(OffersApi.termsOf(offer: o.id)).toThrow(404)
   }
 }
 

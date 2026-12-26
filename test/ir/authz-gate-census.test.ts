@@ -95,12 +95,14 @@ import {
   type BoundedContextIR,
   type ExprIR,
   exprUsesCurrentUser,
+  isQueryTimeProjection,
   type LoomModel,
   type ProjectionIR,
   type RepositoryIR,
   type SystemIR,
   type WorkflowIR,
 } from "../../src/ir/types/loom-ir.js";
+import { loweredAggregate } from "../../src/ir/types/lowered.js";
 import { aggregateSegment } from "../../src/ir/util/api-surface.js";
 import { canonicalCreate, canonicalDestroy } from "../../src/ir/util/canonical-lifecycle.js";
 import { fieldMask } from "../../src/ir/util/mask-of.js";
@@ -243,7 +245,7 @@ const isTenancyFilter = (e: ExprIR): boolean => !isAuthzFilter(e) && exprUsesCur
 function aggregateSeamGates(agg: AggregateIR | undefined, routeClass: string): GateKind[] {
   if (!agg) return [];
   const out: GateKind[] = [];
-  const read = agg.contextFilters ?? [];
+  const read = loweredAggregate(agg).contextFilters ?? [];
   const isRead = READ_CLASSES.has(routeClass);
   const isWrite = WRITE_CLASSES.has(routeClass);
   // The read seam gates reads and — because every backend's mutation load
@@ -252,8 +254,8 @@ function aggregateSeamGates(agg: AggregateIR | undefined, routeClass: string): G
   if (read.some(isAuthzFilter)) out.push("policy");
   if (read.some(isTenancyFilter)) out.push("tenancy");
   // The write seam gates writes only.
-  if (isWrite && agg.writeScopeFilter) {
-    out.push(isAuthzFilter(agg.writeScopeFilter) ? "policy" : "tenancy");
+  if (isWrite && loweredAggregate(agg).writeScopeFilter) {
+    out.push(isAuthzFilter(loweredAggregate(agg).writeScopeFilter) ? "policy" : "tenancy");
   }
   // A read mask redacts a field of the RETURNED projection, so it is a gate on
   // read surfaces only.  `create` answers `{ id }` and `destroy` answers 204,
@@ -283,7 +285,10 @@ function servedContexts(sys: SystemIR): Set<string> {
 function projectionRoutes(proj: ProjectionIR): { method: string; path: string }[] {
   const base = `${API_BASE_PATH}/projections/${snake(proj.name)}`;
   const out = [{ method: "GET", path: base }];
-  if (proj.correlationField) out.push({ method: "GET", path: `${base}/{id}` });
+  // A query-time projection keyed by a field is read as rows only; a folded
+  // one also has the read by key.
+  if (proj.correlationField && !isQueryTimeProjection(proj))
+    out.push({ method: "GET", path: `${base}/{id}` });
   return out;
 }
 
@@ -414,7 +419,8 @@ function surfacesOf(model: LoomModel): Surfaces {
           ? ["requires"]
           : [];
         for (const aggName of handlerReadAggregates(handler.statements)) {
-          const reads = aggs.get(aggName)?.contextFilters ?? [];
+          const read = aggs.get(aggName);
+          const reads = read ? (loweredAggregate(read).contextFilters ?? []) : [];
           if (reads.some(isAuthzFilter)) gates.push("policy");
           if (reads.some(isTenancyFilter)) gates.push("tenancy");
         }

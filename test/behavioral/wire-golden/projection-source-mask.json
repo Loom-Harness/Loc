@@ -1,0 +1,798 @@
+{
+  "case": "projection-source-mask",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/emps",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/emps/{id}/claim",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/emps/{id}/claim",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/emps",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/desks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/emps/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "Ada",
+        "pay": 100,
+        "rowVersion": 3,
+        "slips": [
+          {
+            "cost": 12,
+            "id": "<volatile:key>",
+            "label": "train"
+          },
+          {
+            "cost": 30,
+            "id": "<volatile:key>",
+            "label": "hotel"
+          }
+        ],
+        "team": "core",
+        "twice": 200
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/emps?dir=asc&sort=name",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "Ada",
+            "pay": 100,
+            "rowVersion": 3,
+            "slips": [
+              {
+                "cost": 12,
+                "id": "<volatile:key>",
+                "label": "train"
+              },
+              {
+                "cost": 30,
+                "id": "<volatile:key>",
+                "label": "hotel"
+              }
+            ],
+            "team": "core",
+            "twice": 200
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "Bo",
+            "pay": 40,
+            "rowVersion": 1,
+            "slips": [],
+            "team": "core",
+            "twice": 80
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/desks/{id}",
+      "status": 200,
+      "body": {
+        "boss": "<uuid>",
+        "id": "<volatile:key>",
+        "name": "north",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/desks",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "boss": "<uuid>",
+            "id": "<volatile:key>",
+            "name": "north",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/projections/pay_row",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "band": "high",
+            "costs": 42,
+            "fee": 101,
+            "name": "Ada",
+            "pay": 100,
+            "twice": 200
+          },
+          {
+            "band": "low",
+            "costs": 0,
+            "fee": 41,
+            "name": "Bo",
+            "pay": 40,
+            "twice": 80
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/projections/pay_totals",
+      "status": 200,
+      "body": {
+        "people": 2,
+        "total": 140
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/projections/team_pay",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "people": 2,
+            "team": "core",
+            "top": 100
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/projections/pay_band",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "pay": 40,
+            "people": 1
+          },
+          {
+            "pay": 100,
+            "people": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/projections/well_paid?min=50",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "name": "Ada"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/projections/start_row",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "start": 100,
+            "who": "<uuid>"
+          },
+          {
+            "start": 40,
+            "who": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/projections/starts",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "start": 100,
+            "who": "<uuid>"
+          },
+          {
+            "start": 40,
+            "who": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/projections/starts/{id}",
+      "status": 200,
+      "body": {
+        "start": 100,
+        "who": "<uuid>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/projections/desk_row",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bossCosts": 42,
+            "name": "north"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/projections/pay_card",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "name": "Ada",
+            "pay": 100
+          },
+          {
+            "name": "Bo",
+            "pay": 40
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/reports/pay_page",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "band": "high",
+            "costs": 42,
+            "fee": 101,
+            "name": "Ada",
+            "pay": 100,
+            "twice": 200
+          },
+          {
+            "band": "low",
+            "costs": 0,
+            "fee": 41,
+            "name": "Bo",
+            "pay": 40,
+            "twice": 80
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/reports/payroll",
+      "status": 200,
+      "body": {
+        "amount": 140,
+        "people": 2
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/reports/well_paid?min=50",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "name": "Ada"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/projections/pay_row",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "band": null,
+            "costs": null,
+            "fee": null,
+            "name": "Ada",
+            "pay": null,
+            "twice": null
+          },
+          {
+            "band": null,
+            "costs": null,
+            "fee": null,
+            "name": "Bo",
+            "pay": null,
+            "twice": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/projections/pay_totals",
+      "status": 200,
+      "body": {
+        "people": 2,
+        "total": null
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/projections/pay_totals",
+      "status": 200,
+      "body": {
+        "people": 2,
+        "total": null
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/projections/team_pay",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "people": 2,
+            "team": "core",
+            "top": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/projections/team_pay",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "people": 2,
+            "team": "core",
+            "top": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/projections/start_row",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "start": null,
+            "who": "<uuid>"
+          },
+          {
+            "start": null,
+            "who": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/projections/desk_row",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bossCosts": null,
+            "name": "north"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/projections/pay_card",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "name": "Ada",
+            "pay": null
+          },
+          {
+            "name": "Bo",
+            "pay": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/reports/pay_page",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "band": null,
+            "costs": null,
+            "fee": null,
+            "name": "Ada",
+            "pay": null,
+            "twice": null
+          },
+          {
+            "band": null,
+            "costs": null,
+            "fee": null,
+            "name": "Bo",
+            "pay": null,
+            "twice": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/reports/payroll",
+      "status": 200,
+      "body": {
+        "amount": null,
+        "people": 2
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/reports/payroll",
+      "status": 200,
+      "body": {
+        "amount": null,
+        "people": 2
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/projections/pay_band",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/projections/pay_band",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/projections/well_paid?min=50",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/projections/well_paid",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/reports/well_paid?min=50",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/reports/well_paid",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "PATCH",
+      "path": "/api/emps",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/emps",
+        "instance": "/api/emps",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/emps",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/emps",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/projections/starts/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Starts {id} not found",
+        "instance": "/api/projections/starts/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/emps",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "GET",
+      "path": "/api/projections/pay_band",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/projections/pay_band",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/projections/pay_band",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/projections/pay_band",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/projections/well_paid?min=1",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/projections/well_paid",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/api/projections/well_paid?min=1",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/projections/well_paid",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/reports/well_paid?min=1",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/reports/well_paid",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/reports/well_paid?min=1",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/reports/well_paid",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

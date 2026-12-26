@@ -106,6 +106,9 @@ export const messages = {
   // Reserved derived names are aggregate-only — a value object participates in
   // neither `string(x)` lowering nor host-language `ToString()`/`Inspect`
   // emission, so `derived display` on one has nowhere to go.
+  "loom.reserved-context-name": (p: { name: unknown; unit: unknown }) =>
+    `context '${p.name}' takes the name of the generated project's own \`${p.unit}/\` folder.  ` +
+    `Each context is one folder beside it: give the context another name.`,
   "loom.reserved-derived-on-vo": (p: { name: unknown }) =>
     `Reserved 'derived ${p.name}' is only allowed on aggregates, not value objects.`,
 
@@ -143,9 +146,12 @@ export const messages = {
   "loom.reserved-union-field#error": (p: { name: unknown }) =>
     `error '${p.name}' declares a field named 'type', which its answer already carries: it holds ` +
     `the variant's name in a result, and the problem's URI on the wire.  Rename the field (\`kind\`).`,
-  "loom.reserved-type-name#planned": (p: { keyword: unknown; name: unknown }) =>
-    `${p.keyword} '${p.name}' takes the name of a built-in type planned after version 1, so the ` +
-    `name would read two ways once it ships. Rename the declaration.`,
+  "loom.reserved-type-name#planned": (p: { name: unknown }) =>
+    `'${p.name}' is the name of a built-in planned after version 1, so the name would read two ` +
+    `ways once it ships. Rename the declaration, for example to '${p.name}Entry'.`,
+  "loom.reserved-type-name#retired": (p: { name: unknown; replacement: unknown }) =>
+    `'${p.name}' is a retired word of the language (now ${p.replacement}), so no declaration may ` +
+    `take it. Rename the declaration.`,
   "loom.reserved-type-name#context": (p: { name: unknown; reason: unknown }) =>
     `context '${p.name}' takes a reserved name: ${p.reason}. Rename the context.`,
 

@@ -7,6 +7,7 @@
 // so a template that drifts from the grammar fails fast rather than shipping
 // a broken starter — `test/cli/new.test.ts` pins every combination.
 
+import { hostReadsThroughApis } from "../platform/reads-through-apis.js";
 import { frameworkFacts } from "../platform/target-facts.js";
 import {
   BUILTIN_PACK_LATEST,
@@ -274,6 +275,18 @@ function renderDeployment(
 
 /** The ui's `framework:` line, when the starter's frontend is a `web`
  *  deployable rendering a framework other than React (the `web` default). */
+/** The macros that write the ui's pages.  A ui a frozen target renders calls no
+ *  api, so it still scaffolds them from the domain. */
+function pageItems(design: DesignPack, api: string): string {
+  return hostReadsThroughApis({
+    platform: "web",
+    framework: FRONTEND_FRAMEWORK_FOR_FORMAT[packFormatOf(design)],
+    design,
+  })
+    ? `pages(of: [${api}]), home`
+    : `scaffold(subdomains: [Core], api: [${api}])`;
+}
+
 function uiFrameworkLine(platform: StarterPlatform, design: DesignPack): string {
   if (isLiveView(platform, design)) return "";
   const framework = FRONTEND_FRAMEWORK_FOR_FORMAT[packFormatOf(design)];
@@ -334,17 +347,17 @@ system ${sys} {
 
   api ${sys}Api has routes(of: Core) { }
 
-  ui WebApp has scaffold(subdomains: [Core], api: [${sys}Api]) { }
+  ui WebApp has pages(of: [${sys}Api]), home { }
 
   // The dev realm's users: \`demo\` and \`demo-admin\` share one organization,
   // \`demo-other\` is in a second one.  Run with the stack up:
   // \`cd e2e && npm install && npx vitest run\`.
   test e2e "one organization cannot read another's projects" against api {
     as { permissions: ["core.manage"] }
-    let ours = api.projects.create({ name: "Ours" })
-    expect(api.projects.getById(ours).name).toBe("Ours")
+    let ours = ${sys}Api.createProject(name: "Ours")
+    expect(${sys}Api.getProjectById(id: ours.id).name).toBe("Ours")
     as { tenantId: "00000000-0000-4000-8000-00000000de41" }
-    expect(api.projects.getById(ours)).toThrow(404)
+    expect(${sys}Api.getProjectById(id: ours.id)).toThrow(404)
   }
 
   storage primary { type: postgres }
@@ -408,7 +421,7 @@ ${domain.source}
 
 ${domain.api.source}
 
-  ui WebApp has scaffold(subdomains: [Core], api: [${domain.api.name}]) {${uiFrameworkLine(opts.platform, opts.design)}
+  ui WebApp has ${pageItems(opts.design, domain.api.name)} {${uiFrameworkLine(opts.platform, opts.design)}
   }
 
 ${deployment}

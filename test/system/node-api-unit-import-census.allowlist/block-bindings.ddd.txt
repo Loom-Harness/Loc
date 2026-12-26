@@ -1,0 +1,4 @@
+block-bindings.ddd d/desk-api/routes.ts host-repository-ports host/repository-ports
+block-bindings.ddd d/desk-api/routes.ts other desk/note.gates
+block-bindings.ddd d/desk-api/routes.ts repository desk/note.repository
+block-bindings.ddd d/desk-api/routes.ts repository directory/org.repository

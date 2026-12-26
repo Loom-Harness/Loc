@@ -438,12 +438,12 @@ const AGGREGATE: Slots<LoweredAggregateIR> = {
   destroys: (a, at, e) => each(DESTROY_ACTION, a.destroys, at, byName, e),
   appliers: (a, at, e) => appliers(a.appliers, at, e),
   contextFilters: (a, at, e) => {
-    for (const f of a.contextFilters ?? []) {
+    for (const f of a.contextFilters) {
       exprBody(e, at, "context-filter", a, "AggregateIR.contextFilters", f);
     }
   },
   contextFilterRefs: (a, at, e) => {
-    for (const r of a.contextFilterRefs ?? []) {
+    for (const r of a.contextFilterRefs) {
       for (const arg of r?.args ?? []) {
         exprBody(e, at, "criterion-argument", a, "AggregateIR.contextFilterRefs", arg);
       }
@@ -566,6 +566,9 @@ const PROJECTION_QUERY: Slots<ProjectionQueryIR> = {
       exprBody(e, at, "projection-shape", q, "ProjectionQueryIR.groupBy", g);
     }
   },
+  // Copies of the predicates their fields declare.
+  rowMasks: () => {},
+  joinMasks: () => {},
   joins: (q, at, e) => {
     for (const j of q.joins) {
       const where = { ...at, source: `${at.source}/${j.alias}` };

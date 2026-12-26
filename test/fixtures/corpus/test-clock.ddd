@@ -6,7 +6,7 @@
 //     after it — the domain's `now()` is the moved clock;
 //   * the same refusal again in the next block — each block starts back on the
 //     wall clock, on the server and in the suite's own `now()`;
-//   * one instance per timer after a 25h advance — a `cron:` and an `every:`
+//   * one row per timer after a 25h advance — a `cron:` and an `every:`
 //     timer each answer an advance with one catch-up tick.
 system Clocks {
   subdomain Billing {
@@ -21,20 +21,27 @@ system Clocks {
         }
       }
 
-      aggregate Sweep is optimisticallyConcurrent { runId: string }
-      event NightTick { sweep: Sweep id, at: datetime }
-      event PollTick { sweep: Sweep id, at: datetime }
+      // What each timer's reaction writes: one row per tick.
+      aggregate NightSweep is optimisticallyConcurrent, has crud { ranAt: datetime }
+      aggregate PollSweep is optimisticallyConcurrent, has crud { ranAt: datetime }
+      event NightTick { at: datetime }
+      event PollTick { at: datetime }
       channel Ticks { carries: [NightTick, PollTick]  retention: ephemeral }
 
+      command RecordNight { at: datetime }
+      commandHandler RecordNight(cmd: RecordNight) {
+        let s = NightSweep.create(ranAt: cmd.at)
+      }
+      command RecordPoll { at: datetime }
+      commandHandler RecordPoll(cmd: RecordPoll) {
+        let s = PollSweep.create(ranAt: cmd.at)
+      }
+
       workflow NightRun {
-        sweep: Sweep id
-        ranAt: datetime
-        create(t: NightTick) by t.sweep { ranAt := t.at }
+        on(t: NightTick) { send RecordNight { at: t.at } }
       }
       workflow PollRun {
-        sweep: Sweep id
-        ranAt: datetime
-        create(t: PollTick) by t.sweep { ranAt := t.at }
+        on(t: PollTick) { send RecordPoll { at: t.at } }
       }
     }
   }
@@ -55,32 +62,33 @@ system Clocks {
   }
 
   test e2e "an invoice goes overdue when time passes" against api {
-    let inv = api.invoices.create({ number: "I-1", dueAt: now() + days(30) })
-    expect(api.invoices.markOverdue(inv)).toThrow(422)
+    let inv = BillingApi.createInvoice(number: "I-1", dueAt: now() + days(30))
+    expect(BillingApi.markOverdue(id: inv.id)).toThrow(422)
     advance 31d
-    api.invoices.markOverdue(inv)
-    let after = api.invoices.getById(inv)
+    BillingApi.markOverdue(id: inv.id)
+    let after = BillingApi.getInvoiceById(id: inv.id)
     expect(after.status).toBe("overdue")
   }
 
   test e2e "each block starts back on the wall clock" against api {
-    let inv = api.invoices.create({ number: "I-2", dueAt: now() + days(30) })
-    expect(api.invoices.markOverdue(inv)).toThrow(422)
+    let inv = BillingApi.createInvoice(number: "I-2", dueAt: now() + days(30))
+    expect(BillingApi.markOverdue(id: inv.id)).toThrow(422)
   }
 
   test e2e "an advance fires each due timer once" against api {
-    let nights = api.nightRun.instances()
-    let polls = api.pollRun.instances()
+    let nights = BillingApi.listNightSweeps()
+    let polls = BillingApi.listPollSweeps()
     advance 25h
-    let nightsAfter = api.nightRun.instances()
-    let pollsAfter = api.pollRun.instances()
-    expect(nightsAfter.count).toBe(nights.count + 1)
-    expect(pollsAfter.count).toBe(polls.count + 1)
+    let nightsAfter = BillingApi.listNightSweeps()
+    let pollsAfter = BillingApi.listPollSweeps()
+    expect(nightsAfter.total).toBe(nights.total + 1)
+    expect(pollsAfter.total).toBe(polls.total + 1)
   }
 }
 
 language Domain {
-  term Sweep { plural: Sweeps }
+  term NightSweep { plural: NightSweeps }
+  term PollSweep { plural: PollSweeps }
   term NightRun { plural: NightRuns }
   term PollRun { plural: PollRuns }
 }

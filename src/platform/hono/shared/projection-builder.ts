@@ -74,7 +74,7 @@ import {
   openProjectionStore,
   storedProjectionRow,
 } from "./projection-store-builder.js";
-import { zodForResponse } from "./routes-builder.js";
+import { responseKeyZod, zodForResponse } from "./routes-builder.js";
 import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -206,9 +206,9 @@ export function buildProjectionsFile(
  *  shape — the correlation field as an id string, then the state properties. */
 function emitResponseSchemas(p: ProjectionIR): string[] {
   const T = N.type(p.name);
-  const out = [`const ${T}Response = z.object({`];
+  const out = [`export const ${projectionRowSchemaName(p)} = z.object({`];
   for (const f of p.wireShape ?? []) {
-    if (f.source === "id") out.push(`  ${f.name}: z.string(),`);
+    if (f.source === "id") out.push(`  ${f.name}: ${responseKeyZod(f.type)},`);
     else out.push(`  ${f.name}: ${zodForResponse(f.type, true)},`);
   }
   out.push(`}).openapi("${T}Response");`);
@@ -327,6 +327,14 @@ function foldContext(p: ProjectionIR, decls?: EnrichedBoundedContextIR): TsRende
       if (t && decls && isFlattenedValueObject(t, decls))
         return hydrateValueObjectColumns(name, t, "state", decls);
       const prim = unwrapOptional(t);
+      if (
+        prim?.kind === "array" &&
+        prim.element.kind === "primitive" &&
+        (prim.element.name === "money" || prim.element.name === "decimal")
+      ) {
+        const element = numericEncode(TS_NUMERIC, prim.element.name, "repo-read", "__v");
+        return `(state.${name} ?? []).map((__v) => ${element})`;
+      }
       if (prim?.kind !== "primitive" || (prim.name !== "money" && prim.name !== "decimal"))
         return undefined;
       const column = `state.${name}`;
@@ -358,6 +366,17 @@ function renderFoldStep(
           ...voLeafValues(field, step.type, voFields, tmp).map(
             (l) => `  state.${l.prop} = ${l.value};`,
           ),
+        ].join("\n");
+      }
+      const stored = toColumn(step.type, "__value");
+      // An absent value of an optional field is stored as `null`; only a
+      // present one has a column text.
+      if (step.type?.kind === "optional" && stored !== "__value") {
+        return [
+          "  {",
+          `    const __value = ${rendered};`,
+          `    state.${field} = __value == null ? null : ${stored};`,
+          "  }",
         ].join("\n");
       }
       return `  state.${field} = ${toColumn(step.type, rendered)};`;
@@ -421,10 +440,20 @@ function voLeafValues(
  *  projection carrying a money column.  Every other type stores as-is and
  *  renders byte-identically. */
 function toColumn(t: TypeIR | undefined, value: string): string {
-  const p = unwrapOptional(t);
+  // An absent optional stays absent; a list converts element by element.
+  if (value === "null") return value;
+  if (t?.kind === "optional") {
+    const stored = toColumn(t.inner, value);
+    return stored === value ? value : `${value} == null ? null : ${stored}`;
+  }
+  if (t?.kind === "array") {
+    const element = toColumn(t.element, "__v");
+    return element === "__v" ? value : `(${value}).map((__v) => ${element})`;
+  }
+  const p = t;
   if (p?.kind !== "primitive") return value;
-  if (p.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-write", `(${value})`);
-  if (p.name === "decimal") return `String(${value})`;
+  if (p.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-write", value);
+  if (p.name === "decimal") return numericEncode(TS_NUMERIC, "decimal", "repo-write", value);
   return value;
 }
 
@@ -445,7 +474,7 @@ function accumulate(t: TypeIR | undefined, field: string, op: "+" | "-", value: 
     );
   }
   if (p?.kind === "primitive" && p.name === "decimal") {
-    return `String(Number(${cur} ?? 0) ${op} ${value})`;
+    return numericEncode(TS_NUMERIC, "decimal", "repo-write", `Number(${cur} ?? 0) ${op} ${value}`);
   }
   return `(${cur} ?? 0) ${op} ${value}`;
 }
@@ -696,6 +725,11 @@ function rowSerializer(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[]
 /** `read<P>Rows` — every row of a folded projection, under its read scope. */
 export function projectionRowsReaderName(p: { name: string }): string {
   return `read${N.type(p.name)}Rows`;
+}
+
+/** The zod schema of one row of a folded projection. */
+export function projectionRowSchemaName(p: { name: string }): string {
+  return `${N.type(p.name)}Response`;
 }
 
 /** `read<P>Page` — one page of the rows, by key, serialized for the caller. */

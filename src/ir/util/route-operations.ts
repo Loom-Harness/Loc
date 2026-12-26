@@ -15,8 +15,9 @@ import type {
   QueryHandlerIR,
   RouteIR,
   TypeIR,
+  WorkflowIR,
 } from "../types/loom-ir.js";
-import { pagesInReadOrder } from "./paged-run.js";
+import { pagesInReadOrder, writtenPageControls } from "./paged-run.js";
 import { type RoutedParamSource, routedPagedRun, routedParamBindings } from "./routed-handler.js";
 
 /** One slot a route parses from the request. */
@@ -57,14 +58,18 @@ export interface ResolvedRouteOperation {
  *  instances and a projection's rows page in the order of their read).  All optional, as the route defaults them. */
 function pageControls(
   h: CommandHandlerIR | QueryHandlerIR,
+  ctx: BoundedContextIR,
 ): { name: string; type: TypeIR; location: "query"; wire: string }[] {
-  if (!routedPagedRun(h)) return [];
   const control = (name: string, of: "int" | "string") => ({
     name,
     type: { kind: "optional", inner: { kind: "primitive", name: of } } as TypeIR,
     location: "query" as const,
     wire: name,
   });
+  if (!routedPagedRun(h))
+    return writtenPageControls(h, ctx).map((c) =>
+      control(c.name, c.type.kind === "primitive" && c.type.name === "int" ? "int" : "string"),
+    );
   return [
     control("page", "int"),
     control("pageSize", "int"),
@@ -110,25 +115,42 @@ export function routeOperationsOf(
   contexts: readonly BoundedContextIR[],
 ): RouteOperation[] {
   const out: RouteOperation[] = resolvedRouteOperations(routes, contexts).map((r) => r.operation);
-  // A workflow's own command route reaches no handler (the command route
-  // answers its slot), so it is named by the start record it sends.
-  for (const route of routes) {
-    const b = route.binding;
-    if (b.kind !== "send") continue;
-    const ctx = contexts.find((c) => c.name === b.context);
-    const wf = ctx && startedWorkflow(route, ctx);
-    if (!wf) continue;
-    const id = camelId(opHandler(b.record));
+  for (const { id, route, workflow } of workflowStartRoutes(routes, contexts)) {
     if (out.some((o) => o.id === id)) continue;
     out.push({
       id,
       method: "POST",
       path: `${API_BASE_PATH}${route.path}`,
       params: [],
-      startsWorkflow: wf.name,
+      startsWorkflow: workflow.name,
     });
   }
   return out;
+}
+
+/** A route that is a workflow's own command route. */
+export interface WorkflowStartRoute {
+  /** The operation id: it reaches no handler (the command route answers its
+   *  slot), so it is named by the start record it sends. */
+  readonly id: string;
+  readonly route: RouteIR;
+  readonly context: BoundedContextIR;
+  readonly workflow: WorkflowIR;
+}
+
+/** The workflow command routes among `routes`. */
+export function workflowStartRoutes(
+  routes: readonly RouteIR[],
+  contexts: readonly BoundedContextIR[],
+): WorkflowStartRoute[] {
+  return routes.flatMap((route) => {
+    const b = route.binding;
+    const context = b.kind === "send" ? contexts.find((c) => c.name === b.context) : undefined;
+    const workflow = context && startedWorkflow(route, context);
+    return b.kind === "send" && context && workflow
+      ? [{ id: camelId(opHandler(b.record)), route, context, workflow }]
+      : [];
+  });
 }
 
 /** The same operations as a page calls them: a paged handler's also takes its
@@ -137,16 +159,19 @@ export function pageRouteOperationsOf(
   routes: readonly RouteIR[],
   contexts: readonly BoundedContextIR[],
 ): RouteOperation[] {
-  const handlers = new Map(
-    resolvedRouteOperations(routes, contexts).map((r) => [r.operation.id, r.routed.handler]),
+  const resolved = new Map(
+    resolvedRouteOperations(routes, contexts).map((r) => [r.operation.id, r]),
   );
   return routeOperationsOf(routes, contexts).map((operation) => {
-    const h = handlers.get(operation.id);
-    if (!h) return operation;
+    const at = resolved.get(operation.id);
+    if (!at) return operation;
     const own = new Set(operation.params.map((p) => p.name));
     return {
       ...operation,
-      params: [...operation.params, ...pageControls(h).filter((c) => !own.has(c.name))],
+      params: [
+        ...operation.params,
+        ...pageControls(at.routed.handler, at.context).filter((c) => !own.has(c.name)),
+      ],
     };
   });
 }

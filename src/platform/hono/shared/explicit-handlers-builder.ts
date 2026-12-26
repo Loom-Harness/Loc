@@ -34,11 +34,9 @@
 // `dispatch<Record>` entry.  A scaffolded read declares `<Agg>Response` and its
 // body answers the entity; `normalizeHandlerReturn` maps the one to the other.
 //
-// 200-body typing: a handler that returns a SINGLE aggregate/entity types its 200
-// as that entity's `<Agg>Response`, imported from the aggregate's own routes file
-// (registered there once, so the spec keeps one `$ref`).  A plain scalar or a
-// declared record types its 200 too (`declaredAnswer`).  Any other return keeps
-// a loose schema.
+// 200-body typing: every answer declares the schema of its type (`answerZod`).  An
+// aggregate or part is its `<Entity>Response`, imported from the aggregate's own
+// routes file (registered there once, so the spec keeps one `$ref`).
 // ---------------------------------------------------------------------------
 
 import {
@@ -71,7 +69,6 @@ import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
 import { wholeRecord } from "../../../ir/util/request-record.js";
 import { dropUnusedModuleDecls } from "../../../util/ts-scan.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
-import { plainNameImports } from "./explicit-handlers/dispatch-files.js";
 import { createdIdSchema, failureSchemas, pagedSchema } from "./explicit-handlers/responses.js";
 import { emitRouteHandler } from "./explicit-handlers/route.js";
 import type { CacheHost } from "./explicit-handlers/shared.js";
@@ -209,7 +206,6 @@ export function buildExplicitRoutesFile(
   body.push(`}`);
   // Every name another module declares is a reference: the finalizer writes each
   // slot's import from the ones that survive, and each schema a route reaches.
-  // The body statements still spell some names as text (`plainNameImports`).
   const lines = [
     "// Auto-generated.  Do not edit by hand.",
     `import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";`,
@@ -222,7 +218,8 @@ export function buildExplicitRoutesFile(
     tsImportSlot("drizzle-orm/node-postgres"),
     tsImportSlot(barrel("schema")),
     ...contexts.map((c) => tsImportSlot(dispatchModule(c.name))),
-    ...plainNameImports(body, contexts),
+    tsImportSlot(barrel("value-objects")),
+    tsImportSlot(barrel("services")),
     "",
     tsDeclSlot(enumSchemaDecls(contexts.flatMap((c) => c.enums))),
     tsDeclSlot(valueObjectSchemaDecls(contexts.flatMap((c) => c.valueObjects))),

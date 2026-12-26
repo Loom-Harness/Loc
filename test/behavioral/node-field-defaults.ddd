@@ -1,0 +1,67 @@
+// A declared default holds however a row comes to be, on node: a field no
+// client sends, and an input a handler leaves out of its own create.  Each
+// default here is computed or reads the clock or the principal, so none of
+// them can ride the request schema as a constant.
+system NodeFieldDefaults {
+  user { id: string  role: string }
+
+  subdomain Desk {
+    context Support has handlers {
+      aggregate Ticket has crud {
+        title: string
+        openedAt: datetime? managed = now()
+        dueAt: datetime? managed = now() + days(7)
+        dueOn: datetime managed = now() + days(7)
+        weight: int? managed = 1 + 2
+        by: string? managed = currentUser.role
+        owner: string managed = currentUser.role
+        seenAt: datetime? = now()
+        desk: string = currentUser.role
+
+        derived week: bool = dueOn > now() + days(6)
+      }
+      commandHandler Quick(title: string): Ticket id {
+        let t = Ticket.create(title: title)
+        return t.id
+      }
+    }
+  }
+
+  test e2e "every field takes its declared default" against d {
+    let a = DeskApi.createTicket(title: "over the wire")
+    let sent = DeskApi.getTicketById(id: a.id)
+    expect(sent.openedAt).not.toBeNull()
+    expect(sent.dueAt).not.toBeNull()
+    expect(sent.week).toBe(true)
+    expect(sent.weight).toBe(3)
+    expect(sent.by).toBe("agent")
+    expect(sent.owner).toBe("agent")
+    expect(sent.seenAt).not.toBeNull()
+    expect(sent.desk).toBe("agent")
+
+    let b = DeskApi.quick(title: "from a handler")
+    let made = DeskApi.getTicketById(id: b.id)
+    expect(made.openedAt).not.toBeNull()
+    expect(made.week).toBe(true)
+    expect(made.owner).toBe("agent")
+    expect(made.seenAt).not.toBeNull()
+    expect(made.desk).toBe("agent")
+  }
+
+  api DeskApi has routes(of: Desk) { route POST "/quick" -> Support.Quick }
+  storage primary { type: postgres }
+  resource supportState { for: Support, kind: state, use: primary }
+
+  deployable d {
+    platform: node
+    contexts: [Support]
+    dataSources: [supportState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+  }
+}
+
+language Domain {
+  term Ticket { plural: Tickets }
+}

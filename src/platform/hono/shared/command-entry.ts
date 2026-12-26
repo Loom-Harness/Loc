@@ -36,6 +36,8 @@ export function commandMiddlewareLines(
   /** The level the entry's transaction runs at, when it names one: the route
    *  declares it, so a transaction opened around the request runs at it too. */
   level?: IsolationLevel,
+  /** The route counts its caller (`rateLimited`) before it writes. */
+  counts = false,
 ): string[] {
   const name = commandNameIn(ctx, entry);
   const mounts: string[] = [];
@@ -45,6 +47,7 @@ export function commandMiddlewareLines(
     mounts.push(
       `${ref(tsNamed(NODE_MODULES.routeIsolation, "atIsolation"))}("${pgIsolationLevel(level)}")`,
     );
+  if (counts) mounts.push(ref(tsNamed(NODE_MODULES.routeIsolation, "countsFirst")));
   if (mounts.length === 0) return [];
   return [`${indent}middleware: [${mounts.join(", ")}] as const,`];
 }

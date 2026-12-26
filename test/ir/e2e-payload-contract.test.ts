@@ -1,23 +1,11 @@
 // The e2e PAYLOAD contract — F4.
 //
-// `e2e-route-contract.test.ts` gates the VERB: does `api.<agg>.<verb>(…)`
-// resolve to a route this same compilation emits.  A verb that routes can
-// still carry a body the route will refuse, and until this gate landed the
-// compiler said nothing about it.  Seven deliberate defects in one `test e2e`
-// body on `main @ 9e03c0ff`, and the two it caught were both about the verb:
-//
-//   | probe                                         | before            |
-//   |-----------------------------------------------|-------------------|
-//   | unknown operation `noSuchOperation(w)`        | ✅ (twice — see below) |
-//   | unknown aggregate `api.gadgets.create(…)`     | ✅                |
-//   | misspelled create key (`kode` for `code`)     | ❌ silent         |
-//   | misspelled operation key (`amt` for `amount`) | ❌ silent         |
-//   | missing required field in a create body       | ❌ silent         |
-//   | wrong scalar type (`qty: "not-a-number"`)     | ❌ silent         |
-//   | read of a response field that does not exist  | ❌ silent         |
+// `e2e-route-contract.test.ts` gates the operation: does `<Api>.<operation>(…)`
+// name a route the tested deployable answers.  A call that does can still carry
+// arguments its route will refuse, or read a field its answer does not carry.
 //
 // The cost is not the round trip to find out.  It is that a NEGATIVE test
-// passes for the WRONG REASON: `expect(api.widgets.create({ kode: "A" }))
+// passes for the WRONG REASON: `expect(SalesApi.createWidget(kode: "A"))
 // .toThrow(422)` is green because of the typo, not because of the domain rule
 // it claims to prove.  Not hypothetical — `schedule(techId: …)` called with
 // `{ technicianId: … }` generated, ran, and 422'd on an unknown field, with
@@ -40,12 +28,13 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 /** A `Widget` with one field of every shape the payload gate reasons about,
  *  plus an operation to carry an operation-body probe. */
-const sys = (body: string, opts: { extra?: string; agg?: string } = {}) =>
+const sys = (body: string, opts: { extra?: string; agg?: string; ctx?: string } = {}) =>
   bindUiApis(`
   system S {
     subdomain D {
       context Sales has handlers {
         enum Status { Draft, Placed }
+        ${opts.ctx ?? ""}
         valueObject Money2 { amount: decimal currency: string }
         aggregate ${opts.agg ?? "Widget has crud"} {
           code: string
@@ -63,6 +52,7 @@ const sys = (body: string, opts: { extra?: string; agg?: string } = {}) =>
         }
       }
     }
+    api SalesApi has routes(of: D)
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
     deployable d {
@@ -70,7 +60,7 @@ const sys = (body: string, opts: { extra?: string; agg?: string } = {}) =>
       contexts: [Sales]
       dataSources: [st]
       port: 4000
-    serves: none
+    serves: SalesApi
     }
     test e2e "t" against d {
       ${body}
@@ -80,9 +70,9 @@ const sys = (body: string, opts: { extra?: string; agg?: string } = {}) =>
 
 /** Every create key this fixture requires — the baseline a positive case
  *  supplies so it is testing the thing it names and nothing else. */
-const FULL = `code: "c", qty: 1, price: money("1.00"), status: "Draft", cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z"`;
+const FULL = `code: "c", qty: 1, price: money("1.00"), status: Draft, cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z"`;
 
-async function codesFor(body: string, opts: { extra?: string; agg?: string } = {}) {
+async function codesFor(body: string, opts: { extra?: string; agg?: string; ctx?: string } = {}) {
   const { model, errors } = await parseString(withPlurals(sys(body, opts)));
   expect(errors).toEqual([]);
   return validateLoomModel(toLoomModel(model))
@@ -90,7 +80,10 @@ async function codesFor(body: string, opts: { extra?: string; agg?: string } = {
     .map((d) => d.code ?? "<uncoded>");
 }
 
-async function messagesFor(body: string, opts: { extra?: string; agg?: string } = {}) {
+async function messagesFor(
+  body: string,
+  opts: { extra?: string; agg?: string; ctx?: string } = {},
+) {
   const { model, errors } = await parseString(withPlurals(sys(body, opts)));
   expect(errors).toEqual([]);
   return validateLoomModel(toLoomModel(model))
@@ -100,16 +93,15 @@ async function messagesFor(body: string, opts: { extra?: string; agg?: string } 
 
 describe("e2e payload — an unknown key in a CREATE body", () => {
   it("refuses the misspelled key (probe 3)", async () => {
-    expect(await codesFor(`let w = api.widgets.create({ kode: "A", ${FULL} })`)).toEqual([
-      "loom.e2e-unknown-body-key",
+    expect(await codesFor(`let w = SalesApi.createWidget(kode: "A", ${FULL})`)).toEqual([
+      "loom.e2e-call-argument",
     ]);
   });
 
-  it("names the key, the aggregate, the 422 and the accepted keys", async () => {
-    const [msg] = await messagesFor(`let w = api.widgets.create({ kode: "A", ${FULL} })`);
+  it("names the key and the accepted arguments", async () => {
+    const [msg] = await messagesFor(`let w = SalesApi.createWidget(kode: "A", ${FULL})`);
     expect(msg).toContain("'kode'");
-    expect(msg).toContain("'Widget'");
-    expect(msg).toContain("422");
+    expect(msg).toContain("SalesApi.createWidget");
     expect(msg).toContain("code, qty, price, status, cost, openedAt, active, note, tier");
   });
 
@@ -118,13 +110,13 @@ describe("e2e payload — an unknown key in a CREATE body", () => {
     // described twice, and fixing the key resolves the other.
     expect(
       await codesFor(
-        `let w = api.widgets.create({ kode: "A", qty: 1, price: money("1.00"), status: "Draft", cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z" })`,
+        `let w = SalesApi.createWidget(kode: "A", qty: 1, price: money("1.00"), status: Draft, cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z")`,
       ),
-    ).toEqual(["loom.e2e-unknown-body-key"]);
+    ).toEqual(["loom.e2e-call-argument"]);
   });
 
   it("NON-VACUITY: the correctly spelled body is clean", async () => {
-    expect(await codesFor(`let w = api.widgets.create({ ${FULL} })`)).toEqual([]);
+    expect(await codesFor(`let w = SalesApi.createWidget(${FULL})`)).toEqual([]);
   });
 });
 
@@ -132,32 +124,32 @@ describe("e2e payload — an unknown key in an OPERATION body", () => {
   it("refuses the misspelled parameter (probe 4)", async () => {
     expect(
       await codesFor(
-        `let w = api.widgets.create({ ${FULL} })  api.widgets.applyDiscount(w, { amt: money("1.00") })`,
+        `let w = SalesApi.createWidget(${FULL})  SalesApi.applyDiscount(id: w.id, amt: money("1.00"))`,
       ),
-    ).toEqual(["loom.e2e-unknown-body-key"]);
+    ).toEqual(["loom.e2e-call-argument"]);
   });
 
   it("names the operation and its real parameter list", async () => {
     const [msg] = await messagesFor(
-      `let w = api.widgets.create({ ${FULL} })  api.widgets.applyDiscount(w, { amt: money("1.00") })`,
+      `let w = SalesApi.createWidget(${FULL})  SalesApi.applyDiscount(id: w.id, amt: money("1.00"))`,
     );
-    expect(msg).toContain("api.widgets.applyDiscount(id, {…})");
+    expect(msg).toContain("SalesApi.applyDiscount(…)");
     expect(msg).toContain("'amt'");
-    expect(msg).toContain("Accepted keys: amount");
+    expect(msg).toContain("It takes: id, amount");
   });
 
   it("NON-VACUITY: the declared parameter is clean", async () => {
     expect(
       await codesFor(
-        `let w = api.widgets.create({ ${FULL} })  api.widgets.applyDiscount(w, { amount: money("1.00") })`,
+        `let w = SalesApi.createWidget(${FULL})  SalesApi.applyDiscount(id: w.id, amount: money("1.00"))`,
       ),
     ).toEqual([]);
   });
 
   it("NON-VACUITY: a zero-parameter operation may pass no body at all", async () => {
-    expect(await codesFor(`let w = api.widgets.create({ ${FULL} })  api.widgets.touch(w)`)).toEqual(
-      [],
-    );
+    expect(
+      await codesFor(`let w = SalesApi.createWidget(${FULL})  SalesApi.touchWidget(id: w.id)`),
+    ).toEqual([]);
   });
 });
 
@@ -165,34 +157,32 @@ describe("e2e payload — a missing required create field", () => {
   it("refuses the omission (probe 5)", async () => {
     expect(
       await codesFor(
-        `let w = api.widgets.create({ code: "c", price: money("1.00"), status: "Draft", cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z" })`,
+        `let w = SalesApi.createWidget(code: "c", price: money("1.00"), status: Draft, cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z")`,
       ),
-    ).toEqual(["loom.e2e-missing-required-field"]);
+    ).toEqual(["loom.e2e-call-argument"]);
   });
 
-  it("names the field and the rule that decides required-ness", async () => {
+  it("names the argument and what its absence would prove", async () => {
     const [msg] = await messagesFor(
-      `let w = api.widgets.create({ code: "c", price: money("1.00"), status: "Draft", cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z" })`,
+      `let w = SalesApi.createWidget(code: "c", price: money("1.00"), status: Draft, cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z")`,
     );
-    expect(msg).toContain("omits 'qty'");
-    expect(msg).toContain("'f: T?'");
-    expect(msg).toContain("= default");
-    expect(msg).toContain("bare 'bool'");
+    expect(msg).toContain("leaves out 'qty'");
+    expect(msg).toContain("422");
   });
 
   it("NON-VACUITY: an OPTIONAL field may be omitted (`note: string?`)", async () => {
-    expect(await codesFor(`let w = api.widgets.create({ ${FULL} })`)).toEqual([]);
+    expect(await codesFor(`let w = SalesApi.createWidget(${FULL})`)).toEqual([]);
   });
 
   it("NON-VACUITY: a bare `bool` may be omitted (the implicit default)", async () => {
     // `active: bool` is absent from FULL and must stay omittable — the
     // language-defined `false`.  This is the arm a required-set derived from
     // type nullability alone would get wrong.
-    expect(await codesFor(`let w = api.widgets.create({ ${FULL} })`)).toEqual([]);
+    expect(await codesFor(`let w = SalesApi.createWidget(${FULL})`)).toEqual([]);
   });
 
   it('NON-VACUITY: an explicitly defaulted field may be omitted (`tier: string = "basic"`)', async () => {
-    expect(await codesFor(`let w = api.widgets.create({ ${FULL} })`)).toEqual([]);
+    expect(await codesFor(`let w = SalesApi.createWidget(${FULL})`)).toEqual([]);
   });
 });
 
@@ -200,44 +190,44 @@ describe("e2e payload — a literal of the wrong scalar type", () => {
   it("refuses a string for an `int` (probe 6)", async () => {
     expect(
       await codesFor(
-        `let w = api.widgets.create({ ${FULL.replace("qty: 1", 'qty: "not-a-number"')} })`,
+        `let w = SalesApi.createWidget(${FULL.replace("qty: 1", 'qty: "not-a-number"')})`,
       ),
     ).toEqual(["loom.e2e-body-type-mismatch"]);
   });
 
-  it("names what was sent, what was declared, and that the body is WIRE", async () => {
+  it("names what was sent, what was declared, and that the call sends JSON", async () => {
     const [msg] = await messagesFor(
-      `let w = api.widgets.create({ ${FULL.replace("qty: 1", 'qty: "not-a-number"')} })`,
+      `let w = SalesApi.createWidget(${FULL.replace("qty: 1", 'qty: "not-a-number"')})`,
     );
     expect(msg).toContain(`the string "not-a-number"`);
     expect(msg).toContain("'qty'");
     expect(msg).toContain("declared 'int'");
-    expect(msg).toContain("WIRE");
+    expect(msg).toContain("JSON");
   });
 
   it("refuses an int for a `bool`", async () => {
-    expect(await codesFor(`let w = api.widgets.create({ ${FULL}, active: 1 })`)).toEqual([
+    expect(await codesFor(`let w = SalesApi.createWidget(${FULL}, active: 1)`)).toEqual([
       "loom.e2e-body-type-mismatch",
     ]);
   });
 
   it("refuses an int for a `string`", async () => {
     expect(
-      await codesFor(`let w = api.widgets.create({ ${FULL.replace('code: "c"', "code: 7")} })`),
+      await codesFor(`let w = SalesApi.createWidget(${FULL.replace('code: "c"', "code: 7")})`),
     ).toEqual(["loom.e2e-body-type-mismatch"]);
   });
 
   // ---- the shapes the corpus sweep proved must stay legal ----
 
   it('NON-VACUITY: `money("1.00")` is a money literal, not a string', async () => {
-    expect(await codesFor(`let w = api.widgets.create({ ${FULL} })`)).toEqual([]);
+    expect(await codesFor(`let w = SalesApi.createWidget(${FULL})`)).toEqual([]);
   });
 
   it("refuses a bare number for a `money` — the wire takes no JSON number", async () => {
     for (const n of ["5", "2.50"]) {
       expect(
         await codesFor(
-          `let w = api.widgets.create({ ${FULL.replace('price: money("1.00")', `price: ${n}`)} })`,
+          `let w = SalesApi.createWidget(${FULL.replace('price: money("1.00")', `price: ${n}`)})`,
         ),
       ).toEqual(["loom.e2e-body-type-mismatch"]);
     }
@@ -245,7 +235,7 @@ describe("e2e payload — a literal of the wrong scalar type", () => {
 
   it("tells a bare-number money body how to spell it", async () => {
     const [msg] = await messagesFor(
-      `let w = api.widgets.create({ ${FULL.replace('price: money("1.00")', "price: 2.50")} })`,
+      `let w = SalesApi.createWidget(${FULL.replace('price: money("1.00")', "price: 2.50")})`,
     );
     expect(msg).toContain(`write "2.50" or money("2.50")`);
   });
@@ -253,53 +243,72 @@ describe("e2e payload — a literal of the wrong scalar type", () => {
   it("NON-VACUITY: a `money`'s string wire form is admissible", async () => {
     expect(
       await codesFor(
-        `let w = api.widgets.create({ ${FULL.replace('price: money("1.00")', 'price: "2.50"')} })`,
+        `let w = SalesApi.createWidget(${FULL.replace('price: money("1.00")', 'price: "2.50"')})`,
       ),
     ).toEqual([]);
   });
 
   it("NON-VACUITY: a `datetime` rides the wire as an ISO-8601 STRING", async () => {
-    expect(await codesFor(`let w = api.widgets.create({ ${FULL} })`)).toEqual([]);
+    expect(await codesFor(`let w = SalesApi.createWidget(${FULL})`)).toEqual([]);
   });
 
-  it("NON-VACUITY: a value object is a nested object literal, and its interior is not judged", async () => {
-    expect(await codesFor(`let w = api.widgets.create({ ${FULL} })`)).toEqual([]);
+  it("NON-VACUITY: a value object is a nested object literal", async () => {
+    expect(await codesFor(`let w = SalesApi.createWidget(${FULL})`)).toEqual([]);
   });
 
   it("NON-VACUITY: an `x.id` reference is not a literal and is left alone", async () => {
     expect(
       await codesFor(
-        `let a = api.widgets.create({ ${FULL} })  let b = api.widgets.create({ ${FULL.replace('code: "c"', "code: a.id")} })`,
+        `let a = SalesApi.createWidget(${FULL})  let b = SalesApi.createWidget(${FULL.replace('code: "c"', "code: a.id")})`,
       ),
     ).toEqual([]);
   });
 });
 
-describe("e2e payload — an enum crosses the wire as its member STRING", () => {
-  it("accepts the serialized member name", async () => {
+describe("e2e payload — an enum value is written by name", () => {
+  it("refuses the member as a string, and shows its name", async () => {
+    const [msg] = await messagesFor(
+      `let w = SalesApi.createWidget(${FULL.replace("status: Draft", 'status: "Placed"')})`,
+    );
+    expect(msg).toContain("Write the enum value by name: 'Placed'");
+  });
+
+  it("refuses the string in an assertion over a value typed as the enum", async () => {
+    const read = `let w = SalesApi.createWidget(${FULL})  let r = SalesApi.getWidgetById(id: w.id)`;
+    for (const bad of ['toBe("Draft")', 'not.toBe("Draft")'])
+      expect(await codesFor(`${read}  expect(r.status).${bad}`)).toEqual([
+        "loom.matcher-type-mismatch",
+      ]);
+    const [msg] = await messagesFor(`${read}  expect(r.status).toBe("Draft")`);
+    expect(msg).toContain("Write the enum value by name: 'toBe(Draft)'");
     expect(
-      await codesFor(
-        `let w = api.widgets.create({ ${FULL.replace('status: "Draft"', 'status: "Placed"')} })`,
-      ),
+      await codesFor(`${read}  expect(r.status).toBe(Draft)  expect(r.code).toBe("Draft")`),
     ).toEqual([]);
   });
 
   it("refuses a string that is not a member, and lists the members", async () => {
     const [msg] = await messagesFor(
-      `let w = api.widgets.create({ ${FULL.replace('status: "Draft"', 'status: "Shipped"')} })`,
+      `let w = SalesApi.createWidget(${FULL.replace("status: Draft", 'status: "Shipped"')})`,
     );
     expect(msg).toContain(`the string "Shipped"`);
-    expect(msg).toContain("Members of 'Status': Draft, Placed");
+    expect(msg).toContain("Values of 'Status': Draft, Placed");
   });
 
-  it("does NOT duplicate `loom.e2e-unresolved-ref` for the BARE enum form", async () => {
-    // `status: Placed` (no quotes) is already that check's business — it tells
-    // the author to write the wire string.  A second complaint here would be
-    // the same mistake twice.
-    const codes = await codesFor(
-      `let w = api.widgets.create({ ${FULL.replace('status: "Draft"', "status: Placed")} })`,
-    );
-    expect(codes).toEqual(["loom.e2e-unresolved-ref"]);
+  it("accepts the bare enum value, and refuses one of another enum", async () => {
+    const withStatus = (v: string) =>
+      codesFor(`let w = SalesApi.createWidget(${FULL.replace("status: Draft", `status: ${v}`)})`, {
+        ctx: "enum Mood { Glad }",
+      });
+    expect(await withStatus("Placed")).toEqual([]);
+    expect(await withStatus("Glad")).toEqual(["loom.e2e-body-type-mismatch"]);
+  });
+
+  it("judges a value object's own fields the same way", async () => {
+    expect(
+      await codesFor(
+        `let w = SalesApi.createWidget(${FULL.replace('currency: "USD"', "currency: 7")})`,
+      ),
+    ).toEqual(["loom.e2e-body-type-mismatch"]);
   });
 });
 
@@ -307,18 +316,17 @@ describe("e2e payload — a response field the body cannot carry", () => {
   it("refuses the read (probe 7)", async () => {
     expect(
       await codesFor(
-        `let w = api.widgets.create({ ${FULL} })  let g = api.widgets.getById(w)  expect(g.nonesuch).toBe("x")`,
+        `let w = SalesApi.createWidget(${FULL})  let g = SalesApi.getWidgetById(id: w.id)  expect(g.nonesuch).toBe("x")`,
       ),
     ).toEqual(["loom.e2e-unknown-response-field"]);
   });
 
   it("names the binding, the call behind it, and what IS readable", async () => {
     const [msg] = await messagesFor(
-      `let w = api.widgets.create({ ${FULL} })  let g = api.widgets.getById(w)  expect(g.nonesuch).toBe("x")`,
+      `let w = SalesApi.createWidget(${FULL})  let g = SalesApi.getWidgetById(id: w.id)  expect(g.nonesuch).toBe("x")`,
     );
     expect(msg).toContain("'g.nonesuch'");
-    expect(msg).toContain("api.widgets.getById(…)");
-    expect(msg).toContain("'Widget'");
+    expect(msg).toContain("SalesApi.getWidgetById");
     expect(msg).toContain("undefined");
     expect(msg).toContain("Readable: id, code, qty");
   });
@@ -326,7 +334,7 @@ describe("e2e payload — a response field the body cannot carry", () => {
   it("reports a repeated read ONCE", async () => {
     expect(
       await codesFor(
-        `let w = api.widgets.create({ ${FULL} })  let g = api.widgets.getById(w)  expect(g.nonesuch).toBe("x")  expect(g.nonesuch).toBe("y")`,
+        `let w = SalesApi.createWidget(${FULL})  let g = SalesApi.getWidgetById(id: w.id)  expect(g.nonesuch).toBe("x")  expect(g.nonesuch).toBe("y")`,
       ),
     ).toEqual(["loom.e2e-unknown-response-field"]);
   });
@@ -334,7 +342,7 @@ describe("e2e payload — a response field the body cannot carry", () => {
   it("NON-VACUITY: every declared field, the id and a derived field read clean", async () => {
     expect(
       await codesFor(
-        `let w = api.widgets.create({ ${FULL} })  let g = api.widgets.getById(w)  expect(g.id).toBe(w.id)  expect(g.code).toBe("c")  expect(g.qty).toBe(1)  expect(g.note).toBe("n")  expect(g.doubled).toBe(2)`,
+        `let w = SalesApi.createWidget(${FULL})  let g = SalesApi.getWidgetById(id: w.id)  expect(g.id).toBe(w.id)  expect(g.code).toBe("c")  expect(g.qty).toBe(1)  expect(g.note).toBe("n")  expect(g.doubled).toBe(2)`,
         { extra: "derived doubled: int = qty * 2" },
       ),
     ).toEqual([]);
@@ -347,7 +355,7 @@ describe("e2e payload — a response field the body cannot carry", () => {
     // on it.
     expect(
       await codesFor(
-        `let xs = api.widgets.all()  expect(xs.items.length).toBe(0)  expect(xs.total).toBe(0)`,
+        `let xs = SalesApi.listWidgets()  expect(xs.items.length).toBe(0)  expect(xs.total).toBe(0)`,
       ),
     ).toEqual([]);
   });
@@ -360,18 +368,18 @@ describe("e2e payload — a response field the body cannot carry", () => {
 describe("e2e payload — a CREATE result is the { id } envelope", () => {
   it("refuses a declared field read off a bound create result", async () => {
     expect(
-      await codesFor(`let w = api.widgets.create({ ${FULL} })  expect(w.code).toBe("c")`),
+      await codesFor(`let w = SalesApi.createWidget(${FULL})  expect(w.code).toBe("c")`),
     ).toEqual(["loom.e2e-unknown-response-field"]);
   });
 
   it("refuses the absent-optional probe that passed for the wrong reason", async () => {
     expect(
-      await codesFor(`let w = api.widgets.create({ ${FULL} })  expect(w.note).toBeAbsent()`),
+      await codesFor(`let w = SalesApi.createWidget(${FULL})  expect(w.note).toBeAbsent()`),
     ).toEqual(["loom.e2e-unknown-response-field"]);
   });
 
   it("refuses the same read written inline on the call", async () => {
-    expect(await codesFor(`expect(api.widgets.create({ ${FULL} }).code).toBe("c")`)).toEqual([
+    expect(await codesFor(`expect(SalesApi.createWidget(${FULL}).code).toBe("c")`)).toEqual([
       "loom.e2e-unknown-response-field",
     ]);
   });
@@ -383,12 +391,13 @@ describe("e2e payload — a CREATE result is the { id } envelope", () => {
           abstract aggregate Party is optimisticallyConcurrent { name: string }
           aggregate Customer extends Party is optimisticallyConcurrent, has crud { creditLimit: int }
         } }
+        api SalesApi has routes(of: D)
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
-        deployable d { platform: node, contexts: [C], dataSources: [st], port: 4000, serves: none
+        deployable d { platform: node, contexts: [C], dataSources: [st], port: 4000, serves: SalesApi
 }
         test e2e "t" against d {
-          let c = api.customers.create({ name: "Acme", creditLimit: 1 })
+          let c = SalesApi.createCustomer(name: "Acme", creditLimit: 1)
           expect(c.name).toBe("Acme")
         }
       }`;
@@ -400,21 +409,21 @@ describe("e2e payload — a CREATE result is the { id } envelope", () => {
     expect(codes).toEqual(["loom.e2e-unknown-response-field"]);
   });
 
-  it("says the body is { id } and points at getById", async () => {
+  it("says the body is { id } and points at the read", async () => {
     const [msg] = await messagesFor(
-      `let w = api.widgets.create({ ${FULL} })  expect(w.note).toBeAbsent()`,
+      `let w = SalesApi.createWidget(${FULL})  expect(w.note).toBeAbsent()`,
     );
     expect(msg).toContain("'w.note'");
-    expect(msg).toContain("api.widgets.create(…)");
+    expect(msg).toContain("SalesApi.createWidget");
     expect(msg).toContain("'{ id }'");
-    expect(msg).toContain("'api.widgets.getById(w)', then '.note'");
+    expect(msg).toContain("Read the row back by its id");
     expect(msg).toContain("'w.id'");
   });
 
   it("NON-VACUITY: the id reads clean, bound or inline, and the read-back carries the fields", async () => {
     expect(
       await codesFor(
-        `let w = api.widgets.create({ ${FULL} })  let g = api.widgets.getById(w)  expect(g.id).toBe(w.id)  expect(g.note).toBeNull()  let h = api.widgets.getById(api.widgets.create({ ${FULL} }).id)  expect(h.code).toBe("c")`,
+        `let w = SalesApi.createWidget(${FULL})  let g = SalesApi.getWidgetById(id: w.id)  expect(g.id).toBe(w.id)  expect(g.note).toBeNull()  let h = SalesApi.getWidgetById(id: SalesApi.createWidget(${FULL}).id)  expect(h.code).toBe("c")`,
       ),
     ).toEqual([]);
   });
@@ -422,7 +431,7 @@ describe("e2e payload — a CREATE result is the { id } envelope", () => {
   it("an inline getById read is judged like a bound one", async () => {
     expect(
       await codesFor(
-        `let w = api.widgets.create({ ${FULL} })  expect(api.widgets.getById(w).nonesuch).toBe("x")  expect(api.widgets.getById(w).code).toBe("c")`,
+        `let w = SalesApi.createWidget(${FULL})  expect(SalesApi.getWidgetById(id: w.id).nonesuch).toBe("x")  expect(SalesApi.getWidgetById(id: w.id).code).toBe("c")`,
       ),
     ).toEqual(["loom.e2e-unknown-response-field"]);
   });
@@ -432,35 +441,40 @@ describe("e2e payload — the gate defers where it has no ground truth", () => {
   it("says nothing about a body whose verb does not ROUTE", async () => {
     // One mistake, one diagnostic: a body aimed at a route that does not exist
     // has no contract to be measured against.
-    expect(await codesFor(`let w = api.widgets.create({ kode: "A" })`, { agg: "Widget" })).toEqual([
-      "loom.e2e-unrouted-verb",
+    expect(await codesFor(`let w = SalesApi.createWidget(kode: "A")`, { agg: "Widget" })).toEqual([
+      "loom.e2e-unknown-operation",
     ]);
   });
 
-  it("says nothing about a `find`'s query arguments", async () => {
-    // A find's argument is a QUERY string carrying an implicit pagination set
-    // (`page`/`pageSize`/`sort`/`dir`) on top of the declared params.
+  it("says nothing about a list read's paging arguments", async () => {
     expect(
       await codesFor(
-        `let xs = api.widgets.all({ page: 1, pageSize: 10, sort: "code", dir: "asc" })`,
+        `let xs = SalesApi.listWidgets(page: 1, pageSize: 10, sortKey: "code", sortDir: "asc")`,
       ),
     ).toEqual([]);
   });
 
-  it("says nothing about a body that is not an object literal", async () => {
+  it("says nothing about a value whose type it does not know", async () => {
     expect(
       await codesFor(
-        `let w = api.widgets.create({ ${FULL} })  let g = api.widgets.getById(w)  api.widgets.applyDiscount(w, g)`,
+        `let w = SalesApi.createWidget(${FULL})  let g = SalesApi.getWidgetById(id: w.id)  SalesApi.applyDiscount(id: w.id, amount: g.price)`,
       ),
     ).toEqual([]);
   });
 });
 
-// The read shapes the payload gate used to skip: a projection row read
-// (`byKey`), a getById read on an `extends` subtype, the `all({…})` query keys
-// and the projection read arity.  Each one validated `0 error(s)` and then ran
-// against `undefined` / the default page / a request with its argument
-// dropped.
+describe("e2e payload — a whole answer where an id belongs", () => {
+  it("refuses the `let` of a create and of a read, and names its id", async () => {
+    for (const arg of ["w", "g"]) {
+      const body = `let w = SalesApi.createWidget(${FULL})  let g = SalesApi.getWidgetById(id: w.id)  SalesApi.touchWidget(id: ${arg})`;
+      expect(await codesFor(body)).toEqual(["loom.e2e-body-type-mismatch"]);
+      expect((await messagesFor(body))[0]).toContain(`Send its id: '${arg}.id'`);
+    }
+  });
+});
+
+// Reads whose answer is no aggregate row of its own: a projection row, a by-id
+// read of an `extends` subtype, a paged list and a projection list.
 const readSys = (body: string) =>
   bindUiApis(`
   system S {
@@ -469,18 +483,19 @@ const readSys = (body: string) =>
       abstract aggregate Party is optimisticallyConcurrent { name: string }
       aggregate Customer extends Party is optimisticallyConcurrent, has crud { creditLimit: int }
       aggregate Widget is optimisticallyConcurrent, has crud { code: string }
-      projection Board keyed by orderId {
+      projection Overview keyed by orderId {
         orderId: Widget id
         total: int
         on(e: Placed) { total := total + e.qty }
       }
     } }
+    api SalesApi has routes(of: D)
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
-    deployable d { platform: node, contexts: [C], dataSources: [st], port: 4000, serves: none
+    deployable d { platform: node, contexts: [C], dataSources: [st], port: 4000, serves: SalesApi
 }
     test e2e "t" against d {
-      let w = api.widgets.create({ code: "W" })
+      let w = SalesApi.createWidget(code: "W")
       ${body}
     }
   }`);
@@ -493,12 +508,12 @@ async function readCodes(body: string): Promise<string[]> {
     .map((d) => d.code ?? "<uncoded>");
 }
 
-describe("e2e reads — a projection's byKey row", () => {
+describe("e2e reads — a projection's by-key row", () => {
   it("refuses a field the row does not carry, bound or inline", async () => {
-    expect(await readCodes(`let b = api.board.byKey(w)  expect(b.totl).toBe(0)`)).toEqual([
-      "loom.e2e-unknown-response-field",
-    ]);
-    expect(await readCodes(`expect(api.board.byKey(w).totl).toBe(0)`)).toEqual([
+    expect(
+      await readCodes(`let b = SalesApi.getOverview(key: w.id)  expect(b.totl).toBe(0)`),
+    ).toEqual(["loom.e2e-unknown-response-field"]);
+    expect(await readCodes(`expect(SalesApi.getOverview(key: w.id).totl).toBe(0)`)).toEqual([
       "loom.e2e-unknown-response-field",
     ]);
   });
@@ -506,7 +521,7 @@ describe("e2e reads — a projection's byKey row", () => {
   it("NON-VACUITY: the key and every state field read clean; a list read is not judged", async () => {
     expect(
       await readCodes(
-        `let b = api.board.byKey(w)  expect(b.total).toBe(0)  expect(b.orderId).toBe(w.id)  let bs = api.board.list()  expect(bs.length).toBe(1)`,
+        `let b = SalesApi.getOverview(key: w.id)  expect(b.total).toBe(0)  expect(b.orderId).toBe(w.id)  let bs = SalesApi.listOverview()  expect(bs.items.length).toBe(1)`,
       ),
     ).toEqual([]);
   });
@@ -516,7 +531,7 @@ describe("e2e reads — a getById on an `extends` subtype", () => {
   it("refuses a field neither the subtype nor its base declares", async () => {
     expect(
       await readCodes(
-        `let c = api.customers.create({ name: "A", creditLimit: 1 })  let g = api.customers.getById(c)  expect(g.nmae).toBe("A")`,
+        `let c = SalesApi.createCustomer(name: "A", creditLimit: 1)  let g = SalesApi.getCustomerById(id: c.id)  expect(g.nmae).toBe("A")`,
       ),
     ).toEqual(["loom.e2e-unknown-response-field"]);
   });
@@ -524,84 +539,80 @@ describe("e2e reads — a getById on an `extends` subtype", () => {
   it("NON-VACUITY: an inherited field and an own field both read clean", async () => {
     expect(
       await readCodes(
-        `let c = api.customers.create({ name: "A", creditLimit: 1 })  let g = api.customers.getById(c)  expect(g.name).toBe("A")  expect(g.creditLimit).toBe(1)`,
+        `let c = SalesApi.createCustomer(name: "A", creditLimit: 1)  let g = SalesApi.getCustomerById(id: c.id)  expect(g.name).toBe("A")  expect(g.creditLimit).toBe(1)`,
       ),
     ).toEqual([]);
   });
 });
 
-describe("e2e reads — the all({…}) query keys", () => {
+describe("e2e reads — a list read's paging arguments", () => {
   it("refuses a key the list route does not read", async () => {
-    expect(await readCodes(`let ws = api.widgets.all({ pgae: 2 })`)).toEqual([
-      "loom.e2e-unknown-query-key",
+    expect(await readCodes(`let ws = SalesApi.listWidgets(pgae: 2)`)).toEqual([
+      "loom.e2e-call-argument",
     ]);
   });
 
   it("NON-VACUITY: the whole pagination set, and no argument at all, read clean", async () => {
     expect(
       await readCodes(
-        `let ws = api.widgets.all({ page: 1, pageSize: 10, sort: "code", dir: "asc" })  let all = api.widgets.all()`,
+        `let ws = SalesApi.listWidgets(page: 1, pageSize: 10, sortKey: "code", sortDir: "asc")  let all = SalesApi.listWidgets()`,
       ),
     ).toEqual([]);
   });
 });
 
-describe("e2e reads — projection read arity", () => {
-  it("refuses an argument to list() — the renderer drops it", async () => {
-    expect(await readCodes(`let bs = api.board.list(w)`)).toEqual([
-      "loom.e2e-projection-read-arity",
+describe("e2e reads — a projection read's arguments", () => {
+  it("refuses an argument the list does not take", async () => {
+    expect(await readCodes(`let bs = SalesApi.listOverview(w)`)).toEqual([
+      "loom.e2e-call-argument",
     ]);
   });
 
-  it("refuses byKey() with no key — the renderer cannot address a row", async () => {
-    expect(await readCodes(`let b = api.board.byKey()`)).toEqual([
-      "loom.e2e-projection-read-arity",
-    ]);
+  it("refuses a by-key read with no key", async () => {
+    expect(await readCodes(`let b = SalesApi.getOverview()`)).toEqual(["loom.e2e-call-argument"]);
   });
 });
 
-const MADE = `let w = api.widgets.create({ ${FULL} })`;
+const MADE = `let w = SalesApi.createWidget(${FULL})`;
 
 describe("e2e payload — a missing required operation parameter", () => {
   it("refuses an empty body and no body, which would 422 before the rule under test", async () => {
     expect(
-      await codesFor(`${MADE}  expect(api.widgets.applyDiscount(w, { })).toThrow(422)`),
-    ).toEqual(["loom.e2e-missing-required-field"]);
-    expect(await codesFor(`${MADE}  api.widgets.applyDiscount(w)`)).toEqual([
-      "loom.e2e-missing-required-field",
+      await codesFor(`${MADE}  expect(SalesApi.applyDiscount(id: w.id)).toThrow(422)`),
+    ).toEqual(["loom.e2e-call-argument"]);
+    expect(await codesFor(`${MADE}  SalesApi.applyDiscount(id: w.id)`)).toEqual([
+      "loom.e2e-call-argument",
     ]);
-    const [msg] = await messagesFor(`${MADE}  api.widgets.applyDiscount(w)`);
-    expect(msg).toContain("'api.widgets.applyDiscount(…)' omits 'amount'");
+    const [msg] = await messagesFor(`${MADE}  SalesApi.applyDiscount(id: w.id)`);
+    expect(msg).toContain("'SalesApi.applyDiscount(…)' leaves out 'amount'");
   });
 
   it("refuses a create with no body at all", async () => {
-    expect(await codesFor("let w = api.widgets.create()")).toEqual([
-      "loom.e2e-missing-required-field",
-    ]);
+    expect(await codesFor("let w = SalesApi.createWidget()")).toEqual(["loom.e2e-call-argument"]);
   });
 
   it("NON-VACUITY: an optional parameter and a merge-patch update may be omitted", async () => {
     const extra = "operation annotate(text: string?) { note := text }";
-    expect(await codesFor(`${MADE}  api.widgets.annotate(w)`, { extra })).toEqual([]);
-    expect(await codesFor(`${MADE}  api.widgets.update(w, { qty: 2 })`)).toEqual([]);
+    expect(await codesFor(`${MADE}  SalesApi.annotateWidget(id: w.id)`, { extra })).toEqual([]);
+    expect(await codesFor(`${MADE}  SalesApi.updateWidget(id: w.id, qty: 2)`)).toEqual([]);
   });
 });
 
 describe("e2e calls — an argument the request never carries", () => {
-  it("refuses a surplus argument of a create and of a read", async () => {
-    expect(await codesFor(`let w = api.widgets.create({ ${FULL} }, 7)`)).toEqual([
-      "loom.e2e-call-arity",
+  it("refuses an argument with no name", async () => {
+    expect(await codesFor(`let w = SalesApi.createWidget(${FULL}, 7)`)).toEqual([
+      "loom.e2e-call-argument",
     ]);
-    expect(await codesFor(`${MADE}  let r = api.widgets.getById(w, 3)`)).toEqual([
-      "loom.e2e-call-arity",
+    expect(await codesFor(`${MADE}  let r = SalesApi.getWidgetById(id: w.id, 3)`)).toEqual([
+      "loom.e2e-call-argument",
     ]);
-    expect(await codesFor("let l = api.widgets.all({ page: 1 }, 2)")).toEqual([
-      "loom.e2e-call-arity",
+    expect(await codesFor("let l = SalesApi.listWidgets(page: 1, 2)")).toEqual([
+      "loom.e2e-call-argument",
     ]);
   });
 
   it("refuses a read with no id", async () => {
-    expect(await codesFor("let r = api.widgets.getById()")).toEqual(["loom.e2e-call-arity"]);
+    expect(await codesFor("let r = SalesApi.getWidgetById()")).toEqual(["loom.e2e-call-argument"]);
   });
 
   it("refuses a page object of no row", async () => {
@@ -612,7 +623,7 @@ describe("e2e calls — an argument the request never carries", () => {
             aggregate Bin has crud { n: int  operation bump() { n := n + 1 } }
           } }
           api A has routes(of: D)
-          ui W has scaffold(subdomains: [D], api: [A]) { }
+          ui W has pages(of: [A]), home { }
           storage pg { type: postgres }
           resource st { for: C, kind: state, use: pg }
           deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
@@ -632,7 +643,9 @@ describe("e2e calls — an argument the request never carries", () => {
 
   it("NON-VACUITY: the declared shapes are clean", async () => {
     expect(
-      await codesFor(`${MADE}  let r = api.widgets.getById(w)  let l = api.widgets.all()`),
+      await codesFor(
+        `${MADE}  let r = SalesApi.getWidgetById(id: w.id)  let l = SalesApi.listWidgets()`,
+      ),
     ).toEqual([]);
   });
 });
@@ -640,24 +653,26 @@ describe("e2e calls — an argument the request never carries", () => {
 describe("e2e calls — a status the rejection can never carry", () => {
   it("refuses a status outside the HTTP error range", async () => {
     for (const status of [200, 999]) {
-      expect(await codesFor(`${MADE}  expect(api.widgets.getById(w)).toThrow(${status})`)).toEqual([
-        "loom.e2e-impossible-status",
-      ]);
+      expect(
+        await codesFor(`${MADE}  expect(SalesApi.getWidgetById(id: w.id)).toThrow(${status})`),
+      ).toEqual(["loom.e2e-impossible-status"]);
     }
   });
 
   it("refuses 404 for an id that is not a UUID, which answers 422", async () => {
-    expect(await codesFor(`expect(api.widgets.getById("abc")).toThrow(404)`)).toEqual([
+    expect(await codesFor(`expect(SalesApi.getWidgetById(id: "abc")).toThrow(404)`)).toEqual([
       "loom.e2e-impossible-status",
     ]);
-    expect(await codesFor(`expect(api.widgets.touch("abc")).toThrow(404)`)).toEqual([
+    expect(await codesFor(`expect(SalesApi.touchWidget(id: "abc")).toThrow(404)`)).toEqual([
       "loom.e2e-impossible-status",
     ]);
   });
 
   it("NON-VACUITY: a well-formed missing id, and the 422 of a malformed one", async () => {
     const none = "00000000-0000-0000-0000-000000000000";
-    expect(await codesFor(`expect(api.widgets.getById("${none}")).toThrow(404)`)).toEqual([]);
-    expect(await codesFor(`expect(api.widgets.getById("abc")).toThrow(422)`)).toEqual([]);
+    expect(await codesFor(`expect(SalesApi.getWidgetById(id: "${none}")).toThrow(404)`)).toEqual(
+      [],
+    );
+    expect(await codesFor(`expect(SalesApi.getWidgetById(id: "abc")).toThrow(422)`)).toEqual([]);
   });
 });

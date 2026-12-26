@@ -28,21 +28,20 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES, tsTableConst } from "../../../generator/_symbols/plan.js";
-import {
-  eventRowClassOf,
-  mikroWorkflowRowClass,
-} from "../../../generator/typescript/emit/mikroorm.js";
+import { mikroWorkflowRowClass } from "../../../generator/typescript/emit/mikroorm.js";
 import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { memoryPageLines, storePageLines } from "../../../generator/typescript/list-page.js";
 import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
-import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import {
+  domainTypeRef,
+  renderModuleType,
+} from "../../../generator/typescript/render-module-expr.js";
 import {
   hydrateFieldExpr,
   storedUnlikeDomain,
 } from "../../../generator/typescript/repository-find-hydrate.js";
 import { projectFieldEntries } from "../../../generator/typescript/repository-save-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
-import { hasStateRow } from "../../../ir/plan/index.js";
 import {
   INSTANCE_NO_TENANT,
   INSTANCE_UNKNOWN_TENANT,
@@ -55,10 +54,9 @@ import type {
   FieldIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
+import { typeIsFile } from "../../../ir/util/file-field.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
-import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
-import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { WORK } from "./body-frame.js";
 import { eachOn, onLines } from "./store-on-work.js";
 import {
@@ -104,7 +102,15 @@ export function buildWorkflowStoreFile(
   const kept = ctx.workflows.filter((wf) => !!wf.correlationField);
   if (kept.length === 0) return undefined;
   const streams = kept.some((wf) => wf.eventSourced);
-  const body = [
+  return lines(
+    "// Auto-generated.  Do not edit by hand.",
+    tsImportSlot(barrel("ids")),
+    tsImportSlot(barrel("events")),
+    tsImportSlot(barrel("value-objects")),
+    tsImportSlot(barrel("entities")),
+    tsImportSlot("drizzle-orm"),
+    tsImportSlot(barrel("schema")),
+    "",
     ...(kept.some((wf) => workflowInstanceRowScope(wf)) ? [...tenantLines(), ""] : []),
     ...holdLines(args.usingMikro),
     "",
@@ -113,53 +119,7 @@ export function buildWorkflowStoreFile(
       ...eachOn(wf.eventSourced ? streamStore(wf, ctx, args) : rowStore(wf, ctx, args)),
       "",
     ]),
-  ];
-  return lines(
-    "// Auto-generated.  Do not edit by hand.",
-    ...handImports(body.join("\n"), ctx, args),
-    "",
-    ...body,
   );
-}
-
-/** The imports of the names the fold helpers spell bare. */
-function handImports(
-  body: string,
-  ctx: EnrichedBoundedContextIR,
-  { usingMikro, streamContextOf }: WorkflowStoreArgs,
-): string[] {
-  const code = blankTsLiterals(body);
-  // A model type may share the name of one the store declares (`TabStored`).
-  const names = (all: readonly string[]): string[] =>
-    [...new Set(all)].filter(
-      (n) =>
-        new RegExp(`(?<![.\\w])${n}\\b`).test(code) &&
-        !new RegExp(`^export type ${n} =`, "m").test(code),
-    );
-  const from = (module: string, found: readonly string[]): string[] =>
-    found.length > 0 ? [`import { ${found.join(", ")} } from "${module}";`] : [];
-  return [
-    tsImportSlot(barrel("ids")),
-    ...(/\bEvents\.\w/.test(code) ? [`import type * as Events from "${barrel("events")}";`] : []),
-    ...from(
-      barrel("value-objects"),
-      names([...valueObjectPool(ctx), ...enumPool(ctx)].map((d) => d.name)),
-    ),
-    ...(usingMikro
-      ? from(barrel("entities"), [
-          ...names(ctx.workflows.filter(hasStateRow).map(mikroWorkflowRowClass)),
-          ...names(
-            ctx.workflows.map((w) => eventRowClassOf(streamContextOf?.(w.name) ?? ctx.name)),
-          ),
-        ])
-      : [
-          ...from(
-            "drizzle-orm",
-            ["and", "eq"].filter((n) => new RegExp(`(?<![.\\w])${n}\\(`).test(code)),
-          ),
-          `import * as schema from "${barrel("schema")}";`,
-        ]),
-  ];
 }
 
 /** The tenant a caller works in, as an instance stores it. */
@@ -191,7 +151,7 @@ const holdLine = (wf: WorkflowIR, scoped: boolean): string =>
   `      await holdInstance(conn, ${JSON.stringify(wf.name)}, ${scoped ? "tenant, " : ""}key);`;
 
 const realHandle = (usingMikro: boolean): string =>
-  usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
+  usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${T.schema}>`;
 
 /** The tenants whose instances a caller reads, their own first: nobody reads a row
  *  whose tenant is unknown, and a tenant-less one only through a header gate on token
@@ -301,7 +261,7 @@ function streamStore(
     "    },",
     ...(asksUnscoped ? [...PREDATES, `      return ${h.hasUnscoped}(conn, key);`, "    },"] : []),
     "    /** Append those of `events` this workflow folds. */",
-    "    async append(key: string, events: Events.DomainEvent[]): Promise<void> {",
+    `    async append(key: string, events: ${TT.Events}.DomainEvent[]): Promise<void> {`,
     `      await ${h.append}(conn, key, events.filter((e) => ${h.foldedSet}.has(e.type))${scope ? ", tenant" : ""});`,
     "    },",
     "  };",
@@ -314,7 +274,7 @@ function streamStore(
 // ---------------------------------------------------------------------------
 
 /** The state fields the store converts as it loads and saves a row. */
-export function codecStateFields(wf: WorkflowIR, ctx: BoundedContextIR): FieldIR[] {
+function codecStateFields(wf: WorkflowIR, ctx: BoundedContextIR): FieldIR[] {
   return (wf.stateFields ?? []).filter(
     (f) => f.name !== wf.correlationField && storedUnlikeDomain(f.type, ctx),
   );
@@ -323,8 +283,44 @@ export function codecStateFields(wf: WorkflowIR, ctx: BoundedContextIR): FieldIR
 /** The type of a converted field in a body: absent is `null`, as in an aggregate. */
 const inBodyType = (f: FieldIR): string =>
   f.type.kind === "optional"
-    ? `${renderTsType(f.type.inner)} | null`
-    : `${renderTsType(f.type)}${f.optional ? " | null" : ""}`;
+    ? `${renderModuleType(f.type.inner)} | null`
+    : `${renderModuleType(f.type)}${f.optional ? " | null" : ""}`;
+
+/** A state field whose state type differs from its row type without a
+ *  conversion.  A column holds an id (and, on MikroORM, an enum) as a plain
+ *  string, where the body hands the value on to a member that takes the named
+ *  type; a `File` is an untyped JSON column; and a nullable column is
+ *  `T | null` once loaded, never absent.  Each narrows the row's member by intersection, except an array, which `replaces`
+ *  it: an intersection of two array types maps over the column's elements. */
+function typedStateMembers(
+  wf: WorkflowIR,
+  ctx: BoundedContextIR,
+  usingMikro: boolean,
+  row: string,
+): { name: string; type: string; replaces: boolean }[] {
+  const converted = new Set(codecStateFields(wf, ctx).map((f) => f.name));
+  return (wf.stateFields ?? []).flatMap((f) => {
+    if (converted.has(f.name)) return [];
+    const bare = f.type.kind === "optional" ? f.type.inner : f.type;
+    const item = bare.kind === "array" ? bare.element : bare;
+    const named =
+      item.kind === "id" || (item.kind === "enum" && usingMikro) || typeIsFile(item)
+        ? renderModuleType(item)
+        : undefined;
+    // `json` reads back as `unknown`, which already holds null.
+    const nullable =
+      (!!f.optional || f.type.kind === "optional") &&
+      !(bare.kind === "primitive" && bare.name === "json");
+    if (!named && !nullable) return [];
+    const type = !named
+      ? `NonNullable<${row}[${JSON.stringify(f.name)}]>`
+      : bare.kind === "array"
+        ? `${named}[]`
+        : named;
+    const replaces = bare.kind === "array" && !!named;
+    return [{ name: f.name, type: `${type}${nullable ? " | null" : ""}`, replaces }];
+  });
+}
 
 function rowStore(
   wf: WorkflowIR,
@@ -333,8 +329,8 @@ function rowStore(
 ): string[] {
   const { usingMikro } = args;
   const state = stateTypeName(wf);
-  const table = `schema.${tsTableConst(wf.name)}`;
-  const rowClass = mikroWorkflowRowClass(wf);
+  const table = `${T.schema}.${tsTableConst(wf.name)}`;
+  const rowClass = ref(tsNamed(barrel("entities"), mikroWorkflowRowClass(wf)));
   const corr = wf.correlationField as string;
   const scope = workflowInstanceRowScope(wf);
   const tenant = scope?.field;
@@ -342,7 +338,17 @@ function rowStore(
   // aggregate's row; the stored leaves of a value object are no state of a body.
   const codec = codecStateFields(wf, ctx);
   const stored = codec.flatMap((f) => projectFieldEntries(f, "state", ctx));
-  const hidden = [...(tenant ? [tenant] : []), ...stored.map((e) => e.fieldName)]
+  const typed = typedStateMembers(
+    wf,
+    ctx,
+    usingMikro,
+    usingMikro ? rowClass : `typeof ${table}.$inferInsert`,
+  );
+  const hidden = [
+    ...(tenant ? [tenant] : []),
+    ...stored.map((e) => e.fieldName),
+    ...typed.filter((f) => f.replaces).map((f) => f.name),
+  ]
     .map((f) => JSON.stringify(f))
     .join(" | ");
   const less = (row: string, names: string): string =>
@@ -352,10 +358,12 @@ function rowStore(
   const inserted = usingMikro
     ? `{ [K in keyof ${rowClass} as null extends ${rowClass}[K] ? never : K]: ${rowClass}[K] } & { [K in keyof ${rowClass} as null extends ${rowClass}[K] ? K : never]?: ${rowClass}[K] }`
     : `typeof ${table}.$inferInsert`;
-  const domain =
-    codec.length > 0 ? ` & { ${codec.map((f) => `${f.name}: ${inBodyType(f)}`).join("; ")} }` : "";
+  const members = [
+    ...codec.map((f) => `${f.name}: ${inBodyType(f)}`),
+    ...typed.map((f) => `${f.name}: ${f.type}`),
+  ];
+  const domain = members.length > 0 ? ` & { ${members.join("; ")} }` : "";
   const own = scope ? [`const { ${tenant}: _tenant, ...own } = row;`] : [];
-  const kept = scope ? "own" : usingMikro ? "{ ...row }" : "row";
 
   const read = (where: string, mikro: string, orderBy = ""): string[] =>
     usingMikro
@@ -374,8 +382,18 @@ function rowStore(
     ? `await conn.find(${rowClass}, {${scope ? ` ${tenant}: { $in: tenants } ` : ""}})`
     : `await conn.select().from(${table})${scope ? `.where(${T.inArray}(${table}.${tenant}, tenants))` : ""}`;
   // What every read answers for a `row` it found: the state a body computes with.
-  const fromRow = codec.map((f) => `${f.name}: ${hydrateFieldExpr(f, "row", ctx)}`).join(", ");
-  const inState = fromRow === "" ? kept : `{ ...${scope ? "own" : "row"}, ${fromRow} }`;
+  const fromRow = codec
+    .map((f) => `${f.name}: ${hydrateFieldExpr(f, "row", ctx, false, domainTypeRef)}`)
+    .join(", ");
+  // The row is narrowed before any spread: asserting the whole literal fails
+  // once a value object's leaf columns ride along beside a branded id.
+  const found = scope ? "own" : "row";
+  const narrowed =
+    typed.length === 0
+      ? found
+      : `(${found} as typeof ${found} & Pick<${state}, ${typed.map((f) => JSON.stringify(f.name)).join(" | ")}>)`;
+  const kept = !scope && usingMikro ? `{ ...${narrowed} }` : narrowed;
+  const inState = fromRow === "" ? kept : `{ ...${narrowed}, ${fromRow} }`;
   const instances = !wf.instanceWireShape
     ? []
     : [

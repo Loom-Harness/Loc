@@ -18,7 +18,7 @@ const MODEL = `system Shop {
   roles { admin grants [manage] }
   user { id: string  role: string  permissions: string[] }
   api SalesApi has routes(of: Core)
-  ui WebApp has scaffold(subdomains: [Core], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
     on Sales.ReceiptIssued(e) { }
   }
   subdomain Core {
@@ -88,8 +88,9 @@ const MODEL = `system Shop {
   deployable backend { platform: node, contexts: [Sales], dataSources: [st], channels: [cs], serves: SalesApi, port: 3000, auth: required }
   deployable web { platform: web, design: shadcn, targets: backend, ui: WebApp { SalesApi: backend }, port: 3001 }
   test e2e "item round-trips" against backend verifies TC_1 {
-    let i = api.items.create({ title: "a", state: "Draft", price: { amount: 1, currency: "EUR" } })
-    expect(api.items.getById(i).title).toBe("a")
+    let i = SalesApi.createItem(title: "a", state: Draft, price: { amount: 1, currency: "EUR" })
+    SalesApi.touchItem(id: i.id)
+    expect(SalesApi.getItemById(id: i.id).title).toBe("a")
   }
 }
 requirement R_1 { type: UserStory  title: "items" }
@@ -174,11 +175,11 @@ describe("rename — from a use site", () => {
     ["a domain service", "Pricing.quote(1)", "Pricing", "Tariff"],
     ["a domain service operation", "Pricing.quote(1)", "quote", "price"],
     ["a sort path", "sort: [title asc", "title", "name", "sort:"],
-    ["a create-body key", "api.items.create({ title:", "title", "name", "{ title"],
+    ["an argument of a create", "SalesApi.createItem(title:", "title", "name", "(title"],
     ["a create call argument", "Receipt.create(note: cmd", "note", "memo", "(note"],
     ["a construction key", "Line { qty: qty }", "qty", "count", "{ qty"],
     ["a macro argument", "routes(of: Core)", "Core", "Kernel"],
-    ["a macro argument naming an api", "api: [SalesApi]", "SalesApi", "ShopApi", "["],
+    ["a macro argument naming an api", "pages(of: [SalesApi])", "SalesApi", "ShopApi", "["],
     ["a traceability ref", "Core.Sales.Item.touch,", "Item", "Product"],
     ["a retrieval", "Item.all(ItemsByTitle)", "ItemsByTitle", "ByTitle"],
   ];
@@ -212,16 +213,18 @@ describe("rename — a `language` term", () => {
     const out = await renameAt(tokenIn(line, name), "Product");
     expect(await errorsOf(out)).toEqual([]);
     expect(out).toContain("aggregate Product has crud");
-    // the declared plural is kept, so the handle and the routes do not move
+    // the declared plural is kept, so the routes do not move
     expect(out).toContain("term Product { plural: Items }");
-    expect(out).toContain("api.items.create(");
+    expect(out).toContain("SalesApi.createProduct(");
+    expect(out).toContain("SalesApi.touchProduct(");
+    expect(out).toContain("SalesApi.getProductById(");
   });
 
   it("reads the project's own terms, whichever model was built last", async () => {
     setDeclaredPlurals(new Map());
-    const at = tokenIn("api.items.create({ title:", "title", "{ title");
+    const at = tokenIn("SalesApi.createItem(title:", "title", "(title");
     const out = await renameAt(at, "caption");
-    expect(out).toContain('api.items.create({ caption: "a"');
+    expect(out).toContain('SalesApi.createItem(caption: "a"');
     expect(out).toContain("caption: string");
   });
 

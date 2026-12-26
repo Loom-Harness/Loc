@@ -1,0 +1,4 @@
+policy-system-rule.ddd d/shop-api/routes.ts repository directory/org.repository
+policy-system-rule.ddd d/shop-api/routes.ts repository sales/deadLetter.repository
+policy-system-rule.ddd d/shop-api/routes.ts repository sales/note.repository
+policy-system-rule.ddd d/shop-api/routes.ts repository sales/tally.repository

@@ -87,7 +87,7 @@ system M {
           emit OrderPlaced { orderRef: id, at: now() }
         }
       }
-      event OrderPlaced { orderRef: Order id, at: datetime }
+      published event OrderPlaced { orderRef: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
     }
   }

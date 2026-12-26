@@ -1,7 +1,7 @@
 import type { AstNode } from "langium";
 import { AstUtils } from "langium";
-import { contextMembers } from "../../language/builtin-libraries.js";
-import { callArgOrder } from "../../language/call-args.js";
+import { builtinsUsedIn, contextMembers } from "../../language/builtin-libraries.js";
+import { bindCallArgs, callArgOrder } from "../../language/call-args.js";
 import { factoryRecordFields, isFactoryMember } from "../../language/factory-call.js";
 import type {
   Aggregate,
@@ -75,6 +75,7 @@ import {
 } from "../../language/model-text.js";
 import { moneyLiteralText } from "../../language/money-literal.js";
 import { requiresGateExprs } from "../../language/op-gate-params.js";
+import { optionalColumnTest } from "../../language/optional-column-test.js";
 import {
   constantPageTitle,
   navLinkTarget,
@@ -212,6 +213,29 @@ const RESOURCE_HANDLE_SHAPE = "__ResourceHandle";
 // `retargetEnumValue`), and lets `loom.ambiguous-enum-value` report the
 // genuinely context-free case instead of silently picking.
 let ambientEnumIndex: ReadonlyMap<string, readonly string[]> = new Map();
+
+/** The files of the project, and every enum any of their contexts declares or
+ *  uses from a built-in library, by value.  A `test e2e` body stands in no
+ *  context and calls several, so an enum of any of them may name its values. */
+let projectRoots: readonly AstNode[] = [];
+let projectEnumIndex: ReadonlyMap<string, readonly string[]> | undefined;
+
+export function setProjectRoots(roots: readonly AstNode[]): void {
+  projectRoots = roots;
+  projectEnumIndex = undefined;
+}
+
+function projectEnumOwnersFor(name: string): readonly string[] {
+  if (!projectEnumIndex) {
+    const index = new Map<string, string[]>();
+    const declared = projectRoots.flatMap((r) => AstUtils.streamAllContents(r).toArray());
+    for (const n of [...declared, ...builtinsUsedIn(projectRoots)]) {
+      if (isEnumDecl(n)) for (const v of n.values) pushCandidate(index, v.name, n.name);
+    }
+    projectEnumIndex = index;
+  }
+  return projectEnumIndex.get(name) ?? [];
+}
 
 export function setAmbientEnumIndex(index: ReadonlyMap<string, readonly string[]>): void {
   ambientEnumIndex = index;
@@ -753,12 +777,49 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
   }
   let recv = lowerExpr(chain.head, env);
   let recvType = passType(chain.head, env);
-  for (const s of chain.suffixes) {
+  const columnEnd = optionalColumnTest(chain);
+  let column: { read: ExprIR; type: TypeIR } | undefined;
+  for (const [i, s] of chain.suffixes.entries()) {
+    if (i === columnEnd) {
+      column = { read: structuredClone(recv), type: recvType };
+      if (recvType.kind === "optional") recvType = recvType.inner;
+      // Behind its null test the column reads as present, as a hand-written
+      // guard's does.
+      if (recv.kind === "member") recv = { ...recv, memberType: recvType };
+      else if (recv.kind === "ref") recv = { ...recv, type: recvType };
+    }
     const out = applySuffixToRecv(recv, recvType, s, env);
     recv = out.recv;
     recvType = out.recvType;
   }
-  return recv;
+  return column ? presentAnd(column.read, column.type, recv) : recv;
+}
+
+/** `(<column> != null && <test>)`: a text test over an optional column, false
+ *  for a row with an empty value (`language/optional-column-test.ts`). */
+function presentAnd(column: ExprIR, type: TypeIR, test: ExprIR): ExprIR {
+  const bool: TypeIR = { kind: "primitive", name: "bool" };
+  const present: ExprIR = {
+    kind: "binary",
+    op: "!=",
+    left: column,
+    right: lit("null", "null"),
+    leftType: type,
+    rightType: type,
+    resultType: bool,
+  };
+  return {
+    kind: "paren",
+    inner: {
+      kind: "binary",
+      op: "&&",
+      left: present,
+      right: test,
+      leftType: bool,
+      rightType: bool,
+      resultType: bool,
+    },
+  };
 }
 
 /** GUARDED OPTIONAL RECEIVER — unwrap one `optional` level for an INTRINSIC call.
@@ -1480,11 +1541,11 @@ function applySuffixToRecv(
     // `ctx` to scan and the root-level index is blind to a context-nested enum,
     // so resolve through the document-wide index the BARE form uses below —
     // otherwise the receiver stays unresolved and the frontends emit
-    // `undefined.Public`.  Gated to ui bodies for the same reason the bare form
-    // is (see `resolveNameRef`): an `e2e` body must keep reporting instead.
+    // `undefined.Public`.  Gated to ui bodies and to test bodies that call an api, as the
+    // bare form is (`enumCandidatesFor`).
     const uiEnum =
       !env.ctx &&
-      (env.actions !== undefined || env.stores !== undefined) &&
+      (env.actions !== undefined || env.stores !== undefined || env.wireValues === true) &&
       uiEnumOwnersFor(ms.member, suffix).includes(enumName);
     // `Kind.Fire` naming a sibling context's enum — see `enumCandidatesFor`.
     const siblingEnum = !!env.ctx && siblingEnumOwnersFor(ms.member, env.ctx).includes(enumName);
@@ -2511,14 +2572,20 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
         type: { kind: "primitive", name: "bool" },
       };
     }
-    const args = expr.args.map((a) => lowerExpr(a, env));
+    // The probe answers from the arguments its gate reads.  One the write takes and
+    // the probe does not is legal and left out.
+    const takes = (o: ApiOperationIR | undefined, name: string | undefined): boolean =>
+      o?.params.some((p) => p.name === name) ?? false;
+    const write = findApiOperations(receiver.name)?.find((o) => o.id === expr.op);
+    const passed = expr.args.filter((a) => takes(probe, a.name) || !takes(write, a.name));
+    const args = passed.map((a) => lowerExpr(a.value, env));
     const bool: TypeIR = { kind: "primitive", name: "bool" };
     const call: ExprIR = {
       kind: "call",
       callKind: "page-api-op",
       name: probe.id,
       args,
-      argNames: args.map(() => "id"),
+      argNames: passed.map((a) => a.name),
       pageApiOp: {
         apiName: receiver.name,
         operationId: probe.id,
@@ -2560,11 +2627,14 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
   if (!agg || !isAggregate(agg)) return unresolved;
   const op = agg.members.find((m): m is Operation => isOperation(m) && m.name === expr.op);
   if (!op) return unresolved;
-  const args = expr.args.map((a) => lowerExpr(a, env));
+  const { byParam } = bindCallArgs(
+    op.params.map((p) => p.name),
+    expr.args,
+  );
   const argMap = new Map<string, ExprIR>();
   op.params.forEach((p, i) => {
-    const a = args[i];
-    if (a) argMap.set(p.name, a);
+    const a = expr.args[byParam[i] ?? -1];
+    if (a) argMap.set(p.name, lowerExpr(a.value, env));
   });
   const opEnv: Env = {
     ...inAggregate(
@@ -2591,8 +2661,13 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
     if (isDerivedProp(m)) derived.set(m.name, lowerExpr(m.expr, opEnv));
   }
   const parts = ordered.map((p) => rebindThis(p, receiver, receiverType, derived));
-  if (parts.length === 0) return lit("bool", "true");
-  const can = { aggName: agg.name, op: op.name };
+  if (receiver.kind !== "ref") return unresolved;
+  const can = {
+    aggName: agg.name,
+    op: op.name,
+    ...(receiver.refKind === "lambda" ? {} : { row: receiver.name }),
+  };
+  if (parts.length === 0) return { kind: "paren", inner: lit("bool", "true"), can };
   const joined = parts
     .map((p): ExprIR => ({ kind: "paren", inner: p }))
     .reduce(
@@ -2803,6 +2878,10 @@ function enumCandidatesFor(name: string, env: Env, node?: AstNode): readonly str
   // A `ui` body has no enclosing context — see the ui arm of `resolveNameRef`
   // for why this is gated to ui bodies rather than every ctx-less body.
   if (env.actions !== undefined || env.stores !== undefined) return uiEnumOwnersFor(name, node);
+  if (env.wireValues) {
+    const own = uiEnumOwnersFor(name, node);
+    return (own.length > 0 ? own : projectEnumOwnersFor(name)).slice(0, 1);
+  }
   return [];
 }
 
@@ -3440,13 +3519,15 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // locals / params / state / derived / actions / criteria, so a same-named
   // binding still shadows the enum member exactly as before.
   //
-  // Gated to UI bodies: an `e2e` test body is likewise ctx-less, and there a
-  // bare domain name must STAY unresolved so `loom.e2e-unresolved-ref` can
-  // tell the author to write the wire string (test/ir/e2e-unresolved-ref).
+  // Gated to ui bodies and to `test e2e` bodies that call an api
+  // (`wireValues`), where the value is its wire string.
   // The two ui-only Env indices mark the body: `actions` is set on every
   // page/component/store body env, `stores` on every body of a ui that
   // declares one (a store's own state inits lower before `actions` binds).
-  if (!env.ctx && (env.actions !== undefined || env.stores !== undefined)) {
+  if (
+    !env.ctx &&
+    (env.actions !== undefined || env.stores !== undefined || env.wireValues === true)
+  ) {
     const ref = enumValueRef(name, enumCandidatesFor(name, env, node));
     if (ref) return ref;
   }

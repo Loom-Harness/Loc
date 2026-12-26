@@ -3,9 +3,12 @@
 // and the first-boot `seed` run as the system principal, which passes only a gate that
 // says `isSystem`.
 //
-//   create of     a user without the role   a reaction   the seed
-//   Rule          403                       refused      refused at compile time
-//   Badge         403                       admitted     admitted
+//   create of     a user without the role   a reaction                     the seed
+//   Rule          403                       refused, but for one name      none here
+//   Badge         403                       admitted                       admitted
+//
+// A gate that can never admit the system principal is refused at compile time, for a
+// seed and for a command a reaction sends, so `Rule` admits it for one name.
 //
 // `Contact` has a create whose body reads `currentUser`: a seeded one is made by the
 // system principal.  The deployable platform is substituted per leg.
@@ -17,7 +20,7 @@ system SeedGated {
     context Desk has handlers {
       aggregate Rule is optimisticallyConcurrent {
         name: string
-        create(name: string) requires currentUser.role == agent {
+        create(name: string) requires currentUser.role == agent || (currentUser.isSystem && name == "house rule") {
           name := name
         }
       }
@@ -41,7 +44,8 @@ system SeedGated {
       }
       event CardFiled { card: Card id  title: string }
 
-      // The gate of `Rule` does not say `isSystem`: this one writes nothing.
+      // The gate of `Rule` admits the system principal for another name: this one
+      // writes nothing.
       workflow ruleFromCard {
         card: Card id
         create(e: CardFiled) by e.card { send CreateRule { name: e.title } }
@@ -71,41 +75,41 @@ system SeedGated {
 
   test e2e "a seed is made by the system principal, whom both creates admit" against d {
     as { id: "bob", role: "clerk", email: "bob@acme.test" }
-    let badges = api.badges.all()
+    let badges = DeskApi.listBadges()
     expect(badges.total).toBe(1)
     expect(badges.items.first().name).toBe("seeded")
-    let contacts = api.contacts.all()
+    let contacts = DeskApi.listContacts()
     expect(contacts.total).toBe(1)
     expect(contacts.items.first().email).toBe("root@acme.test")
   }
 
   test e2e "a user is judged by the same gate" against d {
     as { id: "bob", role: "clerk", email: "bob@acme.test" }
-    expect(api.rules.create({ name: "mine" })).toThrow(403)
-    expect(api.badges.create({ name: "mine" })).toThrow(403)
-    expect(api.contacts.create({ email: "eve@acme.test" })).toThrow(422)
-    let own = api.contacts.create({ email: "bob@acme.test" })
-    expect(api.contacts.getById(own).email).toBe("bob@acme.test")
-    expect(api.rules.all().total).toBe(0)
-    expect(api.badges.all().total).toBe(1)
+    expect(DeskApi.createRule(name: "mine")).toThrow(403)
+    expect(DeskApi.createBadge(name: "mine")).toThrow(403)
+    expect(DeskApi.createContact(email: "eve@acme.test")).toThrow(422)
+    let own = DeskApi.createContact(email: "bob@acme.test")
+    expect(DeskApi.getContactById(id: own.id).email).toBe("bob@acme.test")
+    expect(DeskApi.listRules().total).toBe(0)
+    expect(DeskApi.listBadges().total).toBe(1)
 
     as { id: "alice", role: "agent", email: "alice@acme.test" }
-    let r = api.rules.create({ name: "hers" })
-    expect(api.rules.getById(r).name).toBe("hers")
+    let r = DeskApi.createRule(name: "hers")
+    expect(DeskApi.getRuleById(id: r.id).name).toBe("hers")
   }
 
-  test e2e "a reaction is judged too, and passes only a gate that says isSystem" against d {
+  test e2e "a reaction is judged too, and passes only a gate that admits the system principal" against d {
     as { id: "alice", role: "agent", email: "alice@acme.test" }
-    let c = api.cards.create({ title: "from a card" })
-    api.cards.file(c)
-    expect(api.rules.all().items.where(r => r.name == "from a card").count).toBe(0)
-    expect(api.ruleFromCard.instances().count()).toBe(0)
-    let made = api.badges.all().items.where(b => b.name == "from a card")
+    let c = DeskApi.createCard(title: "from a card")
+    DeskApi.fileCard(id: c.id)
+    expect(DeskApi.listRules().items.where(r => r.name == "from a card").count).toBe(0)
+    expect(DeskApi.listRuleFromCardInstances().items.count()).toBe(0)
+    let made = DeskApi.listBadges().items.where(b => b.name == "from a card")
     expect(made.count).toBe(1)
-    expect(api.badges.getById(made.first().id).name).toBe("from a card")
-    expect(api.badgeFromCard.instances().count()).toBe(1)
-    api.badgeFromCard.instance(c)
-    expect(api.ruleFromCard.instance(c)).toThrow(404)
+    expect(DeskApi.getBadgeById(id: made.first().id).name).toBe("from a card")
+    expect(DeskApi.listBadgeFromCardInstances().items.count()).toBe(1)
+    DeskApi.getBadgeFromCardInstance(id: c.id)
+    expect(DeskApi.getRuleFromCardInstance(id: c.id)).toThrow(404)
   }
 }
 

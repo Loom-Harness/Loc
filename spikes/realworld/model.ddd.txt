@@ -191,9 +191,9 @@ system Conduit {
       // provider. Hand-written: create the IdP user, run the password grant,
       // insert the Profile, answer `{"user": {..., "token"}}`.
       command Register { user: NewUser }
-      commandHandler Register(cmd: Register): SingleUser requires true extern;
+      commandHandler Register(cmd: Register): SingleUser extern requires true;
       command Login { user: LoginUser }
-      commandHandler Login(cmd: Login): SingleUser requires true extern;
+      commandHandler Login(cmd: Login): SingleUser extern requires true;
 
       // GET /user. The token is echoed from the request header.
       // WIRE: the echoed value is the IdP access token, prefixed `Bearer `
@@ -250,7 +250,7 @@ system Conduit {
       // branch to different reads (`return` must be last), and `string[]`
       // membership (`this.tagList.contains(t)`) is not queryable.
       query ListArticles { tag: string?  author: string?  favorited: string?  limit: int?  offset: int? }
-      queryHandler ListArticles(q: ListArticles): MultipleArticles requires true extern;
+      queryHandler ListArticles(q: ListArticles): MultipleArticles extern requires true;
 
       // GET /articles/feed — native. Authors are joined in memory: a lambda may
       // not read a repository, so every profile and the caller's follows are
@@ -413,7 +413,7 @@ system Conduit {
       // GET /tags: distinct values over every article's `tagList`. A grouped
       // projection cannot aggregate a collection field
       // (loom.projection-columnless-source), so it is hand-written.
-      queryHandler GetTags(): TagList requires true extern;
+      queryHandler GetTags(): TagList extern requires true;
 
       policy {
         read Profile requires true

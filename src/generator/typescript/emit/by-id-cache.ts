@@ -12,10 +12,11 @@
 //   - the entry as the plan's `CACHE_ENTRY` envelope, so another backend on
 //     the same redis reads it; an unreadable entry is a miss;
 //   - one `ByIdCache` per cached aggregate;
-//   - `evictOnWrite`, which wraps the repository class's `save` and `delete`
-//     — every write of an aggregate reaches one of them, whichever persistence
-//     adapter built the class — so the module is imported once, at app
-//     construction, and every repository instance evicts;
+//   - `evictOnWrite`, which wraps the repository class's `insert`, `save` and
+//     `remove` — the only doors of a write, whichever persistence adapter built
+//     the class, and named by its type, so a renamed one does not compile — so
+//     the module is imported once, at app construction, and every repository
+//     instance evicts;
 //   - the route: fingerprint the caller, answer a hit from the entry, and
 //     store a miss's wire answer under the fingerprint.  `x-cache-status` says
 //     which one happened.
@@ -29,11 +30,13 @@ import {
   CACHE_ETAG_HEADER,
   CACHE_STATUS_HEADER,
   type CachedByIdRead,
+  type CacheEvictingWrite,
   type CacheScopeInput,
   cacheStoragesOf,
   IN_MEMORY_CACHE_MAX_ENTRIES,
 } from "../../../ir/plan/cache.js";
 import type { DeployableIR, SystemIR } from "../../../ir/types/loom-ir.js";
+import { canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { resourceEnvUrlVar, resourceSidecarUrl } from "../../../util/resource-env.js";
 import { ref } from "../../_imports/symbol.js";
@@ -113,6 +116,19 @@ export function renderCacheStore(
     `${indent}await ${cacheRef(read)}.write(${idExpr}, __scope, JSON.stringify(${outExpr}), ${etagExpr});`,
     `${indent}${http}.header("${CACHE_STATUS_HEADER}", "miss");`,
   ];
+}
+
+/** The methods of the repository class behind the writes that evict. */
+function evictingMethods(sys: SystemIR, read: CachedByIdRead): string[] {
+  const agg = sys.subdomains
+    .flatMap((d) => d.contexts)
+    .find((c) => c.name === read.context)
+    ?.aggregates.find((a) => a.name === read.aggregate);
+  const methods: Record<CacheEvictingWrite, readonly string[]> = {
+    save: ["insert", "save"],
+    delete: agg && canonicalDestroy(agg) ? ["remove"] : [],
+  };
+  return read.evictOn.flatMap((write) => methods[write]);
 }
 
 /** `cache/by-id-cache.ts`, or null when the deployable caches nothing. */
@@ -215,8 +231,8 @@ export function renderByIdCacheModule(
     `  ${CACHE_ENTRY.etag}: string | null;`,
     "}",
     "",
-    "/** An entry: each scope fingerprint's answer.  Another backend on the same",
-    " *  store writes the same shape. */",
+    "/** An entry: each scope fingerprint's answer.  Every service on the same",
+    " *  store writes this shape. */",
     "type Entry = Record<string, unknown>;",
     "",
     "/** The stored entry, or an empty one when it is not a JSON object. */",
@@ -300,19 +316,15 @@ export function renderByIdCacheModule(
     "  }",
     "}",
     "",
-    "/** Every write of an aggregate reaches one of its repository's writing",
-    " *  methods (`save(aggregate)`, `delete(id)`): each evicts the written id once",
-    " *  the write is done. */",
-    "function evictOnWrite(repository: { prototype: unknown }, cache: ByIdCache, methods: readonly string[]): void {",
-    "  const proto = repository.prototype as Record<string, (...args: unknown[]) => Promise<unknown>>;",
+    "/** Every write of an aggregate is one of `methods` of its repository, called with",
+    " *  the row: each evicts the row's id once the write is done. */",
+    "function evictOnWrite<Repository>(repository: { prototype: Repository }, cache: ByIdCache, methods: readonly (keyof Repository & string)[]): void {",
+    "  const proto = repository.prototype as Record<string, (row: { id: unknown }, ...rest: unknown[]) => Promise<unknown>>;",
     "  for (const method of methods) {",
-    "    const write = proto[method];",
-    "    if (!write) continue;",
-    "    proto[method] = async function (this: unknown, ...args: unknown[]) {",
-    "      const result = await write.apply(this, args);",
-    "      const subject = args[0];",
-    '      const id = typeof subject === "object" && subject !== null && "id" in subject ? subject.id : subject;',
-    "      await cache.evict(String(id));",
+    "    const write = proto[method]!;",
+    "    proto[method] = async function (this: unknown, row, ...rest) {",
+    "      const result = await write.call(this, row, ...rest);",
+    "      await cache.evict(String(row.id));",
     "      return result;",
     "    };",
     "  }",
@@ -334,7 +346,7 @@ export function renderByIdCacheModule(
     "  installed = true;",
     ...reads.map(
       (r) =>
-        `  evictOnWrite(${ref(tsNamed(`${repositoryModule(r.aggregate)}`, `${r.aggregate}Repository`))}, ${byIdCacheName(r)}, ${JSON.stringify(r.evictOn)});`,
+        `  evictOnWrite(${ref(tsNamed(`${repositoryModule(r.aggregate)}`, `${r.aggregate}Repository`))}, ${byIdCacheName(r)}, ${JSON.stringify(evictingMethods(sys, r))});`,
     ),
     "}",
     "",

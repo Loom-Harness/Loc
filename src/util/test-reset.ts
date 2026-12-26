@@ -93,6 +93,10 @@ export const TEST_CLOCK_PATH = RUNTIME_ROUTES.testClock;
 export const TEST_SETTLE_PATH = RUNTIME_ROUTES.testSettle;
 export const TEST_FAIL_SEND_PATH = RUNTIME_ROUTES.testFailSend;
 
+/** The hook that seats a test's principal as a member (`as { role: … }` where
+ *  the tenancy binds a membership), under the same opt-in. */
+export const TEST_MEMBER_PATH = RUNTIME_ROUTES.testMember;
+
 /** The switch every backend honours: exactly `1` allows the reset (together
  *  with {@link TEST_RESET_TOKEN_ENV}); anything else, unset included, refuses
  *  it.  Never derived from a production-profile marker. */
