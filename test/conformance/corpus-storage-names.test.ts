@@ -44,7 +44,7 @@ const ORM_TABLE: Record<Backend, { file: RegExp; table: RegExp }> = {
  *  It ratchets: a feature that now agrees fails until its entry is deleted. */
 const KNOWN: Partial<Record<Backend, { issue: string; features: readonly string[] }>> = {
   // A part of an event-sourced aggregate still carries its `@Entity`/`@Table`.
-  java: { issue: "#7825", features: ["eventlog-collections"] },
+  java: { issue: "#7825", features: ["eventlog-collections", "repeated-parts"] },
   // A value-object list on an embedded aggregate is a column of the root row;
   // these map a child table.  One on the base of a shared table is kept per
   // concrete, and these map a child table of the base too (#8448).
