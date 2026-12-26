@@ -27,7 +27,7 @@ import { barrel, NODE_MODULES, repositoryModule } from "../../../generator/types
 import { openOnWork, STORE_WORK } from "../../../generator/typescript/open-repository.js";
 import { drizzleScopeFnName } from "../../../generator/typescript/repository-find-predicate.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
-import type { AskedRegistry, ClosableRegistry } from "../../../ir/plan/closed-org.js";
+import type { AskedRegistry } from "../../../ir/plan/closed-org.js";
 import type { OrgAdmission } from "../../../ir/plan/org-admission.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
@@ -40,9 +40,8 @@ export interface OrgsStoreOptions {
   readonly asked: AskedRegistry | undefined;
   /** Set when the deployable admits a tenant other than the caller's own. */
   readonly admission: OrgAdmission | undefined;
-  /** Set when a body hosted here loops over every tenant (`for o in Org.all()`);
-   *  `closable` when one can be closed. */
-  readonly listsTenants?: { readonly closable: ClosableRegistry | undefined } | undefined;
+  /** A body hosted here loops over every tenant (`for o in Org.all()`). */
+  readonly listsTenants?: boolean;
   /** The registry's database, in an app with several. */
   readonly database?: string | undefined;
 }
@@ -54,7 +53,7 @@ export function renderOrgsStore(o: OrgsStoreOptions): string {
   const methods = [
     ...(o.asked ? stateOf(o.sys, o.asked, o.usingMikro) : []),
     ...(o.admission?.recorded ? recordEntry(o.sys, o.usingMikro) : []),
-    ...(o.listsTenants ? openTenants(o.sys, o.listsTenants.closable, o.usingMikro) : []),
+    ...(o.listsTenants ? openTenants(o.sys, o.asked, o.usingMikro) : []),
   ];
   return lines(
     "// Auto-generated — the tenancy registry, read before a request is in a tenant.",
@@ -77,7 +76,8 @@ export function renderOrgsStore(o: OrgsStoreOptions): string {
 }
 
 /** The condition of a registry row whose tenant is closed. */
-function closedSql(plan: ClosableRegistry): string {
+function closedSql(plan: AskedRegistry): string {
+  if (plan.closedField === undefined) return "false";
   return plan.aggregate.savingShape === "document"
     ? `("data"->>'${plan.closedField}')::boolean`
     : `"${snake(plan.closedField)}"`;
@@ -114,10 +114,10 @@ export function renderEveryTenant(database: string | undefined): string {
 /** One page of the tenants that are not closed.  Only the id leaves the store. */
 function openTenants(
   sys: SystemIR,
-  closable: ClosableRegistry | undefined,
+  asked: AskedRegistry | undefined,
   usingMikro: boolean,
 ): string[] {
-  const open = closable ? [`not coalesce(${closedSql(closable)}, false)`] : [];
+  const open = asked?.closedField === undefined ? [] : [`not coalesce(${closedSql(asked)}, false)`];
   const text = (after: string | undefined): string => {
     const where = [...open, ...(after === undefined ? [] : [`"id" > ${after}`])];
     return (
@@ -140,8 +140,7 @@ function openTenants(
 }
 
 function stateOf(sys: SystemIR, plan: AskedRegistry, usingMikro: boolean): string[] {
-  const { closedField } = plan;
-  const closed = closedField === undefined ? "false" : closedSql({ ...plan, closedField });
+  const closed = closedSql(plan);
   const text = (org: string): string =>
     `select ${closed} as "closed" from ${registryTableSql(sys)} where "id" = ${org} limit 1`;
   const rows = usingMikro

@@ -219,7 +219,7 @@ import {
   type OrgAdmission,
   orgAdmission,
 } from "../../../ir/plan/org-admission.js";
-import { recordsOverrides } from "../../../ir/plan/override-record.js";
+import { entersTenant, recordsOverrides } from "../../../ir/plan/override-record.js";
 import { withPageMethodNames } from "../../../ir/plan/query-method.js";
 import { keepsRateLimits } from "../../../ir/plan/rate-limit.js";
 import {
@@ -511,6 +511,21 @@ function domainErrorTs(domainFloorCodes: boolean): string {
 `;
 }
 
+/** `withoutParams`: a refusal that leaves a `with currentTenant` block.  The rule sits in
+ *  code that routes and blocks share, where nobody can tell a value the request sent from
+ *  one read in the tenant entered, so none of them is answered. */
+function withoutParamsTs(domainFloorCodes: boolean): string {
+  const error = domainFloorCodes ? "DomainError" : "ValueObjectInvariantError";
+  return `/** \`err\`, a refusal raised in a tenant the caller entered for one block: it is answered
+ *  without the values its rule read, which may be that tenant's. */
+export function withoutParams(err: unknown): unknown {
+  if (err instanceof ${error}) (err as { params: ${error}["params"] }).params = undefined;
+  return err;
+}
+
+`;
+}
+
 /** `domainFloorProblem` — the domain-floor `errors[]` answer: a value object's
  *  invariant refused inside a body and, with the code carriage on, a
  *  NAMED invariant / check / precondition tripped at the domain floor.
@@ -552,13 +567,14 @@ function errorsTs(
   emitDomainFloorCodes = false,
   emitSavePrecondition = false,
   emitReferencedInUse = false,
+  emitWithoutParams = false,
 ): string {
   // `message` names the failed gate and feeds the `forbidden` log line every
   // onError arm writes; `detail` is what the 403 BODY says.  The gate is DSL
   // source, so the body never carries it, under any verifier.
   const forbiddenDetailInit = JSON.stringify(CONSTANT_FORBIDDEN_DETAIL);
   return `// Auto-generated.
-${domainErrorTs(emitDomainFloorCodes)}${emitValueObjectInvariant ? valueObjectInvariantErrorTs(emitDomainFloorCodes) : ""}export class AggregateNotFoundError extends Error {
+${domainErrorTs(emitDomainFloorCodes)}${emitValueObjectInvariant ? valueObjectInvariantErrorTs(emitDomainFloorCodes) : ""}${emitWithoutParams ? withoutParamsTs(emitDomainFloorCodes) : ""}export class AggregateNotFoundError extends Error {
   constructor(message: string) { super(message); this.name = "AggregateNotFoundError"; }
 }
 /** Authorization failure — raised by \`requires\` expressions in
@@ -1327,6 +1343,9 @@ export function generateTypeScriptForContexts(
   // carriage rides on a named aggregate rule the same way.
   const emitVoInvariant = hasValueObjectInvariants(merged);
   const emitDomainFloorCodes = nodeHasDomainFloorMessages(merged);
+  // A rule may refuse with `params` inside a `with currentTenant` block.
+  const refusesInBlocks =
+    (emitVoInvariant || emitDomainFloorCodes) && contexts.some((c) => entersTenant(c));
   out.set(NODE_FILES.problemParamsType, kitFile("node", NODE_FILES.problemParamsType));
   out.set(
     NODE_FILES.errors,
@@ -1340,6 +1359,7 @@ export function generateTypeScriptForContexts(
       // raises the still-referenced refusal; a project where neither deletes
       // stays byte-identical.
       handlersDeleteRows([merged]) || workflowsReachDelete([merged]),
+      refusesInBlocks,
     ),
   );
   // The server never translates a response: every refusal carries the
@@ -1393,9 +1413,8 @@ export function generateTypeScriptForContexts(
     return owningCtx ? resolveContextSchema(owningCtx, system.sys) : undefined;
   };
   // Per-stream OWNING-context name — maps an event-sourced aggregate / workflow
-  // to the context that declares it, so the merged multi-context schema names
-  // each `<ctx>_events` log after its owner (matching the per-aggregate
-  // repository + migrations), not the merged context name.
+  // to the context that declares it, whose `<ctx>_events` log
+  // holds the stream.
   const resolveStreamContext = (streamName: string): string | undefined =>
     contexts.find(
       (c) =>
@@ -1418,6 +1437,8 @@ export function generateTypeScriptForContexts(
     databases && name !== undefined
       ? contextDatabase(system.sys, system.deployable, name)?.name
       : undefined;
+  /** The tenant registry's database, on a deployable with several. */
+  const registryDatabase = databaseOfContext(registryContextName(system.sys));
   /** Repositories, the bodies of handlers and workflows, the reads of a projection and a
    *  request with a key run on a `work`. */
   const usesWork =
@@ -1499,31 +1520,25 @@ export function generateTypeScriptForContexts(
         c.enums.filter((e) => !isKernelDecl(e)).map((e) => [e.name, c.name] as const),
       ),
     );
-    const ownEnums = new Set(enumOwner.keys());
+    // The enums a column names and no hosted context declares.
+    const platformEnums = new Set<string>();
     const contextSchemas = contexts.map((c) => {
       const text = renderSchema(c, {
         systemTables,
         resolveDataSource,
         resolveWorkflowSchema,
         resolveProjectionSchema,
-        resolveStreamContext,
-        context: {
-          ownEnum: (n) => enumOwner.get(n) === c.name,
-          enumModule: (n) => {
-            const owner = enumOwner.get(n);
-            return owner ? contextModules(owner).schema : NODE_MODULES.platformSchema;
-          },
+        ownEnum: (n) => enumOwner.get(n) === c.name,
+        enumModule: (n) => {
+          const owner = enumOwner.get(n);
+          if (owner) return contextModules(owner).schema;
+          platformEnums.add(n);
+          return NODE_MODULES.platformSchema;
         },
       });
       return { c, text };
     });
-    const sharedEnums = enumPool(merged).filter(
-      (e) =>
-        !ownEnums.has(e.name) &&
-        contextSchemas.some(({ text }) =>
-          new RegExp(`\\b${lowerFirst(e.name)}Values\\b`).test(text),
-        ),
-    );
+    const sharedEnums = enumPool(merged).filter((e) => platformEnums.has(e.name));
     out.set(
       NODE_FILES.platformSchema,
       asModule(
@@ -2058,18 +2073,13 @@ export function generateTypeScriptForContexts(
         usingMikro,
         asked: askedRegistry,
         admission,
-        listsTenants: listsTenants ? { closable } : undefined,
-        database:
-          admission &&
-          databaseOfContext(owningContextOf((c) => c.aggregates, admission.registry.name)),
+        listsTenants,
+        database: admission && registryDatabase,
       }),
     );
   }
   if (system && listsTenants) {
-    out.set(
-      NODE_FILES.everyTenant,
-      renderEveryTenant(databaseOfContext(registryContextName(system.sys))),
-    );
+    out.set(NODE_FILES.everyTenant, renderEveryTenant(registryDatabase));
   }
   const membership =
     authRequired && system
@@ -2543,6 +2553,10 @@ export function generateTypeScriptForContexts(
       signIn: authRequired,
       crossTenant: authRequired && systemHasCrossOrgEmits(system.sys),
       several: allDatabases.length > 1,
+      doorReads: [
+        registryDatabase,
+        databaseOfContext(membershipRole(system.sys)?.context.name),
+      ].filter((name) => name !== undefined),
       reacts:
         merged.eventSubscriptions.length > 0 ||
         merged.projections.some((p) => isMaterializedProjection(p) && p.handlers.length > 0),
@@ -2566,6 +2580,7 @@ export function generateTypeScriptForContexts(
       ],
       membershipFeedRoutes(surface, system.sys),
       usesWork,
+      refusesInBlocks,
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
@@ -3718,7 +3733,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   const orgsStore = (name: string): string => ref(tsNamed(NODE_MODULES.orgStore, name));
   const given = usingMikro ? "db" : "(handle ?? db) as typeof db";
   const registryConnections = cfg.databases
-    ? `(name) => ${T.onDatabase}(name as never, ${given})`
+    ? `(name) => ${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(name as never, ${usingMikro ? "undefined" : "handle"})`
     : given;
   const middleware = (name: string): string => ref(tsNamed(authModule("middleware"), name));
   const orgRegistryRegistration = !admission
