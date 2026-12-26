@@ -51,7 +51,7 @@ system ReactCompileUi {
       state { q: string = "" }
       action search(v: string) { q := v }
     }
-    page Attach {
+    page Attach(id: Task id) {
       route: "/attach/:id"
       state { doc: File? }
       action save() {
@@ -62,7 +62,7 @@ system ReactCompileUi {
         Button { "Save", onClick: save, testid: "attach-save" }
       }
     }
-    page Claim {
+    page Claim(id: Kiln id) {
       route: "/claim/:id"
       action claim() {
         match await KilnApi.claimKiln(id: id) { Kiln k => { toast(k.name) }  Full f => { toast(f.why) } }
@@ -96,7 +96,7 @@ system ReactCompileUi {
         data: rows => Table { rows: rows, Column { "Code", r => Text { r.code } }, testid: "titles" } }
     }
     // A `use` handle's data, read before the call has answered.
-    page Handle {
+    page Handle(id: Task id) {
       route: "/handle/:id"
       use task = SalesApi.getTaskById(id: id)
       action say() { toast("about " + task.data.title) }
