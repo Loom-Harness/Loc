@@ -1,0 +1,8 @@
+{
+  "title": "A part or a list named by a word a repository's read uses for a local (`rows`, `root`, `loaded`) loads what was stored in it",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "The names are the locals of node's two adapters; a frozen target has its own."
+}

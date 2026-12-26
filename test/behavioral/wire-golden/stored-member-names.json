@@ -1,0 +1,583 @@
+{
+  "case": "stored-member-names",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/friends",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/tables",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/tables/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/tables/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/tables/{id}",
+      "status": 200,
+      "body": {
+        "em": {
+          "id": "<volatile:key>",
+          "t": "em"
+        },
+        "id": "<volatile:key>",
+        "loaded": [
+          {
+            "t": "loaded"
+          },
+          {
+            "t": "loaded"
+          }
+        ],
+        "root": [
+          {
+            "id": "<volatile:key>",
+            "t": "root"
+          },
+          {
+            "id": "<volatile:key>",
+            "t": "root"
+          }
+        ],
+        "rootRows": [
+          {
+            "id": "<volatile:key>",
+            "t": "rootRows"
+          },
+          {
+            "id": "<volatile:key>",
+            "t": "rootRows"
+          }
+        ],
+        "row": {
+          "id": "<volatile:key>",
+          "t": "row"
+        },
+        "rows": [
+          {
+            "cells": [
+              {
+                "id": "<volatile:key>",
+                "v": 1
+              }
+            ],
+            "id": "<volatile:key>",
+            "t": "rows"
+          },
+          {
+            "cells": [
+              {
+                "id": "<volatile:key>",
+                "v": 1
+              }
+            ],
+            "id": "<volatile:key>",
+            "t": "rows"
+          }
+        ],
+        "schema": [
+          {
+            "id": "<volatile:key>",
+            "t": "schema"
+          },
+          {
+            "id": "<volatile:key>",
+            "t": "schema"
+          }
+        ],
+        "title": "a",
+        "tx": [
+          "<uuid>"
+        ]
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/tables/titled/a",
+      "status": 200,
+      "body": 4
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/tables",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "em": {
+              "id": "<volatile:key>",
+              "t": "em"
+            },
+            "id": "<volatile:key>",
+            "loaded": [
+              {
+                "t": "loaded"
+              },
+              {
+                "t": "loaded"
+              }
+            ],
+            "root": [
+              {
+                "id": "<volatile:key>",
+                "t": "root"
+              },
+              {
+                "id": "<volatile:key>",
+                "t": "root"
+              }
+            ],
+            "rootRows": [
+              {
+                "id": "<volatile:key>",
+                "t": "rootRows"
+              },
+              {
+                "id": "<volatile:key>",
+                "t": "rootRows"
+              }
+            ],
+            "row": {
+              "id": "<volatile:key>",
+              "t": "row"
+            },
+            "rows": [
+              {
+                "cells": [
+                  {
+                    "id": "<volatile:key>",
+                    "v": 1
+                  }
+                ],
+                "id": "<volatile:key>",
+                "t": "rows"
+              },
+              {
+                "cells": [
+                  {
+                    "id": "<volatile:key>",
+                    "v": 1
+                  }
+                ],
+                "id": "<volatile:key>",
+                "t": "rows"
+              }
+            ],
+            "schema": [
+              {
+                "id": "<volatile:key>",
+                "t": "schema"
+              },
+              {
+                "id": "<volatile:key>",
+                "t": "schema"
+              }
+            ],
+            "title": "a",
+            "tx": [
+              "<uuid>"
+            ]
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/tables/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/tables/{id}",
+      "status": 200,
+      "body": {
+        "em": {
+          "id": "<volatile:key>",
+          "t": "em"
+        },
+        "id": "<volatile:key>",
+        "loaded": [],
+        "root": [
+          {
+            "id": "<volatile:key>",
+            "t": "root"
+          },
+          {
+            "id": "<volatile:key>",
+            "t": "root"
+          }
+        ],
+        "rootRows": [
+          {
+            "id": "<volatile:key>",
+            "t": "rootRows"
+          },
+          {
+            "id": "<volatile:key>",
+            "t": "rootRows"
+          }
+        ],
+        "row": {
+          "id": "<volatile:key>",
+          "t": "row"
+        },
+        "rows": [
+          {
+            "cells": [
+              {
+                "id": "<volatile:key>",
+                "v": 1
+              }
+            ],
+            "id": "<volatile:key>",
+            "t": "rows"
+          },
+          {
+            "cells": [
+              {
+                "id": "<volatile:key>",
+                "v": 1
+              }
+            ],
+            "id": "<volatile:key>",
+            "t": "rows"
+          }
+        ],
+        "schema": [
+          {
+            "id": "<volatile:key>",
+            "t": "schema"
+          },
+          {
+            "id": "<volatile:key>",
+            "t": "schema"
+          }
+        ],
+        "title": "b",
+        "tx": []
+      }
+    },
+    {
+      "seq": 9,
+      "method": "DELETE",
+      "path": "/api/tables/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/friends",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/sheets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/sheets/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/sheets/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/sheets/{id}",
+      "status": 200,
+      "body": {
+        "em": {
+          "id": "<volatile:key>",
+          "t": "em"
+        },
+        "id": "<volatile:key>",
+        "loaded": [
+          {
+            "t": "loaded"
+          },
+          {
+            "t": "loaded"
+          }
+        ],
+        "root": [
+          {
+            "id": "<volatile:key>",
+            "t": "root"
+          },
+          {
+            "id": "<volatile:key>",
+            "t": "root"
+          }
+        ],
+        "row": {
+          "id": "<volatile:key>",
+          "t": "row"
+        },
+        "rows": [
+          {
+            "id": "<volatile:key>",
+            "t": "rows"
+          },
+          {
+            "id": "<volatile:key>",
+            "t": "rows"
+          }
+        ],
+        "schema": [
+          {
+            "id": "<volatile:key>",
+            "t": "schema"
+          },
+          {
+            "id": "<volatile:key>",
+            "t": "schema"
+          }
+        ],
+        "title": "a",
+        "tx": [
+          "<uuid>"
+        ]
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/sheets/titled/a",
+      "status": 200,
+      "body": 4
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/sheets",
+      "status": 200,
+      "body": [
+        {
+          "em": {
+            "id": "<volatile:key>",
+            "t": "em"
+          },
+          "id": "<volatile:key>",
+          "loaded": [
+            {
+              "t": "loaded"
+            },
+            {
+              "t": "loaded"
+            }
+          ],
+          "root": [
+            {
+              "id": "<volatile:key>",
+              "t": "root"
+            },
+            {
+              "id": "<volatile:key>",
+              "t": "root"
+            }
+          ],
+          "row": {
+            "id": "<volatile:key>",
+            "t": "row"
+          },
+          "rows": [
+            {
+              "id": "<volatile:key>",
+              "t": "rows"
+            },
+            {
+              "id": "<volatile:key>",
+              "t": "rows"
+            }
+          ],
+          "schema": [
+            {
+              "id": "<volatile:key>",
+              "t": "schema"
+            },
+            {
+              "id": "<volatile:key>",
+              "t": "schema"
+            }
+          ],
+          "title": "a",
+          "tx": [
+            "<uuid>"
+          ]
+        }
+      ]
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/sheets/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 18,
+      "method": "DELETE",
+      "path": "/api/sheets/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/friends/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/friends/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "Bo"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/friends",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "Ann"
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "Bo"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 22,
+      "method": "DELETE",
+      "path": "/api/friends/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 23,
+      "method": "PATCH",
+      "path": "/api/friends",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/friends",
+        "instance": "/api/friends",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/friends",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/friends",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/tables/{id}/fill",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "f is required",
+            "pointer": "/f"
+          }
+        ],
+        "instance": "/api/tables/{id}/fill",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

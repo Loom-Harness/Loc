@@ -49,6 +49,7 @@ import {
   hydrateRootExpr,
   hydrateRootForFindAllExpr,
   partValueCollectionMap,
+  storedLocal,
   valueCollectionElementExpr,
 } from "./repository-find-hydrate.js";
 import {
@@ -202,20 +203,20 @@ function bulkLoadContainmentLines(
 ): string[] {
   return eagerContains.flatMap(({ c, part }) => {
     const childTable = tsTableConst(part.name);
-    const head = `    const ${c.name}Rows = await ${CONN}.select().from(schema.${childTable}).where(inArray(schema.${childTable}.parentId, ${ids}));`;
+    const head = `    const ${storedLocal(c.name)}Rows = await ${CONN}.select().from(schema.${childTable}).where(inArray(schema.${childTable}.parentId, ${ids}));`;
     // Load this part's OWN nested containments first (keyed by its row ids) so
     // the hydrate below can reference their `<name>ByParent` maps.  Empty for a
     // leaf part → byte-identical single-level output.
-    const nested = nestedContainLoads(part, `${c.name}Rows`, CONN, "    ", agg, ctx);
+    const nested = nestedContainLoads(part, `${storedLocal(c.name)}Rows`, CONN, "    ", agg, ctx);
     if (c.collection) {
       return [
         head,
         ...nested,
-        `    const ${c.name}ByParent = new Map<string, ${part.name}[]>();`,
-        `    for (const r of ${c.name}Rows) {`,
-        `      const list = ${c.name}ByParent.get(r.parentId) ?? [];`,
+        `    const ${storedLocal(c.name)}ByParent = new Map<string, ${part.name}[]>();`,
+        `    for (const r of ${storedLocal(c.name)}Rows) {`,
+        `      const list = ${storedLocal(c.name)}ByParent.get(r.parentId) ?? [];`,
         `      list.push(${hydrateEntityExpr(part, "r", agg, ctx)});`,
-        `      ${c.name}ByParent.set(r.parentId, list);`,
+        `      ${storedLocal(c.name)}ByParent.set(r.parentId, list);`,
         `    }`,
       ];
     }
@@ -225,10 +226,10 @@ function bulkLoadContainmentLines(
     return [
       head,
       ...nested,
-      `    const ${c.name}ByParent = new Map<string, ${part.name}>();`,
-      `    for (const r of ${c.name}Rows) {`,
-      `      if (${c.name}ByParent.has(r.parentId)) continue;`,
-      `      ${c.name}ByParent.set(r.parentId, ${hydrateEntityExpr(part, "r", agg, ctx)});`,
+      `    const ${storedLocal(c.name)}ByParent = new Map<string, ${part.name}>();`,
+      `    for (const r of ${storedLocal(c.name)}Rows) {`,
+      `      if (${storedLocal(c.name)}ByParent.has(r.parentId)) continue;`,
+      `      ${storedLocal(c.name)}ByParent.set(r.parentId, ${hydrateEntityExpr(part, "r", agg, ctx)});`,
       `    }`,
     ];
   });
@@ -255,7 +256,7 @@ function nestedContainLoads(
       const ncPart = agg.parts.find((p) => p.name === nc.partName);
       if (!ncPart) return [];
       const ncTable = tsTableConst(ncPart.name);
-      const rowsLocal = `${nc.name}Rows`;
+      const rowsLocal = `${storedLocal(nc.name)}Rows`;
       const out = [
         `${indent}const ${rowsLocal} = await ${dbExpr}.select().from(schema.${ncTable}).where(inArray(schema.${ncTable}.parentId, ${rowsVar}.map((r) => r.id)));`,
         // Recurse deeper before grouping THIS level.
@@ -263,19 +264,19 @@ function nestedContainLoads(
       ];
       if (nc.collection) {
         out.push(
-          `${indent}const ${nc.name}ByParent = new Map<string, ${ncPart.name}[]>();`,
+          `${indent}const ${storedLocal(nc.name)}ByParent = new Map<string, ${ncPart.name}[]>();`,
           `${indent}for (const r of ${rowsLocal}) {`,
-          `${indent}  const list = ${nc.name}ByParent.get(r.parentId) ?? [];`,
+          `${indent}  const list = ${storedLocal(nc.name)}ByParent.get(r.parentId) ?? [];`,
           `${indent}  list.push(${hydrateEntityExpr(ncPart, "r", agg, ctx)});`,
-          `${indent}  ${nc.name}ByParent.set(r.parentId, list);`,
+          `${indent}  ${storedLocal(nc.name)}ByParent.set(r.parentId, list);`,
           `${indent}}`,
         );
       } else {
         out.push(
-          `${indent}const ${nc.name}ByParent = new Map<string, ${ncPart.name}>();`,
+          `${indent}const ${storedLocal(nc.name)}ByParent = new Map<string, ${ncPart.name}>();`,
           `${indent}for (const r of ${rowsLocal}) {`,
-          `${indent}  if (${nc.name}ByParent.has(r.parentId)) continue;`,
-          `${indent}  ${nc.name}ByParent.set(r.parentId, ${hydrateEntityExpr(ncPart, "r", agg, ctx)});`,
+          `${indent}  if (${storedLocal(nc.name)}ByParent.has(r.parentId)) continue;`,
+          `${indent}  ${storedLocal(nc.name)}ByParent.set(r.parentId, ${hydrateEntityExpr(ncPart, "r", agg, ctx)});`,
           `${indent}}`,
         );
       }
@@ -316,8 +317,8 @@ function partValueCollectionLoads(
  *  <field>` the root `_create` references by shorthand. */
 function valueCollectionLoadLinesById(agg: EnrichedAggregateIR, ctx: BoundedContextIR): string[] {
   return valueCollectionsFor(agg).flatMap((vc) => [
-    `      const ${vc.fieldName}Rows = await tx.select().from(schema.${vc.tableConst}).where(eq(schema.${vc.tableConst}.parentId, id)).orderBy(schema.${vc.tableConst}.ordinal);`,
-    `      const ${vc.fieldName} = ${vc.fieldName}Rows.map((r) => ${valueCollectionElementExpr(vc, "r", ctx)});`,
+    `      const ${storedLocal(vc.fieldName)}Rows = await tx.select().from(schema.${vc.tableConst}).where(eq(schema.${vc.tableConst}.parentId, id)).orderBy(schema.${vc.tableConst}.ordinal);`,
+    `      const ${storedLocal(vc.fieldName)} = ${storedLocal(vc.fieldName)}Rows.map((r) => ${valueCollectionElementExpr(vc, "r", ctx)});`,
   ]);
 }
 
@@ -329,12 +330,12 @@ function bulkLoadValueCollectionLines(
   ids = "rootIds",
 ): string[] {
   return valueCollectionsFor(agg).flatMap((vc) => [
-    `    const ${vc.fieldName}Rows = await ${CONN}.select().from(schema.${vc.tableConst}).where(inArray(schema.${vc.tableConst}.parentId, ${ids})).orderBy(schema.${vc.tableConst}.ordinal);`,
-    `    const ${vc.fieldName}ByParent = new Map<string, ${vc.voName}[]>();`,
-    `    for (const r of ${vc.fieldName}Rows) {`,
-    `      const list = ${vc.fieldName}ByParent.get(r.parentId) ?? [];`,
+    `    const ${storedLocal(vc.fieldName)}Rows = await ${CONN}.select().from(schema.${vc.tableConst}).where(inArray(schema.${vc.tableConst}.parentId, ${ids})).orderBy(schema.${vc.tableConst}.ordinal);`,
+    `    const ${storedLocal(vc.fieldName)}ByParent = new Map<string, ${vc.voName}[]>();`,
+    `    for (const r of ${storedLocal(vc.fieldName)}Rows) {`,
+    `      const list = ${storedLocal(vc.fieldName)}ByParent.get(r.parentId) ?? [];`,
     `      list.push(${valueCollectionElementExpr(vc, "r", ctx)});`,
-    `      ${vc.fieldName}ByParent.set(r.parentId, list);`,
+    `      ${storedLocal(vc.fieldName)}ByParent.set(r.parentId, list);`,
     `    }`,
   ]);
 }
@@ -434,18 +435,18 @@ function txCallbackBody(
     // Nested containments of this part, loaded (keyed by its row ids) before
     // the hydrate references their `<name>ByParent` maps.  Empty for a leaf
     // part → byte-identical.
-    const nested = nestedContainLoads(part, `${c.name}Rows`, "tx", "      ", agg, ctx);
+    const nested = nestedContainLoads(part, `${storedLocal(c.name)}Rows`, "tx", "      ", agg, ctx);
     if (c.collection) {
       return [
-        `      const ${c.name}Rows = await tx.select().from(schema.${childTable}).where(eq(schema.${childTable}.parentId, id));`,
+        `      const ${storedLocal(c.name)}Rows = await tx.select().from(schema.${childTable}).where(eq(schema.${childTable}.parentId, id));`,
         ...nested,
-        `      const ${c.name} = ${c.name}Rows.map((r) => ${hydrateEntityExpr(part, "r", agg, ctx)});`,
+        `      const ${storedLocal(c.name)} = ${storedLocal(c.name)}Rows.map((r) => ${hydrateEntityExpr(part, "r", agg, ctx)});`,
       ];
     }
     return [
-      `      const ${c.name}Rows = await tx.select().from(schema.${childTable}).where(eq(schema.${childTable}.parentId, id)).limit(1);`,
+      `      const ${storedLocal(c.name)}Rows = await tx.select().from(schema.${childTable}).where(eq(schema.${childTable}.parentId, id)).limit(1);`,
       ...nested,
-      `      const ${c.name} = ${c.name}Rows.length > 0 ? ${hydrateEntityExpr(part, `${c.name}Rows[0]!`, agg, ctx)} : null;`,
+      `      const ${storedLocal(c.name)} = ${storedLocal(c.name)}Rows.length > 0 ? ${hydrateEntityExpr(part, `${storedLocal(c.name)}Rows[0]!`, agg, ctx)} : null;`,
     ];
   });
   // Load reference collections (`T id[]`) from their join tables.
@@ -454,8 +455,8 @@ function txCallbackBody(
     const ownerCol = joinColumnName(assoc.ownerFk);
     const targetCol = joinColumnName(assoc.targetFk);
     return [
-      `      const ${assoc.fieldName}Rows = await tx.select({ id: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(eq(schema.${joinConst}.${ownerCol}, id)).orderBy(schema.${joinConst}.${targetCol});`,
-      `      const ${assoc.fieldName} = ${assoc.fieldName}Rows.map((r) => ${T.Ids}.${assoc.targetAgg}Id(r.id));`,
+      `      const ${storedLocal(assoc.fieldName)}Rows = await tx.select({ id: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(eq(schema.${joinConst}.${ownerCol}, id)).orderBy(schema.${joinConst}.${targetCol});`,
+      `      const ${storedLocal(assoc.fieldName)} = ${storedLocal(assoc.fieldName)}Rows.map((r) => ${T.Ids}.${assoc.targetAgg}Id(r.id));`,
     ];
   });
   return [
