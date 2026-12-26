@@ -192,6 +192,7 @@ const TS_SYM = {
   ValueObjectInvariantError: tsNamed(NODE_MODULES.errors, "ValueObjectInvariantError"),
   DisallowedError: tsNamed(NODE_MODULES.errors, "DisallowedError"),
   ForbiddenError: tsNamed(NODE_MODULES.errors, "ForbiddenError"),
+  withoutParams: tsNamed(NODE_MODULES.errors, "withoutParams"),
   serve: tsNamed(NODE_MODULES.route, "serve"),
   ExternHandlerError: tsNamed(NODE_MODULES.errors, "ExternHandlerError"),
   beginEffectKeys: tsNamed(resourceModule("api-clients"), "beginEffectKeys"),
