@@ -1,0 +1,46 @@
+// Which route's rule a request is held to, where two patterns fit one path
+// (docs/auth.md → "Routes answered without sign-in").  `route-match.mjs` calls
+// the generated node code with and without a token.
+//
+//   - `Notice` is read without sign-in, so `GET /notices/{id}` is anonymous;
+//     `GET /notices/summary` is not, and its path fits both.
+//   - `Task` needs sign-in, so `GET /tasks/{id}` does; `GET /tasks/open` is
+//     anonymous, and its path fits both.
+system RouteMatch {
+  user { id: string }
+  auth {
+    enforcement: opt
+    oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") }
+  }
+  subdomain Town {
+    context Board has handlers {
+      aggregate Notice is optimisticallyConcurrent has crud { title: string }
+      aggregate Task is optimisticallyConcurrent has crud { title: string }
+      query Summary { }
+      query Open { }
+      response Line { text: string }
+      queryHandler GetSummary(q: Summary): Line { return Line { text: "summary" } }
+      queryHandler GetOpen(q: Open): Line requires true { return Line { text: "open" } }
+      policy { read Notice requires true }
+    }
+  }
+  api TownApi has routes(of: Town) {
+    route GET "/notices/summary" -> Board.GetSummary
+    route GET "/tasks/open" -> Board.GetOpen
+  }
+  storage primary { type: postgres }
+  resource state { for: Board, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Board]
+    dataSources: [state]
+    serves: TownApi
+    port: 4000
+    auth: required
+  }
+}
+
+language Domain {
+  term Notice { plural: Notices }
+  term Task { plural: Tasks }
+}
