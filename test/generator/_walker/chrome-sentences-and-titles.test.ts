@@ -63,15 +63,20 @@ describe("form success sentences are catalog messages", () => {
     ["svelte", "flowbite", "new/+page.svelte", "run/+page.svelte"],
   ];
   for (const [framework, pack, createPage, runPage] of PACKS) {
+    // The reference pack says one word after a workflow, as after an operation.
+    const [ranKey, ran] =
+      pack === "shadcn"
+        ? ["chrome.operationDone", "Done"]
+        : ["chrome.completed.Fulfil", "Fulfil completed"];
     it(`${framework}/${pack}: created + completed are keyed sentences`, async () => {
       const files = await generateSystemFiles(forReferencePair(system(framework, pack, FORMS)));
       const catalog = catalogOf(files);
       expect(catalog["chrome.created.Order"]).toBe("Order created");
-      expect(catalog["chrome.completed.Fulfil"]).toBe("Fulfil completed");
+      expect(catalog[ranKey]).toBe(ran);
       const created = [...files].find(([p]) => p.endsWith(createPage))?.[1] ?? "";
       const run = [...files].find(([p]) => p.endsWith(runPage))?.[1] ?? "";
       expect(created).toContain('t("chrome.created.Order", "Order created")');
-      expect(run).toContain('t("chrome.completed.Fulfil", "Fulfil completed")');
+      expect(run).toContain(`t("${ranKey}", "${ran}")`);
     });
   }
 });

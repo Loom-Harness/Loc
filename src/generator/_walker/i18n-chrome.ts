@@ -631,8 +631,11 @@ export function sentenceChromeNamesForUi(ui: UiIR, scope?: FormSentenceScope): s
         const runs = ofName(e, "runs");
         const wf = workflows.get(runs ?? "");
         if (wf) collectFormLeaves(wf.params, vos, leaves);
-        if (runs && wants("completed") && !hasCustomSubmit(e))
-          names.add(sentenceChromeName("completed", runs));
+        if (runs && !hasCustomSubmit(e)) {
+          // Both, when a system renders the ui through packs that differ.
+          if (wants("completed")) names.add(sentenceChromeName("completed", runs));
+          if (wants("operationDone")) names.add("operationDone");
+        }
       }
     });
   const visitStmt = (stmt: StmtIR) =>
