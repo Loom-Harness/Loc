@@ -49,7 +49,7 @@ import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { wireCode, wireStatus } from "../util/wire-policy.js";
 import { handlerFor } from "./command-bus.js";
 import type { Entry } from "./entry-surface.js";
-import { type CallDoor, callGates, routedGates } from "./gate-ladder.js";
+import { type CallDoor, callGates, routedRefusals } from "./gate-ladder.js";
 import { type ScopedReference, scopedReferences } from "./ref-scope.js";
 import { declaredHandler, type RoutedHandler } from "./route-handler.js";
 import { type RowScopeTarget, workflowInstanceTarget } from "./route-scope.js";
@@ -333,7 +333,8 @@ function gateSources(
   door: CallDoor,
 ): Map<ExprIR, string> {
   const out = new Map<ExprIR, string>();
-  for (const g of routed ? routedGates(routed.routed, routed.ctx) : []) out.set(g.expr, g.source);
+  for (const g of routed ? routedRefusals(routed.routed, routed.ctx) : [])
+    out.set(g.expr, g.source);
   const ops = agg ? [...agg.operations, ...(agg.creates ?? []), ...(agg.destroys ?? [])] : [];
   for (const op of ops) {
     for (const st of op.statements) {

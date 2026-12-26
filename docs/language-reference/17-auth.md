@@ -528,6 +528,36 @@ policy {
 
 An anonymous caller has no tenant, so in a tenant system such a route may not reach tenant-owned rows — its own aggregate's, any its body reads or writes, or any written by a command its body sends (`loom.anonymous-route-tenant-data`). It may not start a workflow that keeps an instance either: an instance belongs to its starter's tenant. To take an anonymous request into a tenant, store it in a tenant-less aggregate and let a listener on its event bring it in ([how-do-i](../how-do-i.md)). A folded projection's rows are tenant-owned too, unless every event it folds belongs to no tenant: then its own route, and a projection over it, may be anonymous. The served OpenAPI document marks no security requirement on these routes. Rendered on `platform: node`; a frozen backend still signs the caller in on such a route (a known difference that fails closed: 401 for an anonymous caller).
 
+#### Work a visitor may not do themselves
+
+A public route often has to do what no visitor may do: a booking form creates a booking, while `create` and `confirm` stay closed to everyone but staff. Leave the operations gated, and let the public handler run them as a [service principal](#service-principals):
+
+```ddd
+roles { booker }
+user Booker { role: booker }
+
+operation confirm(amount: int) requires currentUser.role == booker { … }     // on Booking
+
+commandHandler PlaceBooking(cmd: RequestBooking) requires true {
+  with currentUser = Booker {
+    let b = Booking.get(cmd.id)
+    b.confirm(amount: cmd.amount)
+  }
+}
+```
+
+```ts
+// node, desk/dispatch.ts (logging left out)
+if (!(true)) throw new ForbiddenError("Forbidden: true");
+await runAsPrincipal({ service: "Booker" }, { site: "Desk:671" }, async (currentUser) => {
+  const b = await bookings.getById(cmd.id);
+  const changedB = await confirmBooking(work, b, cmd.amount); // its gate asks Booker's role
+  await bookings.save(changedB);
+});
+```
+
+`POST /book` answers a caller without a token; `POST /bookings/{id}/confirm` still answers them 401, and a signed-in guest 403. A gate is judged for whoever makes the call: one inside the block, the read policy of what the block reads included, is checked for `Booker` where the block runs, and neither closes the route nor asks for sign-in. A read or a call outside the block is the visitor's, so its gate closes the route again. The tenant rule above holds for the block too.
+
 **No principal, no gate.** A `requires` gate (or a principal-reading lifecycle stamp such as `is attributed`'s `createdBy := currentUser`) on a deployable without `auth: required` would emit an unbound identifier and fail to compile — so it is caught first: `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth`.
 
 ## Named `policy` functions
@@ -1173,6 +1203,8 @@ Two diagnostics follow from the rule:
 
 `with currentUser = Janitor { … }` runs a block as it, in any workflow or handler body: inside, `currentUser.role` is `janitor` and `currentUser.permissions` are that role's grants. `with currentUser = cause { … }` runs a block as the user whose request raised the event, with their membership role in the frame's tenant (a timer tick, an event delivered from another tenant, and a tenant the cause did not work in, entered with `with currentTenant`, have no cause: the block's principal holds no role and no permission). A cause with no active membership there entered the tenant by a registry rule (`allow on <Registry> when …`), or may no longer enter it: the rule is re-read under the cause's copy (id, home tenant, role, permissions — a rule on any other claim refuses). Still admitted, the block runs with no role and the cause's token permissions; refused, the block fails, and a relayed event lands in the dead letters. Neither changes the operating tenant or `causedBy`, and neither is `isSystem`.
 
+A gate in the block is judged for the block's principal, at the place it stands, and says nothing about the route's caller. One a service principal can never pass (another role, a permission its role does not grant, a claim it does not carry) is refused when the model is compiled: `loom.service-gate-unsatisfiable`.
+
 ```ddd
 roles { clerk grants [ordersRead]  janitor grants [ordersArchive] }
 user Janitor { role: janitor }
@@ -1204,6 +1236,7 @@ Every entry writes one structured `principal-override` log line (principal, site
 | --- | --- |
 | A setting other than `role`, a missing or repeated `role`, or two principals with one name | `loom.role-service-principal` |
 | The role is not in the catalogue | `loom.role-unknown` |
+| A gate in `with currentUser = Janitor { … }` that `janitor` can never pass | `loom.service-gate-unsatisfiable` |
 | `with currentUser = X` where `X` is neither `cause` nor a declared principal | `loom.with-provider` |
 | `with currentUser` on a frozen backend | `loom.target-frozen-unsupported` |
 

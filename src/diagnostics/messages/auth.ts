@@ -257,7 +257,7 @@ export const messages = {
     method: unknown;
     path: unknown;
   }) =>
-    `denyByDefault: ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` to its header (use \`requires true\` to allow anonymous access).`,
+    `denyByDefault: ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` to its header. For anonymous access write \`requires true\`, and run what its caller may not do themselves as a service principal: \`user Booker { role: booker }\` in the system, \`with currentUser = Booker { … }\` in the body. A gate in the block is checked for \`Booker\`, so the operations it calls stay closed to everyone else.`,
   "loom.default-deny-ungated#denybydefault-handler-extern": (p: {
     kind: unknown;
     ctx: unknown;

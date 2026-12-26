@@ -477,6 +477,7 @@ loom.serves-on-frontend
 loom.serves-required
 loom.serves-route-duplicate
 loom.serves-unknown-api
+loom.service-gate-unsatisfiable
 loom.settle-fail-send-unknown
 loom.settle-park-subject
 loom.settle-placement

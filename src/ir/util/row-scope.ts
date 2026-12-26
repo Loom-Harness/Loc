@@ -410,6 +410,57 @@ export function systemRefuses(gate: ExprIR): boolean {
   return foldConst(systemReading(gate)) === false;
 }
 
+/** What is known of a service principal when a model is compiled. */
+export interface KnownPrincipal {
+  readonly role: string;
+  /** The permissions its role grants, as runtime strings. */
+  readonly grants: readonly string[];
+  /** The claims that hold a value nobody knows until a request runs: its id and the
+   *  tenant it works in.  It carries no other claim. */
+  readonly unknown: ReadonlySet<string>;
+}
+
+/** True when no data can make a gate admit the service principal `p`. */
+export function serviceRefuses(gate: ExprIR, p: KnownPrincipal): boolean {
+  return foldConst(serviceReading(gate, p)) === false;
+}
+
+/** `e` with every test of the principal that `p` decides replaced by its answer. */
+function serviceReading(e: ExprIR, p: KnownPrincipal): ExprIR {
+  const go = (x: ExprIR) => serviceReading(x, p);
+  const truth = (b: boolean) => (b ? TRUE : FALSE);
+  if (e.kind === "paren") return paren(go(e.inner));
+  if (e.kind === "unary" && e.op === "!") return notExpr(go(e.operand));
+  if (e.kind === "binary" && (e.op === "&&" || e.op === "||")) {
+    return { ...e, left: go(e.left), right: go(e.right) };
+  }
+  if (e.kind === "member" && isIsSystem(e)) return FALSE;
+  if (
+    e.kind === "method-call" &&
+    e.member === "contains" &&
+    isClaim(e.receiver) &&
+    !p.unknown.has(e.receiver.member)
+  ) {
+    const [arg] = e.args;
+    if (e.receiver.member !== "permissions") return FALSE;
+    return arg?.kind === "literal" ? truth(p.grants.includes(String(arg.value))) : e;
+  }
+  if (e.kind === "binary" && (e.op === "==" || e.op === "!=")) {
+    const claim = [e.left, e.right].find((x) => isClaim(x) || isIsSystem(x));
+    const other = claim === e.left ? e.right : e.left;
+    if (claim?.kind !== "member" || other.kind !== "literal") return e;
+    const answer = (same: boolean) => truth(same === (e.op === "=="));
+    if (isIsSystem(claim)) return answer(other.value === "false");
+    if (claim.member === "role") return answer(other.lit === "string" && other.value === p.role);
+    // A claim it does not carry reads as empty or as null, which only a test for that
+    // value can tell from a real one.
+    const isEmpty = other.lit === "null" || other.value === "";
+    if (p.unknown.has(claim.member) || other.lit !== "string" || isEmpty) return e;
+    return answer(false);
+  }
+  return e;
+}
+
 /** A gate body the system principal reads: `isSystem` true, claims absent. */
 function systemReading(gate: ExprIR): ExprIR {
   return substituteSystem(authzTruth(gate, "admit"), { isSystem: true, claimsAbsent: true });

@@ -123,6 +123,7 @@ import {
   validateSensitiveServed,
   validateSensitivityCatalogue,
 } from "./checks/sensitivity-checks.js";
+import { validateServicePrincipalGates } from "./checks/service-principal-gate-checks.js";
 import { validateSignOutAuth } from "./checks/sign-out-checks.js";
 import { validateSnapshotCalls } from "./checks/snapshot-checks.js";
 import { validateStores } from "./checks/store-checks.js";
@@ -596,6 +597,7 @@ function validateLoomModelIn(
       host,
       member?.context === c ? member.aggregate.name : undefined,
     );
+    validateServicePrincipalGates(withReadsBeforeWrites(c, live), host, diags);
     validateSeedGates(c, diags);
     validateObserverGates(c, diags);
     // `ignoring tenantOwned` widens a read; it admits no write outside a

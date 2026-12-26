@@ -155,6 +155,7 @@ export {
   readLadder,
   readLadderGates,
   routedGates,
+  routedRefusals,
 } from "./gate-ladder.js";
 export {
   type AuditedWrite,

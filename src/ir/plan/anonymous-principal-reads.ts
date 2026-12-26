@@ -25,6 +25,7 @@ import type {
 } from "../types/loom-ir.js";
 import { aggregateArg, exprUsesCurrentUser } from "../types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
+import { callerStatements } from "../util/run-as.js";
 import { classifyTenantStance } from "../util/tenant-stance.js";
 import {
   walkStmtExprsDeep,
@@ -160,7 +161,7 @@ class RouteReads {
    *  with a principal bound and are not read. */
   body(site: string, statements: readonly WorkflowStmtIR[], returnValue?: ExprIR): void {
     if (readsUser(returnValue)) this.note(site);
-    for (const read of workflowBodyReads(statements, this.ctx, [returnValue])) {
+    for (const read of workflowBodyReads(callerStatements(statements), this.ctx, [returnValue])) {
       this.rowFilters(read.aggName, read.ignoring);
     }
     for (const s of statements) this.bodyStatement(site, s);

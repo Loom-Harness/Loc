@@ -1,0 +1,74 @@
+// A visitor who is not signed in books through a public handler (`requires true`) whose
+// block runs as the service principal `Clerk`.  Every operation the block calls stays
+// closed to that visitor on its own route: 401 without a token, 403 for a signed-in
+// caller without the role.  The answers without a token are the fixture's authz ladder:
+// a `test e2e` block has one principal and it signs in.
+// `service-principal-gates.ddd` has the gates in the block themselves.
+//
+// The deployable platform is substituted per leg.
+system ServicePrincipalAnonymous {
+  roles { agent }
+  user {
+    id: string
+    role: string
+  }
+  user Clerk { role: agent }
+  auth {
+    provider: keycloak
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+    }
+    claims: { role: "realm_access.roles" }
+  }
+  subdomain Desk {
+    context Desk has handlers {
+      aggregate Booking is optimisticallyConcurrent {
+        guest: string
+        amount: int = 0
+        create(guest: string) requires currentUser.role == agent { guest := guest }
+        operation confirm(amount: int) requires currentUser.role == agent { amount := amount }
+      }
+      policy { read Booking requires currentUser.role == agent }
+
+      command RequestBooking { guest: string  amount: int }
+      commandHandler PlaceBooking(cmd: RequestBooking) requires true {
+        with currentUser = Clerk {
+          let b = Booking.create(guest: cmd.guest)
+          b.confirm(amount: cmd.amount)
+        }
+      }
+
+      command PublicConfirm { id: Booking id  amount: int }
+      commandHandler ConfirmPublic(cmd: PublicConfirm) requires true {
+        with currentUser = Clerk {
+          let b = Booking.get(cmd.id)
+          b.confirm(amount: cmd.amount)
+        }
+      }
+    }
+  }
+  api DeskApi has routes(of: Desk) {
+    route POST "/book" send Desk.RequestBooking
+    route POST "/book/{id}/confirm" send Desk.PublicConfirm
+  }
+  storage pg { type: postgres }
+  resource deskState { for: Desk, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desk]
+    dataSources: [deskState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "an agent sees what the public route booked" against d {
+    DeskApi.placeBooking(guest: "gus", amount: 2)
+    let b = DeskApi.listBookings().items.first
+    expect(b.amount).toBe(2)
+    DeskApi.confirmPublic(id: b.id, amount: 4)
+    expect(DeskApi.getBookingById(id: b.id).amount).toBe(4)
+  }
+}
+language Domain { term Booking { plural: Bookings } }

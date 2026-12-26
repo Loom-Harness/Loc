@@ -68,6 +68,7 @@ import {
   type RequiresStmtIR,
 } from "../util/op-gates.js";
 import { BY_ID_FIND_NAME, byIdRouteFind } from "../util/read-gates.js";
+import { eachStmtAs } from "../util/run-as.js";
 import { mapExprChildren, walkExprDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { lookupOp } from "./operation-lookup.js";
 import type { RoutedHandler } from "./route-handler.js";
@@ -714,6 +715,11 @@ function loadOf(
 export interface BodyGate {
   readonly expr: ExprIR;
   readonly source: string;
+  /** The service principal it is judged for, inside a `with currentUser = <Name>` block;
+   *  absent where it is judged for the body's own caller. */
+  readonly service?: string;
+  /** The statement that owes it. */
+  readonly at: WorkflowStmtIR;
 }
 
 /** Every `requires` a body evaluates, in source order: its own `requires`
@@ -726,29 +732,35 @@ export function bodyRequires(
   entry: BodyEntry,
 ): BodyGate[] {
   const out: BodyGate[] = [];
-  const add = (g: { expr: ExprIR; source: string }) => out.push({ expr: g.expr, source: g.source });
   const addressed = addressedLoads(statements, ctx, door, entry);
-  for (const top of statements) {
-    walkWorkflowStmtsDeep(top, (s) => {
-      if (s.kind === "requires") add(s);
-      for (const g of byIdReadGates(s, statements, ctx, door, entry)) add(g);
-      const read = addressed.get(s);
-      if (read) add(read);
-      for (const g of callGates(s, ctx, door)) add(g);
-    });
-  }
+  eachStmtAs(statements, (s, service) => {
+    const add = (g: { expr: ExprIR; source: string }) =>
+      out.push({ expr: g.expr, source: g.source, at: s, ...(service ? { service } : {}) });
+    if (s.kind === "requires") add(s);
+    for (const g of byIdReadGates(s, statements, ctx, door, entry)) add(g);
+    const read = addressed.get(s);
+    if (read) add(read);
+    for (const g of callGates(s, ctx, door)) add(g);
+  });
   return out;
 }
 
-/** The gates a routed handler's route refuses with 403, on the `domain`
+/** Every gate that can answer a routed handler's route with 403, on the `domain`
  *  rung: everything its body evaluates at the request door, as the route's
  *  entry — a `queryHandler` answers a read, so its by-id reads owe the read
  *  deny; a `commandHandler` a write.  The route's declared statuses
- *  (`routedErrorStatuses`) and its declared rules (`entrySurface`) both read
- *  this list, so a route that refuses a caller declares the 403 on every
- *  backend's document and the reference alike. */
-export function routedGates(routed: RoutedHandler, ctx: BodyGateCtx): BodyGate[] {
+ *  (`routedErrorStatuses`) read this list: a gate judged for a service principal
+ *  answers the same 403 when it refuses. */
+export function routedRefusals(routed: RoutedHandler, ctx: BodyGateCtx): BodyGate[] {
   return bodyRequires(routed.handler.statements, ctx, "request", routed.kind);
+}
+
+/** The gates among them that are judged for the route's own caller, which are the
+ *  route's declared rules (`entrySurface`).  A gate inside a block that runs as a
+ *  service principal says nothing about the caller, so it neither closes the route nor
+ *  asks for sign-in; it runs where it stands. */
+export function routedGates(routed: RoutedHandler, ctx: BodyGateCtx): BodyGate[] {
+  return routedRefusals(routed, ctx).filter((g) => g.service === undefined);
 }
 
 /** A call gate a body runs ahead of its call, next to the by-id load of the

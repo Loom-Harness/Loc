@@ -1,0 +1,87 @@
+{
+  "title": "a public handler (`requires true`) runs its work as a service principal: a visitor with no token books through it, and the operations it calls stay closed to them",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzLadder": {
+    "//": "No `test e2e` can pose a caller without a token.  The two public routes answer every caller; the create and the operation they call answer 401 without a token and 403 to a visitor.",
+    "seed": {
+      "path": "/api/bookings",
+      "body": {
+        "guest": "ladder"
+      }
+    },
+    "gated": [
+      {
+        "label": "public booking",
+        "method": "POST",
+        "path": "/api/book",
+        "body": {
+          "guest": "gus",
+          "amount": 2
+        },
+        "arms": {
+          "anonymous": 204,
+          "unauthorized": 204,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "public confirm",
+        "method": "POST",
+        "path": "/api/book/{id}/confirm",
+        "body": {
+          "amount": 3
+        },
+        "arms": {
+          "anonymous": 204,
+          "unauthorized": 204,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "direct create still signs in",
+        "method": "POST",
+        "path": "/api/bookings",
+        "body": {
+          "guest": "gus"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "direct confirm still signs in",
+        "method": "POST",
+        "path": "/api/bookings/{id}/confirm",
+        "body": {
+          "amount": 4
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "read by id still signs in",
+        "method": "GET",
+        "path": "/api/bookings/{id}",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      }
+    ]
+  }
+}

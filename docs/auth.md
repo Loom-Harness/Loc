@@ -460,6 +460,8 @@ await runAsPrincipal({ service: "Janitor" }, { site: "Sales:1663" }, async (curr
 });
 ```
 
+A gate in the block is judged for the block's principal. It does not close the route that runs the block, so a public handler (`requires true`) can do gated work as a service principal; a gate the principal can never pass is `loom.service-gate-unsatisfiable`.
+
 A `with` block, of `currentUser` or `currentTenant`, saves the rows it changes at its own end, and a row the body changed ahead of it is saved just before it. Each change is recorded, stamped and written as the principal and in the tenant that made it.
 
 An unknown role is `loom.role-unknown`; a setting other than `role`, a missing role or a duplicate principal is `loom.role-service-principal`. Rendered on `platform: node`; the frozen backends refuse the `with` block. The reference is [`language-reference/17-auth.md`](language-reference/17-auth.md#service-principals).
@@ -2918,7 +2920,10 @@ exactly when it reaches one of the routes the entry surface marks anonymous
 - `/metrics`, `/openapi.json` and `/info`, which check the scrape token instead
   (`SCRAPE_TOKEN`, [observability](observability.md));
 - the dev-only test reset, and the OIDC sign-in handshake under `auth { oidc }`;
-- every route whose only gate is `requires true` (an anonymous caller has no
+- every route whose only gate is `requires true`, not counting the gates inside a
+  `with currentUser = <service principal>` block, which are judged for that principal
+  ([how to write one](language-reference/17-auth.md#work-a-visitor-may-not-do-themselves);
+  an anonymous caller has no
   tenant, so such a route reaches no tenant-owned rows and starts no workflow
   that keeps an instance: `loom.anonymous-route-tenant-data`).
 

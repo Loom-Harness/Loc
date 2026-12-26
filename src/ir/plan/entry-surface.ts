@@ -63,6 +63,7 @@ import { lifecycleGates, operationGates, type RequiresStmtIR } from "../util/op-
 import { declaringContext } from "../util/projection-source.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
+import { callerStatements, eachStmtAs } from "../util/run-as.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { commandStarts, workflowRunPath } from "../util/workflow-command-route.js";
@@ -876,8 +877,8 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
           // whether it is open to a caller who is not signed in.
           checks: bodyLadder([
             ...workflowGates(start.statements, ctx, "start"),
-            ...sentHandlers(start, contexts).flatMap((s) =>
-              routedGates(s.routed, s.context).map((g) => g.expr),
+            ...sentHandlers({ statements: callerStatements(start.statements) }, contexts).flatMap(
+              (s) => routedGates(s.routed, s.context).map((g) => g.expr),
             ),
           ]),
           maskPoints: responsePoints(start.returnType, ctx, contexts, parked),
@@ -1444,23 +1445,23 @@ function commandCreates(wf: WorkflowIR) {
   return wf.creates.filter((c) => c.triggerKind === "command");
 }
 
-/** Every `requires` a workflow body evaluates at `door`, in source order: its
- *  own `requires` statements and the lifecycle gates of each row it creates
- *  (`start` only) or removes. */
+/** Every `requires` a workflow body evaluates for its own caller at `door`, in source
+ *  order: its own `requires` statements and the lifecycle gates of each row it creates
+ *  (`start` only) or removes.  One inside a block that runs as a service principal is
+ *  judged for that principal, where it stands. */
 function workflowGates(
   statements: readonly WorkflowStmtIR[],
   ctx: Pick<BoundedContextIR, "aggregates">,
   door: CallDoor = "in-process",
 ): ExprIR[] {
   const out: ExprIR[] = [];
-  for (const top of statements) {
-    walkWorkflowStmtsDeep(top, (s) => {
-      if (s.kind === "requires") out.push(s.expr);
-      if (s.kind === "repo-delete" || s.kind === "factory-let") {
-        out.push(...callGates(s, ctx, door).map((g) => g.expr));
-      }
-    });
-  }
+  eachStmtAs(statements, (s, service) => {
+    if (service !== undefined) return;
+    if (s.kind === "requires") out.push(s.expr);
+    if (s.kind === "repo-delete" || s.kind === "factory-let") {
+      out.push(...callGates(s, ctx, door).map((g) => g.expr));
+    }
+  });
   return out;
 }
 

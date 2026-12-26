@@ -1,0 +1,99 @@
+// `loom.service-gate-unsatisfiable`: a block that runs as a service principal
+// (`with currentUser = Booker { … }`) reaches a gate that principal can never pass.
+//
+// A gate is judged for whoever makes the call, so one in the block neither closes the
+// entry's route nor asks its caller to sign in: it runs in the block, for the principal.
+// What the principal holds is written in the model (its role and that role's grants), so
+// a gate those can never satisfy would refuse every run.
+//
+// The gates are the block's own `requires`, the read policy of what it reads, those of
+// the operations, creates and removes it calls, and those the handler of a command it
+// sends runs.
+
+import { diagMessage } from "../../../diagnostics/messages.js";
+import { principalIdField } from "../../../util/principal.js";
+import { effectivePermissions } from "../../plan/effective-permissions.js";
+import { bodyRequires, type CallDoor } from "../../plan/gate-ladder.js";
+import type { BoundedContextIR, SystemIR } from "../../types/loom-ir.js";
+import { type Body, eachContextBody, entryName } from "../../util/bodies.js";
+import { type KnownPrincipal, serviceRefuses } from "../../util/row-scope.js";
+import { eachStmtAs } from "../../util/run-as.js";
+import type { LoomDiagnostic } from "./diagnostic.js";
+import { sentGates } from "./reactor-principal-checks.js";
+
+/** The door a body's calls run at, for a body whose statements can hold the block. */
+function doorOf(b: Body): CallDoor | undefined {
+  switch (b.kind) {
+    case "command-handler":
+    case "query-handler":
+      return "request";
+    case "workflow-create":
+      return b.decl.triggerKind === "command" ? "start" : "in-process";
+    case "workflow-reactor":
+      return "in-process";
+    default:
+      return undefined;
+  }
+}
+
+function knownPrincipals(sys: SystemIR): ReadonlyMap<string, KnownPrincipal> {
+  const unknown = new Set(
+    [sys.user && principalIdField(sys.user), sys.tenancy?.claimField, "operatingTenant"].filter(
+      (c): c is string => typeof c === "string",
+    ),
+  );
+  const granted = effectivePermissions(sys);
+  return new Map(
+    (sys.servicePrincipals ?? []).map((sp) => [
+      sp.name,
+      {
+        role: sp.role,
+        grants: granted?.grants.find((r) => r.role === sp.role)?.grants ?? [],
+        unknown,
+      },
+    ]),
+  );
+}
+
+export function validateServicePrincipalGates(
+  ctx: BoundedContextIR,
+  sys: SystemIR | undefined,
+  diags: LoomDiagnostic[],
+): void {
+  const known = sys ? knownPrincipals(sys) : new Map<string, KnownPrincipal>();
+  if (known.size === 0) return;
+  eachContextBody(ctx, {}, (b) => {
+    const door = b.form === "workflow" ? doorOf(b) : undefined;
+    if (b.form !== "workflow" || door === undefined) return;
+    const seen = new Set<string>();
+    const judge = (
+      gate: { expr: Parameters<typeof serviceRefuses>[0]; source: string },
+      service: string,
+      at: { origin?: LoomDiagnostic["origin"] },
+    ): void => {
+      const p = known.get(service);
+      const key = `${service}/${gate.source}`;
+      if (!p || seen.has(key) || !serviceRefuses(gate.expr, p)) return;
+      seen.add(key);
+      diags.push({
+        severity: "error",
+        code: "loom.service-gate-unsatisfiable",
+        message: diagMessage("loom.service-gate-unsatisfiable", {
+          entry: entryName(b),
+          principal: service,
+          role: p.role,
+          gate: gate.source.replace(/^requires\s+/, ""),
+        }),
+        source: `${ctx.name}/${entryName(b)}`,
+        origin: at.origin ?? ctx.origin,
+      });
+    };
+    const entry = b.kind === "query-handler" ? "query" : "command";
+    for (const g of bodyRequires(b.stmts, ctx, door, entry))
+      if (g.service !== undefined) judge(g, g.service, g.at);
+    eachStmtAs(b.stmts, (s, service) => {
+      if (service === undefined || s.kind !== "send" || s.context !== ctx.name) return;
+      for (const g of sentGates(s.record, ctx)) judge(g, service, s);
+    });
+  });
+}

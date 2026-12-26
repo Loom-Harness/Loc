@@ -14,7 +14,7 @@
 
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { resolveErrorStatus } from "../../util/error-defaults.js";
-import { routedGates } from "../plan/gate-ladder.js";
+import { routedRefusals } from "../plan/gate-ladder.js";
 import { UPSTREAM_FAILED } from "../plan/ports.js";
 import { entryLimits, RATE_LIMITED_STATUS } from "../plan/rate-limit.js";
 import { bodyReachesDelete, referencedDeleteAnswer } from "../plan/referenced-delete.js";
@@ -304,7 +304,7 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
  *   - the context's not-found status (`httpStatus NotFound` resolved), where
  *     the body loads a row that may be absent, or the route refuses the
  *     `null` of a single-row `T?` result (`routedAbsenceAnswers404`);
- *   - 403 where the body refuses a caller (`routedGates`: its own
+ *   - 403 where the body refuses a caller (`routedRefusals`: its own
  *     `requires`, its call-site gates, a query's by-id read deny);
  *   - 409 where the route reads `If-Match` (`routeConcurrency`) and where an
  *     operation's `when` refuses;
@@ -331,7 +331,7 @@ export function routedErrorStatuses(
   const isQuery = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR);
   const answers = bodyAnswers(h, ctx);
   const routed = routeHandler(route, ctx);
-  const gated = routed !== undefined && routedGates(routed, ctx).length > 0;
+  const gated = routed !== undefined && routedRefusals(routed, ctx).length > 0;
   const overrides = ctx.structuralErrorStatuses;
   const statuses = [
     ...(hasBody ? [wireStatus("malformed-body"), wireStatus("unsupported-media-type")] : []),

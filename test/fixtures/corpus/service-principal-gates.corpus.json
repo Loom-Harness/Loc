@@ -1,0 +1,13 @@
+{
+  "title": "a gate inside `with currentUser = Booker { … }` is judged for `Booker`, where the block runs: it closes no route and is never skipped",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

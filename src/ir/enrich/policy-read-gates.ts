@@ -31,6 +31,7 @@ import type {
 } from "../types/loom-ir.js";
 import { type HandlerActionContext, handlerAction } from "../util/handler-action.js";
 import { BY_ID_FIND_NAME, DEFAULT_DENY_GATE } from "../util/read-gates.js";
+import { blockStatements, callerStatements, mapServiceBlocks } from "../util/run-as.js";
 import {
   walkExprDeep,
   walkStmtExprsDeep,
@@ -229,19 +230,48 @@ function withReadGates<H extends QueryHandlerIR | CommandHandlerIR>(
   byAggregate: Map<string, PolicyReadGateIR>,
   /** The names (aggregates, resources) the handler reads. */
   reads: readonly string[],
+  services: readonly DomainServiceIR[],
   /** The gate's source text when the handler is one aggregate read: the
    *  read's name, which the 403 detail spells. */
   read?: string,
 ): H {
   if (h.extern) return h;
-  const statements = gatedStatements(h.statements, byAggregate, reads, read);
+  const statements = gatedStatements(h.statements, byAggregate, reads, services, read);
   return statements === h.statements ? h : { ...h, statements };
 }
+
+/** `body` with the read gates its caller owes ahead of it, and at the head of each block
+ *  that runs as a service principal the ones that principal owes: a read is gated for
+ *  whoever makes it.  Returns the same array when nothing is owed. */
+function gatedStatements(
+  body: WorkflowStmtIR[],
+  byAggregate: ReadonlyMap<string, PolicyReadGateIR>,
+  /** What the caller reads. */
+  reads: readonly string[],
+  services: readonly DomainServiceIR[],
+  read?: string,
+): WorkflowStmtIR[] {
+  const inBlocks = mapServiceBlocks(body, (block) => {
+    const own = blockStatements(block);
+    return withLeadingGates(block, byAggregate, bodyReads(own, [], services));
+  });
+  return withLeadingGates(inBlocks, byAggregate, reads, read);
+}
+
+/** The gated names (aggregates, resources) `statements` read. */
+const bodyReads = (
+  statements: WorkflowStmtIR[],
+  exprs: readonly (ExprIR | undefined)[],
+  services: readonly DomainServiceIR[],
+): string[] => [
+  ...handlerReadAggregates(statements, exprs, services),
+  ...bodyReadResources(statements, exprs),
+];
 
 /** `statements` with the read gate of each gated aggregate / resource in
  *  `reads` put ahead of it, once, unless a leading `requires` already is it.
  *  Returns the same array when nothing is owed. */
-function gatedStatements(
+function withLeadingGates(
   statements: WorkflowStmtIR[],
   byAggregate: ReadonlyMap<string, PolicyReadGateIR>,
   reads: readonly string[],
@@ -282,10 +312,12 @@ export function applyWorkflowReadGates(
   const byAggregate = new Map<string, PolicyReadGateIR>();
   for (const g of gates) if (!byAggregate.has(g.aggregate)) byAggregate.set(g.aggregate, g);
   const gated = (statements: WorkflowStmtIR[]): WorkflowStmtIR[] =>
-    gatedStatements(statements, byAggregate, [
-      ...handlerReadAggregates(statements, [], services),
-      ...bodyReadResources(statements),
-    ]);
+    gatedStatements(
+      statements,
+      byAggregate,
+      bodyReads(callerStatements(statements), [], services),
+      services,
+    );
   return workflows.map((wf) => {
     let changed = false;
     const creates = wf.creates.map((c) => {
@@ -323,7 +355,12 @@ export function applyHandlerReadGates<H extends QueryHandlerIR | CommandHandlerI
     const action = handlerAction(h, ctx);
     const returned = [h.returnValue];
     if (action?.kind === "operation" || action?.kind === "destroy")
-      return withReadGates(h, byAggregate, serviceReadAggregates(h.statements, returned, services));
+      return withReadGates(
+        h,
+        byAggregate,
+        serviceReadAggregates(h.statements, returned, services),
+        services,
+      );
     // A one-action read refuses with the read's own sentence, as the
     // aggregate's route for that read does (`Forbidden: find byId`).
     const read =
@@ -334,11 +371,8 @@ export function applyHandlerReadGates<H extends QueryHandlerIR | CommandHandlerI
           : readsOnlyHistory(h)
             ? "find history"
             : undefined;
-    const reads = [
-      ...handlerReadAggregates(h.statements, returned, services),
-      ...bodyReadResources(h.statements, returned),
-    ];
-    return withReadGates(h, byAggregate, reads, read);
+    const reads = bodyReads(callerStatements(h.statements), returned, services);
+    return withReadGates(h, byAggregate, reads, services, read);
   });
 }
 
@@ -393,27 +427,35 @@ function prependReadGates<H extends QueryHandlerIR | CommandHandlerIR>(
   if (gateOf.size === 0) return handlers;
   return handlers.map((h) => {
     if (h.extern) return h;
-    const read: string[] = [];
-    for (const st of h.statements)
-      walkWorkflowStmtsDeep(st, (n) => {
-        const name = readOf(n);
-        if (name !== undefined && !read.includes(name)) read.push(name);
-      });
-    const leading = h.statements.filter((_st, i) =>
-      h.statements.slice(0, i + 1).every((x) => x.kind === "requires"),
+    // `own` is what the principal of `body` runs: the caller, or a block's.
+    const gated = (body: WorkflowStmtIR[], own: WorkflowStmtIR[]): WorkflowStmtIR[] => {
+      const read: string[] = [];
+      for (const st of own)
+        walkWorkflowStmtsDeep(st, (n) => {
+          const name = readOf(n);
+          if (name !== undefined && !read.includes(name)) read.push(name);
+        });
+      const leading = body.filter((_st, i) =>
+        body.slice(0, i + 1).every((x) => x.kind === "requires"),
+      );
+      const gates: WorkflowStmtIR[] = [];
+      for (const name of read) {
+        const gate = gateOf.get(name);
+        if (!gate) continue;
+        if (leading.some((st) => st.kind === "requires" && sameExpr(st.expr, gate))) continue;
+        gates.push({
+          kind: "requires",
+          expr: structuredClone(gate),
+          source: source(name),
+          readGateOf: name,
+        });
+      }
+      return gates.length === 0 ? body : [...gates, ...body];
+    };
+    const statements = gated(
+      mapServiceBlocks(h.statements, (block) => gated(block, blockStatements(block))),
+      callerStatements(h.statements),
     );
-    const gates: WorkflowStmtIR[] = [];
-    for (const name of read) {
-      const gate = gateOf.get(name);
-      if (!gate) continue;
-      if (leading.some((st) => st.kind === "requires" && sameExpr(st.expr, gate))) continue;
-      gates.push({
-        kind: "requires",
-        expr: structuredClone(gate),
-        source: source(name),
-        readGateOf: name,
-      });
-    }
-    return gates.length === 0 ? h : { ...h, statements: [...gates, ...h.statements] };
+    return statements === h.statements ? h : { ...h, statements };
   });
 }

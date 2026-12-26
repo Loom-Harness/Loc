@@ -18,7 +18,7 @@ import { errorStatuses } from "../util/openapi-errors.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { errorVariantResponse, wireStatusResolver } from "../util/wire-policy.js";
 import { commandCreateEntryResult, commandCreateResult } from "../util/workflow-command-route.js";
-import { callGates, routedGates } from "./gate-ladder.js";
+import { callGates, routedRefusals } from "./gate-ladder.js";
 import { UPSTREAM_FAILED } from "./ports.js";
 import { RATE_LIMITED_STATUS } from "./rate-limit.js";
 import { referencedDeleteAnswer, workflowReachesDelete } from "./referenced-delete.js";
@@ -68,7 +68,7 @@ export function workflowRouteErrorStatuses(
   const guarded =
     workflowIsGuarded(wf) ||
     callIsGated(wf, ctx) ||
-    sent.some(({ routed, context }) => routedGates(routed, context).length > 0);
+    sent.some(({ routed, context }) => routedRefusals(routed, context).length > 0);
   const base = errorStatuses("workflow", guarded, routeStatusResolver(ctx), {
     readsAggregate:
       workflowCanAnswerNotFound(wf, ctx) ||
@@ -106,7 +106,7 @@ export function workflowRouteErrorStatuses(
  *  among `contexts`, else in a merged context (a deployable's union, which
  *  keeps one member's name) that hosts the handler. */
 export function sentHandlers(
-  wf: WorkflowIR,
+  wf: Pick<WorkflowIR, "statements">,
   contexts: readonly BoundedContextIR[],
 ): { routed: RoutedHandler; context: BoundedContextIR }[] {
   const out = new Map<string, { routed: RoutedHandler; context: BoundedContextIR }>();

@@ -1,0 +1,143 @@
+// A gate is judged for whoever makes the call.  A public handler (`requires true`) runs
+// its work as the service principal `Booker`, so a visitor with no token books through it
+// while every operation it calls stays closed to them on its own route: 401 without a
+// token, 403 for a signed-in guest.
+//
+// The gates in the block still run, for `Booker`: `confirm` also asks its argument, and
+// `cancel` asks for a role `Booker` does not hold unless the booking is a trial.
+//
+// The deployable platform is substituted per leg.
+system ServicePrincipalGates {
+  roles { booker grants [bookingsConfirm]  auditor  guest }
+  user { id: string  role: string  permissions: string[] }
+  user Booker { role: booker }
+  user Auditor { role: auditor }
+
+  subdomain Desk {
+    permissions { bookingsConfirm }
+    context Desk has handlers {
+      aggregate Booking is optimisticallyConcurrent {
+        guest: string
+        amount: int = 0
+        trial: bool = false
+        cancelled: bool = false
+        create(guest: string, trial: bool) requires currentUser.role == booker {
+          guest := guest
+          trial := trial
+        }
+        operation confirm(amount: int) requires currentUser.permissions.contains(bookingsConfirm) && amount > 0 {
+          amount := amount
+        }
+        operation cancel() requires currentUser.role == auditor || trial { cancelled := true }
+        destroy requires currentUser.role == booker { }
+      }
+      criterion OfGuest(g: string) of Booking = guest == g
+      policy {
+        read Booking requires currentUser.role == booker
+      }
+
+      command RequestBooking { guest: string  amount: int  trial: bool }
+      commandHandler PlaceBooking(cmd: RequestBooking) requires true {
+        with currentUser = Booker {
+          let b = Booking.create(guest: cmd.guest, trial: cmd.trial)
+          b.confirm(amount: cmd.amount)
+        }
+      }
+
+      command PublicConfirm { id: Booking id  amount: int }
+      commandHandler ConfirmPublic(cmd: PublicConfirm) requires true {
+        with currentUser = Booker {
+          let b = Booking.get(cmd.id)
+          b.confirm(amount: cmd.amount)
+        }
+      }
+
+      command PublicCancel { id: Booking id }
+      commandHandler CancelPublic(cmd: PublicCancel) requires true {
+        with currentUser = Booker {
+          let b = Booking.get(cmd.id)
+          b.cancel()
+        }
+      }
+
+      // The innermost block decides: `Booker` reads the row and `Auditor` cancels it.
+      command VoidBooking { id: Booking id }
+      commandHandler VoidPublic(cmd: VoidBooking) requires true {
+        with currentUser = Booker {
+          let b = Booking.get(cmd.id)
+          with currentUser = Auditor { b.cancel() }
+        }
+      }
+
+      command DropBookings { guest: string }
+      commandHandler Drop(cmd: DropBookings) requires true {
+        with currentUser = Booker {
+          for b in Booking.all(OfGuest(cmd.guest), page: { offset: 0, limit: 10 }) { b.destroy() }
+        }
+      }
+
+      // The load stands outside the block, so the visitor makes it and its read gate is
+      // theirs: the route asks for sign-in.
+      command ConfirmLoaded { id: Booking id }
+      commandHandler Loaded(cmd: ConfirmLoaded) requires true {
+        let b = Booking.get(cmd.id)
+        with currentUser = Booker { b.confirm(amount: 9) }
+      }
+    }
+  }
+  api DeskApi has routes(of: Desk) {
+    route POST "/book" send Desk.RequestBooking
+    route POST "/book/confirm" send Desk.PublicConfirm
+    route POST "/book/cancel" send Desk.PublicCancel
+    route POST "/book/void" send Desk.VoidBooking
+    route POST "/book/drop" send Desk.DropBookings
+    route POST "/book/loaded" send Desk.ConfirmLoaded
+  }
+  storage pg { type: postgres }
+  resource deskState { for: Desk, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desk]
+    dataSources: [deskState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a guest books through the public route and nowhere else" against d {
+    as { id: "gus", role: "guest", permissions: [] }
+    DeskApi.placeBooking(guest: "gus", amount: 2, trial: true)
+    DeskApi.placeBooking(guest: "gus", amount: 3, trial: false)
+    expect(DeskApi.createBooking(guest: "gus", trial: true)).toThrow(403)
+    expect(DeskApi.listBookings()).toThrow(403)
+    // The gate reads the argument, for the service principal.
+    expect(DeskApi.placeBooking(guest: "gus", amount: 0, trial: true)).toThrow(403)
+
+    as { id: "bo", role: "booker", permissions: [] }
+    let own = DeskApi.listBookings().items
+    expect(own.count).toBe(2)
+    let trial = own.where(x => x.trial).first
+    let paid = own.where(x => !x.trial).first
+    expect(trial.amount).toBe(2)
+
+    as { id: "gus", role: "guest", permissions: [] }
+    expect(DeskApi.confirmBooking(id: paid.id, amount: 8)).toThrow(403)
+    expect(DeskApi.loaded(id: paid.id)).toThrow(403)
+    DeskApi.confirmPublic(id: paid.id, amount: 5)
+    // A refusal in the block is the route's 403, and nothing it did is kept.
+    expect(DeskApi.cancelPublic(id: paid.id)).toThrow(403)
+    DeskApi.cancelPublic(id: trial.id)
+
+    as { id: "bo", role: "booker", permissions: [] }
+    expect(DeskApi.getBookingById(id: paid.id).amount).toBe(5)
+    expect(DeskApi.getBookingById(id: paid.id).cancelled).toBe(false)
+    expect(DeskApi.getBookingById(id: trial.id).cancelled).toBe(true)
+    DeskApi.loaded(id: paid.id)
+    expect(DeskApi.getBookingById(id: paid.id).amount).toBe(9)
+    DeskApi.voidPublic(id: paid.id)
+    expect(DeskApi.getBookingById(id: paid.id).cancelled).toBe(true)
+    DeskApi.drop(guest: "gus")
+    expect(DeskApi.listBookings().total).toBe(0)
+  }
+}
+language Domain { term Booking { plural: Bookings } }
