@@ -60,6 +60,37 @@ import {
 } from "../state-type.js";
 import { renderReactDataGridChild } from "./data-grid-child.js";
 
+/** The clock read `now()` renders as. */
+export const CLOCK_READ_JS = "new Date().toISOString()";
+
+function temporalPrimitive(t: TypeIR | undefined): string | undefined {
+  const inner = t?.kind === "optional" ? t.inner : t;
+  return inner?.kind === "primitive" ? inner.name : undefined;
+}
+
+function renderTsxTemporalBinary(
+  left: string,
+  right: string,
+  e: Extract<ExprIR, { kind: "binary" }>,
+): string | null {
+  const operand = temporalPrimitive(e.leftType);
+  const result = temporalPrimitive(e.resultType);
+  const millis = (text: string, t: TypeIR | undefined): string =>
+    `Date.parse(${t?.kind === "optional" ? `${text} ?? ""` : text})`;
+  const instant = (sum: string): string =>
+    `((ms: number) => (Number.isNaN(ms) ? "" : new Date(ms).toISOString()))(${sum})`;
+  if (operand === "datetime" && result === "duration" && e.op === "-") {
+    return `(${millis(left, e.leftType)} - ${millis(right, e.rightType)})`;
+  }
+  if (operand === "datetime" && result === "datetime") {
+    return instant(`${millis(left, e.leftType)} ${e.op} (${right})`);
+  }
+  if (operand === "duration" && result === "datetime" && e.op === "+") {
+    return instant(`(${left}) + ${millis(right, e.rightType)}`);
+  }
+  return null;
+}
+
 /** TSX-flavoured `WalkerTarget`.  Stateless and pure — no walker
  *  context is captured; every method takes the data it needs.  Consumed
  *  by the cross-target conformance test
@@ -82,6 +113,21 @@ export const tsxTarget: LiveWalkerTarget = {
 
   // --- Expression-syntax leaves (JS) — shared by all JSX-family frontends --
   ...jsExprLeaves,
+
+  /** `now()` is the current instant in the form a datetime has on this side of
+   *  the wire: its ISO text.  (A store initializer refuses it, and the shell
+   *  holds one value per mount for a read's arguments — `CLOCK_READ_JS`.) */
+  exprLiteral(lit, value) {
+    return lit === "now" ? CLOCK_READ_JS : jsExprLeaves.exprLiteral(lit, value);
+  },
+
+  /** A datetime is ISO text here, so `+`/`-` with a duration (milliseconds)
+   *  goes through the epoch and back to text, and `datetime - datetime` is the
+   *  difference of the two instants.  A value that is no instant yet (an empty
+   *  input, an absent field) stays the empty text rather than throwing. */
+  exprTemporalBinary(left, right, e) {
+    return renderTsxTemporalBinary(left, right, e);
+  },
 
   // --- State seam ---------------------------------------------------------
 

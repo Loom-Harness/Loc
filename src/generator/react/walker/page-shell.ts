@@ -57,6 +57,7 @@ import {
   takeDecimalImport,
 } from "../../_walker/render-primitive.js";
 import { collectStoreReads, storeReservedNames } from "../../_walker/shared/store-reads.js";
+import type { DataBinding } from "../../_walker/target.js";
 import { renderActionHandlers, renderActionMutationArg } from "../../_walker/walker-core.js";
 import {
   emptyWalkerModel,
@@ -78,7 +79,7 @@ import { ABSENT, StateTypes, stateType } from "../state-type.js";
 import { usesToastEffect } from "../toast-runtime.js";
 import { renderApiHookImports, renderImportLines, takeReactSpecifiers } from "./import-lines.js";
 import { indentJsx } from "./shared/args.js";
-import { tsxTarget } from "./tsx-target.js";
+import { CLOCK_READ_JS, tsxTarget } from "./tsx-target.js";
 
 /** Map each aggregate-typed param to its aggregate name, so the
  *  walker can resolve `Action(<param>.<op>)` (the lowering env is
@@ -522,21 +523,24 @@ export function renderCustomLayoutPage(
   // aggregate+op shape).  The 2-space indent + trailing newline
   // stays at the call site for splice into the function-shell
   // template.
-  const apiHookDecls = tsxTarget
-    .renderDataBindings(
-      [...dataBindings.values()].map((h) => ({
-        apiHandle: "",
-        aggregateName: "",
-        operation: "",
-        kind: "query" as const,
-        args: [],
-        varName: h.varName,
-        hookName: h.hookName,
-        argsRendered: h.argsRendered,
-      })),
-    )
-    .map((line) => `  ${line}\n`)
-    .join("");
+  const clock = holdClockForReads(dataBindings);
+  const apiHookDecls =
+    clock.decl +
+    tsxTarget
+      .renderDataBindings(
+        [...clock.bindings.values()].map((h) => ({
+          apiHandle: "",
+          aggregateName: "",
+          operation: "",
+          kind: "query" as const,
+          args: [],
+          varName: h.varName,
+          hookName: h.hookName,
+          argsRendered: h.argsRendered,
+        })),
+      )
+      .map((line) => `  ${line}\n`)
+      .join("");
   // RHF wiring when the body included `CreateForm(of:)` /
   // `WorkflowForm(runs:)` / `OperationForm(of:, op:)` primitives.  Emits the
   // mutation-hook import, per-X id target `useXList()` hooks, the
@@ -572,7 +576,7 @@ export function renderCustomLayoutPage(
   // `useEffect` joins the same React import line.
   const reactSpecifiers: string[] = [];
   if (usesFragment) reactSpecifiers.push("Fragment");
-  if (effectiveUsesState) reactSpecifiers.push("useState");
+  if (effectiveUsesState || clock.decl) reactSpecifiers.push("useState");
   if (usesEffect) reactSpecifiers.push("useEffect");
   if (usesMemo) reactSpecifiers.push("useMemo");
   // Body specifiers append AFTER the shell's, in their own sorted order — the
@@ -1226,21 +1230,24 @@ export function renderUserComponentFile(
   // same `const <var> = use…()` declaration.  One hop to `src/`, so the
   // default `"../"` prefix is already right.
   const apiHookImports = renderApiHookImports(dataBindings, "../");
-  const apiHookDecls = tsxTarget
-    .renderDataBindings(
-      [...dataBindings.values()].map((h) => ({
-        apiHandle: "",
-        aggregateName: "",
-        operation: "",
-        kind: "query" as const,
-        args: [],
-        varName: h.varName,
-        hookName: h.hookName,
-        argsRendered: h.argsRendered,
-      })),
-    )
-    .map((line) => `  ${line}\n`)
-    .join("");
+  const clock = holdClockForReads(dataBindings);
+  const apiHookDecls =
+    clock.decl +
+    tsxTarget
+      .renderDataBindings(
+        [...clock.bindings.values()].map((h) => ({
+          apiHandle: "",
+          aggregateName: "",
+          operation: "",
+          kind: "query" as const,
+          args: [],
+          varName: h.varName,
+          hookName: h.hookName,
+          argsRendered: h.argsRendered,
+        })),
+      )
+      .map((line) => `  ${line}\n`)
+      .join("");
   // Form wiring (create / workflow / operation forms) — same as the
   // page shell: module-scope `<Op>Form` components + function-top hook
   // decls.  Component files sit one hop from `src/`, so the api/format
@@ -1278,7 +1285,7 @@ export function renderUserComponentFile(
       : "";
   const reactSpecifiers: string[] = [];
   if (usesFragment) reactSpecifiers.push("Fragment");
-  if (compUsesState) reactSpecifiers.push("useState");
+  if (compUsesState || clock.decl) reactSpecifiers.push("useState");
   if (usesMemo) reactSpecifiers.push("useMemo");
   // See the page assembly above — body specifiers append, never re-sort.
   for (const n of [...bodyReactSpecifiers].sort()) {
@@ -1571,6 +1578,29 @@ function collectExprRefs(expr: ExprIR, out: Set<string>): void {
     if (e.kind === "ref" && e.refKind === "store-field") return;
     if (e.kind === "ref") out.add(e.name);
   });
+}
+
+/** A read's arguments are its cache key, so a clock read among them holds one
+ *  value per mount: a fresh instant on every render is a new query on every
+ *  render, and the read never answers. */
+function holdClockForReads(bindings: Map<string, DataBinding>): {
+  decl: string;
+  bindings: Map<string, DataBinding>;
+} {
+  const reads = (b: DataBinding): boolean => b.argsRendered.some((a) => a.includes(CLOCK_READ_JS));
+  if (![...bindings.values()].some(reads)) return { decl: "", bindings };
+  const held = "__mountedAt";
+  return {
+    decl: `  const [${held}] = useState(() => ${CLOCK_READ_JS});\n`,
+    bindings: new Map(
+      [...bindings].map(([k, b]) => [
+        k,
+        reads(b)
+          ? { ...b, argsRendered: b.argsRendered.map((a) => a.replaceAll(CLOCK_READ_JS, held)) }
+          : b,
+      ]),
+    ),
+  };
 }
 
 /** Render one `state {}` field as a React `useState`
