@@ -23,6 +23,7 @@ import { historyReaderRef } from "../../../generator/typescript/emit/history-que
 import {
   authModule,
   barrel,
+  inContext,
   NODE_MODULES,
   obsModule,
   repositoryModule,
@@ -107,6 +108,7 @@ import { responseWireFor } from "../../../ir/util/response-wire.js";
 import { sortableFields } from "../../../ir/util/sortable-fields.js";
 import { fieldFixedMessage, reasonPhrase } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
+import { servedPerContext } from "../../../util/builtin-aggregates.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js";
@@ -589,6 +591,10 @@ export function buildRoutesFile(
   // contract stays byte-identical.  See
   // https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/validation-error-extension.md.
   lines.push("");
+
+  // Its reads and acts are written routes, which take their schemas from here.
+  if (servedPerContext(agg))
+    return pruneUnusedRouterDecls(inContext(`${lines.join("\n")}\n`, ctx.name));
 
   // The router.  Audited / provenanced aggregates also receive `db` +
   // `events` so the operation can run its save + audit insert + provenance

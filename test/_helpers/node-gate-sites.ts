@@ -31,6 +31,9 @@ export interface ActGate {
   readonly detail: string;
   /** The model wrote `requires true`: a guard that refuses nobody is right. */
   readonly open: boolean;
+  /** The folder of the context whose rows the act writes, for a built-in
+   *  aggregate several contexts hold. */
+  readonly holder?: string;
 }
 
 /** A refusal a caller has passed. */
@@ -312,8 +315,11 @@ export function nodeGates(calls: NodeCalls): NodeGates {
 export function unguardedActs(found: NodeGates, gates: readonly ActGate[]): string[] {
   const out = new Set<string>();
   for (const { act, body, passed } of found.acts) {
-    for (const g of gates) {
-      if (g.act !== act) continue;
+    const named = gates.filter((g) => g.act === act);
+    // A built-in two contexts hold is one act under two gates: the folder the
+    // body stands in says whose rows it writes.
+    const own = named.filter((g) => g.holder && body.file.split("/").includes(g.holder));
+    for (const g of own.length > 0 ? own : named) {
       if (!passed.some((r) => r.detail === g.detail && (g.open || !r.vacuous)))
         out.add(`${act} in ${body.file}#${body.label}: ${g.detail}`);
     }

@@ -65,10 +65,16 @@ export const WIRE_WAIVERS: readonly WireWaiver[] = [
   },
   // MikroORM's outbox holds one row per event, not one per listener, so a parked
   // row names no destination.  Everything else of the dead letter agrees.
-  ...(["$.parked[*].destination", "$.items[*].destination"] as const).map(
-    (path): WireWaiver => ({
+  ...(
+    [
+      ["$.parked[*].destination", ["hidden-dead-letter", "dead-letters-two-contexts"]],
+      ["$.items[*].destination", ["hidden-dead-letter", "dead-letters-two-contexts"]],
+      ["$.destination", ["dead-letters-two-contexts"]],
+    ] as const
+  ).map(
+    ([path, cases]): WireWaiver => ({
       backends: ["mikroorm"],
-      cases: ["hidden-dead-letter"],
+      cases,
       path,
       kinds: ["type-mismatch"],
       reason:

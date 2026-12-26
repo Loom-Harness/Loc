@@ -18,6 +18,8 @@ export {
 export { validateUiPageIdentity } from "./ui-page-identity-checks.js";
 
 import { hostReadsThroughApis } from "../../../platform/reads-through-apis.js";
+import { servedPerContext } from "../../../util/builtin-aggregates.js";
+import { plural, upperFirst } from "../../../util/naming.js";
 import { camelId } from "../../../util/openapi-ids.js";
 import { frameworksWithScope } from "../../../util/target-capabilities.js";
 import type {
@@ -129,6 +131,16 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
       ),
     ),
   );
+  // A built-in several contexts hold is called by its holder's operations; the
+  // last holder's stand in for all.
+  for (const c of allContexts(loom)) {
+    for (const a of c.aggregates.filter(servedPerContext)) {
+      const held = `${upperFirst(c.name)}${a.name}`;
+      operationCalls.set(`${a.name}.all`, `list${upperFirst(c.name)}${plural(a.name)}`);
+      operationCalls.set(`${a.name}.byId`, `get${held}ById`);
+      for (const o of a.operations) operationCalls.set(`${a.name}.${o.name}`, `${o.name}${held}`);
+    }
+  }
   for (const sys of loom.systems) {
     for (const api of sys.apis) {
       for (const op of routeOperationsOf(api.routes, allContexts(loom))) {

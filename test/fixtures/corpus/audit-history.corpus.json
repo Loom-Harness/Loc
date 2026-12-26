@@ -15,15 +15,13 @@
     }
   },
   "authzGate": {
-    "explicitHandler GET /api/audit_entries": "trailGate",
-    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "explicitHandler GET /api/audit_entries/ordering": "trailGate",
+    "explicitHandler GET /api/audit_entries/ordering/{id}": "trailGate",
     "explicitHandler GET /api/invoices/{id}/history": "trailGate",
     "explicitHandler GET /api/memos/{id}/history": "trailGate",
     "explicitHandler GET /api/memos/{memoId}/change-count": "trailGate",
     "explicitHandler GET /api/orders/{id}/history": "trailGate",
     "explicitHandler GET /api/orders/{orderId}/change-count": "trailGate",
-    "find GET /api/audit_entries": "trailGate",
-    "getById GET /api/audit_entries/{id}": "trailGate",
     "history GET /api/invoices/{id}/history": "trailGate",
     "history GET /api/memos/{id}/history": "trailGate",
     "history GET /api/orders/{id}/history": "trailGate"

@@ -49,12 +49,12 @@
       {
         "label": "a caller who is no operator cannot list the dead letters",
         "method": "GET",
-        "path": "/api/dead_letters"
+        "path": "/api/dead_letters/orders"
       },
       {
         "label": "a caller who is no operator cannot read a dead letter: the gate runs before the load",
         "method": "GET",
-        "path": "/api/dead_letters/{id}"
+        "path": "/api/dead_letters/orders/{id}"
       },
       {
         "label": "a caller who is no operator cannot read the dead letters through the handler",

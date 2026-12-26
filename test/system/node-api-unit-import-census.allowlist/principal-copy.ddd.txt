@@ -1,4 +1,3 @@
-principal-copy.ddd d/notes-api/auditEntry.routes.ts repository notes/auditEntry.repository
 principal-copy.ddd d/notes-api/note.routes.ts host-schema host/schema
 principal-copy.ddd d/notes-api/note.routes.ts repository notes/note.repository
 principal-copy.ddd d/notes-api/org.routes.ts repository directory/org.repository

@@ -1,0 +1,859 @@
+{
+  "case": "audit-two-contexts",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/leads",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/leads/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/audit_entries/sales",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "seller"
+            },
+            "after": {
+              "title": "a"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Lead"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "seller"
+            },
+            "after": {
+              "title": "b"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "title": "a"
+            },
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Lead"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/audit_entries/sales/{id}",
+      "status": 200,
+      "body": {
+        "action": "create",
+        "actor": {
+          "causedBy": null,
+          "homeTenant": null,
+          "id": "<volatile:key>",
+          "isSystem": false,
+          "operatingTenant": null,
+          "permissions": null,
+          "role": "seller"
+        },
+        "after": {
+          "title": "a"
+        },
+        "at": "<timestamp>",
+        "before": null,
+        "commandId": "<volatile:key>",
+        "correlationId": "<volatile:key>",
+        "fields": null,
+        "id": "<volatile:key>",
+        "kind": "change",
+        "operatingTenant": null,
+        "subjectId": null,
+        "subjectType": null,
+        "targetId": "<volatile:key>",
+        "targetType": "Lead"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/audit_entries/stock_room",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/stock_room",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/leads/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 2,
+        "title": "b"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/leads/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "seller"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "a",
+                "before": null,
+                "field": "title"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "seller"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "b",
+                "before": "a",
+                "field": "title"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/audit_entries/sales",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/sales",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/audit_entries/stock_room",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "seller"
+            },
+            "after": {
+              "title": "c"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Item"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/audit_entries/stock_room/{id}",
+      "status": 200,
+      "body": {
+        "action": "create",
+        "actor": {
+          "causedBy": null,
+          "homeTenant": null,
+          "id": "<volatile:key>",
+          "isSystem": false,
+          "operatingTenant": null,
+          "permissions": null,
+          "role": "seller"
+        },
+        "after": {
+          "title": "c"
+        },
+        "at": "<timestamp>",
+        "before": null,
+        "commandId": "<volatile:key>",
+        "correlationId": "<volatile:key>",
+        "fields": null,
+        "id": "<volatile:key>",
+        "kind": "change",
+        "operatingTenant": null,
+        "subjectId": null,
+        "subjectType": null,
+        "targetId": "<volatile:key>",
+        "targetType": "Item"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/audit_entries/stock_room/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "AuditEntry {id} not found",
+        "instance": "/api/audit_entries/stock_room/{id}",
+        "params": {
+          "type": "StockRoom.AuditEntry"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/items/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "seller"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "c",
+                "before": null,
+                "field": "title"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/items/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "title": "c"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/items/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "DELETE",
+      "path": "/api/items/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 16,
+      "method": "DELETE",
+      "path": "/api/leads/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/items",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/leads",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/audit_entries/stock_room",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "seller"
+            },
+            "after": {
+              "title": "c"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Item"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "keeper"
+            },
+            "after": {
+              "title": "d"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "title": "c"
+            },
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Item"
+          },
+          {
+            "action": "destroy",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "keeper"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": {
+              "title": "d"
+            },
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Item"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/audit_entries/sales",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "seller"
+            },
+            "after": {
+              "title": "a"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Lead"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "seller"
+            },
+            "after": {
+              "title": "b"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "title": "a"
+            },
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Lead"
+          },
+          {
+            "action": "destroy",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "keeper"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": {
+              "title": "b"
+            },
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Lead"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 21,
+      "method": "PATCH",
+      "path": "/api/leads",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/leads",
+        "instance": "/api/leads",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/leads",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/leads",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/leads/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Lead {id} not found",
+        "instance": "/api/leads/{id}/update",
+        "params": {
+          "type": "Sales.Lead"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/leads",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/audit_entries/sales",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/sales",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/audit_entries/sales",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/sales",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/audit_entries/sales/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/sales/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/audit_entries/sales/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/sales/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/audit_entries/stock_room",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/stock_room",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/audit_entries/stock_room",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/stock_room",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/audit_entries/stock_room/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/stock_room/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/audit_entries/stock_room/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/stock_room/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/leads/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/leads/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/leads/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/leads/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "GET",
+      "path": "/api/items/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/items/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/items/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/items/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

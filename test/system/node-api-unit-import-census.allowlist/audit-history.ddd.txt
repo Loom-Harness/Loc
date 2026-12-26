@@ -1,4 +1,3 @@
-audit-history.ddd d/ordering-api/auditEntry.routes.ts repository ordering/auditEntry.repository
 audit-history.ddd d/ordering-api/invoice.routes.ts host-schema host/schema
 audit-history.ddd d/ordering-api/invoice.routes.ts repository ordering/invoice.repository
 audit-history.ddd d/ordering-api/memo.routes.ts host-schema host/schema

@@ -51,7 +51,15 @@ nothing records nothing: its `change` entries answer **what changed**, never who
 tried. An [`override` entry](#entries-into-another-tenant) is kept either way.
 The store is read as ordinary data (`AuditEntries.all()`), gated by
 `policy { read AuditEntry requires … }`. Under a tenancy an entry belongs to
-the tenant of the row it is about, and a tenant reads its own entries only. `persistence: mikroorm` renders no
+the tenant of the row it is about, and a tenant reads its own entries only.
+
+Each context that uses the store has its own table, its own gate and its own
+address. The context is always in the address: a context `Sales` serves
+`GET /api/audit_entries/sales` (`listSalesAuditEntries`) and
+`GET /api/audit_entries/sales/{id}` (`getSalesAuditEntryById`), and every
+context answers the one record `AuditEntryResponse`.
+
+`persistence: mikroorm` renders no
 observer and refuses the capability
 (`loom.observe-persistence-unsupported`).
 

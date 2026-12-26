@@ -14,8 +14,8 @@ d: merge-patch on POST /api/orgs/{id}/update :: the model exposes no invite rout
 d: requires on DELETE /api/orgs/{id} :: no member of any role satisfies currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
 d: requires on GET /api/access_records :: no member of any role satisfies currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
 d: requires on GET /api/access_records/{id} :: no member of any role satisfies currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
-d: requires on GET /api/dead_letters :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
-d: requires on GET /api/dead_letters/{id} :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on GET /api/dead_letters/sales :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: requires on GET /api/dead_letters/sales/{id} :: no create operation for DeadLetter, so the gate cannot seed one
 d: requires on GET /api/me/memberships :: no claim values satisfy not !currentUser.isSystem
 d: requires on GET /api/member_erasures :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on GET /api/member_erasures/{id} :: a gate is outside what the generator evaluates: user == currentUser.id
@@ -24,8 +24,8 @@ d: requires on GET /api/projections/my_org :: no member of any role satisfies no
 d: requires on GET /api/projections/my_org :: no member of any role satisfies not !currentUser.isSystem
 d: requires on GET /api/workflows/member_erase_everywhere/instances :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on GET /api/workflows/member_erase_everywhere/instances/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
-d: requires on POST /api/dead_letters/{id}/discard :: no create operation for DeadLetter, so the gate cannot seed one
-d: requires on POST /api/dead_letters/{id}/retry :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on POST /api/dead_letters/sales/{id}/discard :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on POST /api/dead_letters/sales/{id}/retry :: no create operation for DeadLetter, so the gate cannot seed one
 d: requires on POST /api/member_erasures :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on POST /api/members :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on POST /api/members/{id}/change_role :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member

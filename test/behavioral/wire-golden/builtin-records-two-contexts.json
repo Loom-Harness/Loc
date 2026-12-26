@@ -213,6 +213,92 @@
     },
     {
       "seq": 17,
+      "method": "POST",
+      "path": "/api/leads/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/items/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/leads/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "price": {
+          "amount": "2.5000",
+          "currency": "EUR"
+        },
+        "rowVersion": 3,
+        "state": "Closed",
+        "title": "a2"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/items/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "b2",
+        "price": {
+          "amount": "4.0000",
+          "currency": "USD"
+        },
+        "rowVersion": 3,
+        "state": "Sold"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "DELETE",
+      "path": "/api/leads/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "DELETE",
+      "path": "/api/items/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/leads",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/items",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 25,
       "method": "PATCH",
       "path": "/api/leads",
       "status": 405,
@@ -226,7 +312,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 26,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -240,7 +326,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 27,
       "method": "POST",
       "path": "/api/leads",
       "status": 400,
@@ -254,7 +340,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 28,
       "method": "POST",
       "path": "/api/leads/{id}/close",
       "status": 404,
@@ -271,7 +357,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 29,
       "method": "POST",
       "path": "/api/leads/{id}/close",
       "status": 404,
@@ -288,7 +374,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 30,
       "method": "POST",
       "path": "/api/leads/{id}/close",
       "status": 404,
@@ -296,6 +382,23 @@
         "code": "problem.not-found",
         "detail": "Lead {id} not found",
         "instance": "/api/leads/{id}/close",
+        "params": {
+          "type": "Sales.Lead"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/leads/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Lead {id} not found",
+        "instance": "/api/leads/{id}/update",
         "params": {
           "type": "Sales.Lead"
         },

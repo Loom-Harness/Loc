@@ -267,8 +267,8 @@ describe("a field no read answers", () => {
     // does not deliver.
     expect(Object.fromEntries(served)).toEqual({
       "deadLetter Copied Sealed": ["box", "label"],
-      "deadLetter GetDeadLetterById Sealed": ["box", "label"],
-      "deadLetter ListDeadLetters Sealed": ["box", "label"],
+      "deadLetter GetWorkDeadLetterById Sealed": ["box", "label"],
+      "deadLetter ListWorkDeadLetters Sealed": ["box", "label"],
       "deadLetter Raw Sealed": ["box", "label"],
       "deadLetter Stuck Sealed": ["box", "label"],
       "eventStream BoxEvents Sealed": ["box", "label"],

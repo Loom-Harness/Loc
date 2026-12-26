@@ -41,6 +41,7 @@
 // checker resolves in it.  No boot, no docker.
 
 import { queryModuleName } from "../../src/generator/elixir/find-facade-name.js";
+import { contextFiles } from "../../src/generator/typescript/layout.js";
 import { maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
 import { routedGates } from "../../src/ir/plan/gate-ladder.js";
@@ -72,6 +73,7 @@ import {
   walkStmtsDeep,
   walkWorkflowStmtsDeep,
 } from "../../src/ir/util/walk.js";
+import { builtinAggregate, servedPerContext } from "../../src/util/builtin-aggregates.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../src/util/naming.js";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
@@ -356,7 +358,14 @@ export interface ReadSite {
 
 /** Does storage token `tok` name aggregate `agg`'s storage? */
 export function storageNames(tok: string, agg: string): boolean {
-  const last = norm(tok.split(/[.\s]/).filter(Boolean).pop() ?? tok);
+  const held = builtinAggregate(agg)?.perContext;
+  // `auditEntriesOfSales`, `DeadLetterOfSalesRow`: a built-in as one context holds it.
+  const last = norm(
+    (tok.split(/[.\s]/).filter(Boolean).pop() ?? tok).replace(
+      held ? /Of[A-Z]\w*?(?=Row$|$)/ : /$^/,
+      "",
+    ),
+  );
   const candidates = [
     plural(agg),
     agg,
@@ -1595,6 +1604,9 @@ export interface GateFact {
   readonly owner?: string;
   /** The model wrote `requires true`: a guard that refuses nobody applies it. */
   readonly open?: boolean;
+  /** The folder of the context whose rows the gate guards, for a built-in
+   *  aggregate several contexts hold. */
+  readonly holder?: string;
 }
 
 type Requires = Extract<StmtIR | WorkflowStmtIR, { kind: "requires" }>;
@@ -1652,6 +1664,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
                 ...(routedHandlers.has(`${ctx.name}.${upperFirst(op.name)}`)
                   ? {}
                   : { owner: agg.name }),
+                ...(servedPerContext(agg) ? { holder: contextFiles(ctx.name).dir } : {}),
               });
             }
           }
@@ -1835,7 +1848,12 @@ export function ungatedActs(
   gates: readonly GateFact[],
 ): string[] {
   const acts = gates.flatMap((g) =>
-    g.details.map((detail) => ({ act: g.key, detail, open: g.open === true })),
+    g.details.map((detail) => ({
+      act: g.key,
+      detail,
+      open: g.open === true,
+      ...(g.holder ? { holder: g.holder } : {}),
+    })),
   );
   return nodeGatesOf(files).flatMap((app) => unguardedActs(app, acts));
 }

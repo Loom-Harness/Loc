@@ -1,6 +1,5 @@
 several-databases.ddd shop/shop-api/bill.routes.ts host-schema host/schema
 several-databases.ddd shop/shop-api/bill.routes.ts repository billing/bill.repository
-several-databases.ddd shop/shop-api/deadLetter.routes.ts repository sales/deadLetter.repository
 several-databases.ddd shop/shop-api/hold.routes.ts repository billing/hold.repository
 several-databases.ddd shop/shop-api/order.routes.ts repository sales/order.repository
 several-databases.ddd shop/shop-api/routes.ts host-schema host/schema

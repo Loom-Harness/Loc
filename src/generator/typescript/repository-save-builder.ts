@@ -18,7 +18,6 @@ import type {
   FieldIR,
   TypeIR,
 } from "../../ir/types/loom-ir.js";
-import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
 import {
@@ -128,7 +127,7 @@ function valueCollectionSyncLines(
 function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: boolean): string[] {
   // Under TPH the upsert targets the shared base table; non-TPH aggregates
   // resolve to their own table (byte-identical output).
-  const tableName = tsTableConst(tableOwnerName(agg, ctx.aggregates));
+  const tableName = repoTableName(agg, ctx);
   // Diff-sync one containment level and RECURSE into each part's own nested
   // containments.  `ownerExpr`/`ownerIdExpr` are the domain object holding this
   // collection and its id — child rows are reconciled against the DB rows whose

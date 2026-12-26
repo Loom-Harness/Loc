@@ -1,4 +1,3 @@
-paged-history.ddd d/sales-api/auditEntry.routes.ts repository ordering/auditEntry.repository
 paged-history.ddd d/sales-api/order.routes.ts host-schema host/schema
 paged-history.ddd d/sales-api/order.routes.ts repository ordering/order.repository
 paged-history.ddd d/sales-api/routes.ts host-schema host/schema

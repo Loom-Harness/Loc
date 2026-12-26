@@ -100,6 +100,6 @@ describe("a built-in first used by a macro", () => {
       "aggregate Order has crud { n: int }",
     );
     expect(errors).toEqual([]);
-    expect(names).toContain("ListAuditEntries");
+    expect(names).toContain("ListCAuditEntries");
   });
 });

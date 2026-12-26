@@ -62,38 +62,38 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
     await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant, dead_at) values (gen_random_uuid(), now(), 'OtherEvent', '{}', 5, 'acme', now())");
     await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant, dispatched_at) values (gen_random_uuid(), now(), 'OrderPlaced', '{}', 1, 'acme', now())");
 
-    const list = await send(reader, "GET", "/api/dead_letters");
+    const list = await send(reader, "GET", "/api/dead_letters/orders");
     const letter = list.body?.items?.[0];
     check("read: the parked row lists as a DeadLetter, its payload without the row's origin",
       list.status === 200 && letter?.id === first.id && letter.type === "OrderPlaced" && letter.destination === "Fulfil" &&
         letter.attempts === 5 && letter.error === "the gate is shut" && letter.payload?.order === first.order &&
         !("__origin" in letter.payload) && typeof letter.occurredAt === "string" && typeof letter.deadAt === "string", list);
     check("scope: another event's parked row and a delivered row are not listed", list.body?.total === 1, list);
-    const byId = await send(operator, "GET", `/api/dead_letters/${first.id}`);
+    const byId = await send(operator, "GET", `/api/dead_letters/orders/${first.id}`);
     check("masks: the payload's masked field reaches only a caller its predicate admits",
       letter?.payload?.note === null && byId.status === 200 && byId.body.payload?.note === "confidential", { letter, byId });
     const stuck = await send(reader, "GET", "/api/ops/stuck");
     check("handler: a queryHandler reads it through DeadLetter.all()", stuck.status === 200 && stuck.body.items?.[0]?.id === first.id, stuck);
 
-    const other = await send(stranger, "GET", "/api/dead_letters");
-    const otherRetry = await send(stranger, "POST", `/api/dead_letters/${first.id}/retry`, {});
+    const other = await send(stranger, "GET", "/api/dead_letters/orders");
+    const otherRetry = await send(stranger, "POST", `/api/dead_letters/orders/${first.id}/retry`, {});
     check("tenant: another tenant lists none and cannot retry", other.status === 200 && other.body.total === 0 && otherRetry.status === 404, { other, otherRetry });
 
     await ok(clerk, "POST", `/api/gates/${first.gate}/update`, { open: true });
     await q("update d.__outbox set next_attempt_at = now() + interval '1 day' where id = $1", [first.id]);
-    const retried = await send(operator, "POST", `/api/dead_letters/${first.id}/retry`, {});
+    const retried = await send(operator, "POST", `/api/dead_letters/orders/${first.id}/retry`, {});
     await until(async () => (await q("select 1 from d.__outbox where id = $1 and dispatched_at is not null", [first.id])).length === 1);
     const [row] = await q("select attempts, dead_at, next_attempt_at, payload->>'order' as order from d.__outbox where id = $1", [first.id]);
     check("retry: the row is delivered on a fresh budget and leaves the list",
       retried.status === 204 && row.attempts === 0 && row.dead_at === null && row.next_attempt_at === null && row.order === first.order &&
-        (await ok(clerk, "GET", `/api/gates/${first.gate}`)).passed === 1 && (await ok(reader, "GET", "/api/dead_letters")).total === 0,
+        (await ok(clerk, "GET", `/api/gates/${first.gate}`)).passed === 1 && (await ok(reader, "GET", "/api/dead_letters/orders")).total === 0,
       { retried, row });
 
     const second = await park();
-    const discarded = await send(operator, "POST", `/api/dead_letters/${second.id}/discard`, {});
+    const discarded = await send(operator, "POST", `/api/dead_letters/orders/${second.id}/discard`, {});
     check("discard: the row is gone and its listener never ran",
       discarded.status === 204 && (await q("select 1 from d.__outbox where id = $1", [second.id])).length === 0 &&
-        (await send(reader, "GET", `/api/dead_letters/${second.id}`)).status === 404 &&
+        (await send(reader, "GET", `/api/dead_letters/orders/${second.id}`)).status === 404 &&
         (await ok(clerk, "GET", `/api/gates/${second.gate}`)).passed === 0, { discarded });
   });
 

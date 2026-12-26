@@ -1,5 +1,3 @@
-tenant-with.ddd d/core-api/auditEntry.routes.ts repository billing/auditEntry.repository
-tenant-with.ddd d/core-api/deadLetter.routes.ts repository billing/deadLetter.repository
 tenant-with.ddd d/core-api/flyer.routes.ts repository billing/flyer.repository
 tenant-with.ddd d/core-api/heard.routes.ts repository billing/heard.repository
 tenant-with.ddd d/core-api/invoice.routes.ts repository billing/invoice.repository

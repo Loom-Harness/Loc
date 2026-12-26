@@ -33,6 +33,7 @@
 // ---------------------------------------------------------------------------
 
 import type { DomainServiceIR } from "../../ir/types/loom-ir.js";
+import { servedPerContext } from "../../util/builtin-aggregates.js";
 import {
   elixirLocal,
   escapeCsharpIdent,
@@ -317,6 +318,17 @@ export function tsTableConst(owner: string): string {
   return SCHEMA_MODULE_NAMES.has(name) || name.endsWith(PG_SCHEMA_SUFFIX)
     ? `${name}_`
     : escapeTsIdent(name);
+}
+
+/** The constant for the table of `agg` as context `ctx` declares it.  A built-in
+ *  several contexts hold has one per holder (`auditEntriesOfSales`): the host's
+ *  schema re-exports every context's, and drops a name two of them export. */
+export function tsHeldTableConst(
+  agg: { readonly name: string; readonly builtin?: boolean },
+  ctx: { readonly name: string },
+): string {
+  const table = tsTableConst(agg.name);
+  return servedPerContext(agg) ? `${table}Of${upperFirst(ctx.name)}` : table;
 }
 
 const PG_SCHEMA_SUFFIX = "Schema";

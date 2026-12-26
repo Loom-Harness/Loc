@@ -39,7 +39,7 @@ import { lines } from "../../../util/code-builder.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../_obs/render-hono.js";
-import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { DOMAIN_NAMES, tsHeldTableConst } from "../../_symbols/plan.js";
 import { gateNames } from "../gates-builder.js";
 import {
   aggregateGatesModule,
@@ -228,7 +228,7 @@ function trailLines(
     db: "conn",
     eq: T.eq,
     id: "String(row.id)",
-    schema: T.schema,
+    table: `${T.schema}.${tsHeldTableConst({ name: AUDIT_ENTRY_AGGREGATE, builtin: true }, ctx)}`,
   };
   const rowType = `${history("AuditHistoryRow")}[]`;
   const select = (page?: HistoryPageSpelling): string[] => {

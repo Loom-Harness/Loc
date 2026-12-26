@@ -1,5 +1,4 @@
 listener-cause.ddd d/shop-api/accessRecord.routes.ts repository directory/accessRecord.repository
-listener-cause.ddd d/shop-api/deadLetter.routes.ts repository sales/deadLetter.repository
 listener-cause.ddd d/shop-api/member.routes.ts repository sales/member.repository
 listener-cause.ddd d/shop-api/memberErasure.routes.ts repository sales/memberErasure.repository
 listener-cause.ddd d/shop-api/order.routes.ts repository sales/order.repository

@@ -118,9 +118,9 @@ export async function run() {
     check("parks: the failing listener's row parks after five attempts", raw.length === 1 && raw[0].attempts === 5 && raw[0].last_error, raw);
 
     if (${unwritten}) {
-      const [row] = (await ok(reader, "GET", "/api/dead_letters")).items;
-      const retried = await send(operator, "POST", "/api/dead_letters/" + row.id + "/retry", {});
-      const discarded = await send(operator, "POST", "/api/dead_letters/" + row.id + "/discard", {});
+      const [row] = (await ok(reader, "GET", "/api/dead_letters/orders")).items;
+      const retried = await send(operator, "POST", "/api/dead_letters/orders/" + row.id + "/retry", {});
+      const discarded = await send(operator, "POST", "/api/dead_letters/orders/" + row.id + "/discard", {});
       await sleep(100);
       check("no write line: a permitted reader cannot retry or discard, and the row stays parked",
         retried.status === 403 && discarded.status === 403 && (await parkedCount()) === 1, { retried, discarded });
@@ -137,22 +137,22 @@ export async function run() {
     check("metric: the parked row is counted under its listener", counted.length === 1 && counted[0] === LABEL, counted);
 
     // read
-    const list = await send(reader, "GET", "/api/dead_letters");
+    const list = await send(reader, "GET", "/api/dead_letters/orders");
     const letter = list.body?.items?.[0];
     check("read: the parked row lists as a DeadLetter of its event, destination, attempts and error, its payload without the row's origin",
       list.status === 200 && list.body.items.length === 1 && letter.type === "OrderPlaced" &&
         letter.attempts === 5 && typeof letter.error === "string" && letter.destination === "Orders/create/Fulfil.OrderPlaced" &&
         letter.payload?.order === order && !("__origin" in letter.payload) && typeof letter.deadAt === "string", list);
-    const byId = await send(reader, "GET", "/api/dead_letters/" + letter?.id);
+    const byId = await send(reader, "GET", "/api/dead_letters/orders/" + letter?.id);
     check("read: the dead letter reads by id", byId.status === 200 && byId.body.id === letter?.id, byId);
 
     // masks
-    const asOperator = await send(operator, "GET", "/api/dead_letters/" + letter?.id);
+    const asOperator = await send(operator, "GET", "/api/dead_letters/orders/" + letter?.id);
     check("masks: an event field's mask unless redacts the payload for a caller it does not admit",
       letter?.payload?.note === null && asOperator.body?.payload?.note === "confidential", { reader: letter?.payload, operator: asOperator.body?.payload });
 
     // sort: the database would order by the event as stored, masked note included.
-    const sorted = await Promise.all(["/api/dead_letters", "/api/ops/stuck"].flatMap((path) =>
+    const sorted = await Promise.all(["/api/dead_letters/orders", "/api/ops/stuck"].flatMap((path) =>
       ["payload", "deadAt"].map(async (key) => (await send(reader, "GET", path + "?sort=" + key)).status)));
     check("sort: neither list orders by the payload, and both order by when it parked",
       sorted[0] >= 400 && sorted[0] < 500 && sorted[1] === 200 && sorted[2] >= 400 && sorted[2] < 500 && sorted[3] === 200, sorted);
@@ -162,28 +162,28 @@ export async function run() {
     check("handler: a queryHandler reads it through DeadLetter.all()", stuck.status === 200 && stuck.body.items?.length === 1 && stuck.body.items[0].id === letter?.id, stuck);
 
     // read gate
-    const noRead = await send(clerk, "GET", "/api/dead_letters");
-    const noReadById = await send(clerk, "GET", "/api/dead_letters/" + letter?.id);
+    const noRead = await send(clerk, "GET", "/api/dead_letters/orders");
+    const noReadById = await send(clerk, "GET", "/api/dead_letters/orders/" + letter?.id);
     check("read gate: a caller without opsRead gets 403 on the list and by id", noRead.status === 403 && noReadById.status === 403, { noRead, noReadById });
 
     // tenant
-    const other = await send(stranger, "GET", "/api/dead_letters");
-    const otherById = await send(stranger, "GET", "/api/dead_letters/" + letter?.id);
-    const otherRetry = await send(stranger, "POST", "/api/dead_letters/" + letter?.id + "/retry", {});
+    const other = await send(stranger, "GET", "/api/dead_letters/orders");
+    const otherById = await send(stranger, "GET", "/api/dead_letters/orders/" + letter?.id);
+    const otherRetry = await send(stranger, "POST", "/api/dead_letters/orders/" + letter?.id + "/retry", {});
     check("tenant: another tenant lists none, and reads and retries 404", other.status === 200 && other.body.items.length === 0 && otherById.status === 404 && otherRetry.status === 404, { other, otherById, otherRetry });
 
     // write gate
-    const noRetry = await send(reader, "POST", "/api/dead_letters/" + letter?.id + "/retry", {});
-    const noDiscard = await send(reader, "POST", "/api/dead_letters/" + letter?.id + "/discard", {});
+    const noRetry = await send(reader, "POST", "/api/dead_letters/orders/" + letter?.id + "/retry", {});
+    const noDiscard = await send(reader, "POST", "/api/dead_letters/orders/" + letter?.id + "/discard", {});
     await sleep(100);
     check("write gate: a caller without opsRetry gets 403 and the row stays parked",
       noRetry.status === 403 && noDiscard.status === 403 && (await parkedCount()) === 1, { noRetry, noDiscard });
 
     // retry
     await ok(clerk, "POST", "/api/gates/" + gate + "/update", { open: true });
-    const retried = await send(operator, "POST", "/api/dead_letters/" + letter?.id + "/retry", {});
+    const retried = await send(operator, "POST", "/api/dead_letters/orders/" + letter?.id + "/retry", {});
     await until(async () => (await ok(clerk, "GET", "/api/gates/" + gate)).passed === 1);
-    const after = await send(reader, "GET", "/api/dead_letters");
+    const after = await send(reader, "GET", "/api/dead_letters/orders");
     const delivered = await q("select dispatched_at, dead_at, attempts from d.__outbox where id = '" + letter?.id + "'");
     check("retry: a permitted retry delivers it as its origin, and it leaves the list",
       retried.status === 204 && (await ok(clerk, "GET", "/api/gates/" + gate)).passed === 1 &&
@@ -195,9 +195,9 @@ export async function run() {
     const order2 = (await ok(clerk, "POST", "/api/orders", { gate: shut })).id;
     await ok(clerk, "POST", "/api/orders/" + order2 + "/place", {});
     await until(async () => (await parkedCount()) === 1);
-    const second = (await ok(reader, "GET", "/api/dead_letters")).items[0];
-    const discarded = await send(operator, "POST", "/api/dead_letters/" + second?.id + "/discard", {});
-    const gone = await send(reader, "GET", "/api/dead_letters/" + second?.id);
+    const second = (await ok(reader, "GET", "/api/dead_letters/orders")).items[0];
+    const discarded = await send(operator, "POST", "/api/dead_letters/orders/" + second?.id + "/discard", {});
+    const gone = await send(reader, "GET", "/api/dead_letters/orders/" + second?.id);
     await sleep(100);
     const drained = await parkedSamples();
     check("metric: with no parked row left the listener drops out", drained.length === 0, drained);
@@ -210,7 +210,7 @@ export async function run() {
     const third = (await ok(clerk, "POST", "/api/orders", { gate: shut })).id;
     await ok(clerk, "POST", "/api/orders/" + third + "/place", {});
     await until(async () => (await parkedCount()) === 1);
-    const bulk = (who, qs) => send(who, "POST", "/api/dead_letters/retry" + qs);
+    const bulk = (who, qs) => send(who, "POST", "/api/dead_letters/orders/retry" + qs);
     const noFilter = await bulk(operator, "");
     const noGrant = await bulk(reader, "?type=OrderPlaced");
     const foreign = await bulk(stranger, "?type=OrderPlaced");

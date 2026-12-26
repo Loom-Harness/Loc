@@ -1,7 +1,6 @@
 saga-durable-cross-context.ddd d/admin-api/note.routes.ts repository admin-feed/note.repository
 saga-durable-cross-context.ddd d/admin-api/routes.ts host-schema host/schema
 saga-durable-cross-context.ddd d/admin-api/routes.ts repository admin-feed/note.repository
-saga-durable-cross-context.ddd d/catalog-api/deadLetter.routes.ts repository catalog/deadLetter.repository
 saga-durable-cross-context.ddd d/catalog-api/product.routes.ts repository catalog/product.repository
 saga-durable-cross-context.ddd d/catalog-api/routes.ts host-schema host/schema
 saga-durable-cross-context.ddd d/catalog-api/routes.ts repository catalog/deadLetter.repository

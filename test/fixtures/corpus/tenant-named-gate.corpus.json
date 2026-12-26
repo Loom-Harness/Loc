@@ -32,14 +32,12 @@
     "explicitHandler POST /api/notes/{id}/update": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/notes/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/access_records/{id}": "sharedTenancyIdentity",
-    "explicitHandler GET /api/audit_entries/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/audit_entries/books/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/notes": "sharedTenancyIdentity",
     "explicitHandler GET /api/access_records": "sharedTenancyIdentity",
     "explicitHandler GET /api/notes/{id}/history": "sharedTenancyIdentity",
-    "explicitHandler GET /api/audit_entries": "sharedTenancyIdentity",
-    "find GET /api/audit_entries": "sharedTenancyIdentity",
-    "getById GET /api/audit_entries/{id}": "sharedTenancyIdentity"
+    "explicitHandler GET /api/audit_entries/books": "sharedTenancyIdentity"
   },
   "typing": {
     "unknown{no-rule}": {

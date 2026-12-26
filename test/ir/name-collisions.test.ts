@@ -360,34 +360,15 @@ system S {
     expect(codes(await irDiagnostics(one))).toEqual([]);
   });
 
-  it("refuses two durable-channel contexts by naming the channels, and accepts both fixes", async () => {
-    const channel = (retention: (a: string) => string) => (a: string) =>
-      `      event Done${a} { n: int }\n      channel Jobs${a} { carries: Done${a}  delivery: queue  retention: ${retention(a)} }`;
-    const ds = codes(
-      await irDiagnostics(
-        sharing(
-          channel(() => "work"),
-          "node",
-          "",
-        ),
-      ),
-    );
-    expect(ds).toHaveLength(1);
-    expect(ds[0].message).toContain("'Sales' (durable channel 'JobsA')");
-    expect(ds[0].message).toContain("'Billing' (durable channel 'JobsB')");
-    expect(ds[0].message).not.toContain("Rename");
-    const oneDurable = channel((a) => (a === "A" ? "work" : "ephemeral"));
-    expect(codes(await irDiagnostics(sharing(oneDurable, "node", "")))).toEqual([]);
+  it("lets two hosted contexts declare durable channels: each serves its own dead letters", async () => {
+    const channel = (a: string) =>
+      `      event Done${a} { n: int }\n      channel Jobs${a} { carries: Done${a}  delivery: queue  retention: work }`;
+    expect(codes(await irDiagnostics(sharing(channel, "node", "")))).toEqual([]);
   });
 
-  it("refuses the audit store read by two contexts without asking for a rename", async () => {
+  it("lets two hosted contexts use the audit store: each serves its own entries", async () => {
     const audit = "      policy { read AuditEntry requires true }";
-    const ds = codes(await irDiagnostics(sharing(() => audit, "node", "")));
-    expect(ds).toHaveLength(1);
-    expect(ds[0].message).toContain("built-in 'AuditEntry' aggregate");
-    expect(ds[0].message).not.toContain("Rename");
-    const one = sharing((a) => (a === "A" ? audit : ""), "node", "");
-    expect(codes(await irDiagnostics(one))).toEqual([]);
+    expect(codes(await irDiagnostics(sharing(() => audit, "node", "")))).toEqual([]);
   });
 
   it("reports two colliding shared aggregates once, not their `has sharing` types", async () => {

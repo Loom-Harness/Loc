@@ -23,7 +23,6 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { builtinDescriptor, runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { plural } from "../../../util/naming.js";
 import { PARSE_SERVICE } from "../../../util/parse-methods.js";
 import type { BoundedContextIR, DeclaredSystemIR, PayloadIR } from "../../types/loom-ir.js";
@@ -51,13 +50,14 @@ type DeclaredType = [kind: TypeKind, name: string, mirrors?: string, rootLevel?:
  *  payload-family record (`payload`, `command`, `query`, `response`, `error`)
  *  declared at the root of a file (the shared kernel) is folded into every
  *  context but is ONE declaration that every backend emits once, so it is not a
- *  per-context declaration.  Neither is a built-in library's enum, value object
- *  or record: its name is reserved, so every context that sees it carries the
- *  same declaration.  A built-in AGGREGATE has a table and a repository in each
- *  context, so it is listed. */
+ *  per-context declaration.  Neither is a built-in library's enum, value object,
+ *  record or aggregate: its name is reserved, so every context that sees it
+ *  carries the same declaration, and an aggregate's repository and schema are
+ *  modules of the context's own folder. */
 function declaredTypes(ctx: BoundedContextIR): DeclaredType[] {
   const out: DeclaredType[] = [];
-  for (const a of ctx.aggregates) out.push(["aggregate", a.name, sharingHost(a, ctx)]);
+  for (const a of ctx.aggregates)
+    if (!a.builtin) out.push(["aggregate", a.name, sharingHost(a, ctx)]);
   for (const v of ctx.valueObjects)
     if (!v.systemLevel && !v.builtin) out.push(["value object", v.name]);
   for (const e of ctx.enums) if (!e.systemLevel && !e.builtin) out.push(["enum", e.name]);
@@ -94,43 +94,6 @@ function sharingHost(
   return ctx.aggregates.find((a) =>
     ["Share", "Shared", "Unshared"].some((suffix) => decl.name === `${a.name}${suffix}`),
   )?.name;
-}
-
-/** The diagnostic for a built-in aggregate two hosted contexts each get.  The
- *  author declares neither, so it names what brings it into each context. */
-function builtinCollision(
-  source: string,
-  name: string,
-  first: BoundedContextIR,
-  ctx: BoundedContextIR,
-  deployable: string,
-): LoomDiagnostic {
-  const durable = (c: BoundedContextIR): string =>
-    c.channels
-      .filter((ch) => ch.retention !== "ephemeral")
-      .map((ch) => `'${ch.name}'`)
-      .join(", ");
-  return {
-    severity: "error",
-    message: runtimeTableStore(name)
-      ? diagMessage("loom.hosted-type-name-collision#built-in-dead-letters", {
-          name,
-          first: first.name,
-          ctxName: ctx.name,
-          deployable,
-          firstChannels: durable(first),
-          channels: durable(ctx),
-        })
-      : diagMessage("loom.hosted-type-name-collision#built-in-aggregate", {
-          name,
-          first: first.name,
-          ctxName: ctx.name,
-          deployable,
-          seenBy: builtinDescriptor(name).seenBy,
-        }),
-    source,
-    code: "loom.hosted-type-name-collision",
-  };
 }
 
 /** The aggregate a contract record (`command` / `query` / `response`) is named
@@ -187,10 +150,6 @@ export function validateHostedTypeNames(sys: DeclaredSystemIR, diags: LoomDiagno
         if (seen.has(id)) continue;
         seen.add(id);
         const source = `${sys.name}/${ctxName}/${name}`;
-        if (kind === "aggregate" && ctx.aggregates.some((a) => a.name === name && a.builtin)) {
-          diags.push(builtinCollision(source, name, ctxByName.get(first)!, ctx, dep.name));
-          continue;
-        }
         diags.push({
           severity: "error",
           message: diagMessage("loom.hosted-type-name-collision", {

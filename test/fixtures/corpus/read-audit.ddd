@@ -217,7 +217,7 @@ system ReadAuditSys {
     // Only an auditor reads the trail, by whichever route.
     as { id: "cleo", role: "clerk" }
     expect(CareApi.trail(row: v.id)).toThrow(403)
-    expect(CareApi.listAuditEntries()).toThrow(403)
+    expect(CareApi.listWardsAuditEntries()).toThrow(403)
     expect(CareApi.getVisitHistory(id: v.id)).toThrow(403)
 
     // The mask hides the notes from a clerk: the read is recorded, and nothing is disclosed.

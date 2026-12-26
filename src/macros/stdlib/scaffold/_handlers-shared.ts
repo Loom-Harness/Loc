@@ -60,6 +60,7 @@ import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-ga
 import { isGrammarKeyword, isSoftKeyword } from "../../../language/soft-keywords.js";
 import { astProjectionReadShape } from "../../../language/typing/projection-shape.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
+import { builtinAggregate } from "../../../util/builtin-aggregates.js";
 import { instanceRecordName } from "../../../util/instance-record.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -78,6 +79,22 @@ export function collectionPath(aggName: string): string {
   return `/${routeSegmentFor(aggName)}`;
 }
 
+/** The context whose rows of `agg` a scaffolded read or act serves, where the
+ *  aggregate is a built-in several contexts can hold (`BuiltinAggregate.perContext`).
+ *  Its handlers, records and routes name that context, whether or not a second one
+ *  holds it too, so a context added later renames nothing. */
+function holderOf(agg: Pick<Aggregate, "name">, ctx: BoundedContext): string | undefined {
+  return builtinAggregate(agg.name)?.perContext ? ctx.name : undefined;
+}
+
+/** The aggregate as a served name spells it: `Order`, `SalesAuditEntry`. */
+const servedName = (aggName: string, holder: string | undefined): string =>
+  `${holder === undefined ? "" : upperFirst(holder)}${upperFirst(aggName)}`;
+
+/** `collectionPath`, under the holder: `/orders`, `/audit_entries/sales`. */
+const servedPath = (aggName: string, holder: string | undefined): string =>
+  holder === undefined ? collectionPath(aggName) : `${collectionPath(aggName)}/${snake(holder)}`;
+
 /** Handler name for an operation on an aggregate: `<Op><Agg>` (`cancel` on
  * `Order` → `CancelOrder`).  Unchanged from A3. */
 export function handlerName(opName: string, aggName: string): string {
@@ -87,34 +104,41 @@ export function handlerName(opName: string, aggName: string): string {
 /** The route path for an operation on an aggregate:
  * `/<plural-snake-agg>/{id}/<snake-op>` (`cancel` on `Order` →
  * `/orders/{id}/cancel`). */
-export function routePath(aggName: string, opName: string): string {
-  return `${collectionPath(aggName)}/{${ID_PARAM}}/${snake(opName)}`;
+export function routePath(aggName: string, opName: string, holder?: string): string {
+  return `${servedPath(aggName, holder)}/{${ID_PARAM}}/${snake(opName)}`;
 }
 
 /** One eligible source in a context, carrying the aggregate + the repository
  * that loads it by id.  Discriminated on `kind`: the kind-specific declaration
  * (`op` / `create` / `find`) rides alongside; `getById` is a synthetic per-
  * aggregate read with no source declaration. */
-export type HandlerTarget =
-  | {
-      readonly kind: "operation";
-      readonly agg: Aggregate;
-      readonly repo: Repository;
-      readonly op: Operation;
-    }
-  | {
-      readonly kind: "create";
-      readonly agg: Aggregate;
-      readonly repo: Repository;
-      readonly create: Create;
-    }
-  | { readonly kind: "getById"; readonly agg: Aggregate; readonly repo: Repository }
-  | {
-      readonly kind: "destroy";
-      readonly agg: Aggregate;
-      readonly repo: Repository;
-      readonly destroy: Destroy;
-    };
+export type HandlerTarget = Held &
+  (
+    | {
+        readonly kind: "operation";
+        readonly agg: Aggregate;
+        readonly repo: Repository;
+        readonly op: Operation;
+      }
+    | {
+        readonly kind: "create";
+        readonly agg: Aggregate;
+        readonly repo: Repository;
+        readonly create: Create;
+      }
+    | { readonly kind: "getById"; readonly agg: Aggregate; readonly repo: Repository }
+    | {
+        readonly kind: "destroy";
+        readonly agg: Aggregate;
+        readonly repo: Repository;
+        readonly destroy: Destroy;
+      }
+  );
+
+/** What names the context a target's rows belong to (`holderOf`). */
+interface Held {
+  readonly holder?: string;
+}
 
 /** The aggregate's CANONICAL destroy — the unnamed `destroy { }` terminator
  * (`d.name == null`, matching `lowerDestroy`'s `canonical` rule).  This is the
@@ -253,7 +277,7 @@ export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict
       claim(`${part}Response`, `the response record of ${part}`);
   }
   for (const { agg } of listReadTargets(ctx)) {
-    claim(listHandlerName(agg), `the list read of ${agg.name}`);
+    claim(listHandlerName(agg, ctx), `the list read of ${agg.name}`);
   }
   const queries = permissionQueryTargets(ctx);
   for (const { agg, op } of queries) {
@@ -311,8 +335,8 @@ export function scaffoldNameTakenMessages(
  *  serving it (none today: an operation whose gate reads a repository through
  *  `exists` is carried, the handler's call evaluates the gate
  *  (`guardedOpCalls`), and any inline union is answered). */
-function selectedTargets(_ctx: BoundedContext, agg: Aggregate, repo: Repository): HandlerTarget[] {
-  return targetsOf(agg, repo);
+function selectedTargets(ctx: BoundedContext, agg: Aggregate, repo: Repository): HandlerTarget[] {
+  return targetsOf(agg, repo, ctx);
 }
 
 /** True when `agg` `extends` an abstract base in an `ownTable` hierarchy: the
@@ -399,18 +423,25 @@ export function canRoutePath(aggName: string, opName: string): string {
 }
 
 /** `List<Aggs>` — the list read's handler name (the record-name scheme: the
- *  verb, then the plural aggregate). */
-export function listHandlerName(agg: Pick<Aggregate, "name">): string {
-  return `List${plural(agg.name)}`;
+ *  verb, then the plural aggregate): `ListOrders`, `ListSalesAuditEntries`. */
+export function listHandlerName(agg: Pick<Aggregate, "name">, ctx: BoundedContext): string {
+  return `List${servedName(plural(agg.name), holderOf(agg, ctx))}`;
+}
+
+/** The list read's route path. */
+export function listRoutePath(agg: Pick<Aggregate, "name">, ctx: BoundedContext): string {
+  return servedPath(agg.name, holderOf(agg, ctx));
 }
 
 /** A target as a request contract sees it: the same kinds, without the
  *  repository a handler body loads through. */
-export type RequestTarget =
-  | { readonly kind: "operation"; readonly agg: Aggregate; readonly op: Operation }
-  | { readonly kind: "create"; readonly agg: Aggregate; readonly create: Create }
-  | { readonly kind: "getById"; readonly agg: Aggregate }
-  | { readonly kind: "destroy"; readonly agg: Aggregate; readonly destroy: Destroy };
+export type RequestTarget = Held &
+  (
+    | { readonly kind: "operation"; readonly agg: Aggregate; readonly op: Operation }
+    | { readonly kind: "create"; readonly agg: Aggregate; readonly create: Create }
+    | { readonly kind: "getById"; readonly agg: Aggregate }
+    | { readonly kind: "destroy"; readonly agg: Aggregate; readonly destroy: Destroy }
+  );
 
 /** Every request the context's deployable serves, one per target kind of
  *  each concrete aggregate — served or not.  An aggregate with no
@@ -422,16 +453,17 @@ export type RequestTarget =
 export function requestTargets(ctx: BoundedContext): RequestTarget[] {
   const out: RequestTarget[] = [];
   for (const agg of contextMembers(ctx).filter(isAggregate)) {
-    out.push(...targetsOf(agg, undefined));
+    out.push(...targetsOf(agg, undefined, ctx));
   }
   return out;
 }
 
-function targetsOf(agg: Aggregate, repo: Repository): HandlerTarget[];
-function targetsOf(agg: Aggregate, repo: undefined): RequestTarget[];
+function targetsOf(agg: Aggregate, repo: Repository, ctx: BoundedContext): HandlerTarget[];
+function targetsOf(agg: Aggregate, repo: undefined, ctx: BoundedContext): RequestTarget[];
 function targetsOf(
   agg: Aggregate,
   repo: Repository | undefined,
+  ctx: BoundedContext,
 ): (HandlerTarget | RequestTarget)[] {
   const out: (HandlerTarget | RequestTarget)[] = [];
   // Read side first: get-by-id.
@@ -450,7 +482,8 @@ function targetsOf(
   const destroy = canonicalDestroyOf(agg);
   if (destroy)
     out.push(repo ? { kind: "destroy", agg, repo, destroy } : { kind: "destroy", agg, destroy });
-  return out;
+  const holder = holderOf(agg, ctx);
+  return holder === undefined ? out : out.map((t) => ({ ...t, holder }));
 }
 
 /** The members a create request carries, matching the IR input every
@@ -502,13 +535,15 @@ export function createRequestMembers(
 export function targetHandlerName(t: HandlerTarget | RequestTarget): string {
   switch (t.kind) {
     case "operation":
-      return operationBaseName(t.op.name, t.agg);
+      return t.holder === undefined
+        ? operationBaseName(t.op.name, t.agg)
+        : `${upperFirst(t.op.name)}${servedName(t.agg.name, t.holder)}`;
     case "create":
       return t.create.name
         ? `${upperFirst(t.create.name)}${upperFirst(t.agg.name)}`
         : `Create${upperFirst(t.agg.name)}`;
     case "getById":
-      return `Get${upperFirst(t.agg.name)}ById`;
+      return `Get${servedName(t.agg.name, t.holder)}ById`;
     case "destroy":
       return `Destroy${upperFirst(t.agg.name)}`;
   }
@@ -552,12 +587,12 @@ export function targetMethod(t: HandlerTarget): HttpMethod {
 export function targetPath(t: HandlerTarget): string {
   switch (t.kind) {
     case "operation":
-      return routePath(t.agg.name, t.op.name);
+      return routePath(t.agg.name, t.op.name, t.holder);
     case "create":
       return collectionPath(t.agg.name);
     case "getById":
     case "destroy":
-      return `${collectionPath(t.agg.name)}/{${ID_PARAM}}`;
+      return `${servedPath(t.agg.name, t.holder)}/{${ID_PARAM}}`;
   }
 }
 

@@ -98,7 +98,7 @@
     },
     {
       "app": "read-audit-tenant/d",
-      "finding": "tenancy read Org GET /api/audit_entries",
+      "finding": "tenancy read Org GET /api/audit_entries/sales",
       "why": "the row's tenant sees who read it: B reads A's order through `ignoring tenantOwned`, and the entry in A's trail names the tenant the reader stood in (docs/audit.md)"
     },
     {
@@ -108,12 +108,12 @@
     },
     {
       "app": "row-rules-without-tenant-history/d",
-      "finding": "row read Order GET /api/audit_entries",
+      "finding": "row read Order GET /api/audit_entries/sales",
       "why": "`read AuditEntry` grants the whole trail (docs/audit.md); the history of a row still follows the row's rules"
     },
     {
       "app": "row-rules-without-tenant-history/d",
-      "finding": "row read Order GET /api/audit_entries/{id}",
+      "finding": "row read Order GET /api/audit_entries/sales/{id}",
       "why": "`read AuditEntry` grants the whole trail (docs/audit.md); the history of a row still follows the row's rules"
     },
     {

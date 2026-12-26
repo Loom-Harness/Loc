@@ -30,12 +30,12 @@
       {
         "label": "the audit trail list, gated by `policy { read AuditEntry … }`",
         "method": "GET",
-        "path": "/api/audit_entries"
+        "path": "/api/audit_entries/vault"
       },
       {
         "label": "the audit trail by-id read, a missing id: the gate runs before the load",
         "method": "GET",
-        "path": "/api/audit_entries/00000000-0000-4000-8000-0000000000a1",
+        "path": "/api/audit_entries/vault/00000000-0000-4000-8000-0000000000a1",
         "arms": {
           "anonymous": null,
           "unauthorized": 403,

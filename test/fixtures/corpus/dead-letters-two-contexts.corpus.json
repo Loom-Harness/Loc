@@ -1,0 +1,77 @@
+{
+  "title": "two contexts of one deployable each serve their own dead letters, at their own address and behind their own gate",
+  "doc": "channels",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "a frozen target refuses the built-in `DeadLetter` a read of the letters names",
+  "typing": {
+    "unknown{unresolved-name}": {
+      "n": 4,
+      "why": "`expect(settle).toPark()` and a bare `settle`: statement words, not values — lowering reads them off the syntax, and the pass finds no `settle` in scope"
+    }
+  },
+  "authzLadder": {
+    "//": "Each context's gate admits its own role; neither harness principal holds one, so both arms are refused.  No gate reads a row, so the seeded note's id addresses the by-id routes.",
+    "seed": {
+      "path": "/api/notes",
+      "body": {
+        "text": "ladder"
+      }
+    },
+    "gated": [
+      {
+        "label": "a caller who is no porter cannot list these dead letters",
+        "method": "GET",
+        "path": "/api/dead_letters/halls"
+      },
+      {
+        "label": "a caller who is no porter cannot read one",
+        "method": "GET",
+        "path": "/api/dead_letters/halls/{id}"
+      },
+      {
+        "label": "a caller who is no porter cannot retry one",
+        "method": "POST",
+        "path": "/api/dead_letters/halls/{id}/retry"
+      },
+      {
+        "label": "a caller who is no porter cannot discard one",
+        "method": "POST",
+        "path": "/api/dead_letters/halls/{id}/discard"
+      },
+      {
+        "label": "a caller who is no clerk cannot list these dead letters",
+        "method": "GET",
+        "path": "/api/dead_letters/sales_desk"
+      },
+      {
+        "label": "a caller who is no clerk cannot read one",
+        "method": "GET",
+        "path": "/api/dead_letters/sales_desk/{id}"
+      },
+      {
+        "label": "a caller who is no clerk cannot retry one",
+        "method": "POST",
+        "path": "/api/dead_letters/sales_desk/{id}/retry"
+      },
+      {
+        "label": "a caller who is no clerk cannot discard one",
+        "method": "POST",
+        "path": "/api/dead_letters/sales_desk/{id}/discard"
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 403
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

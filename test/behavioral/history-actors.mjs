@@ -351,10 +351,10 @@ export async function run() {
     }
     // The audit store: the same rows, read whole.
     const items = (r) => r.body?.items ?? r.body ?? [];
-    const list = await send(carol, "GET", "/api/audit_entries");
+    const list = await send(carol, "GET", "/api/audit_entries/people");
     const entryOf = (rows, who) => rows.find((e) => e.targetType === "Account" && (e.actor?.id === "carol") === (who === "own"));
     const foreignId = entryOf(items(list), "foreign")?.id;
-    const one = await send(carol, "GET", "/api/audit_entries/" + foreignId);
+    const one = await send(carol, "GET", "/api/audit_entries/people/" + foreignId);
     const about = await send(carol, "GET", "/api/audit/about/" + acct);
     for (const [name, r, rows] of [["the list", list, items(list)], ["by id", one, [one.body]], ["a handler's criterion read", about, items(about)]]) {
       const actor = entryOf(rows, "foreign")?.actor;
@@ -369,7 +369,7 @@ export async function run() {
     const masked = await send(carol, "GET", "/api/accounts/" + acct);
     check("audit store: a recorded value is shown as recorded to a caller its field's mask refuses",
       masked.status === 200 && !masked.text.includes("kept") && entryOf(items(list), "own")?.after?.note === "kept", { masked: masked.body, own: entryOf(items(list), "own") });
-    const theirs = await send(claims("bo", B1, "bo@b1.test"), "GET", "/api/audit_entries");
+    const theirs = await send(claims("bo", B1, "bo@b1.test"), "GET", "/api/audit_entries/people");
     check("audit store: another tenant reads none of these entries",
       theirs.status === 200 && !theirs.text.includes(acct), theirs.body);
     delete process.env.HISTORY_PSEUDONYM_KEY;

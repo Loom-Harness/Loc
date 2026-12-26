@@ -29,27 +29,6 @@ export const messages = {
     `'${p.first}', and both contexts are hosted by deployable '${p.deployable}'. A deployable generates one project ` +
     `with a single domain namespace per kind, so the two would write the same file or symbol (one is dropped, or ` +
     `generation crashes). Rename one, or host the contexts on separate deployables.`,
-  "loom.hosted-type-name-collision#built-in-dead-letters": (p: {
-    name: unknown;
-    first: unknown;
-    firstChannels: unknown;
-    ctxName: unknown;
-    channels: unknown;
-    deployable: unknown;
-  }) =>
-    `contexts '${p.first}' (durable channel ${p.firstChannels}) and '${p.ctxName}' (durable channel ${p.channels}) ` +
-    `each get the built-in '${p.name}' aggregate, the events their channels could not deliver, and deployable ` +
-    `'${p.deployable}' hosts both: its generated project cannot hold two. Keep a durable channel (\`retention: log\` ` +
-    `or \`work\`) in only one of them (\`retention: ephemeral\` in the other, which gives up redelivery), or host ` +
-    `the contexts on separate deployables.`,
-  "loom.hosted-type-name-collision#built-in-aggregate": (p: {
-    name: unknown;
-    first: unknown;
-    ctxName: unknown;
-    seenBy: unknown;
-    deployable: unknown;
-  }) =>
-    `contexts '${p.first}' and '${p.ctxName}' each get the built-in '${p.name}' aggregate (given to ${p.seenBy}), and deployable '${p.deployable}' hosts both: its generated project cannot hold two. Host the contexts on separate deployables, or keep in only one of them what brings it in.`,
   "loom.hosted-type-name-collision#parse-library": (p: {
     ctxName: unknown;
     first: unknown;

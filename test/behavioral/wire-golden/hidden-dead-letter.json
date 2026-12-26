@@ -375,12 +375,12 @@
     {
       "seq": 30,
       "method": "GET",
-      "path": "/api/dead_letters",
+      "path": "/api/dead_letters/halls",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters",
+        "instance": "/api/dead_letters/halls",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -389,12 +389,12 @@
     {
       "seq": 31,
       "method": "GET",
-      "path": "/api/dead_letters",
+      "path": "/api/dead_letters/halls",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters",
+        "instance": "/api/dead_letters/halls",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -403,12 +403,12 @@
     {
       "seq": 32,
       "method": "GET",
-      "path": "/api/dead_letters/{id}",
+      "path": "/api/dead_letters/halls/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}",
+        "instance": "/api/dead_letters/halls/{id}",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -417,12 +417,12 @@
     {
       "seq": 33,
       "method": "GET",
-      "path": "/api/dead_letters/{id}",
+      "path": "/api/dead_letters/halls/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}",
+        "instance": "/api/dead_letters/halls/{id}",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -431,12 +431,12 @@
     {
       "seq": 34,
       "method": "POST",
-      "path": "/api/dead_letters/{id}/retry",
+      "path": "/api/dead_letters/halls/{id}/retry",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}/retry",
+        "instance": "/api/dead_letters/halls/{id}/retry",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -445,12 +445,12 @@
     {
       "seq": 35,
       "method": "POST",
-      "path": "/api/dead_letters/{id}/retry",
+      "path": "/api/dead_letters/halls/{id}/retry",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}/retry",
+        "instance": "/api/dead_letters/halls/{id}/retry",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -459,12 +459,12 @@
     {
       "seq": 36,
       "method": "POST",
-      "path": "/api/dead_letters/{id}/discard",
+      "path": "/api/dead_letters/halls/{id}/discard",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}/discard",
+        "instance": "/api/dead_letters/halls/{id}/discard",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -473,12 +473,12 @@
     {
       "seq": 37,
       "method": "POST",
-      "path": "/api/dead_letters/{id}/discard",
+      "path": "/api/dead_letters/halls/{id}/discard",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}/discard",
+        "instance": "/api/dead_letters/halls/{id}/discard",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"

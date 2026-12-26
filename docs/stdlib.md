@@ -284,6 +284,8 @@ Seen by a context that declares a durable channel (`retention: log` or `work`); 
 | `occurredAt` | `datetime` | when the event was raised |
 | `deadAt` | `datetime` | when the relay parked it |
 
+Each context that sees it serves its own rows at its own address: a context `Sales` answers `GET /dead_letters/sales` (`listSalesDeadLetters`) and `GET /dead_letters/sales/{id}` (`getSalesDeadLetterById`).
+
 | Operation | Effect |
 |---|---|
 | `retry()` | makes the row deliverable again with a fresh attempt budget; the relay then delivers it as its original origin |
@@ -309,6 +311,8 @@ Seen by a context that names `AuditEntry` or `AuditEntries`; read through `Audit
 | `operatingTenant` | `string?` | the tenant the actor operated in |
 | `correlationId` | `string?` | the request the line was written in, as the logs name it |
 | `at` | `datetime` | when the line was written |
+
+Each context that sees it serves its own rows at its own address: a context `Sales` answers `GET /audit_entries/sales` (`listSalesAuditEntries`) and `GET /audit_entries/sales/{id}` (`getSalesAuditEntryById`).
 
 Its rows live in a table of the context's own (`audit_entries`), written once: every update and delete is refused (`Immutable`, 409).
 

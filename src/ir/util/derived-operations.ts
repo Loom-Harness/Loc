@@ -5,6 +5,7 @@
 // (`ir/plan/routed-api-operations.ts`).  `test/system/derived-surface-census.test.ts`
 // holds the import list.
 
+import { servedPerContext } from "../../util/builtin-aggregates.js";
 import { upperFirst } from "../../util/naming.js";
 import { camelId } from "../../util/openapi-ids.js";
 import type {
@@ -97,6 +98,8 @@ export function deriveContextOperations(ctx: BoundedContextIR): ApiOperationIR[]
     // `typescript/emit/routes.ts` filters `!a.isAbstract` before mounting), so
     // deriving routes for it would type calls nothing serves.
     if (agg.isAbstract) continue;
+    // A built-in several contexts can hold is served by written routes alone.
+    if (servedPerContext(agg)) continue;
     const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
     out.push(...deriveAggregateOperations(agg, repo, statuses, ctx.payloads));
   }

@@ -152,9 +152,7 @@
   "authzGate": {
     "getById GET /api/slips/{id}": "maskIsNotAStatus",
     "find GET /api/slips": "maskIsNotAStatus",
-    "explicitHandler GET /api/audit_entries": "trailGate",
-    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
-    "find GET /api/audit_entries": "trailGate",
-    "getById GET /api/audit_entries/{id}": "trailGate"
+    "explicitHandler GET /api/audit_entries/ordering": "trailGate",
+    "explicitHandler GET /api/audit_entries/ordering/{id}": "trailGate"
   }
 }

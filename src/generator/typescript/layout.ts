@@ -26,6 +26,7 @@
 // ---------------------------------------------------------------------------
 
 import type { CodeLayout } from "../../ir/plan/code-layout.js";
+import { BUILTIN_AGGREGATES } from "../../util/builtin-aggregates.js";
 import { lowerFirst, snake } from "../../util/naming.js";
 import type { EmitCtx, EmittedArtifact } from "../_adapters/index.js";
 
@@ -362,7 +363,9 @@ export const contextLayoutAdapter = {
 //       barrel.
 //   `~@aggregate/<Name>`, `~@repository/<Name>`
 //       the class / repository module of an aggregate or entity part, in
-//       the context declaring it.
+//       the context declaring it.  A built-in several contexts hold is the
+//       importing file's own; elsewhere the module names the context
+//       (`~@repository/AuditEntry/Sales`, `inContext`).
 //   `~@resource/<name>`
 //       the module holding a resource's client helpers (`<name>$<verb>`).  The
 //       helpers of every resource kept in one type of storage share a module,
@@ -416,6 +419,14 @@ export const routesModule = (name: string): string => `~@routes/${name}`;
 /** The virtual module of `context`'s extern handler implementation `slug`. */
 export const handlerImplModule = (context: string, slug: string): string =>
   `~@handler-impl/${context}/${slug}`;
+/** `text` with each module of a built-in several contexts can hold
+ *  (`BuiltinAggregate.perContext`) named as `context`'s own: `~@repository/AuditEntry`
+ *  → `~@repository/AuditEntry/Sales`.  Code outside every context folder that
+ *  serves one context's rows is written through it; a file inside one needs no
+ *  help, its folder says whose it reads. */
+export const inContext = (text: string, context: string): string =>
+  text.replace(HELD_MODULE, (module) => `${module}/${context}`);
+
 /** The virtual module of resource `name`'s client helpers. */
 export const resourceClientModule = (name: string): string => `~@resource/${name}`;
 /** The virtual module of `context`'s history store. */
@@ -424,6 +435,15 @@ export const historyStoreModule = (context: string): string => `~@history-store/
 export const dispatchModule = (context: string): string => `~@dispatch/${context}`;
 /** The virtual module of `context`'s command bus. */
 export const busModule = (context: string): string => `~@bus/${context}`;
+
+const HELD_MODULE = new RegExp(
+  `~@(?:aggregate(?:-base|-extern|-wire|-gates)?|repository|routes|history-(?:wire|query)|event-stream-wire)/(?:${BUILTIN_AGGREGATES.filter(
+    (b) => b.perContext,
+  )
+    .map((b) => b.name)
+    .join("|")})(?![\\w$/-])`,
+  "g",
+);
 
 const KERNEL_BARRELS: ReadonlySet<ModelBarrel> = new Set<ModelBarrel>([
   "ids",
@@ -442,6 +462,18 @@ const BARREL_FILE: Readonly<Record<ModelBarrel, string>> = {
   "read-scopes": "read-scopes",
 };
 
+const AGGREGATE_MODULE = {
+  aggregate: "aggregate",
+  "aggregate-base": "aggregateBase",
+  "aggregate-extern": "aggregateExtern",
+  repository: "repository",
+  "aggregate-wire": "aggregateWire",
+  "aggregate-gates": "aggregateGates",
+  "history-wire": "historyWire",
+  "history-query": "historyQuery",
+  "event-stream-wire": "eventStreamWire",
+} as const;
+
 /** Resolves virtual modules for files of a deployable hosting `contexts`
  *  (aggregates and parts by name). */
 export function nodeModuleResolver(
@@ -454,19 +486,35 @@ export function nodeModuleResolver(
   /** The storage type a resource is kept in, which names its client module. */
   storageOf: (resource: string) => string | undefined = () => undefined,
 ): (module: string, fromFile: string | undefined) => string {
-  const ownerOf = new Map<string, string>();
+  const holdersOf = new Map<string, string[]>();
   const folders = new Map<string, string>();
   for (const c of contexts) {
     folders.set(unitFolder(c.name), c.name);
-    for (const a of c.aggregates) {
-      ownerOf.set(a.name, c.name);
-      for (const p of a.parts) ownerOf.set(p.name, c.name);
-    }
+    for (const a of c.aggregates)
+      for (const { name } of [a, ...a.parts])
+        holdersOf.set(name, [...(holdersOf.get(name) ?? []), c.name]);
   }
-  const owner = (name: string): string => {
-    const c = ownerOf.get(name);
-    if (c === undefined) throw new Error(`context layout: no hosted context declares '${name}'`);
-    return c;
+  const contextOf = (file: string | undefined): string | undefined =>
+    file?.includes("/") ? folders.get(file.split("/")[0]!) : undefined;
+  /** The context whose `name` a module stands for: the one the module names
+   *  (`inContext`), the importing file's own, or the only one holding it. */
+  const held = (
+    module: string,
+    fromFile: string | undefined,
+  ): { readonly context: string; readonly name: string } => {
+    const [name, named] = module.split("/") as [string, string | undefined];
+    const holders = holdersOf.get(name) ?? [];
+    const own = contextOf(fromFile);
+    const context =
+      named ??
+      (holders.length > 1 && own !== undefined && holders.includes(own) ? own : holders[0]);
+    if (context === undefined)
+      throw new Error(`context layout: no hosted context declares '${name}'`);
+    if (named === undefined && holders.length > 1 && context !== own)
+      throw new Error(
+        `context layout: '${fromFile}' reads '${name}' of ${holders.join(" or ")} without saying whose`,
+      );
+    return { context, name };
   };
   return (module, fromFile) => {
     const m = /^~@([a-z-]+)(?:\/(.+))?$/.exec(module);
@@ -474,7 +522,8 @@ export function nodeModuleResolver(
     const [, kind, name] = m;
     switch (kind) {
       case "routes": {
-        return apiModules(routesApi(owner(name!))).aggregateRoutes(name!);
+        const h = held(name!, fromFile);
+        return apiModules(routesApi(h.context)).aggregateRoutes(h.name);
       }
       case "resource": {
         const type = storageOf(name!);
@@ -486,25 +535,19 @@ export function nodeModuleResolver(
         return contextModules(ctx!).handlerImpl(slug!);
       }
       case "aggregate":
-        return contextModules(owner(name!)).aggregate(name!);
       case "aggregate-base":
-        return contextModules(owner(name!)).aggregateBase(name!);
       case "aggregate-extern":
-        return contextModules(owner(name!)).aggregateExtern(name!);
       case "repository":
-        return contextModules(owner(name!)).repository(name!);
       case "aggregate-wire":
-        return contextModules(owner(name!)).aggregateWire(name!);
       case "aggregate-gates":
-        return contextModules(owner(name!)).aggregateGates(name!);
       case "history-wire":
-        return contextModules(owner(name!)).historyWire(name!);
       case "history-query":
-        return contextModules(owner(name!)).historyQuery(name!);
+      case "event-stream-wire": {
+        const h = held(name!, fromFile);
+        return contextModules(h.context)[AGGREGATE_MODULE[kind]](h.name);
+      }
       case "history-store":
         return mod(contextFiles(name!).historyStore);
-      case "event-stream-wire":
-        return contextModules(owner(name!)).eventStreamWire(name!);
       case "dispatch":
         return contextModules(name!).dispatch;
       case "bus":
@@ -513,7 +556,7 @@ export function nodeModuleResolver(
     const file = BARREL_FILE[kind as ModelBarrel];
     if (file === undefined) throw new Error(`context layout: unknown module '${module}'`);
     const top = fromFile?.split("/")[0];
-    const ctx = top !== undefined && fromFile!.includes("/") ? folders.get(top) : undefined;
+    const ctx = contextOf(fromFile);
     if (ctx !== undefined) return mod(`${unitFolder(ctx)}/${file}`);
     // The kernel reads only itself: its value objects and events name its
     // own ids, value objects and events.

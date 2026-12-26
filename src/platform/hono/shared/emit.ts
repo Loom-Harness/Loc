@@ -900,8 +900,9 @@ export function frameworkProblemFields(status: number, detail: string): { title:
   return { title, detail: said, code: frameworkCode(status, detail) };
 }
 
-/** The aggregate each \`/api/<segment>\` route serves: a refusal answered for one
- *  carries its identity key as \`params.type\`. */
+/** The aggregate each \`/api/<segment>\` route serves (\`<segment>/<context>\` for one
+ *  every context holds): a refusal answered for one carries its identity key as
+ *  \`params.type\`. */
 const AGGREGATE_TYPES: ReadonlyMap<string, string> = new Map<string, string>([${routeTypes.map(([seg, type]) => `\n  [${JSON.stringify(seg)}, ${JSON.stringify(type)}],`).join("")}${routeTypes.length > 0 ? "\n" : ""}]);
 
 /** The codes of the refusals that concern one aggregate. */
@@ -915,7 +916,8 @@ export function problemParams(code: string, path: string, params?: ${refType(tsN
   if (!TYPED_CODES.has(code)) return {};
   const segments = path.split("/").filter((s) => s !== "");
   const at = segments[0] === "api" ? 1 : 0;
-  const type = segments.length > at ? AGGREGATE_TYPES.get(segments[at]!) : undefined;
+  const [segment = "", holder = ""] = segments.slice(at);
+  const type = AGGREGATE_TYPES.get(\`\${segment}/\${holder}\`) ?? AGGREGATE_TYPES.get(segment);
   return type === undefined ? {} : { params: { type } };
 }
 
@@ -1459,8 +1461,7 @@ export function generateTypeScriptForContexts(
         // emitter uses (any durable channel in the deployable).
         outbox: durableEvents,
         resolveStreamContext,
-        declaredEventsOf: (name) =>
-          contexts.find((c) => c.aggregates.some((a) => a.name === name))?.events,
+        holderOf: (agg) => contexts.find((c) => c.aggregates.includes(agg)),
         // Timer-scheduler watermark Row — same condition as `scheduler.ts`
         // below (this deployable OWNS a timerSource).
         timerRuns: ownsTimers(system),
@@ -1483,16 +1484,24 @@ export function generateTypeScriptForContexts(
     // One schema per context (its own tables), the platform's (the
     // deployable's runtime and history tables, the values of enums no hosted
     // context declares), and the host's namespace of all of them.
+    // A built-in enum two contexts hold belongs to neither.
+    const enumHolders = (name: string) =>
+      contexts.filter((c) => c.enums.some((e) => e.name === name));
     const enumOwner = new Map(
       contexts.flatMap((c) =>
-        c.enums.filter((e) => !isKernelDecl(e)).map((e) => [e.name, c.name] as const),
+        c.enums
+          .filter((e) => !isKernelDecl(e) && enumHolders(e.name).length === 1)
+          .map((e) => [e.name, c.name] as const),
       ),
     );
     const ownEnums = new Set(enumOwner.keys());
     const contextSchemas = contexts.map((c) => {
       const text = renderSchema(c, {
         systemTables,
-        resolveDataSource,
+        // `c`'s own resource, not that of the first context holding the name:
+        // a built-in aggregate is held by several.
+        resolveDataSource: (agg) =>
+          resolveDataSourceConfig(agg as (typeof c.aggregates)[number], c, system.sys),
         resolveWorkflowSchema,
         resolveProjectionSchema,
         resolveStreamContext,

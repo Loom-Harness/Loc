@@ -250,12 +250,12 @@
     {
       "seq": 12,
       "method": "GET",
-      "path": "/api/audit_entries",
+      "path": "/api/audit_entries/sales",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/audit_entries",
+        "instance": "/api/audit_entries/sales",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -264,7 +264,7 @@
     {
       "seq": 13,
       "method": "GET",
-      "path": "/api/audit_entries",
+      "path": "/api/audit_entries/sales",
       "status": 200,
       "body": {
         "items": [
@@ -361,12 +361,12 @@
     {
       "seq": 14,
       "method": "GET",
-      "path": "/api/audit_entries/{id}",
+      "path": "/api/audit_entries/sales/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/audit_entries/{id}",
+        "instance": "/api/audit_entries/sales/{id}",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -375,12 +375,12 @@
     {
       "seq": 15,
       "method": "GET",
-      "path": "/api/audit_entries/{id}",
+      "path": "/api/audit_entries/sales/{id}",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "AuditEntry {id} not found",
-        "instance": "/api/audit_entries/{id}",
+        "instance": "/api/audit_entries/sales/{id}",
         "params": {
           "type": "Sales.AuditEntry"
         },

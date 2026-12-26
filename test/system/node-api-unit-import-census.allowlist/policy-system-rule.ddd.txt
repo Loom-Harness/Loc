@@ -1,4 +1,3 @@
-policy-system-rule.ddd d/shop-api/deadLetter.routes.ts repository sales/deadLetter.repository
 policy-system-rule.ddd d/shop-api/note.routes.ts repository sales/note.repository
 policy-system-rule.ddd d/shop-api/org.routes.ts repository directory/org.repository
 policy-system-rule.ddd d/shop-api/routes.ts host-schema host/schema

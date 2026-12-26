@@ -113,7 +113,12 @@ export function renderContextBarrels(input: ContextBarrelsInput): Map<string, st
   const kernelEnums = merged.enums.filter((e) => kernel.values.has(e.name));
   const kernelValueObjects = merged.valueObjects.filter((v) => kernel.values.has(v.name));
   const kernelValues = kernelEnums.length + kernelValueObjects.length > 0;
-  const kernelIdNames = [...new Set([...input.foreignIdNames, ...kernel.ids])];
+  // The id of a built-in two contexts hold is one brand, like its other names.
+  const heldTwice = merged.aggregates
+    .map((a) => a.name)
+    .filter((n) => contexts.filter((c) => c.aggregates.some((a) => a.name === n)).length > 1);
+  const kernelIdNames = [...new Set([...input.foreignIdNames, ...kernel.ids, ...heldTwice])];
+  const kernelIdSet = new Set([...kernel.ids, ...heldTwice]);
   const kernelIds = kernelIdNames.length > 0;
 
   const others = (c: BoundedContextIR, pick: (m: ReturnType<typeof contextModules>) => string) =>
@@ -126,7 +131,7 @@ export function renderContextBarrels(input: ContextBarrelsInput): Map<string, st
   for (const c of contexts) {
     out.set(
       contextFiles(c.name).ids,
-      withReexports(renderIds(c, [], kernel.ids), [
+      withReexports(renderIds(c, [], kernelIdSet), [
         ...(kernelIds ? [NODE_MODULES.kernelIds] : []),
         ...others(c, (m) => m.ids),
       ]),

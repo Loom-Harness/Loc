@@ -1,4 +1,3 @@
-ports.ddd d/billing-api/deadLetter.routes.ts repository billing/deadLetter.repository
 ports.ddd d/billing-api/order.routes.ts repository billing/order.repository
 ports.ddd d/billing-api/receipt.routes.ts repository billing/receipt.repository
 ports.ddd d/billing-api/routes.ts host-schema host/schema

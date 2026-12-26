@@ -33,6 +33,7 @@
 //     `application/problem+json` at its mapped status (`errorVariantResponse`).
 //   - `""` is a valid value for a required `string` (`ingressFor("string")`).
 
+import { servedPerContext } from "../../util/builtin-aggregates.js";
 import {
   defaultErrorStatus,
   errorTitle,
@@ -40,6 +41,7 @@ import {
   resolveErrorStatus,
 } from "../../util/error-defaults.js";
 import { modelTextKey } from "../../util/model-text-key.js";
+import { snake } from "../../util/naming.js";
 import { INT32_MAX, INT32_MIN, INTEGER_RANGE_MESSAGE } from "../../util/numeric-range.js";
 import { FIND_ABSENT_DETAIL } from "../../util/repository-contract.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
@@ -587,20 +589,28 @@ export function isAggregateProblemCode(code: string): boolean {
 }
 
 /** The `[route segment, params.type]` pairs of the aggregates a backend
- *  serves — what a backend that answers refusals in ONE app-wide handler reads
+ *  serves (`orders`; `audit_entries/sales` for a built-in each context holds) — what a backend that answers refusals in ONE app-wide handler reads
  *  the addressed aggregate off the request path with (the first segment after
  *  `/api/`).  Sorted by segment. */
 export function aggregateRouteTypes(
   contexts: Iterable<{
     readonly name: string;
-    readonly aggregates: readonly { readonly name: string; readonly isAbstract?: boolean }[];
+    readonly aggregates: readonly {
+      readonly name: string;
+      readonly isAbstract?: boolean;
+      readonly builtin?: boolean;
+    }[];
   }>,
 ): (readonly [string, string])[] {
   const out = new Map<string, string>();
   for (const c of contexts) {
     for (const a of c.aggregates) {
       if (a.isAbstract) continue;
-      out.set(routeSegmentFor(a.name), aggregateTypeKey(c.name, a.name));
+      const segment = routeSegmentFor(a.name);
+      out.set(
+        servedPerContext(a) ? `${segment}/${snake(c.name)}` : segment,
+        aggregateTypeKey(c.name, a.name),
+      );
     }
   }
   return [...out].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));

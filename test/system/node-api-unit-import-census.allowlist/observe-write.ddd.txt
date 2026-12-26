@@ -1,4 +1,3 @@
-observe-write.ddd d/shop-api/deadLetter.routes.ts repository orders/deadLetter.repository
 observe-write.ddd d/shop-api/order.routes.ts repository orders/order.repository
 observe-write.ddd d/shop-api/routes.ts host-schema host/schema
 observe-write.ddd d/shop-api/routes.ts repository orders/deadLetter.repository

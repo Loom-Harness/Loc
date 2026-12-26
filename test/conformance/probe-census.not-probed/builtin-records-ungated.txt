@@ -1,4 +1,4 @@
-d: requires on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
-d: requires on GET /api/dead_letters/{id} :: no create operation for DeadLetter, so the gate cannot seed one
-d: requires on POST /api/dead_letters/{id}/discard :: no create operation for DeadLetter, so the gate cannot seed one
-d: requires on POST /api/dead_letters/{id}/retry :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on GET /api/audit_entries/vault/{id} :: no create operation for AuditEntry, so the gate cannot seed one
+d: requires on GET /api/dead_letters/vault/{id} :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on POST /api/dead_letters/vault/{id}/discard :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on POST /api/dead_letters/vault/{id}/retry :: no create operation for DeadLetter, so the gate cannot seed one

@@ -221,13 +221,22 @@ export function validateHostedTableCollisions(
           diags.push({
             severity: "error",
             code: "loom.persisted-table-collision",
-            message: diagMessage("loom.persisted-table-collision#hosted", {
-              deployable: dep.name,
-              persistence: dep.persistence,
-              first: `${first.owned.owner} of context '${first.ctx}'`,
-              second: `${owned.owner} of context '${ctx.name}'`,
-              table: owned.table,
-            }),
+            message: ctx.aggregates.some((a) => a.builtin && a.name === owned.declaredName)
+              ? diagMessage("loom.persisted-table-collision#hosted-built-in", {
+                  deployable: dep.name,
+                  persistence: dep.persistence,
+                  name: owned.declaredName,
+                  first: first.ctx,
+                  second: ctx.name,
+                  table: owned.table,
+                })
+              : diagMessage("loom.persisted-table-collision#hosted", {
+                  deployable: dep.name,
+                  persistence: dep.persistence,
+                  first: `${first.owned.owner} of context '${first.ctx}'`,
+                  second: `${owned.owner} of context '${ctx.name}'`,
+                  table: owned.table,
+                }),
             source: `${ctx.name}/${owned.declaredName}`,
             origin: owned.origin,
           });

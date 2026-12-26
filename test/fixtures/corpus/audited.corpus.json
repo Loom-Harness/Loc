@@ -14,12 +14,10 @@
     }
   },
   "authzGate": {
-    "explicitHandler GET /api/audit_entries": "trailGate",
-    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "explicitHandler GET /api/audit_entries/ordering": "trailGate",
+    "explicitHandler GET /api/audit_entries/ordering/{id}": "trailGate",
     "explicitHandler GET /api/orders/{id}/history": "trailGate",
     "explicitHandler GET /api/shipments/{id}/history": "trailGate",
-    "find GET /api/audit_entries": "trailGate",
-    "getById GET /api/audit_entries/{id}": "trailGate",
     "history GET /api/orders/{id}/history": "trailGate",
     "history GET /api/shipments/{id}/history": "trailGate"
   }

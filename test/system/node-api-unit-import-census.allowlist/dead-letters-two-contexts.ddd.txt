@@ -1,0 +1,7 @@
+dead-letters-two-contexts.ddd d/ops-api/lead.routes.ts repository sales-desk/lead.repository
+dead-letters-two-contexts.ddd d/ops-api/note.routes.ts repository halls/note.repository
+dead-letters-two-contexts.ddd d/ops-api/routes.ts host-schema host/schema
+dead-letters-two-contexts.ddd d/ops-api/routes.ts repository halls/deadLetter.repository
+dead-letters-two-contexts.ddd d/ops-api/routes.ts repository halls/note.repository
+dead-letters-two-contexts.ddd d/ops-api/routes.ts repository sales-desk/deadLetter.repository
+dead-letters-two-contexts.ddd d/ops-api/routes.ts repository sales-desk/lead.repository

@@ -80,6 +80,15 @@ system BuiltinRecordsTwoContexts {
     expect(ShopApi.countingItem(text: "x")).toThrow()
     expect(ShopApi.salesQueue().depth).toBe(0)
     expect(ShopApi.stockQueue().depth).toBe(0)
+
+    ShopApi.updateLead(id: lead.id, title: "a2")
+    ShopApi.updateItem(id: item.id, label: "b2")
+    expect(ShopApi.getLeadById(id: lead.id).title).toBe("a2")
+    expect(ShopApi.getItemById(id: item.id).label).toBe("b2")
+    ShopApi.destroyLead(id: lead.id)
+    ShopApi.destroyItem(id: item.id)
+    expect(ShopApi.listLeads().total).toBe(0)
+    expect(ShopApi.listItems().total).toBe(0)
   }
 }
 

@@ -1,4 +1,3 @@
-tenant-membership.ddd d/mem-api/auditEntry.routes.ts repository people/auditEntry.repository
 tenant-membership.ddd d/mem-api/doc.routes.ts repository people/doc.repository
 tenant-membership.ddd d/mem-api/docShare.routes.ts host-schema host/schema
 tenant-membership.ddd d/mem-api/docShare.routes.ts repository people/docShare.repository

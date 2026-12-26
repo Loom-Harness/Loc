@@ -1,4 +1,3 @@
-change-audited.ddd d/shop-api/auditEntry.routes.ts repository orders/auditEntry.repository
 change-audited.ddd d/shop-api/order.routes.ts host-schema host/schema
 change-audited.ddd d/shop-api/order.routes.ts repository orders/order.repository
 change-audited.ddd d/shop-api/routes.ts host-repository-ports host/repository-ports

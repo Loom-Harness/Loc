@@ -30,6 +30,7 @@ import {
 import { COLLECTION_OP_SIGNATURES, renderCollectionSignature } from "../util/collection-ops.js";
 import { INTRINSIC_SIGNATURES, type IntrinsicReceiver } from "../util/intrinsics.js";
 import { ISO_4217_CODES } from "../util/iso4217.js";
+import { routeSegmentFor } from "../util/storage-names.js";
 import {
   VALUE_OBJECT_EQUALS,
   valueObjectEqualsSignature,
@@ -294,6 +295,12 @@ export function renderStdlibMarkdown(): string {
         (f) => `| \`${f.name}\` | \`${f.enumName ?? f.type}${f.optional ? "?" : ""}\` | ${f.doc} |`,
       ),
       "",
+      ...(b.perContext
+        ? [
+            `Each context that sees it serves its own rows at its own address: a context \`Sales\` answers \`GET /${routeSegmentFor(b.name)}/sales\` (\`listSales${b.repository}\`) and \`GET /${routeSegmentFor(b.name)}/sales/{id}\` (\`getSales${b.name}ById\`).`,
+            "",
+          ]
+        : []),
       ...(b.store.kind === "context"
         ? [
             `Its rows live in a table of the context's own (\`${tableNameFor(b.name)}\`)${b.capabilities.includes("appendOnly") ? ", written once: every update and delete is refused (`Immutable`, 409)" : ""}.`,

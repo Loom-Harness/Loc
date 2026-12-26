@@ -53,12 +53,12 @@
       {
         "label": "audit trail list read",
         "method": "GET",
-        "path": "/api/audit_entries"
+        "path": "/api/audit_entries/sales"
       },
       {
         "label": "audit trail by-id read, a missing id: the gate runs before the load",
         "method": "GET",
-        "path": "/api/audit_entries/00000000-0000-4000-8000-0000000000a1",
+        "path": "/api/audit_entries/sales/00000000-0000-4000-8000-0000000000a1",
         "arms": {
           "anonymous": null,
           "unauthorized": 403,

@@ -1,0 +1,127 @@
+// Two contexts of one deployable declare durable channels.  Each serves its own
+// dead letters at its own address, behind its own gate: `/dead_letters/halls`
+// shows the events of `Halls` to a porter, `/dead_letters/sales_desk` those of
+// `SalesDesk` to a clerk.  Both answer the one record `DeadLetterResponse`.
+system DeadLettersTwoContexts {
+  roles { porter, clerk }
+  user { id: string  role: string }
+  subdomain Ops {
+    context Halls has handlers {
+      event Rung { row: Note id, volume: int }
+      channel Bells { carries: Rung  delivery: queue  retention: work }
+      aggregate Note has crud {
+        text: string
+        heard: int managed = 0
+        operation hear(volume: int) { heard := heard + volume }
+        operation ring() { emit Rung { row: id, volume: 3 } }
+      }
+      command Answer { row: Note id, volume: int }
+      commandHandler AnswerHandler(cmd: Answer) { let n = Note.get(cmd.row)  n.hear(cmd.volume) }
+      workflow Bell {
+        rowId: Note id
+        create(e: Rung) by e.row { send Answer { row: e.row, volume: e.volume } }
+      }
+      policy {
+        read DeadLetter requires currentUser.role == porter
+        write DeadLetter requires currentUser.role == porter
+      }
+    }
+    context SalesDesk has handlers {
+      event Opened { row: Lead id, volume: int }
+      channel LeadBus { carries: Opened  delivery: queue  retention: work }
+      aggregate Lead has crud {
+        text: string
+        heard: int managed = 0
+        operation hear(volume: int) { heard := heard + volume }
+        operation ring() { emit Opened { row: id, volume: 3 } }
+      }
+      command Follow { row: Lead id, volume: int }
+      commandHandler FollowHandler(cmd: Follow) { let n = Lead.get(cmd.row)  n.hear(cmd.volume) }
+      workflow OnLead {
+        rowId: Lead id
+        create(e: Opened) by e.row { send Follow { row: e.row, volume: e.volume } }
+      }
+      policy {
+        read DeadLetter requires currentUser.role == clerk
+        write DeadLetter requires currentUser.role == clerk
+      }
+    }
+  }
+  api OpsApi has routes(of: Ops)
+  storage pg { type: postgres }
+  resource hallsState { for: Halls, kind: state, use: pg }
+  resource deskState { for: SalesDesk, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Halls, SalesDesk]
+    dataSources: [hallsState, deskState]
+    serves: OpsApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "each context lists and discards its own dead letters" against d {
+    as { id: "p", role: "porter" }
+    let note = OpsApi.createNote(text: "hall")
+    let lead = OpsApi.createLead(text: "desk")
+    fail send Answer
+    OpsApi.ringNote(id: note.id)
+    expect(settle).toPark()
+    fail send Follow
+    OpsApi.ringLead(id: lead.id)
+    expect(settle).toPark()
+
+    let rung = OpsApi.listHallsDeadLetters()
+    expect(rung.total).toBe(1)
+    expect(rung.items.first().type).toBe("Rung")
+    let rungId = rung.items.first().id
+    expect(OpsApi.getHallsDeadLetterById(id: rungId).type).toBe("Rung")
+    expect(OpsApi.listSalesDeskDeadLetters()).toThrow(403)
+
+    as { id: "c", role: "clerk" }
+    expect(OpsApi.listHallsDeadLetters()).toThrow(403)
+    let opened = OpsApi.listSalesDeskDeadLetters()
+    expect(opened.total).toBe(1)
+    expect(opened.items.first().type).toBe("Opened")
+    let openedId = opened.items.first().id
+    expect(OpsApi.getSalesDeskDeadLetterById(id: openedId).type).toBe("Opened")
+
+    // The other context's row is no row of this one.
+    expect(OpsApi.getSalesDeskDeadLetterById(id: rungId)).toThrow(404)
+    expect(OpsApi.retrySalesDeskDeadLetter(id: rungId)).toThrow(404)
+    expect(OpsApi.discardSalesDeskDeadLetter(id: rungId)).toThrow(404)
+    OpsApi.discardSalesDeskDeadLetter(id: openedId)
+    expect(OpsApi.listSalesDeskDeadLetters().total).toBe(0)
+  }
+
+  test e2e "a retried dead letter reaches its own context's reaction" against d {
+    as { id: "p", role: "porter" }
+    OpsApi.retryHallsDeadLetter(id: OpsApi.listHallsDeadLetters().items.first().id)
+    settle
+    expect(OpsApi.listHallsDeadLetters().total).toBe(0)
+    expect(OpsApi.listNotes().items.first().heard).toBe(3)
+    expect(OpsApi.listLeads().items.first().heard).toBe(0)
+  }
+
+  test e2e "the contexts' own reads and writes are untouched by the parked reactions" against d {
+    let note = OpsApi.listNotes().items.first()
+    let lead = OpsApi.listLeads().items.first()
+    expect(OpsApi.listBellInstances().items.count()).toBe(1)
+    expect(OpsApi.getBellInstance(id: note.id).rowId).toBe(note.id)
+    expect(OpsApi.listOnLeadInstances().items.count()).toBe(0)
+    expect(OpsApi.getOnLeadInstance(id: lead.id)).toThrow(404)
+    OpsApi.hearNote(id: note.id, volume: 1)
+    OpsApi.hearLead(id: lead.id, volume: 2)
+    OpsApi.updateNote(id: note.id, text: "stairs")
+    OpsApi.updateLead(id: lead.id, text: "door")
+    expect(OpsApi.getNoteById(id: note.id).heard).toBe(4)
+    expect(OpsApi.getLeadById(id: lead.id).heard).toBe(2)
+    OpsApi.destroyNote(id: note.id)
+    OpsApi.destroyLead(id: lead.id)
+  }
+}
+
+language Domain {
+  term Note { plural: Notes }
+  term Lead { plural: Leads }
+}

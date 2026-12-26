@@ -1,8 +1,8 @@
-d: concurrency on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
+d: concurrency on GET /api/audit_entries/sales/{id} :: no create operation for AuditEntry, so the gate cannot seed one
 d: concurrency on GET /api/orgs/{id} :: no create operation for Org, so the gate cannot seed one
 d: leak-scan on GET /api/orders/anywhere/{title} :: the body reads `ignoring` the tenant floor: whom it may answer is the body's own rule
-d: requires on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
-d: tenancy-floor on GET /api/audit_entries :: no create operation for AuditEntry, so the gate cannot seed one
-d: tenancy-floor on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
+d: requires on GET /api/audit_entries/sales/{id} :: no create operation for AuditEntry, so the gate cannot seed one
+d: tenancy-floor on GET /api/audit_entries/sales :: no create operation for AuditEntry, so the gate cannot seed one
+d: tenancy-floor on GET /api/audit_entries/sales/{id} :: no create operation for AuditEntry, so the gate cannot seed one
 d: tenancy-floor on GET /api/orgs :: no create operation for Org, so the gate cannot seed one
 d: tenancy-floor on GET /api/orgs/{id} :: no create operation for Org, so the gate cannot seed one

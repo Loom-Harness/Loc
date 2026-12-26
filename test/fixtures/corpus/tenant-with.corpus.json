@@ -76,11 +76,9 @@
     "find GET /api/flyers": "sharedTenancyIdentity",
     "explicitHandler GET /api/flyers/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/flyers": "sharedTenancyIdentity",
-    "explicitHandler GET /api/audit_entries": "trailGate",
-    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "explicitHandler GET /api/audit_entries/billing": "trailGate",
+    "explicitHandler GET /api/audit_entries/billing/{id}": "trailGate",
     "explicitHandler GET /api/trail": "trailGate",
-    "find GET /api/audit_entries": "trailGate",
-    "getById GET /api/audit_entries/{id}": "trailGate",
     "create POST /api/links": "sharedTenancyIdentity",
     "getById GET /api/links/{id}": "sharedTenancyIdentity",
     "find GET /api/links": "sharedTenancyIdentity",
@@ -91,7 +89,7 @@
     "explicitHandler POST /api/remind-each": "tenancyProvenByFixture",
     "explicitHandler POST /api/reminders/{id}/settle": "sharedTenancyIdentity",
     "operation POST /api/reminders/{id}/settle": "sharedTenancyIdentity",
-    "explicitHandler POST /api/dead_letters/{id}/retry": "sharedTenancyIdentity",
-    "explicitHandler POST /api/dead_letters/{id}/discard": "sharedTenancyIdentity"
+    "explicitHandler POST /api/dead_letters/billing/{id}/retry": "sharedTenancyIdentity",
+    "explicitHandler POST /api/dead_letters/billing/{id}/discard": "sharedTenancyIdentity"
   }
 }

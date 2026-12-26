@@ -1,4 +1,3 @@
-workflow-save-once-effects.ddd d/shop-api/auditEntry.routes.ts repository shop/auditEntry.repository
 workflow-save-once-effects.ddd d/shop-api/counter.routes.ts host-schema host/schema
 workflow-save-once-effects.ddd d/shop-api/counter.routes.ts repository shop/counter.repository
 workflow-save-once-effects.ddd d/shop-api/routes.ts host-schema host/schema

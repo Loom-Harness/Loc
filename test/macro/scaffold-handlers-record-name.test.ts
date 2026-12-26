@@ -8,7 +8,7 @@ import { isCommandHandler, isLetStmt } from "../../src/language/generated/ast.js
 import { printStructural } from "../../src/language/print/index.js";
 import { parseString } from "../_helpers/parse.js";
 
-const NAMES = ["Order", "DeadLetter", "Cmd", "Query", "Match", "Event"];
+const NAMES = ["Order", "PostalCode", "Cmd", "Query", "Match", "Event"];
 
 describe("handlers — the record a handler binds", () => {
   it("is named after its aggregate, or `record` where that word is taken", async () => {
@@ -27,7 +27,7 @@ describe("handlers — the record a handler binds", () => {
     );
     expect(bound).toEqual({
       Order: "order",
-      DeadLetter: "deadLetter",
+      PostalCode: "postalCode",
       Cmd: "record",
       Query: "record",
       Match: "record",

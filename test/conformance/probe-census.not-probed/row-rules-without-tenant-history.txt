@@ -1,2 +1,2 @@
-d: concurrency on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
-d: requires on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
+d: concurrency on GET /api/audit_entries/sales/{id} :: no create operation for AuditEntry, so the gate cannot seed one
+d: requires on GET /api/audit_entries/sales/{id} :: no create operation for AuditEntry, so the gate cannot seed one

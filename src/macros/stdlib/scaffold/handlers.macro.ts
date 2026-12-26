@@ -143,9 +143,9 @@ export default defineMacro({
     const errors = errorNames(ctx);
     const handlers = handlerTargets(ctx).map((t) => buildHandler(t, errors));
     const lists = listReadTargets(ctx)
-      .filter(({ agg }) => !taken.has(listHandlerName(agg)))
+      .filter(({ agg }) => !taken.has(listHandlerName(agg, ctx)))
       .map(({ agg, repo }) =>
-        queryHandler(listHandlerName(agg), [], namedType(agg.name, { paged: true }), [
+        queryHandler(listHandlerName(agg, ctx), [], namedType(agg.name, { paged: true }), [
           letStmt(
             "result",
             memberAccess(nameRef(repo.name), repoOpVerb("select-many"), { call: true, args: [] }),
@@ -154,15 +154,20 @@ export default defineMacro({
         ]),
       );
     const unpagedLists = unpagedListTargets(ctx)
-      .filter(({ agg }) => !taken.has(listHandlerName(agg)))
+      .filter(({ agg }) => !taken.has(listHandlerName(agg, ctx)))
       .map(({ agg, repo }) =>
-        queryHandler(listHandlerName(agg), [], namedType(`${agg.name}Response`, { array: true }), [
-          letStmt(
-            "result",
-            memberAccess(nameRef(repo.name), repoOpVerb("select-many"), { call: true, args: [] }),
-          ),
-          returnStmt(nameRef("result")),
-        ]),
+        queryHandler(
+          listHandlerName(agg, ctx),
+          [],
+          namedType(`${agg.name}Response`, { array: true }),
+          [
+            letStmt(
+              "result",
+              memberAccess(nameRef(repo.name), repoOpVerb("select-many"), { call: true, args: [] }),
+            ),
+            returnStmt(nameRef("result")),
+          ],
+        ),
       );
     const canTargets = permissionQueryTargets(ctx).filter(
       ({ agg, op }) =>
