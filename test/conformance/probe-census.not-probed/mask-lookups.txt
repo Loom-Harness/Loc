@@ -1,0 +1,9 @@
+d: concurrency on GET /api/memos/{id} :: no caller the row rules and filters admit reaches the row to GET /api/memos/{{row_id}}
+d: mask on GET /api/memos :: no caller the row rules and filters admit reaches the row to GET /api/memos
+d: mask on GET /api/memos/{id} :: no caller the row rules and filters admit reaches the row to GET /api/memos/{{row_id}}
+d: requires on DELETE /api/lockers/{id} :: a gate is outside what the generator evaluates: currentUser.role == "agent" ; <exists>
+d: requires on POST /api/badges/{id}/enter :: a gate is outside what the generator evaluates: currentUser.role == "agent" ; <exists>
+d: requires on POST /api/badges/{id}/greet :: a gate is outside what the generator evaluates: <exists>
+d: requires on POST /api/badges/{id}/hint :: a gate is outside what the generator evaluates: (<exists>)
+d: requires on POST /api/badges/{id}/pair :: a gate is outside what the generator evaluates: currentUser.role == "agent" ; why != ""
+d: requires on POST /api/lockers :: a gate is outside what the generator evaluates: currentUser.role == "agent" ; <exists>
