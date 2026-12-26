@@ -62,9 +62,8 @@ export function demoRoleEmail(role: string): string {
  *  system declares an OIDC `auth { … }` block, whatever its provider.
  *
  *  Hosted presets (google / auth0 / entra / …) bundle it too.  The compose
- *  stack is the LOCAL dev + test environment, and once an `auth { oidc }`
- *  block exists the backends verify real JWTs only — the `x-dev-claims`
- *  stub is not emitted — so without a bundled IdP `docker compose up` and the
+ *  stack is the LOCAL dev + test environment, and the backends verify real
+ *  tokens only, so without a bundled IdP `docker compose up` and the
  *  generated e2e suite could only be driven by signing in to the real hosted
  *  provider.  Every backend reads `OIDC_ISSUER` / `OIDC_CLIENT_ID` from the
  *  environment ahead of the declared value, so compose repoints them at the

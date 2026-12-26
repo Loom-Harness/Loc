@@ -199,7 +199,7 @@ describe("dotnet — paged-run queryHandler over run(criterion)", () => {
 // (CS0246 / CS0103 under `/warnaserror` otherwise).
 const routedReadSrc = (field: string, auth = false) => `
 system S {
-  ${auth ? "user { id: string  permissions: string[] }" : ""}
+  ${auth ? "user { id: string  permissions: string[] }  auth { provider: keycloak  enforcement: opt }" : ""}
   subdomain Sales {
     permissions { unmask }
     context Orders has handlers, getHandler(of: ByCode) {

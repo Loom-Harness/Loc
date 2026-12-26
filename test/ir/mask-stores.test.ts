@@ -15,6 +15,7 @@ const MASK = `mask unless ${HR}`;
 const model = (context: string, members = "", system = "", beside = "") => `system S {
   roles { hr staff }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core { context Work has handlers {
     aggregate Emp has crud {
       name: string
@@ -234,6 +235,7 @@ describe("an exit in another deployable, or on a broker", () => {
   const two = (value: string) => `system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Orders { context Orders has handlers { aggregate Order has crud { code: string } } }
   subdomain Shipping { context Shipping has handlers {
     aggregate Shipment has crud { note: string  secret: string ${MASK} }
@@ -251,6 +253,7 @@ describe("an exit in another deployable, or on a broker", () => {
   const broker = (operation: string) => `system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate P has crud { name: string  ${operation} }
     event Pinged { p: P id  pin: string ${MASK} }

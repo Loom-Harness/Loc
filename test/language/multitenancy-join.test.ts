@@ -9,6 +9,7 @@ import { buildLoomModel, generateSystemFiles, parseString } from "../_helpers/in
 const system = (join: string, extra = "") => `
 system Billing {
   user { id: string  orgId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Money {
     tenancy using Org
     permissions { found }

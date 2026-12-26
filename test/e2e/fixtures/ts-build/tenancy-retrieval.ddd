@@ -10,6 +10,7 @@
 // emitted repository + the requireCurrentUser import under `tsc --noEmit`.
 system Tenancy {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     context Ledger has handlers {

@@ -16,6 +16,7 @@
 system Sharing {
   roles { manager admin }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org

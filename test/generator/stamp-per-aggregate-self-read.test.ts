@@ -24,6 +24,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string, shape = ""): string => `system Desk {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context Support has handlers {
       enum Priority { Low, Urgent }

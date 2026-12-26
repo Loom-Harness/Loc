@@ -37,6 +37,7 @@
 // exactly the kind of thing only a real compiler checks.
 system LifecycleGuard {
   user { id: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Ops {
     permissions { manage }
@@ -120,12 +121,6 @@ system LifecycleGuard {
   // together on purpose: an always-deny gate fails this block, a NO-OP gate
   // fails the ladder's `unauthorized` arm, and neither alone can tell the
   // difference.  That is the same two-halves rule `read-gates` states.
-  //
-  // This could not be written until the dev-stub claim mapper carried a
-  // `string[]`: the gate reads `currentUser.permissions.contains(...)` and four
-  // of five backends silently dropped the array claim, leaving `permissions`
-  // an empty list and every call below a 403 — the block would have asserted
-  // the denial three times over and pinned nothing.
   test e2e "the manage permission opens all three gates, and the ungated control needs none" against d {
     // ── GATE 1: principal-only CREATE (no `this` exists yet) ────────────────
     let ship = WarehouseApi.createShipment(reference: "SH-1")

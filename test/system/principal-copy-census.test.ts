@@ -47,6 +47,7 @@ const MODEL = `
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string  permissions: string[]  nickname: string? }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
     context C has handlers {

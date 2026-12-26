@@ -37,6 +37,7 @@
 // exactly the kind of thing only a real compiler checks.
 system LifecycleGuard {
   user { id: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Ops {
     permissions { manage }

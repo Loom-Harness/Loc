@@ -28,7 +28,7 @@ loom.assign-to-local
 loom.assign-type-mismatch
 loom.async-effect-subject-unsupported
 loom.audit-entry-position
-loom.auth-dev-login-only
+loom.auth-block-required
 loom.auth-oidc-no-audience
 loom.auth-ui-missing
 loom.bare-statement-invalid
@@ -122,8 +122,8 @@ loom.duplicate-ui
 loom.duplicate-workflow
 loom.e2e-advance-placement
 loom.e2e-body-type-mismatch
-loom.e2e-principal-claim-not-carried
 loom.e2e-principal-ui
+loom.e2e-principal-without-auth
 loom.e2e-throw-kind-invalid
 loom.e2e-ui-absence-invalid
 loom.e2e-ui-throw-invalid

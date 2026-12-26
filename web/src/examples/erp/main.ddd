@@ -76,6 +76,7 @@ system AcmeErp {
     tenantId: string
     employeeId: string
   }
+  auth { provider: keycloak  enforcement: opt }
 
   // Corporate identity — projected by each React pack to its own idiom.
   theme {

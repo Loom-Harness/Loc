@@ -105,13 +105,6 @@ describe("the bundled Keycloak's demo tenant exists (#26)", () => {
     expect(seeds).not.toContain("inserted_at");
   });
 
-  it("no bundled Keycloak (dev stub) ⇒ no demo tenant row and no SEED_DATA", async () => {
-    const files = await generateSystemFiles(system("node", ""));
-    const all = [...files.values()].join("\n");
-    expect(all).not.toContain(DEMO_TENANT_ID);
-    expect(files.get("docker-compose.yml")!).not.toContain("SEED_DATA");
-  });
-
   it("a hosted IdP preset (google) bundles the same realm ⇒ the same demo tenant", async () => {
     const files = await generateSystemFiles(
       system(

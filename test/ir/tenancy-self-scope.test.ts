@@ -40,6 +40,7 @@ function findAgg(ir: LoomModel, name: string): AggregateIR {
 const TENANCY_SRC = `
   system Billder {
     user { id: guid  tenantId: string }
+    auth { provider: keycloak  enforcement: opt }
     subdomain Billing {
       tenancy using Organization
       context Invoicing has handlers {
@@ -112,6 +113,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
     const ir = await buildLoomModel(`
       system Billder {
         user { id: guid  tenantId: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Billing {
           tenancy using Organization
           context Accounts has handlers {

@@ -86,7 +86,7 @@ describe("frame: extern from — React", () => {
       .replace("deployable web {", "deployable web { auth: ui,")
       .replace(
         "api ShopApi has routes(of: Catalog)",
-        "user { id: string }\n  api ShopApi has routes(of: Catalog)",
+        "user { id: string }\n  auth { provider: keycloak  enforcement: opt }\n  api ShopApi has routes(of: Catalog)",
       );
     const { files } = await generateSystemResult(src);
     const wrapper = files.get("web/src/frames/_extern/FieldExternFrame.tsx");

@@ -304,7 +304,7 @@ function fill(v: unknown, vars: Record<string, string>, env: RunEnv): unknown {
 
 /** Claims by `user` field → claims by token claim path (dotted paths nest). */
 export function toClaimPaths(
-  set: ProbeSet,
+  set: Pick<ProbeSet, "claimPaths">,
   byField: Record<string, unknown>,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};

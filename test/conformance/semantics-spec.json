@@ -1306,7 +1306,7 @@
     {
       "id": "RS-45",
       "title": "An audit entry's `actor` is the principal's declared `user` shape — by declared name, nothing else — or null",
-      "trigger": "`field-mask.ddd` (`auth: required`, `user { id, role, permissions }`, an aggregate-wide `audited` aggregate): create, an audited operation and the crud update, then `GET /api/employees/{id}/history` as the dev-stub principal whose claims carry two undeclared keys (`tenantId`, `orgId`)",
+      "trigger": "`field-mask.ddd` (`auth: required`, `user { id, role, permissions }`, an aggregate-wide `audited` aggregate): create, an audited operation and the crud update, then `GET /api/employees/{id}/history` as a caller whose token's claims carry two undeclared keys (`tenantId`, `orgId`)",
       "observable": "every trail entry's `actor` is `{ id, role, permissions }` with the principal's values — the same body `/api/auth/me` answers — never an undeclared claim, a derived tenancy member (`orgPath` / `rootOrg`), a PascalCase key, a bare `{ id }`, or null under auth; with no auth (`audit-history.ddd`) it is null",
       "conforms": [
         "node",

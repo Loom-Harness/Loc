@@ -23,20 +23,12 @@ type WireBody = any;
 // When the target system requires auth, every request must carry a principal
 // or the backend rejects it 401 before the assertion's real path
 // (create/validation/not-found) is ever reached.  The harness stays
-// provider-agnostic and supports both auth modes:
-//   • OIDC systems — forward a JWT from `E2E_BEARER_TOKEN` (the runner mints it).
-//   • dev-stub systems (no `auth {}` block) — inject `x-dev-claims`, a
-//     base64-encoded JSON of principal claims (keyed by declared `user` field,
-//     e.g. `{"tenantId":"acme","role":"agent"}`), which every backend's dev-stub
-//     verifier merges over its built-in identity.  This is the exact mechanism
-//     the tenancy-e2e isolation harness uses.  `E2E_DEV_CLAIMS` is the raw JSON;
-//     an unset/empty value sends no header (auth-less systems ignore it anyway).
+// provider-agnostic: it forwards the JWT in `E2E_BEARER_TOKEN`, which the
+// runner mints.  Unset, no header is sent (a system without sign-in needs none).
 function authHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
   const token = process.env.E2E_BEARER_TOKEN;
   if (token) headers.authorization = `Bearer ${token}`;
-  const claims = process.env.E2E_DEV_CLAIMS;
-  if (claims) headers["x-dev-claims"] = Buffer.from(claims).toString("base64");
   return headers;
 }
 

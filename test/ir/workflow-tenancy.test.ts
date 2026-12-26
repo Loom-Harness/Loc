@@ -27,6 +27,7 @@ interface Shape {
 const sys = ({ gate, tenancy = true, platform = "node", grants }: Shape) => `system S {
   roles { admin${grants ? ` grants [${grants}]` : ""} }
   user { id: string  tenantId: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { ops  wide implies ops }
     ${tenancy ? "tenancy using Org" : ""}

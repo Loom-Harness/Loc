@@ -20,6 +20,7 @@ import type { Model } from "../../../src/language/generated/ast.js";
 
 const SRC = `system S {
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { unmask }
     context C has handlers {

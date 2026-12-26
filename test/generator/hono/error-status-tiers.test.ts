@@ -38,6 +38,7 @@ system S {
   }
   api SalesApi has routes(of: M)
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {

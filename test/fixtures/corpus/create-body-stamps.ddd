@@ -15,9 +15,10 @@ system CreateBodyStamps {
     id: string
     memberId: Directory.Member id
   }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Club {
     // Not hosted by the deployable, so the `Directory.Member id` below carries no
-    // foreign key (the dev-stub principal names no stored member).
+    // foreign key (the runner's principal names no stored member).
     context Directory has handlers {
       aggregate Member is optimisticallyConcurrent, has crud { name: string }
     }

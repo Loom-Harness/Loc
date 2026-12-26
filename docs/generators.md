@@ -1015,7 +1015,7 @@ Per deployable it emits:
 | Persistence | JPA annotations mirroring the shared `MigrationsIR` schema (`@EmbeddedId` typed ids, flattened-VO `@AttributeOverride`s, unidirectional `@OneToMany` containments with `nullable = false` join columns, `@ElementCollection` join tables for `X id[]` + value collections, `@MappedSuperclass` TPC bases); repository triple — domain port (`save`/`findById`/`getById`/`findAll`/`delete` + declared finds), Spring Data interface with `@Query` JPQL finds, `@Repository` impl mapping misses to 404 |
 | Migrations | `MigrationsIR` → Flyway `db/migration/V<ts>.<n>__*.sql` via the shared Postgres-SQL renderer |
 | API | `@RestController` per aggregate (`POST /` 201 `{id}`+Location, `GET /{id}`, `GET /`, `POST /{id}/<op_snake>` 204, `GET /<find_snake>`, `DELETE /{id}`), DTO records in `wireShape` order (money/datetime as strings), wire validators from the shared invariant classifier → 422 RFC 7807 with `errors[]`, `@RestControllerAdvice` (400/403/404/422/500 problem+json — 400 only for a malformed body, the domain floor is 422), springdoc `/openapi.json` built from source metadata only (`@ApiResponse` success + RFC 7807 error responses per method, `@Schema(enumAsRef)` enums, `@Schema(requiredProperties)` records, named empty request bodies for param-less ops, `Workflow` operationId suffixes via `@Operation`) |
-| Auth | `auth: required` + `user {}` → typed `User` record, `UserVerifier` boundary + the dev stub (no `auth { oidc }`; on only under `DEV_AUTH=1`), 401 filter, ThreadLocal accessor; `currentUser` threads into ops as a trailing parameter |
+| Auth | `auth: required` + `user {}` → typed `User` record, `UserVerifier` boundary + the generated `OidcUserVerifier`, 401 filter, ThreadLocal accessor; `currentUser` threads into ops as a trailing parameter |
 | Workflows | `POST /workflows/<snake>` via a per-context `@Service` (loops over `Repo.all(...)` retrievals incl. the call-site `page:` tuple, workflow-level `emit` logging the `domain_event` envelope) |
 | Retrievals / criteria | reified criteria → `<Agg>Criteria` `Specification<T>` factories (java consumes `CriterionIR` directly — the first backend to); `find<Name>` port methods: an exact-criterion-ref retrieval rides `JpaSpecificationExecutor.findAll(spec, Sort)`, composed `where`s fall back to `@Query` JPQL with `order by`; paged runs via the `OffsetLimitPageRequest` Pageable |
 | Paged list read | the implicit `T paged` list read → `Paged<T>` envelope over Spring Data `Pageable` (1-based, `page=1&pageSize=20` defaults) |
@@ -1121,7 +1121,7 @@ Per deployable it emits:
 | API | APIRouter per aggregate (`POST /` 201 `{id}`, `GET /`, `GET /{id}`, `POST /{id}/<op_snake>` 204, `GET /<find_snake>`, `DELETE /{id}` with 409), Pydantic wire DTOs in `wireShape` order, named `<Agg>ListResponse` array components, paged carriers, discriminated-union operation returns (union finds are untagged, optional-style), RFC 7807 handlers (+ §3.2 `errors[]` on 422), the shared per-route error matrix declared per route in `responses=` under `application/problem+json` (an op-return union names its tagged 200 body and its error arms' problem bodies as declared-schema Pydantic models) |
 | Inheritance / ES | TPC + TPH (`kind`-scoped shared table, base readers), `persistedAs: eventLog` append-only stream + applier folds |
 | Sagas | `app/host/dispatch.py` in-process dispatcher when a channel routes a subscribed event — `create(e) by …` load-or-allocates the persisted correlation row, `on(e) by …` routes or drops + logs `event_unrouted`; handler emits re-enter |
-| Auth | `auth: required` + `user {}` → `app/auth/` (frozen `User` dataclass, verifier registry, middleware with the cross-backend bypass list) + a dev-stub verifier registered in `main.py`; `current_user` threads into ops/finds/workflows as a trailing parameter |
+| Auth | `auth: required` + `user {}` → `app/auth/` (frozen `User` dataclass, verifier registry, middleware with the cross-backend bypass list) + the OIDC verifier registered in `main.py`; `current_user` threads into ops/finds/workflows as a trailing parameter |
 | Seeds / extern | `app/host/seed.py` (`_seed` ship-once marker, SEED_DATA gating, schema-qualified raw INSERTs); `app/domain/<agg>_handlers.py` extern registries (TypedDict requests, dev-stubs, boot verify) with routes running load → `check_<op>` → handler → `assert_invariants` → save |
 | Fullstack | `ui:` embeds the React SPA (dotnet parity): routers under `/api/*`, ClientApp/ generation, wwwroot FileResponse fallback, multi-stage Dockerfile |
 | Tests | `test "…"` → pytest under `tests/` (synthetic admin actor threads into gated ops) |
@@ -1499,9 +1499,8 @@ Out of scope for v1 (intentional):
   block emit a *first-class* auth surface on node, .NET, Java, Python and Elixir — a typed
   principal, a request boundary (401), `requires` 403 gates on
   operations / pages, `currentUser`/tenancy capability filters,
-  and an OIDC turnkey verifier — but without an `auth { oidc }` block the
-  verifier is a **dev stub**, on only under `DEV_AUTH=1` (the generated
-  dev compose sets it).  Wiring a real IdP (or replacing the stub)
+  and an OIDC turnkey verifier.  The compose stack brings a development
+  Keycloak; pointing the `OIDC_*` variables at a real identity provider
   is the deployment's job; see [`auth.md`](auth.md).  (Fine-grained RBAC
   beyond predicate `requires` is not modelled.)
 - ~~**Pagination on `findAll`**~~ — **stale, corrected 2026-09-10.**

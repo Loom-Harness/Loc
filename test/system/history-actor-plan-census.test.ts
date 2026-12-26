@@ -45,6 +45,7 @@ const VOCABULARY = new RegExp(
 const MODEL = (membership: boolean) => `
 system S {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org${membership ? " { membership using Member(manage: membersManage, profileReaders: Readers) }" : ""}
     permissions { membersManage }

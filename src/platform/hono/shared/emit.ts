@@ -1,3 +1,4 @@
+import { requiredAuth } from "../../../generator/_auth/required-auth.js";
 import { BUILD_HASH_FILE } from "../../../generator/typescript/emit/build-info.js";
 import {
   BY_ID_CACHE_PATH,
@@ -66,7 +67,6 @@ import { nodeHasDomainFloorMessages } from "./domain-floor.js";
 // zod-refine) in core.
 
 import type { EmitCtx, StyleAdapter } from "../../../generator/_adapters/index.js";
-import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/dev-claims.js";
 import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
@@ -325,7 +325,6 @@ import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { PRINCIPAL_OPERATING_TENANT } from "../../../util/principal.js";
-import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import { serviceSlug } from "../../../util/service-slug.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
@@ -1274,14 +1273,10 @@ export function generateTypeScriptForContexts(
     ),
   );
   const authRequired = !!(system.deployable.auth?.required && system.sys.user);
+  if (authRequired) requiredAuth(system.sys);
   // A hand-written handler's plan reads the host to decide whether the caller
   // is on its `ctx`.
   const hatchHost = { deployable: system.deployable, sys: system.sys };
-  // OIDC turnkey auth (D-AUTH-OIDC): present when the system declares an
-  // `auth { oidc { … } }` block AND this deployable opts in.  Drives the
-  // generated verifier + `/auth/*` handshake + the `jose` dep, replacing
-  // the hand-registered dev stub.
-  const oidcAuth = authRequired ? system.sys.auth : undefined;
   // Emission is forced by presence: any written `provenanced` field turns
   // on the lineage types + co-located `<field>_provenance` columns + the
   // `provenance_records` history table.  Threaded as a flag (rather than
@@ -2016,7 +2011,7 @@ export function generateTypeScriptForContexts(
       byIdCache: byIdCacheModule !== null,
       settledWrites: settles,
       authRequired,
-      cookieSession: !!oidcAuth,
+      cookieSession: authRequired,
       ...(authRequired && tenantSourceOf(system.sys, system.deployable)?.kind === "path"
         ? { tenantPath: true }
         : {}),
@@ -2992,7 +2987,7 @@ export function generateTypeScriptForContexts(
     projectPackageJson(pins, {
       name: system ? projectPackageName(system.sys.name, system.deployable.name) : "api",
       withMoney: projectImportsDecimalJs,
-      withOidc: !!oidcAuth,
+      withOidc: authRequired,
       withCronTimers: hasTimers && anyTimerUsesCron(ownedTimers),
       withRedisChannels:
         (hasChannels && channelBindings.some((b) => b.transport === "redis")) ||
@@ -3055,9 +3050,6 @@ export function generateTypeScriptForContexts(
     hasRealtime: contexts.some(
       (c) => realtimeEventTypes(c).size > 0 || announcedReadModels(c, system.sys).length > 0,
     ),
-    // OIDC turnkey auth: register the generated verifier instead of the
-    // dev stub.
-    oidc: !!oidcAuth,
     // Timer scheduler (scheduling.md): boot wires startTimerScheduler
     // into the same in-process dispatcher the outbox relay uses.
     hasTimers,
@@ -3662,7 +3654,6 @@ interface ProjectEntryConfig {
   readonly sendResultPurge: boolean;
   readonly uploadCleanup: boolean;
   readonly hasRealtime: boolean;
-  readonly oidc: boolean;
   readonly hasTimers: boolean;
   readonly hasChannels: boolean;
   /** The replicas pass completion notices over this binding (`noticeBackplane`). */
@@ -3703,8 +3694,7 @@ function indentBlock(text: string): string {
  * grows start-up logic outside it.
  *
  * `opts` carries the browser's answers, each defaulting to the deployed
- * behaviour: `verifier: "dev-stub"` (no IdP is reachable from the preview),
- * `infra: "in-process"` (no broker and no second Postgres connection — the
+ * behaviour: `infra: "in-process"` (no broker and no second Postgres connection — the
  * brokers become one in-memory transport and `cron:` timers run in-process),
  * and `channelTransport` (the seam an emulated broker plugs into).
  */
@@ -3718,7 +3708,6 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     sendResultPurge,
     uploadCleanup,
     hasRealtime,
-    oidc,
     hasTimers,
     hasChannels,
     hasChannelConsumers,
@@ -3749,34 +3738,11 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   const seedCall = runSeedsAtBoot
     ? `\n// Apply first-boot seed data after migrations (database-seeding.md).\n// Ship-once per dataset via the ${cfg.systemTables.name.seed} marker; idempotent across boots.\n${seedRun}\n`
     : "";
-  // Boot asserts a verifier is registered (below) when auth is required.
-  // With an `auth { oidc }` block (D-AUTH-OIDC) we register the generated
-  // OIDC verifier — unless the host asks for the dev stub (the playground,
-  // which reaches no IdP); otherwise we register a permissive dev stub so the
-  // stack boots out of the box (replace in production with a real verifier).
-  const devStubDoc = `// Dev-stub verifier (platform/auth/dev-stub.ts) — when on, accepts every request as a\n// built-in identity filling every field the \`user { … }\` block declares.\n// Dev-only: the Loom playground (or curl) can override the claims by\n// sending a base64-encoded JSON object in \`${RUNTIME_HEADERS.devClaims}\`; absent the\n// header the built-in identity is used.  REPLACE for production by calling\n// registerUserVerifier(...) with a real JWT-decoding implementation.\n`;
-  const devStubRegistration = `${T.registerDevStubVerifier}(true);\n${T.baseLogger}.warn({ event: "auth_dev_stub_registered" });\n`;
-  // Without an `auth { oidc }` block the dev stub answers only when the host
-  // asks for it (the playground) or ${DEV_AUTH_ENV}=1 is set (the generated dev
-  // compose sets it); otherwise it refuses every request and says so once.
-  const devStubGated = [
-    `// The dev stub is a development login: it answers only under`,
-    `// \`verifier: "dev-stub"\` (the playground) or ${DEV_AUTH_ENV}=1, and refuses`,
-    `// every request (401) otherwise.`,
-    `const devAuth = opts.verifier === "dev-stub" || process.env.${DEV_AUTH_ENV} === "1";`,
-    `${T.registerDevStubVerifier}(devAuth);`,
-    `if (devAuth) {`,
-    `  ${T.baseLogger}.warn({ event: "auth_dev_stub_registered" });`,
-    `} else {`,
-    `  ${T.baseLogger}.error({ event: "auth_dev_stub_disabled", reason: ${JSON.stringify(DEV_AUTH_DISABLED_LOG)} });`,
-    `}`,
-    ``,
-  ].join("\n");
-  const authStubCall = !userShape
+  // Boot registers the generated verifier; `bootApp`'s host reaches the provider
+  // through the environment, the playground's own one included.
+  const authCall = !userShape
     ? ""
-    : oidc
-      ? `\n// OIDC verifier — validates the IdP's tokens against its\n// JWKS and maps claims onto the typed User.  Configure the issuer /\n// client via the env vars the \`auth { oidc }\` block referenced.\n// \`verifier: "dev-stub"\` registers the dev stub instead: the browser\n// playground reaches no IdP.\nif (opts.verifier === "dev-stub") {\n${indentBlock(devStubRegistration)}} else {\n  ${T.registerOidcVerifier}();\n  ${T.baseLogger}.info({ event: "auth_oidc_verifier_registered" });\n}\n`
-      : `\n${devStubDoc}${devStubGated}`;
+    : `\n// Validates the provider's tokens against its JWKS and maps claims onto the\n// typed User.  The provider comes from the environment.\n${T.registerOidcVerifier}();\n${T.baseLogger}.info({ event: "auth_oidc_verifier_registered" });\n`;
   // The tenant gate's reads (`src/ir/plan/org-admission.ts`), asked while the ambient
   // frame holds the caller's home principal.
   const admission = cfg.orgAdmission;
@@ -4048,7 +4014,7 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
       )
     : "";
   const preamble =
-    `${registration}${seedCall}${authStubCall}${authAssert}${orgRegistryRegistration}`.replace(
+    `${registration}${seedCall}${authCall}${authAssert}${orgRegistryRegistration}`.replace(
       /^\n/,
       "",
     );
@@ -4084,13 +4050,9 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
 import { createApp } from "${NODE_MODULES.hostApp}";
 
 /** How the host wants the app booted.  Every option defaults to the deployed
- *  behaviour; the browser playground sets them because it has no IdP, no
- *  broker and no second Postgres connection. */
+ *  behaviour; the browser playground sets them because it has no broker and no
+ *  second Postgres connection. */
 export interface BootOptions {
-  /** \`"configured"\` (default): the verifier the model declares — OIDC for an
-   *  \`auth { oidc }\` block, otherwise the dev stub, which answers only when
-   *  ${DEV_AUTH_ENV}=1.  \`"dev-stub"\`: always the dev stub, switched on. */
-  verifier?: "configured" | "dev-stub";
   /** \`"external"\` (default): broker drivers from CHANNEL_*_URL and
    *  pg-boss for \`cron:\` timers.  \`"in-process"\`: one in-memory transport for
    *  every channel binding and an in-process \`cron:\` loop — no durability,

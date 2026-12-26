@@ -26,7 +26,6 @@ import type {
   SerializedRequest,
   SerializedResponse,
   StartResult,
-  Verifier,
 } from "./protocol.js";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -71,7 +70,6 @@ interface BundleModule {
   bootApp?: (
     db: unknown,
     opts: {
-      verifier: Verifier;
       infra: "in-process";
       /** Read only by a backend that wires channels. */
       channelTransport?: (binding: ChannelBindingLike) => ChannelTransport;
@@ -137,8 +135,6 @@ function installEnv(env: Record<string, string> | undefined, hosts: readonly str
 }
 
 let loaded: Loaded | null = null;
-/** The verifier the loaded bundle boots with. */
-let verifier: Verifier = "dev-stub";
 let started: Started | null = null;
 
 // Default cap on a single dispatch.  A generated op with an
@@ -180,11 +176,9 @@ async function load(
   synthDdl: boolean,
   env?: Record<string, string>,
   serviceHosts: readonly string[] = [],
-  verifierChoice: Verifier = "dev-stub",
 ): Promise<LoadResult> {
   await tearDown();
   installEnv(env, serviceHosts);
-  verifier = verifierChoice;
   progress("import-bundle");
   const blob = new Blob([bundleCode], { type: "application/javascript" });
   const url = URL.createObjectURL(blob);
@@ -251,14 +245,11 @@ async function start(
     progress("create-app");
     if (mod.bootApp) {
       // The deployed start-up sequence minus `serve()`: seeds, verifier,
-      // dispatchers, channel consumers, outbox relay, timers.  The verifier is
-      // the engine's choice: the configured one (under `auth { oidc }`, the
-      // generated OIDC verifier against the infra worker's fake identity
-      // provider) or the dev stub.  Its brokers are the infra worker's
+      // dispatchers, channel consumers, outbox relay, timers.  The verifier
+      // checks tokens of the infra worker's identity provider.  Its brokers are the infra worker's
       // emulated ones (one facade per binding), and `cron:` runs in-process.
       const broker = infra ? new BrokerClient(infra) : null;
       const booted = await mod.bootApp(db, {
-        verifier,
         infra: "in-process",
         ...(broker ? { channelTransport: (b: ChannelBindingLike) => broker.transportFor(b) } : {}),
       });
@@ -370,7 +361,6 @@ async function serve(ev: MessageEvent<RuntimeRpcRequest>): Promise<void> {
           req.params.synthDdl,
           req.params.env,
           req.params.serviceHosts,
-          req.params.verifier,
         );
         break;
       case "start":

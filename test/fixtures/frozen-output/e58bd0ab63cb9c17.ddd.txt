@@ -1,6 +1,7 @@
 
 system S {
   user { id: guid  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     permissions { unmask }
     context Main has handlers {

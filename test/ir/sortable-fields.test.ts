@@ -109,6 +109,7 @@ describe("sortableFields — a dead letter", () => {
       `system S {
   roles { operator }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops { context Halls has handlers {
     event Rung { note: Note id, pin: string mask unless currentUser.role == operator }
     channel Bells { carries: Rung  delivery: queue  retention: work }

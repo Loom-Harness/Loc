@@ -257,7 +257,6 @@ describe("log-event catalog — completeness", () => {
     // source of truth.  Pin them so a removal is a deliberate, reviewed change.
     for (const event of [
       "auth_oidc_verifier_registered",
-      "auth_dev_stub_registered",
       "outbox_relay_started",
       "outbox_relay_error",
     ]) {

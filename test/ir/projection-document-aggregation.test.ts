@@ -82,6 +82,7 @@ const DOCUMENT_AGG_PLATFORMS = PLATFORMS;
 const SYS = (platform: string, aggHeader: string, projection: string, layout = "") => `
 system S {
   user { id: guid  org: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     tenancy using Tenant
     context Orders has handlers {
@@ -334,6 +335,7 @@ describe("`dashboard` never synthesises a refused shape", () => {
   const scaffolded = (platform: string) => `
 system S {
   user { id: guid  org: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     tenancy using Tenant
     context Orders has handlers, dashboard {

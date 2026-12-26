@@ -7,11 +7,11 @@
 // It is `test/e2e/fixtures/auth-gate-e2e/auth-gate.ddd` (the react/vue/svelte/
 // angular gate smoke) with two deliberate differences:
 //
-//   1. A real backend answers.  The browser context carries a persona's token,
-//      signed by the behavioural tier's fake issuer, so the app's own
-//      `/auth/me` probe reaches the backend, and the `requires` on `approve` is
-//      checked by the backend as well as mirrored by the button.  (The JSX gate
-//      smoke mocks `/auth/me` with no backend at all.)
+//   1. A backend serves it: the leg signs each caller in with a token of the
+//      emulated identity provider, so the app's own `/auth/me` probe reaches
+//      the real backend, and the `requires` on `approve` is checked by the
+//      backend as well as mirrored by the button.  (The JSX gate smoke mocks
+//      `/auth/me` with no backend at all.)
 //   2. `Job` is `crud`, so the leg can seed the row the gated detail page
 //      reads.
 //

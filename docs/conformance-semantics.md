@@ -2067,12 +2067,12 @@ the conforming backends, and the fix that established it.
 - **Trigger.** `test/fixtures/corpus/field-mask.ddd` — `auth: required`,
   `user { id, role, permissions }`, a change-audited aggregate;
   create, the audited `promote`, the crud update, then the history read as
-  the dev-stub principal, whose injected claims carry two keys the `user` block
+  a caller whose token carries two claims the `user` block
   does not declare (`tenantId`, `orgId`). The auth-less null actor is
   `audit-history.ddd`'s golden.
 - **The split when raised (wave C3 3d, D1).** Four shapes for one principal:
-  node stored the principal object as-is — under the dev stub the merged claim
-  bag, undeclared claims included; .NET serialised its `User` record, PascalCase
+  node stored the principal object as-is, undeclared
+  claims included; .NET serialised its `User` record, PascalCase
   keys plus computed tenancy members; python never passed an actor, so `null`;
   java handed Jackson the `User` record; elixir carried only `{ id }`.
 - **Per-backend shape.** node `audit/actor.ts` → `auditActor()`; .NET

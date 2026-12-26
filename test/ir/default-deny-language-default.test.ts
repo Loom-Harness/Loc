@@ -4,8 +4,7 @@
 // `opt`, so an ungated public operation on an `auth: required` deployable
 // validated clean and served any authenticated caller.  After it the same
 // source raises `loom.default-deny-ungated`, an explicit `enforcement: opt`
-// keeps the old posture, and a system with NO `auth` block still has no posture
-// at all (`sys.auth` is undefined — nothing to default).
+// keeps the old posture.
 //
 // The default lives in exactly one place, `DEFAULT_ENFORCEMENT`
 // (`src/ir/lower/lower-auth.ts`); this suite asserts the BEHAVIOUR, not that
@@ -18,8 +17,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
 
 /** A one-aggregate system with an UNGATED public operation on an
- *  `auth: required` node deployable.  `auth` is the whole `auth { … }` clause
- *  (or "" for a system with no auth block at all). */
+ *  `auth: required` node deployable.  `auth` is the whole `auth { … }` clause. */
 function sys(auth: string): string {
   return `
 system Helpdesk {
@@ -86,14 +84,5 @@ describe("the `enforcement:` language default is denyByDefault (M-T3.1)", () => 
     const { enforcement, deny } = await analyse(sys(`auth { enforcement: denyByDefault ${OIDC} }`));
     expect(enforcement).toBe("denyByDefault");
     expect(deny).toHaveLength(1);
-  });
-
-  it("a system with NO auth block has no posture — nothing to default", async () => {
-    // The stub-verifier shape (`user { … }` + `auth: required`, no `auth { }`).
-    // Defaulting it would demand gates the author could only opt out of by
-    // ADDING an `auth` block — which switches the emitted verifier to OIDC.
-    const { enforcement, deny } = await analyse(sys(""));
-    expect(enforcement).toBeUndefined();
-    expect(deny).toEqual([]);
   });
 });

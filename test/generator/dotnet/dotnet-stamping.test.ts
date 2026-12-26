@@ -22,6 +22,7 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 const SOURCE = `
 system PS {
   user { id: guid  name: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context Shop has handlers {
       stamp onCreate { createdAt := now()  createdBy := currentUser }
@@ -67,6 +68,7 @@ describe(".NET lifecycle stamping (AuditableInterceptor)", () => {
     const claim = `
 system TS {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context Ledger has handlers {
       stamp onCreate { tenantId := currentUser.tenantId }
@@ -109,6 +111,7 @@ language Domain { term Account { plural: Accounts } }
     const twoCaps = `
 system PS {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org
     context Orgs has handlers {

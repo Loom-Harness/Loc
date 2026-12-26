@@ -33,6 +33,7 @@ function file(files: Map<string, string>, suffix: string): string {
 
 const CROSS_TENANT = `system X {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     tenancy using Org
     context C has handlers {

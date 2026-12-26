@@ -1,6 +1,7 @@
 
 system Desk {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops { context Work has handlers {
     aggregate Job is optimisticallyConcurrent, has crud { title: string  status: string }
   } }

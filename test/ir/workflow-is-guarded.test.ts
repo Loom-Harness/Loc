@@ -12,6 +12,7 @@ const model = (body: string) => `
   system S {
     roles { admin }
     user { id: string  role: string }
+    auth { provider: keycloak  enforcement: opt }
     subdomain D {
       context C has handlers {
         aggregate Job is optimisticallyConcurrent, has crud { title: string  operation touch() { title := title } }

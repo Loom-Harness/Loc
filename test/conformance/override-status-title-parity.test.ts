@@ -68,6 +68,7 @@ const API_BODY = `{ ${Object.entries(OVERRIDE)
 const SOURCE = (platform: string, apiBody: string) => `
 system TitleCensus {
   user { id: string  level: int }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context S has handlers, getHandler(of: Named) {
       aggregate Item {

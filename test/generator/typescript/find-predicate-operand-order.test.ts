@@ -31,6 +31,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 const system = (body: string, persistence: string) => `
   system S {
     user { id: guid  tenantId: string }
+    auth { provider: keycloak  enforcement: opt }
     subdomain D {
       context C has handlers {
         ${body}

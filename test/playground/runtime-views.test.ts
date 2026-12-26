@@ -6,7 +6,6 @@ import {
   readUserTables,
   tableLabel,
 } from "../../web/src/backend/tables-query.js";
-import { overrideIdentity, parseDevStubIdentity, usersState } from "../../web/src/backend/users.js";
 import {
   DISPATCH_FAILED,
   interpretBootError,
@@ -55,77 +54,6 @@ describe("tables-query", () => {
     ]);
     expect(tableLabel(rows[0]!)).toBe("sales.products");
     expect(tableLabel(rows[1]!)).toBe("notes");
-  });
-});
-
-const DEV_STUB = `// Auto-generated.
-import { registerUserVerifier } from "./verifier";
-
-export function registerDevStubVerifier(): void {
-  registerUserVerifier((req) => {
-    const base = {
-      sub: "admin",
-      role: "admin",
-      permissions: [],
-      joinedAt: new Date(0),
-      nickname: null,
-    };
-    const injected = req.headers.get("x-dev-claims");
-    if (!injected) return base;
-    return base;
-  });
-}
-`;
-
-describe("users", () => {
-  it("parses the generated dev stub's built-in identity", () => {
-    expect(parseDevStubIdentity(DEV_STUB)).toEqual({
-      sub: "admin",
-      role: "admin",
-      permissions: "[]",
-      joinedAt: "new Date(0)",
-      nickname: "null",
-    });
-    expect(parseDevStubIdentity("nothing here")).toBeNull();
-  });
-
-  it("reads the Auth-tab override exactly as the header would carry it", () => {
-    expect(overrideIdentity({ enabled: false, claimsJson: '{"role":"agent"}' })).toBeNull();
-    expect(overrideIdentity({ enabled: true, claimsJson: "not json" })).toBeNull();
-    expect(overrideIdentity({ enabled: true, claimsJson: "[1]" })).toBeNull();
-    expect(
-      overrideIdentity({ enabled: true, claimsJson: '{"role":"agent","permissions":["a"]}' }),
-    ).toEqual({
-      role: "agent",
-      permissions: '["a"]',
-    });
-  });
-
-  it("reports stub identities, an OIDC verifier, or no identity at all", () => {
-    const files = [
-      { path: "api/src/auth/dev-stub.ts", content: DEV_STUB },
-      { path: "api/src/index.ts", content: "" },
-    ];
-    const off = usersState(files, { enabled: false, claimsJson: "{}" });
-    expect(off.kind).toBe("stub");
-    expect(off.kind === "stub" && off.identities.map((i) => i.kind)).toEqual(["builtIn"]);
-
-    const on = usersState(files, { enabled: true, claimsJson: '{"role":"agent"}' });
-    expect(on.kind === "stub" && on.identities.map((i) => i.kind)).toEqual(["builtIn", "override"]);
-
-    expect(
-      usersState([{ path: "api/src/auth/oidc.ts", content: "" }], {
-        enabled: true,
-        claimsJson: "{}",
-      }),
-    ).toEqual({
-      kind: "oidc",
-    });
-    expect(
-      usersState([{ path: "api/src/index.ts", content: "" }], { enabled: true, claimsJson: "{}" }),
-    ).toEqual({
-      kind: "none",
-    });
   });
 });
 

@@ -1,24 +1,16 @@
-// Playground boot fixture: a `platform: node` deployable with `auth: required`
-// (#2571).
-//
-// The preview boots a generated backend through `createApp`, not through the
-// generated `index.ts` — and `createApp` asserts a verifier is registered when
-// the deployable is `auth: required`, a registration only `index.ts` performs.
-// So every auth-bearing system died at boot with "No user verifier is
-// registered" while the Auth panel advertised the opposite by sending
-// `x-dev-claims` on every request.  Nothing caught it: the one playground
-// example with `auth: required` is `platform: dotnet` — files-only, never
-// booted.  This fixture is the boot that would have.
+// Playground boot fixture: a `platform: node` deployable with `auth: required`.
+// Its preview boots the generated verifier.
 //
 // Shaped like `sales-system.ddd`'s Product (sku + Money) so the smoke's
 // existing create/read round-trip applies unchanged; the only thing that
-// differs is the `user { … }` block and `auth: required`.
+// differs is the sign-in blocks and `auth: required`.
 
 system AuthSmoke {
   user {
     id: guid
     role: string
   }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Catalog {
     context Sales has handlers {

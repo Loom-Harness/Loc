@@ -81,6 +81,7 @@ export interface ApiSurfaceView {
  *  worker now records it on EVERY system generate (see
  *  `GenerateParams.sourcemap` for why that does not change `files`). */
 export type { SourceMap as LoomSourceMap } from "../../../src/trace/index.js";
+import type { SignInPlan } from "../../../src/util/sign-in-plan.js";
 import type { SourceMap as LoomSourceMapType } from "../../../src/trace/index.js";
 
 export interface GenerateOk {
@@ -103,6 +104,9 @@ export interface GenerateOk {
   /** Platform-neutral operation + channel inventory for the API view
    *  (M-T8.20 slice 1).  Absent when the source declares no system. */
   api?: ApiSurfaceView;
+  /** Whom the `test e2e` requests are signed in as; absent when the first
+   *  system signs nobody in. */
+  callers?: SignInPlan;
 }
 
 export interface GenerateFail {

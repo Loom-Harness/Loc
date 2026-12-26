@@ -12,7 +12,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const backend = (platform: string, auth: boolean) =>
   bindUiApis(`
 system Shop {
-  ${auth ? "user { id: string\n    role: string\n    permissions: string[] }" : ""}
+  ${auth ? "user { id: string\n    role: string\n    permissions: string[] }\n  auth { provider: keycloak  enforcement: opt }" : ""}
   subdomain Sales {
     context Orders has handlers {
       aggregate Order {

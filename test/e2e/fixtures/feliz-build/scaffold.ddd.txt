@@ -1,5 +1,6 @@
 system Storefront {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { buyer }
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
@@ -35,8 +36,8 @@ system Storefront {
         // `string` + `string option` emission with none of that.
         related: Product id?
         // MASKED fields (a scalar, a bool, a provenanced carrier, and a
-        // derived the mask taints): the dev-stub principal is not a
-        // buyer, so the server sends each as null.  Every scaffolded
+        // derived the mask taints): a caller who is not a
+        // buyer gets each as null.  Every scaffolded
         // read of them is an F# option read; the bool renders "—".
         cost: money mask unless currentUser.role == buyer
         onSale: bool mask unless currentUser.role == buyer

@@ -28,6 +28,7 @@ const SRC = (
   system Shop {
     roles { agent clerk }
     user { id: guid  role: string }
+    auth { provider: keycloak  enforcement: opt }
     subdomain Sales {
       context Shop has handlers {
         aggregate Order ${opts.audited ? "is changeAudited " : ""}${opts.orderWith ?? "has crud"} { code: string }

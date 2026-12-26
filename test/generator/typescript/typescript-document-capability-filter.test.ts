@@ -67,6 +67,7 @@ describe("node document capability filter (DEBT-02 slice 1)", () => {
 const PRINCIPAL_SOURCE = `
 system DocTenancy {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Shop has handlers {
       aggregate Order is optimisticallyConcurrent {

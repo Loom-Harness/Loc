@@ -6,6 +6,7 @@
 system HandlerReadSources {
   roles { manager clerk }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Shop {
     context Catalog has handlers {
       valueObject Price { amount: money  since: datetime }

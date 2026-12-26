@@ -313,15 +313,15 @@ export interface ContextStampAssignmentIR {
 
 /** The clauses every test block may carry, declared once.  Both are
  *  author-optional: a test with no `verifies` backs no TestCase, and a test
- *  with no `as { … }` runs as the dev-stub principal unchanged. */
+ *  with no `as { … }` runs as the default principal unchanged. */
 export interface TestClauses {
   /** Traceability back-link: the `verifies <TC-id>` clause naming the
    *  TestCase this executable test realises.  Enrichment uses it to mark a
    *  TestCase as backed by an executable test. */
   verifiesTestCase?: string;
   /** The `as { … }` principal the test runs as — the claims it overrides on
-   *  the dev-stub principal.  The e2e suite sends it as the dev-stub claims
-   *  override for every request of the block. */
+   *  the default principal.  The e2e suite sends every request of the block with
+   *  a token minted for it. */
   principal?: TestPrincipalIR;
 }
 
@@ -348,7 +348,7 @@ export type TestStmtIR =
   | StmtIR
   | { kind: "expect"; expr: ExprIR; source: string }
   /** A bare `as { … }` body line: the statements after it run as this
-   *  principal (the dev-stub identity with these claims spread over it),
+   *  principal (the default identity with these claims spread over it),
    *  until the next such line.  Context integration and api e2e tests only
    *  (`loom.test-principal-placement` / `loom.e2e-principal-ui`). */
   | { kind: "principal"; principal: TestPrincipalIR }

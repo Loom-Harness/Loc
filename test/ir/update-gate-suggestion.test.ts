@@ -30,6 +30,7 @@ const sys = (statusField: string, op: string) => `
   system ClaimsHub {
     roles { admin }
     user { id: string  role: string  permissions: string[] }
+    auth { provider: keycloak  enforcement: opt }
     subdomain Claims {
       permissions { claimsApprove }
       context Core has handlers {
@@ -132,6 +133,7 @@ describe("loom.update-gate-suggestion", () => {
   system ClaimsHub {
     roles { admin }
     user { id: string  role: string }
+    auth { provider: keycloak  enforcement: opt }
     subdomain Claims {
       context Core has handlers {
         enum ClaimStatus { Submitted, UnderReview, Approved, Denied }

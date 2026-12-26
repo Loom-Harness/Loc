@@ -10,6 +10,7 @@
 //         column (mypy attr-defined) and allocation wrote `total=""`.
 system PyEvalFollowups {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Ops {
     context Ops has handlers {

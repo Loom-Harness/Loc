@@ -14,7 +14,7 @@
 //   both            `bonus`, `payroll`, `costPerHead`: a refused caller gets
 //                   `null` for the value AND its lineage.
 //
-// Try it (the dev stub signs you in as role "admin", which passes the masks):
+// Try it (sign in as a caller with role "admin", which passes the masks):
 //
 //   1. Employees → Grace Hopper → Review (goals 3, peers 3).  Rating 9 gets a
 //      "?": rule, value, goals = 3, peers = 3.  Standing becomes "Meets".
@@ -45,6 +45,7 @@ system Payroll {
     role: string
     permissions: string[]
   }
+  auth { provider: keycloak  enforcement: opt }
 
   theme {
     primary: "#0f766e"

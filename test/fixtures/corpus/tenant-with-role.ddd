@@ -13,6 +13,7 @@
 system TenantWithRole {
   roles { admin grants [filesWrite, membersManage]  clerk }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }

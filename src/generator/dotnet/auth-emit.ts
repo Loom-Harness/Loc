@@ -18,21 +18,15 @@ import {
   RETURN_TO_PATH_PATTERN,
   RETURN_TO_URL_PATTERN,
 } from "../../util/return-to.js";
-import { RUNTIME_ENV, RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
+import { RUNTIME_ENV } from "../../util/runtime-wire-names.js";
 import { SECURE_TRANSPORT_ENV, SECURE_TRANSPORT_OFF_VALUES } from "../../util/security-headers.js";
 import { TEST_RESET_PATH } from "../../util/test-reset.js";
 import { audienceDeclared, audienceUnsetReason } from "../_auth/audience.js";
 import { claimPathFor, claimsReferenceIds } from "../_auth/claim-types.js";
-import {
-  DEV_AUTH_ENV,
-  DEV_CLAIMS_HEADER,
-  devClaimFields,
-  MALFORMED_DEV_CLAIMS_DETAIL,
-} from "../_auth/dev-claims.js";
-import { devStubIdExpr } from "../_auth/dev-stub-id.js";
 import { claimFromOriginString } from "../_auth/origin-claim.js";
+import { requiredAuth } from "../_auth/required-auth.js";
+import { zeroIdExpr } from "../_auth/zero-id.js";
 import { renderDotnetLogCall } from "../_obs/render-dotnet.js";
-import { reservedLocal } from "./cs-names.js";
 import { CS_NAME } from "./cs-symbols.js";
 import { ROLE_ROOT } from "./layout.js";
 import { renderCsType } from "./render-expr.js";
@@ -79,21 +73,15 @@ export function emitAuthFiles(
   out.set("Auth/HttpContextCurrentUserAccessor.cs", renderAccessorImpl(ns));
   out.set(
     "Auth/UserMiddleware.cs",
-    renderMiddleware(ns, !!sys.auth, tenantContext ? tenantClaim : undefined, registry),
+    renderMiddleware(ns, tenantContext ? tenantClaim : undefined, registry),
   );
-  // Exactly one verifier exists.  Without an `auth { oidc }` block it is the
-  // dev stub (off unless DEV_AUTH=1); with one it is the generated OIDC
-  // verifier, and the header-trusting stub is not emitted at all — so no DI
-  // reordering or edit can put it in front of a production deployable.
-  if (!sys.auth) out.set("Auth/DevStubUserVerifier.cs", renderDevStubVerifier(sys.user, ns));
   // OIDC turnkey auth (D-AUTH-OIDC): the generated verifier that validates
   // the IdP's tokens against its JWKS and maps claims onto User — the
   // batteries-included fill-in for the IUserVerifier seam, registered in
   // Program.cs.  The /auth/* redirect handshake mounts the login flow.
-  if (sys.auth) {
-    out.set("Auth/OidcUserVerifier.cs", renderOidcVerifier(sys.user, sys.auth, ns));
-    out.set("Auth/AuthHandshake.cs", renderHandshake(sys.auth, ns));
-  }
+  const auth = requiredAuth(sys);
+  out.set("Auth/OidcUserVerifier.cs", renderOidcVerifier(sys.user, auth, ns));
+  out.set("Auth/AuthHandshake.cs", renderHandshake(auth, ns));
 }
 
 /** Render an `AuthValueIR` (literal | env reference) as a C# expression. */
@@ -223,7 +211,7 @@ function csClaimRead(f: FieldIR, auth: AuthIR): CsClaimRead {
   // `.Contains(…)`, a `requires` gate, a policy) throw and answer 500 instead
   // of redacting.  An element type with no decoder keeps the empty list.
   if (!optional && t.kind === "array") {
-    return plain(stubCsharpValueForType(t));
+    return plain(emptyValue(t));
   }
   return plain("default!");
 }
@@ -365,7 +353,7 @@ function renderOidcVerifier(user: UserIR, auth: AuthIR, ns: string): string {
     .join("");
   const typedHelpers = reads.some((r) => r.typed) ? CS_TYPED_CLAIM_HELPERS : "";
   // A decoded `X id` claim constructs the strong id, which lives in
-  // `<ns>.Domain.Ids` (as the dev stub's `idsUsing`).  Gated so an id-free
+  // `<ns>.Domain.Ids`.  Gated so an id-free
   // claim shape keeps its byte-for-byte output.
   const idsUsing = claimsReferenceIds(user.fields) ? `using ${ns}.${ROLE_ROOT.Domain}.Ids;\n` : "";
   // Every reject path answers 401 (never 500) by swallowing the exception —
@@ -839,216 +827,11 @@ public static class AuthHandshake
 `;
 }
 
-/** Permissive dev stub registered in Program.cs so a generated stack
- *  boots end-to-end without the caller having to wire a JWT decoder
- *  first.  Replace by registering your own IUserVerifier (the last DI
- *  registration wins for new scope resolutions). */
-/** The dev-stub identity's named constructor arguments, one per declared
- *  `user { … }` field — shared by the stub verifier and the context
- *  integration test, which runs as this identity. */
-export function renderCsDevStubUserArgs(user: UserIR, sep = ", "): string {
-  return user.fields.map((f) => `${upperFirst(f.name)}: ${stubCsharpValueFor(f)}`).join(sep);
-}
-
-function renderDevStubVerifier(user: UserIR, ns: string): string {
-  const args = renderCsDevStubUserArgs(user, ",\n            ");
-  // An `X id` claim's stub value CONSTRUCTS the strong id (`new CustomerId(…)`)
-  // — a raw `Guid.Empty` against `readonly record struct CustomerId(Guid)` is
-  // CS0029 — and the id structs live in `<ns>.Domain.Ids` while this verifier
-  // is in `<ns>.Auth`.  Gated so the common (id-free) claim shape keeps its
-  // byte-for-byte output rather than growing an unused using.
-  const idsUsing = claimsReferenceIds(user.fields) ? `using ${ns}.${ROLE_ROOT.Domain}.Ids;\n` : "";
-  // Dev-claims override carries the shapes the shared classifier admits —
-  // `string` and `string[]`; every other field keeps its built-in value.
-  const claimKinds = new Map(
-    devClaimFields(user.fields).map(({ field, kind }) => [field.name, kind]),
-  );
-  const stringFields = user.fields.filter((f) => claimKinds.has(f.name));
-  // Ruling D6 (#23): a present-but-undecodable header is refused — the stub
-  // throws, and UserMiddleware answers 400 — instead of silently running the
-  // request as the built-in identity.  Shared by both stub shapes below, so a
-  // stub with no carryable claim refuses a malformed header too.
-  const decodeHelper = `
-    /// <summary>Decode the header as a base64 JSON OBJECT, or throw
-    /// <see cref="MalformedDevClaimsException"/>.</summary>
-    private static JsonDocument DecodeDevClaims(string injected)
-    {
-        JsonDocument doc;
-        try
-        {
-            doc = JsonDocument.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(injected)));
-        }
-        catch (Exception e) when (e is FormatException or JsonException)
-        {
-            throw new MalformedDevClaimsException();
-        }
-        if (doc.RootElement.ValueKind != JsonValueKind.Object)
-        {
-            doc.Dispose();
-            throw new MalformedDevClaimsException();
-        }
-        return doc;
-    }
-`;
-  const malformedException = `
-/// <summary>A present-but-undecodable <c>${DEV_CLAIMS_HEADER}</c> header (dev stub
-/// only).  UserMiddleware answers it 400 — refused rather than ignored, because
-/// ignoring it ran the request as the built-in identity.</summary>
-public sealed class MalformedDevClaimsException : Exception
-{
-    public MalformedDevClaimsException() : base(${JSON.stringify(MALFORMED_DEV_CLAIMS_DETAIL)}) { }
-}
-`;
-  if (stringFields.length === 0) {
-    return `// Auto-generated.
-using System;
-using System.Text;
-using System.Text.Json;
-using System.Threading;
-using System.Threading.Tasks;
-using Microsoft.AspNetCore.Http;
-${idsUsing}
-namespace ${ns}.Auth;
-
-/// <summary>Dev-stub verifier — with ${DEV_AUTH_ENV}=1, accepts every request as a
-/// built-in user; without it, refuses every request.  REPLACE for production by registering your own IUserVerifier (e.g.
-/// builder.Services.AddScoped&lt;IUserVerifier, MyJwtVerifier&gt;()).</summary>
-public sealed class DevStubUserVerifier : IUserVerifier
-{
-    /// <summary>True only when ${DEV_AUTH_ENV}=1.  Off, every request is refused
-    /// (401): the stub is a development login, never a production one.</summary>
-    public static readonly bool Enabled =
-        Environment.GetEnvironmentVariable("${DEV_AUTH_ENV}") == "1";
-
-    public Task<User?> VerifyAsync(HttpContext httpContext, CancellationToken cancellationToken)
-    {
-        if (!Enabled)
-        {
-            return Task.FromResult<User?>(null);
-        }
-        // No declared claim is carryable, but a malformed header still refuses.
-        var injected = httpContext.Request.Headers["${DEV_CLAIMS_HEADER}"].ToString();
-        if (!string.IsNullOrEmpty(injected))
-        {
-            DecodeDevClaims(injected).Dispose();
-        }
-        return Task.FromResult<User?>(new User(
-            ${args}));
-    }
-${decodeHelper}}
-${malformedException}`;
-  }
-  // A JSON null is the claim ABSENT (src/util/dev-claims.ts): an optional
-  // claim becomes null; a required one leaves the header describing no
-  // principal, so the stub refuses it (→ 401, as OIDC answers a token that
-  // lacks it) instead of keeping the built-in value.
-  const optionalClaims = new Set(
-    devClaimFields(user.fields)
-      .filter((c) => c.optional)
-      .map((c) => c.field.name),
-  );
-  const requiredNames = stringFields
-    .filter((f) => !optionalClaims.has(f.name))
-    .map((f) => JSON.stringify(f.name));
-  const requiredNullCheck =
-    requiredNames.length > 0
-      ? `            if (prop.Value.ValueKind == JsonValueKind.Null && prop.Name is ${requiredNames.join(" or ")})
-            {
-                return Task.FromResult<User?>(null);
-            }
-`
-      : "";
-  const arms = stringFields
-    .map((f) => {
-      const nullArm = optionalClaims.has(f.name)
-        ? `prop.Value.ValueKind == JsonValueKind.Null ? user with { ${upperFirst(f.name)} = null } : `
-        : "";
-      return claimKinds.get(f.name) === "stringList"
-        ? // Element-checked: a non-array, or an array holding a non-string,
-          // leaves the field at its built-in value rather than half-filling it.
-          `                "${f.name}" => ${nullArm}DevClaimStringList(prop.Value) is { } ${reservedLocal(f.name, f.name)} ? user with { ${upperFirst(f.name)} = ${reservedLocal(f.name, f.name)} } : user,`
-        : `                "${f.name}" => ${nullArm}prop.Value.ValueKind == JsonValueKind.String ? user with { ${upperFirst(f.name)} = prop.Value.GetString()! } : user,`;
-    })
-    .join("\n");
-  const needsListHelper = [...claimKinds.values()].includes("stringList");
-  const listHelper = needsListHelper
-    ? `
-    private static List<string>? DevClaimStringList(JsonElement value)
-    {
-        if (value.ValueKind != JsonValueKind.Array) return null;
-        var items = new List<string>();
-        foreach (var element in value.EnumerateArray())
-        {
-            if (element.ValueKind != JsonValueKind.String) return null;
-            items.Add(element.GetString()!);
-        }
-        return items;
-    }
-`
-    : "";
-  return `// Auto-generated.
-using System;
-using System.Collections.Generic;
-using System.Text;
-using System.Text.Json;
-using System.Threading;
-using System.Threading.Tasks;
-using Microsoft.AspNetCore.Http;
-${idsUsing}
-namespace ${ns}.Auth;
-
-/// <summary>Dev-stub verifier — with ${DEV_AUTH_ENV}=1, accepts every request as a
-/// built-in user; without it, refuses every request.  Dev-only: override string claims (e.g. tenantId) by sending a base64-encoded
-/// JSON object in the <c>${RUNTIME_HEADERS.devClaims}</c> header — the same injection the
-/// Hono dev stub honours.  REPLACE for production by registering your own
-/// IUserVerifier (e.g. builder.Services.AddScoped&lt;IUserVerifier, MyJwtVerifier&gt;()).</summary>
-public sealed class DevStubUserVerifier : IUserVerifier
-{
-    /// <summary>True only when ${DEV_AUTH_ENV}=1.  Off, every request is refused
-    /// (401): the stub is a development login, never a production one.</summary>
-    public static readonly bool Enabled =
-        Environment.GetEnvironmentVariable("${DEV_AUTH_ENV}") == "1";
-
-    public Task<User?> VerifyAsync(HttpContext httpContext, CancellationToken cancellationToken)
-    {
-        if (!Enabled)
-        {
-            return Task.FromResult<User?>(null);
-        }
-        var user = new User(
-            ${args});
-        var injected = httpContext.Request.Headers["${RUNTIME_HEADERS.devClaims}"].ToString();
-        if (string.IsNullOrEmpty(injected))
-        {
-            return Task.FromResult<User?>(user);
-        }
-        // A malformed header throws MalformedDevClaimsException → 400 (ruling D6).
-        using var doc = DecodeDevClaims(injected);
-        foreach (var prop in doc.RootElement.EnumerateObject())
-        {
-${requiredNullCheck}            user = prop.Name switch
-            {
-${arms}
-                _ => user,
-            };
-        }
-        return Task.FromResult<User?>(user);
-    }
-${listHelper}${decodeHelper}}
-${malformedException}`;
-}
-
-function stubCsharpValueFor(f: { name: string; type: TypeIR; optional: boolean }): string {
-  if (f.optional) return "null";
-  return stubCsharpValueForType(f.type);
-}
-
-function stubCsharpValueForType(t: TypeIR): string {
+/** The empty value of a required claim that is not text. */
+function emptyValue(t: TypeIR): string {
   switch (t.kind) {
     case "primitive":
       switch (t.name) {
-        case "string":
-          return `"admin"`;
         case "int":
           return "0";
         case "long":
@@ -1070,7 +853,7 @@ function stubCsharpValueForType(t: TypeIR): string {
     // `readonly record struct <T>Id(Guid Value)` declares no implicit
     // conversion from its value type, so a bare `Guid.Empty` is CS0029.
     case "id":
-      return devStubIdExpr(t, "csharp");
+      return zeroIdExpr(t, "csharp");
     case "array":
       return `new System.Collections.Generic.List<${renderCsType(t.element)}>()`;
     default:
@@ -1083,8 +866,7 @@ function stubCsharpValueForType(t: TypeIR): string {
  *  (init-only, default false / null, and skipped by the serializer at their
  *  defaults — so a request principal's `/auth/me` body is unchanged), plus the
  *  `SystemPrincipal(origin)` factory an event reactor binds `currentUser` to.
- *  Every claim is EMPTY — never the dev stub's `"admin"` — so a claims gate
- *  cannot pass by accident; the tenancy claim (and, under the switch gate, the
+ *  Every claim is EMPTY, so a claims gate cannot pass by accident; the tenancy claim (and, under the switch gate, the
  *  operating tenant) is the dispatching principal's event tenant, and
  *  `CausedBy` is its id (or its own `CausedBy` when it is itself a reactor). */
 function renderSystemPrincipalMembers(
@@ -1237,7 +1019,7 @@ public static class EventOriginPayload
 function systemCsharpValueFor(f: { type: TypeIR; optional: boolean }): string {
   if (f.optional) return "null";
   if (f.type.kind === "primitive" && f.type.name === "string") return "string.Empty";
-  return stubCsharpValueForType(f.type);
+  return emptyValue(f.type);
 }
 
 function renderUserRecord(
@@ -1256,7 +1038,7 @@ function renderUserRecord(
     })
     .join(", ");
   // `currentTenant` — the request's OPERATING tenant id.  A member (not
-  // a positional param), so every construction site (dev stub / OIDC
+  // a positional param), so every construction site (the OIDC
   // verifier) is untouched.  Defaults to the home tenant (the tenancy claim,
   // stringified null-safely); UserMiddleware's fail-closed switch gate sets it
   // once per request.
@@ -1375,7 +1157,6 @@ public sealed class HttpContextCurrentUserAccessor : ICurrentUserAccessor
 
 function renderMiddleware(
   ns: string,
-  oidc: boolean,
   tenantClaim: string | undefined,
   /** The registry this deployable hosts: a requested tenant is admitted when the
    *  caller can read that row through the registry's read scope. */
@@ -1384,48 +1165,13 @@ function renderMiddleware(
   // Bypass list — framework endpoints that should NEVER require auth.
   // Liveness / OpenAPI / Swagger UI all read freely.  Path-prefix
   // match keeps the list tiny and avoids regex overhead.  The OIDC
-  // redirect handshake (/auth/login|callback|logout) joins it when an
-  // `auth { oidc }` block is present — those must be reachable without a
-  // verified principal; /auth/me stays protected.
-  // The dev stub's 400 for a present-but-undecodable dev-claims header.  Under
-  // `auth { oidc }` there is no dev stub, so neither the catch nor the helper
-  // (nor the exception type they name) exists.
-  const malformedCatch = oidc
-    ? ""
-    : `        catch (MalformedDevClaimsException e)
-        {
-            // Dev stub only (ruling D6): a present-but-undecodable dev-claims
-            // header is a malformed REQUEST, not missing credentials.
-            await MalformedDevClaimsAsync(ctx, e.Message);
-            return;
-        }
-`;
-  const malformedHelper = oidc
-    ? ""
-    : `
-
-    /// <summary>RFC 7807 400 for a present-but-undecodable dev-claims header
-    /// (the dev stub's <see cref="MalformedDevClaimsException"/>).</summary>
-    private static async Task MalformedDevClaimsAsync(HttpContext ctx, string detail)
-    {
-        ctx.Response.StatusCode = 400;
-        await ctx.Response.WriteAsJsonAsync(new ${CS_NAME.ProblemDetails}
-        {
-            Type = "about:blank",
-            Title = "Bad Request",
-            Status = 400,
-            Detail = detail,
-            Instance = ctx.Request.Path,
-            ${csCodeInit("malformed-body")},
-        }, (JsonSerializerOptions?)null, "application/problem+json");
-    }`;
-  const handshakeBypass = oidc
-    ? `
+  // redirect handshake (/auth/login|callback|logout) joins it: those must be
+  // reachable without a verified principal; /auth/me stays protected.
+  const handshakeBypass = `
         "${AUTH_BASE_PATH}/login",
         "${AUTH_BASE_PATH}/callback",
         "${AUTH_BASE_PATH}/logout",
-        "${AUTH_BASE_PATH}/refresh",`
-    : "";
+        "${AUTH_BASE_PATH}/refresh",`;
   // The operating-scope switch gate (`currentTenant`), once the
   // principal is attached and BEFORE `_next`: the home tenant is the tenancy
   // claim ("" when absent).  An absent / empty `x-tenant-context` operates in the
@@ -1560,7 +1306,7 @@ public sealed class UserMiddleware
         {
             user = await verifier.VerifyAsync(ctx, ctx.RequestAborted);
         }
-${malformedCatch}        catch
+        catch
         {
             await UnauthorizedAsync(ctx);
             return;
@@ -1597,7 +1343,7 @@ ${malformedCatch}        catch
             ${csCodeInit("unauthenticated")},
         }, (JsonSerializerOptions?)null, "application/problem+json");
     }
-${malformedHelper}${tenantContextForbidden}${registryHelpers}
+${tenantContextForbidden}${registryHelpers}
 }
 `;
 }

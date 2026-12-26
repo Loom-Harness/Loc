@@ -262,9 +262,9 @@
     },
     {
       "seq": 20,
-      "method": "POST",
-      "path": "/api/cards/{id}/file",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
         "id": "<volatile:key>",
         "permissions": [
@@ -308,7 +308,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 23,
       "method": "POST",
       "path": "/api/cards/{id}/file",
       "status": 404,

@@ -6,7 +6,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // ---------------------------------------------------------------------------
 // Context integration tests run as a principal: under an `auth: required`
 // deployable every backend binds the test principal (`testPrincipal`, the
-// dev-stub identity with the test's `as { … }` claims set) through the same
+// default identity with the test's `as { … }` claims set) through the same
 // request-scoped seam its auth middleware binds, and rebinds it at an
 // `as { … }` body line.
 // The two-principal fixture is the tenant-isolation proof: a note written as
@@ -16,6 +16,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system P {
   user { id: guid  tenantId: string  roles: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     tenancy using Org
     context C has handlers {
@@ -70,9 +71,6 @@ describe("context integration tests bind a principal", () => {
     const mw = get(files, "auth/middleware.ts");
     expect(mw).toContain("export async function runAsUser<T>(claims: UserClaims");
     expect(mw).toContain("export async function actAsUser(claims: UserClaims)");
-    expect(get(files, "auth/dev-stub.ts")).toContain(
-      "export function devStubClaims(): UserClaims {",
-    );
   });
 
   it("without auth no principal is bound (the test is unchanged)", async () => {

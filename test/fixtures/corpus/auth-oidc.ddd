@@ -77,7 +77,7 @@ system Helpdesk {
     auth: required
   }
 
-  // Unlike the dev-stub cluster, this system has an `auth {}` block → the
+  // This system has an `auth {}` block → the
   // generated OIDC verifier validates a real bearer JWT against the issuer's
   // JWKS.  The behavioural harness stands up an in-process mock issuer
   // (test/behavioral/oidc-mock.mjs) in place of Keycloak and forwards a signed

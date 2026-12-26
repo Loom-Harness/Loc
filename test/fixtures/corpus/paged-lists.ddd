@@ -18,6 +18,7 @@
 system PagedLists {
   roles { agent }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     context Selling has handlers {
       event OrderPlaced { order: Order id  total: int }

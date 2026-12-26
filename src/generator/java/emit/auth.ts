@@ -18,7 +18,6 @@ import {
   RETURN_TO_PATH_PATTERN,
   RETURN_TO_URL_PATTERN,
 } from "../../../util/return-to.js";
-import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import {
   SECURE_TRANSPORT_ENV,
   SECURE_TRANSPORT_OFF_VALUES,
@@ -26,15 +25,9 @@ import {
 import { TEST_RESET_PATH } from "../../../util/test-reset.js";
 import { audienceDeclared, audienceUnsetReason } from "../../_auth/audience.js";
 import { claimEnumNames, claimPathFor, claimsReferenceIds } from "../../_auth/claim-types.js";
-import {
-  DEV_AUTH_DISABLED_LOG,
-  DEV_AUTH_ENV,
-  DEV_CLAIMS_HEADER,
-  devClaimFields,
-  MALFORMED_DEV_CLAIMS_DETAIL,
-} from "../../_auth/dev-claims.js";
-import { devStubIdExpr } from "../../_auth/dev-stub-id.js";
 import { claimFromOriginString } from "../../_auth/origin-claim.js";
+import { requiredAuth } from "../../_auth/required-auth.js";
+import { zeroIdExpr } from "../../_auth/zero-id.js";
 import { JAVA_IMPORTS } from "../../_imports/java.js";
 import { numericEncode } from "../../_numeric/target.js";
 import { javaLogEvent } from "../../_obs/render-java.js";
@@ -52,181 +45,11 @@ import { renderJavaType } from "../render-expr.js";
 //
 //   User              — the typed claim shape (`currentUser` resolves
 //                       members against it)
-//   UserVerifier      — the boundary the user replaces for production
-//   DevStubUserVerifier — accepts every request as a built-in user
+//   UserVerifier      — the seam the generated OIDC verifier fills
 //   UserFilter        — 401 gate + request-scoped CurrentUserAccessor fill
 //                       (health/ready/openapi bypass, like UserMiddleware)
 //   CurrentUserAccessor — ThreadLocal holder services read from
 // ---------------------------------------------------------------------------
-
-/** The dev-stub verifier + its malformed-header exception — emitted only for
- *  a system with no `auth { oidc }` block. */
-function renderDevStubFiles(
-  out: Map<string, string>,
-  pkg: string,
-  basePkg: string,
-  fields: readonly FieldIR[],
-): void {
-  const stubImports = new Set<string>();
-  // An `X id` claim's stub value now CONSTRUCTS the strong id
-  // (`new CustomerId(new java.util.UUID(0L, 0L))`) instead of handing the
-  // principal a null one, so this verifier names the id class and needs the
-  // same `<basePkg>.domain.ids.*` import `User` already carries.
-  if (claimsReferenceIds(fields)) stubImports.add(`${basePkg}.**`);
-  const stubArgs = fields.map((f) => stubValue(f.type)).join(", ");
-  // Dev-claims override carries the shapes the shared classifier admits —
-  // `String` and `List<String>`; every other component keeps its built-in
-  // value.  FQNs avoid import churn.  A list claim is element-checked, so a
-  // mixed array falls back rather than putting a non-text node in a
-  // `List<String>`.
-  const carried = devClaimFields(fields);
-  const stubClaimKinds = new Map(carried.map(({ field, kind }) => [field.name, kind]));
-  const optionalClaims = new Set(carried.filter((c) => c.optional).map((c) => c.field.name));
-  const stubStringFields = fields.filter((f) => stubClaimKinds.has(f.name));
-  // A JSON null is the claim ABSENT (src/util/dev-claims.ts): an optional
-  // claim becomes null, a required one leaves the header describing no
-  // principal (→ 401 below, as OIDC answers a token that lacks it).
-  const isNull = (name: string): string =>
-    `claims.has("${name}") && claims.get("${name}").isNull()`;
-  const requiredNullChecks = stubStringFields
-    .filter((f) => !optionalClaims.has(f.name))
-    .map((f) => `            if (${isNull(f.name)}) return null;`);
-  const overrideArgs = fields
-    .map((f) => {
-      const kind = stubClaimKinds.get(f.name);
-      const nullArm = optionalClaims.has(f.name) ? `${isNull(f.name)} ? null : ` : "";
-      if (kind === "string") {
-        return `${nullArm}claims.has("${f.name}") && claims.get("${f.name}").isString() ? claims.get("${f.name}").asString() : ${stubValue(f.type)}`;
-      }
-      if (kind === "stringList") {
-        return `${nullArm}devClaimStringList(claims, "${f.name}", ${stubValue(f.type)})`;
-      }
-      return stubValue(f.type);
-    })
-    .join(", ");
-  const needsListHelper = [...stubClaimKinds.values()].includes("stringList");
-  out.set(
-    "DevStubUserVerifier.java",
-    lines(
-      `package ${pkg};`,
-      ``,
-      ...[...stubImports].sort().map((i) => `import ${i};`),
-      stubImports.size > 0 ? `` : null,
-      `import org.springframework.stereotype.Component;`,
-      ``,
-      `import jakarta.servlet.http.HttpServletRequest;`,
-      ``,
-      `import ${configPkg(basePkg)}.StructuredLog;`,
-      ``,
-      `/** Dev-stub verifier — with ${DEV_AUTH_ENV}=1, accepts every request as a built-in`,
-      ` *  user; without it, refuses every request (401).`,
-      stubStringFields.length > 0
-        ? ` *  Dev-only: override string claims (e.g. tenantId) by sending a base64-encoded`
-        : null,
-      stubStringFields.length > 0
-        ? ` *  JSON object in the \`${RUNTIME_HEADERS.devClaims}\` header — the same injection the Hono`
-        : null,
-      stubStringFields.length > 0 ? ` *  dev stub honours.` : null,
-      ` *  REPLACE for production by providing your own @Primary UserVerifier. */`,
-      `@Component`,
-      `public class DevStubUserVerifier implements UserVerifier {`,
-      `    private static final tools.jackson.databind.ObjectMapper MAPPER =`,
-      `        tools.jackson.databind.json.JsonMapper.builder().build();`,
-      ``,
-      `    /** True only when ${DEV_AUTH_ENV}=1: the stub is a development login. */`,
-      `    static final boolean ENABLED = "1".equals(System.getenv("${DEV_AUTH_ENV}"));`,
-      ``,
-      `    /** One startup line says whether the dev-stub login is on. */`,
-      `    public DevStubUserVerifier() {`,
-      `        if (ENABLED) {`,
-      `            StructuredLog.event(${javaLogEvent("authDevStubRegistered")});`,
-      `        } else {`,
-      `            StructuredLog.event(${javaLogEvent("authDevStubDisabled")}, "reason", ${JSON.stringify(DEV_AUTH_DISABLED_LOG)});`,
-      `        }`,
-      `    }`,
-      ``,
-      // Ruling D6 (#23): a present-but-undecodable header is refused — the
-      // stub throws, UserFilter answers 400 — instead of silently running the
-      // request as the built-in identity.  Both stub shapes decode through it,
-      // so a stub with no carryable claim refuses a malformed header too.
-      `    /** Decode the header as a base64 JSON OBJECT, or throw`,
-      `     *  {@link MalformedDevClaimsException} (UserFilter answers it 400). */`,
-      `    private static tools.jackson.databind.JsonNode decodeDevClaims(String injected) {`,
-      `        tools.jackson.databind.JsonNode claims;`,
-      `        try {`,
-      `            claims = MAPPER.readTree(java.util.Base64.getDecoder().decode(injected));`,
-      `        } catch (RuntimeException e) {`,
-      `            throw new MalformedDevClaimsException();`,
-      `        }`,
-      `        if (claims == null || !claims.isObject()) throw new MalformedDevClaimsException();`,
-      `        return claims;`,
-      `    }`,
-      ``,
-      ...(stubStringFields.length > 0
-        ? [
-            `    @Override`,
-            `    public User verify(HttpServletRequest request) {`,
-            `        if (!ENABLED) return null;`,
-            `        String injected = request.getHeader("${DEV_CLAIMS_HEADER}");`,
-            `        if (injected != null && !injected.isEmpty()) {`,
-            `            tools.jackson.databind.JsonNode claims = decodeDevClaims(injected);`,
-            ...requiredNullChecks,
-            `            return new User(${overrideArgs});`,
-            `        }`,
-            `        return new User(${stubArgs});`,
-            `    }`,
-            // Element-checked list decode: a non-array node, or one holding a
-            // non-text element, falls back to the built-in value rather than
-            // half-filling a List<String>.
-            ...(needsListHelper
-              ? [
-                  ``,
-                  `    private static java.util.List<String> devClaimStringList(`,
-                  `            tools.jackson.databind.JsonNode claims, String key, java.util.List<String> fallback) {`,
-                  `        tools.jackson.databind.JsonNode node = claims.get(key);`,
-                  `        if (node == null || !node.isArray()) return fallback;`,
-                  `        java.util.List<String> out = new java.util.ArrayList<>();`,
-                  `        for (tools.jackson.databind.JsonNode e : node) {`,
-                  `            if (!e.isString()) return fallback;`,
-                  `            out.add(e.asString());`,
-                  `        }`,
-                  `        return java.util.List.copyOf(out);`,
-                  `    }`,
-                ]
-              : []),
-          ]
-        : [
-            `    @Override`,
-            `    public User verify(HttpServletRequest request) {`,
-            `        if (!ENABLED) return null;`,
-            `        // No declared claim is carryable, but a malformed header still refuses.`,
-            `        String injected = request.getHeader("${DEV_CLAIMS_HEADER}");`,
-            `        if (injected != null && !injected.isEmpty()) decodeDevClaims(injected);`,
-            `        return new User(${stubArgs});`,
-            `    }`,
-          ]),
-      `}`,
-      ``,
-    ),
-  );
-  out.set(
-    "MalformedDevClaimsException.java",
-    lines(
-      `package ${pkg};`,
-      ``,
-      `/** A present-but-undecodable \`${DEV_CLAIMS_HEADER}\` header (dev stub only).`,
-      ` *  UserFilter answers it 400 — refused rather than ignored, because ignoring`,
-      ` *  it ran the request as the built-in identity (ruling D6). */`,
-      `public class MalformedDevClaimsException extends RuntimeException {`,
-      `    private static final long serialVersionUID = 1L;`,
-      `    public MalformedDevClaimsException() {`,
-      `        super(${JSON.stringify(MALFORMED_DEV_CLAIMS_DETAIL)});`,
-      `    }`,
-      `}`,
-      ``,
-    ),
-  );
-}
 
 export function renderAuthFiles(
   sys: SystemIR,
@@ -241,10 +64,7 @@ export function renderAuthFiles(
   const out = emissionSink("generator/java/emit/auth");
   const fields = sys.user?.fields ?? [];
   const pkg = authPkg(basePkg);
-  // OIDC turnkey auth (D-AUTH-OIDC): an `auth { oidc }` block turns on the
-  // generated verifier + the /auth/* redirect handshake; without it only
-  // the dev stub + /auth/me probe are emitted (matching .NET).
-  const oidc = sys.auth;
+  const oidc = requiredAuth(sys);
   // The principal's id key — the field named `id`, else the first declared
   // field.  Stamped into MDC (RequestContext.actorId) after the verifier
   // succeeds; only the id rides the carrier, the full principal stays here.
@@ -349,8 +169,7 @@ export function renderAuthFiles(
       `import jakarta.servlet.http.HttpServletRequest;`,
       ``,
       `/** Verify the inbound request's credentials.  Return null to reject`,
-      ` *  (401).  Replace the dev stub with your own @Primary bean for`,
-      ` *  production (e.g. a JWT verifier). */`,
+      ` *  (401).  The generated OidcUserVerifier is the app's implementation. */`,
       `public interface UserVerifier {`,
       `    User verify(HttpServletRequest request);`,
       `}`,
@@ -358,11 +177,6 @@ export function renderAuthFiles(
     ),
   );
 
-  // Exactly one verifier exists.  Without an `auth { oidc }` block it is the
-  // dev stub (off unless DEV_AUTH=1); with one it is the generated OIDC
-  // verifier, and the header-trusting stub is not emitted at all — so no bean
-  // ordering or dropped `@Primary` can put it in front of a production build.
-  if (!oidc) renderDevStubFiles(out, pkg, basePkg, fields);
   out.set(
     "CurrentUserAccessor.java",
     lines(
@@ -477,14 +291,10 @@ export function renderAuthFiles(
       // OIDC redirect handshake — login/callback/logout must be reachable
       // without a verified principal; /auth/me stays protected (it is the
       // session probe the frontend guard reads).
-      ...(oidc
-        ? [
-            `        "${AUTH_BASE_PATH}/login",`,
-            `        "${AUTH_BASE_PATH}/callback",`,
-            `        "${AUTH_BASE_PATH}/logout",`,
-            `        "${AUTH_BASE_PATH}/refresh",`,
-          ]
-        : []),
+      `        "${AUTH_BASE_PATH}/login",`,
+      `        "${AUTH_BASE_PATH}/callback",`,
+      `        "${AUTH_BASE_PATH}/logout",`,
+      `        "${AUTH_BASE_PATH}/refresh",`,
       `    };`,
       ``,
       `    private final UserVerifier verifier;`,
@@ -536,15 +346,6 @@ export function renderAuthFiles(
       `        User user;`,
       `        try {`,
       `            user = verifier.verify(request);`,
-      // Dev stub only (ruling D6): a present-but-undecodable dev-claims header
-      // is a malformed REQUEST, not missing credentials.
-      ...(oidc
-        ? []
-        : [
-            `        } catch (MalformedDevClaimsException e) {`,
-            `            malformedDevClaims(request, response, e.getMessage());`,
-            `            return;`,
-          ]),
       `        } catch (Exception e) {`,
       `            user = null;`,
       `        }`,
@@ -634,22 +435,6 @@ export function renderAuthFiles(
       `                + detail.replace("\\\\", "\\\\\\\\").replace("\\"", "\\\\\\"")`,
       `                + "\\",\\"instance\\":\\"" + request.getRequestURI() + "\\",\\"code\\":\\"${wireCode("unauthenticated")}\\"}");`,
       `    }`,
-      ...(oidc
-        ? []
-        : [
-            ``,
-            `    /** RFC 7807 400 for a present-but-undecodable dev-claims header. */`,
-            `    private static void malformedDevClaims(HttpServletRequest request, HttpServletResponse response, String detail)`,
-            `            throws java.io.IOException {`,
-            `        response.setStatus(400);`,
-            `        response.setCharacterEncoding("UTF-8");`,
-            `        response.setContentType("application/problem+json");`,
-            `        response.getWriter().write(`,
-            `            "{\\"type\\":\\"about:blank\\",\\"title\\":\\"Bad Request\\",\\"status\\":400,\\"detail\\":\\""`,
-            `                + detail.replace("\\\\", "\\\\\\\\").replace("\\"", "\\\\\\"")`,
-            `                + "\\",\\"instance\\":\\"" + request.getRequestURI() + "\\",\\"code\\":\\"${wireCode("malformed-body")}\\"}");`,
-            `    }`,
-          ]),
       ...(tenantContext
         ? [
             ``,
@@ -715,17 +500,11 @@ export function renderAuthFiles(
     );
   }
 
-  // The session probe (`/auth/me`) + — under an `auth { oidc }` block —
-  // the redirect handshake (/auth/login|callback|logout).  Always emitted
-  // when auth is required (this function only runs then), mirroring the
-  // .NET `authMe`/`authHandshake` split in emit/program.ts.
+  // The session probe (`/auth/me`) + the redirect handshake
+  // (/auth/login|callback|logout), and the verifier that maps the IdP's token
+  // claims onto the typed User.
   out.set("AuthController.java", renderAuthController(pkg, fields, oidc));
-  // The generated OIDC verifier (D-AUTH-OIDC) — JWKS signature + iss/exp +
-  // claim mapping onto the typed User.  @Primary so it wins over the dev
-  // stub the moment an `auth { oidc }` block is present.
-  if (oidc) {
-    out.set("OidcUserVerifier.java", renderOidcVerifier(fields, oidc, basePkg));
-  }
+  out.set("OidcUserVerifier.java", renderOidcVerifier(fields, oidc, basePkg));
 
   return out;
 }
@@ -806,7 +585,7 @@ function javaClaimRead(f: FieldIR, auth: AuthIR): JavaClaimRead {
   const path = JSON.stringify(rawPath);
   // An optional field's `type` carries the `optional` wrapper, so the string
   // test below must see the inner type — read off the bare `f.type`, every
-  // optional `string?` claim fell through to `stubValue` (`null`) and was null
+  // optional `string?` claim fell through to the empty value (`null`) and was null
   // for every token, the claim never read.
   const optional = f.optional || f.type.kind === "optional";
   const t = f.type.kind === "optional" ? f.type.inner : f.type;
@@ -860,7 +639,7 @@ function javaClaimRead(f: FieldIR, auth: AuthIR): JavaClaimRead {
   // An unmapped OPTIONAL claim is null — never the stub default: the zero id
   // or `"admin"` is non-null, and `requires currentUser.x != null` would pass
   // for every token.
-  return plain(optional ? "null" : stubValue(t));
+  return plain(optional ? "null" : emptyValue(t));
 }
 
 /** The typed claim-decoding helpers (D16) — emitted only when a declared
@@ -1012,8 +791,8 @@ function renderOidcVerifier(fields: FieldIR[], auth: AuthIR, basePkg: string): s
     `/** Generated OIDC verifier.  Validates the bearer token's`,
     ` *  signature against the issuer's JWKS (discovered + cached via Nimbus),`,
     ` *  checks iss / exp, then projects the configured claims onto User.`,
-    ` *  Returns null to reject (-> 401).  @Primary so it wins over the dev`,
-    ` *  stub once an auth { oidc } block is present. */`,
+    ` *  Returns null to reject (-> 401).  @Primary: it is the app's verifier`,
+    ` *  unless you register your own. */`,
     `@Primary`,
     `@Component`,
     `public class OidcUserVerifier implements UserVerifier {`,
@@ -1169,51 +948,42 @@ function renderOidcVerifier(fields: FieldIR[], auth: AuthIR, basePkg: string): s
 //   GET /auth/me                       — returns the verified User (the probe
 //                                        the frontend `auth: ui` guard reads);
 //                                        protected (NOT in the bypass list).
-//   GET /auth/login|callback|logout    — the OIDC authorization-code flow;
-//                                        only mounted under an auth { oidc }
-//                                        block.  No login form — the IdP hosts
+//   GET /auth/login|callback|logout    — the OIDC authorization-code flow.
+//                                        No login form — the IdP hosts
 //                                        the credential pages.
 //
 // @Hidden keeps the whole controller out of the springdoc OpenAPI document
 // (cross-backend parity — Hono/.NET keep /auth/* out of their contracts too).
 // ---------------------------------------------------------------------------
 
-function renderAuthController(
-  pkg: string,
-  userFields: readonly FieldIR[],
-  auth: AuthIR | undefined,
-): string {
-  const handshake = auth ? renderHandshakeMethods(auth) : [];
-  const handshakeImports = auth
-    ? [
-        `import java.net.URI;`,
-        `import java.net.URLEncoder;`,
-        `import java.net.http.HttpClient;`,
-        `import java.net.http.HttpRequest;`,
-        `import java.net.http.HttpResponse;`,
-        `import java.nio.charset.StandardCharsets;`,
-        `import java.security.MessageDigest;`,
-        `import java.security.SecureRandom;`,
-        `import java.util.Base64;`,
-        `import java.util.Map;`,
-        `import java.util.UUID;`,
-        ``,
-        `import tools.jackson.databind.JsonNode;`,
-        `import tools.jackson.databind.ObjectMapper;`,
-        `import tools.jackson.databind.json.JsonMapper;`,
-        ``,
-      ]
-    : [];
-  const handshakeParamImports = auth
-    ? [
-        `import jakarta.servlet.http.Cookie;`,
-        `import jakarta.servlet.http.HttpServletResponse;`,
-        ``,
-        `import org.springframework.web.bind.annotation.CookieValue;`,
-        `import org.springframework.web.bind.annotation.PostMapping;`,
-        `import org.springframework.web.bind.annotation.RequestParam;`,
-      ]
-    : [];
+function renderAuthController(pkg: string, userFields: readonly FieldIR[], auth: AuthIR): string {
+  const handshake = renderHandshakeMethods(auth);
+  const handshakeImports = [
+    `import java.net.URI;`,
+    `import java.net.URLEncoder;`,
+    `import java.net.http.HttpClient;`,
+    `import java.net.http.HttpRequest;`,
+    `import java.net.http.HttpResponse;`,
+    `import java.nio.charset.StandardCharsets;`,
+    `import java.security.MessageDigest;`,
+    `import java.security.SecureRandom;`,
+    `import java.util.Base64;`,
+    `import java.util.Map;`,
+    `import java.util.UUID;`,
+    ``,
+    `import tools.jackson.databind.JsonNode;`,
+    `import tools.jackson.databind.ObjectMapper;`,
+    `import tools.jackson.databind.json.JsonMapper;`,
+    ``,
+  ];
+  const handshakeParamImports = [
+    `import jakarta.servlet.http.Cookie;`,
+    `import jakarta.servlet.http.HttpServletResponse;`,
+    ``,
+    `import org.springframework.web.bind.annotation.CookieValue;`,
+    `import org.springframework.web.bind.annotation.PostMapping;`,
+    `import org.springframework.web.bind.annotation.RequestParam;`,
+  ];
   return lines(
     `package ${pkg};`,
     ``,
@@ -1228,7 +998,8 @@ import org.springframework.http.ResponseEntity;`,
     `import jakarta.servlet.http.HttpServletRequest;`,
     `import org.springframework.web.bind.annotation.GetMapping;`,
     `import org.springframework.web.bind.annotation.RestController;`,
-    ...(handshakeParamImports.length ? [``, ...handshakeParamImports] : []),
+    ``,
+    ...handshakeParamImports,
     ``,
     `/** Session probe (/auth/me) + the OIDC redirect handshake.  @Hidden`,
     ` *  keeps these out of the OpenAPI contract (they are probes/redirects,`,
@@ -1255,11 +1026,6 @@ import org.springframework.http.ResponseEntity;`,
     `            var pd = ProblemDetail.forStatus(401);`,
     `            pd.setTitle("Unauthorized");`,
     `            pd.setDetail("no valid credentials for " + request.getMethod() + " " + request.getRequestURI());`,
-    // Fully qualified: `java.net.URI` is imported by the OIDC handshake (it
-    // builds redirect URIs) and by nothing else, so a plain `URI.create` here
-    // compiles under `auth { oidc }` and fails on every simple-auth system.
-    // Verifying only the oidc fixture is what hid it — that is the one
-    // configuration where the import arrives for an unrelated reason.
     `            pd.setInstance(java.net.URI.create(request.getRequestURI()));`,
     `            pd.setProperty("type", "about:blank");`,
     `            pd.setProperty("code", "${wireCode("unauthenticated")}");`,
@@ -1544,11 +1310,10 @@ function renderHandshakeMethods(auth: AuthIR): string[] {
  *  `docs/decisions.md` D-REACTOR-SYSTEM-PRINCIPAL).  `isSystem` / `causedBy`
  *  are trailing record components (the accessors `isSystem()` / `causedBy()`
  *  are what `currentUser.isSystem` renders to), and a constructor at the
- *  CLAIMS-ONLY arity keeps every `new User(<claims>)` site — the dev stub, the
- *  OIDC verifier, the generated tests — building a request principal
+ *  CLAIMS-ONLY arity keeps every `new User(<claims>)` site — the OIDC
+ *  verifier, the generated tests — building a request principal
  *  (`isSystem = false`) unchanged.  `systemPrincipal(origin)` is the principal
- *  an event reactor runs as: every claim EMPTY (never the dev stub's
- *  `"admin"`), the tenancy claim copied from the dispatching principal's
+ *  an event reactor runs as: every claim EMPTY, the tenancy claim copied from the dispatching principal's
  *  event tenant, and
  *  `causedBy` its id (or its own `causedBy` when it is itself a reactor). */
 function systemPrincipalMembers(
@@ -1563,7 +1328,7 @@ function systemPrincipalMembers(
   const empty = (f: FieldIR): string => {
     if (f.optional) return "null";
     if (f.type.kind === "primitive" && f.type.name === "string") return '""';
-    return stubValue(f.type);
+    return emptyValue(f.type);
   };
   const tenantField = tenantClaim ? fields.find((f) => f.name === tenantClaim) : undefined;
   const args = fields.map((f) => {
@@ -1713,20 +1478,12 @@ function homeOrgExpr(f: FieldIR, recv: string): string {
   return `${read} == null ? "" : String.valueOf(${v})`;
 }
 
-/** Dev-stub claim values — mirrors the .NET DevStubUserVerifier:
- *  Guid.Empty / "admin" / empty list / zeroes.  Exported for the JUnit
- *  test emitter's stub test user. */
-export function stubUserValue(t: TypeIR): string {
-  return stubValue(t);
-}
-
-function stubValue(t: TypeIR): string {
+/** The empty value of a required claim that is not text. */
+function emptyValue(t: TypeIR): string {
   if (t.kind === "primitive") {
     switch (t.name) {
       case "guid":
         return `new ${J.UUID}(0L, 0L)`;
-      case "string":
-        return '"admin"';
       case "int":
       case "long":
         return "0";
@@ -1748,6 +1505,6 @@ function stubValue(t: TypeIR): string {
   // takes null), but `null` handed every `currentUser.customerId` read a null
   // strong id where the other four backends carry the zero id — the same
   // divergence, one symptom quieter.
-  if (t.kind === "id") return devStubIdExpr(t, "java");
+  if (t.kind === "id") return zeroIdExpr(t, "java");
   return "null";
 }

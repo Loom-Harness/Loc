@@ -53,6 +53,7 @@ system S {
 const tenantSys = (tenant: string, e2e = ""): string => `
 system S {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D { tenancy using Org context C has handlers {
     aggregate Org has crud { name: string }
     aggregate Note is tenantOwned has crud { text: string }

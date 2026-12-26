@@ -22,6 +22,7 @@ describe("tenancy using — the subdomain block and the deployable claim", () =>
     const { model, errors } = await parseString(`
       system Billder {
         user { id: guid  tenantId: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Billing {
           tenancy using Organization
           context Accounts has handlers {
@@ -49,6 +50,7 @@ describe("tenancy using — the subdomain block and the deployable claim", () =>
     const { model, errors } = await parseString(`
       system D {
         user { id: guid  orgId: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain M { tenancy using Org context C has handlers {
           aggregate Org is optimisticallyConcurrent { name: string }
         }}

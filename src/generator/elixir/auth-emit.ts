@@ -25,19 +25,12 @@ import {
   RETURN_TO_PATH_PATTERN,
   RETURN_TO_URL_PATTERN,
 } from "../../util/return-to.js";
-import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 import { SECURE_TRANSPORT_ENV } from "../../util/security-headers.js";
 import { audienceDeclared, audienceUnsetReason } from "../_auth/audience.js";
 import { claimShapes, UUID_PATTERN } from "../_auth/claim-decode.js";
 import { claimPathFor } from "../_auth/claim-types.js";
-import {
-  DEV_AUTH_ENV,
-  DEV_CLAIMS_HEADER,
-  devClaimFields,
-  MALFORMED_DEV_CLAIMS_DETAIL,
-} from "../_auth/dev-claims.js";
-import { devStubIdExpr } from "../_auth/dev-stub-id.js";
 import { claimFromOriginString } from "../_auth/origin-claim.js";
+import { requiredAuth } from "../_auth/required-auth.js";
 import { renderPhoenixLogCall } from "../_obs/render-phoenix.js";
 import { registryTableSql } from "../_persistence/registry-table.js";
 import { ELIXIR_RUNTIME as RT } from "../_symbols/plan.js";
@@ -51,15 +44,10 @@ import { webFile, webPlatformModule } from "./layout.js";
 //
 //   lib/<app>_web/platform/auth.ex            — Plug; decodes the Authorization
 //                                      Bearer token into
-//                                      `conn.assigns.current_user`.  When the
-//                                      system declares an `auth { oidc }`
-//                                      block (D-AUTH-OIDC) `verify_token/1` is
-//                                      a REAL OIDC verifier delegating to
+//                                      `conn.assigns.current_user`.
+//                                      `verify_token/1` delegates to
 //                                      `Auth.Token` (joken + joken_jwks — the
-//                                      issuer's cached JWKS); without one it's
-//                                      the permissive dev stub (matches the
-//                                      Hono / .NET dev-stub verifiers so a
-//                                      fresh stack boots end-to-end).
+//                                      issuer's cached JWKS).
 //
 //   lib/<app>_web/platform/auth/token.ex      — (OIDC) Joken.Config token config:
 //                                      signature via the JokenJwks hook +
@@ -112,9 +100,7 @@ export function emitAuth(args: AuthEmitArgs): AuthEmitResult {
   }
 
   const webModule = `${appModule}Web`;
-  // An `auth { oidc }` block drives the real token verifier; absent it, the
-  // dev stub keeps a freshly-generated stack callable out of the box.
-  const auth = sys.auth;
+  const auth = requiredAuth(sys);
 
   // A typed call to an auth-required api forwards the caller's credential.
   // The request process keeps it beside the principal; a LiveView process
@@ -136,26 +122,19 @@ export function emitAuth(args: AuthEmitArgs): AuthEmitResult {
       orgRegistryModules(sys, appModule),
     ),
   );
-  files.set(webFile(appName, "live_auth.ex"), renderLiveAuth(webModule, auth, forwardCaller));
-  // OIDC only: the :browser-pipeline plug that seeds the Phoenix session's
-  // `current_user` from the verified session cookie so LiveAuth can gate
-  // LiveViews (the `auth: ui` frontend guard).  The dev stub needs none —
-  // LiveAuth's dev_user fallback grants LiveViews out of the box.
-  // Dev stub: the :browser-pipeline plug that seeds the LiveView session from a
-  // \`x-dev-claims\` header, when a request carries one.
-  if (!auth)
-    files.set(webFile(appName, "platform/dev_browser_auth.ex"), renderDevBrowserAuth(webModule));
-  if (auth) {
-    files.set(
-      webFile(appName, "platform/browser_auth.ex"),
-      renderBrowserAuth(webModule, forwardCaller),
-    );
-    // OIDC verifier engine (D-AUTH-OIDC): the Joken.Config token config and the
-    // joken_jwks strategy the plug's `verify_token/1` delegates to — the
-    // idiomatic library JWKS client the other four backends get out of the box.
-    files.set(webFile(appName, "platform/auth/token.ex"), renderOidcToken(webModule));
-    files.set(webFile(appName, "platform/auth/jwks_strategy.ex"), renderJwksStrategy(webModule));
-  }
+  files.set(webFile(appName, "live_auth.ex"), renderLiveAuth(webModule, forwardCaller));
+  // The :browser-pipeline plug that seeds the Phoenix session's `current_user`
+  // from the verified session cookie so LiveAuth can gate LiveViews (the
+  // `auth: ui` frontend guard).
+  files.set(
+    webFile(appName, "platform/browser_auth.ex"),
+    renderBrowserAuth(webModule, forwardCaller),
+  );
+  // OIDC verifier engine (D-AUTH-OIDC): the Joken.Config token config and the
+  // joken_jwks strategy the plug's `verify_token/1` delegates to — the
+  // idiomatic library JWKS client the other four backends get out of the box.
+  files.set(webFile(appName, "platform/auth/token.ex"), renderOidcToken(webModule));
+  files.set(webFile(appName, "platform/auth/jwks_strategy.ex"), renderJwksStrategy(webModule));
   files.set(
     webFile(appName, "platform/controllers/auth_controller.ex"),
     renderAuthController(webModule, sys.user, auth, deployable.port ?? 4000),
@@ -206,7 +185,7 @@ export function actorIdKey(user: UserIR | undefined): string {
 function renderAuthPlug(
   user: UserIR | undefined,
   webModule: string,
-  auth: AuthIR | undefined,
+  auth: AuthIR,
   tenantClaim?: string,
   hasFieldMask = false,
   plan: TenantContextPlan = { gate: false },
@@ -219,7 +198,7 @@ function renderAuthPlug(
   // The operating-scope switch gate (`currentTenant`) exists only under
   // tenancy and only where something reads the operating tenant.  Its principal
   // member `:operating_tenant` is seeded by `put_operating_tenant/1` on EVERY
-  // principal the plug builds (the API path, the dev-stub LiveView identity,
+  // principal the plug builds (the API path,
   // the OIDC session identity), so a stamp or operation reading it never meets
   // a missing key.  Only the API `call/2` path can then SWITCH it, through the
   // fail-closed `x-tenant-context` gate.  Without the gate the principal is
@@ -305,81 +284,7 @@ ${
   end
 `
     : "";
-  // DEV STUB only: let a caller override string claims (e.g. tenantId) via a
-  // base64-JSON `x-dev-claims` header — the same injection the Hono dev
-  // stub honours (dotnet/java/python parity).  Never in OIDC mode: a header
-  // must not override verified claims.  Keyed by the declared field name; the
-  // value lands on the built principal's snake_case key.
-  const devClaimEntries = devClaimFields(user?.fields);
-  const devClaimsEnabled = !auth && devClaimEntries.length > 0;
-  const devClaimNeedsList = devClaimEntries.some((c) => c.kind === "stringList");
-  const devClaimHasOptional = devClaimEntries.some((c) => c.optional);
-  // A JSON null on a REQUIRED carried claim leaves the header describing no
-  // principal (src/util/dev-claims.ts): the plug answers 401, as the OIDC
-  // verifier answers a token that lacks the claim.
-  const requiredDevClaims = devClaimsEnabled
-    ? devClaimEntries.filter((c) => !c.optional).map((c) => c.field.name)
-    : [];
-  const buildUserCall =
-    (devClaimsEnabled ? "merge_dev_claims(conn, build_user(claims))" : "build_user(claims)") +
-    operatingTenantPipe;
-  const mergeDevClaimsDef = devClaimsEnabled
-    ? `
-  # DEV STUB only: override string claims (e.g. tenantId) from a base64-encoded
-  # JSON \`${RUNTIME_HEADERS.devClaims}\` header — the same injection the Hono dev stub
-  # honours.  Keyed by the declared field name; only string values apply.
-  defp merge_dev_claims(conn, user) do
-    case get_req_header(conn, "${RUNTIME_HEADERS.devClaims}") do
-      [raw | _] ->
-        with {:ok, json} <- Base.decode64(raw),
-             {:ok, claims} <- Jason.decode(json) do
-          user
-${devClaimEntries
-  .flatMap(({ field: f, kind, optional }) => [
-    ...(optional ? [`          |> put_absent_claim(:${snake(f.name)}, claims, "${f.name}")`] : []),
-    kind === "stringList"
-      ? `          |> maybe_put_list_claim(:${snake(f.name)}, claims["${f.name}"])`
-      : `          |> maybe_put_claim(:${snake(f.name)}, claims["${f.name}"])`,
-  ])
-  .join("\n")}
-        else
-          _ -> user
-        end
-
-      _ ->
-        user
-    end
-  end
-
-  defp maybe_put_claim(user, key, value) when is_binary(value), do: Map.put(user, key, value)
-  defp maybe_put_claim(user, _key, _value), do: user
-${
-  devClaimHasOptional
-    ? `
-  # A JSON null names an OPTIONAL claim absent: the key becomes nil.
-  defp put_absent_claim(user, key, claims, name) do
-    if Map.has_key?(claims, name) and is_nil(claims[name]) do
-      Map.put(user, key, nil)
-    else
-      user
-    end
-  end
-`
-    : ""
-}${
-  devClaimNeedsList
-    ? `
-  # Element-checked: a non-list, or a list holding a non-binary, leaves the key
-  # at its built-in value rather than half-filling it.
-  defp maybe_put_list_claim(user, key, value) when is_list(value) do
-    if Enum.all?(value, &is_binary/1), do: Map.put(user, key, value), else: user
-  end
-
-  defp maybe_put_list_claim(user, _key, _value), do: user
-`
-    : ""
-}`
-    : "";
+  const buildUserCall = `build_user(claims)${operatingTenantPipe}`;
   // The authenticated branch of `call/2`.  Under the operating-scope switch
   // gate it moves inside `case tenant_context_gate(...)` (re-indented two
   // levels).
@@ -413,62 +318,18 @@ ${indentElixir(authedTail, 4)}
           end
 `
     : authedTail;
-  // OIDC verifier vs dev stub.  The OIDC path additionally needs the JWKS
-  // discovery/verification helpers; the dev stub needs none.
-  const verifierSection = auth
-    ? renderOidcVerifier(auth, webModule, user?.fields ?? [])
-    : renderDevStubVerifier(user);
-  const verifierDoc = auth
-    ? "validates the inbound JWT via joken + joken_jwks against the issuer's JWKS"
-    : "is a permissive DEV STUB — replace verify_token/1 for production";
-  // DEV STUB only: expose the built-in admin principal so LiveAuth can grant
-  // LiveViews the SAME out-of-the-box identity this plug grants every :api
-  // request.  In dev there's no /auth/callback handshake to seed the browser
-  // session, so without this the sidebar + every gated page would 302 to
-  // /login even though the JSON API authenticates.  OIDC mode omits it — a
-  // real login must populate the session.
-  const devUserFn = `${
-    auth
-      ? ""
-      : `
-  # DEV STUB: the built-in admin principal, exposed so LiveAuth grants
-  # LiveViews the same identity the :api pipeline grants every request —
-  # nil unless ${DEV_AUTH_ENV}=1, like every request the plug sees.
-  def dev_user do
-    if dev_auth?(), do: build_user(dev_claims())${operatingTenantPipe}
-  end
-
-  # The dev stub answers only when ${DEV_AUTH_ENV}=1 — a development login,
-  # never a production one.  Off, every request is refused (401).
-  def dev_auth?, do: System.get_env("${DEV_AUTH_ENV}") == "1"
-
-  # DEV STUB: the principal a BROWSER request names through the same
-  # \`${DEV_CLAIMS_HEADER}\` header the :api pipeline honours, or nil when it
-  # names none.  The :browser pipeline's DevBrowserAuth seeds the LiveView
-  # session from it, so a page is exercised as the principal its API calls run
-  # as, not always as the built-in admin.
-${
-  devClaimsEnabled
-    ? `  def dev_browser_user(conn) do
-    if dev_auth?() and get_req_header(conn, "${DEV_CLAIMS_HEADER}") != [] do
-      merge_dev_claims(conn, dev_user())
-    end
-  end`
-    : "  def dev_browser_user(_conn), do: nil"
-}
-`
-  }
+  const verifierSection = renderOidcVerifier(auth, webModule, user?.fields ?? []);
+  const asPrincipalFn = `
   # The request principal for a user-shape claims map (atom keys), derived as
   # this plug derives a request's — the seam a context integration test binds
   # its principal through.
   def as_principal(claims) when is_map(claims), do: claims${operatingTenantPipe}
 `;
-  // OIDC only: the browser LiveView guard reads the verified principal from the
+  // The browser LiveView guard reads the verified principal from the
   // `session` cookie (the /auth/callback handshake token) so the :browser
   // pipeline's BrowserAuth plug can seed the Phoenix session before
   // LiveAuth.on_mount gates a LiveView (the `auth: ui` frontend guard).
-  const sessionUserFn = auth
-    ? `
+  const sessionUserFn = `
   @doc """
   The verified principal from the browser \`session\` cookie (the /auth/callback
   handshake token), or nil.  The :browser pipeline's BrowserAuth plug seeds the
@@ -484,107 +345,23 @@ ${
       _ -> nil
     end
   end
-`
-    : "";
+`;
 
-  // OIDC: the token rides the Authorization header OR the `session` cookie the
-  // /auth/callback handshake issued (the browser flow), so read both.  Dev
-  // stub: header only (it has no handshake).
-  const tokenBlock = auth
-    ? `      token = extract_token(conn)`
-    : `      token =
-        case get_req_header(conn, "authorization") do
-          ["Bearer " <> token | _] -> token
-          _ -> nil
-        end`;
+  // The token rides the Authorization header OR the `session` cookie the
+  // /auth/callback handshake issued (the browser flow), so read both.
+  const tokenBlock = `      token = extract_token(conn)`;
 
-  // OIDC: the /api/auth/login|callback|logout redirect handlers run inside the
+  // The /api/auth/login|callback|logout redirect handlers run inside the
   // :api pipeline (so the plug fires) but must be reachable WITHOUT a verified
   // principal — bypass them.  /api/auth/me is deliberately NOT bypassed.
-  const handshakeBypass = auth
-    ? `  defp bypass_path?("${AUTH_BASE_PATH}/login"), do: true
+  const handshakeBypass = `  defp bypass_path?("${AUTH_BASE_PATH}/login"), do: true
   defp bypass_path?("${AUTH_BASE_PATH}/callback"), do: true
   defp bypass_path?("${AUTH_BASE_PATH}/logout"), do: true
   defp bypass_path?("${AUTH_BASE_PATH}/refresh"), do: true
-`
-    : "";
-
-  // Ruling D6 (#23), DEV STUB only: a present-but-undecodable
-  // `x-dev-claims` header answers 400 instead of being silently ignored
-  // (which ran the request as the built-in identity).  Checked ahead of
-  // authentication by a thin `call/2` that delegates to the unchanged body,
-  // now `authenticate/2`; a stub with no carryable claim checks it too.
-  const callHead = auth
-    ? `  @impl Plug
-  def call(conn, _opts) do`
-    : `  @impl Plug
-  def call(conn, opts) do
-    cond do
-      not dev_auth?() or bypass_path?(conn.request_path) -> authenticate(conn, opts)
-      dev_claims_malformed?(conn) -> send_malformed_dev_claims(conn)
-${requiredDevClaims.length > 0 ? "      dev_claims_lack_required?(conn) -> send_unauthorized(conn)\n" : ""}      true -> authenticate(conn, opts)
-    end
-  end
-
-  defp authenticate(conn, _opts) do`;
-  const malformedDevClaimsDefs = auth
-    ? ""
-    : `
-  # DEV STUB only: true when the \`${DEV_CLAIMS_HEADER}\` header is present but is
-  # not a base64-encoded JSON object.  An absent or empty header is not malformed.
-  defp dev_claims_malformed?(conn) do
-    case get_req_header(conn, "${DEV_CLAIMS_HEADER}") do
-      [raw | _] when raw != "" ->
-        case Base.decode64(raw) do
-          {:ok, json} -> not match?({:ok, %{}}, Jason.decode(json))
-          :error -> true
-        end
-
-      _ ->
-        false
-    end
-  end
-
-  # The 400 a malformed dev-claims header answers with — a malformed REQUEST,
-  # not missing credentials.
-${
-  requiredDevClaims.length > 0
-    ? `  # DEV STUB only: true when the header sets a REQUIRED claim to JSON null —
-  # a principal lacking a required claim does not exist, so the request is
-  # refused (401) rather than run as the built-in value.
-  defp dev_claims_lack_required?(conn) do
-    with [raw | _] when raw != "" <- get_req_header(conn, "${DEV_CLAIMS_HEADER}"),
-         {:ok, json} <- Base.decode64(raw),
-         {:ok, %{} = claims} <- Jason.decode(json) do
-      required = [${requiredDevClaims.map((n) => elixirString(n)).join(", ")}]
-      Enum.any?(required, &(Map.has_key?(claims, &1) and is_nil(claims[&1])))
-    else
-      _ -> false
-    end
-  end
-
-`
-    : ""
-}  defp send_malformed_dev_claims(conn) do
-    body =
-      Jason.encode!(%{
-        type: "about:blank",
-        title: "Bad Request",
-        status: 400,
-        detail: ${JSON.stringify(MALFORMED_DEV_CLAIMS_DETAIL)},
-        instance: conn.request_path,
-        code: ${elixirString(wireCode("malformed-body"))}
-      })
-
-    conn
-    |> put_resp_content_type("application/problem+json")
-    |> send_resp(400, body)
-    |> halt()
-  end
 `;
-  // OIDC: header-or-cookie extraction helper (the dev stub inlines header-only).
-  const extractTokenDef = auth
-    ? `
+
+  // Header-or-cookie extraction helper.
+  const extractTokenDef = `
   # The bearer token from the Authorization header, or the \`session\` cookie
   # issued by the /auth/callback handshake (the browser flow).  nil when
   # neither is present.
@@ -602,8 +379,7 @@ ${
         end
     end
   end
-`
-    : "";
+`;
 
   return `# Auto-generated.
 defmodule ${webModule}.Platform.Auth do
@@ -618,7 +394,7 @@ defmodule ${webModule}.Platform.Auth do
         plug ${webModule}.Platform.Auth
       end
 
-  \`verify_token/1\` ${verifierDoc}.
+  \`verify_token/1\` validates the inbound JWT via joken + joken_jwks against the issuer's JWKS.
   """
 
   @behaviour Plug
@@ -628,7 +404,8 @@ defmodule ${webModule}.Platform.Auth do
   @impl Plug
   def init(opts), do: opts
 
-${callHead}
+  @impl Plug
+  def call(conn, _opts) do
     if bypass_path?(conn.request_path) do
       conn
     else
@@ -671,17 +448,16 @@ ${extractTokenDef}${forwardCaller ? CALLER_CREDENTIAL_DEF : ""}
     |> send_resp(401, body)
     |> halt()
   end
-${malformedDevClaimsDefs}${devUserFn}${sessionUserFn}
+${asPrincipalFn}${sessionUserFn}
 ${verifierSection}
   # ---------------------------------------------------------------------------
-  # Maps verified JWT claims onto the system's user { } shape.  OIDC walks
-  # dotted claim paths (e.g. \`realm_access.roles\`) via get_claim/2; the dev
-  # stub reads flat claim keys.
+  # Maps verified JWT claims onto the system's user { } shape.  Walks
+  # dotted claim paths (e.g. \`realm_access.roles\`) via get_claim/2.
   # ---------------------------------------------------------------------------
 
   defp build_user(claims) do
 ${buildUserBody}  end
-${mergeDevClaimsDef}${tenantContextDef}${renderElixirSystemPrincipal(user, tenantClaim, tenantContext)}end
+${tenantContextDef}${renderElixirSystemPrincipal(user, tenantClaim, tenantContext)}end
 `;
 }
 
@@ -808,8 +584,7 @@ ${audienceFn}
   end
 ${audPresentDef}${audienceConfiguredDef}${renderUserClaimChecks(fields, auth)}
   # Reads a dotted claim path off the (string-keyed) claims map; nil when any
-  # segment is missing.  Only the OIDC build_user maps via paths, so this lives
-  # in the OIDC section (the dev stub reads flat claim keys directly).
+  # segment is missing.
   defp get_claim(claims, path) do
     path
     |> String.split(".")
@@ -937,60 +712,8 @@ end
 `;
 }
 
-function renderDevStubVerifier(user: UserIR | undefined): string {
-  // The stub identity is DERIVED FROM THE DECLARED `user { … }` SHAPE — one
-  // type-shaped value per declared field — not a fixed three-key map (#2548).
-  //
-  // A fixed `%{"id" => …, "role" => "admin", "permissions" => []}` is read by
-  // `build_user/1` by declared field name, so a field named `role` gets "admin"
-  // by coincidence of NAME (and regardless of its declared TYPE — an `int` role
-  // handed a string), while every other declared field — the `tenantId` of
-  // every tenancy system among them — comes back `nil`.  `/api/auth/me` is a
-  // contract over the declared shape, so a non-optional field must not answer
-  // null; the
-  // `x-dev-claims` override below is already keyed by declared field name,
-  // and this makes the DEFAULT it merges over agree with it.
-  //
-  // The value table is the one node/python/java/dotnet already share
-  // (`renderStubUserLiteral` / `renderPyStubUserKwargs` / `stubValue` /
-  // `stubCsharpValueFor`): string → "admin", guid → the zero uuid, numbers → 0,
-  // bool → false, datetime → the epoch, array → EMPTY (so a permission-guarded
-  // surface denies by default), optional → nil.
-  //
-  // Keys are the snake_cased field names because the dev-stub arm of
-  // `build_user/1` reads flat `claims[snake(field)]` (the OIDC arm walks the
-  // configured claim path instead).
-  const claimEntries = (user?.fields ?? []).map(
-    (f) => `      ${JSON.stringify(snake(f.name))} => ${elixirStubValueFor(f)}`,
-  );
-  // `%{}` for a shapeless user block, so the emitted term stays formatter-clean
-  // either way (an empty map never reaches the multi-line layout).
-  const claims = claimEntries.length > 0 ? `    %{\n${claimEntries.join(",\n")}\n    }` : "    %{}";
-  return `  # ---------------------------------------------------------------------------
-  # User-supplied JWT verifier hook.  Default DEV STUB: with ${DEV_AUTH_ENV}=1 it
-  # accepts every request (nil included) as a built-in admin user so a
-  # generated dev stack boots end-to-end — the same behaviour as every other
-  # backend's dev-stub verifier; without it, it refuses every request (401).
-  # The identity fills every field the system's \`user { … }\` block declares,
-  # so \`/auth/me\` answers the full declared shape.
-  # REPLACE for production with a real JWT decoder, or declare an
-  # \`auth { oidc { … } }\` block to get the generated OIDC verifier.
-  # ---------------------------------------------------------------------------
-
-  defp verify_token(token) do
-    _ = token
-    if dev_auth?(), do: {:ok, dev_claims()}, else: {:error, :dev_auth_off}
-  end
-
-  defp dev_claims do
-${claims}
-  end
-`;
-}
-
 /** `system_principal/0` — the principal an event reactor runs as (ruling D1,
- *  `docs/decisions.md` D-REACTOR-SYSTEM-PRINCIPAL).  Every claim EMPTY (never
- *  the dev stub's `"admin"`), `is_system: true`, the tenancy claim (and, under
+ *  `docs/decisions.md` D-REACTOR-SYSTEM-PRINCIPAL).  Every claim EMPTY, `is_system: true`, the tenancy claim (and, under
  *  the operating-scope switch gate, `operating_tenant`) taken from the EVENT
  *  ORIGIN — the ambient principal's `{tenant, causedBy}` snapshot: in-process the request that raised the event (the auth
  *  plug stashed it in the process dictionary), on the outbox relay / a channel
@@ -1012,7 +735,7 @@ function renderElixirSystemPrincipal(
       ? "nil"
       : f.type.kind === "primitive" && f.type.name === "string"
         ? `""`
-        : elixirStubValueForType(f.type);
+        : emptyValue(f.type);
     if (k !== tenantKey) return `      ${k}: ${empty},`;
     const rebuilt = claimFromOriginString(f.type, "tenant", "elixir");
     if (rebuilt !== null) rebuildsTenant = true;
@@ -1136,20 +859,11 @@ ${entries.join("\n")}
 `;
 }
 
-/** One dev-stub claim value for a declared `user { … }` field — the Elixir arm
- *  of the shared stub table (see `renderDevStubVerifier`).  An optional field
- *  is `nil`: the declaration says the principal may not carry it. */
-export function elixirStubValueFor(f: FieldIR): string {
-  if (f.optional) return "nil";
-  return elixirStubValueForType(f.type);
-}
-
-function elixirStubValueForType(t: TypeIR): string {
+/** The empty value of a required claim that is not text. */
+function emptyValue(t: TypeIR): string {
   switch (t.kind) {
     case "primitive":
       switch (t.name) {
-        case "string":
-          return `"admin"`;
         case "int":
         case "long":
           return "0";
@@ -1169,11 +883,9 @@ function elixirStubValueForType(t: TypeIR): string {
         default:
           return `""`;
       }
-    // The LiveView principal is an untyped map — there is no id struct to
-    // construct — but the SEED is decided in the shared arm with the other
-    // four, so the five cannot drift apart again.
+    // The principal is an untyped map: the claim rides as its guid string.
     case "id":
-      return devStubIdExpr(t, "elixir");
+      return `"00000000-0000-0000-0000-000000000000"`;
     case "array":
       return "[]";
     default:
@@ -1241,28 +953,24 @@ function elixirRegex(pattern: string): string {
   return `~r/\\A${pattern.replace(/^\^/, "").replace(/\$$/, "")}\\z/`;
 }
 
-function renderBuildUser(user: UserIR | undefined, auth: AuthIR | undefined): string {
+function renderBuildUser(user: UserIR | undefined, auth: AuthIR): string {
   if (!user || user.fields.length === 0) {
     // No user block declared — emit a minimal passthrough map.
     return `    %{id: claims["sub"], permissions: claims["permissions"] || []}\n`;
   }
 
-  const shapes = auth ? claimShapes(user.fields, auth) : [];
+  const shapes = claimShapes(user.fields, auth);
   const fieldLines = user.fields.map((f: FieldIR) => {
     const key = snake(f.name);
     const isArray =
       f.type.kind === "array" || (f.type.kind === "optional" && f.type.inner.kind === "array");
-    // OIDC: map via the configured claim path (id→sub default).  Dev stub:
-    // read the flat claim by field name (the stub map uses field keys).
-    const path = auth ? claimPathFor(f.name, auth) : key;
-    // The claim PATH is `.ddd` text (`claims: { role: "realm_access.roles" }`),
-    // so it goes through the shared escaping funnel like every other authored
-    // string; the dev-stub key is the field's own `ID`, funnelled for one
-    // spelling.
-    const read = auth ? `get_claim(claims, ${elixirString(path)})` : `claims[${elixirString(key)}]`;
-    // OIDC only: an identifier claim is decoded, so a malformed value is nil
-    // (a list drops it) — the dev stub's claims are the built-in identity.
-    const format = auth ? (shapes.find((s) => s.field === f)?.format ?? null) : null;
+    // The claim PATH is `.ddd` text (`claims: { role: "realm_access.roles" }`,
+    // id→sub by default), so it goes through the shared escaping funnel like
+    // every other authored string.
+    const read = `get_claim(claims, ${elixirString(claimPathFor(f.name, auth))})`;
+    // An identifier claim is decoded, so a malformed value is nil (a list
+    // drops it).
+    const format = shapes.find((s) => s.field === f)?.format ?? null;
     if (format !== null && isArray) {
       const decoded = `claim_list(${read}, :${format})`;
       const optional = f.optional || f.type.kind === "optional";
@@ -1307,11 +1015,9 @@ function envOrDeclared(envVar: string, v: AuthValueIR | undefined): string {
 }
 
 // ---------------------------------------------------------------------------
-// AuthController — GET /auth/me session probe (always), plus the OIDC redirect
-// handshake (/auth/login|callback|logout) when an `auth { oidc }` block is
-// present.  /auth/me returns the verified principal the Auth plug stamped onto
-// conn.assigns (the `auth: ui` frontend guard reads it; works for both the
-// OIDC verifier and the dev stub).  The handshake mirrors the Hono / .NET one:
+// AuthController — GET /auth/me session probe, plus the OIDC redirect
+// handshake (/auth/login|callback|logout).  /auth/me returns the verified principal the Auth plug stamped onto
+// conn.assigns (the `auth: ui` frontend guard reads it).  The handshake mirrors the Hono / .NET one:
 // login starts the authorization-code flow, callback exchanges the code and
 // issues the HttpOnly `session` cookie the verifier reads, logout clears it.
 // No login form — the IdP hosts the credential pages.
@@ -1320,7 +1026,7 @@ function envOrDeclared(envVar: string, v: AuthValueIR | undefined): string {
 function renderAuthController(
   webModule: string,
   user: UserIR | undefined,
-  auth: AuthIR | undefined,
+  auth: AuthIR,
   port: number,
 ): string {
   // The DECLARED `user { … }` shape, BY DECLARED NAME, and nothing else
@@ -1344,25 +1050,6 @@ ${meProjection}
     end
   end`;
 
-  if (!auth) {
-    return `# Auto-generated.
-defmodule ${webModule}.Platform.AuthController do
-  use ${webModule}, :controller
-
-  @moduledoc """
-  Session probe for the \`auth: ui\` frontend guard.  GET /auth/me runs
-  through the :api pipeline (so ${webModule}.Platform.Auth has verified the principal
-  or returned 401) and echoes the resolved current_user as JSON.
-  """
-
-${me}
-end
-`;
-  }
-
-  // Env override first (12-factor) — same contract as the verifier's
-  // issuer/0: the generated compose repoints OIDC_ISSUER / OIDC_CLIENT_ID
-  // at the bundled dev Keycloak.
   const issuerExpr = envOrDeclared("OIDC_ISSUER", auth.oidc.issuer);
   const clientIdExpr = envOrDeclared("OIDC_CLIENT_ID", auth.oidc.clientId);
   // A public client has no secret: default to the env read (nil when unset) so
@@ -1664,31 +1351,10 @@ end
 // Mirrors Auth but reads from the session instead of an Authorization header.
 // ---------------------------------------------------------------------------
 
-function renderLiveAuth(
-  webModule: string,
-  auth: AuthIR | undefined,
-  forwardCaller = false,
-): string {
-  // DEV STUB: no /auth/callback handshake seeds the browser session in dev, so
-  // fall back to the same built-in admin the :api plug grants every request —
-  // LiveViews (the sidebar + every gated page) render out of the box instead
-  // of 302-ing to /login.  OIDC mode keeps the strict path: a missing session
-  // redirects to /login, where the real handshake populates it.
-  const missingSessionArm = auth
-    ? `_ -> {:error, :unauthenticated}`
-    : `_ -> if user = ${webModule}.Platform.Auth.dev_user(), do: {:ok, user}, else: {:error, :unauthenticated}`;
-  // Where an unauthenticated LiveView bounces.  OIDC → the real login handshake
-  // (which 302s to the IdP); dev-stub never reaches this arm (dev_user always
-  // grants), so "/" is a harmless placeholder.
-  const loginRedirect = auth ? `${AUTH_BASE_PATH}/login` : "/login";
-  const verifyDoc = auth
-    ? `reads \\\`current_user\\\` from the session map, seeded per-request by the
+function renderLiveAuth(webModule: string, forwardCaller = false): string {
+  const verifyDoc = `reads \\\`current_user\\\` from the session map, seeded per-request by the
   :browser pipeline's BrowserAuth plug from the verified /auth/callback session
-  cookie.  A missing session bounces to the login handshake.`
-    : `reads \\\`current_user\\\` from the session, falling back to the dev-stub
-  admin so LiveViews render without a login handshake (symmetric with the
-  permissive :api plug).  Replace for production, or declare an
-  \\\`auth { oidc }\\\` block to require a real session.`;
+  cookie.  A missing session bounces to the login handshake.`;
   return `# Auto-generated.
 defmodule ${webModule}.LiveAuth do
   @moduledoc """
@@ -1723,7 +1389,7 @@ ${
 }        {:cont, assign(socket, :current_user, user)}
 
       _ ->
-        {:halt, Phoenix.LiveView.redirect(socket, to: "${loginRedirect}")}
+        {:halt, Phoenix.LiveView.redirect(socket, to: "${AUTH_BASE_PATH}/login")}
     end
   end
 
@@ -1734,7 +1400,7 @@ ${
   defp verify_session(session) do
     case session do
       %{"current_user" => user} -> {:ok, user}
-      ${missingSessionArm}
+      _ -> {:error, :unauthenticated}
     end
   end
 end
@@ -1787,39 +1453,8 @@ end
 `;
 }
 
-/** The dev-stub twin of `BrowserAuth`: a request carrying the
- *  `x-dev-claims` header writes that principal into the Phoenix session,
- *  so `LiveAuth.on_mount` mounts the LiveView as it.  Without the header the
- *  session is untouched and LiveAuth falls back to the built-in admin. */
-function renderDevBrowserAuth(webModule: string): string {
-  return `# Auto-generated.
-defmodule ${webModule}.Platform.DevBrowserAuth do
-  @moduledoc """
-  DEV STUB plug (\`:browser\` pipeline): seeds the Phoenix session's
-  \`current_user\` from the \`${DEV_CLAIMS_HEADER}\` header, the same claims
-  override the :api pipeline honours.  Answers only under ${DEV_AUTH_ENV}=1.
-  """
-
-  @behaviour Plug
-  import Plug.Conn
-
-  @impl Plug
-  def init(opts), do: opts
-
-  @impl Plug
-  def call(conn, _opts) do
-    case ${webModule}.Platform.Auth.dev_browser_user(conn) do
-      nil -> conn
-      user -> put_session(conn, "current_user", user)
-    end
-  end
-end
-`;
-}
-
 /** The caller's credential as outbound headers: the bearer token the plug
- *  accepted (an `Authorization` header, or the HttpOnly `session` cookie) and
- *  the dev-stub `x-dev-claims` override, plus the requested operating-tenant
+ *  accepted (an `Authorization` header, or the HttpOnly `session` cookie), plus the requested operating-tenant
  *  switch.  Public so `BrowserAuth` can keep
  *  it in the Phoenix session for a LiveView process. */
 const CALLER_CREDENTIAL_DEF = `
@@ -1839,15 +1474,9 @@ const CALLER_CREDENTIAL_DEF = `
           end
       end
 
-    with_claims =
-      case get_req_header(conn, "${RUNTIME_HEADERS.devClaims}") do
-        [claims | _] when claims != "" -> bearer ++ [{"${RUNTIME_HEADERS.devClaims}", claims}]
-        _ -> bearer
-      end
-
     case get_req_header(conn, "${CURRENT_TENANT_HEADER}") do
-      [org | _] when org != "" -> with_claims ++ [{"${CURRENT_TENANT_HEADER}", org}]
-      _ -> with_claims
+      [org | _] when org != "" -> bearer ++ [{"${CURRENT_TENANT_HEADER}", org}]
+      _ -> bearer
     end
   end
 `;

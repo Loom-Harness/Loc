@@ -140,7 +140,7 @@ function renderReadCall(
  *  read (nullable → `assert is not None`); everything else defers to the shared
  *  expression / matcher renderers. */
 /** `_act_as(<principal>)` — bind the principal a test runs as
- *  (`testPrincipal`: the dev-stub identity with the test's `as { … }` claims
+ *  (`testPrincipal`: the default identity with the test's `as { … }` claims
  *  replacing the fields they name, the same principal the unit tier passes)
  *  as the ambient principal. */
 function renderActAs(
@@ -256,7 +256,7 @@ function renderTest(
   }
   const scope: PrincipalScope = { user, absent: bindingsAssertedAbsent(t.statements) };
   // Under auth every repository reads the ambient principal, so the test
-  // binds one first: the dev-stub identity with the test's `as { … }` claims.
+  // binds one first: the default identity with the test's `as { … }` claims.
   const body = [
     ...(user ? [renderActAs(t.principal, user, ctx)] : []),
     ...t.statements.flatMap((s) => renderStmt(s, ctx, lets, scope)),

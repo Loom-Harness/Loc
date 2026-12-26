@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { RUNTIME_ENV, RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
+import { OIDC_ENV_DEFAULTS } from "../../util/auth-providers.js";
 import { type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** A `read` / `write X requires …` gate rule, for its messages. */
@@ -537,11 +537,11 @@ export const messages = {
     `policy in context '${p.name}': \`${p.source}\` shadows an \`allow\` ${p.access} ` +
     `rule for '${p.aggregate}' — deny wins, so the allow is dead.  Remove the allow, or ` +
     `the deny if you meant to keep the grant.`,
-  "loom.auth-dev-login-only": (p: { name: unknown }) =>
-    `deployable '${p.name}': auth: required without auth { oidc }: development login only.  ` +
-    `The generated verifier is the dev stub: it answers only when ${RUNTIME_ENV.devAuth}=1 (the generated ` +
-    `docker-compose.yml sets it; every request is 401 otherwise), accepts any caller as a built-in ` +
-    `identity, and lets the caller forge any role, permission or tenant through the ` +
-    `${RUNTIME_HEADERS.devClaims} header; default-deny enforcement is not checked.  Declare an ` +
-    `\`auth { oidc { … } }\` block, or replace the stub with your own verifier, before deploying.`,
+  "loom.auth-block-required": (p: { name: unknown; system: unknown }) =>
+    `deployable '${p.name}': \`auth: required\` needs an \`auth\` block, and system '${p.system}' has ` +
+    `none: nothing says which identity provider signs its callers in.  Add ` +
+    `\`auth { provider: keycloak }\` beside \`user { … }\`.  It reads ${OIDC_ENV_DEFAULTS.issuer}, ` +
+    `${OIDC_ENV_DEFAULTS.clientId} and ${OIDC_ENV_DEFAULTS.audience} from the environment, and the generated ` +
+    `docker-compose.yml brings a development Keycloak with them set.  Or drop \`auth: required\` to ` +
+    `serve every caller without sign-in.`,
 } satisfies Record<string, MessageEntry>;

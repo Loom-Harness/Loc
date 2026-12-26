@@ -108,6 +108,7 @@ import { loadPopulation } from "./authz-gate-census-population.js";
 const LEAK_SHAPES = `system LeakShapes {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Vault {
     tenancy using Organization
@@ -213,6 +214,7 @@ const LEAK_SHAPES = `system LeakShapes {
 const GATE_SHAPES = `system GateShapes {
   roles { agent auditor lead stamper supervisor clerk }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Desk {
     context Support has handlers {
       aggregate Ticket is changeAudited, optimisticallyConcurrent, has crud {

@@ -13,6 +13,7 @@ const FROZEN = "loom.target-frozen-unsupported";
 const source = (o: { registry: string; platform?: string; second?: string }): string => `
 system S {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org
     context Dir has handlers {

@@ -43,6 +43,7 @@ describe("python generator — lifecycle stamps", () => {
     const loom = await buildLoomModel(`
       system PS {
         user { id: guid  name: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain D { context Shop has handlers {
           event OrderPlaced { order: Order id, code: string }
           aggregate Order persistedAs: eventLog {

@@ -239,6 +239,7 @@ system Acme {
     customerId: Customer id?
     tenantId: string
   }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Sales {
     permissions {
@@ -789,7 +790,7 @@ under any verifier.
 
 | Verifier | 403 `detail` | `code` | Server log `forbidden` line |
 |---|---|---|---|
-| any (dev stub, `auth { oidc … }`, or none) | `Forbidden` | `problem.forbidden` | `Forbidden: currentUser.role == manager && reason != ""` |
+| any, or none | `Forbidden` | `problem.forbidden` | `Forbidden: currentUser.role == manager && reason != ""` |
 
 So a caller learns that it was forbidden, not which predicate it failed; the
 developer wiring claims reads the predicate from the server log. The constant
@@ -1929,18 +1930,14 @@ emits these files under `Auth/`:
 | `Auth/ICurrentUserAccessor.cs` | Scoped accessor exposed to handlers |
 | `Auth/HttpContextCurrentUserAccessor.cs` | Default implementation backed by `IHttpContextAccessor` |
 | `Auth/UserMiddleware.cs` | Middleware that calls the verifier and stashes the resolved user |
-| `Auth/DevStubUserVerifier.cs` | **Without** an `auth { oidc }` block: the [dev stub](#dev-stub-verifier-x-dev-claims), on only under `DEV_AUTH=1` |
-| `Auth/OidcUserVerifier.cs` + `Auth/AuthHandshake.cs` | **With** an `auth { oidc }` block: the generated OIDC verifier and the `/api/auth/*` handshake (no dev stub is emitted) |
+| `Auth/OidcUserVerifier.cs` + `Auth/AuthHandshake.cs` | The generated OIDC verifier and the `/api/auth/*` handshake |
 
 `Program.cs` is extended to mount `UseMiddleware<UserMiddleware>()`
 between `UseSwagger()` and `MapControllers()`, register the
 accessor + `IHttpContextAccessor`, and register **exactly one**
-`IUserVerifier` — `OidcUserVerifier` under an `auth { oidc }` block,
-otherwise `DevStubUserVerifier`.  The app never needs a hand-written
-verifier to boot; without an `oidc` block it must **replace the dev stub**
-before production.
+`IUserVerifier`, the generated `OidcUserVerifier`.
 
-To replace the dev stub with your own verifier:
+To verify something else than an OIDC token, write your own verifier:
 
 ```csharp
 using Acme.Auth;
@@ -1956,7 +1953,7 @@ public sealed class JwtUserVerifier : IUserVerifier
 }
 ```
 
-Register it in place of the stub in `Program.cs` (pin the file in
+Register it in place of `OidcUserVerifier` in `Program.cs` (pin the file in
 `.loomignore`), or in a DI extension registered after it (the last
 registration wins for new scope resolutions):
 
@@ -1981,16 +1978,13 @@ under `auth/`:
 | `auth/user-types.ts` | `User` interface matching the user block |
 | `auth/verifier.ts` | `registerUserVerifier(...)` registry + `verifyUserOrThrow(req)` helper |
 | `platform/auth/middleware.ts` | Hono middleware mounted in `host/app.ts` |
-| `platform/auth/dev-stub.ts` | The [dev stub](#dev-stub-verifier-x-dev-claims) — registered by `host/boot.ts` without an `auth { oidc }` block (on only under `DEV_AUTH=1`); under one, used only by the playground preview, and only when its Auth tab selects the dev stub |
-| `platform/auth/oidc.ts` + `platform/auth/handshake.ts` | With an `auth { oidc }` block: the generated OIDC verifier and the `/api/auth/*` handshake |
+| `platform/auth/oidc.ts` + `platform/auth/handshake.ts` | The generated OIDC verifier and the `/api/auth/*` handshake |
 
 `host/app.ts` mounts `app.use("*", authMiddleware)` after
-`cors()`.  `host/boot.ts` registers the verifier — the OIDC one under an
-`auth { oidc }` block, otherwise the dev stub — so the app never needs a
-hand-written verifier to boot; without an `oidc` block it must **replace the
-dev stub** before production.
+`cors()`.  `host/boot.ts` registers the generated OIDC verifier.
 
-To replace the dev stub, register your verifier after `bootApp` has run
+To verify something else than an OIDC token, register your own after `bootApp`
+has run
 (a later registration overwrites the earlier one):
 
 ```ts
@@ -2100,8 +2094,7 @@ assignee=cast(TicketId | None, _claim_as(_claim(payload, "assignee"), "uuid")),
 
 ## Local dev IdP (bundled Keycloak)
 
-Once a system declares an `auth { oidc { … } }` block, the backends verify real
-JWTs and the dev-stub header below is not emitted. So `generate system` bundles
+The backends verify real tokens only. So `generate system` bundles
 a dev Keycloak into the compose stack for **every** provider — hosted presets
 (`google`, `auth0`, `entra`, …) included — and repoints the backends at it by
 env. The declared issuer is what a deployment uses; compose is the local stack.
@@ -2193,191 +2186,60 @@ it("creates an order against api", async () => {
 ```
 
 It stands aside when you pick the principal yourself: `E2E_BEARER_TOKEN=<jwt>`
-wins, `E2E_DEV_CLAIMS` means a dev-stub target, and `E2E_DEV_IDP=off` disables
-it. `E2E_OIDC_USERNAME` / `E2E_OIDC_PASSWORD` select another realm user.
+wins, and `E2E_DEV_IDP=off` disables it. `E2E_OIDC_USERNAME` / `E2E_OIDC_PASSWORD` select another realm user.
 
-## Dev-stub verifier (`x-dev-claims`)
+## OIDC or no auth
 
-A system with `auth: required` and a `user { … }` block but **no
-`auth { oidc }` block** gets the generated **dev stub** verifier — a
-development login, never a production one.
-<!-- gate: `test/fixtures/corpus/auth-simple.ddd` -->
+A deployable signs its callers in with an identity provider, or it serves every
+caller. There is no development login beside them: no header, switch or built-in
+identity lets a request in without a token, on any backend and in any
+environment.
 
-- **It is off unless the backend runs with `DEV_AUTH=1`.**  Off, it
-  refuses every request with 401 — a request with no token and one carrying
-  only a forged `x-dev-claims` header alike — and the app logs one
-  `auth_dev_stub_disabled` line (level `error`) at startup saying why.  On, it
-  logs `auth_dev_stub_registered` (level `warn`).
-- **The generated dev `docker-compose.yml` sets `DEV_AUTH: "1"`** on every
-  such backend, so `docker compose up` works out of the box.  The k8s chart
-  does not: a deployment that forgets to replace the stub fails closed.
-- **Build time warns:** `loom.auth-dev-login-only` — "auth: required without
-  auth { oidc }: development login only".  In this posture default-deny
-  enforcement is not checked either (`enforcement:` lives in the `auth { }`
-  block).
+`auth: required` with no `auth` block in the system is therefore an error,
+`loom.auth-block-required`. It carries three fixes: add
+`auth { provider: keycloak }`, add it with `enforcement: opt`, or drop
+`auth: required`.
+<!-- gate: `test/system/no-development-login.test.ts` -->
 
 ```ddd
-system Desk {
-  user { id: string  role: string  permissions: string[] }
-  // … no auth { oidc } block
-  deployable api { platform: dotnet  contexts: [Tickets]  dataSources: [ticketState]  port: 8080  auth: required   serves: none
-}
-}
+// inside `system Desk { … }`
+user { id: string  role: string  permissions: string[] }
+auth { provider: keycloak }   // issuer, client and audience from OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_AUDIENCE
+deployable api { platform: node  contexts: [Tickets]  dataSources: [ticketState]  serves: DeskApi  port: 3000  auth: required }
 ```
 
-```csharp
-// Auth/DevStubUserVerifier.cs
-public static readonly bool Enabled =
-    Environment.GetEnvironmentVariable("DEV_AUTH") == "1";
-
-public Task<User?> VerifyAsync(HttpContext httpContext, CancellationToken cancellationToken)
-{
-    if (!Enabled)
-    {
-        return Task.FromResult<User?>(null);   // → 401
-    }
-    // … built-in identity, x-dev-claims merged over it
-}
+```yaml
+# docker-compose.yml (generated): the three variables point at the bundled Keycloak
+  api:
+    environment:
+      OIDC_ISSUER: "http://keycloak.localhost:8081/realms/desk"
 ```
 
-The other backends gate the same way: node's `host/boot.ts` passes
-`opts.verifier === "dev-stub" || process.env.DEV_AUTH === "1"` to
-`registerDevStubVerifier(...)` (the playground preview boots with
-`verifier: "dev-stub"` unless the system declares `auth { oidc }`), Java's `DevStubUserVerifier.verify` and Python's
-`_dev_stub_verifier` return null/`None`, and Phoenix's `verify_token/1`
-answers `{:error, :dev_auth_off}`.
+The plain line checks every client-reachable command and read for a gate
+([`enforcement: denyByDefault`](#requires-clauses)). `enforcement: opt` signs
+callers in the same way and leaves out that check, for a model whose reads and
+writes have no gates yet.
 
-With the flag on, the stub accepts every request as a built-in identity and
-reads an optional **`x-dev-claims`** request header — **base64-encoded
-JSON** — overlaying it on the `User` shape, so you can exercise
-`currentUser`/`requires` gates without wiring an identity provider:
+**Local development signs in too.**
 
-```bash
-curl -H "x-dev-claims: $(echo -n '{"id":"u-1","role":"manager","tenantId":"t-1"}' | base64)" \
-  http://localhost:8080/api/orders
-```
+- `docker compose up` starts a Keycloak with a demo realm
+  ([Local dev IdP](#local-dev-idp-bundled-keycloak)).
+- `ddd test` and the playground run an identity provider inside the process and
+  sign real tokens with it.
+- A single deployable outside compose needs an issuer: `docker compose up -d
+  keycloak` starts the bundled one.
 
-The header carries the `string` and `string[]` claims of the `user { … }`
-block, optional or not (one classifier, `src/util/dev-claims.ts`, decides
-the set for every backend). A key the header omits keeps its built-in value;
-an optional claim's built-in value is null, so omitting it is the principal
-**lacking** it. A key set to JSON `null` makes the claim absent: an optional
-claim becomes null, and a required claim refuses the request with **401** —
-a principal lacking a required claim does not exist, which is also what every
-OIDC verifier answers a token without it. It never falls back to the
-built-in value. On node a value of the wrong shape (`"role": 5`) refuses the
-request with **401** too; the frozen backends keep the built-in value there.
-<!-- gate: `test/fixtures/corpus/auth-absent-claim.ddd`, `test/generator/dev-claims-array.test.ts` -->
+### The caller a test runs as
 
-On Phoenix LiveView the same header also names the **page** principal. The
-dev-stub `:browser` pipeline (`DevBrowserAuth`) writes it into the session, so
-the LiveView mounts as that principal. A browser that sends no header runs as
-the stub's built-in identity.
-
-> **The stub exists only without an `auth { oidc … }` block.** Declaring one
-> replaces the stub with the generated OIDC verifier
-> (D-AUTH-OIDC): .NET, Java, Python and Phoenix emit no dev stub at all, and
-> node's `auth/dev-stub.ts` is registered only by the playground preview's
-> `bootApp(db, { verifier: "dev-stub" })`, which the preview passes only when
-> its Auth tab selects the dev stub.  There is no `x-dev-claims`
-> path and no env switch that brings it back, so every request needs a real
-> bearer token. Local
-> development with an `oidc` block therefore needs an IdP:
->
-> - **Self-hosted provider** (`provider: keycloak`, `provider: custom`, or a
->   bare `oidc { issuer … }`) — `docker compose up` starts the bundled dev
->   Keycloak (realm import from the emitted `keycloak/realm.json`, demo user
->   included), and the backends are wired to its issuer. Running a single
->   deployable outside compose still needs that Keycloak: start it with
->   `docker compose up -d keycloak` and point `OIDC_ISSUER` / `OIDC_CLIENT_ID`
->   at it.
-> - **Hosted preset** (`google`, `auth0`, …) — no bundled service; set the
->   `OIDC_*` variables to your tenant.
->
-> To exercise gates with hand-written claims instead, generate a copy of the
-> model without the `oidc` block (keep `auth: required` and the `user { … }`
-> block) — that build gets the stub.
-
-> **The encoding is load-bearing.** A header that is **present but does not
-> decode to a JSON object** — raw JSON, broken base64, a JSON array or string —
-> is refused with **400**, before any route runs; the refusal `detail` is one
-> constant (`MALFORMED_DEV_CLAIMS_DETAIL`, `src/generator/_auth/dev-claims.ts`)
-> each backend's stub emits:
->
-> ```json
-> { "type": "about:blank", "title": "Bad Request", "status": 400,
->   "detail": "malformed x-dev-claims header: expected a base64-encoded JSON object",
->   "instance": "/api/orders" }
-> ```
->
-> Ignoring it would run the request as the built-in `admin`, so a permission
-> test that sent a typo'd header could pass as the broad principal it never
-> meant to be. An absent or empty header still means the built-in identity.
-<!-- tracked: #6018 — a booted leg per backend sending a malformed x-dev-claims header and asserting the 400 problem body (only node's stub is executed today) -->
-
-**Under `auth { oidc }` the stub is preview-only.** The Hono backend still
-emits `platform/auth/dev-stub.ts`, but its start-up sequence (`bootApp` in `host/boot.ts`)
-registers the stub only when the host passes `verifier: "dev-stub"`, which the
-server's `host/index.ts` never does, so a running app ignores the header. The
-playground preview boots the generated OIDC verifier against its in-browser
-identity provider (see [Playground: the in-browser identity
-provider](#playground-the-in-browser-identity-provider)); its Auth tab can
-switch the preview to the stub instead, and that is the one place an OIDC
-system honours `x-dev-claims` (a malformed header there answers 401, not
-400, since the OIDC middleware does not know the stub).
-
-```ts
-// generated (node, auth { oidc }) — host/index.ts
-registerOidcVerifier();          // platform/auth/dev-stub.ts is never imported here
-```
-
-With no header the stub returns its **built-in identity**: one value per field
-the `user { … }` block declares — `"admin"` for a `string`, the all-zero uuid
-for a `guid`, `0` for a number, `false` for a `bool`, the epoch for a
-`datetime`, the EMPTY list for an array (so a permission-guarded surface denies
-by default), and `null` where the field is declared optional. The identity is
-derived from the declared shape, so a non-optional field is never null and the
-same `.ddd` yields the same principal on every backend. It is a **dev
-convenience, not a production path**: register a real verifier (above) before
-shipping.
-<!-- gate: `test/fixtures/corpus/field-mask.ddd`, `test/fixtures/corpus/principal-read-filter.ddd` -->
-
-The same identity is what a model's **tests** run as. A context integration
-`test` binds it (in process, through the seam the middleware binds a request's)
-and a `test e2e` block may set claims over it with an `as { … }` clause — the
-clause rides this header — so a `requires` 403 or a `mask unless` redaction
-under a second principal is assertable from the model itself
+A model's tests run as one **default principal**: every field of the
+`user { … }` block at its declared type (its own name for a `string`, a fixed
+uuid for an id, zero for a number, `null` for an optional field) and every
+declared permission. A context integration `test` binds it in process; a
+`test e2e` sends a token minted for it. An `as { … }` clause replaces the claims
+it names, so a `requires` 403 or a `mask unless` redaction is testable from the
+model: a caller without permissions is `as { permissions: [] }`
 ([testing reference](language-reference/18-testing.md#running-as-a-principal)).
-
-A non-optional **id-typed** claim (`customerId: Customer id`) gets the same
-all-zero identity, but **constructed through the emitted id type** rather than
-written as a raw scalar — the id is a distinct nominal type on three of the five
-backends, so a bare literal does not compile:
-
-```ts
-// node — auth/dev-stub.ts   (`type CustomerId = string & { brand }`)
-customerId: Ids.CustomerId("00000000-0000-0000-0000-000000000000"),
-```
-
-```csharp
-// dotnet — Auth/DevStubUserVerifier.cs   (`readonly record struct CustomerId(Guid Value)`)
-CustomerId: new CustomerId(System.Guid.Empty),
-```
-
-The seed widens with the aggregate's id value type (`int`/`long` → zero,
-`string`/`guid` → the all-zero uuid) and is decided once, in
-`src/generator/_auth/dev-stub-id.ts`. An **optional** id claim stays `null` /
-`None` / `nil`, as the declaration allows.
-
-> **The header carries only `string` and `string[]` claims, and `bool` ones on
-> node.** Each backend reads it through one classifier (`devClaimKind`,
-> `src/util/dev-claims.ts`; node's `nodeDevClaimKind` adds `bool`), so any other claim in the header, declared or not,
-> is ignored and a declared field keeps its built-in value. The **OIDC**
-> path has no such limit: a verified token's `string[]` claims (a
-> `realm_access.roles`-shaped list) map on every backend. The header raises no
-> `loom.*` diagnostic; a `test e2e … as { … }` clause naming a claim the stub
-> cannot decode is refused.
-<!-- gate: `test/fixtures/corpus/auth-oidc.ddd`, `test/fixtures/corpus/lifecycle-guard.ddd` -->
+<!-- gate: `test/fixtures/corpus/field-mask.ddd`, `test/fixtures/corpus/auth-oidc.ddd`, `test/fixtures/corpus/lifecycle-guard.ddd` -->
 
 **Typed claims on the OIDC path.** A verified token's non-string claims —
 `X id`, `guid`, `int`, `long`, `bool`, `datetime`, `decimal`, and lists of
@@ -2607,8 +2469,7 @@ A typed call to an api served by another deployable carries the **caller's own
 credential**. When the callee declares `auth: required`, the request that made
 the call forwards its bearer token, so the callee authenticates the same
 principal. The token comes from the `Authorization` header, or else the HttpOnly
-`session` cookie. Under the dev stub, the `x-dev-claims` override is
-forwarded too. An `x-tenant-context` tenant switch on the request is forwarded beside
+`session` cookie. An `x-tenant-context` tenant switch on the request is forwarded beside
 the credential, so the callee answers in the same operating tenant. A callee
 without `auth: required` gets no credential.
 
@@ -2626,8 +2487,6 @@ export const forwardCallerCredential = createMiddleware(async (c, next) => {
   const session = authorization ? null : sessionCookie(c.req.header("cookie"));
   if (authorization) headers.authorization = authorization;
   else if (session) headers.authorization = `Bearer ${session}`;
-  const devClaims = c.req.header("x-dev-claims");
-  if (devClaims) headers["x-dev-claims"] = devClaims;
   const tenantContext = c.req.header("x-tenant-context");
   if (tenantContext) headers["x-tenant-context"] = tenantContext;
   await callerCredential.run(headers, next);
@@ -2899,9 +2758,7 @@ serves a HEEx `ui:` gates its LiveViews server-side: `LiveAuth.on_mount` runs
 first in the `live_session`, assigns `@current_user`, and redirects an
 unauthenticated connection to the login handshake. Under OIDC a `BrowserAuth`
 plug (in the `:browser` pipeline) seeds the Phoenix session's `current_user`
-from the verified session cookie so the on_mount hook sees a signed-in user;
-the dev stub falls back to the built-in admin so a fresh stack renders out of
-the box.
+from the verified session cookie so the on_mount hook sees a signed-in user.
 
 Auth is browser-facing traffic, the same class as the domain routes, so it
 lives under `/api` — one reverse-proxy / k8s-ingress rule (`/api → backend`)
@@ -2941,9 +2798,8 @@ fails closed (an anonymous caller gets 401 there).
 | `currentUser` in an invariant / derived / function body | Validation error: "currentUser is only available in per-request handlers." |
 | Two permissions with the same name in one subdomain | Validation error: "subdomain 'S': permission 'X' is declared more than once." |
 | `permissions.X` referencing an undeclared name (or used outside any subdomain) | Validation error: "permissions.X: no permission named 'X' is declared in this subdomain's 'permissions { ... }' block." |
-| `auth: required` + a `user { … }` block but no `auth { oidc }` | `loom.auth-dev-login-only` (**warning**): "auth: required without auth { oidc }: development login only" — the generated verifier is the [dev stub](#dev-stub-verifier-x-dev-claims). |
+| `auth: required` + a `user { … }` block but no `auth` block | `loom.auth-block-required`: "`auth: required` needs an `auth` block" ([OIDC or no auth](#oidc-or-no-auth)). |
 
-A missing verifier never stops startup: the generated one registers
-itself.  A deployed build with no `auth { oidc }` block and no
-`DEV_AUTH=1` boots, logs `auth_dev_stub_disabled` once, and answers 401
-to every authenticated request.
+The generated verifier registers itself.  A server whose issuer or audience
+resolves empty stops at boot and names the variable
+([Required auth settings at boot](#required-auth-settings-at-boot)).

@@ -38,6 +38,7 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const maskSource = (header: string, extra = "", layout = ""): string => `
 system MaskShape {
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Cms {
     permissions { unmask }
     context Cms has handlers {

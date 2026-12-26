@@ -3,6 +3,7 @@
 // principal accessor the filter resolves through.
 system Tenancy {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     context Ledger has handlers {
       aggregate Account is optimisticallyConcurrent, has crud {

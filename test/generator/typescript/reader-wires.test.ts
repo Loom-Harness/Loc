@@ -35,6 +35,7 @@ const SOURCE = `
 system Readers {
   roles { hr clerk }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Sales has handlers {
       enum Phase { Open Closed }

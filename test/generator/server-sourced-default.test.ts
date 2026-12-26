@@ -33,7 +33,10 @@ const SYS = (field: string, design: string, extra = "") => `
 
 const DEFAULTS: readonly [string, string][] = [
   ["createdAt: datetime = now()", ""],
-  ["ownerId: string = currentUser.tenantId", "user { tenantId: string }"],
+  [
+    "ownerId: string = currentUser.tenantId",
+    "user { tenantId: string }  auth { provider: keycloak  enforcement: opt }",
+  ],
 ];
 
 describe("server-sourced create defaults: no defaults endpoint, no fetch", () => {

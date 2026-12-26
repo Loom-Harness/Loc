@@ -2,6 +2,7 @@
 system S {
   roles { x }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales { context Orders has handlers {
     aggregate Order has crud { code: string }
     event E { order: Order id }

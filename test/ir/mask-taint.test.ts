@@ -17,6 +17,7 @@ import { parseString } from "../_helpers/parse.js";
 const sys = (members: string, extra = "") => `system S {
   roles { hr }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { unmask }
     context C has handlers {
@@ -314,9 +315,8 @@ describe("visibility taint — write sinks", () => {
 
   it("a mask write gate is not the operation's exposure gate under denyByDefault", async () => {
     const src = sys(`operation setSsn(s: string) { ssn := s }`).replace(
-      "user {",
-      `auth { enforcement: denyByDefault }
-  user {`,
+      "enforcement: opt",
+      "enforcement: denyByDefault",
     );
     const { ir } = await enriched(src);
     const diags = validateLoomModel(ir).filter(
@@ -329,6 +329,7 @@ describe("visibility taint — write sinks", () => {
 const sinkSys = (aggBody: string, ctxExtra = "") => `system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate P has crud {
       name: string
@@ -390,6 +391,7 @@ describe("visibility taint — log, event and uniqueness sinks", () => {
 system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate P has crud {
       name: string
@@ -431,6 +433,7 @@ language Domain { term P { plural: Ps } }
 const partSys = (partBody: string, aggBody = "", ctxExtra = "") => `system S {
   roles { agent }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate T has crud {
       subject: string

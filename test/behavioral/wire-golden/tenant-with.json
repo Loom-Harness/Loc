@@ -889,14 +889,11 @@
       "seq": 41,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 401,
+      "status": 200,
       "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for GET /api/auth/me",
-        "instance": "/api/auth/me",
-        "status": 401,
-        "title": "Unauthorized",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "role": "admin",
+        "tenantId": "<volatile:key>"
       }
     },
     {
@@ -905,9 +902,15 @@
       "path": "/api/plans/{id}/reprice",
       "status": 404,
       "body": {
-        "id": "<volatile:key>",
-        "role": "agent",
-        "tenantId": "<volatile:key>"
+        "code": "problem.not-found",
+        "detail": "Plan {id} not found",
+        "instance": "/api/plans/{id}/reprice",
+        "params": {
+          "type": "Pricing.Plan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
       }
     },
     {
@@ -929,23 +932,6 @@
     },
     {
       "seq": 44,
-      "method": "POST",
-      "path": "/api/plans/{id}/reprice",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Plan {id} not found",
-        "instance": "/api/plans/{id}/reprice",
-        "params": {
-          "type": "Pricing.Plan"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 36,
       "method": "POST",
       "path": "/api/plans/{id}/reprice",
       "status": 404,

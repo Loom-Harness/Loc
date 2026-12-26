@@ -1,5 +1,4 @@
 import { claimPathFor } from "../generator/_auth/claim-types.js";
-import { DEV_STUB_ID_GUID } from "../generator/_auth/dev-stub-id.js";
 import {
   brokerUrl,
   devPassword,
@@ -74,7 +73,6 @@ import { platformFor } from "../platform/registry.js";
 import { hasAdapters, resolveStyle } from "../platform/resolve-adapters.js";
 import { frameworkFacts } from "../platform/target-facts.js";
 import { AUTH_BASE_PATH } from "../util/api-base.js";
-import { DEV_AUTH_ENV } from "../util/dev-claims.js";
 import { type EmissionSink, emissionSink } from "../util/emission-sink.js";
 import { type HatchFile, splitHatches } from "../util/hatch.js";
 import { inLanguageOf, kebabFile } from "../util/naming.js";
@@ -2063,13 +2061,6 @@ function renderDeployableService(d: DeployableIR, sys: DeclaredSystemIR): string
   const environmentAt = lines.length;
   lines.push(`  environment:`);
   for (const [k, v] of shape.env) lines.push(`    ${k}: ${JSON.stringify(v)}`);
-  // The dev-stub verifier (an `auth: required` backend with no `auth { oidc }`
-  // block) answers only when ${DEV_AUTH_ENV}=1.  This compose file is the local
-  // dev stack, so it switches the development login on; a deployment that does
-  // not set it fails closed (401 to every authenticated request).
-  if (d.auth?.required && sys.user && !sys.auth && !platform.isFrontend) {
-    lines.push(`    ${DEV_AUTH_ENV}: "1"`);
-  }
   // Deliberately NO `TEST_RESET` here (finding H-30).  The dev-only
   // state reset (`src/util/test-reset.ts`) truncates every table, and this
   // stack publishes the api on 0.0.0.0 — enabling it from the default compose
@@ -2265,9 +2256,10 @@ function renderDeployableService(d: DeployableIR, sys: DeclaredSystemIR): string
 /** Keycloak's `jsonType.label` for a declared claim's Loom type.  Keycloak
  *  types the claim value from this; getting it wrong makes a numeric claim
  *  arrive as a string (and an int comparison in a gate silently false). */
+const ZERO_GUID = "00000000-0000-0000-0000-000000000000";
+
 /** The seeded demo value of a non-authority claim, shaped like its declared
- *  type.  An `X id` / `guid` claim is a UUID — the dev stub's all-zero id
- *  (`DEV_STUB_ID_GUID`), since a `demo-agent-id` string fails every backend's
+ *  type.  An `X id` / `guid` claim is a UUID, all zeros, since a `demo-agent-id` string fails every backend's
  *  id parse (and the .NET/java UUID-backed id types outright); a numeric claim
  *  is `0` and a `bool` claim `false`, because Keycloak types the claim from the
  *  mapper's `jsonType.label` and a non-numeric seed is dropped from the token.
@@ -2287,13 +2279,13 @@ function demoClaimValue(f: FieldIR, sys: DeclaredSystemIR): string {
       case "array":
         return seed(t.element);
       case "id":
-        return DEV_STUB_ID_GUID;
+        return ZERO_GUID;
       case "enum":
         return enumFirstMember(sys, t.name) ?? synthetic;
       case "primitive":
         switch (t.name) {
           case "guid":
-            return DEV_STUB_ID_GUID;
+            return ZERO_GUID;
           case "int":
           case "long":
           case "decimal":

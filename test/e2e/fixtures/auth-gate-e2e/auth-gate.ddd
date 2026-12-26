@@ -4,7 +4,7 @@
 // smoke asserts BOTH branches:
 //   - "Public" : ungated              → always visible (control)
 //   - "Admin"  : role == "admin"      → visible to admin, hidden otherwise
-//   - "Super"  : role == "superadmin" → hidden from the dev-stub admin
+//   - "Super"  : role == "superadmin" → hidden from an admin
 // plus an Action button gated to "admin".  Drives test/e2e/auth-gate-ui-e2e.
 system Gatekeeper {
   roles { admin superadmin }

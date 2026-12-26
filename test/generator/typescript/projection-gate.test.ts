@@ -10,6 +10,7 @@ const SRC = `
   system S {
     roles { admin }
     user { id: string role: string }
+    auth { provider: keycloak  enforcement: opt }
     subdomain D { context C has handlers {
       aggregate Order is optimisticallyConcurrent { status: string }
       projection AdminOrders requires currentUser.role == admin {
@@ -77,7 +78,7 @@ describe("node/Hono projection `requires` gate emission", () => {
   it("ForbiddenError maps to a 403 problem response", async () => {
     const r = await routes();
     // The gate text goes to the `forbidden` log line; the body carries
-    // `err.detail` (echoed only under the dev-stub verifier — ruling D4, #20).
+    // `err.detail` (the constant `Forbidden`, never the gate source).
     expect(r).toMatch(
       /if \(err instanceof ForbiddenError\) \{\s*c\.get\("log"\)\.warn\(\{ event: "forbidden", message: err\.message, status: 403 \}\);\s*recordDomainFault\("forbidden"\);\s*return problem\(403, "Forbidden", err\.detail, "problem\.forbidden"\);/,
     );

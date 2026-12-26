@@ -112,6 +112,7 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
       withPlurals(`
       system Fleets {
         user { id: guid  tenantId: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain D {
           tenancy using Org
           context Accounts has handlers {

@@ -1,4 +1,3 @@
-import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 // The `auth` family of the code → docs-anchor map: the `loom.*` codes whose
 // first segment the `auth` message family owns (`../messages/auth.ts`).
 // `../code-docs.ts` merges every family into `CODE_DOCS_ANCHORS`, and
@@ -55,5 +54,5 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.default-deny-es-create-ungateable": "17-auth.md#requires--the-authorization-gate-http-403",
   "loom.user-duplicate-field": "17-auth.md#user--the-principal-claim-shape",
   "loom.user-reserved-field": "17-auth.md#user--the-principal-claim-shape",
-  "loom.auth-dev-login-only": `17-auth.md#dev-stub-verifier-${RUNTIME_HEADERS.devClaims}`,
+  "loom.auth-block-required": "17-auth.md#oidc-or-no-auth",
 };

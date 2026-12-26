@@ -124,7 +124,7 @@ function _renderClaimValue(field: FieldIR | undefined, value: string | readonly 
 }
 
 /** `CurrentUserAccessor.actAs(<principal>)` — the principal a test runs as
- *  (`testPrincipal`): the dev-stub identity with the test's `as { … }` claims
+ *  (`testPrincipal`): the default identity with the test's `as { … }` claims
  *  replacing the fields they name, the same principal the unit tier passes. */
 function renderActAs(
   p: TestPrincipalIR | undefined,
@@ -240,7 +240,7 @@ function renderTest(
   const rctx = testBodyRenderContext(t, (name) => name);
   const scope: PrincipalScope = { user, basePkg, absent: bindingsAssertedAbsent(t.statements) };
   // Under auth every principal reader reads the thread's ambient principal,
-  // so the test binds one first: the dev-stub identity with the test's
+  // so the test binds one first: the default identity with the test's
   // `as { … }` claims.
   const body = [
     ...(user ? [`        ${renderActAs(t.principal, user, basePkg, ctx)}`] : []),

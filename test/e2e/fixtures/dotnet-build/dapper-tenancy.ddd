@@ -16,6 +16,7 @@
 system DapperTenant {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   api BillingApi has routes(of: Core)
 

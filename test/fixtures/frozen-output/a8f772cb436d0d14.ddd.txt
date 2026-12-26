@@ -54,6 +54,7 @@
 system PolicyDocument {
   roles { admin }
   user { id: guid  role: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org

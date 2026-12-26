@@ -18,6 +18,7 @@ import { parseString } from "../_helpers/parse.js";
 
 const SRC = `system S {
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { unmask }
     context C has handlers {

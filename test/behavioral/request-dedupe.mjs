@@ -50,7 +50,7 @@ export async function run() {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "x-dev-claims": Buffer.from(JSON.stringify({ id: user, role })).toString("base64"),
+          authorization: bearer({ id: user, role }),
           ...(key ? { "idempotency-key": key } : {}),
         },
         body: JSON.stringify(body),

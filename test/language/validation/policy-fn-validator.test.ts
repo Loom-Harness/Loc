@@ -11,6 +11,7 @@ const ctx = (body: string) => `
   system Shop {
     roles { admin root }
     user { id: string  role: string  permissions: string[] }
+    auth { provider: keycloak  enforcement: opt }
     subdomain Sales {
       permissions { approve, manage }
       context Orders has handlers {
@@ -96,6 +97,7 @@ describe("validator — a policy function called from another context", () => {
     system Shop {
       roles { admin root }
       user { id: string  role: string }
+      auth { provider: keycloak  enforcement: opt }
       subdomain Sales {
         context Orders has handlers {
           policy IsAdmin(): bool = currentUser.role == admin

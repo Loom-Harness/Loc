@@ -28,6 +28,8 @@ import { captureSnapshots } from "../../../src/system/loomsnap.js";
 import { migrationPlan, recordMigration, runEvolution } from "./evolution.js";
 // The committed migration chain — pure format + rules, no generator, so a
 // static import keeps the bundle boundary.
+import { signInPlan } from "../../../src/api/sign-in.js";
+import type { SignInPlan } from "../../../src/util/sign-in-plan.js";
 import { diagMessage } from "../../../src/diagnostics/messages.js";
 import {
   type MigrationChain,
@@ -344,7 +346,8 @@ function systemEmission(
       sourcemap = undefined;
     }
   }
-  return { files, sourcemap, api: deriveApiSurface(loom) };
+  const callers = loom.systems[0] && signInPlan(loom.systems[0]);
+  return { files, sourcemap, api: deriveApiSurface(loom), ...(callers ? { callers } : {}) };
 }
 
 /** Platform-neutral operation + channel inventory for the API view.
@@ -454,6 +457,7 @@ interface EmissionParts {
   files: Map<string, string>;
   sourcemap?: LoomSourceMap;
   api?: ApiSurfaceView;
+  callers?: SignInPlan;
 }
 
 function wrapGenerate(
@@ -471,6 +475,7 @@ function wrapGenerate(
       diagnostics: [...parseDiags, ...irDiags],
       ...(parts.sourcemap ? { sourcemap: parts.sourcemap } : {}),
       ...(parts.api ? { api: parts.api } : {}),
+      ...(parts.callers ? { callers: parts.callers } : {}),
     };
   } catch (err) {
     if (err instanceof MigrationChainError) {

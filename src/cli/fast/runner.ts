@@ -1,6 +1,6 @@
 // The process one fast run executes in.
 //
-// Bundled by the host together with nothing of the toolchain, and forked: the
+// Bundled by the host with only the emulated identity provider, and forked: the
 // generated app reads `process.env` when it loads, starts timers, and may loop
 // or crash, so every run gets a process of its own.  The host keeps the next
 // one waiting with its packages imported and its database started, which is
@@ -11,6 +11,11 @@
 // app could not start.
 
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { createOidcProvider } from "../../emulation/oidc.js";
+import { OIDC_ENV_DEFAULTS } from "../../util/auth-providers.js";
+import { type SignInPlan, signInEnv } from "../../util/sign-in-plan.js";
 
 export interface RunOrder {
   /** Bundled unit suites, by file URL. */
@@ -23,6 +28,8 @@ export interface RunOrder {
     base: string;
     /** The one deployable slug whose tests run. */
     slug: string;
+    /** The callers to sign in, for an app that checks them. */
+    signIn?: SignInPlan;
     /** Every migration statement, in order. */
     migrations: string[];
   };
@@ -80,7 +87,7 @@ interface AppModule {
   drizzle(client: unknown, opts: { schema: unknown }): unknown;
   bootApp(
     db: unknown,
-    opts: { verifier: "dev-stub"; infra: "in-process" },
+    opts: { infra: "in-process" },
   ): Promise<{ app: { fetch(req: Request): Promise<Response> }; stop(): Promise<void> }>;
 }
 
@@ -183,6 +190,43 @@ async function runAll(tests: Registered[], kind: "unit" | "api"): Promise<void> 
   }
 }
 
+/** Start the identity provider the app checks tokens with, on a loopback port of
+ *  this process, and sign every caller of the run in: the suite finds the tokens
+ *  in its environment.  The variables override what the model declares. */
+async function signIn(plan: SignInPlan): Promise<string> {
+  const provider = createOidcProvider();
+  let issuer = "";
+  const server = createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk as Buffer);
+    const { status, headers, body } = await provider.serve({
+      method: req.method ?? "GET",
+      url: `${issuer}${req.url ?? "/"}`,
+      headers: Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k, String(v)])),
+      body: new Uint8Array(Buffer.concat(chunks)),
+    });
+    res.writeHead(status, headers).end(body);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  server.unref();
+  issuer = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const client = "ddd-test";
+  provider.configure({
+    realms: [{ issuer, clientId: client, audience: client }],
+    personas: [{ username: "caller", claims: {} }],
+  });
+  Object.assign(process.env, {
+    [OIDC_ENV_DEFAULTS.issuer]: issuer,
+    [OIDC_ENV_DEFAULTS.clientId]: client,
+    [OIDC_ENV_DEFAULTS.audience]: client,
+    ...(await signInEnv(
+      plan,
+      async (claims) => (await provider.mint({ persona: "caller", claims })).access_token,
+    )),
+  });
+  return issuer;
+}
+
 async function main(): Promise<void> {
   // The host is gone: nobody is left to run for.
   process.once("disconnect", () => process.exit(0));
@@ -202,14 +246,20 @@ async function main(): Promise<void> {
   }
   if (api && database) {
     for (const statement of api.migrations) await database.exec(statement);
+    // The app reads its settings when it loads.
+    const issuer = api.signIn ? await signIn(api.signIn) : undefined;
     const mod = (await import(api.app)) as AppModule;
     const db = mod.drizzle(database, { schema: mod.schema });
-    const booted = await mod.bootApp(db, { verifier: "dev-stub", infra: "in-process" });
-    // The suites speak HTTP; the app is in this process.  Nothing else is
-    // reachable, so a test never depends on the network.
+    const booted = await mod.bootApp(db, { infra: "in-process" });
+    // The suites speak HTTP; the app is in this process, and so is the identity
+    // provider.  Nothing else is reachable, so a test never depends on the
+    // network.
+    const loopback = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
       const request = new Request(input, init);
-      if (new URL(request.url).origin !== api.base) {
+      const { origin } = new URL(request.url);
+      if (origin === issuer) return loopback(request);
+      if (origin !== api.base) {
         throw new TypeError(`the fast run has no network: ${request.method} ${request.url}`);
       }
       return booted.app.fetch(request);

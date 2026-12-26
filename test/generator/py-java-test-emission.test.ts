@@ -57,6 +57,7 @@ const TYPED = `
 system Demo2 {
   roles { admin }
   user { id: guid role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Orders has handlers {
       valueObject Cost { amount: money currency: string }

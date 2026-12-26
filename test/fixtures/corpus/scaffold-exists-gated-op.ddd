@@ -5,6 +5,7 @@
 // body that calls the same operation is gated alike.
 system ScaffoldExistsGatedOp {
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     context Shop has handlers {
       aggregate Category is optimisticallyConcurrent, has crud {

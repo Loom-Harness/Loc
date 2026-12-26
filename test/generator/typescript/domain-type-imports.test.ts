@@ -10,6 +10,7 @@ const SRC = `
 valueObject Shared { n: int }
 system S {
   user { id: guid }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context C has handlers {
       enum Tier { Gold, Silver }

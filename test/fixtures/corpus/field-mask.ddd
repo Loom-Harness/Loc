@@ -31,6 +31,7 @@
 // masked projections a single scope holds actually agree with each other.
 system MaskedAudit {
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain People {
     permissions { unmask }
     context Staff has handlers, getHandler(of: ByName), getHandler(of: ByNationalId) {
@@ -105,7 +106,7 @@ system MaskedAudit {
   // mode of this feature that matters — so it needs a caller that reads the
   // field back as an unprivileged principal.
   //
-  // The behavioral harness authenticates as the dev-stub principal, which
+  // The behavioral harness authenticates as a principal that
   // carries no `unmask` permission (`test/behavioral/principals.mjs`'s RUNNER_CLAIMS).
   // That is exactly the interesting side: the `unless` guard is FALSE, so every
   // read of a masked field must come back redacted while the unmasked fields on

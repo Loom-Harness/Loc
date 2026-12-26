@@ -44,6 +44,7 @@ describe("typescript generator — reified criteria (retrieval)", () => {
 const PRINCIPAL_SYS = `
 system Tenancy {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     context Ledger has handlers {
       aggregate Account is optimisticallyConcurrent {

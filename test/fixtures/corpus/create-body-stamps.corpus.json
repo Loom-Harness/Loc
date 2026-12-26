@@ -3,5 +3,5 @@
   "doc": "capabilities",
   "backends": ["node"],
   "frozenRefused": ["dotnet", "java", "python", "vanilla"],
-  "note": "the principal stamp writes an `unchecked` reference (the dev-stub principal names no stored member), a construct the frozen backends refuse"
+  "note": "the principal stamp writes an `unchecked` reference (the runner's principal names no stored member), a construct the frozen backends refuse"
 }

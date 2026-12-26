@@ -7,6 +7,7 @@
 // re-reads the projections as another tenant, which must see none of them.
 system ProjectionAbstractBase {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Estate {
     tenancy using Organization

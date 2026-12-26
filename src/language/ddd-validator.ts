@@ -725,6 +725,16 @@ export class DddValidator {
         checkAuthBlock(ab, { members: composed as System["members"] }, accept),
       );
     }
+    if (authBlocks.length === 0 && composed.some(isUserBlock)) {
+      for (const d of deployables as Deployable[]) {
+        if (d.auth !== "required" || !mine.has(d)) continue;
+        accept(
+          "error",
+          diagMessage("loom.auth-block-required", { name: d.name, system: system.name }),
+          { node: d, property: "auth", code: "loom.auth-block-required" },
+        );
+      }
+    }
     // Tenancy declaration (multi-tenancy).  Duplicate +
     // claim-exists checks; the registry/stance checks need the merged
     // multi-file IR and live in the phase-⑦ tenancy checks.

@@ -31,6 +31,7 @@ function system(platform: string): string {
   return `
 system PS {
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context Shop has handlers {
       stamp onCreate { createdByRole := currentUser.role }

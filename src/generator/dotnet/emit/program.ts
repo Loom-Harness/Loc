@@ -7,7 +7,6 @@ import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import { wireStatus } from "../../../ir/util/wire-policy.js";
 import { AUTH_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
-import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../util/dev-claims.js";
 import { plural, upperFirst } from "../../../util/naming.js";
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import {
@@ -264,9 +263,8 @@ export function renderProgram(
      *  `IAuditHistoryReader` → `AuditHistoryReader` the derived
      *  `Get<Agg>HistoryQuery` handlers read the trail through. */
     hasHistory?: boolean;
-    /** OIDC turnkey auth (D-AUTH-OIDC): the system declares an `auth { oidc }`
-     *  block, so register the generated `OidcUserVerifier` (last-wins over the
-     *  dev stub).  Implies `authRequired`. */
+    /** OIDC turnkey auth (D-AUTH-OIDC): the system declares an `auth { … }`
+     *  block, so register the generated `OidcUserVerifier`.  Implies `authRequired`. */
     oidc?: boolean;
     /** The env(…)-bound auth settings the service refuses to boot without. */
     bootRequiredAuth?: readonly BootRequiredSetting[];
@@ -810,19 +808,11 @@ ${externHandlers
   const authDi = authRequired
     ? `
 // Auth — JWT decode middleware + scoped accessor.  Exactly one
-// IUserVerifier translates inbound credentials into the User claim record.${
-        oidc
-          ? `
+// IUserVerifier translates inbound credentials into the User claim record.
 // OIDC verifier — validates the IdP's tokens against its JWKS and maps
 // claims onto User; configure the issuer / client via the env vars the
-// \`auth { oidc }\` block referenced.  No dev stub exists in this build.
-builder.Services.AddScoped<IUserVerifier, OidcUserVerifier>();`
-          : `
-// Dev stub — a development login, answering only when ${DEV_AUTH_ENV}=1
-// (every request is 401 otherwise).  REPLACE it for production with your own
-// IUserVerifier, or declare an \`auth { oidc }\` block.
-builder.Services.AddScoped<IUserVerifier, DevStubUserVerifier>();`
-      }
+// \`auth { oidc }\` block referenced.
+builder.Services.AddScoped<IUserVerifier, OidcUserVerifier>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserAccessor, HttpContextCurrentUserAccessor>();
 `
@@ -830,18 +820,7 @@ builder.Services.AddScoped<ICurrentUserAccessor, HttpContextCurrentUserAccessor>
   const authVerify = authRequired
     ? `
 // A hand-edited Program.cs that drops the verifier registration would fail
-// every request at the middleware with a confusing 500; refuse to boot instead.${
-        oidc
-          ? ""
-          : `
-// One startup line says whether the dev-stub login is on.
-if (DevStubUserVerifier.Enabled)
-    ${renderDotnetLogCall("authDevStubRegistered").replace("_log.", "app.Logger.")}
-else
-    ${renderDotnetLogCall("authDevStubDisabled", [
-      { name: "reason", valueExpr: JSON.stringify(DEV_AUTH_DISABLED_LOG) },
-    ]).replace("_log.", "app.Logger.")}`
-      }
+// every request at the middleware with a confusing 500; refuse to boot instead.
 using (var scope = app.Services.CreateScope())
 {
     if (scope.ServiceProvider.GetService<IUserVerifier>() is null)

@@ -1,8 +1,9 @@
-// Simple (dev-stub) auth (auth.md): a `user` shape + `requires`-guarded
+// Simple auth (auth.md): a `user` shape + `requires`-guarded
 // operation without an external OIDC provider.
 system SimpleAuth {
   roles { agent auditor }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Support {
     context Tickets has handlers {
       aggregate Ticket is optimisticallyConcurrent, has crud {
@@ -94,7 +95,7 @@ system SimpleAuth {
   // (`role: "agent"`; see principals.mjs `RUNNER_CLAIMS`).  `close()` is guarded by
   // `requires currentUser.role == agent`, so it must SUCCEED for this
   // principal — a backend that fails to resolve `currentUser` from the
-  // dev-stub claims (or mis-evaluates the guard) rejects the op and the
+  // token's claims (or mis-evaluates the guard) rejects the op and the
   // read still shows `open == true`.
   test e2e "requires-guarded op succeeds for the authenticated agent principal" against d {
     let t = SupportApi.createTicket(subject: "Broken login", open: true)
@@ -109,7 +110,7 @@ system SimpleAuth {
     expect(SupportApi.getTicketById(id: t.id).open).toBe(true)
 
     // The canonical `update` carries NO `requires` clause, so it proves the
-    // dev-stub principal reaches an unguarded write on an `auth: required`
+    // runner's principal reaches an unguarded write on an `auth: required`
     // deployable — the complement of the guarded `close()` above.  A backend
     // that applied the guard aggregate-wide would 403 here.
     SupportApi.updateTicket(id: t.id, subject: "Login restored", open: true)
@@ -118,7 +119,7 @@ system SimpleAuth {
     expect(reopened.open).toBe(true)
 
     // The LIST and DELETE routes on an `auth: required` deployable.  Neither
-    // carries a `requires`, so both must be reachable by the same dev-stub
+    // carries a `requires`, so both must be reachable by the same
     // principal — the third and fourth unguarded routes beside the guarded
     // `close()`, and the ones an aggregate-wide guard would 403.
     let listed = SupportApi.listTickets()

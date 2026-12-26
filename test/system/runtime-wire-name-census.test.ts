@@ -46,9 +46,9 @@ const SPELLED = new RegExp(
     // a channel's broker URL variable, and the tool-named spellings replaced
     .concat([
       "(?<![A-Za-z0-9_$])CHANNEL_[A-Z0-9_]+_URL(?![A-Za-z0-9_])",
-      "x[-_]loom[-_](?:test[-_]reset|dev-claims|attempts|cache)",
+      "x[-_]loom[-_](?:test[-_]reset|attempts|cache)",
       "/__loom/test-reset",
-      "LOOM_(?:TEST_RESET|SECURE_TRANSPORT|OPENAPI_UI|DEV_AUTH|SEED|PG_URL|CHANNEL_|OUTBOX_RETENTION_DAYS)",
+      "LOOM_(?:TEST_RESET|SECURE_TRANSPORT|OPENAPI_UI|SEED|PG_URL|CHANNEL_|OUTBOX_RETENTION_DAYS)",
       // the browser keys, now `systemNamespace`-rooted (`localeStorageKey`,
       // `localeCookieName`, `storeStorageKey` in src/util/system-namespace.ts)
       "loom\\.locale",

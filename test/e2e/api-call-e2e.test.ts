@@ -316,6 +316,7 @@ system Acme {
   // forwards the caller's credential, and the callee's \`auditable\` stamp
   // records whose it was.
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     // \`getHandler\` + \`getRoute\` serve \`GET /api/orders/by_code?code=\`,
     // the callee-side read the write test below verifies through.

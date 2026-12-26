@@ -62,7 +62,10 @@ describe("server-sourced create-path defaults — Hono", () => {
 
   it("a currentUser.* default binds the ambient principal and coalesces", async () => {
     const files = await generateSystemFiles(
-      HONO("ownerId: string = currentUser.tenantId", "user { tenantId: string }"),
+      HONO(
+        "ownerId: string = currentUser.tenantId",
+        "user { tenantId: string }  auth { provider: keycloak  enforcement: opt }",
+      ),
     );
     const routes = routesOf(files);
     expect(routes).toMatch(

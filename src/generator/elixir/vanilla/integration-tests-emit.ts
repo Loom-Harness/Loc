@@ -69,7 +69,7 @@ const actor = (scope: PrincipalScope, takesActor: boolean): string =>
   scope.user && takesActor ? ", current_user" : "";
 
 /** Bind `current_user` to the principal a test runs as (`testPrincipal`: the
- *  dev-stub identity with the test's `as { … }` claims replacing the fields
+ *  default identity with the test's `as { … }` claims replacing the fields
  *  they name, the same principal the unit tier passes), and make it the
  *  process's ambient principal (what the REST serializer's field masks and
  *  `system_principal/0` read). */
@@ -258,7 +258,7 @@ function renderTest(
 ): string[] {
   const scope: PrincipalScope = { ...base, absent: bindingsAssertedAbsent(t.statements) };
   // Under auth every scoped seam takes the request actor, so the test binds
-  // one first: the dev-stub identity with the test's `as { … }` claims.
+  // one first: the default identity with the test's `as { … }` claims.
   const body = [
     ...(scope.user ? renderActAs(t.principal, scope) : []),
     ...t.statements.flatMap((s) => renderStmt(s, ctx, ctxMod, env, scope)),

@@ -17,6 +17,7 @@ vi.setConfig({ testTimeout: 120_000 });
 const MODEL = `system Shop {
   roles { admin grants [manage] }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   api SalesApi has routes(of: Core)
   ui WebApp has scaffold(subdomains: [Core], api: [SalesApi]) {
     on Sales.ReceiptIssued(e) { }

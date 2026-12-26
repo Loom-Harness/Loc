@@ -165,7 +165,7 @@ export const authMiddleware = createMiddleware<{ Variables: { currentUser: User 
   // … verifyUserOrThrow(c.req.raw) → 401 on failure, then c.set("currentUser", user)
 });
 ```
-The verifier is a registry (`platform/auth/verifier.ts`: `registerUserVerifier(fn)` / `verifyUserOrThrow(req)`); `host/boot.ts` fills it with the generated OIDC verifier under an `auth { oidc }` block, otherwise with the [dev stub](#dev-stub-verifier-x-dev-claims). `requireCurrentUser()` reads the ambient principal from any layer — that is what lets an always-on tenant filter scope a repository read without threading a parameter.
+The verifier is a registry (`platform/auth/verifier.ts`: `registerUserVerifier(fn)` / `verifyUserOrThrow(req)`); `host/boot.ts` fills it with the generated OIDC verifier. `requireCurrentUser()` reads the ambient principal from any layer — that is what lets an always-on tenant filter scope a repository read without threading a parameter.
 == dotnet
 ```csharp
 // Auth/UserMiddleware.cs — UseMiddleware<UserMiddleware>() between UseSwagger() and MapControllers()
@@ -175,7 +175,7 @@ catch { ctx.Response.StatusCode = 401; return; }
 if (user is null) { ctx.Response.StatusCode = 401; return; }
 if (RequestContext.Current is { } rc) rc.CurrentUser = user;
 ```
-`Program.cs` registers exactly one `IUserVerifier` — `OidcUserVerifier` under an `auth { oidc }` block, otherwise `DevStubUserVerifier` — plus `ICurrentUserAccessor` + `IHttpContextAccessor`.
+`Program.cs` registers exactly one `IUserVerifier`, the generated `OidcUserVerifier`, plus `ICurrentUserAccessor` + `IHttpContextAccessor`.
 == java
 ```java
 // auth/UserFilter.java — a servlet filter deciding on getServletPath() + getPathInfo()
@@ -200,7 +200,7 @@ if bypass_path?(conn.request_path), do: conn, else:
 ```
 ::: end
 
-> Every backend registers a verifier on its own: the generated OIDC verifier under an `auth { oidc }` block, otherwise the [dev stub](#dev-stub-verifier-x-dev-claims), which is **off unless `DEV_AUTH=1`**. Nothing fails fast — a deployed build without an `oidc` block and without the flag answers 401 to every authenticated request. `loom.auth-dev-login-only` (**warning**) flags the no-`oidc` posture at build time.
+> Every backend registers its verifier on its own: the generated OIDC one. A system whose deployable says `auth: required` and that has no `auth` block is an error ([OIDC or no auth](#oidc-or-no-auth)).
 
 ## `auth { … }` — OIDC config
 
@@ -262,52 +262,24 @@ end
 
 Handshake routes mount under `/api/auth` alongside the domain routes: `login`, `callback`, `logout`, `me` (the session probe the `auth: ui` guard reads) and `POST /api/auth/refresh` (silent renewal with refresh-token rotation). PKCE is unconditional. `generate system` also emits a `keycloak/realm.json` and a compose `keycloak` service as the local IdP — for every provider, hosted presets included ([`../auth.md`](../auth.md#local-dev-idp-bundled-keycloak)). Full route table, session depth and bypass list: [`../auth.md`](../auth.md#auth-routes).
 
-### Dev-stub verifier (`x-dev-claims`)
+### OIDC or no auth
 
-A system with `auth: required` and a `user` block but **no `auth { oidc }` block** gets a **dev stub** verifier — a development login, never a production one. It answers **only when the backend runs with `DEV_AUTH=1`**; without the flag it refuses every request (401, a forged header included) and the app logs one `auth_dev_stub_disabled` line at startup saying why. The generated dev `docker-compose.yml` sets the flag, so a local stack works out of the box; a deployment that does not set it fails closed. `loom.auth-dev-login-only` (**warning**) says so at build time. Under an `auth { oidc }` block no backend emits a dev stub at all (node keeps `auth/dev-stub.ts` only for the playground preview, which boots with `verifier: "dev-stub"`).
+A deployable signs its callers in with an identity provider, or it serves every caller. No backend has a development login: no header, switch or built-in identity lets a request in without a token. `auth: required` in a system with no `auth` block is `loom.auth-block-required`; its fixes add `auth { provider: keycloak }`, add it with `enforcement: opt`, or drop `auth: required`.
 
 ```ddd
-system Desk {
-  user { id: string  role: string  permissions: string[] }
-  // … no auth { oidc } block
-  deployable api { platform: node  contexts: [Tickets]  dataSources: [ticketState]  port: 3000  auth: required   serves: none
-}
-}
+// inside `system Desk { … }`
+user { id: string  role: string  permissions: string[] }
+auth { provider: keycloak }
+deployable api { platform: node  contexts: [Tickets]  dataSources: [ticketState]  serves: DeskApi  port: 3000  auth: required }
 ```
 
 ```ts
-// host/boot.ts (node) — the other four backends gate their stub the same way
-const devAuth = opts.verifier === "dev-stub" || process.env.DEV_AUTH === "1";
-registerDevStubVerifier(devAuth);
-if (devAuth) {
-  baseLogger.warn({ event: "auth_dev_stub_registered" });
-} else {
-  baseLogger.error({ event: "auth_dev_stub_disabled", reason: "DEV_AUTH is not 1: …" });
-}
+// host/boot.ts (node): the one verifier
+registerOidcVerifier();
+baseLogger.info({ event: "auth_oidc_verifier_registered" });
 ```
 
-```yaml
-# docker-compose.yml (generated)
-  api:
-    environment:
-      DEV_AUTH: "1"
-```
-
-With the flag on, the stub reads an optional `x-dev-claims` header — **base64-encoded JSON** — and overlays it on a built-in identity derived from the declared shape (`"admin"` for a `string`, `0` for a number, the **empty list** for an array, so permission-gated surfaces deny by default):
-
-```bash
-curl -H "x-dev-claims: $(echo -n '{"id":"u-1","permissions":["support.ticketsClose"]}' | base64)" \
-  http://localhost:3000/api/tickets
-```
-
-```ts
-// auth/dev-stub.ts (Hono) — the four typed backends emit an equivalent per-claim mapper
-return { ...base, ...JSON.parse(Buffer.from(injected, "base64").toString("utf8")) };
-```
-
-Array-typed claims ride the header on **all five** backends (each typed backend emits a `devClaimStringList`-style array mapper), so a permission gate is drivable in dev everywhere. It is a dev convenience, not a production path: with `DEV_AUTH=1` any caller can claim any role, permission or tenant.
-
-An `x-dev-claims` header that is present but does not decode to a base64 JSON object answers **400** (`malformed x-dev-claims header: expected a base64-encoded JSON object`).
+Locally `docker compose up` brings a Keycloak with a demo realm, and `ddd test` and the playground sign their callers in with an identity provider of their own ([`../auth.md`](../auth.md#oidc-or-no-auth)).
 
 ### Native Flutter: a bearer token
 
@@ -840,6 +812,7 @@ With `founderRole: F`, the membership also writes the founding listener, `workfl
 ```ddd
 system Shop {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   roles { admin grants [membersManage] }
   subdomain Core {
     tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
@@ -1362,7 +1335,7 @@ string("Ticket(" <> "id: " <> to_string(record.id) <> ", " <> "subject: " <> "'"
 | --- | --- |
 | `auth { … }` block without a `user` block | `loom.auth-without-user` |
 | `auth: required` deployable but no `user` block | `loom.auth-no-user-block` |
-| `auth: required` + a `user` block but no `auth { oidc }` — the dev-stub login (warning) | `loom.auth-dev-login-only` |
+| `auth: required` + a `user` block but no `auth` block | `loom.auth-block-required` |
 | Two `auth` blocks / two `user` blocks / two fields same name | `loom.duplicate-auth-block` / `loom.duplicate-user-block` / `loom.user-duplicate-field` |
 | Unknown `provider:` / no `provider:` and no issuer / no `provider:` and no `clientId` / unknown `claims:` target | `loom.auth-unknown-provider` / `loom.auth-missing-issuer` / `loom.auth-missing-client-id` / `loom.auth-unknown-claim-field` |
 | `oidc { … }` with no `audience:` — the `aud` check is skipped unless OIDC_AUDIENCE is set at deploy time (warning) | `loom.auth-oidc-no-audience` |

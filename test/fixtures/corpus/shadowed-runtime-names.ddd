@@ -14,6 +14,7 @@
 //     signed-in principal (a column with no reference to `users`).
 system ShadowedRuntimeNames {
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Names {
     context Names has handlers {
       error Locked { }

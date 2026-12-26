@@ -6,12 +6,13 @@
 // findAll/findById overrides and each criterion read (the paged
 // `ListByMinBalance` handler's `@Query`).  The non-principal `@SQLRestriction` path is
 // unaffected.  `auth: required` emits the CurrentUserAccessor / UserFilter the
-// SpEL resolves the request principal through (DevStub verifier here).
+// SpEL resolves the request principal through.
 //
 // Decisive check that the generated Spring Data @Query + SpEL compile under
 // `gradle testClasses bootJar` (the java-build gate).
 system JavaTenancy {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     context Ledger has handlers {

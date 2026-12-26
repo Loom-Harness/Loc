@@ -46,6 +46,7 @@ function tenantStampValue(agg: AggregateIR): ExprIR {
 const src = (claim: string) => `
   system Billder {
     user { id: guid  ${claim}: string }
+    auth { provider: keycloak  enforcement: opt }
     subdomain Billing {
       tenancy using Organization
       context Invoicing has handlers {
@@ -124,6 +125,7 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
     const ir = await buildLoomModel(`
       system Billder {
         user { id: guid  orgId: string  tenantId: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Billing {
           tenancy using Organization
           context Invoicing has handlers {
@@ -156,6 +158,7 @@ describe("tenancy claim binding — an incomplete `tenancy` declaration", () => 
     const { parseString } = await import("../_helpers/index.js");
     const src = `system S {
   user { id: guid }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core { tenancy using Invoice context C has handlers {
     aggregate Invoice is tenantOwned has crud { number: string }
   } }

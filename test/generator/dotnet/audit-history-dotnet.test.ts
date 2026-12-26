@@ -25,6 +25,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 const MASKED = `system S {
   roles { hr }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { unmask }
     context C has handlers {

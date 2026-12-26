@@ -12,6 +12,7 @@
 // The seeded rows give each scenario a tenant of its own to close.
 system TenantClosed {
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { admin }
 
   subdomain Core {

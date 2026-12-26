@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "one word, tenant (#7204): the header, log fields, OpenAPI text, the 403 detail of the switch gate and comments a frozen backend spells follow the shared names; nothing else in the emitted code changes",
-  "reviewUntil": "2027-01-22",
-  "hash": "500340add91e803634f521821d964ee5f182d067afc8e5255fd034e127138445"
+  "why": "OIDC or no auth (#5153): the shared decision removes the development login from every backend. Over the 162 locked inputs that sign callers in, the generated output differs only in lines that name that login.",
+  "reviewUntil": "2027-01-24",
+  "hash": "62a1fd9c5becb0e4ee46e0a4e03e22c4e39b2b952fbb1c5bbdb2ad8c33882da0"
 }

@@ -8,11 +8,11 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const CODE = "loom.projection-skips-read-gate";
 const GATE = "currentUser.role == clerk";
 
-const model = (o: { body: string; other?: string; auth?: string }): string => `
+const model = (o: { body: string; other?: string; enforcement?: string }): string => `
 system S {
   roles { clerk }
   user { id: string  role: string }
-  ${o.auth ?? ""}
+  auth { provider: keycloak  enforcement: ${o.enforcement ?? "opt"} }
   subdomain D {
     context C has handlers {
       event Booked { booking: Booking id }
@@ -64,8 +64,7 @@ describe("a projection over a read-gated aggregate of its own context", () => {
 
   it("is refused under every enforcement, once", async () => {
     for (const e of ["opt", "denyByDefault"]) {
-      const auth = `auth { oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") } enforcement: ${e} }`;
-      const on = (await found({ body: `${POLICY} ${from()}`, auth })).filter(
+      const on = (await found({ body: `${POLICY} ${from()}`, enforcement: e })).filter(
         (d) => d.source === "projection/Upcoming",
       );
       expect(

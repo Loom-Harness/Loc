@@ -105,6 +105,7 @@ system RtShop {
 const TENANT_SYS = bindUiApis(`
 system RtTenant {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     tenancy using Tenant
     context Sales has handlers {
@@ -140,6 +141,7 @@ system RtTenant {
 const AUTH_SYS = bindUiApis(`
 system RtAuth {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Sales has handlers {
       aggregate Order is optimisticallyConcurrent {

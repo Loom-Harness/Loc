@@ -15,6 +15,7 @@ const BASE = (uiPages: string) =>
 system Storefront {
   roles { admin guest }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     permissions { ops }
@@ -113,6 +114,7 @@ describe("feliz UI auth gate", () => {
 system Storefront {
   roles { admin guest }
   user { id: string  role: string  seats: long }
+  auth { provider: keycloak  enforcement: opt }
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     permissions { ops }

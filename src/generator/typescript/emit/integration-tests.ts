@@ -233,7 +233,7 @@ function renderStmt(
 /** One `as { … }` claim value as a TS literal of the claim's declared type:
  *  an id claim goes through its branded `Ids` factory, every other settable
  *  claim (`string` / `guid` / `string[]`) is plain JSON. */
-/** The principal a test runs as (`testPrincipal`): the dev-stub identity with
+/** The principal a test runs as (`testPrincipal`): the default identity with
  *  the test's `as { … }` claims replacing the fields they name — the same
  *  principal the unit tier passes. */
 function renderPrincipalClaims(
@@ -286,7 +286,7 @@ export function renderContextIntegrationTest(
      *  it ships one, else drizzle-orm's own migrator. */
     migrator?: string;
     /** The system's `user { … }` fields when the project emits the auth
-     *  layer (`auth/middleware.ts` + `auth/dev-stub.ts`): every test then runs
+     *  layer (`auth/middleware.ts`): every test then runs
      *  inside `runAsUser`.  Absent ⇒ no principal is bound. */
     user?: TestPrincipalShape;
     /** The database the suite connects to when the environment names none:

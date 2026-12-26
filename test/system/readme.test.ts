@@ -345,8 +345,8 @@ describe("README.md — regeneration", () => {
   });
 });
 
-// Under `auth { oidc }` the backends accept only verified tokens, so a reader
-// (or an agent) who reaches for the dev-claims header gets 401 and no reason.
+// The backends accept only verified tokens, so a reader
+// (or an agent) whose request carries none gets 401 and no reason.
 // The README names the bundled dev IdP, its user, and a working token recipe.
 describe("signing in to an auth { oidc } stack", () => {
   const OIDC = `
@@ -381,7 +381,7 @@ system Shop {
       `http://localhost:8081/realms/${realm.realm}/protocol/openid-connect/token`,
     );
     expect(md).toContain(`client_id=${realm.clients[0]!.clientId}`);
-    expect(md).toContain("`x-dev-claims` is ignored");
+    expect(md).toContain("no login that skips the identity provider");
     expect(md).toContain("The suite signs itself in");
   });
 

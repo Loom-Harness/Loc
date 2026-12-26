@@ -38,6 +38,7 @@ import {
 const SOURCE = `system Undo {
   roles { agent lead }
   user { id: string  tenantId: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Desk {
     permissions { unmask }
     tenancy using Org

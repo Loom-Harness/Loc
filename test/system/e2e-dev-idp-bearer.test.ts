@@ -1,8 +1,7 @@
 // The generated e2e suite mints its own bearer token from the compose stack's
 // bundled dev IdP.
 //
-// Once a system declares `auth { oidc }`, every backend verifies real JWTs and
-// the `x-dev-claims` stub is gone, so the emitted suite could only run if
+// Every backend verifies real JWTs, so without this the emitted suite could only run if
 // the person running it first minted a token by hand and exported
 // `E2E_BEARER_TOKEN` — and for a hosted preset (google / auth0 / …) there was
 // no local IdP to mint it from at all.  The stack now bundles a Keycloak realm
@@ -53,7 +52,8 @@ const GOOGLE = `auth { enforcement: opt  provider: google  oidc { clientId: env(
 const AUTH0 = `auth { enforcement: opt  provider: auth0  oidc { issuer: "https://shop.eu.auth0.com/"  clientId: env("OIDC_CLIENT_ID") } }`;
 
 async function e2eFor(authBlock: string): Promise<string> {
-  const e2e = (await generateSystemFiles(SYS(authBlock))).get("e2e/Shop.e2e.test.ts");
+  const source = authBlock === "" ? SYS("").replace("      auth: required\n", "") : SYS(authBlock);
+  const e2e = (await generateSystemFiles(source)).get("e2e/Shop.e2e.test.ts");
   expect(e2e, "no e2e suite emitted").toBeDefined();
   return e2e!;
 }
@@ -94,7 +94,7 @@ describe("emission", () => {
     );
   });
 
-  it("a suite with no auth block carries no minting code", async () => {
+  it("a suite of a system nobody signs in to carries no minting code", async () => {
     const e2e = await e2eFor("");
     expect(e2e).not.toContain("ensureBearer");
     expect(e2e).not.toContain("devIdpBearer");
@@ -125,13 +125,7 @@ async function driveMint(
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText;
 
-  const KEYS = [
-    "E2E_BEARER_TOKEN",
-    "E2E_DEV_CLAIMS",
-    "E2E_DEV_IDP",
-    "E2E_OIDC_TOKEN_URL",
-    "E2E_OIDC_CLIENT_ID",
-  ];
+  const KEYS = ["E2E_BEARER_TOKEN", "E2E_DEV_IDP", "E2E_OIDC_TOKEN_URL", "E2E_OIDC_CLIENT_ID"];
   const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
   for (const k of KEYS) delete process.env[k];
   Object.assign(process.env, env);
@@ -187,11 +181,8 @@ describe("minting behaviour", () => {
     expect(run.authorization).toBe("Bearer given");
   });
 
-  it("a dev-stub principal (E2E_DEV_CLAIMS) or E2E_DEV_IDP=off stands it aside", async () => {
-    const envs: Record<string, string>[] = [
-      { E2E_DEV_CLAIMS: '{"id":"u"}' },
-      { E2E_DEV_IDP: "off" },
-    ];
+  it("E2E_DEV_IDP=off stands it aside", async () => {
+    const envs: Record<string, string>[] = [{ E2E_DEV_IDP: "off" }];
     for (const env of envs) {
       const run = await driveMint(await e2eFor(GOOGLE), env, [TOKEN_OK]);
       expect(run.urls, JSON.stringify(env)).toEqual([]);

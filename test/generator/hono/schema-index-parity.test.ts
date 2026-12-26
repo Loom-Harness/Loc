@@ -145,6 +145,7 @@ describe("hono drizzle schema — part FK and manual indexes", () => {
 const SRC_TENANT = `
 system Acme {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain People {
     tenancy using Org
     context Directory has handlers { aggregate Org is optimisticallyConcurrent { name: string } }

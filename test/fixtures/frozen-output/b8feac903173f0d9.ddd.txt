@@ -3,6 +3,7 @@
 system SimpleAuth {
   roles { agent auditor }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Support {
     context Tickets has handlers {
       aggregate Ticket is optimisticallyConcurrent, has crud {

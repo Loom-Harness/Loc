@@ -196,6 +196,7 @@ describe(".NET TPH × capability filter", () => {
     const { files, diags } = await emit(`
       system Acme {
         user { id: guid  tenantId: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Registry {
           context Fleet has handlers {
             abstract aggregate Vehicle is optimisticallyConcurrent { name: string  ownerId: string }
@@ -232,6 +233,7 @@ describe(".NET TPH × capability filter", () => {
     const { files } = await emit(`
       system Acme {
         user { id: guid  tenantId: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Registry {
           tenancy using Org
           context Accounts has handlers { aggregate Org is optimisticallyConcurrent { title: string } }

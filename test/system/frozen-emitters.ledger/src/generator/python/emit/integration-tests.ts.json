@@ -1,0 +1,6 @@
+{
+  "kind": "flow-through",
+  "why": "OIDC or no auth (#5153): the shared decision removes the development login from every backend. Over the 162 locked inputs that sign callers in, the generated output differs only in lines that name that login.",
+  "reviewUntil": "2027-01-24",
+  "hash": "fbb1fa79b3457b8cf321cd620b52d59746a9f7ab69db1a0fa6ca275e74035d63"
+}
