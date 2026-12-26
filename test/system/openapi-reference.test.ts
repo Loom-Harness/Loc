@@ -268,8 +268,6 @@ describe("an operation whose `when` looks up other rows", () => {
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: ShopApi, port: 4000 }
-  ui Web has pages(of: [ShopApi]), home { framework: react }
-  deployable web { platform: web, design: shadcn, targets: d, ui: Web { ShopApi: d }, port: 4001 }
 }`;
 
   it("has no permission query in the document, as the app serves none", async () => {
