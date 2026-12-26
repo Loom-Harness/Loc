@@ -28,7 +28,9 @@ d: requires on POST /api/members/{id}/change_role :: the model exposes no invite
 d: requires on POST /api/members/{id}/erase :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on POST /api/members/{id}/leave :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on POST /api/members/{id}/revoke :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: requires on POST /api/notes/{id}/stamp :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on POST /api/orgs/{id}/update :: no member of any role satisfies currentUser.tenantId == "root"
+d: requires on POST /api/restamp-in :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/restamp-in looks for
 d: tenancy-floor on DELETE /api/notes/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on DELETE /api/orgs/{id} :: no member of any role satisfies currentUser.tenantId == "root"
 d: tenancy-floor on GET /api/members :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
@@ -43,5 +45,6 @@ d: tenancy-floor on POST /api/members/{id}/erase :: the model exposes no invite 
 d: tenancy-floor on POST /api/members/{id}/leave :: a gate is outside what the generator evaluates: user == currentUser.id
 d: tenancy-floor on POST /api/members/{id}/revoke :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on POST /api/notes :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: tenancy-floor on POST /api/notes/{id}/stamp :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on POST /api/notes/{id}/update :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on POST /api/orgs/{id}/update :: no member of any role satisfies currentUser.tenantId == "root"

@@ -334,25 +334,25 @@
       "seq": 28,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin",
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 29,
-      "method": "POST",
-      "path": "/api/orgs/{id}/close",
-      "status": 403,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orgs/{id}/close",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "role": "agent",
+        "tenantId": "<volatile:key>"
       }
     },
     {
@@ -371,6 +371,20 @@
     },
     {
       "seq": 31,
+      "method": "POST",
+      "path": "/api/orgs/{id}/close",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orgs/{id}/close",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
       "method": "POST",
       "path": "/api/orgs/{id}/close",
       "status": 403,

@@ -8,6 +8,7 @@
 system HistoryActorsBare {
   roles { admin }
   user { id: string  tenantId: string  role: string  email: string?  staff: bool }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org

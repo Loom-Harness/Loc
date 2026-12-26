@@ -121,28 +121,27 @@
       "seq": 9,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "permissions": [],
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 10,
-      "method": "POST",
-      "path": "/api/patients/{id}/describe",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Patient {id} not found",
-        "instance": "/api/patients/{id}/describe",
-        "params": {
-          "type": "Clinic.Patient"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "permissions": [
+          "ops.manage"
+        ],
+        "role": "agent"
       }
     },
     {
@@ -181,6 +180,23 @@
     },
     {
       "seq": 13,
+      "method": "POST",
+      "path": "/api/patients/{id}/describe",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Patient {id} not found",
+        "instance": "/api/patients/{id}/describe",
+        "params": {
+          "type": "Clinic.Patient"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
       "method": "POST",
       "path": "/api/patients/{id}/rename",
       "status": 422,
