@@ -36,7 +36,7 @@ export const messages = {
   "loom.block-key-duplicate": (p: { block: unknown; key: unknown }) =>
     `This ${p.block} sets '${p.key}:' more than once.  Keep one.`,
   "loom.block-comma-mixed": (p: { block: unknown }) =>
-    `This ${p.block} puts a comma after some members and not after others.  The comma between members is optional; use it after every member or after none.`,
+    `This '${p.block}' block puts a comma after some members and not after others.  The comma between members is optional; use it after every member or after none.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts

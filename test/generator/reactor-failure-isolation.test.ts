@@ -22,7 +22,7 @@ const FIXTURE = readFileSync(
  *  shape that wires the outbox relay next to the request path. */
 const source = (platform: string, durable = false): string => {
   const s = FIXTURE.replace("__PLATFORM__", platformSource(platform));
-  return durable ? s.replace("retention: ephemeral", "retention: work") : s;
+  return durable ? s.replace("retention: ephemeral", "retention: log") : s;
 };
 
 const file = (files: Map<string, string>, suffix: string): string => {

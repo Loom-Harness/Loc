@@ -66,7 +66,7 @@ describe("Hono typed in-system api client", () => {
       SRC.replace("serves: OrdersApi port: 3000", "serves: OrdersApi port: 8080"),
     );
     expect(files.get("shipping_svc/platform/resources/api-clients.ts")).toContain(
-      'ordersBaseUrl = process.env.ORDERS_URL ?? "http://localhost:8080";',
+      'ordersBaseUrl = process.env.ORDERS_URL || "http://localhost:8080";',
     );
   });
 
@@ -109,7 +109,8 @@ describe("Hono typed in-system api client", () => {
 
   it("throws a status-carrying error rather than collapsing failures", async () => {
     const src = await client();
-    expect(src).toContain("export class RemoteCallError extends Error");
+    // An `UpstreamFailed`, so the error ladder answers 502.
+    expect(src).toContain("export class RemoteCallError extends UpstreamFailed");
     expect(src).toContain(
       'throw new RemoteCallError("orders", "getOrderById", res.status, "orders.getOrderById")',
     );

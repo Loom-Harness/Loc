@@ -210,7 +210,13 @@ export class DddScopeProvider extends DefaultScopeProvider {
     // `loom.id-target-not-identity` naming the kind actually written instead
     // of an unresolved reference.
     if (context.container.$type === "IdType" && context.property === "target") {
-      const all = super.getScope(context);
+      const exported = super.getScope(context);
+      // A page may link to a record of an aggregate a macro wrote
+      // (`page Detail(id: MemberErasure id)`), which the export, computed
+      // before macros run, does not list.
+      const all = AstUtils.getContainerOfType(context.container, isUi)
+        ? this.createScopeForNodes(projectNodes(context.container).filter(isAggregate), exported)
+        : exported;
       return this.createScope(
         Array.from(all.getAllElements()).filter(
           (d) => d.type === "Aggregate" || d.type === "EntityPart",

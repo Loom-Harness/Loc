@@ -241,17 +241,17 @@ language Domain { term Order { plural: Orders } }
       .map((d) => d.code);
 
   it("reads the api's routed probe", async () => {
-    expect(await problems('!(can SalesApi.shipOrder("o-1"))')).toEqual([]);
+    expect(await problems('!(can SalesApi.shipOrder(id: "o-1"))')).toEqual([]);
   });
 
   it("refuses a write the api routes no probe for", async () => {
-    expect(await problems('!(can SalesApi.noteOrder("o-1"))')).toEqual([
+    expect(await problems('!(can SalesApi.noteOrder(id: "o-1"))')).toEqual([
       "loom.api-call-unrouted-probe",
     ]);
   });
 
   it("refuses the probe on a frozen frontend", async () => {
-    expect(await problems('!(can SalesApi.shipOrder("o-1"))', "vue")).toContain(
+    expect(await problems('!(can SalesApi.shipOrder(id: "o-1"))', "vue")).toContain(
       "loom.target-frozen-unsupported",
     );
   });

@@ -223,10 +223,10 @@ export interface MacroDefinition<
   late?: boolean;
   /** The host keeps a capability tag (the annotation lowering's
    * `collectCapabilities` reads), as a prelude capability would record it:
-   * `true` tags the macro's own name, a string names the tag (`has sharing`
-   * makes its host `shareable`).  Without it the tag that downstream gates
-   * key on is lost. */
-  marker?: boolean | string;
+   * the macro's own name.  Without it the tag that downstream gates key on is
+   * lost.  A macro whose capability has another name applies it instead
+   * (`applyCapability`), as `has sharing` writes `is shareable`. */
+  marker?: boolean;
   /** The expansion function.  Returns the list of members to
    * splice into the host, plus any siblings marked with `ctx.sibling`.
    * Members MUST be constructed via the factories so they carry origin

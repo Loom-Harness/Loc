@@ -25,6 +25,7 @@
 //                                         other through `exists`
 //   loom.policy-share-not-shareable       `allow share on X` where X is not
 //                                         `shareable`
+//   loom.shareable-no-share              `shareable` with no share aggregate
 //   loom.shareable-not-tenant-owned       `shareable` on an aggregate whose rows
 //                                         every caller already reads
 //   loom.share-host-bypass                a projection on another deployable
@@ -34,6 +35,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformOwnsBackend } from "../../../language/validators/data/platform-rules.js";
+import { shareAggregateName } from "../../../util/builtin-type-names.js";
 import { provesWriteOf, type ShareProofFailure, shareProof } from "../../plan/share-record.js";
 import type {
   AggregateIR,
@@ -356,6 +358,17 @@ function checkSharing(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
         ctx,
         "loom.shareable-not-tenant-owned",
         diagMessage("loom.shareable-not-tenant-owned", { name: agg.name }),
+      );
+    const share = shareAggregateName(agg.name);
+    if (
+      agg.capabilities.includes("shareable") &&
+      !ctx.aggregates.some((a) => a.name === share && a.operations.some((o) => o.name === "revoke"))
+    )
+      push(
+        diags,
+        ctx,
+        "loom.shareable-no-share",
+        diagMessage("loom.shareable-no-share", { name: agg.name, share }),
       );
   }
   for (const rule of ctx.policyShareGates ?? []) {
