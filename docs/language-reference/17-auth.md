@@ -145,7 +145,7 @@ end
 ```
 ::: end
 
-> Data visibility is flat, and no tenant carries a path. A system that reads the operating scope (every `tenantOwned` floor does) also gets the server-side member `operatingTenant` — see [`currentTenant`](02-systems-and-topology.md#currenttenant--the-operating-scope).
+> Data visibility is flat, and no tenant carries a path. A system that reads the operating scope (every `tenantOwned` floor does) also gets the server-side member `operatingTenant` — see [`currentTenant`](02-systems-and-topology.md#currenttenant--the-operating-scope). In a system with a `tenancy using` block no claim may take that name (`loom.user-reserved-field`); without tenancy it is an ordinary claim name.
 
 ## `auth: required` — per-deployable middleware + verifier seam
 

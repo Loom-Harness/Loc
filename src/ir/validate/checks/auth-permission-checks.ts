@@ -5,7 +5,11 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { PRINCIPAL_CAUSED_BY, PRINCIPAL_IS_SYSTEM } from "../../../util/principal.js";
+import {
+  PRINCIPAL_CAUSED_BY,
+  PRINCIPAL_IS_SYSTEM,
+  PRINCIPAL_OPERATING_TENANT,
+} from "../../../util/principal.js";
 import type { DeclaredSystemIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -54,6 +58,20 @@ export function validateAuth(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): vo
           severity: "error",
           code: "loom.user-reserved-field",
           message: diagMessage("loom.user-reserved-field", { name: sys.name, fName: f.name }),
+          source: `${sys.name}/user`,
+        });
+      }
+      // In a system with tenancy, `operatingTenant` is what `currentTenant`
+      // reads: the principal carries it itself, so a claim cannot.  Without
+      // tenancy nothing adds it, and the name is an ordinary claim.
+      if (sys.tenancies.length > 0 && f.name === PRINCIPAL_OPERATING_TENANT) {
+        diags.push({
+          severity: "error",
+          code: "loom.user-reserved-field",
+          message: diagMessage("loom.user-reserved-field#operating-tenant", {
+            name: sys.name,
+            fName: f.name,
+          }),
           source: `${sys.name}/user`,
         });
       }

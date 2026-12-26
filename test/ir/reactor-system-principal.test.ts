@@ -282,6 +282,31 @@ describe("currentUser.isSystem — the language surface", () => {
       ).toEqual([true]);
     }
   });
+
+  it("reserves `operatingTenant` in a system with tenancy, on every platform", async () => {
+    const src = (tenancy: string, platform: string) => `
+system S {
+  user { id: string  tenantId: string  operatingTenant: string }
+  subdomain D { ${tenancy}
+    context C has handlers { aggregate Org is optimisticallyConcurrent { name: string } }
+  }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: ${platform} contexts: [C] dataSources: [st] serves: A port: 4000 }
+}`;
+    const reserved = async (source: string): Promise<string[]> =>
+      (await diags(source)).ir
+        .filter((d) => d.code === "loom.user-reserved-field")
+        .map((d) => d.message);
+    for (const platform of ["node", "dotnet", "java", "python", "elixir"]) {
+      const found = await reserved(src("tenancy using Org { }", platform));
+      expect(found.length, platform).toBe(1);
+      expect(found[0]).toContain("'operatingTenant'");
+    }
+    // Without tenancy it is an ordinary claim name.
+    expect(await reserved(src("", "node"))).toEqual([]);
+  });
 });
 
 /** A timer tick (tenant-less: a timer fires with no tenant) drives an event starter
