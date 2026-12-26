@@ -70,7 +70,7 @@ describe("the `Ok` arm of an operation that answers nothing", () => {
 
   it("refuses `Ok` on an operation that answers a value", async () => {
     const source = model(action('Ok => { note := "y" }'), { result: ": Order" });
-    expect((await errors(source)).join("\n")).toContain("name each arm by its type");
+    expect((await errors(source)).join("\n")).toContain("the route answers 'Order'");
   });
 
   it("is refused on a frozen frontend", async () => {
