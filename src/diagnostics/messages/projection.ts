@@ -439,6 +439,12 @@ export const messages = {
     `requires ${p.gate} }\` guards, and declares no \`requires\` of its own, so its route would ` +
     `serve those rows to callers the policy refuses. Repeat that gate on the projection header ` +
     `(\`projection ${p.name} requires …\`), or write \`requires true\` to publish it on purpose.`,
+  "loom.projection-folds-gated-events": (p: { name: unknown; aggregate: unknown; gate: unknown }) =>
+    `projection '${p.name}' keeps what events of '${p.aggregate}' carry, and ` +
+    `\`policy { read ${p.aggregate} requires ${p.gate} }\` guards '${p.aggregate}'. The projection ` +
+    `declares no \`requires\`, so its routes serve that data to callers the policy refuses. Repeat ` +
+    `the gate on the projection header (\`projection ${p.name} keyed by … requires …\`), or write ` +
+    `\`requires true\` to publish it on purpose.`,
   "loom.projection-skips-read-gate#gated-source": (p: {
     name: unknown;
     kind: unknown;

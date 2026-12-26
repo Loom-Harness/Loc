@@ -212,6 +212,10 @@ declares none is refused under every `enforcement`
 `requires true` to publish it on purpose. The same holds for a projection over
 a projection, or over a workflow's instances, that carries a gate. A source of
 a sibling context brings its producer's gate along (see `projection`s above).
+A folded projection reads no aggregate: it keeps the fields its events carry,
+which the author chose. One whose events come only from read-gated aggregates,
+and that declares no `requires`, gets a warning
+(`loom.projection-folds-gated-events`).
 
 ```ddd
 projection OrderBook requires currentUser.role == clerk { … from Order as o … }

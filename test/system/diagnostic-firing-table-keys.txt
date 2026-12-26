@@ -349,6 +349,7 @@ loom.projection-cross-context-source-unsupported
 loom.projection-document-source-capability-filtered
 loom.projection-field-no-start
 loom.projection-fill-invalid
+loom.projection-folds-gated-events
 loom.projection-foreign-source
 loom.projection-key-assign
 loom.projection-mask-invalid
