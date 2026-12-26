@@ -118,9 +118,9 @@ export function checkValueSites(model: Model, accept: ValidationAcceptor): void 
     if (!check) continue;
     const zone = zoneOf(node);
     if (isWithExpr(node) && AstUtils.getContainerOfType(node, isTestE2E))
-      accept("error", diagMessage("loom.copy-in-e2e-test"), {
+      accept("error", diagMessage("loom.copy-e2e-test-unsupported"), {
         node,
-        code: "loom.copy-in-e2e-test",
+        code: "loom.copy-e2e-test-unsupported",
       });
     if (zone === "skip") continue;
     // A page sends an id or a date as its text, as a test does.

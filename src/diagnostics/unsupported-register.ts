@@ -835,6 +835,15 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     verified: true,
   },
   {
+    code: "loom.copy-e2e-test-unsupported",
+    kind: "scope",
+    site: "src/language/validators/value-sites.ts#checkValueSites",
+    what:
+      "`x with { … }` in a `test e2e` body, which reads the JSON the server sent and holds no " +
+      "value of the model; a copy of that JSON would do",
+    mission: "#8790",
+  },
+  {
     code: "loom.e2e-unsupported-statement",
     kind: "scope",
     site: "src/ir/validate/checks/test-checks.ts#validateE2ETest",

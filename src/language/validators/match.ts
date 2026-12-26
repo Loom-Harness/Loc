@@ -5,7 +5,7 @@ import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import type { Platform } from "../../ir/types/loom-ir.js";
 import { descriptorFor, factsFor, parseBuiltinPlatformRef } from "../../platform/metadata.js";
-import { intrinsicMatcherSig } from "../../util/intrinsic-matchers.js";
+import { COMPARING_MATCHERS, intrinsicMatcherSig } from "../../util/intrinsic-matchers.js";
 import {
   type CallSuffix,
   type ExpectStmt,
@@ -317,16 +317,6 @@ export function checkExpectMatcher(model: Model, accept: ValidationAcceptor): vo
     }
   }
 }
-
-/** Matchers comparing the subject with their one argument. */
-const COMPARING_MATCHERS: ReadonlySet<string> = new Set([
-  "toBe",
-  "toBeGreaterThan",
-  "toBeGreaterThanOrEqual",
-  "toBeLessThan",
-  "toBeLessThanOrEqual",
-  "toContain",
-]);
 
 /** In a unit `test`, a matcher's argument must be a value the subject can
  *  meet, as an `==` operand must (for `toContain`, one the collection can
