@@ -132,19 +132,53 @@ export function withScreenTexts(ui: UiIR): {
 
   // --- A value position: whatever is read here is used. ---------------------
   const value = (e: ExprIR, site: Site): void => {
-    if (e.kind === "ref") {
-      const c = read(e, site);
-      if (c) c.used = true;
-      return;
+    switch (e.kind) {
+      case "ref": {
+        const c = read(e, site);
+        if (c) c.used = true;
+        return;
+      }
+      case "call":
+        effect(e, site);
+        return;
+      case "lambda":
+        lambda(e, site, value);
+        return;
+      case "binary":
+        // Whether a text is there at all is the same question in every language.
+        if (e.op === "==" || e.op === "!=") {
+          if (e.left.kind === "ref" && isEmptyText(e.right)) return;
+          if (e.right.kind === "ref" && isEmptyText(e.left)) return;
+        }
+        walkExprChildren(e, { expr: (c) => value(c, site) });
+        return;
+      case "literal":
+      case "this":
+      case "id":
+      case "action-ref":
+      case "modelText":
+      case "member":
+      case "method-call":
+      case "new":
+      case "object":
+      case "list":
+      case "authz-filter":
+      case "exists":
+      case "paren":
+      case "unary":
+      case "ternary":
+      case "coalesce":
+      case "convert":
+      case "duration":
+      case "i18nFormat":
+      case "match":
+        walkExprChildren(e, { expr: (c) => value(c, site) });
+        return;
+      default: {
+        const _exhaustive: never = e;
+        void _exhaustive;
+      }
     }
-    // Whether a text is there at all is the same question in every language.
-    if (e.kind === "binary" && (e.op === "==" || e.op === "!=")) {
-      if (e.left.kind === "ref" && isEmptyText(e.right)) return;
-      if (e.right.kind === "ref" && isEmptyText(e.left)) return;
-    }
-    if (e.kind === "call") effect(e, site);
-    else if (e.kind === "lambda") lambda(e, site, value);
-    else walkExprChildren(e, { expr: (c) => value(c, site) });
   };
 
   const lambda = (
@@ -228,8 +262,30 @@ export function withScreenTexts(ui: UiIR): {
       case "lambda":
         lambda(e, site, (body, inner) => shown(body, inner, role));
         return;
-      default:
+      // An element, or a value whose text is data.
+      case "call":
+      case "literal":
+      case "this":
+      case "id":
+      case "action-ref":
+      case "modelText":
+      case "member":
+      case "method-call":
+      case "new":
+      case "object":
+      case "list":
+      case "authz-filter":
+      case "exists":
+      case "unary":
+      case "binary":
+      case "duration":
+      case "i18nFormat":
         value(e, site);
+        return;
+      default: {
+        const _exhaustive: never = e;
+        void _exhaustive;
+      }
     }
   };
 
@@ -284,33 +340,53 @@ export function withScreenTexts(ui: UiIR): {
   const statements = (body: readonly StmtIR[], outer: Site): void => {
     let site = outer;
     for (const s of body) {
-      if (s.kind === "let") {
-        const c = carrier(s.name, site.where);
-        flowsInto(c, s.expr, site);
-        site = { ...site, scope: new Map([...site.scope, [s.name, c] as const]) };
-      } else if (s.kind === "assign" && s.target.segments.length === 1) {
-        const c = site.scope.get(s.target.segments[0]!);
-        if (c) flowsInto(c, s.value, site);
-        else value(s.value, site);
-      } else if (s.kind === "call" && s.name === "toast" && s.args[0]) {
-        shown(s.args[0], site, TOAST_ROLE);
-      } else if (s.kind === "expression") {
-        value(s.expr, site);
-      } else if (s.kind === "variant-match") {
-        value(s.subject, site);
-        for (const arm of s.arms) {
-          const scope = arm.binding
-            ? new Map([...site.scope, [arm.binding, null] as const])
-            : site.scope;
-          statements(arm.body, { ...site, scope });
+      switch (s.kind) {
+        case "let": {
+          const c = carrier(s.name, site.where);
+          flowsInto(c, s.expr, site);
+          site = { ...site, scope: new Map([...site.scope, [s.name, c] as const]) };
+          break;
         }
-        statements(s.elseBody ?? [], site);
-      } else {
-        walkStmtChildren(
-          s,
-          (e) => value(e, site),
-          (nested) => statements([nested], site),
-        );
+        case "assign": {
+          const [name, ...rest] = s.target.segments;
+          const c = rest.length === 0 && name !== undefined ? site.scope.get(name) : undefined;
+          if (c) flowsInto(c, s.value, site);
+          else value(s.value, site);
+          break;
+        }
+        case "call":
+          if (s.name === "toast" && s.args[0]) shown(s.args[0], site, TOAST_ROLE);
+          else for (const arg of s.args) value(arg, site);
+          break;
+        case "variant-match":
+          value(s.subject, site);
+          for (const arm of s.arms) {
+            const scope = arm.binding
+              ? new Map([...site.scope, [arm.binding, null] as const])
+              : site.scope;
+            statements(arm.body, { ...site, scope });
+          }
+          statements(s.elseBody ?? [], site);
+          break;
+        case "if":
+          value(s.cond, site);
+          statements(s.thenBody, site);
+          statements(s.elseBody ?? [], site);
+          break;
+        case "precondition":
+        case "requires":
+        case "expression":
+        case "add":
+        case "remove":
+        case "return":
+        case "emit":
+        case "append":
+          walkStmtChildren(s, (e) => value(e, site));
+          break;
+        default: {
+          const _exhaustive: never = s;
+          void _exhaustive;
+        }
       }
     }
   };
