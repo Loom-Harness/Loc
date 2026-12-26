@@ -33,7 +33,8 @@ import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
-import { aggregateModule, historyWireModule, NODE_MODULES } from "../layout.js";
+import { readOnlyRow } from "../gates-builder.js";
+import { historyWireModule, NODE_MODULES } from "../layout.js";
 import { servedHistoryLines, servedParam } from "../read-record.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
 
@@ -228,7 +229,7 @@ const historyWireName = (agg: { name: string }): string => `${lowerFirst(agg.nam
 export function renderHistoryWire(ctx: BoundedContextIR, agg: EnrichedAggregateIR): string {
   // A recorded entry names the row it is of to the answer that holds it.
   const served = servedHistoryLines(agg, ctx);
-  const row = refType(tsNamed(aggregateModule(agg.name), agg.name));
+  const row = readOnlyRow(agg, ctx);
   const snapshotValue = ref(history("auditSnapshotValue"));
   const keys = historyDiffFields(ctx.payloads, agg).map((f) => JSON.stringify(f.name));
   return lines(

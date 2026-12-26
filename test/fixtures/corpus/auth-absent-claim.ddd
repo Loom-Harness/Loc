@@ -1,13 +1,7 @@
-// An OPTIONAL user claim through the dev-stub `x-dev-claims` header
-// (docs/auth.md → "Dev-stub verifier"): a principal that carries it reaches
-// `currentUser` with it, and a principal that omits it is the principal
-// LACKING it — on every backend.
-//
-// The header's carried set is one classifier (`src/util/dev-claims.ts`) with
-// one reader per backend.  An optional claim present in the header must land
-// on `currentUser`, so the gate it guards admits the caller that holds it and
-// refuses the caller that lacks it.  A backend that drops the claim refuses
-// both; one that keeps a stale value admits both.
+// An OPTIONAL user claim: a principal whose token carries it reaches
+// `currentUser` with it, so the gate it guards admits them, and a principal
+// whose token omits it LACKS it and is refused.  A backend that drops the claim
+// refuses both; one that gives it a default value admits both.
 system AbsentClaim {
   user {
     id: string

@@ -227,11 +227,15 @@ const STORAGE: Readonly<Record<string, (t: string) => Point>> = {
   document: (t) => ({ body: holder(t), resource: "shape: { H: document }" }),
   embedded: (t) => ({ body: holder(t), resource: "shape: { H: embedded }" }),
   mikroorm: (t) => ({ body: holder(t), platform: "node { persistence: mikroorm }" }),
-  eventLog: (t) => ({
-    body: `event E { h: H id f: ${t} } aggregate H persistedAs: eventLog { f: ${t} create open(v: ${t}) { emit E { h: id, f: v } } apply(e: E) { f := e.f } }`,
+  eventLog: (t) => ({ body: stream(t), eventLog: true }),
+  eventLogMikroorm: (t) => ({
+    body: stream(t),
     eventLog: true,
+    platform: "node { persistence: mikroorm }",
   }),
 };
+const stream = (t: string): string =>
+  `event E { h: H id f: ${t} } aggregate H persistedAs: eventLog { f: ${t} create open(v: ${t}) { emit E { h: id, f: v } } apply(e: E) { f := e.f } destroy { } }`;
 const holder = (t: string): string =>
   `aggregate H is optimisticallyConcurrent has crud { f: ${t} contains lines: Line[] entity Line { label: string } }`;
 
@@ -486,7 +490,7 @@ export function pageCells(): Cell[] {
       body: `error Taken { why: string } aggregate H is optimisticallyConcurrent has crud { name: string ${field} operation rename(to: string): H or Taken { if to == "" { fail Taken { why: "empty" } } name := to return this } }`,
     })}\nlanguage L { term H { plural: Hs } }`,
   });
-  const at = (body: string): string => `page P { route: "/p/:id" ${body} }`;
+  const at = (body: string): string => `page P(id: H id) { route: "/p/:id" ${body} }`;
   const slots = Object.entries(PAGE_SLOTS).flatMap(([slot, body]) =>
     Object.entries({ text: '"plain"', read: "a" }).map(([what, x]) =>
       cell(

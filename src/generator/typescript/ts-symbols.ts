@@ -179,6 +179,8 @@ const TS_SYM = {
   HTTPException: tsNamed("hono/http-exception", "HTTPException"),
   OpenAPIHono: tsNamed("@hono/zod-openapi", "OpenAPIHono"),
   DomainError: tsNamed(NODE_MODULES.errors, "DomainError"),
+  assertKept: tsNamed(NODE_MODULES.errors, "assertKept"),
+  InvariantError: tsNamed(NODE_MODULES.errors, "InvariantError"),
   storedMoney: tsNamed(NODE_MODULES.storedNumbers, "storedMoney"),
   storedDecimal: tsNamed(NODE_MODULES.storedNumbers, "storedDecimal"),
   finite: tsNamed(NODE_MODULES.storedNumbers, "finite"),
@@ -190,6 +192,7 @@ const TS_SYM = {
   ValueObjectInvariantError: tsNamed(NODE_MODULES.errors, "ValueObjectInvariantError"),
   DisallowedError: tsNamed(NODE_MODULES.errors, "DisallowedError"),
   ForbiddenError: tsNamed(NODE_MODULES.errors, "ForbiddenError"),
+  withoutParams: tsNamed(NODE_MODULES.errors, "withoutParams"),
   serve: tsNamed(NODE_MODULES.route, "serve"),
   ExternHandlerError: tsNamed(NODE_MODULES.errors, "ExternHandlerError"),
   beginEffectKeys: tsNamed(resourceModule("api-clients"), "beginEffectKeys"),
@@ -220,8 +223,6 @@ const TS_SYM = {
   Caller: tsNamed(NODE_MODULES.store, "Caller"),
   Actor: tsNamed(NODE_MODULES.row, "Actor"),
   HandedWork: tsNamed(NODE_MODULES.work, "HandedWork"),
-  storedRow: tsNamed(NODE_MODULES.row, "storedRow"),
-  isStored: tsNamed(NODE_MODULES.row, "isStored"),
   Loaded: tsNamed(NODE_MODULES.row, "Loaded"),
   Changed: tsNamed(NODE_MODULES.row, "Changed"),
   Acted: tsNamed(NODE_MODULES.row, "Acted"),
@@ -232,7 +233,10 @@ const TS_SYM = {
   ResultOf: tsNamed(NODE_MODULES.row, "ResultOf"),
   gatedAsync: tsNamed(NODE_MODULES.gate, "gatedAsync"),
   own: tsNamed(NODE_MODULES.work, "own"),
-  assertSettled: tsNamed(NODE_MODULES.gate, "assertSettled"),
+  assertPassed: tsNamed(NODE_MODULES.gate, "assertPassed"),
+  stored: tsNamed(NODE_MODULES.gate, "stored"),
+  pass: tsNamed(NODE_MODULES.gate, "pass"),
+  change: tsNamed(NODE_MODULES.gate, "change"),
 } as const;
 
 type Name = keyof typeof TS_SYM;

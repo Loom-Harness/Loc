@@ -111,8 +111,8 @@ describe("briefs on the exit fixture", () => {
     expect(gate).toBeGreaterThan(0);
     expect(load).toBeGreaterThan(gate);
     const ladder = GOLDEN.filter((e) => e.path === "/api/invoices/{id}/write_off");
-    expect(ladder.map((e) => e.status)).toEqual([204, 403, 404, 204]);
-    expect((ladder[1]!.body as { code: string }).code).toBe("problem.forbidden");
+    expect(ladder.map((e) => e.status)).toEqual([204, 401, 403, 404, 204]);
+    expect((ladder[2]!.body as { code: string }).code).toBe("problem.forbidden");
     expect(await brief("Invoice.update")).not.toContain("requires");
   });
 

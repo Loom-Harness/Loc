@@ -24,6 +24,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
+import { hasObservers } from "../ir/util/has-observers.js";
 import { fieldMask } from "../ir/util/mask-of.js";
 import { declaredRoleGrants } from "../ir/util/role-names.js";
 import { aggregatesAskedByScopes } from "../ir/util/scope-asks.js";
@@ -470,9 +471,7 @@ function foldTable(
 /** Who the model lets read the recorded changes of `agg`'s rows. */
 function trailOf(ctx: BoundedContextIR, agg: AggregateIR): readonly ExprIR[] | undefined {
   const lines = ctx.policyReadGates.filter((g) => g.aggregate === AUDIT_ENTRY_AGGREGATE);
-  return lines.length > 0 && (agg.observers ?? []).length > 0
-    ? lines.map((g) => g.gate)
-    : undefined;
+  return lines.length > 0 && hasObservers(agg) ? lines.map((g) => g.gate) : undefined;
 }
 
 /** The fields some caller may not read.  The tenant field `tenantOwned` adds is
@@ -551,13 +550,15 @@ function writeGates(ctx: BoundedContextIR, agg: AggregateIR): WriteGates {
 const gated = (w: WriteGates) =>
   [...w.insert, ...w.update, ...w.delete].some((way) => way.length > 0);
 
-/** The body's own top-level `requires`.  A gate that guards the write of one
- *  masked field is not a gate on the operation. */
+/** The body's own top-level `requires`.  A gate a mask puts on the operation is
+ *  not a gate of its own. */
 function requiresOf(
   stmts: readonly { readonly kind: string; readonly expr?: unknown; readonly maskOf?: unknown }[],
 ): ExprIR[] {
   return stmts.flatMap((s) =>
-    s.kind === "requires" && !("maskWriteOf" in s) ? [s.expr as ExprIR] : [],
+    s.kind === "requires" && !("maskWriteOf" in s) && !("maskLookup" in s)
+      ? [s.expr as ExprIR]
+      : [],
   );
 }
 

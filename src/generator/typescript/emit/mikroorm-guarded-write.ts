@@ -33,6 +33,9 @@ export function mikroPreconditionGuardedWrite(
   const where = `{ id: aggregate.id as string${guard ? `, ${mikroPrecondition(guard)}` : ""} }`;
   return [
     ...expectedLocalLine(agg, "aggregate", "    "),
+    `    if (isNew) {`,
+    `      await em.insert(${opts.row}, ${opts.insertValues});`,
+    `    } else {`,
     // The save's statements are scoped by the row's id and the predicate alone,
     // so they bypass the read scope: an aggregate the caller loaded `ignoring` a
     // filter must still be savable, and a soft-deleted row must still be found
@@ -42,11 +45,8 @@ export function mikroPreconditionGuardedWrite(
     // every update is refused there is nothing to tell apart, and the lock would
     // need the UPDATE right the runtime role loses on such a table
     // (`renderRuntimeGrants`).
-    `    const existing = await em.findOne(${opts.tableRow}, { id: aggregate.id as string }, { filters: false${refusesAlways(agg, "update") ? "" : `, lockMode: ${T.LockMode}.PESSIMISTIC_WRITE`} });`,
-    `    if (existing === null) {`,
-    rowGone("      ", `${T.isStored}(aggregate)`, agg.name),
-    `      await em.insert(${opts.row}, ${opts.insertValues});`,
-    `    } else {`,
+    `      const existing = await em.findOne(${opts.tableRow}, { id: aggregate.id as string }, { filters: false${refusesAlways(agg, "update") ? "" : `, lockMode: ${T.LockMode}.PESSIMISTIC_WRITE`} });`,
+    rowGone("      ", "existing === null", agg.name),
     `      const affected = await em.nativeUpdate(${opts.row}, ${where}, ${opts.updateSet}, { filters: false });`,
     `      if (affected === 0) {`,
     ...failureLines(
@@ -76,7 +76,7 @@ export function mikroPreconditionDeleteMethod(
   const param = token ? `, ${reads ? EXPECTED_PARAM : `_${EXPECTED_PARAM}`}?: number` : "";
   const where = `{ id: id as string${guard ? `, ${mikroPrecondition(guard)}` : ""} }`;
   return [
-    `  async delete(id: ${opts.idType}${param}): Promise<void> {`,
+    `  async #delete(id: ${opts.idType}${param}): Promise<void> {`,
     ...(reads
       ? [
           `    const writer = await this.findById(id);`,
@@ -116,7 +116,7 @@ export function mikroRowVersionDeleteMethod(
 ): string[] {
   const where = `{ id: id as string, ...(expectedVersion === undefined ? {} : { rowVersion: expectedVersion }) }`;
   return [
-    `  async delete(id: ${opts.idType}, expectedVersion?: number): Promise<void> {`,
+    `  async #delete(id: ${opts.idType}, expectedVersion?: number): Promise<void> {`,
     ...deleteLines(
       [
         `    const deleted = await em.nativeDelete(${opts.row}, ${where}, { filters: false });`,

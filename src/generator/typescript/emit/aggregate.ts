@@ -10,6 +10,7 @@ import {
 } from "../../../ir/enrich/wire-projection.js";
 import { aggregateImportedFields } from "../../../ir/plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
+import { invariantBreakIsDefect } from "../../../ir/plan/invariant-answer.js";
 import { unprintedMembers } from "../../../ir/plan/mask-points.js";
 import { type FoldRowZero, foldStart } from "../../../ir/plan/projection-fold.js";
 import { snapshottedAggregates } from "../../../ir/plan/snapshot.js";
@@ -61,7 +62,13 @@ import { constructionSeededFields } from "../../construction-default.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
 import { TS_NUMERIC } from "../numeric-codec.js";
 import { tsProvSibling } from "../prov-names.js";
-import { renderTsExpr, renderTsType } from "../render-expr.js";
+import {
+  ownList,
+  ownListOf,
+  readOnlyListType,
+  renderTsExpr,
+  renderTsType,
+} from "../render-expr.js";
 import { domainTypeRef } from "../render-module-expr.js";
 import {
   declarationSubRegion,
@@ -279,7 +286,7 @@ export function renderAggregate(
       // The errors the body throws: each reference is a symbol, so the import
       // names exactly those the body spells.
       tsImportSlot(NODE_MODULES.errors, {
-        order: ["DisallowedError", "DomainError", "ForbiddenError"],
+        order: ["DisallowedError", "DomainError", "ForbiddenError", "assertKept"],
       }),
       hasProv ? `import { type ProvLineage } from "${NODE_MODULES.provenance}";` : null,
       hasDomainTrace ? `import { requestLog } from "${obsModule("als")}";` : null,
@@ -463,6 +470,15 @@ function renderEntity(
   crossOrg: ReadonlySet<StmtIR> = new Set(),
 ): string {
   const assertName = invariantHelperName(e);
+  // The check after `op`'s body.  A break there is the model's bug, except
+  // after an update that only stores what the request carried
+  // (`invariantBreakIsDefect`).
+  const assertAfter = (op: OperationIR): string => {
+    const check = `this.${assertName}(${emitTrace ? JSON.stringify(op.name) : ""})`;
+    return e.invariants.length > 0 && invariantBreakIsDefect(op)
+      ? `${T.assertKept}(${JSON.stringify(`${e.name}.${op.name}`)}, () => ${check})`
+      : check;
+  };
   const unprinted = unprintedMembers(
     e,
     ctx.valueObjects,
@@ -607,7 +623,9 @@ function renderEntity(
     );
   }
   for (const f of e.fields) {
-    ctorAssignments.push(`    this.${tsBackingSlot(f.name)} = state.${f.name};`);
+    ctorAssignments.push(
+      `    this.${tsBackingSlot(f.name)} = ${ownList(`state.${f.name}`, f.type)};`,
+    );
   }
   for (const f of provFields) {
     ctorAssignments.push(
@@ -626,9 +644,14 @@ function renderEntity(
   // here, so trace-on passes the sentinel "<init>" so the
   // invariant_evaluated lines for ctor runs are distinguishable from
   // in-operation evaluations.
+  // A root is constructed from a create's input, which the rules refuse; a part
+  // is only ever built by a body, whose break is a bug.
+  const initCheck = `this.${assertName}(${emitTrace ? '"<init>"' : ""})`;
   ctorAssignments.push(
     "    if (!skipInvariants) {",
-    emitTrace ? `      this.${assertName}("<init>");` : `      this.${assertName}();`,
+    e.isRoot || e.invariants.length === 0
+      ? `      ${initCheck};`
+      : `      ${T.assertKept}(${JSON.stringify(e.name)}, () => ${initCheck});`,
     "    }",
   );
 
@@ -640,8 +663,9 @@ function renderEntity(
     );
   }
   for (const f of e.fields) {
+    const type = renderTsType(f.type);
     getters.push(
-      `  get ${DOMAIN_NAMES.ts.field(f.name)}(): ${renderTsType(f.type)} { return this.${tsBackingSlot(f.name)}; }`,
+      `  get ${DOMAIN_NAMES.ts.field(f.name)}(): ${e.isRoot ? type : readOnlyListType(type, f.type)} { return this.${tsBackingSlot(f.name)}; }`,
     );
   }
   for (const f of provFields) {
@@ -656,7 +680,7 @@ function renderEntity(
   }
   for (const d of e.derived) {
     getters.push(
-      `  get ${DOMAIN_NAMES.ts.field(d.name)}(): ${renderTsType(d.type)} { return ${renderTsExpr(d.expr)}; }`,
+      `  get ${DOMAIN_NAMES.ts.field(d.name)}(): ${renderTsType(d.type)} { return ${ownListOf(renderTsExpr(d.expr), d.expr, d.type)}; }`,
     );
   }
   // `JSON.stringify` would send every stored field, masked and `secret` ones
@@ -698,7 +722,9 @@ function renderEntity(
     // Expression form stays the single-line `{ return expr; }` (byte-identical);
     // block form (domain-services.md rev. 4) emits its lowered statements.
     if ("expr" in fn.body) {
-      return [`${head} { return ${renderTsExpr(fn.body.expr, foldCtx)}; }`];
+      return [
+        `${head} { return ${ownListOf(renderTsExpr(fn.body.expr, foldCtx), fn.body.expr, fn.returnType)}; }`,
+      ];
     }
     return [`${head} {`, renderTsStatements(fn.body.stmts, false, undefined, foldCtx), `  }`];
   });
@@ -720,6 +746,9 @@ function renderEntity(
     );
   }
 
+  // A returned `error` variant discards what the body did to the row, so the
+  // state it leaves behind is never kept and no rule judges it.
+  const errorTags = new Set(ctx.payloads.filter((p) => p.kind === "error").map((p) => p.name));
   const ops: string[] = [];
   // True when ANY op references currentUser — drives whether the
   // file imports the User type from auth/.  Per-op signatures still
@@ -798,7 +827,7 @@ function renderEntity(
         ops.push(`    return this.${hookName}(${callArgs});`);
       } else {
         ops.push(`    this.${hookName}(${callArgs});`);
-        ops.push(emitTrace ? `    this.${assertName}("${op.name}");` : `    this.${assertName}();`);
+        ops.push(`    ${assertAfter(op)};`);
       }
       ops.push("  }");
       ops.push("");
@@ -852,10 +881,9 @@ function renderEntity(
       ...(crossOrg.size > 0 ? { crossOrg } : {}),
       ...(op.returnType && e.invariants.length > 0
         ? {
-            assertBeforeReturn: emitTrace
-              ? `this.${assertName}("${op.name}")`
-              : `this.${assertName}()`,
+            assertBeforeReturn: assertAfter(op),
             assertReturnType: retType,
+            discardingReturns: errorTags,
           }
         : {}),
       ...(selfArm?.shape === "record"
@@ -901,7 +929,7 @@ function renderEntity(
     if (body.length > 0) ops.push(body);
     if (e.builtin) ops.push(`    this._runtimeEffect = ${JSON.stringify(op.name)};`);
     if (!op.returnType) {
-      ops.push(emitTrace ? `    this.${assertName}("${op.name}");` : `    this.${assertName}();`);
+      ops.push(`    ${assertAfter(op)};`);
     }
     ops.push("  }");
     ops.push("");

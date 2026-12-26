@@ -18,6 +18,17 @@ change a row:
 - Every operation gets a function, gated or not.
 - Every act is awaited, because a gate may ask the database. `save` refuses a
   row an act is still running on.
+- `insert` only inserts and `save` only updates. A `save` that finds its row gone, because
+  another request removed it, answers 404 (409 for a row with a version) and brings
+  nothing back.
+- The gates module also records at run time what each row has passed (`kit/node/platform/gate.ts`),
+  and `insert`, `save` and `remove` refuse a row without that record. An alias, an `any` or
+  an array of a wider type compiles, and gets nothing stored.
+- A row whose operation failed partway is not stored any more, since some of its fields may
+  be assigned already: load it again. A refusal by the gate leaves the row as it was.
+- The repository class itself takes and answers these types, so nothing gets a row
+  another way by naming the class. The class instance stays inside the store and the gates
+  module.
 - The generic update is gated by its own `requires`, judged on the merged
   values. A caller who sends a field they cannot read is refused
   ([masked fields](../auth.md#masked-fields-and-the-generated-update)).

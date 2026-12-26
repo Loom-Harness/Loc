@@ -30,8 +30,8 @@ describe("a bare word as a closed-vocabulary argument", () => {
     expect(await codes("primary")).toEqual(["loom.page-primitive-unknown-arg-value"]);
   });
 
-  it("admits the string, and a state read", async () => {
+  it("admits the string, and no computed value, which every pack drops", async () => {
     expect(await codes('"primary"')).toEqual([]);
-    expect(await codes("v")).toEqual([]);
+    expect(await codes("v")).toEqual(["loom.page-primitive-arg-form"]);
   });
 });

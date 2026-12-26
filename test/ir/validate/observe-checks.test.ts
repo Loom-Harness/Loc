@@ -7,6 +7,7 @@ import { diagMessage } from "../../../src/diagnostics/messages.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { observerAppends } from "../../../src/ir/plan/observers.js";
+import { loweredAggregate } from "../../../src/ir/types/lowered.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { diagText } from "../../_helpers/diagnostics.js";
 import { parseString } from "../../_helpers/parse.js";
@@ -217,7 +218,7 @@ describe("observe: command and currentUser.copy", () => {
   it("binds command and the caller copy in an observer body", async () => {
     const { agg, parsed } = await order(OBSERVE);
     expect(parsed.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
-    const o = agg.observers![0]!;
+    const o = loweredAggregate(agg).observers![0]!;
     expect(o.guard).toMatchObject({
       kind: "member",
       member: "isPublic",

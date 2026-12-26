@@ -59,7 +59,7 @@ export function hydrateRootExpr(
   for (const c of agg.contains) {
     fields.push(`${c.name}`);
   }
-  return markLoaded(agg, ctx, `${T.storedRow}(${agg.name}._rehydrate({ ${fields.join(", ")} }))`);
+  return markLoaded(agg, ctx, `${agg.name}._rehydrate({ ${fields.join(", ")} })`);
 }
 
 /** Construct one value object from a child-collection row.  Each VO field
@@ -104,7 +104,7 @@ export function hydrateConcreteFromSharedRow(
   for (const c of agg.contains) {
     fields.push(`${c.name}: ${c.collection ? "[]" : "null"}`);
   }
-  return markLoaded(agg, ctx, `${T.storedRow}(${agg.name}._rehydrate({ ${fields.join(", ")} }))`);
+  return markLoaded(agg, ctx, `${agg.name}._rehydrate({ ${fields.join(", ")} })`);
 }
 
 function provHydrateEntries(fields: FieldIR[], rowVar: string): string[] {
@@ -380,5 +380,5 @@ export function hydrateRootForFindAllExpr(
       fields.push(`${c.name}: ${c.name}ByParent.get(${rowVar}.id) ?? null`);
     }
   }
-  return markLoaded(agg, ctx, `${T.storedRow}(${agg.name}._rehydrate({ ${fields.join(", ")} }))`);
+  return markLoaded(agg, ctx, `${agg.name}._rehydrate({ ${fields.join(", ")} })`);
 }
