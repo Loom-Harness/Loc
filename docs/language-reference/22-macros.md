@@ -402,7 +402,7 @@ if (handlerResult.type === "Unsettled") throw rollback;   // 409 problem+json, n
 ```
 ::: end
 
-An operation with a `when` guard whose gates read no parameter gets a **permission query**: a `queryHandler can<Op><Agg>` that answers whether the operation would run now, through [`can`](05-expressions.md#can--the-permission-query), as the record `payload CanResult { allowed: bool }`. The record is spliced once per context that has one, unless the context declares its own `CanResult`. `routes` sends its record `Can<Op><Agg> { id }` at `GET /<aggs>/{id}/can_<op>`, the slot a UI asks before it enables the operation's button. An operation whose gate reads a parameter has no permission query, since there is nothing to ask before its arguments exist: its button stays enabled and its submit answers 403 or 409 itself.
+An operation with a `when` guard whose gates read no parameter gets a **permission query**: a `queryHandler can<Op><Agg>` that answers whether the operation would run now, through [`can`](05-expressions.md#can--the-permission-query), as the record `payload CanResult { allowed: bool }`. The record is spliced once per context that has one, unless the context declares its own `CanResult`. `routes` sends its record `Can<Op><Agg> { id }` at `GET /<aggs>/{id}/can_<op>`, the slot a UI asks before it enables the operation's button. An operation whose gate reads a parameter has no permission query, since there is nothing to ask before its arguments exist: its button stays enabled and its submit answers 403 or 409 itself. So does one whose gate looks up other rows with `exists`, because the query answers from the row alone.
 
 ::: tabs macro
 == written

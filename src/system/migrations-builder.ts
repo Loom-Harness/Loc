@@ -47,7 +47,9 @@ import {
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
 import {
   eventCompatibility,
+  eventStreams,
   movedStoredEvents,
+  orphanedStreams,
   recordedStoredEvents,
   storedEventShapes,
 } from "../ir/plan/stored-events.js";
@@ -3595,13 +3597,18 @@ export function deltaPending(d: MigrationDelta): boolean {
 
 /** The shapes a snapshot records beside its columns, spelled for comparison;
  *  a kind it does not record is absent. */
-function storedShapesOf(s: SchemaSnapshot): { json?: string; concretes?: string } {
+function storedShapesOf(s: SchemaSnapshot): {
+  json?: string;
+  concretes?: string;
+  streams?: string;
+} {
   const shared = s.tables.filter((t) => t.inheritance?.concretes !== undefined);
   return {
     ...(s.storedJson ? { json: JSON.stringify(s.storedJson) } : {}),
     ...(shared.length > 0
       ? { concretes: JSON.stringify(shared.map((t) => [t.schema, t.name, t.inheritance])) }
       : {}),
+    ...(s.eventStreams ? { streams: JSON.stringify(s.eventStreams) } : {}),
   };
 }
 
@@ -3888,6 +3895,15 @@ function buildMigrationsIn(
       chains
         .filter((u) => u.kind === "context")
         .map((u) => [u.name, baselineOf.get(keyOf(u))?.storedEvents ?? []]),
+    ),
+    options.tableRenameIntents ?? [],
+  );
+  const orphaned = orphanedStreams(
+    allSystemContexts,
+    new Map(
+      chains
+        .filter((u) => u.kind === "context")
+        .map((u) => [u.name, baselineOf.get(keyOf(u))?.eventStreams ?? []]),
     ),
     options.tableRenameIntents ?? [],
   );
@@ -4294,7 +4310,13 @@ function buildMigrationsIn(
     const storedNow =
       unit.kind === "context" ? unit.module.contexts.flatMap(storedEventShapes) : [];
     const storedWas = (unit.kind === "context" && storedBefore.get(unit.name)) || [];
-    const unreadable = eventCompatibility(storedWas, storedNow);
+    const unreadable = [
+      ...eventCompatibility(storedWas, storedNow),
+      ...((unit.kind === "context" && orphaned.get(unit.name)) || []).map(
+        (s) =>
+          `${s}: its events are in the log, and nothing declared reads them. If it was renamed, add the step \`${s} -> <new name>\` to a migration block`,
+      ),
+    ];
     if (unreadable.length > 0 && !moduleAllowDestructive) {
       const refusal = new MigrationStoredEventError(m.name, unreadable);
       if (!options.destructiveRefusals) throw refusal;
@@ -4312,10 +4334,12 @@ function buildMigrationsIn(
     refuse("loom.migration-stored-json", jsonPlan.refusals);
     refuse("loom.migration-shared-table-rows", sharedPlan.refusals);
     const stored = recordedStoredEvents(storedWas, storedNow);
+    const streams = unit.kind === "context" ? unit.module.contexts.flatMap(eventStreams) : [];
     const stamped: SchemaSnapshot = {
       ...next,
       ...(appliedOut.length > 0 ? { appliedDataMigrations: appliedOut } : {}),
       ...(stored.length > 0 ? { storedEvents: stored } : {}),
+      ...(streams.length > 0 ? { eventStreams: streams } : {}),
     };
     out.push({
       chain: unit.kind,

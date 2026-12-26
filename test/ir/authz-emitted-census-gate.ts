@@ -1329,6 +1329,22 @@ describeNode(
   },
 );
 
+// `#stored` reads past the caller's scope, so its row may reach an observer only.
+describe("the unscoped read of a stored row", () => {
+  it.each(["tenant-named-gate", "principal-copy"])(
+    "is private, and called for an observer's `persisted` alone: %s",
+    async (key) => {
+      const files = await filesOf(`corpus/${key}`, VARIANTS.find((v) => v.id === "node")!);
+      const text = [...files].filter(([p]) => p.endsWith(".repository.ts")).map(([, t]) => t);
+      const uses = text.join("\n").match(/^.*\bstored\(id.*$|^.*#stored\(.*$/gm) ?? [];
+      const calls = uses.filter((l) => !/^ {2}async #stored\(id: /.test(l));
+      expect(calls.length).toBeGreaterThan(0);
+      for (const l of calls) expect(l).toMatch(/^ {4}const persisted = .*this\.#stored\(/);
+    },
+    TIMEOUT,
+  );
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 4. The pin redirect.
 // ─────────────────────────────────────────────────────────────────────────────

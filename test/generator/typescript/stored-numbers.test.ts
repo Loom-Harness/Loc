@@ -11,7 +11,7 @@ import {
   storedNumberFunctions,
 } from "../../../src/generator/typescript/numeric-codec.js";
 
-const ALL = new Set(["storedMoney", "storedDecimal", "finite"]);
+const ALL = new Set(["storedMoney", "storedDecimal", "finite", "storable"]);
 
 class DomainError extends Error {
   static arithmeticOverflow(): DomainError {
@@ -23,6 +23,7 @@ interface Emitted {
   storedMoney(v: Decimal): string;
   storedDecimal(v: number): string;
   finite<T>(v: T): T;
+  storable<T extends object>(event: T): T;
 }
 
 function emitted(): Emitted {
@@ -55,6 +56,19 @@ describe("the text a stored number takes (RS-49)", () => {
     expect(m.storedMoney(new Decimal("-999999999999999.9999"))).toBe("-999999999999999.9999");
     for (const v of ["999999999999999.99995", "1e15", "-1e15", "Infinity", "-Infinity", "NaN"])
       expect(() => m.storedMoney(new Decimal(v)), v).toThrow(refused);
+  });
+
+  it("refuses an event that holds one, at any depth, and answers any other as it is", () => {
+    const event = { type: "Rated", at: new Date(0), by: 1.5, none: null, all: [new Decimal("2")] };
+    expect(m.storable(event)).toBe(event);
+    for (const held of [
+      { by: Number.NaN },
+      { by: Number.POSITIVE_INFINITY },
+      { all: [1, Number.NEGATIVE_INFINITY] },
+      { rate: { by: Number.NaN } },
+      { pay: new Decimal("Infinity") },
+    ])
+      expect(() => m.storable({ type: "Rated", ...held })).toThrow(refused);
   });
 
   it("refuses a decimal that is not finite, and no finite one", () => {

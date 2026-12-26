@@ -334,6 +334,25 @@ describe("a malformed custom design pack is refused as loom.design-pack-invalid"
     expect(await irErrors(reactSystem(dir))).toEqual([]);
   });
 
+  it("a frame primitive the pack has no template for is refused where the ui uses it", async () => {
+    const dir = brokenPack("mantine/v9", () => {});
+    const framed = reactSystem(dir)
+      .replace(
+        /ui WebApp [\s\S]*?\n {2}\}/,
+        `ui WebApp {
+    frame: Frame { nav: Nav { NavLink { Start(), label: "Start" } } }
+    page Start { route: "/" body: Text { "x" } }
+  }`,
+      )
+      .replace("ui: WebApp { SalesApi: api }", "ui: WebApp");
+    const errors = await irErrors(framed);
+    expect(errors.map((e) => e.code)).toEqual(["loom.design-pack-invalid"]);
+    expect(errors[0]!.message).toContain(dir);
+    for (const name of ["primitive-frame", "primitive-nav", "primitive-nav-link"])
+      expect(errors[0]!.message).toContain(`missing template ${name},`);
+    expect(errors[0]!.message).not.toContain("primitive-subframe");
+  });
+
   it("a custom pack of the wrong format is loom.design-pack-format-mismatch", async () => {
     const dir = brokenPack("coreComponents/v3", () => {});
     const errors = await irErrors(reactSystem(dir));

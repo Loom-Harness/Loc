@@ -9,6 +9,7 @@ import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { branchAnswer } from "../../../../ir/plan/branch-answer.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
 import { crossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
+import { commandHandlerKey } from "../../../../ir/plan/effect-key.js";
 import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
@@ -30,6 +31,7 @@ import { FIND_ABSENT_DETAIL } from "../../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
 import { bodyActs } from "../body-acts.js";
 import { inTransaction, raiseCollected, sentHandlerLevel, WORK } from "../body-frame.js";
+import { requestKeyBase } from "../effect-key-builder.js";
 import {
   answerEmptyLine,
   answered,
@@ -86,7 +88,11 @@ export function startBody(at: {
     ? DOMAIN_NAMES.ts.binding(h.params[0]!.name)
     : `{ ${h.params.map((p) => `${p.name}: ${DOMAIN_NAMES.ts.binding(p.name)}`).join(", ")} }`;
   const fn = ref(tsNamed(start.dispatch.module, start.dispatch.fn));
-  const call = `${fn}(${WORK}, ${record}${start.dispatch.counted ? ", true" : ""})`;
+  const started = `${fn}(${WORK}, ${record}${start.dispatch.counted ? ", true" : ""})`;
+  // A keyed start takes the request's own key, so a retry repeats its effects.
+  const call = start.dispatch.keyed
+    ? `${T.runSent}(${requestKeyBase("__c", commandHandlerKey(ctx.name, h.name))}, () => ${started})`
+    : started;
   if (er) {
     out.push(
       `    const handlerResult = await ${call};`,

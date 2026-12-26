@@ -1,0 +1,3 @@
+{
+  "test/e2e/extern-component-build.test.ts#6de24dc58d :: ir-differs": {"n": 4, "why": "the page's Heading, a builder call the pass types a slot and lowering a component record; and three calls that fire an `action(T)` parameter and answer nothing (never): the IR, which has no type for \"no value\", carries its string placeholder"}
+}

@@ -17,11 +17,11 @@
       "path": "/api/orders/{id}/relay",
       "status": 422,
       "body": {
-        "code": "Shop.Order.rule.cheap",
+        "code": "Shop.Order.close.rule.cheap",
         "detail": "Cheap",
         "errors": [
           {
-            "code": "Shop.Order.rule.cheap",
+            "code": "Shop.Order.close.rule.cheap",
             "message": "Cheap",
             "pointer": ""
           }
@@ -38,11 +38,11 @@
       "path": "/api/orders/{id}/close-as",
       "status": 422,
       "body": {
-        "code": "Shop.Order.rule.cheap",
+        "code": "Shop.Order.close.rule.cheap",
         "detail": "Cheap",
         "errors": [
           {
-            "code": "Shop.Order.rule.cheap",
+            "code": "Shop.Order.close.rule.cheap",
             "message": "Cheap",
             "pointer": ""
           }
@@ -134,11 +134,11 @@
       "path": "/api/orders/{id}/relay",
       "status": 422,
       "body": {
-        "code": "Shop.Order.rule.cheap",
+        "code": "Shop.Order.close.rule.cheap",
         "detail": "Cheap",
         "errors": [
           {
-            "code": "Shop.Order.rule.cheap",
+            "code": "Shop.Order.close.rule.cheap",
             "message": "Cheap",
             "pointer": ""
           }
@@ -171,11 +171,11 @@
       "path": "/api/orders/{id}/close-here",
       "status": 422,
       "body": {
-        "code": "Shop.Order.rule.cheap",
+        "code": "Shop.Order.close.rule.cheap",
         "detail": "Cheap",
         "errors": [
           {
-            "code": "Shop.Order.rule.cheap",
+            "code": "Shop.Order.close.rule.cheap",
             "message": "Cheap",
             "params": {
               "limit": 5,
@@ -200,11 +200,11 @@
       "path": "/api/orders/{id}/close",
       "status": 422,
       "body": {
-        "code": "Shop.Order.rule.cheap",
+        "code": "Shop.Order.close.rule.cheap",
         "detail": "Cheap",
         "errors": [
           {
-            "code": "Shop.Order.rule.cheap",
+            "code": "Shop.Order.close.rule.cheap",
             "message": "Cheap",
             "params": {
               "limit": 5,
@@ -229,11 +229,11 @@
       "path": "/api/orders/{id}/close-around",
       "status": 422,
       "body": {
-        "code": "Shop.Order.rule.cheap",
+        "code": "Shop.Order.close.rule.cheap",
         "detail": "Cheap",
         "errors": [
           {
-            "code": "Shop.Order.rule.cheap",
+            "code": "Shop.Order.close.rule.cheap",
             "message": "Cheap",
             "params": {
               "limit": 5,
@@ -258,11 +258,11 @@
       "path": "/api/orders/{id}/close-around",
       "status": 422,
       "body": {
-        "code": "Shop.Order.rule.cheap",
+        "code": "Shop.Order.close.rule.cheap",
         "detail": "Cheap",
         "errors": [
           {
-            "code": "Shop.Order.rule.cheap",
+            "code": "Shop.Order.close.rule.cheap",
             "message": "Cheap",
             "params": {
               "limit": 0,
@@ -401,11 +401,11 @@
       "path": "/api/orders/{id}/relay",
       "status": 422,
       "body": {
-        "code": "Shop.Order.rule.cheap",
+        "code": "Shop.Order.close.rule.cheap",
         "detail": "Cheap",
         "errors": [
           {
-            "code": "Shop.Order.rule.cheap",
+            "code": "Shop.Order.close.rule.cheap",
             "message": "Cheap",
             "pointer": ""
           }
@@ -422,11 +422,11 @@
       "path": "/api/orders/{id}/relay",
       "status": 422,
       "body": {
-        "code": "Shop.Order.rule.cheap",
+        "code": "Shop.Order.close.rule.cheap",
         "detail": "Cheap",
         "errors": [
           {
-            "code": "Shop.Order.rule.cheap",
+            "code": "Shop.Order.close.rule.cheap",
             "message": "Cheap",
             "pointer": ""
           }
@@ -443,11 +443,11 @@
       "path": "/api/orders/{id}/relay",
       "status": 422,
       "body": {
-        "code": "Shop.Order.rule.cheap",
+        "code": "Shop.Order.close.rule.cheap",
         "detail": "Cheap",
         "errors": [
           {
-            "code": "Shop.Order.rule.cheap",
+            "code": "Shop.Order.close.rule.cheap",
             "message": "Cheap",
             "pointer": ""
           }
@@ -574,11 +574,11 @@
       "path": "/api/orders/{id}/close-here",
       "status": 422,
       "body": {
-        "code": "Shop.Order.rule.cheap",
+        "code": "Shop.Order.close.rule.cheap",
         "detail": "Cheap",
         "errors": [
           {
-            "code": "Shop.Order.rule.cheap",
+            "code": "Shop.Order.close.rule.cheap",
             "message": "Cheap",
             "params": {
               "limit": 5,
@@ -617,11 +617,11 @@
       "path": "/api/orders/{id}/close-as",
       "status": 422,
       "body": {
-        "code": "Shop.Order.rule.cheap",
+        "code": "Shop.Order.close.rule.cheap",
         "detail": "Cheap",
         "errors": [
           {
-            "code": "Shop.Order.rule.cheap",
+            "code": "Shop.Order.close.rule.cheap",
             "message": "Cheap",
             "pointer": ""
           }
@@ -722,11 +722,11 @@
       "path": "/api/orders/{id}/close-around",
       "status": 422,
       "body": {
-        "code": "Shop.Order.rule.cheap",
+        "code": "Shop.Order.close.rule.cheap",
         "detail": "Cheap",
         "errors": [
           {
-            "code": "Shop.Order.rule.cheap",
+            "code": "Shop.Order.close.rule.cheap",
             "message": "Cheap",
             "params": {
               "limit": 5,
@@ -765,11 +765,11 @@
       "path": "/api/orders/{id}/close",
       "status": 422,
       "body": {
-        "code": "Shop.Order.rule.cheap",
+        "code": "Shop.Order.close.rule.cheap",
         "detail": "Cheap",
         "errors": [
           {
-            "code": "Shop.Order.rule.cheap",
+            "code": "Shop.Order.close.rule.cheap",
             "message": "Cheap",
             "params": {
               "limit": 5,
