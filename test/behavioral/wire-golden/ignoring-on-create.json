@@ -42,12 +42,12 @@
       "status": 200,
       "body": {
         "createdAt": "<timestamp>",
-        "createdBy": "admin",
+        "createdBy": "<uuid>",
         "id": "<volatile:key>",
         "memo": "mine",
         "rowVersion": 1,
         "updatedAt": "<timestamp>",
-        "updatedBy": "admin"
+        "updatedBy": "<uuid>"
       }
     },
     {
@@ -69,7 +69,7 @@
         "memo": "edited",
         "rowVersion": 2,
         "updatedAt": "<timestamp>",
-        "updatedBy": "admin"
+        "updatedBy": "<uuid>"
       }
     },
     {
@@ -95,25 +95,25 @@
             "memo": "edited",
             "rowVersion": 2,
             "updatedAt": "<timestamp>",
-            "updatedBy": "admin"
+            "updatedBy": "<uuid>"
           },
           {
             "createdAt": "<timestamp>",
-            "createdBy": "admin",
+            "createdBy": "<uuid>",
             "id": "<volatile:key>",
             "memo": "mine",
             "rowVersion": 1,
             "updatedAt": "<timestamp>",
-            "updatedBy": "admin"
+            "updatedBy": "<uuid>"
           },
           {
             "createdAt": "<timestamp>",
-            "createdBy": "admin",
+            "createdBy": "<uuid>",
             "id": "<volatile:key>",
             "memo": "typed in",
             "rowVersion": 1,
             "updatedAt": "<timestamp>",
-            "updatedBy": "admin"
+            "updatedBy": "<uuid>"
           }
         ],
         "page": 1,
@@ -138,21 +138,21 @@
         "items": [
           {
             "createdAt": "<timestamp>",
-            "createdBy": "admin",
+            "createdBy": "<uuid>",
             "id": "<volatile:key>",
             "memo": "mine",
             "rowVersion": 1,
             "updatedAt": "<timestamp>",
-            "updatedBy": "admin"
+            "updatedBy": "<uuid>"
           },
           {
             "createdAt": "<timestamp>",
-            "createdBy": "admin",
+            "createdBy": "<uuid>",
             "id": "<volatile:key>",
             "memo": "typed in",
             "rowVersion": 1,
             "updatedAt": "<timestamp>",
-            "updatedBy": "admin"
+            "updatedBy": "<uuid>"
           }
         ],
         "page": 1,
@@ -207,13 +207,27 @@
       "seq": 13,
       "method": "GET",
       "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>"
       }
     },
     {
-      "seq": 14,
+      "seq": 15,
       "method": "POST",
       "path": "/api/entries/{id}/update",
       "status": 404,

@@ -124,7 +124,7 @@
           "phone": "555-0100"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
@@ -134,17 +134,16 @@
         "method": "GET",
         "path": "/api/notes/{id}/history",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 403,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   }
 }

@@ -14,15 +14,8 @@
 // no slot: the workflow's command route answers it (`startedWorkflow`).
 
 import { servedPerContext } from "../../util/builtin-aggregates.js";
-import type {
-  AggregateIR,
-  ApiIR,
-  BoundedContextIR,
-  DeployableIR,
-  TypeIR,
-} from "../types/loom-ir.js";
+import type { AggregateIR, ApiIR, BoundedContextIR, DeployableIR } from "../types/loom-ir.js";
 import { explicitRouteSlot, routeSlot } from "../util/api-surface.js";
-import { isQueryStringType } from "../util/query-string-type.js";
 import { apisServedBy } from "../util/routed-handler.js";
 import { answersWrittenRoutesOnly } from "../util/written-routes-only.js";
 import { isBaseReadRoute } from "./base-reads.js";
@@ -137,24 +130,12 @@ export function servesDerivedRoute(
   },
   method: string,
   path: string,
-  /** No route can be written for this read, so every target keeps deriving it. */
-  unwritable = false,
 ): boolean {
   if (ctx.derivedSurface === "unmounted") return false;
   const slot = routeSlot(method, path);
   const written = ctx.derivedSurface?.writtenRoutes;
-  if (written !== undefined && !unwritable) return written.includes(slot);
+  if (written !== undefined) return written.includes(slot);
   return !(ctx.explicitRouteSlots ?? []).includes(slot);
-}
-
-/** A query-time projection with a parameter a query string does not carry
- *  (`isQueryStringType`): a body cannot pass it on, so no handler and no route
- *  can be written for it. */
-export function isUnwritableProjectionRead(p: {
-  readonly query?: unknown;
-  readonly params?: readonly { readonly type: TypeIR }[];
-}): boolean {
-  return p.query !== undefined && (p.params ?? []).some((q) => !isQueryStringType(q.type));
 }
 
 /** A context as the surface reads it: its name, and what a sent record

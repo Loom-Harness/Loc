@@ -194,8 +194,9 @@ the conforming backends, and the fix that established it.
 
 ### RS-9 · Error bodies converge on RFC 7807 with the 400/422 split
 - **Guarantee.** Validation failures return `application/problem+json` (RFC
-  7807); a malformed/unparseable body is `400`, a well-formed body failing a
-  domain invariant is `422`. The *wire shape* of the problem body is identical
+  7807); a malformed/unparseable body is `400`, a well-formed body the
+  model's rules refuse is `422`. An aggregate `invariant` an operation body
+  breaks is not the request's fault: see RS-15. The *wire shape* of the problem body is identical
   across backends (per-field errors in the same envelope).
   The guarantee covers the faults the **framework** raises too — an unknown
   path, a verb a path does not serve, an unreadable body. Those never reach an
@@ -432,14 +433,35 @@ the conforming backends, and the fix that established it.
 
 ### RS-15 · A domain-floor rejection is **422**, not 400
 - **Guarantee.** A request that parses and typechecks but is rejected by the
-  domain — a false `precondition`, a tripped aggregate-level `invariant`, any
-  `DomainError`-class throw the wire validator cannot express — answers
+  domain — a false `precondition`, a create or an update whose own values break
+  an aggregate's `invariant`, any `DomainError`-class throw the wire validator
+  cannot express — answers
   **422 Unprocessable Entity** with an RFC 7807 body titled
   `"Unprocessable Entity"`, on every backend. **400 is reserved for genuinely
   malformed input** (an unparseable body, a missing multipart field).
+- **An invariant an operation body breaks is a bug: 500.** The request was
+  fine and the model's own code left the row in a state it forbids
+  ([D-FAILURE-MODEL](decisions/D-FAILURE-MODEL.md)). The answer is the generic
+  500 (`problem.internal`, detail `internal`, a request id): it names no rule
+  and echoes no value, and the write is rolled back. The rule goes to the log.
+  Which of the two applies is decided by the action, never by what the wire
+  validator could check (`invariantBreakIsDefect`,
+  `src/ir/plan/invariant-answer.ts`):
+
+  | what stored the state | a broken aggregate `invariant` |
+  | --- | --- |
+  | a `create` | 422 |
+  | an update that only stores its `patch(…)` members, or a handler's `row.patch(cmd)` | 422 |
+  | any other operation, an `extern` one included | 500 |
+  | a part a body builds (the part's own `invariant`) | 500 |
+
+  A returned `error` variant discards what the body wrote, so no invariant is
+  checked before it: the declared error is answered. A value object's rule is
+  422 wherever it trips (RS-9).
 - **Trigger.** An `operation` with a `precondition` invoked in a state that
-  fails it; or an `invariant` that no Zod/DataAnnotations/Pydantic refine can
-  mirror, tripped on write.
+  fails it; an `invariant` that no Zod/DataAnnotations/Pydantic refine can
+  mirror, tripped by a create or an update; an `invariant` an operation body
+  breaks (`test/fixtures/corpus/invariant-answer.ddd`).
 - **Why 422 and not 400.** RFC 9110 §15.5.21 defines 422 as "the request was
   well-formed but was unable to be followed due to semantic errors" — which is
   exactly the domain floor. §15.5.1's 400 is "the server cannot or will not
@@ -465,7 +487,8 @@ the conforming backends, and the fix that established it.
   separately — the fix threads the predicate source through the denial tuple.
   Until it lands, the golden's error-envelope coverage stays limited to the
   fields that do agree.
-- **Conforms.** node, dotnet, java, python, elixir.
+- **Conforms.** 422: node, dotnet, java, python, elixir. 500: node; a frozen
+  backend answers the 422 there too.
 - **Provenance.** Opened by the M-T9.11 wire-golden gate while extending its
   coverage (the four-vs-one status split), decided by the owner in favour of
   the RFC-idiomatic side, and closed in the same change that flipped the four

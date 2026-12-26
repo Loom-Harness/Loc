@@ -24,14 +24,16 @@
 //
 // `run-mikroorm.mjs` runs it after the corpus.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { devClaims, reportChecks, runOnMikroApp } from "./mikro-app.mjs";
+import { bearer } from "../support/bearer.mjs";
+import { reportChecks, runOnMikroApp } from "./mikro-app.mjs";
 
 const MODEL = join(dirname(fileURLToPath(import.meta.url)), "dead-letters.ddd");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const claims = (tenantId, permissions) => devClaims({ id: `u-${tenantId}`, tenantId, permissions });
+const claims = (tenantId, permissions) => bearer({ id: `u-${tenantId}`, tenantId, permissions });
 
 export const runMikroDeadLetterChecks = (databaseUrl, port) =>
   runOnMikroApp({ model: MODEL, databaseUrl, port }, async ({ check, q, send, ok }) => {
@@ -98,6 +100,7 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
   });
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const url = process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/app";
   process.exit(reportChecks(await runMikroDeadLetterChecks(url, 8125)) ? 0 : 1);
 }

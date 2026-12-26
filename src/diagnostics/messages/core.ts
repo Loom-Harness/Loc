@@ -100,6 +100,12 @@ export const messages = {
     `'${p.name}' names ${p.what}, not a function. Write it without the parentheses, or call a function.`,
   "loom.duplicate-declaration": (p: { ctx: unknown; kind: unknown; name: unknown }) =>
     `context '${p.ctx}' declares ${p.kind} '${p.name}' twice, and a use of the name finds only one. Rename or remove one.`,
+  "loom.duplicate-declaration#sibling": (p: { kind: unknown; name: unknown; scope: unknown }) =>
+    `${p.scope} declares ${p.kind} '${p.name}' twice, and only one takes effect. Rename or remove one.`,
+  "loom.duplicate-declaration#unique": (p: { columns: unknown }) =>
+    `'unique (${p.columns})' is declared twice. Remove one.`,
+  "loom.duplicate-argument": (p: { name: unknown; record: unknown }) =>
+    `${p.record} gives '${p.name}' twice, and only one value takes effect. Remove one.`,
   "loom.duplicate-operation": (p: { name: unknown; owner: unknown }) =>
     `${p.owner} declares operation '${p.name}' twice; a call names it by its name alone. Rename one.`,
   "loom.unknown-name": (p: { hint: unknown; name: unknown }) =>

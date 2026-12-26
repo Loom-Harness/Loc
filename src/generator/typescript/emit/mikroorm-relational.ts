@@ -481,7 +481,8 @@ function containRowDeclLines(agg: EnrichedAggregateIR, rowVar: string, indent: s
 }
 
 /** Diff-sync each containment's child rows on save: delete the rows the owner no
- *  longer holds, upsert the current set (id is the PK), then RECURSE into each
+ *  longer holds, upsert the current set (id is the PK), each in one statement per
+ *  batch whatever the number of rows, then RECURSE into each
  *  part's own nested containments keyed by that part instance's id.  The
  *  MikroORM analogue of the drizzle `syncContain`: the locals are named after the
  *  part and numbered for `spellLocals`, and a NESTED part's `parentId`
@@ -510,22 +511,14 @@ function containSaveLines(
       const existing = `__existing${N.type(c.name)}__${nth}`;
       const currentIds = `__current${part.name}Ids__${nth}`;
       const loopVar = `__${N.stem(part.name)}__${nth}`;
-      const rowVar = `__${N.stem(part.name)}Row__${nth}`;
+      const removed = `__removed${part.name}Ids__${nth}`;
       const itemsRef = c.collection
         ? `${ownerExpr}.${N.prop(c.name)}`
         : `(${ownerExpr}.${N.prop(c.name)} ? [${ownerExpr}.${N.prop(c.name)}] : [])`;
       // Root-level part keeps its own `parentId`; a nested part FKs to the
       // enclosing loop variable's id (tree position).
       const parentIdExpr = depth === 0 ? undefined : `${ownerExpr}.id as string`;
-      return [
-        `${ind}// Full child sync of the '${c.name}' containment.`,
-        `${ind}const ${existing} = await ${emVar}.find(${prow}, { parentId: ${ownerIdExpr} });`,
-        `${ind}const ${currentIds} = new globalThis.Set(${itemsRef}.map((e) => e.id as string));`,
-        `${ind}for (const ${rowVar} of ${existing}) {`,
-        `${ind}  if (!${currentIds}.has(${rowVar}.id)) await ${emVar}.nativeDelete(${prow}, { id: ${rowVar}.id });`,
-        `${ind}}`,
-        `${ind}for (const ${loopVar} of ${itemsRef}) {`,
-        `${ind}  await ${emVar}.upsert(${prow}, ${partProjection(part, loopVar, ctx, parentIdExpr)});`,
+      const perChild = [
         ...mikroValueCollectionSyncLines(
           part,
           loopVar,
@@ -536,7 +529,19 @@ function containSaveLines(
           true,
         ),
         ...sync(part.contains, loopVar, `${loopVar}.id as string`, `${ind}  `, depth + 1),
-        `${ind}}`,
+      ];
+      return [
+        `${ind}// Full child sync of the '${c.name}' containment.`,
+        `${ind}const ${existing} = await ${emVar}.find(${prow}, { parentId: ${ownerIdExpr} });`,
+        `${ind}const ${currentIds} = new globalThis.Set(${itemsRef}.map((e) => e.id as string));`,
+        `${ind}const ${removed} = ${existing}.filter((r) => !${currentIds}.has(r.id)).map((r) => r.id);`,
+        `${ind}if (${removed}.length > 0) await ${emVar}.nativeDelete(${prow}, { id: { $in: ${removed} } });`,
+        // Every child in one upsert (`upsertMany` splits a long list itself), then
+        // each child's own rows.
+        `${ind}if (${currentIds}.size > 0) await ${emVar}.upsertMany(${prow}, ${itemsRef}.map((${loopVar}) => (${partProjection(part, loopVar, ctx, parentIdExpr)})));`,
+        ...(perChild.length > 0
+          ? [`${ind}for (const ${loopVar} of ${itemsRef}) {`, ...perChild, `${ind}}`]
+          : []),
       ];
     });
   return sync(agg.contains ?? [], "aggregate", "aggregate.id as string", indent, 0);

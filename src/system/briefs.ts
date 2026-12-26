@@ -379,8 +379,19 @@ function saveLines(s: AggregateSave): string[] {
   const out = [`### ${s.aggregate} (${s.writes.join(", ")})`, ""];
   const fi = refusal("field-invalid");
   for (const i of s.invariants) {
+    const refused = `refused ${fi.status} \`${fi.code}\`${i.key ? `, \`errors[].code\` = \`${i.key}\`` : ""}`;
+    const answers = [
+      ...(i.refuses
+        ? [i.defect ? `${refused} when the request's own values break it` : refused]
+        : []),
+      ...(i.defect
+        ? [
+            `a body that breaks it is a bug: ${refusal("internal").status}, and the response does not name the rule`,
+          ]
+        : []),
+    ];
     out.push(
-      `- Invariant ${code(i.source)} on every insert and update — refused ${fi.status} \`${fi.code}\`${i.key ? `, \`errors[].code\` = \`${i.key}\`` : ""}.`,
+      `- Invariant ${code(i.source)} on every insert and update${answers.map((a) => ` — ${a}`).join("")}.`,
     );
   }
   for (const p of s.preconditions) {
@@ -449,7 +460,7 @@ function statusMeanings(e: Entry, r: EntryRules): Map<number, string> {
     add("malformed-if-match", "`If-Match` is malformed");
     add("version-conflict", "the row changed since the client read it");
   }
-  if (r.saves.some((s) => s.invariants.length > 0 || s.preconditions.length > 0)) {
+  if (r.saves.some((s) => s.invariants.some((i) => i.refuses) || s.preconditions.length > 0)) {
     add("field-invalid", "a rule refused the request");
   }
   if (r.saves.some((s) => s.references.length > 0)) {

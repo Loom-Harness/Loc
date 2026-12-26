@@ -133,6 +133,8 @@ export function emitAuthFiles(
   /** Also write `platform/auth/callers.ts`, for a project whose entries hand their
    *  body a `work`. */
   callers = false,
+  /** A rule may refuse with `params` inside a `with currentTenant` block. */
+  refusesInBlocks = false,
 ): void {
   if (!sys.user) return;
   const membership = membershipRole(sys) !== undefined;
@@ -173,10 +175,12 @@ export function emitAuthFiles(
       closable ? orgless : undefined,
       tenantSource?.kind === "path" ? [] : linkPaths,
       membershipFeed,
+      refusesInBlocks,
       callers,
     ),
   );
-  if (callers) out.set(authFile("callers"), renderCallers(callersPlan(sys, plan, closable)));
+  if (callers)
+    out.set(authFile("callers"), renderCallers(callersPlan(sys, plan, closable, refusesInBlocks)));
   out.set(
     authFile("openapi-security"),
     renderOpenApiSecurity(
@@ -672,6 +676,8 @@ function renderMiddleware(
   closedOrgless: readonly string[] | undefined,
   linkPaths: readonly string[],
   membershipFeed: readonly string[],
+  /** A rule may refuse with `params` inside a `with currentTenant` block. */
+  refusesInBlocks: boolean,
   /** `callers.ts` shares the role tables and helpers. */
   shared = false,
 ): string {
@@ -685,7 +691,7 @@ function renderMiddleware(
     closedOrgless === undefined
       ? []
       : [
-          `  if (!routes.some((r) => ORGLESS_ENTRY_ROUTES.has(routeKey(r.method, r.path))) && (await orgIsClosed(${org}))) {`,
+          `  if (!ORGLESS_ENTRY_ROUTES.has(route) && (await orgIsClosed(${org}))) {`,
           `    return orgClosedForbidden(c, ${org});`,
           "  }",
         ];
@@ -1025,17 +1031,13 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
     // The miss path binds the caller's pending invites first, and so does the
     // own-memberships feed: a verified e-mail claims the invited rows addressed
     // to it, one per tenant where the caller is not already active.
-    const feed = matchedRoutes(c).some(
-      (r) => r.method !== "ALL" && MEMBERSHIP_FEED_ROUTES.has(routeKey(r.method, r.path)),
-    );
+    const feed = MEMBERSHIP_FEED_ROUTES.has(answeringRoute(c) ?? "");
     if ((role === null || feed) && user.isSystem !== true && user.${bindEmail} != null && user.${bindVerified} === true) {
       await roles.bind(String(user.${membershipIdField}), String(user.${bindEmail}), ${bindName});
       if (org !== "") role = await roles.roleOf(String(user.${membershipIdField}), org);
     }
     if (role === null) {
-      const exempt = matchedRoutes(c).some(
-        (r) => r.method !== "ALL" && MEMBERSHIP_ROLE_EXEMPT_ROUTES.has(routeKey(r.method, r.path)),
-      );
+      const exempt = MEMBERSHIP_ROLE_EXEMPT_ROUTES.has(answeringRoute(c) ?? "");
       if (!exempt${recordsAccess && admitsMember ? ' && c.get("accessEntry") !== true' : ""}) return membershipForbidden(c);
     }
     (user as { role?: string | null }).role = role;${grants?.source === "membership" ? "\n    applyRolePermissions(user, role);" : ""}
@@ -1064,7 +1066,7 @@ import { randomUUID } from "node:crypto";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { matchedRoutes } from "hono/route";
-import { answersToThere, ${tenantContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
+import { ${tenantContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
 import { baseLogger } from "${obsModule("log")}";
 import { answerProblem } from "${NODE_MODULES.wire}";
 ${oidc ? "" : `import { MalformedDevClaimsError } from "${authModule("dev-stub")}";\n`}import { principalCopy } from "${authModule("principal-copy")}";
@@ -1079,6 +1081,15 @@ export const ANONYMOUS_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JS
 ${linkSeam}/** The \`METHOD /path\` key of a router path (\`/api/orders/:id\`). */
 export function routeKey(method: string, path: string): string {
   return \`\${method.toUpperCase()} \${path.replace(/:([A-Za-z0-9_]+)/g, "{$1}")}\`;
+}
+
+/** The key of the route that answers the request, or undefined when none does:
+ *  the first the router matched, which is the one the dispatcher runs (middleware
+ *  registers under \`ALL\`).  Another route whose pattern also fits the path
+ *  (\`/api/orders/:id\` beside \`/api/orders/export\`) says nothing about it. */
+function answeringRoute(c: Context): string | undefined {
+  const first = matchedRoutes(c).find((r) => r.method !== "ALL");
+  return first === undefined ? undefined : routeKey(first.method, first.path);
 }
 
 ${tenantContextSeam}${closedOrgless === undefined ? "" : renderClosedOrgSeam(closedOrgless)}
@@ -1110,20 +1121,15 @@ export const authMiddleware = createMiddleware<{
   // the raw pathname is how the client spelled it.  An anonymous route admits
   // only its canonical spelling — an encoded spelling of one is gated like
   // any other route.
-  // The routes that answer this request, read off the router's own match (the
-  // one the dispatcher runs; middleware registers under \`ALL\`).  Routing comes
-  // before authentication (RFC 9110 §15.5.2, §15.5.4): a path nothing serves
-  // falls through to the 404 handler, and a wrong verb to the 405 one, rather
-  // than being challenged.
-  const routes = matchedRoutes(c).filter((r) => r.method !== "ALL");
-  if (
-    c.req.path === new URL(c.req.url).pathname &&
-    routes.some((r) => ANONYMOUS_ROUTES.has(routeKey(r.method, r.path)))
-  ) {
+  // Routing comes before authentication (RFC 9110 §15.5.2, §15.5.4): a path
+  // nothing serves falls through to the 404 handler, and a wrong verb to the 405
+  // one, rather than being challenged.
+  const route = answeringRoute(c);
+  if (c.req.path === new URL(c.req.url).pathname && ANONYMOUS_ROUTES.has(route ?? "")) {
     await next();
     return;
   }
-  if (routes.length === 0) {
+  if (route === undefined) {
     await next();
     return;
   }
@@ -1194,7 +1200,7 @@ export async function actAsUser(claims: UserClaims): Promise<void> {
       : ""
   }
 }
-${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg, closedOrgless !== undefined, shared)}`;
+${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg, closedOrgless !== undefined, refusesInBlocks, shared)}`;
 }
 
 /** The closed-tenant section of the middleware module: the read `createApp` binds,
@@ -1295,6 +1301,7 @@ function renderSystemPrincipal(
   principals: PrincipalsSeam,
   crossOrg: boolean,
   closable: boolean,
+  refusesInBlocks: boolean,
   shared: boolean,
 ): string {
   const tenantContext = plan.gate;
@@ -1519,10 +1526,16 @@ function renderSystemPrincipal(
     '    "tenant override",',
     "  );",
     "  sendingOrg.set(next, before?.tenant ?? null);",
-    "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",
+    ...(refusesInBlocks
+      ? [
+          "  // What a rule read in this tenant stays in it, whoever the answer goes to.",
+          `  const body = async (): Promise<T> => { try { return await fn(next); } catch (err) { throw ${T.withoutParams}(err); } };`,
+        ]
+      : ["  const body = (): Promise<T> => fn(next);"]),
+    "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, body);",
     principals.entersTenants
-      ? "  return requestContextStore.run({ ...ctx, currentUser: next, answersTo: answersToThere(ctx, next), actorId: next.isSystem ? (next.causedBy ?? null) : ctx.actorId }, () => fn(next));"
-      : "  return requestContextStore.run({ ...ctx, currentUser: next, answersTo: answersToThere(ctx, next) }, () => fn(next));",
+      ? "  return requestContextStore.run({ ...ctx, currentUser: next, actorId: next.isSystem ? (next.causedBy ?? null) : ctx.actorId }, body);"
+      : "  return requestContextStore.run({ ...ctx, currentUser: next }, body);",
     "}",
     ...renderRunAsPrincipal(
       user,
@@ -1558,7 +1571,12 @@ function tenantOfUser(tenantClaim: string | undefined, operating: boolean): stri
     : "null";
 }
 
-function callersPlan(sys: SystemIR, plan: TenantContextPlan, closable: boolean): CallersPlan {
+function callersPlan(
+  sys: SystemIR,
+  plan: TenantContextPlan,
+  closable: boolean,
+  refusesInBlocks: boolean,
+): CallersPlan {
   const user = sys.user!;
   const claim = sys.tenancy?.claimField;
   const member = claim === undefined ? undefined : snakeToCamel(claim);
@@ -1579,6 +1597,7 @@ function callersPlan(sys: SystemIR, plan: TenantContextPlan, closable: boolean):
     keepsHome: copiesHomeTenant(principalCopy(sys)),
     entersTenants: copiesOperatingTenant(principalCopy(sys)),
     registry: plan.registry !== undefined,
+    refusesInBlocks,
     causeMembers: ([PRINCIPAL_ROLE, "permissions"] as const).filter(named),
   };
 }
@@ -2504,7 +2523,7 @@ function renderRunAsPrincipal(
     "    log: baseLogger,",
     "  };",
     "  // A refusal in the block is answered to the caller, not to the principal it runs as.",
-    "  const answersTo = ctx?.answersTo ?? [ctx?.currentUser];",
+    "  const answersTo = ctx?.answersTo ?? { user: ctx?.currentUser };",
     "  return requestContextStore.run({ ...frame, currentUser: next, answersTo, actorId: id }, () => fn(next));",
     "}",
     ...(recheck ? renderCauseRecheck(user, registry) : []),
