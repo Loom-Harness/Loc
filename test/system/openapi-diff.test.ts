@@ -134,6 +134,19 @@ describe("diffOpenApi", () => {
     ]);
   });
 
+  // A generated client calls an operation by its operationId, so a rename at
+  // the same route breaks it even when no schema changes.
+  it("classifies a changed operationId as breaking", () => {
+    const named = (id: string) =>
+      changed((d) => {
+        const op = d.paths[ADD_LINE]!.post as unknown as { operationId: string };
+        op.operationId = id;
+      });
+    expect(kinds(named("addLineOrder"), named("addLine"))).toEqual([
+      "BREAKING operation-renamed POST /api/purchase-orders/{}/add-line",
+    ]);
+  });
+
   it("classifies an added operation as compatible", () => {
     expect(
       kinds(

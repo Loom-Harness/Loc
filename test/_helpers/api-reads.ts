@@ -5,6 +5,7 @@
 // aggregate-shaped reads for every other target; this is applied only to the reference pair's.
 
 import { bindUiApis } from "./bind-ui-apis.js";
+import { livePages } from "./live-pages.js";
 
 const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -161,7 +162,7 @@ export function forReferencePair(src: string): string {
     if (rewritten !== block) any = true;
     out = out.slice(0, head.index) + rewritten + out.slice(close + 1);
   }
-  if (!any) return out;
+  if (!any) return livePages(out);
   // A form that named the aggregate names an api now, which the host binds.
-  return bindUiApis(out.replace(/\bcontext\s+(\w+)\s*\{/g, "context $1 has handlers {"));
+  return livePages(bindUiApis(out.replace(/\bcontext\s+(\w+)\s*\{/g, "context $1 has handlers {")));
 }

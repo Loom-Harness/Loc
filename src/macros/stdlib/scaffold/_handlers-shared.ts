@@ -64,6 +64,7 @@ import { instanceRecordName } from "../../../util/instance-record.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { createInputProperties, entityPartNames } from "../../api/index.js";
+import { operationBaseName } from "./_operation-names.js";
 /** The id parameter name a generated handler takes, and the path parameter
  * its route binds: `id`, the spelling the derived surface serves, so a
  * scaffolded route and a frozen backend's derived route declare the same
@@ -257,8 +258,8 @@ export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict
   const queries = permissionQueryTargets(ctx);
   for (const { agg, op } of queries) {
     const target = `the permission query for '${op.name}' of ${agg.name}`;
-    claim(canHandlerName(op.name, agg.name), target);
-    claim(canRecordName(op.name, agg.name), target);
+    claim(canHandlerName(operationBaseName(op.name, agg)), target);
+    claim(canRecordName(operationBaseName(op.name, agg)), target);
   }
   if (queries.length > 0) claim(CAN_RESULT, "the answer of the permission queries");
   for (const { agg } of historyReadTargets(ctx)) {
@@ -376,16 +377,16 @@ export function permissionQueryTargets(
   );
 }
 
-/** `can<Op><Agg>` — a permission query's handler name (`ship` on `Order` →
- *  `canShipOrder`). */
-export function canHandlerName(opName: string, aggName: string): string {
-  return `can${upperFirst(opName)}${upperFirst(aggName)}`;
+/** `can<Base>` — a permission query's handler name, over the operation's base
+ *  name (`operationBaseName`: `canShipOrder`, `canAddLine`). */
+export function canHandlerName(base: string): string {
+  return `can${base}`;
 }
 
-/** The record a permission query takes (`ship` on `Order` → `CanShipOrder`),
+/** The record a permission query takes (`CanShipOrder`, `CanAddLine`),
  *  carrying the aggregate's `id`. */
-export function canRecordName(opName: string, aggName: string): string {
-  return queryRecordName(canHandlerName(opName, aggName));
+export function canRecordName(base: string): string {
+  return queryRecordName(canHandlerName(base));
 }
 
 /** The record a scaffolded read handler takes, named like the handler
@@ -494,19 +495,19 @@ export function createRequestMembers(
  * macros route through (the `commandHandler`/`queryHandler` name AND the
  * `route`'s handler segment), so a route always resolves to an emitted handler.
  *
- *   - operation → `<Op><Agg>`            (`cancel` on `Order` → `CancelOrder`)
+ *   - operation → `operationBaseName`     (`cancel` on `Order` → `CancelOrder`,
+ *                 `addLine` → `AddLine` while unambiguous)
  *   - create    → `Create<Agg>`, or `<Name><Agg>` for a named factory
  *                 (`create place(...)` → `PlaceOrder`)
  *   - getById   → `Get<Agg>ById`         (`Order` → `GetOrderById`, the
  *                 derived surface's `getOrderById` operationId)
  *   - destroy   → `Destroy<Agg>`         (`Order` → `DestroyOrder`)
  *
- * Every kind is aggregate-QUALIFIED (the aggregate name is the suffix), so two
- * aggregates in one context never mint the same handler name. */
+ * No two targets of a project mint the same handler name. */
 export function targetHandlerName(t: HandlerTarget | RequestTarget): string {
   switch (t.kind) {
     case "operation":
-      return handlerName(t.op.name, t.agg.name);
+      return operationBaseName(t.op.name, t.agg);
     case "create":
       return t.create.name
         ? `${upperFirst(t.create.name)}${upperFirst(t.agg.name)}`

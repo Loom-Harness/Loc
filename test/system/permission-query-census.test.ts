@@ -32,6 +32,7 @@ import { isPermissionQueryOp } from "../../src/ir/util/op-gates.js";
 import { isAggregate, isBoundedContext, isOperation } from "../../src/language/generated/ast.js";
 import { hasPermissionQuery } from "../../src/language/op-gate-params.js";
 import { canHandlerName } from "../../src/macros/stdlib/scaffold/_handlers-shared.js";
+import { upperFirst } from "../../src/util/naming.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { liveSourceFiles } from "../_helpers/live-sources.js";
@@ -122,7 +123,10 @@ describe("permission query census", () => {
           const handler = routeHandlerName(route, ctx);
           for (const agg of ctx.aggregates) {
             for (const op of agg.operations.filter(isPermissionQueryOp)) {
-              if (canHandlerName(op.name, agg.name) !== handler) continue;
+              // The base is the operation's name, qualified by the aggregate
+              // where that name alone would be ambiguous.
+              const bases = [upperFirst(op.name), `${upperFirst(op.name)}${agg.name}`];
+              if (!bases.some((b) => canHandlerName(b) === handler)) continue;
               routed++;
               const probe = deriveContextOperations(ctx).find(
                 (o) => o.kind === "gateProbe" && o.aggregate === agg.name && o.operation === op,

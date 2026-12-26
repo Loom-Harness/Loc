@@ -18,6 +18,7 @@
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { livePages } from "../_helpers/live-pages.js";
 
 // (packName, framework) — one row per JSX/markup pack the a11y contract covers.
 // Feliz/HEEx render through their own procedural packs (own per-target tests)
@@ -41,7 +42,8 @@ const PACKS: ReadonlyArray<{ pack: string; framework: string }> = [
 // delete button (the three non-emitButton primitive-button callers), plus the
 // list page's loading Skeleton.
 const system = (pack: string, framework: string): string =>
-  bindUiApis(`
+  livePages(
+    bindUiApis(`
   system Shop {
     api ShopApi has routes(of: Catalog)
     subdomain Catalog {
@@ -58,7 +60,8 @@ const system = (pack: string, framework: string): string =>
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
     deployable web { platform: web design: "${pack}" targets: api ui: WebApp port: 3005 }
   }
-`);
+`),
+  );
 
 describe("a11y contract — cross-pack render guard", () => {
   for (const { pack, framework } of PACKS) {

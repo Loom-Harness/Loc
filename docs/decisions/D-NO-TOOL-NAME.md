@@ -92,6 +92,10 @@ Steps refer to the rename lane: 2 tables, 3 wire names and deployment configurat
 | `Symbol("loom.session")` | svelte | `Symbol("auth.session")` | yes |
 | `loomDemoTenant` (seed dataset name) | tenancy registry demo | `demoTenant` | yes |
 | `loom-page`, `loom-sort` (LiveView `phx-click` events) | elixir | `__page`, `__sort`, reserved against a user `action` of that name by a diagnostic or the symbol plan | default; the owner may revise it in the train that renames it |
+| `LoomEventEnvelope` (envelope type) | node | `EventEnvelope`, reserved as a declaration name | yes |
+| `x-loom` (AsyncAPI extension key) | `contracts/asyncapi.yaml` | `x-messaging` | yes |
+| `loom-std` (stdlib pseudo-source URI) | `debug/sourcemap.json` | `memory:///std/<name>.ddd` | yes |
+| `loom:unrendered [loom.<code>]` (give-up marker) | every walker target | `codegen:unrendered [<code>]` | yes |
 
 ### Environment variables — step 3
 

@@ -56,7 +56,7 @@ describe("HEEx unsupported-primitive fallthrough", () => {
   it("emits an EEx-native comment, never an EEx-wrapped HTML comment", async () => {
     const heex = await landingHeex();
     expect(heex).toContain(
-      "<%!-- loom:unrendered [loom.sub-primitive-misplaced] Tab: not supported by the walker yet --%>",
+      "<%!-- codegen:unrendered [sub-primitive-misplaced] Tab: not supported by the walker yet --%>",
     );
     // The exact uncompilable shape the old fallthrough produced.
     expect(heex).not.toContain("<%= <!--");
@@ -67,7 +67,7 @@ describe("HEEx unsupported-primitive fallthrough", () => {
     // of expression position, renderable or not.
     expect(heex).not.toContain("<%= <%!--");
     expect(heex).toMatch(
-      /^\s*<%!-- loom:unrendered \[loom\.sub-primitive-misplaced\] Tab: not supported by the walker yet --%>\s*$/m,
+      /^\s*<%!-- codegen:unrendered \[sub-primitive-misplaced\] Tab: not supported by the walker yet --%>\s*$/m,
     );
     // The surrounding children still render.
     expect(heex).toContain("before");

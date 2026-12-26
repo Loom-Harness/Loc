@@ -198,7 +198,7 @@ system IntrinsicsSystem {
     expect(CatalogApi.listProductsByRoundedPrice(whole: money("17")).count()).toBe(0)
     // A computed tie written to the column (16.50 / 10000 = 0.00165) is
     // quantized half-even before the write, not by Postgres's cast (0.0017).
-    CatalogApi.tenThousandthProduct(id: tie.id)
+    CatalogApi.tenThousandth(id: tie.id)
     expect(CatalogApi.getProductById(id: tie.id).price).toBe("0.0016")
     CatalogApi.destroyProduct(id: tie.id)
     CatalogApi.destroyProduct(id: other.id)

@@ -124,7 +124,7 @@ export function defaultFrame(
 
 /** The menu entries the scaffolded pages carry for the generated shell's
  *  sidebar, which this frame replaces. */
-function dropMenuMeta(members: readonly unknown[]): void {
+export function dropMenuMeta(members: readonly unknown[]): void {
   for (const m of members) {
     if (isArea(m)) dropMenuMeta(m.members);
     else if (isPage(m)) m.props = m.props.filter((p) => !isPageMenuMeta(p));

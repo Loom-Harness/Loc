@@ -88,8 +88,8 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
       /CreateAccountRequest = z\.object\(\{\s*owner: z\.string\(\)[^\n]*,\s*\}\)/,
     );
     // Handler calls the factory with the command params, then saves (append).
-    expect(dispatch).toContain("const account = Account.create({ owner: cmd.owner });");
-    expect(dispatch).toContain("await accounts.save(account);");
+    expect(dispatch).toContain("const account = await newAccount(work, { owner: cmd.owner });");
+    expect(dispatch).toContain("await accounts.insert(account);");
   });
 
   it("flags an event-sourced aggregate with more than one create", async () => {

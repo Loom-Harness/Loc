@@ -1,6 +1,6 @@
 {
-  "kind": "byte-identical",
-  "why": "The delete-refused built-in is named Referenced; the frozen emitters look its status up by the new name and spell it in comments (#8601)",
+  "kind": "flow-through",
+  "why": "The delete-refused built-in is named Referenced; the frozen emitters look its status up by the new name and spell it in comments (#8601). On top: An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
   "reviewUntil": "2027-01-24",
-  "hash": "cbc1542d6ac038fdc78a1115eba29be1a2fe4f6e76b6db66187f85fed4bf2b62"
+  "hash": "6440bb39944a202b0392934aaebc605b0b8210e8b1b9b6068cd4a04b9e7ff86e"
 }

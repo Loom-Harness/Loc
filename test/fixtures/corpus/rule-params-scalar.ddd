@@ -42,8 +42,8 @@ system RuleParamsScalar {
 
   test e2e "a tripped rule echoes the scalar it read, never the part collection" against d {
     let b = DeskApi.createBooking(guest: "Ada")
-    DeskApi.placeHoldBooking(id: b.id, reason: "x", nights: 2)
-    expect(DeskApi.placeHoldBooking(id: b.id, reason: "x", nights: 3)).toThrow(422)
+    DeskApi.placeHold(id: b.id, reason: "x", nights: 2)
+    expect(DeskApi.placeHold(id: b.id, reason: "x", nights: 3)).toThrow(422)
     let read = DeskApi.getBookingById(id: b.id)
     expect(read.holds.length).toBe(1)
     expect(read.holds.first().nights).toBe(2)

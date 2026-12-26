@@ -110,6 +110,6 @@ describe("node — query-time projection over a `shape: document` source", () =>
 
   it("the derived repository PORT carries it, so `implements` still type-checks", async () => {
     const ports = await file(DRIZZLE, "c/repository-ports.ts");
-    expect(ports).toContain("articleTitles(): Promise<StoredArticle[]>;");
+    expect(ports).toContain("articleTitles(): Promise<LoadedArticle[]>;");
   });
 });

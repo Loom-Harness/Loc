@@ -136,7 +136,12 @@ export const cqrsStyleAdapter: StyleAdapter = {
     // renders.  `hostOf` may have matched a same-named clone of `op`, so the
     // derived entries are looked up by the HOSTED operation object.
     const repo = owningCtx.repositories.find((r) => r.aggregateName === agg.name);
-    const derived = deriveAggregateOperations(agg, repo, apiStatusContext(owningCtx));
+    const derived = deriveAggregateOperations(
+      agg,
+      repo,
+      apiStatusContext(owningCtx),
+      owningCtx.payloads,
+    );
     const hosted = agg.operations.find((o) => o === op || o.name === op.name);
     const apiOp = derived.find((o) => o.kind === "operation" && o.operation === hosted);
     if (!apiOp) {

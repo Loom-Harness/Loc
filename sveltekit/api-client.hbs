@@ -22,7 +22,7 @@ export class ApiError extends Error {
 }
 
 // The wire's error contract is RFC 7807 `application/problem+json`:
-// `{ type, title, status, detail, instance, errors[] }` — every Loom backend
+// `{ type, title, status, detail, instance, errors[] }` — every generated backend
 // emits exactly that and NONE emits an `error` key, so the message a user reads
 // is `detail` (the domain sentence: "Order is still referenced and cannot be
 // deleted.") falling back to `title` (the reason phrase) and only then to the
