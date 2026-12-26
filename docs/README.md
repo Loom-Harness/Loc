@@ -21,9 +21,6 @@ at the end is for working on the toolchain itself.
    [customization gradient](customization-gradient.md).  Schema changes
    become migrations with `ddd migrate add` ([`migrations.md`](migrations.md)).
 
-What 1.0 promises and supports: [release notes](release-notes-v1.md).  A model
-written before it: [upgrading to version 1](upgrading-to-v1.md).
-
 A larger worked model: [`examples/acme.ddd`](../examples/acme.ddd) and its
 [annotated walkthrough](../examples/acme.md).  Before adopting, read the
 [maturity & known limitations](../README.md#maturity--known-limitations).
