@@ -640,17 +640,8 @@ context's repositories on the handler's transaction, so tenant scope, row rules
 and audit apply to every write as in a generated body; an error thrown by the
 body rolls the transaction back.
 
-On node, `ctx.work` is what you pass on and `ctx.currentUser` is what you read.
-`ctx.work` is the handler's unit of work, the first argument of every generated
-operation, which checks its gate against the caller it carries:
-
-```ts
-const order = await ctx.repositories.orders.getById(request.id);
-await ctx.repositories.orders.save(await shipOrder(ctx.work, order, request.carrier));
-```
-
-The unit of work lasts as long as the body. Two mistakes store nothing, and the log
-names them:
+On node the unit of work lasts as long as the body. Three mistakes store nothing, and
+the log names them:
 
 - a save, or any other store call, without its `await`: the transaction waits for
   the call, then rolls back, and the request answers 500 with `a store call was not
@@ -659,7 +650,10 @@ names them:
   opened for ended`. A request that awaits the call, because it uses a store an earlier
   one kept in a module variable, answers 500 and rolls back. A call nobody awaits, in a
   timer for example, writes nothing: the server goes on, logs `late_store_call` with the
-  stack that called the store, and counts it in `domain_faults_total`.
+  stack that called the store, and counts it in `domain_faults_total`;
+- a row an earlier request loaded or made, kept in a module variable: an act and a save
+  answer 500 with `this row was not loaded or made in this request`. What one caller may
+  read or change says nothing about the next one, so load the row again.
 
 Use it when the *whole* handler is an outbound call (a payment gateway, a quote
 service, an external search) rather than a DSL-expressible load→mutate→save. For

@@ -27,10 +27,7 @@ parameters receives them as one object keyed by name.
   hosting deployable requires sign-in (`auth: required` and the system
   declares a `user`, `requiresSignIn`). Without sign-in no caller is
   resolved, so there is none to copy and the member is absent from the type,
-  not null. The plan decides this (`ctx.principal`); no backend does;
-- `work` (node) — the handler's unit of work, which a body passes to the generated
-  operations (`D-GATED-WRITES`). Its type opens no transaction and names no other
-  caller.
+  not null. The plan decides this (`ctx.principal`); no backend does.
 
 **On node** a command's `ctx` carries `work` as well: the value a gated function takes
 ([D-GATED-WRITES](D-GATED-WRITES.md)). It has no `transaction`, `as`, `apart` or

@@ -54,7 +54,7 @@ The routes mount under `/api`, each with its handler's name as operationId. The 
 == node
 ```ts
 // host/app.ts
-app.route("/api", ordersApiRoutes(db, events));
+app.route("/api", ordersApiRoutes());
 
 // orders-api/routes.ts — one createRoute() per listed route
 createRoute({ method: "post", path: "/orders",      operationId: "createOrder",  /* … */ });
