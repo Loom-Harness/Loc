@@ -332,7 +332,7 @@ public stampOrg(): void {
 }
 ```
 
-The region must not change the path. A write to it, or to a prefix of it (`addr := …` changes `addr.city`), blocks narrowing. So does an operation call when the path is aggregate state, because the operation can assign the field; a param, a `let` and a `currentUser` claim cannot change under a call. A `requires` does not narrow: it is checked at the route, before the aggregate method runs.
+The region must not change the path before the use. A write to it, or to a prefix of it (`addr := …` changes `addr.city`), blocks narrowing after it; the value it assigns is read first, so `if note != null { note := note.trim() }` is fine. In a loop, a write anywhere in the loop blocks. So does an operation call when the path is aggregate state, because the operation can assign the field; a param, a `let` and a `currentUser` claim cannot change under a call. A `requires` does not narrow: it is checked at the route, before the aggregate method runs.
 
 ### A parameterless operation needs no request body
 
