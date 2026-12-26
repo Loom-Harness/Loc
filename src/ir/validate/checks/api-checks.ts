@@ -10,11 +10,12 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
-import { lowerFirst } from "../../../util/naming.js";
+import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { RESERVED_WIRE_HEADERS } from "../../../util/runtime-wire-names.js";
 import { handlersOf, sentRecord } from "../../plan/command-bus.js";
 import {
   routeContext,
+  routedStart,
   routeHandler,
   routeHandlerName,
   startedWorkflow,
@@ -815,6 +816,38 @@ function routeTarget(route: RouteIR, contexts: ReadonlyMap<string, BoundedContex
   return (ctx && routeHandlerName(route, ctx)) ?? `${routeContext(route)}:${route.path}`;
 }
 
+/** The operation a route publishes: its operationId and what it reaches. */
+interface ServedOperation {
+  readonly id: string;
+  readonly context: string;
+  /** `'Sales.SettleOrder'`, or `the start of workflow 'Sales.Settling'`. */
+  readonly reaches: string;
+  readonly starts: boolean;
+}
+
+function servedOperation(route: RouteIR, ctx: BoundedContextIR): ServedOperation | undefined {
+  const b = route.binding;
+  const own = startedWorkflow(route, ctx);
+  // The workflow's own route is named by the record it sends; a start routed
+  // anywhere else by its workflow, as `routeHandlerName` answers.
+  const name = own && b.kind === "send" ? b.record : routeHandlerName(route, ctx);
+  if (name === undefined) return undefined;
+  const started = own ?? routedStart(route, ctx)?.workflow;
+  return {
+    id: camelId(opHandler(name)),
+    context: ctx.name,
+    reaches: started
+      ? `the start of workflow '${ctx.name}.${started.name}'`
+      : `'${ctx.name}.${name}'`,
+    starts: started !== undefined,
+  };
+}
+
+/** Same-named handlers of two hosted contexts: `loom.hosted-type-name-collision`
+ *  reports the names. */
+const namesakeHandlers = (a: ServedOperation, b: ServedOperation): boolean =>
+  !a.starts && !b.starts && a.context !== b.context;
+
 /** `loom.serves-route-duplicate`: a backend deployable mounts every route of
  *  the apis it serves on one router, so two routes with the same method and
  *  path — two apis scaffolding the same subdomain, or one api declaring a
@@ -831,9 +864,10 @@ export function validateServedRouteDuplicates(
   for (const d of sys.deployables) {
     if (descriptorFor(d.platform).isFrontend) continue;
     const owner = new Map<string, { api: string; context: string; handler: string }>();
-    // The served document names an operation by the handler its route reaches,
-    // so one handler behind two routes publishes one operationId twice.
-    const operations = new Map<string, { mount: string; label: string }>();
+    // The served document names an operation by the handler its route reaches
+    // (a workflow's own route by the record its create catches), so one handler behind
+    // two routes, or a handler named like a start, publishes one operationId twice.
+    const operations = new Map<string, ServedOperation & { mount: string; label: string }>();
     const shared = new Map<string, { first: string; second: string; labels: string[] }>();
     for (const apiName of new Set(d.serves)) {
       const api = sys.apis.find((a) => a.name === apiName);
@@ -847,23 +881,30 @@ export function validateServedRouteDuplicates(
         };
         const seen = owner.get(key);
         const ctx = contexts.get(mount.context);
-        const name = ctx && !startedWorkflow(route, ctx) && routeHandlerName(route, ctx);
-        if (name) {
-          const operation = `${mount.context}.${name}`;
+        const operation = ctx && servedOperation(route, ctx);
+        if (operation) {
           const label = `${route.method} ${route.path}`;
-          const first = operations.get(operation);
-          if (first === undefined) operations.set(operation, { mount: key, label });
-          else if (first.mount !== key) {
+          const first = operations.get(operation.id);
+          if (first === undefined)
+            operations.set(operation.id, { ...operation, mount: key, label });
+          else if (first.mount !== key && !namesakeHandlers(first, operation)) {
+            const params = {
+              name: d.name,
+              first: first.label,
+              second: label,
+              handler: operation.reaches,
+              operationId: operation.id,
+            };
             diags.push({
               severity: "error",
               code: "loom.route-operation-duplicate",
-              message: diagMessage("loom.route-operation-duplicate", {
-                name: d.name,
-                first: first.label,
-                second: label,
-                handler: operation,
-                operationId: lowerFirst(name),
-              }),
+              message:
+                first.reaches === operation.reaches
+                  ? diagMessage("loom.route-operation-duplicate", params)
+                  : diagMessage("loom.route-operation-duplicate#start", {
+                      ...params,
+                      other: first.reaches,
+                    }),
               source: `${sys.name}/${d.name}`,
             });
           }

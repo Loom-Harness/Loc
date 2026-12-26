@@ -1284,8 +1284,8 @@ the aggregate defines, not a second spelling.
 
 An OpenAPI operationId is a wire name, decided once for every backend as a token
 array (`opCreate(agg)` → `[create, <Agg>]`, `opProjectionList(p)` → `[list, <P>]`,
-`opHandler(h)` → `[<h>]`, …); a workflow
-start is named by the record its create catches (`workflowStartOperation`: `startTwice`, or
+`opHandler(h)` → `[<h>]`, …); a workflow's
+own route is named by the record its create catches (`workflowStartOperation`: `startTwice`, or
 `openTicket` for `create(cmd: OpenTicket)`), the name a page calls. The plan re-exports those deciders, and each emitter
 renders them with `camelId` or `snakeId`. `test/system/symbol-plan-census.test.ts`
 refuses two things across `src/generator/` and `src/platform/`: an operationId spelled

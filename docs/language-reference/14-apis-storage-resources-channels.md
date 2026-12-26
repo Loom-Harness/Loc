@@ -378,7 +378,7 @@ api B has routes(of: Sales)
 deployable ordersSvc { platform: node  contexts: [Ordering]  serves: [A, B]  … }  // loom.serves-route-duplicate
 ```
 
-The served document names an operation by the handler its route reaches, so two routes of one deployable at different paths cannot reach the same handler: that is refused with **`loom.route-operation-duplicate`**. A workflow start is exempt. Give the second route its own handler, or keep one of the two:
+The served document names an operation by the handler its route reaches, so two routes of one deployable at different paths cannot reach the same handler: that is refused with **`loom.route-operation-duplicate`**. A workflow's own route is named by the record its `create` catches (`startTwice`), so a routed handler called `StartTwice` is refused with the same code. The same start may still be sent from a route of its own at another path, where it is named by the workflow. Give the second route its own handler, or keep one of the two:
 
 ```ddd
 api OrdersApi has routes(of: Sales) {
