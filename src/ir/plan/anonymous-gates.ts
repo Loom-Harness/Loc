@@ -1,5 +1,7 @@
-// The one spelling that opts a route out of sign-in, as a leaf a frontend's
-// plan reads without the entry surface behind it.
+// The one spelling that opens a route or a page to a caller who is not signed in.
+//
+// A leaf: the frontends ask it of a page's gate, and they may not reach the
+// build passes `entry-surface.ts` stands on.
 
 import type { ExprIR } from "../types/loom-ir.js";
 

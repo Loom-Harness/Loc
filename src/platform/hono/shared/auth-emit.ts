@@ -612,7 +612,7 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
 function renderVerifier(optional: boolean): string {
   return `// Auto-generated.
 import type { UserClaims } from "${authModule("user-types")}";
-${optional ? `import { sessionToken } from "${authModule("session-cookie")}";\n` : ""}
+
 /** Verifier hook the user implements: decode the inbound request's
  *  JWT, return the populated claim shape on success, return null (or
  *  throw) to reject with a 401.  Register your implementation at app
@@ -630,7 +630,7 @@ ${
 export type CredentialTest = (req: Request) => boolean;
 
 const tokenOrSession: CredentialTest = (req) =>
-  req.headers.has("authorization") || sessionToken(req.headers.get("cookie")) !== null;
+  req.headers.has("authorization") || ${T.sessionToken}(req.headers.get("cookie")) !== null;
 
 let presents: CredentialTest = tokenOrSession;
 

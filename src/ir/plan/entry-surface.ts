@@ -655,8 +655,6 @@ export interface EntrySurfaceArgs {
   readonly sys: SystemIR;
 }
 
-export { admitsAnonymous };
-
 /** Does the route hand its handler the raw body, which a signature covers?  Its
  *  sender signs in to nothing here (a webhook), so a credential on the request is
  *  the handler's to judge.  A route cannot bind the `Authorization` or `Cookie`

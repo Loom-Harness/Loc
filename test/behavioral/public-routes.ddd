@@ -11,6 +11,8 @@
 //   - `Hook` binds the raw body, whose signature its handler would judge.
 //   - `GetPrivate` has no gate, so it needs sign-in and nothing more, and its path
 //     fits the public by-id read's pattern too.
+//   - `/me/{part}` fits the caller's own memberships feed, which answers a caller
+//     who is no member and one whose tenant is closed; `GetPart` answers neither.
 system PublicRoutes {
   roles { admin  clerk }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
@@ -56,6 +58,8 @@ system PublicRoutes {
       }
       query Private { }
       queryHandler GetPrivate(q: Private): HelloAnswer { return HelloAnswer { text: "inside" } }
+      query Part { part: string }
+      queryHandler GetPart(q: Part): HelloAnswer { return HelloAnswer { text: `part {q.part}` } }
       policy {
         write Org requires currentUser.tenantId != ""
         allow on Org when currentUser.id == "sam"
@@ -78,6 +82,7 @@ system PublicRoutes {
     route POST "/hook" send Town.Hook { payload: raw body, source: header "X-Source" }
     route GET "/traced" send Town.Traced { trace: header "X-Trace" }
     route GET "/notices/private" -> Town.GetPrivate
+    route GET "/me/{part}" -> Town.GetPart
   }
   storage primary { type: postgres }
   resource state { for: Town, kind: state, use: primary }

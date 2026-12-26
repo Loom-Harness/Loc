@@ -14,7 +14,7 @@ export function validateSessionEffectAuth(sys: DeclaredSystemIR, diags: LoomDiag
     for (const { ui } of mountedUis(sys, d)) {
       for (const effect of SESSION_EFFECTS) {
         for (const { where } of sessionEffectHosts(ui, effect)) {
-          refuseEffectWithoutAuth(diags, effect, { where, uiName: ui.name, dName: d.name });
+          refuseEffectWithoutAuth(diags, effect, where, ui.name, d.name);
         }
       }
     }

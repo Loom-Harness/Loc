@@ -1,7 +1,7 @@
 // Which pages of a signed-in ui show without sign-in, and what they reach.
 //
 // Under `auth: ui` a page whose gate is `requires true` is public: it is the
-// page twin of a `requires true` route (`admitsAnonymous`, `entry-surface.ts`).
+// page twin of a `requires true` route (`admitsAnonymous`).
 // Every other page, one without a gate included, needs sign-in, and so does an
 // address no page has.  A visitor on a public page is nobody, so `currentUser`
 // may be null there and in every component, frame and sub-frame it renders in.
