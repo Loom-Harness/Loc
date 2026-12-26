@@ -111,13 +111,14 @@ const SUPPRESSION_BASELINE: Record<string, number> = {
  *  **60.9 %** (28 333 of 46 492) on the day this census landed, and at
  *  **29.3 %** (13 643 of 46 498) once names and member chains read the single
  *  typing pass (M-T5.47 cutover 3b), and at **23.8 %** (11 044) once the
- *  test e2e api handles are typed too (cutover 3f).  Pinned BOTH
+ *  test e2e api handles are typed too (cutover 3f), and at **6.8 %** (3 194 of
+ *  46 909) once the scaffold wrote its page elements with braces.  Pinned BOTH
  *  ways on purpose: a rise means the validators stopped checking more of the
  *  corpus (a name-resolution or env regression), and a fall means the drain
  *  worked and the band should be lowered in the same change — the anti-slack
  *  rule that keeps a baseline believable. */
-const UNKNOWN_SHARE_MAX = 0.29;
-const UNKNOWN_SHARE_MIN = 0.19;
+const UNKNOWN_SHARE_MAX = 0.1;
+const UNKNOWN_SHARE_MIN = 0.05;
 
 function suppressionSites(rel: string): number {
   const text = fs.readFileSync(path.join(REPO_ROOT, rel), "utf8");
