@@ -24,12 +24,11 @@ import {
 } from "../_frontend/extern-shim.js";
 import { frameKeyPrefix, subframeKeyPrefix } from "../_frontend/frame-key.js";
 import type { LoadedPack } from "../_packs/loader.js";
-import { storeHookName } from "../_walker/js-target-helpers.js";
 import { namedArgValue } from "../_walker/shared/args.js";
 import { walkBodyToTsx } from "./body-walker.js";
 import { hostKey, type SubframedRoutes } from "./pages-emitter.js";
 import type { ImportVM } from "./templating/view-models.js";
-import { renderStoreWiring } from "./walker/page-shell.js";
+import { renderStoreWiring, storeImports } from "./walker/page-shell.js";
 
 interface WalkedSlot {
   jsx: string;
@@ -315,8 +314,8 @@ function walkMarkup(
   // A store a region reads is bound by the layout; the walker names the local
   // and leaves the selector to its host.
   const stores = renderStoreWiring(body.usedStores, "../");
-  for (const storeName of body.usedStores.keys()) {
-    imports.set(`../stores/${snake(storeName)}`, new Set([storeHookName(storeName)]));
+  for (const [storeName, members] of body.usedStores) {
+    imports.set(`../stores/${snake(storeName)}`, new Set(storeImports(storeName, members)));
   }
   return {
     name: layoutName(key, kind),

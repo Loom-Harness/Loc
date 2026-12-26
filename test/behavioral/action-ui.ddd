@@ -3,6 +3,7 @@
 // names, `else` runs for every other one, a failure nothing covers shows a
 // message, and an action that awaits is not started twice.  Page `Writes` awaits
 // every other write an api routes: the success arm binds what the route answers.
+// Page `Shared` awaits in the actions of a store.
 system ActionUi {
   subdomain Core {
     context Desk has handlers {
@@ -55,6 +56,24 @@ system ActionUi {
     route PUT "/rename/{seat}" -> Desk.Rename
   }
   ui WebApp {
+    store Log { state { last: int = 0 }  action note(n: int) { last := n }  action recount() { Till.count() } }
+    store Till {
+      state { word: string = "ok", said: string = "nothing", runs: int = 0 }
+      action take(id: Seat id) {
+        match await DeskApi.claimSeat(id: id, mode: word) {
+          Seat s => { said := `seat {s.name}` }
+          Gone g => { said := `gone {g.why}` }
+          else => { said := "something else" }
+        }
+        runs += 1
+      }
+      action count() {
+        match await DeskApi.count(prefix: word) {
+          int n => { said := `count {string(n)}`  Log.note(n) }
+        }
+      }
+      action spell(w: string) { word := w }
+    }
     component Panel(onGo: action) { body: Button { "Panel claim", onClick: onGo, testid: "panel" } }
     page Claim(id: Seat id) {
       route: "/claim/:id"
@@ -168,6 +187,25 @@ system ActionUi {
           data: s => Stack { Text { s.name, testid: "name" }, Text { string(s.claims), testid: "claims" }, Action { s.close, testid: "action" } }
         },
         Text { said, testid: "said" }
+      }
+    }
+    page Shared(id: Seat id) {
+      route: "/shared/:id"
+      action count() { Till.count() }
+      body: Stack {
+        Button { "Full", onClick: Till.spell("full"), testid: "full" },
+        Button { "Gone", onClick: Till.spell("gone"), testid: "gone" },
+        QueryView {
+          of: DeskApi.getSeatById(id: id),
+          single: true,
+          data: s => Button { "Take", onClick: Till.take(s.id), testid: "take" }
+        },
+        Button { "Count", onClick: Till.count, testid: "store-count" },
+        Button { "Count through the page", onClick: count, testid: "page-count" },
+        Button { "Recount", onClick: Log.recount, testid: "recount" },
+        Text { Till.said, testid: "said" },
+        Text { string(Till.runs), testid: "runs" },
+        Text { string(Log.last), testid: "last" }
       }
     }
     page Home { route: "/" body: Text { "desk" } }

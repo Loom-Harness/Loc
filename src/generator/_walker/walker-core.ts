@@ -65,7 +65,7 @@ import type {
   UiApiParamIR,
 } from "../../ir/types/loom-ir.js";
 import { collectionOpSite, isCollectionReceiver } from "../../ir/util/collection-op-site.js";
-import { walkExprDeep, walkStmtChildren } from "../../ir/util/walk.js";
+import { walkExprDeep, walkStmtChildren, walkStmtsDeep } from "../../ir/util/walk.js";
 import { errorTypeUri } from "../../util/error-defaults.js";
 import { provableStringType } from "../../util/expr-body-type.js";
 import { snake, upperFirst } from "../../util/naming.js";
@@ -95,7 +95,7 @@ import {
 } from "./data-access.js";
 import { giveUp, giveUpText, wrapLoneRootComment } from "./give-up.js";
 import { localizedModelText } from "./i18n-emit.js";
-import { storeMemberLocal } from "./js-target-helpers.js";
+import { storeHookMember, storeMemberLocal } from "./js-target-helpers.js";
 import { emitUserComponent } from "./primitives/controls.js";
 import { WALKER_PRIMITIVES } from "./registry.js";
 import { wirePackChromeImport } from "./render-primitive.js";
@@ -1405,6 +1405,17 @@ export function recordStoreUse(ctx: WalkContext, storeName: string, member: stri
   members.add(member);
 }
 
+/** Record a use of a store action, which its host binds with the action's own
+ *  hook when the action awaits. */
+function recordStoreAction(
+  ctx: WalkContext,
+  storeName: string,
+  action: string,
+  awaits: boolean | undefined,
+): void {
+  recordStoreUse(ctx, storeName, awaits ? storeHookMember(action) : action);
+}
+
 /** The use-site read form for a `<Store>.<field>` reference (Stage 5).  The
  *  expression diverges per frontend: React references the shell-bound local
  *  (`lines` — the shell hoists `const lines = useCart((s) => s.lines)`), while
@@ -1458,7 +1469,7 @@ export function handlerLocal(
   ctx: WalkContext,
 ): string {
   if (ref.storeName !== undefined) {
-    recordStoreUse(ctx, ref.storeName, ref.actionName);
+    recordStoreAction(ctx, ref.storeName, ref.actionName, ref.awaits);
     return storeActionLocalUseSite(ctx, ref.storeName, ref.actionName);
   }
   ctx.usedActions?.add(ref.actionName);
@@ -1610,13 +1621,27 @@ export function isReferencePair(ctx: WalkContext): boolean {
 
 /** action → the awaiting actions a run of it starts, itself or through a
  *  sibling it calls: what the control bound to it waits for. */
-export function awaitingActions(actions: readonly ActionIR[]): ReadonlyMap<string, string[]> {
+export function awaitingActions(
+  actions: readonly ActionIR[],
+  /** The local a store action is bound to. */
+  storeLocal: (storeName: string, action: string) => string,
+): ReadonlyMap<string, string[]> {
   const awaiting = new Set(actions.filter((a) => a.body.some(stmtIsAwaited)).map((a) => a.name));
+  const byName = new Map(actions.map((a) => [a.name, a] as const));
+  const stores = (name: string): string[] => {
+    const out: string[] = [];
+    for (const top of byName.get(name)?.body ?? [])
+      walkStmtsDeep(top, (s) => {
+        if (s.kind === "call" && s.target === "store-action" && s.store && s.awaits)
+          out.push(storeLocal(s.store, s.name));
+      });
+    return out;
+  };
   return new Map(
-    actions.map((a) => [
-      a.name,
-      [...closeUsedActions(actions, new Set([a.name]))].filter((n) => awaiting.has(n)),
-    ]),
+    actions.map((a) => {
+      const run = [...closeUsedActions(actions, new Set([a.name]))];
+      return [a.name, [...run.filter((n) => awaiting.has(n)), ...new Set(run.flatMap(stores))]];
+    }),
   );
 }
 
@@ -1633,7 +1658,7 @@ export function awaitingActions(actions: readonly ActionIR[]): ReadonlyMap<strin
  *  the flat test emits a NON-async handler whose body still `await`s, which is
  *  a hard `tsc` failure in generated code.  Recursing now costs nothing
  *  (byte-identical on every shape that exists) and removes the trap. */
-function stmtIsAwaited(s: StmtIR): boolean {
+export function stmtIsAwaited(s: StmtIR): boolean {
   if (s.kind === "variant-match") return true;
   let nested = false;
   walkStmtChildren(
@@ -2148,7 +2173,12 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
               `(\`${expr.storeAction.store}.${expr.storeAction.action}()\` call)`,
           );
         }
-        recordStoreUse(ctx, expr.storeAction.store, expr.storeAction.action);
+        recordStoreAction(
+          ctx,
+          expr.storeAction.store,
+          expr.storeAction.action,
+          expr.storeAction.awaits,
+        );
         const callArgs = expr.args.map((a) => emitArgument(a, ctx)).join(", ");
         // The use-site call form is per-frontend: React references the
         // shell-bound local (`clear(args)`); Angular calls the injected store
@@ -2568,7 +2598,7 @@ export function emitStmt(stmt: StmtIR, ctx: WalkContext): string {
             `store: ${ctx.target.framework} not yet implemented (\`${stmt.store}.${stmt.name}()\` call)`,
           );
         }
-        recordStoreUse(ctx, stmt.store, stmt.name);
+        recordStoreAction(ctx, stmt.store, stmt.name, stmt.awaits);
         const callArgs = stmt.args.map((a) => emitArgument(a, ctx)).join(", ");
         // Use-site call form is per-frontend (see the expr-position twin
         // above): React → bound local `clear(args)`; Angular → injected member

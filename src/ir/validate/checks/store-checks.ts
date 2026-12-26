@@ -561,6 +561,7 @@ export function validateStores(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
       }[] = [
         ...ui.pages.map((p) => ({ where: `page '${p.name}'`, actions: actionsOf(p) })),
         ...ui.components.map((c) => ({ where: `component '${c.name}'`, actions: actionsOf(c) })),
+        ...ui.stores.map((s) => ({ where: `store '${s.name}'`, actions: actionsOf(s) })),
       ];
       for (const host of hosts) {
         for (const action of host.actions) {

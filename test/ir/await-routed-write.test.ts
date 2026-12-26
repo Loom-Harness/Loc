@@ -8,7 +8,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
 
-const model = (action: string, web = "platform: web, design: shadcn") => `
+const model = (action: string, web = "platform: web, design: shadcn", store = "") => `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
@@ -43,6 +43,7 @@ system Shop {
   storage primarySql { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primarySql }
   ui Web {
+    ${store}
     page Detail(id: Order id) {
       route: "/orders/:id"
       state { said: string = "" }
@@ -58,8 +59,9 @@ language Domain { term Order { plural: Orders } term Book { plural: Books } term
 async function findings(
   action: string,
   web?: string,
+  store?: string,
 ): Promise<{ code: string; message: string }[]> {
-  const { model: ast, errors } = await parseString(model(action, web));
+  const { model: ast, errors } = await parseString(model(action, web, store));
   if (errors.length) throw new Error(`unexpected parse errors:\n${errors.join("\n")}`);
   return validateLoomModel(enrichLoomModel(lowerModel(ast)))
     .filter((d) => d.severity === "error" || d.code?.startsWith("loom.match"))
@@ -188,5 +190,57 @@ describe("the call", () => {
     );
     expect(found.map((d) => d.code)).toContain("loom.target-frozen-unsupported");
     expect(found.map((d) => d.code)).not.toContain("loom.async-effect-subject-unsupported");
+  });
+});
+
+describe("in a store action", () => {
+  const inStore = (action: string, web?: string) =>
+    findings(
+      "Cart.run(id)",
+      web,
+      `store Cart { state { said: string = "" } action run(id: Order id) { ${action} } }`,
+    );
+
+  it("is accepted, with the same success arm", async () => {
+    expect(
+      await inStore('match await SalesApi.placeOrder(id: id) { Ok => { said := "x" } }'),
+    ).toEqual([]);
+  });
+
+  it.each([
+    [
+      "a wrong arm",
+      'match await SalesApi.add(code: "a") { Ok => { said := "x" } }',
+      "loom.match-unknown-variant",
+    ],
+    [
+      "a missing argument",
+      'match await SalesApi.placeOrder() { Ok => { said := "x" } }',
+      "loom.api-call-argument",
+    ],
+    ["an unsent write", "SalesApi.placeOrder(id: id)", "loom.api-call-unmatched"],
+    [
+      "a read",
+      'match await SalesApi.getOrderById(id: id) { Order o => { said := "x" } }',
+      "loom.async-effect-subject-unsupported",
+    ],
+    [
+      "a call that names the aggregate",
+      'match await SalesApi.Order.place() { Ok => { said := "x" } }',
+      "loom.ui-call-api-shaped",
+    ],
+  ])("refuses %s", async (_name, action, code) => {
+    expect((await inStore(action)).map((d) => d.code)).toContain(code);
+  });
+
+  it.each([
+    ["platform: web, design: mantine", "loom.target-frozen-unsupported"],
+    ["platform: feliz, design: light", "loom.ui-body-feature-unsupported"],
+  ])("is refused on a frozen ui (%s)", async (web, code) => {
+    const found = await inStore(
+      'match await SalesApi.placeOrder(id: id) { Ok => { said := "x" } }',
+      web,
+    );
+    expect(found.map((d) => d.code)).toContain(code);
   });
 });

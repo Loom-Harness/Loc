@@ -178,6 +178,19 @@ export function storeHookName(storeName: string): string {
   return `use${upperFirstName(storeName)}`;
 }
 
+/** The hook a store module exports for an action that awaits (`useCartCheckout`). */
+export function storeActionHookName(storeName: string, action: string): string {
+  return `use${upperFirstName(storeName)}${upperFirstName(action)}`;
+}
+
+/** The `usedStores` entry of an action that awaits, which its host binds with
+ *  that hook and not with a selector. */
+export const storeHookMember = (action: string): string => `${action}()`;
+
+/** The action of such an entry; undefined for a member read off the store. */
+export const storeHookAction = (member: string): string | undefined =>
+  member.endsWith("()") ? member.slice(0, -2) : undefined;
+
 /** The local-variable name a JS-family page/component shell binds for a used
  *  store member (Stage 5).  Normally the bare member name (`lines`), so the
  *  body reads it directly and the output matches the approved shape — but when

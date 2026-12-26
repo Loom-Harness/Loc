@@ -172,6 +172,10 @@ export type ExprIR =
          *  analogue of a page `action-ref`.  Backends bind it through the store
          *  seam (record the use, reference the shell-bound store-action local)
          *  instead of the page-action handler.  Absent for a page action. */
+        /** The store action awaits (`awaitingStoreActions`), so a client binds
+         *  its own hook.  Set in the frontend contract. */
+        awaits?: true;
+        /** The store of a store action. */
         storeName?: string;
       }
     | {
@@ -773,7 +777,13 @@ export type CallTarget =
       /** The resolved store + action a `<Store>.<action>(…)` call dispatches to. Structured (not
        *  overloaded onto flat `name`) so backends bind the store action without re-resolving the
        *  receiver. `name` mirrors `storeAction.action`. */
-      storeAction: { store: string; action: string };
+      storeAction: {
+        store: string;
+        action: string;
+        /** The action awaits (`awaitingStoreActions`), so a client binds its own
+         *  hook.  Set in the frontend contract. */
+        awaits?: true;
+      };
     };
 
 export const lit = (kind: LiteralKind, value: string): ExprIR => ({

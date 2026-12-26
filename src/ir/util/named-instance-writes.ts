@@ -18,8 +18,9 @@ export function namedInstanceWritesOf(uis: readonly UiIR[]): ReadonlySet<string>
     for (const host of [...ui.pages, ...ui.components]) {
       if (host.body) walkExprDeep(host.body, visit);
       for (const d of host.derived) walkExprDeep(d.expr, visit);
-      for (const a of host.actions) for (const st of a.body) walkStmtExprsDeep(st, visit);
     }
+    for (const host of [...ui.pages, ...ui.components, ...ui.stores])
+      for (const a of host.actions) for (const st of a.body) walkStmtExprsDeep(st, visit);
   }
   return out;
 }

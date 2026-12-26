@@ -206,7 +206,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
     serviceRef: deny("a domain-service call never ships to a frontend"),
     portRef: deny("a port call never ships to a frontend"),
     repoRead: deny(DOMAIN_READ),
-    storeAction: record<StoreAction>("StoreAction", { store: keep, action: keep }),
+    storeAction: record<StoreAction>("StoreAction", { store: keep, action: keep, awaits: keep }),
     origin: drop,
   },
   "action-ref": {
@@ -214,6 +214,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
     paramType: typeRule,
     callArgs: exprs,
     storeName: keep,
+    awaits: keep,
     origin: drop,
   },
   lambda: { param: keep, body: expr, block: stmts, origin: drop },
@@ -311,6 +312,7 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
     name: keep,
     args: exprs,
     store: keep,
+    awaits: keep,
     targetPrivate: (v, at) => {
       if (v === true)
         throw new FrontendContractError(at, "a private operation never ships to a frontend");

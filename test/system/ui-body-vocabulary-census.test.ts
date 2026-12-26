@@ -238,11 +238,16 @@ const PROBES: readonly Probe[] = [
   },
 ];
 
+const STORE_AWAIT = "awaits a mutation the store never declares, outside an async function";
+
 /** Why a refused feature cell must stay refused even though the emitter does
  *  not crash on it — the silent half of the table.  Keyed `<frontend> × <probe>`. */
 const REFUSAL_REASON: Readonly<Record<string, string>> = {
   "feliz × await-siblings":
     "the action is projected as the awaited effect alone; `n := 1` is dropped",
+  "vue × store-await": STORE_AWAIT,
+  "svelte × store-await": STORE_AWAIT,
+  "angular × store-await": STORE_AWAIT,
   "react × regex-match": "emits `s.matches(…)` — no such method on a JS string (TS2339)",
   "vue × regex-match": "emits `s.value.matches(…)` — no such method on a JS string",
   "svelte × regex-match": "emits `s.matches(…)` — no such method on a JS string",

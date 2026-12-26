@@ -49,7 +49,12 @@ import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
 import { chromeMessage, opDialogChrome, operationToastName } from "../../_walker/i18n-chrome.js";
 import { localizedPageTitle } from "../../_walker/i18n-emit.js";
-import { storeHookName, storeMemberLocal } from "../../_walker/js-target-helpers.js";
+import {
+  storeActionHookName,
+  storeHookAction,
+  storeHookName,
+  storeMemberLocal,
+} from "../../_walker/js-target-helpers.js";
 import {
   addImportToMap,
   I18N_MODULE,
@@ -258,7 +263,7 @@ export function renderCustomLayoutPage(
     i18nPrefix,
     navGates,
     storeReserved,
-    awaitingActions(actions),
+    awaitingActions(actions, (store, action) => storeMemberLocal(store, action, storeReserved)),
   );
   // Page-derived bindings → hoisted `useMemo` computeds, in declaration
   // order (a derived may reference state, params, and EARLIER derived).
@@ -741,6 +746,14 @@ function renderPageGate(
   };
 }
 
+/** The names a file imports from a store's module: the store's hook, and the
+ *  hook of each action that awaits. */
+export function storeImports(storeName: string, members: ReadonlySet<string>): string[] {
+  const actions = [...members].flatMap((m) => storeHookAction(m) ?? []);
+  const reads = actions.length < members.size ? [storeHookName(storeName)] : [];
+  return [...reads, ...actions.map((a) => storeActionHookName(storeName, a))].sort();
+}
+
 /** Wire the stores a page/component body references (named-actions-and-
  *  stores.md §3, Stage 5).  For each used store, emit one hook import
  *  (`import { useCart } from "<prefix>stores/cart"`) and one selector binding
@@ -762,9 +775,15 @@ export function renderStoreWiring(
   for (const storeName of [...usedStores.keys()].sort()) {
     const hook = storeHookName(storeName);
     importLines.push(
-      `import { ${hook} } from "${srcImportPrefix}stores/${kebabFile(snake(storeName))}";`,
+      `import { ${storeImports(storeName, usedStores.get(storeName)!).join(", ")} } from "${srcImportPrefix}stores/${kebabFile(snake(storeName))}";`,
     );
     for (const member of [...usedStores.get(storeName)!].sort()) {
+      const awaited = storeHookAction(member);
+      if (awaited !== undefined) {
+        const local = storeMemberLocal(storeName, awaited, reserved);
+        declLines.push(`  const ${local} = ${storeActionHookName(storeName, awaited)}();`);
+        continue;
+      }
       const local = storeMemberLocal(storeName, member, reserved);
       declLines.push(`  const ${local} = ${hook}((s) => s.${member});`);
     }
@@ -1105,7 +1124,7 @@ export function renderUserComponentFile(
     i18nPrefix,
     navGates,
     storeReserved,
-    awaitingActions(actions),
+    awaitingActions(actions, (store, action) => storeMemberLocal(store, action, storeReserved)),
   );
   // Component-derived bindings → hoisted `useMemo` computeds (same as the
   // page shell). Body refs resolve to the bare const via `derivedNames`.

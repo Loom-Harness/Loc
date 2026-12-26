@@ -185,6 +185,8 @@ function scanPageCalls(
   };
   for (const p of ui.pages) scan(p.route ? `page ${p.name} (${p.route})` : `page ${p.name}`, p);
   for (const c of ui.components) scan(`component ${c.name}`, { ...c, title: undefined });
+  for (const s of ui.stores)
+    scan(`store ${s.name}`, { ...s, derived: [], body: undefined, title: undefined });
   return { calls: out, links };
 }
 

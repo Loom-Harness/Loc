@@ -418,6 +418,7 @@ The store gates:
 | `loom.store-state-inline-write` | a page/component action writing store state directly (`Cart.count := …`) — mutate through a store action |
 | `loom.store-action-view-effect` | a view-scoped effect (`navigate`, `signOut`, …) inside a store action — a store has no router |
 | `loom.store-action-cycle` | store actions that call each other cyclically |
+| `loom.ui-body-feature-unsupported` / `loom.target-frozen-unsupported` | `match await` in a store action on a frozen frontend; React with the shadcn pack runs it |
 | `loom.store-lifetime-liveview-invalid` | any `persist:` tier but `memory` on `phoenixLiveView` (a server-side per-process struct has no browser storage) |
 | `loom.store-cross-store-on-liveview-invalid` | a LiveView store action calling a *different* store's action |
 | `loom.store-lifetime-target-unsupported` | a persisted field whose type the Feliz (`#field`) or Flutter (`#flutter-field`) codec cannot round-trip |

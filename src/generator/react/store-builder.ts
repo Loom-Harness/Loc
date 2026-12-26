@@ -30,17 +30,36 @@
 // decoder + `history.replaceState` mirror + `popstate` re-decode.
 // ---------------------------------------------------------------------------
 
-import type { ActionIR, StateFieldIR, StoreIR, TypeIR } from "../../ir/types/loom-ir.js";
+import type {
+  ActionIR,
+  StateFieldIR,
+  StoreIR,
+  TypeIR,
+  UiApiParamIR,
+} from "../../ir/types/loom-ir.js";
 import { lines } from "../../util/code-builder.js";
 import { upperFirst } from "../../util/naming.js";
 import { storeStorageKey } from "../../util/system-namespace.js";
 import { storeFieldInitJs } from "../_frontend/store-field-init.js";
 import type { LoadedPack } from "../_packs/loader.js";
-import { defaultInitForJs, storeHookName } from "../_walker/js-target-helpers.js";
+import {
+  defaultInitForJs,
+  storeActionHookName,
+  storeHookName,
+  storeMemberLocal,
+} from "../_walker/js-target-helpers.js";
+import { addImportToMap } from "../_walker/render-primitive.js";
 import type { LiveWalkerTarget, StateRef } from "../_walker/target.js";
-import { emitStmt, type WalkContext } from "../_walker/walker-core.js";
-import { emptyWalkerModel } from "../_walker/walker-model.js";
+import {
+  awaitingActions,
+  emitStmt,
+  renderActionHandlers,
+  stmtIsAwaited,
+  type WalkContext,
+} from "../_walker/walker-core.js";
+import { emptyWalkerModel, type WalkerModel, walkerAggregatesOf } from "../_walker/walker-model.js";
 import { type StateTypes, stateType } from "./state-type.js";
+import { renderStoreWiring } from "./walker/page-shell.js";
 import { tsxTarget } from "./walker/tsx-target.js";
 
 export { storeHookName };
@@ -134,6 +153,111 @@ function storeActionCtx(
     usesCodeBlock: false,
     usesFileUpload: false,
     usedStores: new Map(),
+  };
+}
+
+/** What the hook of a store action that awaits is rendered with: the walk a page
+ *  action of the ui has. */
+export interface StoreHookScope {
+  readonly pack: LoadedPack;
+  readonly model: WalkerModel;
+  readonly apiParams: readonly UiApiParamIR[];
+  /** The store actions that await (`awaitingStoreActions`). */
+  readonly awaiting: ReadonlySet<string>;
+}
+
+/** The target of such a hook: a page action's, which reads and writes the
+ *  store's fields through the store itself, so a write after an answer sees the
+ *  fields as they are then. */
+function storeHookTarget(hook: string): LiveWalkerTarget {
+  return {
+    ...tsxTarget,
+    renderStateRead: (ref) => `${hook}.getState().${ref.name}`,
+    renderStateWrite: (ref, value) => `${hook}.setState({ ${ref.name}: ${value} })`,
+    renderNestedStateWrite: (segments, value) => {
+      let next = value;
+      for (let i = segments.length - 1; i >= 1; i--) {
+        next = `{ ...${hook}.getState().${segments.slice(0, i).join(".")}, ${segments[i]!}: ${next} }`;
+      }
+      return `${hook}.setState({ ${segments[0]!}: ${next} })`;
+    },
+  };
+}
+
+/** `use<Store><Action>()` for each action of `store` that awaits.  It runs from
+ *  a component, where the api hooks it sends through live; the page binds it in
+ *  place of the member an ordinary action is. */
+function storeHooks(
+  store: StoreIR,
+  scope: StoreHookScope,
+  cells: StateTypes,
+): { imports: string[]; hooks: string[] } {
+  const awaited = store.actions.filter((a) => scope.awaiting.has(`${store.name}.${a.name}`));
+  if (awaited.length === 0) return { imports: [], hooks: [] };
+  const fieldNames = new Set(store.state.map((f) => f.name));
+  const imports = new Map<string, Set<string>>();
+  const storeModules: string[] = [];
+  const hooks: string[] = [];
+  for (const action of awaited) {
+    const reserved = new Set([action.name, ...action.params.map((p) => p.name)]);
+    const ctx: WalkContext = {
+      ...storeActionCtx(fieldNames, new Set()),
+      target: storeHookTarget(storeHookName(store.name)),
+      pack: scope.pack,
+      model: scope.model,
+      apiParamNames: new Map(scope.apiParams.map((p) => [p.name, p.apiName])),
+      aggregatesByName: walkerAggregatesOf(scope.model),
+      imports,
+      payloadType: (t) => cells.value(t),
+      storeReserved: reserved,
+    };
+    const handler = renderActionHandlers([action], new Set([action.name]), ctx);
+    const bindings = tsxTarget.renderDataBindings(
+      [...ctx.dataBindings.values()].map((b) => ({
+        apiHandle: "",
+        aggregateName: "",
+        operation: "",
+        kind: "query" as const,
+        args: [],
+        varName: b.varName,
+        hookName: b.hookName,
+        argsRendered: b.argsRendered,
+      })),
+    );
+    for (const b of ctx.dataBindings.values()) addImportToMap(imports, b.importFrom, b.hookName);
+    const own = ctx.usedStores?.get(store.name);
+    const stores = renderStoreWiring(ctx.usedStores, "../", reserved);
+    const others = new Map([...(ctx.usedStores ?? [])].filter(([name]) => name !== store.name));
+    if (own) storeModules.push(...renderStoreWiring(others, "../", reserved).imports.split("\n"));
+    else storeModules.push(...stores.imports.split("\n"));
+    const runs = awaitingActions([action], (s, a) => storeMemberLocal(s, a, reserved))
+      .get(action.name)!
+      .filter((n) => n !== action.name);
+    // An action that only starts awaiting ones is busy while they are.
+    const answer = action.body.some(stmtIsAwaited)
+      ? action.name
+      : `Object.assign(${action.name}, { busy: ${runs.map((r) => `${r}.busy`).join(" || ")} })`;
+    hooks.push(
+      lines(
+        "",
+        `/** \`${store.name}.${action.name}\`: it awaits, so a component runs it. */`,
+        `export function ${storeActionHookName(store.name, action.name)}() {`,
+        ...bindings.map((l) => `  ${l}`),
+        stores.decls.trimEnd() || undefined,
+        ...handler.split("\n").map((l) => `  ${l}`),
+        `  return ${answer};`,
+        `}`,
+      ),
+    );
+  }
+  return {
+    imports: [
+      ...[...imports].map(
+        ([from, names]) => `import { ${[...names].sort().join(", ")} } from "${from}";`,
+      ),
+      ...new Set(storeModules.filter(Boolean)),
+    ],
+    hooks,
   };
 }
 
@@ -240,11 +364,35 @@ function encodeFieldToParam(field: StateFieldIR): string {
  *     via a typed untrusted-input decoder, and mirror every change back with
  *     `history.replaceState`, re-decoding on `popstate`. */
 export function renderZustandStoreModule(
-  store: StoreIR,
+  declared: StoreIR,
   namespace: string,
   /** The cell types of a live design pack; a frozen one spells its own. */
   cells?: StateTypes,
+  scope?: StoreHookScope,
 ): string {
+  const { imports, hooks } =
+    scope && cells ? storeHooks(declared, scope, cells) : { imports: [], hooks: [] };
+  // An action that awaits is a hook beside the store and no member of it.
+  const store = scope
+    ? {
+        ...declared,
+        actions: declared.actions.filter((a) => !scope.awaiting.has(`${declared.name}.${a.name}`)),
+      }
+    : declared;
+  const module = renderStoreMembers(store, namespace, cells);
+  if (hooks.length === 0) return module;
+  const [first, ...rest] = module.split("\n");
+  const decimal = hooks.some((h) => /\bDecimal\b/.test(h)) && !module.includes('from "decimal.js"');
+  return [
+    first,
+    ...(decimal ? [`import Decimal from "decimal.js";`] : []),
+    ...imports,
+    ...rest,
+    ...hooks.flatMap((h, i) => (i === 0 ? [h] : ["", h])),
+  ].join("\n");
+}
+
+function renderStoreMembers(store: StoreIR, namespace: string, cells?: StateTypes): string {
   const fieldNames = new Set(store.state.map((f) => f.name));
   const stateType = upperFirst(store.name) + "State";
   const hook = storeHookName(store.name);

@@ -5,7 +5,11 @@ import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
 import { replacesShell } from "../../ir/plan/page-frame.js";
 import { type ExprIR, type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
-import { awaitedCallsOf, awaitingHosts } from "../../ir/util/awaited-calls.js";
+import {
+  awaitedCallsOf,
+  awaitingHosts,
+  awaitingStoreActions,
+} from "../../ir/util/awaited-calls.js";
 import { uiUsesChart } from "../../ir/util/chart.js";
 import { uiUsesCodeBlock } from "../../ir/util/code-block.js";
 import { forEachUiExpr } from "../../ir/util/model-exprs.js";
@@ -381,6 +385,14 @@ export function generateReactFromContract(
         systemNamespace(host.system),
         livePack
           ? new StateTypes(new Set(pageCtx.aggregateNames), emitCtx.valueObjects)
+          : undefined,
+        livePack
+          ? {
+              pack,
+              model: emitCtx.walkerModel,
+              apiParams: ui.apiParams,
+              awaiting: awaitingStoreActions(ui),
+            }
           : undefined,
       ),
     );

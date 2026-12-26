@@ -179,6 +179,24 @@ const place = useAction(async () => {
   one has a `useSend<Operation>` hook in `src/api/routes.ts`, which reads the page's loaded
   queries again after the write.
 
+- **A store action awaits the same way.** It names the record it acts on, since a store has
+  no route id. A page runs it like any store action (`onClick: Cart.checkout`), and the
+  button waits with it. On React with the `shadcn` pack it is a hook beside the store
+  (`useCartCheckout` in `src/stores/cart.ts`), and its arms write the store's fields as they
+  are when the answer comes back. The frozen frontends refuse it.
+
+```ddd
+store Cart {
+  state { note: string = "" }
+  action checkout(id: Order id) {
+    match await SalesApi.placeOrder(id: id) {
+      Ok => { note := "Placed" }
+      else => { note := "Not placed" }
+    }
+  }
+}
+```
+
 - **An arm runs only for the failure it names.** `else` runs for every failure no arm
   names: an error of the operation without an arm, a refusal (401, 403, 422), a version
   conflict, a 500, a request that never reached the server. Without `else`, such a

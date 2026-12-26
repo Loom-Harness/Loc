@@ -58,7 +58,8 @@ import {
   type ApiOperationParamIR,
   operationCallName,
 } from "../util/api-surface.js";
-import { awaitedCallsOf, awaitingHosts } from "../util/awaited-calls.js";
+import { awaitedCallsOf, awaitingHosts, awaitingStoreActions } from "../util/awaited-calls.js";
+import { allUiBodies } from "../util/bodies.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import {
   type ContractResponse,
@@ -75,7 +76,7 @@ import { isFrontendReadableProjection, projectionReadShape } from "../util/proje
 import { requestNamesForContexts } from "../util/request-names.js";
 import { routedApiOperations } from "../util/routed-api-operations.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
-import { walkExprDeep } from "../util/walk.js";
+import { walkExprDeep, walkStmtsDeep } from "../util/walk.js";
 import { forApiRead } from "../util/wire-access.js";
 import {
   emitsCommandRoute,
@@ -346,6 +347,30 @@ function markAwaitedWrites(
       ...(write.readsIfMatch ? { ifMatch: true as const } : {}),
     };
     op.sent = as<PageApiSent>(pageApiSentRule, sent, `${sys.name}.${op.apiName}.${op.operationId}`);
+  }
+}
+
+/** Mark, on the contract's copy, every use of a store action that awaits. */
+function markStoreHooks(uis: readonly UiIR[]): void {
+  for (const ui of uis) {
+    const awaiting = awaitingStoreActions(ui);
+    if (awaiting.size === 0) continue;
+    forEachUiExpr(ui, ({ expr: e }) => {
+      if (e.kind === "action-ref" && awaiting.has(`${e.storeName}.${e.actionName}`))
+        e.awaits = true;
+      if (e.kind === "call" && e.callKind === "store-action") {
+        const { store, action } = e.storeAction;
+        if (awaiting.has(`${store}.${action}`)) e.storeAction.awaits = true;
+      }
+    });
+    allUiBodies(ui, (b) => {
+      if (b.form !== "stmts") return;
+      for (const top of b.stmts)
+        walkStmtsDeep(top, (s) => {
+          if (s.kind === "call" && s.target === "store-action")
+            if (awaiting.has(`${s.store}.${s.name}`)) s.awaits = true;
+        });
+    });
   }
 }
 
@@ -795,6 +820,7 @@ function buildFrontendContractIn(
   const rootComponents = model.components.map((c) =>
     as<ComponentIR>(componentRule, c, `${at}.component ${c.name}`),
   );
+  markStoreHooks(uis);
   markAwaitedWrites(sys, [...uis.flatMap(awaitingHosts), ...rootComponents]);
   const eventNames = new Set(sys.uis.flatMap((u) => u.notifications.map((n) => n.eventType)));
   // A client decodes the events its contexts declare (Flutter's wire models)

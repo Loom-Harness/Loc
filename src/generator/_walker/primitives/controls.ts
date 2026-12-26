@@ -184,7 +184,11 @@ export function emitButton(
   const loading = anyNamedArgExpr(call, "loading", ctx);
   // The control of an action that awaits waits with it.
   const busy =
-    onClickAction && !onClickAction.storeName ? busyExpr(onClickAction.actionName, ctx) : undefined;
+    onClickAction?.storeName === undefined
+      ? onClickAction && busyExpr(onClickAction.actionName, ctx)
+      : onClickAction.awaits
+        ? `${handlerLocal(onClickAction, ctx)}.busy`
+        : undefined;
   // Variant + icon slot.  `variant: "primary" | "secondary"
   // | "ghost"` maps to each pack's idiomatic rank ("filled" / "outline"
   // / "subtle" on Mantine, "default" / "outline" / "ghost" on shadcn).
