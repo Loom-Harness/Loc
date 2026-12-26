@@ -9,6 +9,8 @@ system ReactCompileUi {
       aggregate Task has crud {
         title: string
         due: datetime
+        price: money
+        n: int
         derived display: string = title
       }
       criterion DueLater(since: datetime) of Task = due > since
@@ -22,6 +24,33 @@ system ReactCompileUi {
   resource ordersState { for: Orders, kind: state, use: primary }
 
   ui Web {
+    component Total(price: money, count: int) {
+      state { extra: money = 1.5  off: money? = null }
+      body: Stack {
+        Text { string(price * count + extra), testid: "money-total" },
+        NumberField { "Extra", bind: extra, testid: "money-extra" },
+        NumberField { "Off", bind: off, testid: "money-off" },
+        Text { off == null ? "no discount" : "discounted", testid: "money-discount" }
+      }
+    }
+    page Money {
+      route: "/money"
+      state { amount: money = 0.0 }
+      body: Stack {
+        NumberField { "Amount", bind: amount, testid: "money-amount" },
+        Text { string(amount * 2), testid: "money-doubled" },
+        QueryView {
+          of: SalesApi.dueAfter(since: today() == today() ? now() + days(-1) : now()),
+          paged: true,
+          data: rows => For { each: rows.items, r => Stack {
+            Text { string(r.price + amount), testid: "money-row-sum" },
+            Text { string(r.price - money(0.5)), testid: "money-row-less" },
+            Text { string(r.price / 2), testid: "money-row-half" },
+            Total { price: r.price, count: r.n }
+          } }
+        }
+      }
+    }
     page Clock {
       route: "/clock"
       state { picked: datetime = now()  day: date = today() }

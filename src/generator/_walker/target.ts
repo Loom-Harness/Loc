@@ -1912,6 +1912,12 @@ export interface WalkerTarget {
    *  and on both sides of the wire. */
   exprDuration?(unit: "days" | "hours" | "minutes", amount: string): string;
 
+  /** A `NumberField` bound to a `money` cell, for a target whose money is not
+   *  the number its input edits: the variables its pack template renders the
+   *  money input from (`empty` — what an emptied input writes).  `undefined`
+   *  keeps the number input. */
+  moneyInput?(bound: ExprIR, ctx: WalkContext): { empty: string } | undefined;
+
   /** Datetime-involving `+`/`-` (`until + days(7)`) — the frontend twin of the
    *  TypeScript backend's `renderTemporalBinary`.  `exprBinary` sees only two
    *  already-rendered strings and an operator, which is enough where the host

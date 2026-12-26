@@ -21,10 +21,12 @@
 //   defaultInitFor    — walker/page-shell.ts:705-725 (zeroValueForType)
 // ---------------------------------------------------------------------------
 
-import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
+import { numericOpPlan } from "../../../ir/plan/numeric-op.js";
+import type { BinOp, ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { requireFrontendAxes } from "../../../util/frontend-axes.js";
 import { optionalChainedMemberRead } from "../../_frontend/optional-member.js";
 import { routeHookName } from "../../_frontend/routes-module.js";
+import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { escapeHtmlAttr } from "../../_walker/a11y-emit.js";
 import type { DetectedApiCall } from "../../_walker/api-hook-detector.js";
 import { jsExprLeaves } from "../../_walker/js-expr-leaves.js";
@@ -63,7 +65,7 @@ import { renderReactDataGridChild } from "./data-grid-child.js";
 /** The clock read `now()` renders as. */
 export const CLOCK_READ_JS = "new Date().toISOString()";
 
-function temporalPrimitive(t: TypeIR | undefined): string | undefined {
+function primitiveName(t: TypeIR | undefined): string | undefined {
   const inner = t?.kind === "optional" ? t.inner : t;
   return inner?.kind === "primitive" ? inner.name : undefined;
 }
@@ -73,8 +75,8 @@ function renderTsxTemporalBinary(
   right: string,
   e: Extract<ExprIR, { kind: "binary" }>,
 ): string | null {
-  const operand = temporalPrimitive(e.leftType);
-  const result = temporalPrimitive(e.resultType);
+  const operand = primitiveName(e.leftType);
+  const result = primitiveName(e.resultType);
   const millis = (text: string, t: TypeIR | undefined): string =>
     `Date.parse(${t?.kind === "optional" ? `${text} ?? ""` : text})`;
   const instant = (sum: string): string =>
@@ -89,6 +91,27 @@ function renderTsxTemporalBinary(
     return instant(`(${left}) + ${millis(right, e.rightType)}`);
   }
   return null;
+}
+
+const DECIMAL_STATIC: Partial<Record<BinOp, string>> = {
+  "+": "add",
+  "-": "sub",
+  "*": "mul",
+  "/": "div",
+  "%": "mod",
+};
+
+function renderTsxMoneyArithmetic(
+  left: string,
+  right: string,
+  e: Extract<ExprIR, { kind: "binary" }>,
+): string | null {
+  const method = DECIMAL_STATIC[e.op];
+  if (method === undefined) return null;
+  const plan = numericOpPlan(e);
+  if (plan.kind !== "money") return null;
+  const side = (text: string, optional: boolean) => (optional ? `(${text}) ?? "NaN"` : text);
+  return `Decimal.${method}(${side(left, plan.left.optional)}, ${side(right, plan.right.optional)})`;
 }
 
 /** TSX-flavoured `WalkerTarget`.  Stateless and pure — no walker
@@ -127,6 +150,25 @@ export const tsxTarget: LiveWalkerTarget = {
    *  input, an absent field) stays the empty text rather than throwing. */
   exprTemporalBinary(left, right, e) {
     return renderTsxTemporalBinary(left, right, e);
+  },
+
+  /** Money is a `Decimal`: its arithmetic goes through the static methods,
+   *  which take a `Decimal`, a number or the wire text alike.  Comparisons are
+   *  the shared leaf's. */
+  exprMoneyBinary(left, right, e) {
+    return (
+      renderTsxMoneyArithmetic(left, right, e) ?? jsExprLeaves.exprMoneyBinary!(left, right, e)
+    );
+  },
+
+  /** A `Decimal` cell is edited as text (`src/lib/money-draft.tsx`): a number
+   *  input hands back a `number`.  A frozen pack keeps its template. */
+  moneyInput(bound, ctx) {
+    if (isBuiltinFrozenPack(ctx.pack.manifest.name)) return undefined;
+    const type = bound.kind === "ref" ? bound.type : undefined;
+    if (primitiveName(type) !== "money") return undefined;
+    addImport(ctx, "../lib/money-draft", "MoneyDraft");
+    return { empty: type?.kind === "optional" ? "null" : "new Decimal(0)" };
   },
 
   // --- State seam ---------------------------------------------------------

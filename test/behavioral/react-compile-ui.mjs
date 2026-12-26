@@ -25,7 +25,12 @@ export async function reactCompileProbe(page, origin) {
     if (got !== want) why.push(`${when}, ${id}: "${got}", want "${want}"`);
   };
 
-  await post(origin, "/tasks", { title: "kiln", due: "2031-05-02T10:00:00.000Z" });
+  await post(origin, "/tasks", {
+    title: "kiln",
+    due: "2031-05-02T10:00:00.000Z",
+    price: "12.50",
+    n: 3,
+  });
 
   // `now()`, `today()` and datetime arithmetic.
   let reads = 0;
@@ -42,6 +47,29 @@ export async function reactCompileProbe(page, origin) {
   // A read whose argument is the clock keeps one key for the life of the page.
   await page.waitForTimeout(1000);
   if (reads !== 1) why.push(`clock: the read ran ${reads} times, want 1`);
+
+  // Money arithmetic, and a number field bound to money (a page and a component).
+  const typed = async (id, text) => {
+    await page.getByTestId(id).fill("");
+    await page.getByTestId(id).pressSequentially(text);
+    const shown = await page.getByTestId(id).inputValue();
+    if (shown !== text) why.push(`money, ${id}: the field shows "${shown}" after typing "${text}"`);
+  };
+  await page.goto(`${origin}/money`);
+  await say("money-row-sum", "12.5", "money");
+  await say("money-row-less", "12", "money");
+  await say("money-row-half", "6.25", "money");
+  await say("money-total", "39", "money");
+  await say("money-discount", "no discount", "money");
+  await typed("money-amount", "1.05");
+  await say("money-doubled", "2.1", "typed");
+  await say("money-row-sum", "13.55", "typed");
+  await typed("money-extra", "2.50");
+  await say("money-total", "40", "typed");
+  await typed("money-off", "1.");
+  await say("money-discount", "discounted", "typed");
+  await typed("money-off", "");
+  await say("money-discount", "no discount", "emptied");
 
   return why;
 }

@@ -99,6 +99,7 @@ import {
 } from "./frames-emitter.js";
 import { renderLocaleSwitcherModule } from "./locale-switcher.js";
 import { deriveSidebarFromUi } from "./menu-emitter.js";
+import { MONEY_DRAFT_MODULE_TSX } from "./money-draft.js";
 import {
   REACT_ORG_SWITCH_PATH,
   REACT_TENANT_LIB_PATH,
@@ -353,6 +354,9 @@ export function generateReactFromContract(
   }
   const pages = emitPagesForUi(ui, emitCtx);
   for (const [path, content] of pages) out.set(path, content);
+  if ([...pages.values()].some((c) => c.includes("lib/money-draft"))) {
+    out.set("src/lib/money-draft.tsx", MONEY_DRAFT_MODULE_TSX);
+  }
   const pageObjects = emitPageObjectsForUi(ui, emitCtx, {
     walkerTarget: tsxTarget,
     spellPath: kebabFile,
