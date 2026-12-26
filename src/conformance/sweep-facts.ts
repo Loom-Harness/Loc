@@ -550,13 +550,15 @@ function writeGates(ctx: BoundedContextIR, agg: AggregateIR): WriteGates {
 const gated = (w: WriteGates) =>
   [...w.insert, ...w.update, ...w.delete].some((way) => way.length > 0);
 
-/** The body's own top-level `requires`.  A gate that guards the write of one
- *  masked field is not a gate on the operation. */
+/** The body's own top-level `requires`.  A gate a mask puts on the operation is
+ *  not a gate of its own. */
 function requiresOf(
   stmts: readonly { readonly kind: string; readonly expr?: unknown; readonly maskOf?: unknown }[],
 ): ExprIR[] {
   return stmts.flatMap((s) =>
-    s.kind === "requires" && !("maskWriteOf" in s) ? [s.expr as ExprIR] : [],
+    s.kind === "requires" && !("maskWriteOf" in s) && !("maskLookup" in s)
+      ? [s.expr as ExprIR]
+      : [],
   );
 }
 
