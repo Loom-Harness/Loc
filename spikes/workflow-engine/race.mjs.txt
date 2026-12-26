@@ -1,7 +1,0 @@
-// A step added while the flow is being published must never end up in a published flow unchecked.
-const base=process.argv[2]+"/api";const h={"content-type":"application/json","x-dev-claims":Buffer.from(JSON.stringify({id:"d",role:"designer",permissions:["automation.flowsDesign","automation.runsStart"]})).toString("base64")};
-const c=async(m,p,b)=>{const r=await fetch(base+p,{method:m,headers:h,body:b&&JSON.stringify(b)});const t=await r.text();return{s:r.status,j:t&&JSON.parse(t)}};let bad=0,published=0;const N=60;
-for(let i=0;i<N;i++){const f=(await c("POST","/flows",{name:"race"+Date.now()+i,version:1})).j.id;await c("POST","/steps",{flow:f,key:"b",kind:"Start"});await c("POST","/steps",{flow:f,key:"e",kind:"End"});await c("POST","/links",{flow:f,source:"b",target:"e",conditions:[]});
-const [p,...adds]=await Promise.all([c("POST","/flows/publish",{flow:f}),...[0,1,2,3].map(k=>c("POST","/steps",{flow:f,key:"x"+k,kind:"Start"}))]);
-if(p.s<300){published++;if(adds.some(a=>a.s<300))bad++}}
-console.log(`published ${published}/${N}, of those with an extra unchecked step: ${bad}`);

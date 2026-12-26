@@ -120,8 +120,8 @@ aggregate Run is optimisticallyConcurrent {
 **Prove it.** A `test e2e` that calls one step after another can pass with and without the
 capability. When a rule depends on what was read, start the generated app, send the
 competing requests together, and check the stored result, not only the status codes.
-In the workflow-engine spike 49 of 50 runs hung under simultaneous requests without the
-capability, and none with it (`spikes/workflow-engine/FINDINGS.md`).
+In one measured model 49 of 50 runs hung under simultaneous requests without the
+capability, and none with it.
 
 ## One rule, one transaction
 
