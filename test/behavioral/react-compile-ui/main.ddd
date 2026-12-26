@@ -95,6 +95,17 @@ system ReactCompileUi {
       body: QueryView { of: SalesApi.listTitled(),
         data: rows => Table { rows: rows, Column { "Code", r => Text { r.code } }, testid: "titles" } }
     }
+    // A `use` handle's data, read before the call has answered.
+    page Handle {
+      route: "/handle/:id"
+      use task = SalesApi.getTaskById(id: id)
+      action say() { toast("about " + task.data.title) }
+      body: Stack {
+        Text { task.data.title, testid: "use-title" },
+        Text { task.data.n + 1, testid: "use-count" },
+        Button { "Say", onClick: say, testid: "use-say" }
+      }
+    }
     page Search {
       route: "/search"
       state { txt: string = Desk.q }

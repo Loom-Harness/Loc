@@ -154,5 +154,12 @@ export async function reactCompileProbe(page, origin) {
     .catch(() => false);
   if (!cell) why.push("titles: the table shows no projection row");
 
+  // A `use` handle: nothing until the call answers, then the record.
+  await page.goto(`${origin}/handle/${task.id}`);
+  await say("use-title", "kiln", "use");
+  await say("use-count", "4", "use");
+  await page.getByTestId("use-say").click();
+  await toast("about kiln");
+
   return why;
 }

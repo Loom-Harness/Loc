@@ -751,9 +751,15 @@ function renderPageModule(
   const moduleDecls = (hoistedModuleDecls ?? []).join("\n");
   // Everything below the import block, assembled FIRST so the decimal.js
   // import can be decided by scanning it — see `decimalImportFor`.
+  // An action reads the loaded record too, so it is declared below the guard
+  // that narrows it.
+  const pending = pendingReadGuard(dataBindings, `${tsx}${actionLines}`);
+  const tail = pending
+    ? `${titleEffect}${route.guard}${gate.guard}${pending}${actionLines}`
+    : `${actionLines}${titleEffect}${route.guard}${gate.guard}`;
   const belowImports = `${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${pageName}() {
-${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedLines}${apiHookDecls}${actionWiring.decls}${form.decls}${actionLines}${titleEffect}${route.guard}${gate.guard}  return (
+${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedLines}${apiHookDecls}${actionWiring.decls}${form.decls}${tail}  return (
     ${indentJsx(tsx, "    ")}
   );
 }
@@ -1531,9 +1537,10 @@ function renderComponentModule(
   // the page shell's `belowImports` contract, applied here for the same reason
   // (a `Decimal` can come from a cast or an intrinsic, not just a money state
   // field, and only the rendered text knows).
+  const pending = pendingReadGuard(dataBindings, `${tsx}${actionLines}`);
   const belowImports = `${propsType}${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${name}(${propDestructure}) {
-${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${stateLines}${derivedLines}${apiHookDecls}${actionLines}  return (
+${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${stateLines}${derivedLines}${apiHookDecls}${pending}${actionLines}  return (
     ${indentJsx(tsx, "    ")}
   );
 }
@@ -1680,6 +1687,27 @@ function collectExprRefs(expr: ExprIR, out: Set<string>): void {
     if (e.kind === "ref" && e.refKind === "store-field") return;
     if (e.kind === "ref") out.add(e.name);
   });
+}
+
+/** A read the body dereferences (`task.data.title`, the handle of a `use`)
+ *  has no record until it answers: the page shows nothing until then, and the
+ *  read's own message if it fails.  A read the body already tests is left to
+ *  the body. */
+function pendingReadGuard(bindings: Map<string, DataBinding>, source: string): string {
+  return [...bindings.values()]
+    .map((b) => b.varName)
+    .filter((v) => {
+      const data = `(?<![\\w.])${v}\\.data`;
+      return (
+        new RegExp(`${data}\\.`).test(source) &&
+        !new RegExp(`${data}(\\?| &&| != null)`).test(source)
+      );
+    })
+    .map(
+      (v) =>
+        `  if (!${v}.data) return ${v}.error ? <p role="alert">{${v}.error.message}</p> : null;\n`,
+    )
+    .join("");
 }
 
 /** A read's arguments are its cache key, so a clock read among them holds one
