@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does. On top: reads a field's mask through ir/util/mask-of (wireMask / wireMaskable / seenWhen); same object, same output",
-  "reviewUntil": "2027-01-23",
-  "hash": "a3c3cc5641aa879973f5b1ff7b40567dee520465acdec379ddef7af2a30d1b15"
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does. On top: reads a field's mask through ir/util/mask-of (wireMask / wireMaskable / seenWhen); same object, same output. On top: An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
+  "reviewUntil": "2027-01-24",
+  "hash": "350cd44b5fb207f63f1662da6fd80d16bb7b53691a4aa903f226bd6c2eaa1790"
 }

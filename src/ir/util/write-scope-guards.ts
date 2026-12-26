@@ -19,6 +19,7 @@
 
 import { plural } from "../../util/naming.js";
 import type { AggregateIR, RepositoryIR, WorkflowStmtIR } from "../types/loom-ir.js";
+import { loweredAggregate } from "../types/lowered.js";
 import { type AggregateOpResolver, aggregateOpResolver } from "./domain-service-tier.js";
 import { bodyEffects } from "./effects.js";
 import { walkWorkflowStmtsDeep } from "./walk.js";
@@ -65,7 +66,7 @@ export function writeScopeContext(
   for (const r of ctx.repositories) repoFor.set(r.aggregateName, r.name);
   const narrowed = new Map<string, string>();
   for (const a of ctx.aggregates) {
-    if (a.writeScopeFilter !== undefined) {
+    if (loweredAggregate(a).writeScopeFilter !== undefined) {
       narrowed.set(a.name, repoFor.get(a.name) ?? plural(a.name));
     }
   }

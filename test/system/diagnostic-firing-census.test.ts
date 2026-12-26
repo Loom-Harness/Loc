@@ -3185,6 +3185,17 @@ system Beta {
       apply(e: Opened) { owner := e.owner }
     }
    `),
+  "loom.observe-gate-unsatisfiable": `
+system ObserveGate {
+  roles { admin }
+  user { id: guid  role: string }
+  subdomain D {
+    context Ord has handlers {
+      aggregate Line is appendOnly { note: string  create(note: string) requires currentUser.role == admin { } }
+      aggregate Order has crud { title: string  observe onUpdate { Line.create(note: title) } }
+    }
+  }
+}`,
   "loom.observe-persisted-on-create": repoOnly(`    event Bumped is tenantOwned { by: int }
     aggregate Order has crud {
       qty: int
@@ -4207,6 +4218,19 @@ system S {
     "  aggregate Order { code: string }\n" +
     '  retrieval ByCode of Order { where: code == "a" }\n} } }',
 
+  // A page macro over the domain, on a React/shadcn ui.
+  "loom.removed-scaffold": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Order has crud { name: string }
+  } }
+  api SubApi has routes(of: Sub)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
+  ui Web has scaffold(subdomains: [Sub]) { framework: react }
+  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
+}`,
   // The string spelling of a permission is the point of this fixture, so keep it as written.
   "loom.removed-string-permission":
     "system S {\n" +
@@ -4746,35 +4770,6 @@ system S {
       n: int
       precondition onDelete persisted.n == n else Nope
     }`),
-  // A React/shadcn ui whose `scaffold(...)` names no api to read through.
-  "loom.scaffold-api-required": `
-system S {
-  subdomain Sub { context C has handlers {
-    aggregate Order has crud { name: string }
-  } }
-  api SubApi has routes(of: Sub)
-  storage db { type: postgres }
-  resource st { for: C, kind: state, use: db }
-  deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
-  ui Web has scaffold(subdomains: [Sub]) { framework: react }
-  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
-}`,
-  // A scaffold whose listed apis route no context of one of its aggregates.
-  "loom.scaffold-api-unrouted": `
-system S {
-  subdomain Sub { context C has handlers {
-    aggregate Order has crud { name: string }
-  } }
-  subdomain Other { context D has handlers {
-    aggregate Item has crud { name: string }
-  } }
-  api SubApi has routes(of: Sub)
-  storage db { type: postgres }
-  resource st { for: C, kind: state, use: db }
-  deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
-  ui Web has scaffold(subdomains: [Sub, Other], api: [SubApi]) { framework: react }
-  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web { SubApi: svc }, port: 3001 }
-}`,
   // A hand-written `command` holding the name the scaffold would give the
   // `ship` operation's handler.
   "loom.scaffold-name-taken": `
@@ -4801,6 +4796,17 @@ system S {
       apply(e: Opened) { owner := e.owner }
     }
     seed default { Account { owner: "seeded-alice" } }`),
+  "loom.seed-gate-unsatisfiable": `
+system SeedGate {
+  roles { admin }
+  user { id: guid  role: string }
+  subdomain D {
+    context Ord has handlers {
+      aggregate Rule { name: string  create(name: string) requires currentUser.role == admin { name := name } }
+      seed default { Rule { name: "a" } }
+    }
+  }
+}`,
   "loom.seed-raw-document-shape": layoutSystem(
     `aggregate Article has crud { title: string }
     seed wired raw { Article { id: "11111111-1111-1111-1111-111111111111", title: "Anchor" } }`,
@@ -7073,7 +7079,7 @@ const UNREACHABLE_PINS: Record<string, string> = {
     "emitter: test/generator/flutter/action-navigate.test.ts drives the one arm a well-formed " +
     "`.ddd` can reach (`#navigate-route-param` — `navigate(<Page>)` at a page whose route " +
     "carries a `:param` the call supplies no value for) through a real `generate system`, and " +
-    "asserts both the `loom:unrendered` sentinel and that the broken " +
+    "asserts both the `codegen:unrendered` sentinel and that the broken " +
     "`navigateTo('/products/${id}')` interpolation is NOT emitted.  Re-test by deleting that " +
     "arm: the Dart then references an unbound `id`.",
 
@@ -7209,7 +7215,7 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // The body-walker GIVE-UP codes (M-T9.55).  Reachable from ordinary `.ddd`
   // source — `Stack { CreateForm { } }` reaches one — but never out of
   // `validate()`: they are attached in phase 8 by `giveUp()` and rendered into
-  // the emitted page as `loom:unrendered [<code>] ...`, because codegen has no
+  // the emitted page as `codegen:unrendered [<code>] ...`, because codegen has no
   // diagnostic channel.  The pointed-at file drives all four through all seven
   // frontend targets and asserts each is produced (`MUST_EXERCISE`), so this
   // pointer is the same kind of claim the macro trio's is.  They move to

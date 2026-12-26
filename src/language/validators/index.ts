@@ -81,6 +81,7 @@ export { checkForeignInternal, checkPublished } from "./published.js";
 export { checkQueueStatsName } from "./queue-stats.js";
 export { checkRateLimits } from "./rate-limit.js";
 export { checkRemovedForms } from "./removed-forms.js";
+export { checkRemovedScaffold } from "./removed-scaffold.js";
 export { checkRepoKeyLookups } from "./repo-key-lookup.js";
 export { checkRepoVerbs } from "./repo-verbs.js";
 export { checkReadGates } from "./repository.js";

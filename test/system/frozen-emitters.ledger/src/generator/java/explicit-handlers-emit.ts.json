@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
-  "reviewUntil": "2027-01-23",
-  "hash": "409e0a749a99a52c9c5b7db494fa0a550a853290c9e1abfbd63011941fb6d4c6"
+  "why": "An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
+  "reviewUntil": "2027-01-24",
+  "hash": "9b2a6dbc82bc141becf9cded878c9fafc0bf5475aaf68c703d9b8494f47eace1"
 }

@@ -32,6 +32,7 @@ import type {
   SystemIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
+import { loweredAggregate } from "../types/lowered.js";
 import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { bodyEffects, type EffectBodyIR } from "../util/effects.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
@@ -481,9 +482,13 @@ function aggregateSave(
 function entryFloor(agg: AggregateIR, sys: SystemIR): EntryFloor {
   const stance = classifyTenantStance(agg, sys);
   const slot = tenancySlot(agg);
-  const predicate = slot === undefined ? undefined : (agg.tenancyFloor ?? agg.contextFilters[slot]);
+  const predicate =
+    slot === undefined
+      ? undefined
+      : (agg.tenancyFloor ?? loweredAggregate(agg).contextFilters[slot]);
   const self =
-    slot !== undefined && agg.contextFilterOrigins[slot] === TENANCY_SELF_SCOPE_ORIGIN
+    slot !== undefined &&
+    loweredAggregate(agg).contextFilterOrigins[slot] === TENANCY_SELF_SCOPE_ORIGIN
       ? tenancyClaimBinding(sys.user?.fields.find((f) => f.name === sys.tenancy?.claimField)?.type)
       : undefined;
   return {

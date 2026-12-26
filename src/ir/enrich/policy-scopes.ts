@@ -46,6 +46,7 @@ import type {
   SystemIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
 import {
   composeRowScope,
   isPolicyShaped,
@@ -84,7 +85,8 @@ function composeContext(ctx: EnrichedBoundedContextIR, idType: TypeIR) {
       // Idempotent: every aggregate this pass composes leaves with a write
       // scope or a reach of its own (and only `deny`, which runs after it, sets one otherwise), so a
       // second enrichment finds the composite in place and keeps it.
-      if (agg.writeScopeFilter !== undefined || agg.reachSlot !== undefined) return agg;
+      if (loweredAggregate(agg).writeScopeFilter !== undefined || agg.reachSlot !== undefined)
+        return agg;
       const read = rowScope(agg, "read", policy, idType);
       const write = rowScope(agg, "write", policy, idType);
       if (!isPolicyShaped(read) && !isPolicyShaped(write)) return agg;
@@ -95,17 +97,19 @@ function composeContext(ctx: EnrichedBoundedContextIR, idType: TypeIR) {
         return {
           ...agg,
           ...(readSplit
-            ? {
-                contextFilters: [...agg.contextFilters, readSplit.reach],
-                contextFilterRefs: [...agg.contextFilterRefs, undefined],
-                contextFilterOrigins: [...agg.contextFilterOrigins, undefined],
-                reachSlot: agg.contextFilters.length,
-              }
+            ? ({
+                contextFilters: [...loweredAggregate(agg).contextFilters, readSplit.reach],
+                contextFilterRefs: [...loweredAggregate(agg).contextFilterRefs, undefined],
+                contextFilterOrigins: [...loweredAggregate(agg).contextFilterOrigins, undefined],
+                reachSlot: loweredAggregate(agg).contextFilters.length,
+              } satisfies Partial<LoweredAggregateIR>)
             : {}),
-          ...(writeSplit ? { writeScopeFilter: writeSplit.reach } : {}),
+          ...(writeSplit
+            ? ({ writeScopeFilter: writeSplit.reach } satisfies Partial<LoweredAggregateIR>)
+            : {}),
         };
       }
-      const filters = [...agg.contextFilters];
+      const filters = [...loweredAggregate(agg).contextFilters];
       filters[slot] = composeRowScope(read)!;
       return {
         ...agg,
@@ -120,7 +124,7 @@ function composeContext(ctx: EnrichedBoundedContextIR, idType: TypeIR) {
               },
             }
           : {}),
-      };
+      } satisfies Partial<LoweredAggregateIR>;
     }),
   };
 }

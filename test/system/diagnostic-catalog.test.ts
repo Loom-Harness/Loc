@@ -520,7 +520,7 @@ describe("validator diagnostic-message catalog", () => {
     // A give-up code counts as USED (M-T9.55).  The body walker's ~70 decline
     // sites name their `loom.*` code through `giveUp(target, "loom.…", …)`
     // rather than through `diagMessage` — codegen has no diagnostic channel, so
-    // the code is rendered into the `loom:unrendered [<code>] …` comment and the
+    // the code is rendered into the `codegen:unrendered [<code>] …` comment and the
     // catalog holds the text a reader (and a future `generate system` reporting
     // pass) looks it up with.  The link stays MACHINE-CHECKED in both
     // directions: `GiveUpCode` is `DiagnosticMessageKey`, so a code outside the

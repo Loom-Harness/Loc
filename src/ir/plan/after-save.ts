@@ -26,6 +26,9 @@ export interface AnnouncingSave {
   /** Some write stands in a block nested in the save's list: every write of
    *  this save queues its announcement (they keep one order). */
   readonly queued: boolean;
+  /** The last write has run whenever the save does.  One in a block that the save
+   *  stands outside of (a loop's body, a branch) may not have. */
+  readonly lastRan: boolean;
   /** Unique within the body. */
   readonly index: number;
 }
@@ -37,6 +40,10 @@ export interface AnnouncementPlan {
   early(entry: SaveEntry): AnnouncingSave | undefined;
   /** The save of `name` at the end of the statement list `body`. */
   atEnd(body: readonly WorkflowStmtIR[], name: string): AnnouncingSave | undefined;
+  /** Whether the save `entry`, ahead of a loop or branch or at a list's end, has no
+   *  write behind it: a domain service was handed the row since its last save, and no
+   *  statement changed it (`parentFirstSaves`). */
+  handedOnly(entry: SaveEntry): boolean;
   /** The saves whose announcements queue. */
   readonly queues: readonly AnnouncingSave[];
 }
@@ -53,6 +60,7 @@ interface Scope {
 interface Site {
   readonly writes: WorkflowStmtIR[];
   queued: boolean;
+  lastRan: boolean;
   readonly index: number;
 }
 
@@ -65,8 +73,9 @@ export function announcementPlan(
   const ends = new Map<readonly WorkflowStmtIR[], Map<string, Site>>();
   const of = new Map<WorkflowStmtIR, Site[]>();
   const all: Site[] = [];
+  const handed = new Set<SaveEntry>();
   const site = (): Site => {
-    const s: Site = { index: all.length, queued: false, writes: [] };
+    const s: Site = { index: all.length, lastRan: true, queued: false, writes: [] };
     all.push(s);
     return s;
   };
@@ -107,6 +116,7 @@ export function announcementPlan(
       const found = saveIn(s, i, name);
       if (found) {
         if (s !== scope) found.queued = true;
+        found.lastRan = s === scope;
         sites = [found];
         break;
       }
@@ -123,10 +133,13 @@ export function announcementPlan(
     listSaves: readonly SaveEntry[],
     parent?: Scope["parent"],
   ): void => {
+    const { before, handedOnly, remaining } = parentFirstSaves(list, listSaves);
+    for (const e of handedOnly) handed.add(e);
     const scope: Scope = {
+      before,
       body: list,
+      remaining,
       saves: listSaves,
-      ...parentFirstSaves(list, listSaves),
       ...(parent ? { parent } : {}),
     };
     list.forEach((st, at) => {
@@ -140,6 +153,7 @@ export function announcementPlan(
   return {
     atEnd: (list, name) => ends.get(list)?.get(name),
     early: (entry) => early.get(entry),
+    handedOnly: (entry) => handed.has(entry),
     queues: all.filter((s) => s.queued),
     savesOf: (st) => of.get(st) ?? [],
   };

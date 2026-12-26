@@ -8,7 +8,7 @@
 //   FIVE FRONTENDS DEGRADE.  react / vue / svelte / angular / flutter each hit
 //   one of the three give-up branches in
 //   `src/generator/_walker/primitives/forms.ts` and emit a comment
-//   (`{/* loom:unrendered DestroyForm(of: Gadget): aggregate not found */}`) —
+//   (`{/* unrendered: DestroyForm(of: Gadget): aggregate not found */}`) —
 //   measured on `main`.  The page silently loses its delete button.
 //
 //   FELIZ MISCOMPILES.  `renderDestroyForm` (`feliz/feliz-target.ts`) never

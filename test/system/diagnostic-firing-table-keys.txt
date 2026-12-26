@@ -291,6 +291,7 @@ loom.nullable-receiver
 loom.observe-body-effect
 loom.observe-body-statement
 loom.observe-event-log
+loom.observe-gate-unsatisfiable
 loom.observe-persisted-on-create
 loom.observe-persistence-unsupported
 loom.op-form-needs-route-id
@@ -381,6 +382,7 @@ loom.removed-repository
 loom.removed-resource-kind
 loom.removed-resource-knob
 loom.removed-retrieval-where-colon
+loom.removed-scaffold
 loom.removed-string-permission
 loom.removed-string-role
 loom.removed-tenancy-by
@@ -455,12 +457,11 @@ loom.save-precondition-event-sourced
 loom.save-precondition-expr-invalid
 loom.save-precondition-token-ambiguous
 loom.save-precondition-unknown-error
-loom.scaffold-api-required
-loom.scaffold-api-unrouted
 loom.scaffold-name-taken
 loom.seed-abstract-aggregate
 loom.seed-dataset-name-collision
 loom.seed-eventsourced-no-create
+loom.seed-gate-unsatisfiable
 loom.seed-raw-document-shape
 loom.seed-raw-eventsourced
 loom.seed-tenant-owned-needs-raw

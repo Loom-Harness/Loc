@@ -32,6 +32,7 @@ import type {
 import { stmtUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
 import { commandAudited } from "../../../ir/util/command-audited.js";
+import { operationIdOf } from "../../../ir/util/declared-request.js";
 import {
   createBodyParams,
   createBodyStatements,
@@ -45,7 +46,7 @@ import { walkExprDeep, walkStmtExprsDeep } from "../../../ir/util/walk.js";
 import { elixirLocal, escapeElixirIdent, snake, upperFirst } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../../../util/row-version.js";
 import { numericEncode } from "../../_numeric/target.js";
-import { camelId, opOperation, opUpdate, ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
+import { camelId, opUpdate, ELIXIR_RUNTIME as RT } from "../../_symbols/plan.js";
 import type { SourceMapRecorder } from "../../_trace/sourcemap.js";
 import { declarationSubRegion, statementSubRegions } from "../../_trace/sourcemap.js";
 import { type ElixirChannelsCfg, opEmitsDurableEvent } from "../channels-emit.js";
@@ -2201,7 +2202,7 @@ function renderNamedOpFunction(
       txTail.push(
         auditRecordCall({
           appModule,
-          operationId: camelId(opOperation(agg.name, op.name)),
+          operationId: camelId(operationIdOf(ctx.payloads, agg, op.name)),
           action: op.name,
           targetType: aggPascalName,
           targetId: "saved.id",
@@ -2330,7 +2331,9 @@ ${dispatchBlock}
               ctx.aggregates,
             )}}`,
         );
-      const tail = staging ? stagedApplyTail(op, rc, hasDispatcher, channels) : "    {:ok, record}";
+      const tail = staging
+        ? stagedApplyTail(op, rc, hasDispatcher, channels, undefined, ctx.payloads)
+        : "    {:ok, record}";
       return { bodyLines, persist: [...refLines, tail].join("\n") };
     }
     return { bodyLines, persist };

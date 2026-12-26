@@ -74,7 +74,7 @@ export function routes(app: Hono): void {
     return reply(204);
   });
 
-  mount(app, operations.writeOffInvoice, async ({ c, user, params }) => {
+  mount(app, operations.writeOff, async ({ c, user, params }) => {
     if (user.role !== "agent") return problem(c, "forbidden", "forbidden");
     const row = await load(params.id);
     if (!row) return problem(c, "not-found", `Invoice ${params.id} not found`);

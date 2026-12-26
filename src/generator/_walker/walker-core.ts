@@ -91,7 +91,7 @@ import {
 } from "./data-access.js";
 import { giveUp, giveUpText, wrapLoneRootComment } from "./give-up.js";
 import { localizedModelText } from "./i18n-emit.js";
-import { storeMemberLocal, upperFirstName } from "./js-target-helpers.js";
+import { storeMemberLocal } from "./js-target-helpers.js";
 import { emitUserComponent } from "./primitives/controls.js";
 import { WALKER_PRIMITIVES } from "./registry.js";
 import { wirePackChromeImport } from "./render-primitive.js";
@@ -2645,7 +2645,7 @@ function emitVariantMatch(
       // The op's `or`-union response type — the discriminated union the
       // api-module emits.  The action's `result` narrows on it, and the
       // page-shell imports it alongside the binding.
-      resultType = `${upperFirstName(op.name)}${agg.name}Response`;
+      resultType = `${op.baseName}Response`;
       addPageImport(ctx, `${binding.importFrom}`, resultType);
     }
   }

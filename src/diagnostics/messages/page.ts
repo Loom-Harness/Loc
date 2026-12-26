@@ -330,23 +330,23 @@ export const messages = {
   // The body-walker give-up codes: a construct the frontend body walker declines
   // to render.  They are attached at the emission site (`giveUp()` in
   // `src/generator/_walker/give-up.ts` writes the code into the
-  // `loom:unrendered [<code>] …` comment); the wording lives here like every other.
+  // `unrendered: [<code>] …` comment); the wording lives here like every other.
   // --------------------------------------------------------------------
   "loom.page-primitive-arg-missing": (p: { name: unknown; arg: unknown }) =>
     `\`${p.name}\` was written without ${p.arg}, and every frontend reads that ` +
     `argument to decide what to render — so the body walker cannot emit the primitive at ` +
-    `all and leaves a \`loom:unrendered\` comment in its place.  The page still compiles; ` +
+    `all and leaves a \`unrendered:\` comment in its place.  The page still compiles; ` +
     `the region is simply empty on React, Vue, Svelte, Angular, Feliz, Flutter and Phoenix ` +
     `alike.  Supply the argument.`,
   "loom.page-primitive-arg-invalid": (p: { name: unknown; expected: unknown }) =>
     `\`${p.name}\` has an argument the body walker cannot read: it expects ${p.expected}.  ` +
     `Any other shape is unreadable by every frontend emitter, so the primitive is replaced ` +
-    `by a \`loom:unrendered\` comment and the region comes out empty on every target.`,
+    `by a \`unrendered:\` comment and the region comes out empty on every target.`,
   "loom.page-element-parentheses": (p: { braces: unknown }) =>
     `A page element is written with braces: \`${p.braces}\`.`,
   "loom.page-ref-unreachable": (p: { name: unknown; what: unknown }) =>
     `\`${p.name}\` names ${p.what}, so the body walker has no wire contract to generate ` +
-    `against and the primitive degrades to a \`loom:unrendered\` comment on every frontend.  ` +
+    `against and the primitive degrades to a \`unrendered:\` comment on every frontend.  ` +
     `A page binds only aggregates, workflows and PUBLIC operations served by the backend its ` +
     `deployable \`targets:\` (or, for a self-hosting frontend, the contexts it owns).  Add ` +
     `the owning context to that backend deployable, declare the member the primitive needs, ` +
@@ -355,11 +355,11 @@ export const messages = {
     `a \`${p.kind}\` expression appears in a MARKUP position (a primitive's child slot), ` +
     `and the body walker renders markup children from a closed set of expression kinds — ` +
     `everything else has no child-position lowering on any frontend and degrades to a ` +
-    `\`loom:unrendered\` comment.  Bind the value to a \`derived\` (or page \`state\`) and ` +
+    `\`unrendered:\` comment.  Bind the value to a \`derived\` (or page \`state\`) and ` +
     `render that, or wrap it in a text primitive.`,
   "loom.page-primitive-target-gap": (p: { name: unknown; framework: unknown }) =>
     `\`${p.name}\` has no renderer on '${p.framework}' yet, so this frontend emits a ` +
-    `\`loom:unrendered\` comment where the other targets emit the primitive.  Unlike a ` +
+    `\`unrendered:\` comment where the other targets emit the primitive.  Unlike a ` +
     `refusal this is a PORTING gap, not a modelling error: the same \`.ddd\` renders it ` +
     `elsewhere.  Host this ui on a frontend that implements the primitive, or render the ` +
     `same information with one that is portable.`,

@@ -356,7 +356,7 @@ nothing to write @ 15-ui-pages-structure.md#store--shared-client-state-with-a-li
 nothing to write @ 15-ui-pages-structure.md#effect-markers-and-match-await <= A named handler is the only home of an effect: a state write, a store action, a view effect or an API call.
 loom.ui-effect-in-body loom.effect-in-lambda loom.store-action-view-effect @ 15-ui-pages-structure.md#state--derived--action <= A view effect like `navigate()` and `toast()`, legal only in an action body, under `auth: ui`.
 nothing to write @ not built <= Shared by the frame's regions and the pages.
-nothing to write @ 15-ui-pages-structure.md#has-scaffold <= Full bodies as plain source;
+nothing to write @ 15-ui-pages-structure.md#has-pagesof-api-and-has-home <= Full bodies as plain source;
 loom.theme-token-unsupported loom.theme-property-unknown @ 02-systems-and-topology.md#theme <= A `theme {}` token a pack cannot honour is an error.
 nothing to write @ 15-ui-pages-structure.md#queryview--page-parameters <= TanStack Query v5 on the web targets (stale after 5 s, one retry).
 nothing to write @ 21-externs.md#extern-component <= Hand-written UI units;

@@ -2,9 +2,9 @@
 // calls.  Each aggregate the api routes gets List / New / Detail, read through
 // the api's operations, and `home` writes the landing page.
 //
-// What this proves: the React pages equal the ones `scaffold` builds over the
-// api's subdomain (the reads resolve to the same hooks), the expansion prints
-// as api calls and re-parses to the same output, and a frozen ui refuses it.
+// What this proves: which pages it writes, that the expansion prints as api calls
+// and re-parses to the same output, and that a frozen ui refuses it.  What the
+// pages do is the behavioural ui fixtures' to prove.
 
 import { describe, expect, it } from "vitest";
 import { unfoldMacro } from "../../src/api/refactor.js";
@@ -54,13 +54,89 @@ const withFrozenUi = (src: string): string =>
 const pagesOf = (files: Map<string, string>): Map<string, string> =>
   new Map([...files].filter(([path]) => path.startsWith("fe/src/pages/")));
 
+/** The model with a workflow a request starts, and one only an event does. */
+const withWorkflows = (src: string): string =>
+  src.replace(
+    "      aggregate Note has crud",
+    `      event Placed { order: Order id }
+      event Shipped { order: Order id }
+      workflow Restock {
+        create(order: Order id) { emit Placed { order: order } }
+      }
+      workflow Fulfil {
+        orderId: Order id
+        create(p: Placed) by p.order { emit Shipped { order: p.order } }
+      }
+      aggregate Note has crud`,
+  );
+
+const pageNames = (ui: Ui): string[] =>
+  ui.members.flatMap((m) =>
+    m.$type === "Page" ? [m.name] : m.$type === "Area" ? [`area ${m.name}`] : [],
+  );
+
+const uiOf = async (src: string): Promise<Ui> => {
+  const { model, errors } = await parseString(src);
+  expect(errors).toEqual([]);
+  const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
+  return sys.members.find((m): m is Ui => m.$type === "Ui") as Ui;
+};
+
+describe("pages(of: [Api]) over workflows", () => {
+  it("reads and starts them through the api, and links them from the menu", async () => {
+    const files = await generateSystemFiles(withWorkflows(system(PAGES)));
+    const page = (name: string) => files.get(`fe/src/pages/workflows/${name}.tsx`) ?? "";
+    expect(page("restock")).toContain("useRestockWorkflow");
+    expect(page("fulfil/instances")).toContain("useListFulfilInstances");
+    expect(page("fulfil/instance-detail")).toContain("useGetFulfilInstance");
+    const shell = files.get("fe/src/App.tsx") ?? "";
+    for (const id of ["nav-workflows", "nav-workflow-restock"]) expect(shell).toContain(id);
+    // Spelling only: a page a frame links leaves no menu label of its own to translate.
+    expect(files.get("contracts/messages.en.json")).not.toContain("WorkflowsIndex.menu");
+  });
+
+  it("writes a form only where a request starts the workflow, instance pages where it keeps some", async () => {
+    expect(pageNames(await uiOf(withWorkflows(system(PAGES))))).toEqual([
+      "area Orders",
+      "area Notes",
+      "RestockWorkflow",
+      "FulfilInstancesList",
+      "FulfilInstanceDetail",
+      "Home",
+      "WorkflowsIndex",
+    ]);
+  });
+
+  it("writes the pages an api lists by hand, and none it does not", async () => {
+    const from = async (route: string) => {
+      const src = withWorkflows(system(PAGES))
+        .replace(
+          "api SalesApi has routes(of: Sales)",
+          `api SalesApi has routes(of: Sales)\n  api StartApi { ${route} }`,
+        )
+        .replace("pages(of: [SalesApi])", "pages(of: [StartApi])");
+      // The deployable's binding is not the macro's: only the pages are read.
+      const { model } = await parseString(src, { validate: false });
+      const sys = model.members.find((m) => m.$type === "System") as unknown as { members: Ui[] };
+      return pageNames(sys.members.find((m) => m.$type === "Ui")!);
+    };
+    expect(await from('route POST "/restock" send Ordering.StartRestock')).toContain(
+      "RestockWorkflow",
+    );
+    const other = await from('route GET "/n" send Ordering.ListNotes');
+    expect(other.filter((n) => /Workflow|Instance/.test(n))).toEqual([]);
+  });
+});
+
 describe("pages(of: [Api])", () => {
-  it("renders the pages scaffold renders over the api's subdomain", async () => {
-    const viaApi = pagesOf(await generateSystemFiles(system(PAGES)));
-    const viaScaffold = pagesOf(await generateSystemFiles(system(SCAFFOLD)));
-    expect([...viaApi.keys()].sort()).toEqual([...viaScaffold.keys()].sort());
-    expect(viaApi.size).toBeGreaterThan(0);
-    for (const [path, text] of viaApi) expect(text, path).toBe(viaScaffold.get(path));
+  it("renders List, New and Detail per routed aggregate, and Home", async () => {
+    const pages = pagesOf(await generateSystemFiles(system(PAGES)));
+    expect([...pages.keys()].sort()).toEqual([
+      "fe/src/pages/home.tsx",
+      ...["notes", "orders"].flatMap((a) =>
+        ["detail", "list", "new"].map((p) => `fe/src/pages/${a}/${p}.tsx`),
+      ),
+    ]);
   });
 
   it("writes the reads as api operations, and unfolds to source that renders the same", async () => {
@@ -189,33 +265,10 @@ describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
   });
 });
 
-describe("scaffold(...) reads through the api that routes the subdomain", () => {
-  const wf = system(SCAFFOLD).replace(
-    "aggregate Note has crud { text: string }",
-    "aggregate Note has crud { text: string }\n      workflow Fulfillment {\n        orderId: Order id\n        create(orderId: Order id) { }\n      }",
-  );
-
-  it("writes the aggregate and workflow-instance reads as api route calls on React/shadcn", async () => {
-    const files = await generateSystemFiles(wf);
-    const list = files.get("fe/src/pages/workflows/fulfillment/instances.tsx");
-    expect(list).toContain('useListFulfillmentInstances } from "../../../api/routes"');
-    const detail = files.get("fe/src/pages/workflows/fulfillment/instance-detail.tsx");
-    expect(detail).toContain("useGetFulfillmentInstance");
-    expect(files.get("fe/src/api/workflows.ts")).toBeDefined();
-  });
-
-  it("keeps the aggregate-shaped reads on a frozen design pack", async () => {
+describe("scaffold(...) on a frozen ui", () => {
+  it("keeps the aggregate-shaped reads, whatever api it names", async () => {
     const files = await generateSystemFiles(system(SCAFFOLD, "mantine"));
-    expect(files.get("fe/src/api/routes.ts")).toBeUndefined();
-  });
-
-  it("requires the api to be named on React/shadcn", async () => {
-    const { errors } = await parseString(system(SCAFFOLD.replace(", api: [SalesApi]", "")));
-    expect(errors.filter((e) => e.includes("`scaffold(...)` names none"))).toHaveLength(1);
-  });
-
-  it("takes the api on another target and ignores it", async () => {
-    const files = await generateSystemFiles(system(SCAFFOLD, "mantine"));
+    expect(files.get("fe/src/pages/orders/list.tsx")).toBeDefined();
     expect(files.get("fe/src/api/routes.ts")).toBeUndefined();
   });
 });
@@ -234,18 +287,5 @@ describe("a hand-written aggregate-shaped read", () => {
 
   it("is kept on another design pack", async () => {
     expect(await codes("mantine")).not.toContain("loom.ui-read-api-shaped");
-  });
-});
-
-describe("scaffold(...) over an aggregate no listed api routes", () => {
-  it("is an error at the scaffold call naming the aggregate", async () => {
-    const src = system(SCAFFOLD)
-      .replace(
-        "api SalesApi has routes(of: Sales)",
-        "api SalesApi has routes(of: Sales)\n  subdomain Other { context Extra has handlers { aggregate Item has crud { code: string } } }",
-      )
-      .replace("subdomains: [Sales]", "subdomains: [Sales, Other]");
-    const { errors } = await parseString(src);
-    expect(errors.filter((e) => e.includes("scaffolds 'Item'"))).toHaveLength(1);
   });
 });

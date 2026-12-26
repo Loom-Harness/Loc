@@ -133,8 +133,8 @@ system MoneyOps {
     expect(read.overThreshold).toBe(true)
     expect(read.sameAsTax).toBe(false)
 
-    expect(BillingApi.addTaxInvoice(id: i.id, extra: { amount: money("1"), currency: "USD" })).toThrow(422)
-    BillingApi.addTaxInvoice(id: i.id, extra: { amount: money("1.50"), currency: "EUR" })
+    expect(BillingApi.addTax(id: i.id, extra: { amount: money("1"), currency: "USD" })).toThrow(422)
+    BillingApi.addTax(id: i.id, extra: { amount: money("1.50"), currency: "EUR" })
     let taxed = BillingApi.getInvoiceById(id: i.id)
     expect(taxed.tax.amount).toBe("21.5000")
 
