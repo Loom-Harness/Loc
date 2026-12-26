@@ -108,7 +108,7 @@ function entriesFor(
 
 /** The insert-branch field set: the create-event fields only.  Deduped by
  *  field name. */
-export function insertStampEntries(agg: EnrichedAggregateIR): StampEntry[] {
+function insertStampEntries(agg: EnrichedAggregateIR): StampEntry[] {
   const byField = new Map<string, StampEntry>();
   for (const ev of stampEventsFor("insert")) {
     for (const e of entriesFor(agg.contextStamps, ev)) byField.set(e.field, e);
@@ -120,7 +120,7 @@ export function insertStampEntries(agg: EnrichedAggregateIR): StampEntry[] {
  *  create-only fields (createdAt/createdBy) are deliberately omitted so the
  *  upsert's `set` leaves them at their on-disk values — the drizzle analog of
  *  `@Column(updatable = false)` / EF's create-only switch arm. */
-export function updateStampEntries(agg: EnrichedAggregateIR): StampEntry[] {
+function updateStampEntries(agg: EnrichedAggregateIR): StampEntry[] {
   const byField = new Map<string, StampEntry>();
   for (const ev of stampEventsFor("update")) {
     for (const e of entriesFor(agg.contextStamps, ev)) byField.set(e.field, e);
