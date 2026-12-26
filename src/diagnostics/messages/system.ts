@@ -45,6 +45,16 @@ export const messages = {
     `'${p.operation}'.  A page names an operation by its operationId (\`shipOrder\`, \`getOrderById\`, ` +
     `\`canShipOrder\`); check the spelling, or route the operation in the api (\`has routes(of: …)\` writes every ` +
     `route of a subdomain).`,
+  "loom.api-call-unknown-operation#form": (p: {
+    form: unknown;
+    api: unknown;
+    operation: unknown;
+    nearest?: unknown;
+  }) =>
+    `\`${p.form} { ${p.api}.${p.operation} }\`: api '${p.api}' routes no operation named '${p.operation}'. ` +
+    (p.nearest
+      ? `Did you mean \`${p.api}.${p.nearest}\`?`
+      : `Check the spelling, or route it in the api.${p.form === "WorkflowForm" ? " A workflow that only an event starts has no start to call." : ""}`),
   "loom.api-call-unknown-operation#list-read": (p: {
     site: unknown;
     api: unknown;
