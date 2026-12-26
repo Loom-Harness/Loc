@@ -223,9 +223,13 @@ const GUARD_FAMILIES: readonly string[] = ["java", "dotnet", "node", "python", "
 function readsPrincipal(e: ExprIR | undefined): boolean {
   let found = false;
   walkExprDeep(e, (node) => {
-    if (node.kind === "ref" && (node.refKind === "current-user" || node.name === "currentUser")) {
+    if (node.kind !== "ref") return;
+    // A parameter, local or field that is named so is a value of its own.
+    if (
+      node.refKind === "current-user" ||
+      (node.refKind === "unknown" && node.name === "currentUser")
+    )
       found = true;
-    }
   });
   return found;
 }
