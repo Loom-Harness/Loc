@@ -13,6 +13,11 @@ can still lag on a feature &mdash; the known gaps are listed; see
 [What's in the box](#whats-in-the-box)).  Just the model, a visual
 builder, and full ownership of every line that's generated.
 
+The supported pair is the node (Hono) backend with the React frontend and
+the `shadcn` pack.  The other backends and frontends are frozen and
+experimental, and any other stack gets a [skeleton](docs/skeleton.md) and
+the conformance gate, `ddd conform`.
+
 - All the speed of no-code
 - All the source you'd write by hand
 - Zero vendor lock-in
