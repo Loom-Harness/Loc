@@ -100,14 +100,13 @@ describe("printStmt — match statement arms", () => {
 describe("printExpr — lambda block bodies", () => {
   const SRC = `system D {
   ui U {
-    component GoButton(label: string, onClick: action) { body: Button { label, onClick: onClick } }
     page P {
       route: "/p"
       state { count: int = 0 }
-      body: GoButton("Go", onClick: e => {
+      body: Button { "Go", onClick: e => {
         count := count + 1
         let t = count
-      })
+      } }
     }
   }
 }
@@ -122,13 +121,13 @@ describe("printExpr — lambda block bodies", () => {
         "  state {",
         "    count: int = 0",
         "  }",
-        "  body: GoButton(",
+        "  body: Button {",
         '    "Go",',
         "    onClick: e => {",
         "      count := count + 1",
         "      let t = count",
         "    }",
-        "  )",
+        "  }",
         "}",
       ].join("\n"),
     );

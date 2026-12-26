@@ -1,4 +1,4 @@
 {
-  "test/behavioral/scaffold-frame-ui.ddd :: ir-differs": {"n": 26, "why": "the frame `scaffold` writes on React/shadcn: its builder calls (Frame / Nav / NavSection / NavLink / Anchor / Group / LocaleSwitcher, and SessionMenu's Button under `auth: ui`) lower to a component record rec:<Primitive> where the pass types a slot; plus the board page's Text and the bare `null` literals tenantMembership unfolds to"},
+  "test/behavioral/scaffold-frame-ui.ddd :: ir-differs": {"n": 7, "why": "the frame `scaffold` writes on React/shadcn: its builder calls (Frame / Nav / NavSection / NavLink / Anchor / Group / LocaleSwitcher, and SessionMenu's Button under `auth: ui`) lower to a component record rec:<Primitive> where the pass types a slot; plus the board page's Text and the bare `null` literals tenantMembership unfolds to"},
   "test/behavioral/scaffold-frame-ui.ddd :: unknown{no-rule}": {"n": 7, "why": "the fixture's `seed default raw` rows and the `page: { offset, limit }` literal of the tenantMembership erase-everywhere read: the pass has no rule for either", "issue": "#6425"}
 }

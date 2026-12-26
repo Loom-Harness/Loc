@@ -1,3 +1,3 @@
 {
-  "test/behavioral/heex-i18n/heex-i18n.ddd :: ir-differs": {"n": 9, "why": "UI page-body builder calls (Heading / Text / Stack / QueryView) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"}
+  "test/behavioral/heex-i18n/heex-i18n.ddd :: ir-differs": {"n": 10, "why": "UI page-body builder calls (Heading / Text / Stack / QueryView) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation; plus a page element written with braces lowers to a record rec:<Element> where the pass types it a slot, the page-body IR representation"}
 }
