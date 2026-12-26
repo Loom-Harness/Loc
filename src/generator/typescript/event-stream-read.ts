@@ -33,7 +33,8 @@ import { EVENT_STREAM_META_FIELDS } from "../../util/event-stream.js";
 import { ref } from "../_imports/symbol.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
-import { aggregateModule, barrel, eventStreamWireModule, NODE_MODULES } from "./layout.js";
+import { readOnlyRow } from "./gates-builder.js";
+import { barrel, eventStreamWireModule, NODE_MODULES } from "./layout.js";
 import { servedArg, servedEventLines, servedParam } from "./read-record.js";
 import { renderModuleExpr } from "./render-module-expr.js";
 import { canonicalIsoExpr, wireProjectionValue } from "./repository-wire-builder.js";
@@ -99,9 +100,7 @@ export function renderEventStreamWire(
     ]),
   );
   const caller = masks.size > 0 ? `, currentUser: ${TT.User} | null` : "";
-  const row = recorded
-    ? `, row: ${refType(tsNamed(aggregateModule(agg), agg))}${servedParam()}`
-    : "";
+  const row = recorded ? `, row: ${readOnlyRow(recorded, ctx)}${servedParam()}` : "";
   const arms = events.flatMap((e) => {
     const passes = (name: string): string | undefined => {
       const mask = masks.get(e.name)?.get(name);
