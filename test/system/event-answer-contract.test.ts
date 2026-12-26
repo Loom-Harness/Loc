@@ -22,16 +22,19 @@ async function contract(handler: string) {
 }
 
 describe("an event a handler answers", () => {
-  it.each(["Paid", "Paid?", "Paid[]", "Paid paged", "Paid or Voided"])(
-    "is published for '%s'",
-    async (answer) => {
-      const doc = await contract(`queryHandler Q(): ${answer} extern;`);
-      const schemas = doc.components.schemas;
-      const refs = [...JSON.stringify(doc).matchAll(/#\/components\/schemas\/([A-Za-z0-9_]+)/g)];
-      expect(refs.map((m) => m[1]).filter((n) => !(n! in schemas))).toEqual([]);
-      expect(Object.keys(schemas).join(" ")).toMatch(/Paid/);
-    },
-  );
+  it.each([
+    "Paid",
+    "Paid?",
+    "Paid[]",
+    "Paid paged",
+    "Paid or Voided",
+  ])("is published for '%s'", async (answer) => {
+    const doc = await contract(`queryHandler Q(): ${answer} extern;`);
+    const schemas = doc.components.schemas;
+    const refs = [...JSON.stringify(doc).matchAll(/#\/components\/schemas\/([A-Za-z0-9_]+)/g)];
+    expect(refs.map((m) => m[1]).filter((n) => !(n! in schemas))).toEqual([]);
+    expect(Object.keys(schemas).join(" ")).toMatch(/Paid/);
+  });
 
   it("takes no component name when nothing answers it", async () => {
     const doc = await contract("queryHandler Q(): string extern;");
