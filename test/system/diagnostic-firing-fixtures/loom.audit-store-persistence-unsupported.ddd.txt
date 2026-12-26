@@ -1,0 +1,13 @@
+// Two contexts of a MikroORM deployable that both use the audit store.
+system S {
+  user { id: string }
+  subdomain Sub {
+    context C has handlers { policy { read AuditEntry requires true } }
+    context D has handlers { policy { read AuditEntry requires true } }
+  }
+  api A has routes(of: Sub)
+  storage pg { type: postgres }
+  resource c { for: C, kind: state, use: pg }
+  resource d { for: D, kind: state, use: pg }
+  deployable app { platform: node { persistence: mikroorm } contexts: [C, D] dataSources: [c, d] serves: A port: 4000 auth: required }
+}

@@ -79,7 +79,7 @@ system R {
   deployable api { platform: node { persistence: mikroorm }, contexts: [Alpha, Zeta], dataSources: [alphaState, zetaState], port: 3000, serves: none }
 }`);
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain("loom.persisted-table-collision: deployable 'api'");
+    expect(errors[0]).toContain("loom.audit-store-persistence-unsupported: deployable 'api'");
     expect(errors[0]).toContain("contexts 'Alpha' and 'Zeta' each keep the built-in 'AuditEntry'");
     expect(errors[0]).not.toMatch(/rename/i);
   });

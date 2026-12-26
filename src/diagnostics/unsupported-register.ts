@@ -531,6 +531,16 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "chain, so declared migration steps and a `schema:` placement are honoured",
     mission: "#4551",
   },
+  {
+    code: "loom.audit-store-persistence-unsupported",
+    kind: "scope",
+    site: "src/ir/validate/checks/table-name-checks.ts#validateHostedTableCollisions",
+    what:
+      "on MikroORM: two contexts of one deployable that both use the audit store — each keeps its " +
+      "own `audit_entries` table in its own schema, and the entities name a table without its " +
+      "schema.  Drizzle names the schema and renders both",
+    mission: "#4551",
+  },
 
   {
     code: "loom.polymorphic-id-ref-unsupported",

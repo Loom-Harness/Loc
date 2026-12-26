@@ -317,7 +317,8 @@ export function unguardedActs(found: NodeGates, gates: readonly ActGate[]): stri
   for (const { act, body, passed } of found.acts) {
     const named = gates.filter((g) => g.act === act);
     // A built-in two contexts hold is one act under two gates: the folder the
-    // body stands in says whose rows it writes.
+    // body stands in says whose rows it writes.  A body in no holder's folder
+    // answers for every gate of the act.
     const own = named.filter((g) => g.holder && body.file.split("/").includes(g.holder));
     for (const g of own.length > 0 ? own : named) {
       if (!passed.some((r) => r.detail === g.detail && (g.open || !r.vacuous)))

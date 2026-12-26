@@ -423,19 +423,6 @@ export const messages = {
     `tables without it, so one context would read and write the other's rows. Give one of them ` +
     `another plural in the 'language' dictionary, rename it, host the contexts on separate ` +
     `deployables, or use the platform's default persistence.`,
-  "loom.persisted-table-collision#hosted-built-in": (p: {
-    deployable: unknown;
-    persistence: unknown;
-    name: unknown;
-    first: unknown;
-    second: unknown;
-    table: unknown;
-  }) =>
-    `deployable '${p.deployable}': contexts '${p.first}' and '${p.second}' each keep the built-in ` +
-    `'${p.name}' in a table '${p.table}' of their own schema, but 'persistence: ${p.persistence}' ` +
-    `names tables without it, so one context would read and write the other's rows. Use ` +
-    `'${p.name}' in only one of them, host the contexts on separate deployables, or use the ` +
-    `platform's default persistence.`,
   "loom.persisted-table-reserved#declaration": (p: {
     ctx: unknown;
     owner: unknown;
