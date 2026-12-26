@@ -68,7 +68,7 @@ system DeadLetterSys {
   }
   api OpsApi has routes(of: Ops) {
     route GET "/ops/stuck" -> Orders.StuckDeliveries
-    route POST "/dead_letters/orders/retry" send Orders.RetryDeadLettersCommand { type: query "type", destination: query "destination" }
+    route POST "/ops/dead-letters/retry" send Orders.RetryDeadLettersCommand { type: query "type", destination: query "destination" }
   }
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

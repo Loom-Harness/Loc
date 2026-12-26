@@ -210,7 +210,7 @@ export async function run() {
     const third = (await ok(clerk, "POST", "/api/orders", { gate: shut })).id;
     await ok(clerk, "POST", "/api/orders/" + third + "/place", {});
     await until(async () => (await parkedCount()) === 1);
-    const bulk = (who, qs) => send(who, "POST", "/api/dead_letters/orders/retry" + qs);
+    const bulk = (who, qs) => send(who, "POST", "/api/ops/dead-letters/retry" + qs);
     const noFilter = await bulk(operator, "");
     const noGrant = await bulk(reader, "?type=OrderPlaced");
     const foreign = await bulk(stranger, "?type=OrderPlaced");

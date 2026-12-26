@@ -160,6 +160,15 @@ A routed handler returning a single-row `T?` over an aggregate (`queryHandler By
 
 A handler parameter may be a whole record: a `payload` / `response` / `error`, a named union (read off its tagged `type` wire), or a list of records. It rides the JSON body. A route refuses (`loom.route-param-undecodable`) an event, which a caller could otherwise forge; a union arm that no body can rebuild (an aggregate, an entity part, a nested union, a list of records); the `<Agg>Response` / `<Part>Response` projection the server answers with; and a record bound to the path, the query string or a header.
 
+### Reserved route addresses
+
+Every route is served under `/api`, and the generated runtime keeps some addresses there for its own routes: `/api/auth`, `/api/files`, `/api/realtime` and the built-in aggregates' (`/api/audit_entries`, `/api/dead_letters`, `/api/access_records`). A route whose first segment is one of them, in any letter case, is refused on every target, and so is one whose leading placeholders can spell a sign-in address (`/{a}/{b}`) → `loom.route-path-reserved`. The same holds for an aggregate whose plural gives it such an address. The routes Loom writes for a built-in aggregate stay legal when written out.
+
+```ddd
+route GET "/auth/login-history" -> People.LoginHistory   // refused
+route GET "/people/login-history" -> People.LoginHistory // served at /api/people/login-history
+```
+
 ### `send` — a route carries a request record
 
 A route may name the request **record** instead of a handler: `route <METHOD> "<path>" send <Context>.<Record>`. The record is a `command` or `query` of that context, and its one handler catches it: the `commandHandler` / `queryHandler` whose only parameter is that record. Path placeholders, the query string (`GET` / `DELETE`) and the JSON body bind to the record's fields **by name**, so `{id}` fills the record's `id` field.

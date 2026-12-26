@@ -26,6 +26,18 @@ export const messages = {
   "loom.route-tenant-param-reserved": (p: { api: unknown; path: unknown }) =>
     `api '${p.api}': route '${p.path}' binds a query parameter named \`tenant\`, which a link-only ` +
     'route reads as the tenant switch.  Give the field another wire name (`query "…"`).',
+  "loom.route-path-reserved": (p: {
+    api: unknown;
+    route: unknown;
+    served: unknown;
+    address: unknown;
+  }) =>
+    `api '${p.api}': route '${p.route}' is served at '${p.served}', which reaches '${p.address}', an ` +
+    `address the generated runtime keeps for its own routes. Give the route another first segment.`,
+  "loom.route-path-reserved#aggregate": (p: { name: unknown; address: unknown }) =>
+    `aggregate '${p.name}' would be served at '${p.address}', an address the generated runtime ` +
+    `keeps for its own routes. Declare another plural for it in the 'language' dictionary, or ` +
+    `rename it.`,
   "loom.route-send-record": (p: { label: unknown; record: unknown; context: unknown }) =>
     `route '${p.label}' sends '${p.context}.${p.record}', but '${p.context}' declares no \`command\` or \`query\` record named '${p.record}'.`,
   "loom.route-send-placeholder": (p: { label: unknown; record: unknown; placeholder: unknown }) =>

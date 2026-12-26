@@ -81,6 +81,7 @@ import { validateOrglessGates } from "./checks/orgless-gate-checks.js";
 import { validatePagedParamNames } from "./checks/paged-param-checks.js";
 import { validatePermissionRefs } from "./checks/permission-ref-checks.js";
 import { validatePersistedCollectionPositions } from "./checks/persisted-collection-checks.js";
+import { validatePlatformPaths } from "./checks/platform-path-checks.js";
 import { validatePortBindings, validatePortContext } from "./checks/port-checks.js";
 import { validateProjections } from "./checks/projection-checks.js";
 import { validateProjectionForeignSources } from "./checks/projection-foreign-source-checks.js";
@@ -410,6 +411,7 @@ function validateLoomModelIn(
     perTenancy(sys, diags, validateFrozenTargets);
     perTenancy(sys, diags, validateBrokerEventMasks);
     perTenancy(sys, diags, validateAnonymousRoutes);
+    validatePlatformPaths(sys, diags);
     perTenancy(sys, diags, validateDisclosures);
     perTenancy(sys, diags, validateAnonymousPrincipalReads);
     validateLiveViewHoisting(sys, diags);

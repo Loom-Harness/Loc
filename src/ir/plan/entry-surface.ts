@@ -20,7 +20,6 @@
 
 import {
   API_BASE_PATH,
-  AUTH_BASE_PATH,
   FILES_PATH,
   GATEWAY_APPS_PATH,
   GATEWAY_HEALTH_PATH,
@@ -30,6 +29,12 @@ import { storedEventField } from "../../util/builtin-aggregates.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
 import { snake } from "../../util/naming.js";
+import {
+  HANDSHAKE_PATHS,
+  OPERATIONS_PATHS,
+  REALTIME_EVENTS_PATH,
+  SESSION_PATH,
+} from "../../util/platform-paths.js";
 import { RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
 import { isLivePlatform, withReadsBeforeWrites } from "../enrich/builtin-hosting.js";
 import {
@@ -581,7 +586,11 @@ export type EntryPrincipal = "caller" | "anonymous" | "scrape" | "system";
 /** The operations surfaces a live backend answers only with the scrape token
  *  (`SCRAPE_TOKEN`): the metrics exposition, the OpenAPI document and the
  *  build report (`INFO_PATH`). */
-export const SCRAPE_PATHS = ["/metrics", "/openapi.json", "/info"] as const;
+export const SCRAPE_PATHS = [
+  OPERATIONS_PATHS.metrics,
+  OPERATIONS_PATHS.openapi,
+  OPERATIONS_PATHS.info,
+] as const;
 
 /** The route reporting which model and toolchain generated the deployable. */
 export const INFO_PATH = SCRAPE_PATHS[2];
@@ -762,8 +771,8 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
 
   // Infrastructure: the probes, metrics, the OpenAPI document and the test
   // reset answer before sign-in on every backend.
-  http("health", "get", "/health", { principal: "anonymous" });
-  http("ready", "get", "/ready", { principal: "anonymous" });
+  http("health", "get", OPERATIONS_PATHS.health, { principal: "anonymous" });
+  http("ready", "get", OPERATIONS_PATHS.ready, { principal: "anonymous" });
   const scrape = live ? "scrape" : "anonymous";
   http("metrics", "get", SCRAPE_PATHS[0], { principal: scrape });
   http("openapi", "get", SCRAPE_PATHS[1], { principal: scrape });
@@ -786,12 +795,12 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   }
 
   if (signIn) {
-    http("authMe", "get", `${AUTH_BASE_PATH}/me`);
+    http("authMe", "get", SESSION_PATH);
     if (sys.auth?.oidc) {
-      http("authLogin", "get", `${AUTH_BASE_PATH}/login`, { principal: "anonymous" });
-      http("authCallback", "get", `${AUTH_BASE_PATH}/callback`, { principal: "anonymous" });
-      http("authRefresh", "post", `${AUTH_BASE_PATH}/refresh`, { principal: "anonymous" });
-      http("authLogout", "get", `${AUTH_BASE_PATH}/logout`, { principal: "anonymous" });
+      http("authLogin", "get", HANDSHAKE_PATHS.login, { principal: "anonymous" });
+      http("authCallback", "get", HANDSHAKE_PATHS.callback, { principal: "anonymous" });
+      http("authRefresh", "post", HANDSHAKE_PATHS.refresh, { principal: "anonymous" });
+      http("authLogout", "get", HANDSHAKE_PATHS.logout, { principal: "anonymous" });
     }
   }
 
@@ -935,7 +944,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
 
     // Completion notices mount the stream too.
     if (realtimeEventTypes(ctx).size > 0 || announcedReadModels(ctx, sys).length > 0) {
-      http("realtimeEvents", "get", `${API_BASE_PATH}/realtime/events`, {
+      http("realtimeEvents", "get", REALTIME_EVENTS_PATH, {
         tenancy: tenancyOn && realtimeRoomPlan(ctx, sys).tenantScoped ? "callerTenant" : "none",
         owner: { context },
         maskPoints: [...realtimeEventTypes(ctx)].map((event) => ({

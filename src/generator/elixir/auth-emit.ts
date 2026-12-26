@@ -17,6 +17,7 @@ import { wireCode } from "../../ir/util/wire-policy.js";
 import { AUTH_BASE_PATH } from "../../util/api-base.js";
 import { emissionSink } from "../../util/emission-sink.js";
 import { elixirString, snake, upperFirst } from "../../util/naming.js";
+import { HANDSHAKE_PATHS, OPERATIONS_PATHS } from "../../util/platform-paths.js";
 import { CURRENT_TENANT_HEADER } from "../../util/principal.js";
 import {
   RETURN_ORIGINS_ENV,
@@ -502,11 +503,9 @@ ${
   // :api pipeline (so the plug fires) but must be reachable WITHOUT a verified
   // principal — bypass them.  /api/auth/me is deliberately NOT bypassed.
   const handshakeBypass = auth
-    ? `  defp bypass_path?("${AUTH_BASE_PATH}/login"), do: true
-  defp bypass_path?("${AUTH_BASE_PATH}/callback"), do: true
-  defp bypass_path?("${AUTH_BASE_PATH}/logout"), do: true
-  defp bypass_path?("${AUTH_BASE_PATH}/refresh"), do: true
-`
+    ? Object.values(HANDSHAKE_PATHS)
+        .map((p) => `  defp bypass_path?("${p}"), do: true\n`)
+        .join("")
     : "";
 
   // Ruling D6 (#23), DEV STUB only: a present-but-undecodable
@@ -647,9 +646,9 @@ ${authedBody}
   # Bypass list — the openapi spec endpoint must serve without a token
   # so the cross-platform parity check works.  /health and /ready are
   # routed outside the :api pipeline but listed here as belt-and-suspenders.
-  defp bypass_path?("/openapi.json"), do: true
-  defp bypass_path?("/health"), do: true
-  defp bypass_path?("/ready"), do: true
+  defp bypass_path?("${OPERATIONS_PATHS.openapi}"), do: true
+  defp bypass_path?("${OPERATIONS_PATHS.health}"), do: true
+  defp bypass_path?("${OPERATIONS_PATHS.ready}"), do: true
 ${handshakeBypass}  defp bypass_path?(_), do: false
 ${extractTokenDef}${forwardCaller ? CALLER_CREDENTIAL_DEF : ""}
   # Sends a proper 401 body + halts — without send_resp/3 the underlying

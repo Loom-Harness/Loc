@@ -4,6 +4,7 @@ import { wireCode } from "../../ir/util/wire-policy.js";
 import { AUTH_BASE_PATH } from "../../util/api-base.js";
 import { lines } from "../../util/code-builder.js";
 import { snake } from "../../util/naming.js";
+import { HANDSHAKE_PATHS, SIGN_IN_FREE_PATHS } from "../../util/platform-paths.js";
 import { CURRENT_TENANT_HEADER } from "../../util/principal.js";
 import {
   RETURN_ORIGINS_ENV,
@@ -13,7 +14,6 @@ import {
   RETURN_TO_URL_PATTERN,
 } from "../../util/return-to.js";
 import { SECURE_TRANSPORT_ENV } from "../../util/security-headers.js";
-import { TEST_RESET_PATH } from "../../util/test-reset.js";
 import { audienceDeclared, audienceUnsetReason } from "../_auth/audience.js";
 import { bootRequiredAuthEnv } from "../_auth/boot-required.js";
 import { claimShapes, UUID_PATTERN } from "../_auth/claim-decode.js";
@@ -482,9 +482,9 @@ function renderAuthMiddleware(
   // authentication: the route is defined only with an explicit
   // TEST_RESET=1 AND a TEST_RESET_TOKEN, and refuses (403) any
   // request whose `x-test-reset-token` header does not match that secret.
-  const bypass = oidc
-    ? `("/health", "/ready", "/metrics", "/openapi.json", "/swagger", "${TEST_RESET_PATH}", "${AUTH_BASE_PATH}/login", "${AUTH_BASE_PATH}/callback", "${AUTH_BASE_PATH}/logout", "${AUTH_BASE_PATH}/refresh")`
-    : `("/health", "/ready", "/metrics", "/openapi.json", "/swagger", "${TEST_RESET_PATH}")`;
+  const bypass = `(${[...SIGN_IN_FREE_PATHS, ...(oidc ? Object.values(HANDSHAKE_PATHS) : [])]
+    .map((p) => `"${p}"`)
+    .join(", ")})`;
   return lines(
     '"""Auth middleware.  Auto-generated.',
     "",

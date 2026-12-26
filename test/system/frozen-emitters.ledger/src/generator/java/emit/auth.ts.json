@@ -1,6 +1,6 @@
 {
-  "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
-  "reviewUntil": "2027-01-23",
-  "hash": "e1a3ee3dadccb3eeb642398d073e389e41e57ec2996e362ee1d3110daa55935e"
+  "kind": "byte-identical",
+  "why": "The sign-in-free list is read from src/util/platform-paths.ts; same paths, same order.",
+  "reviewUntil": "2027-01-25",
+  "hash": "8c279d45926269ce68c2e90458543b2287bb452717f53a7c380cadbfc731af48"
 }
