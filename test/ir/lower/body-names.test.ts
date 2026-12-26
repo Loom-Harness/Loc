@@ -156,7 +156,11 @@ describe("what a person reads names a binding as its author did", () => {
       "if let n = Note.find(Texted(t)) { n.mark(1) }  let n = Note.find(Texted(t))",
       /['`](if )?(let )?n\b/,
     ],
-    ["loom.iflet-bad-source", "let n = Note.get(id)  if let n = n { n.mark(1) }", /['`](if )?(let )?n\b/],
+    [
+      "loom.iflet-bad-source",
+      "let n = Note.get(id)  if let n = n { n.mark(1) }",
+      /['`](if )?(let )?n\b/,
+    ],
   ])("%s", async (code, body, name) => {
     const got = await messages(body, code);
     expect(got.length).toBeGreaterThan(0);

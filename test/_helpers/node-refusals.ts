@@ -236,7 +236,7 @@ function owesOf(sys: SystemIR, ctx: BoundedContextIR, body: Stated): Owed[] {
   }
   const rows = new Map<string, number>();
   for (const { org, rows: written } of crossTenantWrites(body.statements, ctx).guarded.values())
-    for (const row of written)
+    for (const { name: row } of written)
       if (!namesOwnTenant(org, row)) rows.set(row, (rows.get(row) ?? 0) + 1);
   for (const [row, times] of rows) {
     const tenant = `${DOMAIN_NAMES.ts.binding(row)}.${TENANT_OWNED_TENANT_ID_FIELD}`;
