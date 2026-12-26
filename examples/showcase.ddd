@@ -182,7 +182,7 @@ system DevPlatform {
                 description: string?
                 visibility: Visibility
                 active: bool immutable
-                sequence: long
+                sequence: int
                 externalId: guid?
                 tags: string[]?
                 budget: decimal check budgetCannotBeNegative: budget >= 0

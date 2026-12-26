@@ -774,6 +774,10 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "a visitor `walkExprDeep` calls on every node: it reads the names four kinds bind or use and descends into nothing itself",
   },
+  "src/ir/plan/long-widening.ts#toSlot": {
+    standing:
+      "places one conversion: the kinds listed pass their slot on to their branches, and any other kind is converted whole, which is right for a new one too",
+  },
   "src/ir/plan/structural-crossings.ts#answers": {
     standing:
       "follows only the value positions of an answer (`paren`, the ternary branches, the value `match` arms); every other kind IS the answer, so nothing is traversed",
