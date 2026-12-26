@@ -9,7 +9,9 @@
 //   - `gil` is a clerk in `acme` and admin in `globex`.
 //
 // `FileByRole` gates on the role, `FileByGrant` on a permission only the admin
-// role grants, and `FileAsClerk` on the other role.
+// role grants, and `FileAsClerk` on the other role.  `RestampIn` and `DiscardIn`
+// change and remove, inside the block, a note read before it: the note must be of
+// the tenant the block enters, whatever role the caller holds there.
 system TenantWithRole {
   roles { admin grants [filesWrite, membersManage]  clerk }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
@@ -27,8 +29,23 @@ system TenantWithRole {
     context People has handlers, multitenancy {
       policy MemberProfileReader(): bool = currentUser.email != null
       aggregate Member is optimisticallyConcurrent { }
-      aggregate Note is optimisticallyConcurrent has crud { text: string }
+      aggregate Note is optimisticallyConcurrent has crud {
+        text: string
+        operation stamp(text: string) requires currentUser.role == admin { text := text }
+      }
 
+      command RestampIn { note: Note id, org: string, text: string }
+      commandHandler restampIn(cmd: RestampIn): int {
+        let note = Note.get(cmd.note)
+        with currentTenant = cmd.org { note.stamp(cmd.text) }
+        return 1
+      }
+      command DiscardIn { note: Note id, org: string }
+      commandHandler discardIn(cmd: DiscardIn): int {
+        let note = Note.get(cmd.note)
+        with currentTenant = cmd.org { Notes.remove(note) }
+        return 1
+      }
       command FileByRole { org: string, text: string }
       commandHandler fileByRole(cmd: FileByRole): int {
         with currentTenant = cmd.org {
@@ -67,6 +84,8 @@ system TenantWithRole {
     route POST "/file-by-role" send People.FileByRole
     route POST "/file-by-grant" send People.FileByGrant
     route POST "/file-as-clerk" send People.FileAsClerk
+    route POST "/restamp-in" send People.RestampIn
+    route POST "/discard-in" send People.DiscardIn
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
@@ -106,6 +125,25 @@ system TenantWithRole {
     expect(PeopleApi.fileByRole(org: "acme", text: "no")).toThrow(403)
     expect(PeopleApi.fileByRole(org: "globex", text: "admin")).toBe(1)
     expect(PeopleApi.fileByGrant(org: "globex", text: "granted")).toBe(1)
+  }
+
+  test e2e "a greater role elsewhere changes no row of the tenant the caller came from" against d {
+    as { id: "gil", tenantId: "acme" }
+    let note = PeopleApi.createNote(text: "acme's")
+    expect(PeopleApi.stampNote(id: note.id, text: "direct")).toThrow(403)
+    expect(PeopleApi.restampIn(note: note.id, org: "globex", text: "from globex")).toThrow(403)
+    expect(PeopleApi.discardIn(note: note.id, org: "globex")).toThrow(403)
+    expect(PeopleApi.getNoteById(id: note.id).text).toBe("acme's")
+  }
+
+  test e2e "a block that enters the row's own tenant changes it, one that leaves it does not" against d {
+    as { id: "kim", tenantId: "acme" }
+    let note = PeopleApi.createNote(text: "acme's")
+    expect(PeopleApi.restampIn(note: note.id, org: "globex", text: "from globex")).toThrow(403)
+    expect(PeopleApi.restampIn(note: note.id, org: "acme", text: "from acme")).toBe(1)
+    expect(PeopleApi.getNoteById(id: note.id).text).toBe("from acme")
+    expect(PeopleApi.discardIn(note: note.id, org: "acme")).toBe(1)
+    expect(PeopleApi.getNoteById(id: note.id)).toThrow(404)
   }
 }
 

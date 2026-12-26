@@ -1,0 +1,165 @@
+// A refusal raised inside a `with currentTenant` block is answered without the values its
+// rule read (docs/auth.md → `mask unless`).  They may be values of the tenant entered, also
+// under the name of an argument, and the caller may be nobody there.  The status, the
+// rule's code and its text stay.
+//
+//   - `RaiseIn` trips a rule of the operation, `MatchIn` the same rule with another row's
+//     price as the argument;
+//   - `CapIn` trips a rule of a value object, `FewIn` one of the handler itself, `RateIn`
+//     one of a domain service;
+//   - `relay` sends `Raise` from inside the block;
+//   - `RaiseAround` trips the rule before the block, or after it, where the values ride
+//     as in `Raise`, which enters no tenant.
+//
+// What differs is in the response bodies, so the wire golden holds it.
+system RefusalInTenantBlock {
+  roles { clerk }
+  user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Core {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent {
+        name: string
+        create(name: string) requires currentUser.tenantId == "root" { name := name }
+      }
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+    }
+    context Shop has handlers, multitenancy {
+      aggregate Product is optimisticallyConcurrent has crud {
+        name: string
+        price: int
+        operation raise(to: int) {
+          precondition above: to > price
+          price := to
+        }
+      }
+      valueObject Cap { limit: int  invariant small: limit < 10 }
+      domainService Rates {
+        operation less(of: int): int {
+          precondition cheap: of < 10
+          return of - 1
+        }
+      }
+      command Raise { product: Product id, to: int }
+      commandHandler RaiseHere(cmd: Raise): int {
+        let p = Product.get(cmd.product)
+        p.raise(cmd.to)
+        return 1
+      }
+      command RaiseIn { product: Product id, org: string, to: int }
+      commandHandler RaiseThere(cmd: RaiseIn): int {
+        with currentTenant = cmd.org {
+          let p = Product.get(cmd.product)
+          p.raise(cmd.to)
+        }
+        return 1
+      }
+      command MatchIn { product: Product id, other: Product id, org: string }
+      commandHandler MatchThere(cmd: MatchIn): int {
+        with currentTenant = cmd.org {
+          let p = Product.get(cmd.product)
+          let q = Product.get(cmd.other)
+          p.raise(q.price)
+        }
+        return 1
+      }
+      command CapIn { product: Product id, org: string }
+      commandHandler CapThere(cmd: CapIn): int {
+        with currentTenant = cmd.org {
+          let p = Product.get(cmd.product)
+          let c = Cap { limit: p.price }
+        }
+        return 1
+      }
+      command FewIn { product: Product id, org: string }
+      commandHandler FewThere(cmd: FewIn): int {
+        with currentTenant = cmd.org {
+          let p = Product.get(cmd.product)
+          precondition few: p.price < 10
+        }
+        return 1
+      }
+      command RateIn { product: Product id, org: string }
+      commandHandler RateThere(cmd: RateIn): int {
+        with currentTenant = cmd.org {
+          let p = Product.get(cmd.product)
+          let h = Rates.less(p.price)
+        }
+        return 1
+      }
+      command Relay { product: Product id, org: string, to: int }
+      workflow relay transactional {
+        create(cmd: Relay): int {
+          with currentTenant = cmd.org { send Raise { product: cmd.product, to: cmd.to } }
+          return 1
+        }
+      }
+      command RaiseAround { mine: Product id, org: string, before: int, after: int }
+      commandHandler RaiseAroundIt(cmd: RaiseAround): int {
+        let p = Product.get(cmd.mine)
+        p.raise(cmd.before)
+        with currentTenant = cmd.org { let n = Product.create(name: "Gift", price: 1) }
+        p.raise(cmd.after)
+        return 1
+      }
+    }
+  }
+
+  api ShopApi has routes(of: Core) {
+    route POST "/raise" send Shop.Raise
+    route POST "/raise-in" send Shop.RaiseIn
+    route POST "/match-in" send Shop.MatchIn
+    route POST "/cap-in" send Shop.CapIn
+    route POST "/few-in" send Shop.FewIn
+    route POST "/rate-in" send Shop.RateIn
+    route POST "/raise-around" send Shop.RaiseAround
+  }
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource shopState { for: Shop, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Shop]
+    dataSources: [directoryState, shopState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a refusal inside a tenant block answers no value its rule read" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let lamp = ShopApi.createProduct(name: "Lamp", price: 901)
+    let desk = ShopApi.createProduct(name: "Desk", price: 77)
+
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    expect(ShopApi.getProductById(id: lamp.id)).toThrow(404)
+    expect(ShopApi.raiseThere(product: lamp.id, org: "00000000-0000-4000-8000-0000000000a1", to: 5)).toThrow(422)
+    expect(ShopApi.matchThere(product: lamp.id, other: desk.id, org: "00000000-0000-4000-8000-0000000000a1")).toThrow(422)
+    expect(ShopApi.capThere(product: lamp.id, org: "00000000-0000-4000-8000-0000000000a1")).toThrow(422)
+    expect(ShopApi.fewThere(product: lamp.id, org: "00000000-0000-4000-8000-0000000000a1")).toThrow(422)
+    expect(ShopApi.rateThere(product: lamp.id, org: "00000000-0000-4000-8000-0000000000a1")).toThrow(422)
+    expect(ShopApi.relay(product: lamp.id, org: "00000000-0000-4000-8000-0000000000a1", to: 5)).toThrow(422)
+  }
+
+  test e2e "outside the block it answers them as before" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let vase = ShopApi.createProduct(name: "Vase", price: 40)
+    expect(ShopApi.raiseHere(product: vase.id, to: 5)).toThrow(422)
+    expect(ShopApi.raiseAroundIt(mine: vase.id, org: "00000000-0000-4000-8000-0000000000b2", before: 5, after: 90)).toThrow(422)
+    expect(ShopApi.raiseAroundIt(mine: vase.id, org: "00000000-0000-4000-8000-0000000000b2", before: 50, after: 45)).toThrow(422)
+    expect(ShopApi.raiseAroundIt(mine: vase.id, org: "00000000-0000-4000-8000-0000000000b2", before: 50, after: 60)).toBe(1)
+    expect(ShopApi.getProductById(id: vase.id).price).toBe(60)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Product { plural: Products }
+  term relay { plural: relays }
+}
