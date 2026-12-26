@@ -646,7 +646,8 @@ system DevPlatform {
                     Group {
                         Avatar { src: "/avatar.png", alt: "Project owner" },
                         Image { "/logo.png", alt: "Acme logo" },
-                        Heading { "Project detail", level: 2 }
+                        Heading { "Project detail", level: 2 },
+                        Anchor { "Kitchen sink", to: Kitchen(id) }
                     },
                     Tabs {
                         Card {
