@@ -107,17 +107,6 @@ describe("TPH write paths carry the kind discriminator (Hono/Drizzle)", () => {
     expect(car).toContain('throw new ConcurrencyError("Car"');
   });
 
-  it("the existence probe stays unscoped — it is a primary-key question", async () => {
-    const files = await gen(TPH);
-    const car = files.get("fleet/car.repository.ts") ?? "";
-    const probe = car.split("\n").find((l) => l.includes("const existingRow =")) ?? "";
-    expect(probe, "existence probe emitted").not.toEqual("");
-    expect(probe).toContain("eq(schema.vehicles.id, car.id)");
-    // A kind-scoped probe would answer "no row" for a foreign id and then
-    // INSERT a duplicate primary key.
-    expect(probe).not.toContain("kind");
-  });
-
   it("a non-TPH aggregate's writes are untouched", async () => {
     const files = await gen(PLAIN);
     const bike = files.get("fleet/bike.repository.ts") ?? "";

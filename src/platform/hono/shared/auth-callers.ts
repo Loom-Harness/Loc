@@ -397,19 +397,21 @@ function renderInTenant(plan: CallersPlan): string[] {
           "    keepHomeTenant(user, homeTenantOf(caller.user as unknown as Record<string, unknown>));",
         ]
       : []),
-    '    next = caller.kind === "reaction"',
-    "      ? reactionScope(user, target, entry.site, enteredFrom)",
-    "      : principalScope(user, target, enteredFrom);",
     ...(plan.membership && plan.idField
       ? [
           `    const id = String(user.${plan.idField});`,
           ...(isMember ? [`    if (${isMember.slice(4)}) {`] : ["    {"]),
-          "      const role = await lookups().roleIn(work.as(next), id);",
+          "      // Asked as the caller there, who has no role yet.",
+          "      const asking = principalScope<User>({ ...user }, target, enteredFrom);",
+          "      const role = await lookups().roleIn(work.as(asking), id);",
           "      (user as { role?: string | null }).role = role;",
           ...(plan.grants === "membership" ? ["      applyRolePermissions(user, role);"] : []),
           "    }",
         ]
       : []),
+    '    next = caller.kind === "reaction"',
+    "      ? reactionScope(user, target, entry.site, enteredFrom)",
+    "      : principalScope(user, target, enteredFrom);",
     "  }",
     "  requestLog().info(",
     '    { event: "tenant-override", provider: "currentTenant", value: target, site: entry.site, fromOrgless: enteredFrom === null, causedBy },',
@@ -451,7 +453,6 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
     "  const tenant = origin?.tenant ?? null;",
     '  const enteredFrom = caller.kind === "anonymous" ? null : (caller.enteredFrom ?? null);',
     "  const user: User = { ...systemPrincipalFor(origin), isSystem: false };",
-    "  const next = principalScope(user, tenant, enteredFrom);",
     "  let id: string | null = null;",
     "  let role: string | null = null;",
     ...(asksCause ? ["  let admitted: Record<string, unknown> | null = null;"] : []),
@@ -466,7 +467,7 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
     ...(plan.membership
       ? [
           "    if (origin !== null && id !== null && tenant !== null) {",
-          "      role = await lookups().roleIn(work.as(next), id);",
+          "      role = await lookups().roleIn(work.as(principalScope<User>({ ...user }, tenant, enteredFrom)), id);",
           ...(asksCause
             ? ["      if (role === null) admitted = await causeAdmitted(work, origin, tenant);"]
             : []),
@@ -496,7 +497,7 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
     '    { event: "principal-override", principal: principal === "cause" ? "cause" : `service:${principal.service}`, site: entry.site, causedBy: origin?.causedBy ?? null },',
     '    "principal override",',
     "  );",
-    "  return logFrame(id, () => body(work.as(next)));",
+    "  return logFrame(id, () => body(work.as(principalScope(user, tenant, enteredFrom))));",
     "}",
     ...(asksCause ? renderCauseAdmitted(plan) : []),
   ];

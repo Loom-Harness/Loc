@@ -298,8 +298,8 @@ For the `reserve(): string or OutOfStock` above, the error variant becomes a `40
 == node
 ```ts
 // <api>/order.routes.ts — the reserve handler
-const result = aggregate.reserve(body.sku);
-await repo.save(aggregate);
+const { row, result } = await reserveOrder(work, aggregate, body.sku);
+await repo.save(row);
 if (result.type === "OutOfStock") {
   return c.json({ ...result, type: "/errors/out-of-stock", title: "Out Of Stock", status: 409, detail: "Out Of Stock", instance: c.req.path }, 409, { "content-type": "application/problem+json" });
 }
