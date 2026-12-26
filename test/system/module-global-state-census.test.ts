@@ -97,6 +97,11 @@ const PINNED: Record<string, Pin> = {
     reason:
       "WeakMap keyed by the enriched system (or a tenancy's view of it), which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
   },
+  "src/ir/plan/long-widening.ts:views": {
+    discipline: "keyed-cache",
+    reason:
+      "WeakMap keyed by the system it rewrites, which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
+  },
   "src/ir/plan/disclosures.ts:tagScopes": {
     discipline: "keyed-cache",
     reason:
