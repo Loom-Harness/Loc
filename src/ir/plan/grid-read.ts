@@ -11,7 +11,6 @@
 // A call that passes a page control, and a `paged:` view, ask for one page on
 // purpose and keep it.
 
-import { pagedReturn } from "../stdlib/generics.js";
 import type { ExprIR } from "../types/loom-ir.js";
 import { walkExprDeep } from "../util/walk.js";
 
@@ -53,7 +52,9 @@ export function gridRouteRead(e: ExprIR): PageApiCall | undefined {
   }
   if (read?.kind !== "call" || read.callKind !== "page-api-op") return undefined;
   const op = read.pageApiOp;
-  if (op.kind !== "route" || !op.responseType || !pagedReturn(op.responseType)) return undefined;
+  const answer = op.responseType;
+  if (op.kind !== "route" || answer?.kind !== "genericInstance" || answer.ctor !== "paged")
+    return undefined;
   return PAGE_WINDOW.some((c) => read.argNames?.includes(c)) ? undefined : read;
 }
 
