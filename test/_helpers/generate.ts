@@ -153,9 +153,10 @@ export async function generateSystemFiles(
 }
 
 /** `ddd generate system` writes nothing when a page of a live ui is incomplete,
- *  so a test asserts on such output through {@link generateSystemFilesUnchecked}. */
+ *  so a test asserts on such output through {@link generateSystemFilesUnchecked}.
+ *  A frozen ui's page errors stay: its output is locked as it is. */
 function assertRendered(emission: SystemEmission): void {
-  const { errors } = partitionGiveUps(emission.giveUps);
+  const errors = partitionGiveUps(emission.giveUps).errors.filter((e) => e.live);
   if (errors.length === 0) return;
   throw new Error(
     `.ddd fixture has ${errors.length} page error(s) — \`ddd generate system\` refuses it:\n` +
