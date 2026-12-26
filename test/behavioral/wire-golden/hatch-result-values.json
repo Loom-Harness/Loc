@@ -568,14 +568,28 @@
       "seq": 36,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 37,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 38,
       "method": "POST",
       "path": "/api/accounts/{id}/update",
       "status": 404,

@@ -346,27 +346,24 @@
       "seq": 24,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 25,
-      "method": "POST",
-      "path": "/api/work_orders/{id}/claim",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "WorkOrder {id} not found",
-        "instance": "/api/work_orders/{id}/claim",
-        "params": {
-          "type": "Work.WorkOrder"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "role": "agent"
       }
     },
     {
@@ -388,6 +385,23 @@
     },
     {
       "seq": 27,
+      "method": "POST",
+      "path": "/api/work_orders/{id}/claim",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "WorkOrder {id} not found",
+        "instance": "/api/work_orders/{id}/claim",
+        "params": {
+          "type": "Work.WorkOrder"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
       "method": "POST",
       "path": "/api/work_orders/{id}/claim",
       "status": 404,

@@ -216,8 +216,7 @@ system HeexShowcase {
                 Money { 1999, currency: "USD" },
                 KeyValueRow { "Result", Text { result } },
                 Loader {},
-                LocaleSwitcher {},
-                Apps {}
+                LocaleSwitcher {}
               }
             },
             Card {

@@ -107,7 +107,7 @@
         "path": "/api/members/{id}/leave",
         "body": {},
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
@@ -120,13 +120,12 @@
           "user": "ladder-subject"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
       }
-    ],
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    ]
   },
   "typing": {
     "ir-differs": {

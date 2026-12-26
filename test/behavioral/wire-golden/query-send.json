@@ -576,15 +576,31 @@
       "seq": 37,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "permissions": [],
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 38,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "permissions": [
+          "ops.manage"
+        ],
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 39,
       "method": "POST",
       "path": "/api/products/{id}/update",
       "status": 404,
@@ -601,7 +617,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 40,
       "method": "POST",
       "path": "/api/products",
       "status": 201,
@@ -610,35 +626,63 @@
       }
     },
     {
-      "seq": 40,
-      "method": "GET",
-      "path": "/api/catalog/manager/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/catalog/manager/{id}",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 41,
       "method": "GET",
       "path": "/api/catalog/manager/{id}",
-      "status": 403,
+      "status": 401,
       "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/catalog/manager/{id}",
         "instance": "/api/catalog/manager/{id}",
-        "status": 403,
-        "title": "Forbidden",
+        "status": 401,
+        "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
       "seq": 42,
+      "method": "GET",
+      "path": "/api/catalog/manager/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/catalog/manager/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/catalog/manager/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/catalog/manager/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "POST",
+      "path": "/api/products/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/products/{id}/update",
+        "instance": "/api/products/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
       "method": "POST",
       "path": "/api/products/{id}/update",
       "status": 403,
@@ -652,7 +696,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 46,
       "method": "POST",
       "path": "/api/products/{id}/update",
       "status": 403,

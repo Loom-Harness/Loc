@@ -33,6 +33,8 @@ export interface PageApiCall {
   readonly resolved?: PageApiCallExpr;
   /** The unresolved call, when `resolved` is absent. */
   readonly unresolved?: MethodCallExpr;
+  /** The form whose operand names it, when the api routes no operation of that name. */
+  readonly unroutedForm?: string;
   /** The operation is named as the operand of an `OperationForm` (`OperationForm { Api.op }`),
    *  not called: it takes no arguments of its own. */
   readonly formOperand?: boolean;
@@ -100,6 +102,20 @@ function scanPageCalls(
       }
       const first = e.args.find((_, i) => !e.argNames?.[i]);
       // Each form takes one operation kind; another kind stays a bare name, refused.
+      if (
+        first?.kind === "member" &&
+        first.receiver.kind === "ref" &&
+        first.receiver.refKind === "unknown" &&
+        apiNames.has(first.receiver.name)
+      ) {
+        out.push({
+          site,
+          api: first.receiver.name,
+          operation: first.member,
+          unroutedForm: e.name,
+        });
+        return;
+      }
       if (first?.kind !== "call" || first.callKind !== "page-api-op") return;
       const fits =
         e.name === "OperationForm"

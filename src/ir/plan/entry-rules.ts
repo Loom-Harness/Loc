@@ -50,6 +50,7 @@ import { wireCode, wireStatus } from "../util/wire-policy.js";
 import { handlerFor } from "./command-bus.js";
 import type { Entry } from "./entry-surface.js";
 import { type CallDoor, callGates, routedRefusals } from "./gate-ladder.js";
+import { invariantBreakIsDefect } from "./invariant-answer.js";
 import { type ScopedReference, scopedReferences } from "./ref-scope.js";
 import { declaredHandler, type RoutedHandler } from "./route-handler.js";
 import { type RowScopeTarget, workflowInstanceTarget } from "./route-scope.js";
@@ -71,8 +72,19 @@ export interface SaveRule {
   readonly source: string;
   readonly guard?: ExprIR;
   /** Also checked at the wire, before the handler runs; a `server-only` rule
-   *  is checked in the domain alone.  Either way it answers 422. */
+   *  is checked in the domain alone. */
   readonly wire: boolean;
+}
+
+/** An aggregate's invariant on one entry, with who can break it there
+ *  (`invariantBreakIsDefect`). */
+export interface InvariantRule extends SaveRule {
+  /** The entry stores what the request carried, so a break refuses the
+   *  request: 422. */
+  readonly refuses: boolean;
+  /** The entry runs an operation body, so a break is the implementation's
+   *  bug: 500. */
+  readonly defect: boolean;
 }
 
 /** What a write to one aggregate checks before the row is stored. */
@@ -84,9 +96,9 @@ export interface AggregateSave {
   readonly aggregate: string;
   /** The writes the entry makes to the aggregate's rows. */
   readonly writes: readonly RowWrite[];
-  /** Checked on every insert and update of the row, whatever wrote it: 422
-   *  `field-invalid`.  A delete checks none. */
-  readonly invariants: readonly SaveRule[];
+  /** Checked on every insert and update of the row, whatever wrote it.  A
+   *  delete checks none. */
+  readonly invariants: readonly InvariantRule[];
   /** The running operation's own `precondition`s, before its body: 422. */
   readonly preconditions: readonly SaveRule[];
   /** Checked atomically with the UPDATE / DELETE against the stored row. */
@@ -175,6 +187,7 @@ export function entryRules(entry: Entry, args: EntryRulesArgs): EntryRules {
       a,
       (entry.kind === "create" ? canonicalCreate(a) : a === agg ? op : undefined) ?? undefined,
       w,
+      calledOperations(entry, contexts, a),
     ),
   );
   const update =
@@ -441,13 +454,36 @@ function reachedBodies(
   return out;
 }
 
+/** The operations of `agg` the bodies behind `entry` call. */
+function calledOperations(
+  entry: Entry,
+  contexts: readonly BoundedContextIR[],
+  agg: AggregateIR,
+): OperationIR[] {
+  const out = new Set<OperationIR>();
+  for (const { body } of reachedBodies(entry, contexts)) {
+    for (const st of body.statements) {
+      walkWorkflowStmtsDeep(st, (s) => {
+        if (s.kind !== "op-call" || s.aggName !== agg.name) return;
+        const op = agg.operations.find((o) => o.name === s.op);
+        if (op) out.add(op);
+      });
+    }
+  }
+  return [...out];
+}
+
 function aggregateSave(
   ctx: BoundedContextIR,
   agg: AggregateIR,
   op: OperationIR | undefined,
   writes: readonly RowWrite[],
+  called: readonly OperationIR[],
 ): AggregateSave {
   const stores = writes.includes("insert") || writes.includes("update");
+  const ops = op ? [op] : called;
+  const defect = ops.some(invariantBreakIsDefect);
+  const refuses = writes.includes("insert") || ops.some((o) => !invariantBreakIsDefect(o));
   return {
     context: ctx.name,
     aggregate: agg.name,
@@ -458,6 +494,8 @@ function aggregateSave(
       source: inv.source,
       ...(inv.guard ? { guard: inv.guard } : {}),
       wire: inv.scope !== "server-only",
+      refuses,
+      defect,
     })),
     preconditions: (op?.statements ?? []).flatMap((s) =>
       s.kind === "precondition"
@@ -514,7 +552,8 @@ export type BriefRefusal =
   | "version-conflict"
   | "malformed-if-match"
   | "dangling-reference"
-  | "referenced-in-use";
+  | "referenced-in-use"
+  | "internal";
 
 export function refusal(cls: BriefRefusal): { status: number; code: string } {
   return { status: wireStatus(cls), code: wireCode(cls) };
