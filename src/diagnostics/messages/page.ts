@@ -59,10 +59,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.design-pack-ignored": (p: { design: unknown; name: unknown; platform: unknown }) =>
     `Design pack '${p.design}' set on deployable '${p.name}' (platform '${p.platform}' has no UI mount) — value is ignored at generation.`,
-  // Same code, different reason.  The bare entry above is the no-UI-mount case;
-  // Flutter DOES mount a UI, so that wording would be false for it — but the
-  // outcome is the same one the user needs to hear (the value is dropped), so
-  // it stays one code and splits only the message.
+  // The bare entry above is for a deployable without a ui.  Flutter mounts one,
+  // and drops the value all the same.
   "loom.design-pack-ignored#flutter": (p: { design: unknown; name: unknown }) =>
     `Design '${p.design}' on Flutter deployable '${p.name}' has no effect. ` +
     `Flutter has no design-pack menu — it renders Material 3 widgets ` +
@@ -156,13 +154,11 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `structural.ts` -------------------------------
   "loom.action-out-of-position": (p: { where: unknown }) =>
     `'action' is only valid on a component's parameter list; found on ${p.where}.`,
   "loom.action-nested-marker": (p: { argBase: unknown }) =>
     `'action(${p.argBase})' is not allowed — the callback argument must be a data type (primitive, aggregate, value object, …), not another UI marker.`,
 
-  // --- the M-T9.56 drain of `ui.ts` ---------------------------------------
   // The `theme { … }` block: an unknown key, a repeated key, and the three
   // per-value menus (hex colour / radius / colorScheme).  Each menu is DERIVED
   // from the same set the check tests against, never re-typed here.
@@ -243,8 +239,10 @@ export const messages = {
     `evaluate rather than degrade it to "always allowed", so this stops generation for all six.`,
 
   // --------------------------------------------------------------------
-  // The give-up codes: a construct the body walker does not render, named in the
-  // `unrendered: [<code>] …` comment (`src/generator/_walker/give-up.ts`).
+  // The body-walker give-up codes: a construct the frontend body walker declines
+  // to render.  They are attached at the emission site (`giveUp()` in
+  // `src/generator/_walker/give-up.ts` writes the code into the
+  // `unrendered: [<code>] …` comment); the wording lives here like every other.
   // --------------------------------------------------------------------
   "loom.page-primitive-arg-missing": (p: { name: unknown; arg: unknown }) =>
     `\`${p.name}\` was written without ${p.arg}, and every frontend reads that ` +

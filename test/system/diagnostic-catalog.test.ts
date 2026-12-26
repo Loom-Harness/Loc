@@ -101,6 +101,9 @@ function catalogedSources(): string[] {
   // invariants — appropriate, since this is a defensive backstop the IR
   // validator is meant to make unreachable, not a validator call site).
   out.push(path.join("src", "generator", "_expr", "target.ts"));
+  // The check of hand-written files, a phase-⑨ refusal with a file and line of the
+  // generated project in place of a severity, so only the orphan check applies.
+  out.push(path.join("src", "generator", "typescript", "hand-written.ts"));
   // A phase-⑨ refusal thrown where a deployable's migration chains are put in
   // apply order (`MigrationMoveCycleError`, `loom.migration-move-cycle`): a
   // thrown `Error`, so only the orphan check applies, as for the renderer above.

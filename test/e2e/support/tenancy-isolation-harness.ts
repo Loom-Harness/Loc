@@ -8,13 +8,29 @@
 // postgres sidecar + the assertions live here.
 
 import { execFileSync, execSync } from "node:child_process";
+import * as fs from "node:fs";
 import * as net from "node:net";
 import { expect } from "vitest";
+import { withAuthBlock } from "../../../scripts/codemod-auth-block.mjs";
+import { bearer, startTestIssuer } from "../../support/bearer.mjs";
 
-/** The dev-stub verifier merges this base64-JSON over the built-in stub user. */
+/** Someone signing up: signed in, and in no tenant yet. */
+const signingUp = (): Record<string, string> => claims("none");
+
+/** Write a model that signs its callers in, and start the issuer its server
+ *  will trust: the servers inherit its settings from this process. */
+export async function writeSignedInModel(file: string, source: string): Promise<void> {
+  fs.writeFileSync(file, withAuthBlock(source));
+  await startTestIssuer();
+}
+
+/** What every caller's token carries unless a test says otherwise. */
+const CALLER = { id: "00000000-0000-4000-8000-0000000000aa", role: "admin", permissions: [] };
+
+/** A signed-in caller of `tenantId`. */
 export function claims(tenantId: string): Record<string, string> {
   return {
-    "x-dev-claims": Buffer.from(JSON.stringify({ tenantId })).toString("base64"),
+    authorization: bearer({ ...CALLER, tenantId }),
     "content-type": "application/json",
   };
 }
@@ -214,12 +230,11 @@ export async function assertCrossTenantIsolation(base: string): Promise<void> {
   await assertReferenceAdmission(base, { foreignInvoice: id, crossTenantPlan: planId });
 
   // --- registry self-scope + claim-less bootstrap (Phase 1b) ---
-  // The registry's create is NOT filter-gated, so a principal whose token has
-  // no usable tenant claim can create a tenant (the built-in stub identity's
-  // claim matches no tenant — the claim-less/foreign-claim signup token).
+  // The registry's create is NOT filter-gated, so a principal whose token names
+  // no existing tenant can create one.
   const orgACreate = await fetch(`${base}/api/organizations`, {
     method: "POST",
-    headers: { "content-type": "application/json" }, // no dev-claims at all
+    headers: signingUp(),
     body: JSON.stringify({ name: "Acme A" }),
   });
   expect(orgACreate.status, await orgACreate.clone().text()).toBe(201);
@@ -422,7 +437,7 @@ export async function assertHierarchyIsolation(base: string, pg: Postgres): Prom
   async function createOrg(name: string, parent?: string): Promise<string> {
     const r = await fetch(`${base}/api/orgs`, {
       method: "POST",
-      headers: { "content-type": "application/json" }, // claim-less signup
+      headers: signingUp(),
       body: JSON.stringify(parent ? { name, parent } : { name }),
     });
     expect(r.status, await r.clone().text()).toBe(201);
@@ -571,7 +586,7 @@ async function assertWriteScopeRecheck(
 
 const CURRENT_TENANT_HEADER = "x-tenant-context";
 
-/** The dev-claims principal of `tenantId`, operating in `tenantContext` when given. */
+/** The principal of `tenantId`, operating in `tenantContext` when given. */
 function actingAs(tenantId: string, tenantContext?: string): Record<string, string> {
   return tenantContext === undefined
     ? claims(tenantId)
@@ -586,7 +601,7 @@ export async function assertTenantContextGate(
   async function createOrg(name: string): Promise<string> {
     const r = await fetch(`${base}/api/orgs`, {
       method: "POST",
-      headers: { "content-type": "application/json" }, // claim-less signup
+      headers: signingUp(),
       body: JSON.stringify({ name }),
     });
     expect(r.status, await r.clone().text()).toBe(201);
@@ -748,10 +763,10 @@ export async function assertTenantContextGate(
 //   0. `allow share on X when …` gates creating and revoking a share.
 // ---------------------------------------------------------------------------
 
-/** The dev-claims principal for `tenantId` with `role` and user `id`. */
+/** The principal of `tenantId` with `role` and user `id`. */
 function principal(tenantId: string, role: string, id: string): Record<string, string> {
   return {
-    "x-dev-claims": Buffer.from(JSON.stringify({ tenantId, role, id })).toString("base64"),
+    authorization: bearer({ ...CALLER, tenantId, role, id }),
     "content-type": "application/json",
   };
 }
@@ -779,7 +794,7 @@ export async function assertShareable(base: string): Promise<void> {
     return { status: r.status, json, text };
   }
   async function createOrg(name: string): Promise<string> {
-    const r = await send({ "content-type": "application/json" }, "POST", "/api/orgs", { name });
+    const r = await send(signingUp(), "POST", "/api/orgs", { name });
     expect(r.status, r.text).toBe(201);
     return (r.json as { id: string }).id;
   }

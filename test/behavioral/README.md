@@ -191,7 +191,7 @@ the runner's RSS.
   label) are generated for each of react/vue/svelte/angular
   (`platform: web` is retargeted), built with the frontend's own toolchain and
   opened in headless Chromium with `locale: "fr-FR"` over the one-origin stack
-  (dev-stub auth, `x-dev-claims` picks the principal); the TRANSLATED text
+  (a signed token picks the principal); the TRANSLATED text
   is read off the DOM, with an `en-US` control. Gates in `behavioral-ui-e2e.yml`
   after `paged-ui`; run: `node i18n-ui.mjs [static|vue|svelte|angular]`.
   `LOOM_UI_MUTATE=<module.mjs>` is the mutation-proof seam (as in `run-ui.mjs`).
@@ -381,25 +381,26 @@ on coverage the node tier can't provide.
 
 ## Principals — and the authorization ladder (M-T9.28)
 
-The tier authenticates as a **canonical principal** (`DEV_CLAIMS` in
-`cases.mjs`, or the mock-issuer token under OIDC). For a long time that
-was the *only* identity available, and it capped what the tier could say
-about authorization: it could assert "the satisfying principal gets
-through", which a `requires` **emitted as a no-op passes identically**.
-That is exactly how #2446 shipped a guarded `create` with an open route.
+Every model that signs callers in runs against the tier's own issuer, and
+every caller is a signed token (`principals.mjs`): the runner's principal, one
+per `as { … }` principal the model's tests declare, and two more for the
+ladder. With only the first, the tier could assert "the satisfying principal
+gets through", which a `requires` **emitted as a no-op passes identically**.
 
-There are now **two** principals, in both auth flavours:
+| principal | claims |
+|---|---|
+| the runner's | `RUNNER_CLAIMS` (`role: "agent"`, tenant `acme`) over the default test principal |
+| authenticated but **un**authorized | the same with `role: "visitor"` and a permission nothing accepts |
+| another tenant's | the runner's granting claims in tenant `globex` |
 
-| | dev-stub | OIDC |
-|---|---|---|
-| authorized | `DEV_CLAIMS` (`role: "agent"`) | `oidc.token` |
-| authenticated-but-**un**authorized | `DEV_CLAIMS_UNAUTHORIZED` (`role: "visitor"`) | `oidc.unauthorizedToken` |
+A hand-written check signs its own callers with `bearer({ id, role, … })`
+(`../support/bearer.mjs`), keyed by `user { … }` field. A model that writes its
+own `oidc { … }` block is about sign-in itself and uses the issuer's two named
+personas, `agent` and `visitor` (`oidc-mock.mjs`).
 
-Both members of each pair verify identically — same issuer and signing key
-under OIDC, same claim channel under the dev stub — so the **only** thing
-separating them by the time a request reaches a route is the authorization
-predicate. A 403 from the second one therefore cannot be confused with a
-verifier failure (which is a 401).
+All tokens verify identically, so the **only** thing separating two callers by
+the time a request reaches a route is the authorization or tenancy predicate. A
+403 therefore cannot be confused with a verifier failure (which is a 401).
 
 A fixture's `authzLadder` (its sidecar; `AUTHZ_LADDERS` in `registers.mjs`
 collects them) declares one or more
@@ -418,11 +419,8 @@ The third rung is what keeps the first two honest — a backend that denied
 
 Two deliberate properties:
 
-- **An unavailable rung is reported `skip`, never a quiet pass.** The
-  emitted dev-stub verifier accepts every request and falls back to its
-  built-in identity when no `x-dev-claims` header is present, so under
-  the dev stub there is no anonymous caller to express and the 401 rung is
-  *unavailable*, not green. Only the OIDC flavour asserts it.
+- **An unavailable rung is reported `skip`, never a quiet pass**: the
+  cross-tenant one, on a model with the issuer's own personas.
 - **The ladder rides the UNRECORDED dispatch.** Its requests are assertions
   about status codes, not part of the wire contract, so routing them through
   the recorder would shift the ordinals the golden aligns on — and would do
@@ -436,7 +434,7 @@ specifically (the list route is special-cased out of the per-find loop on
 each of them, so its `requires` was never read), so a node-only ladder
 could not have seen the defect it exists to catch. Adoption on a leg is
 credential plumbing, not a new prober — each runner passes
-`AUTHZ_LADDERS[case]` plus `unauthorizedCredentials(...)` into its entry
+`AUTHZ_LADDERS[case]` plus the case's tokens (`signIns`) into its entry
 source, and the shared preamble does the rest.
 
 ### The OIDC issuer and the authorization-code round trip
@@ -503,7 +501,7 @@ present, and — on a 401 — a `WWW-Authenticate: Bearer` challenge. The
 recorded golden pins the body; it records no headers, so this is the only
 runtime witness of the content type and the challenge.
 
-The **cross-tenant** rung (`arms.otherTenant`, `DEV_CLAIMS_OTHER_TENANT`)
+The **cross-tenant** rung (`arms.otherTenant`)
 counts as a refusal in the census only for a surface whose sole gate is the
 tenancy predicate — on a surface that also carries a `requires`, it would
 stand in for a gate it never exercised.

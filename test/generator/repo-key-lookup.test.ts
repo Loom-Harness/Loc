@@ -47,7 +47,7 @@ describe("node", () => {
     expect(get).toContain("eq(schema.products.sku, sku)");
     expect(get).toContain("not(eq(schema.products.isDeleted, true))");
     expect(get).toContain('throw new AggregateNotFoundError("not_found")');
-    expect(repo).toContain("async findBySku(sku: string): Promise<StoredProduct | null>");
+    expect(repo).toContain("async findBySku(sku: string): Promise<LoadedProduct | null>");
     const any = repo.slice(repo.indexOf("async getBySkuIgnoringAll("));
     expect(any.slice(0, any.indexOf("\n  }"))).not.toContain("not(eq(schema.products.isDeleted");
     expect(file("node_api/host/workflows.ts")).toContain("await products.getBySku(sku)");

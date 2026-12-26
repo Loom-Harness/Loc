@@ -181,7 +181,7 @@
       "unit": false,
       "ui": true,
       "textProbe": "frame",
-      "devStub": true
+      "signedIn": true
     },
     {
       "name": "history-ui",
@@ -198,7 +198,7 @@
       "unit": false,
       "ui": true,
       "textProbe": "org-switch",
-      "devStub": true
+      "signedIn": true
     },
     {
       "name": "scaffold-frame-ui",
@@ -207,7 +207,7 @@
       "unit": false,
       "ui": true,
       "textProbe": "scaffold-frame",
-      "devStub": true
+      "signedIn": true
     },
     {
       "name": "instance-view-ui",
@@ -351,7 +351,7 @@
       "unit": false,
       "ui": true,
       "textProbe": "form-spec",
-      "devStub": true,
+      "signedIn": true,
       "themeFont": "Lato"
     },
     {
@@ -363,7 +363,7 @@
       "ui": true,
       "uiTier": "nightly",
       "textProbe": "form-spec",
-      "devStub": true
+      "signedIn": true
     },
     {
       "name": "form-spec-ui-svelte",
@@ -374,7 +374,7 @@
       "ui": true,
       "uiTier": "nightly",
       "textProbe": "form-spec",
-      "devStub": true
+      "signedIn": true
     },
     {
       "name": "form-spec-ui-angular",
@@ -385,7 +385,7 @@
       "ui": true,
       "uiTier": "nightly",
       "textProbe": "form-spec",
-      "devStub": true
+      "signedIn": true
     },
     {
       "name": "form-spec-ui-feliz",
@@ -396,7 +396,7 @@
       "ui": true,
       "uiTier": "nightly",
       "textProbe": "form-spec",
-      "devStub": true
+      "signedIn": true
     },
     {
       "name": "form-spec-ui-flutter",
@@ -407,7 +407,7 @@
       "ui": false,
       "uiFlutter": true,
       "textProbe": "form-spec",
-      "devStub": true
+      "signedIn": true
     },
     {
       "name": "oidc-login-ui-react",

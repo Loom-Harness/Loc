@@ -1,7 +1,6 @@
 import { audienceDeclared, audienceUnsetReason } from "../../../generator/_auth/audience.js";
 import { bootRequiredAuthEnv } from "../../../generator/_auth/boot-required.js";
 import { claimShapes, UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
-import { claimEnumNames, claimsReferenceIds } from "../../../generator/_auth/claim-types.js";
 import {
   DEV_AUTH_ENV,
   DEV_CLAIMS_HEADER,
@@ -10,7 +9,7 @@ import {
 } from "../../../generator/_auth/dev-claims.js";
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
 import { ref } from "../../../generator/_imports/symbol.js";
-import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
@@ -21,7 +20,8 @@ import {
   NODE_MODULES,
   obsModule,
 } from "../../../generator/typescript/layout.js";
-import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { readOnlyListType } from "../../../generator/typescript/render-expr.js";
+import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
@@ -133,6 +133,8 @@ export function emitAuthFiles(
   /** Also write `platform/auth/callers.ts`, for a project whose entries hand their
    *  body a `work`. */
   callers = false,
+  /** A rule may refuse with `params` inside a `with currentTenant` block. */
+  refusesInBlocks = false,
 ): void {
   if (!sys.user) return;
   const membership = membershipRole(sys) !== undefined;
@@ -173,10 +175,12 @@ export function emitAuthFiles(
       closable ? orgless : undefined,
       tenantSource?.kind === "path" ? [] : linkPaths,
       membershipFeed,
+      refusesInBlocks,
       callers,
     ),
   );
-  if (callers) out.set(authFile("callers"), renderCallers(callersPlan(sys, plan, closable)));
+  if (callers)
+    out.set(authFile("callers"), renderCallers(callersPlan(sys, plan, closable, refusesInBlocks)));
   out.set(
     authFile("openapi-security"),
     renderOpenApiSecurity(
@@ -418,7 +422,9 @@ function hasClaimShape(value: unknown, kind: ClaimKind, optional: boolean): bool
  *  JWT-decoding implementation, or declare an \`auth { oidc { … } }\` block to
  *  get the generated OIDC verifier instead.`;
   return `// Auto-generated.
-${idsImport(user).join("\n")}import type { UserClaims } from "${authModule("user-types")}";
+${tsImportSlot(barrel("ids"))}
+${tsImportSlot(barrel("value-objects"))}
+import type { UserClaims } from "${authModule("user-types")}";
 import { registerUserVerifier } from "${authModule("verifier")}";
 ${carriedTable}
 /** Register the DEV-STUB verifier.  \`enabled\` (\`bootApp\` passes it from
@@ -510,24 +516,6 @@ function envOverridableExpr(envVar: string, v: AuthValueIR | undefined): string 
   return `process.env.${envVar} ?? ${authValueExpr(v)}`;
 }
 
-/** The `Ids` namespace import an auth module needs when the claim shape names
- *  a strong id (`customerId: Customer id?` renders as `Ids.CustomerId`).  The
- *  id classes live in `domain/ids.ts`, the auth modules in `auth/`, so without
- *  this the generated project fails `tsc` with
- *  `TS2503: Cannot find namespace 'Ids'` (D6/P2).  Empty when no claim is
- *  id-typed, so the common shape keeps its current byte-for-byte output. */
-function idsImport(user: UserIR): string[] {
-  return claimsReferenceIds(user.fields) ? [`import * as Ids from "${barrel("ids")}";`, ""] : [];
-}
-
-/** The enum types a claim shape names live in `domain/value-objects.ts`;
- *  `auth/user-types.ts` only spells them as types. */
-function enumsImport(user: UserIR): string[] {
-  const names = claimEnumNames(user.fields);
-  if (names.length === 0) return [];
-  return [`import type { ${names.join(", ")} } from "${barrel("value-objects")}";`, ""];
-}
-
 function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: boolean): string {
   const tenantContext = plan.gate;
   // User shape lives in its own module so any per-aggregate file (or
@@ -536,9 +524,17 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
   const fields = user.fields.map((f) => {
     // FieldIR.optional is already encoded via the type when the source
     // wrote `T?`.  For simplicity we surface the raw declared type and
-    // let renderTsType handle `optional` / `array`.
-    const t = f.optional ? renderTsType({ kind: "optional", inner: f.type }) : renderTsType(f.type);
+    // let renderModuleType handle `optional` / `array`.
+    const t = f.optional
+      ? renderModuleType({ kind: "optional", inner: f.type })
+      : renderModuleType(f.type);
     return `  ${f.name}: ${t};`;
+  });
+  // The same, as a body holds them (`principalScope` freezes the user).
+  const kept = user.fields.map((f) => {
+    const type: TypeIR =
+      f.optional && f.type.kind !== "optional" ? { kind: "optional", inner: f.type } : f.type;
+    return `  readonly ${f.name}: ${readOnlyListType(renderModuleType(type), type)};`;
   });
   // `UserClaims` is the raw token→field projection the verifier returns; the
   // request principal `User` extends it with the derived, per-request
@@ -551,19 +547,21 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
   const systemSlots = [
     "  /** `currentUser.isSystem` — true only on the system principal an event",
     "   *  reactor runs as; absent (false) on every request principal. */",
-    "  isSystem?: boolean;",
+    "  readonly isSystem?: boolean;",
     "  /** The originating user's id on the system principal — audit and logs",
     "   *  only, never read by a gate. */",
-    "  causedBy?: string | null;",
+    "  readonly causedBy?: string | null;",
     "  /** The copy of the originating user on the system principal: what a",
     "   *  `with currentUser = cause` delivery re-checks a registry rule with. */",
-    "  causeCopy?: Record<string, unknown> | null;",
+    "  readonly causeCopy?: Readonly<Record<string, unknown>> | null;",
     "  /** On the system principal of a delivery between two orgs: the tenant it",
     "   *  was sent from.  Null within one tenant. */",
-    "  sentFrom?: string | null;",
+    "  readonly sentFrom?: string | null;",
   ];
   const userDecl = [
-    "export interface User extends UserClaims {",
+    "/** Who a body runs for.  Nothing in it can be changed. */",
+    "export interface User {",
+    ...kept,
     ...systemSlots,
     ...(tenantContext
       ? [
@@ -571,7 +569,7 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
           `   *  caller's home tenant (the tenancy claim), or the tenant a \`${CURRENT_TENANT_HEADER}\``,
           "   *  header names when the caller can read that registry row.  Set once,",
           "   *  by the auth middleware's fail-closed switch gate; never read off the token. */",
-          "  operatingTenant: string;",
+          "  readonly operatingTenant: string;",
         ]
       : []),
     ...(membership && !user.fields.some((f) => f.name === "role")
@@ -579,7 +577,7 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
           "  /** `currentUser.role` — the role of the caller's active membership in the",
           "   *  operating tenant (`membershipRoleMiddleware`); null on a route that admits a",
           "   *  caller with none. */",
-          "  role?: string | null;",
+          "  readonly role?: string | null;",
         ]
       : []),
     "}",
@@ -592,8 +590,8 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
       "// derives the request principal `User` from it.  Downstream route",
       "// handlers / workflow handlers reference `User` via the magic",
       "// `currentUser` identifier.",
-      ...idsImport(user),
-      ...enumsImport(user),
+      tsImportSlot(barrel("ids")),
+      tsImportSlot(barrel("value-objects")),
       "export interface UserClaims {",
       ...fields,
       "}",
@@ -678,6 +676,8 @@ function renderMiddleware(
   closedOrgless: readonly string[] | undefined,
   linkPaths: readonly string[],
   membershipFeed: readonly string[],
+  /** A rule may refuse with `params` inside a `with currentTenant` block. */
+  refusesInBlocks: boolean,
   /** `callers.ts` shares the role tables and helpers. */
   shared = false,
 ): string {
@@ -691,7 +691,7 @@ function renderMiddleware(
     closedOrgless === undefined
       ? []
       : [
-          `  if (!routes.some((r) => ORGLESS_ENTRY_ROUTES.has(routeKey(r.method, r.path))) && (await orgIsClosed(${org}))) {`,
+          `  if (!ORGLESS_ENTRY_ROUTES.has(route) && (await orgIsClosed(${org}))) {`,
           `    return orgClosedForbidden(c, ${org});`,
           "  }",
         ];
@@ -788,7 +788,7 @@ function linkTenant(c: Context): string | undefined {
     : [
         arrayClaimDefaults.length > 0
           ? `const user: User = { ${claimsSpread} };`
-          : `const user: User = claims;`,
+          : `const user: User = { ...claims };`,
         ...refuseClosed(homeTenantExpr),
       ].join("\n");
   // Without a membership aggregate the token's role is the caller's role, and
@@ -800,7 +800,7 @@ function linkTenant(c: Context): string | undefined {
     ? `const user: User = { ${claimsSpread}, operatingTenant: ${homeTenantExpr} };`
     : arrayClaimDefaults.length > 0
       ? `const user: User = { ${claimsSpread} };`
-      : `const user: User = claims;`;
+      : `const user: User = { ...claims };`;
   // The operating-scope switch gate (`currentTenant`).  A request-level
   // fact: the `x-tenant-context` header names the tenant the request operates
   // in.  Absent (or empty) ⇒ the caller's home tenant (the tenancy claim).
@@ -1020,30 +1020,30 @@ async function bindPendingInvites(user: User): Promise<boolean> {
 export function membershipRoleMiddleware(roles: MembershipRoles) {
   bindOrgRoleLookup((userId, org, handle) => roles.roleOf(userId, org, handle));${admitsMember ? "\n  pendingBinder = (userId, email, name) => roles.bind(userId, email, name);" : ""}
   return createMiddleware<{ Variables: { currentUser: User${accessVar} } }>(async (c, next) => {
-    const user = c.get("currentUser");
-    if (!user) {
+    const caller = c.get("currentUser");
+    if (!caller) {
       await next();
       return;
     }
+    const user: User = { ...caller };
     const org = ${membershipOrgExpr};
     let role = user.isSystem === true || org === "" ? null : await roles.roleOf(String(user.${membershipIdField}), org);
     // The miss path binds the caller's pending invites first, and so does the
     // own-memberships feed: a verified e-mail claims the invited rows addressed
     // to it, one per tenant where the caller is not already active.
-    const feed = matchedRoutes(c).some(
-      (r) => r.method !== "ALL" && MEMBERSHIP_FEED_ROUTES.has(routeKey(r.method, r.path)),
-    );
+    const feed = MEMBERSHIP_FEED_ROUTES.has(answeringRoute(c) ?? "");
     if ((role === null || feed) && user.isSystem !== true && user.${bindEmail} != null && user.${bindVerified} === true) {
       await roles.bind(String(user.${membershipIdField}), String(user.${bindEmail}), ${bindName});
       if (org !== "") role = await roles.roleOf(String(user.${membershipIdField}), org);
     }
     if (role === null) {
-      const exempt = matchedRoutes(c).some(
-        (r) => r.method !== "ALL" && MEMBERSHIP_ROLE_EXEMPT_ROUTES.has(routeKey(r.method, r.path)),
-      );
+      const exempt = MEMBERSHIP_ROLE_EXEMPT_ROUTES.has(answeringRoute(c) ?? "");
       if (!exempt${recordsAccess && admitsMember ? ' && c.get("accessEntry") !== true' : ""}) return membershipForbidden(c);
     }
     (user as { role?: string | null }).role = role;${grants?.source === "membership" ? "\n    applyRolePermissions(user, role);" : ""}
+    const frame = requestContext();
+    if (frame) frame.currentUser = user;
+    c.set("currentUser", user);
     await next();
   });
 }
@@ -1066,7 +1066,7 @@ import { randomUUID } from "node:crypto";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { matchedRoutes } from "hono/route";
-import { answersToThere, ${tenantContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
+import { ${tenantContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
 import { baseLogger } from "${obsModule("log")}";
 import { answerProblem } from "${NODE_MODULES.wire}";
 ${oidc ? "" : `import { MalformedDevClaimsError } from "${authModule("dev-stub")}";\n`}import { principalCopy } from "${authModule("principal-copy")}";
@@ -1081,6 +1081,15 @@ export const ANONYMOUS_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JS
 ${linkSeam}/** The \`METHOD /path\` key of a router path (\`/api/orders/:id\`). */
 export function routeKey(method: string, path: string): string {
   return \`\${method.toUpperCase()} \${path.replace(/:([A-Za-z0-9_]+)/g, "{$1}")}\`;
+}
+
+/** The key of the route that answers the request, or undefined when none does:
+ *  the first the router matched, which is the one the dispatcher runs (middleware
+ *  registers under \`ALL\`).  Another route whose pattern also fits the path
+ *  (\`/api/orders/:id\` beside \`/api/orders/export\`) says nothing about it. */
+function answeringRoute(c: Context): string | undefined {
+  const first = matchedRoutes(c).find((r) => r.method !== "ALL");
+  return first === undefined ? undefined : routeKey(first.method, first.path);
 }
 
 ${tenantContextSeam}${closedOrgless === undefined ? "" : renderClosedOrgSeam(closedOrgless)}
@@ -1112,20 +1121,15 @@ export const authMiddleware = createMiddleware<{
   // the raw pathname is how the client spelled it.  An anonymous route admits
   // only its canonical spelling — an encoded spelling of one is gated like
   // any other route.
-  // The routes that answer this request, read off the router's own match (the
-  // one the dispatcher runs; middleware registers under \`ALL\`).  Routing comes
-  // before authentication (RFC 9110 §15.5.2, §15.5.4): a path nothing serves
-  // falls through to the 404 handler, and a wrong verb to the 405 one, rather
-  // than being challenged.
-  const routes = matchedRoutes(c).filter((r) => r.method !== "ALL");
-  if (
-    c.req.path === new URL(c.req.url).pathname &&
-    routes.some((r) => ANONYMOUS_ROUTES.has(routeKey(r.method, r.path)))
-  ) {
+  // Routing comes before authentication (RFC 9110 §15.5.2, §15.5.4): a path
+  // nothing serves falls through to the 404 handler, and a wrong verb to the 405
+  // one, rather than being challenged.
+  const route = answeringRoute(c);
+  if (c.req.path === new URL(c.req.url).pathname && ANONYMOUS_ROUTES.has(route ?? "")) {
     await next();
     return;
   }
-  if (routes.length === 0) {
+  if (route === undefined) {
     await next();
     return;
   }
@@ -1196,7 +1200,7 @@ export async function actAsUser(claims: UserClaims): Promise<void> {
       : ""
   }
 }
-${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg, closedOrgless !== undefined, shared)}`;
+${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg, closedOrgless !== undefined, refusesInBlocks, shared)}`;
 }
 
 /** The closed-tenant section of the middleware module: the read `createApp` binds,
@@ -1255,7 +1259,7 @@ const ROLE_GRANTS: Readonly<Record<string, readonly string[]>> = ${JSON.stringif
 ${fn} addTokenRoleGrants(user: User): void {
   const role = (user as { role?: unknown }).role;
   const extra = typeof role === "string" && Object.hasOwn(ROLE_GRANTS, role) ? ROLE_GRANTS[role] : [];
-  if (extra.length > 0) user.${field} = [...new ${jsGlobal("Set")}([...(user.${field} ?? []), ...extra])];
+  if (extra.length > 0) (user as { ${field}: readonly string[] }).${field} = [...new ${jsGlobal("Set")}([...(user.${field} ?? []), ...extra])];
 }
 `;
   }
@@ -1273,7 +1277,7 @@ ${fn} applyRolePermissions(user: User, role: string | null): void {
   const own = user as unknown as { [TOKEN_PERMISSIONS]?: string[] };
   if (own[TOKEN_PERMISSIONS] === undefined) own[TOKEN_PERMISSIONS] = [...(user.${field} ?? [])];
   const token = own[TOKEN_PERMISSIONS];
-  user.${field} =
+  (user as { ${field}: readonly string[] }).${field} =
     role === null ? [...token] : Object.hasOwn(ROLE_GRANTS, role) ? [...ROLE_GRANTS[role]] : [];
 }
 `;
@@ -1297,6 +1301,7 @@ function renderSystemPrincipal(
   principals: PrincipalsSeam,
   crossOrg: boolean,
   closable: boolean,
+  refusesInBlocks: boolean,
   shared: boolean,
 ): string {
   const tenantContext = plan.gate;
@@ -1506,7 +1511,7 @@ function renderSystemPrincipal(
           "      // floor, which there is this tenant.",
           "      const roleIn = orgRoleLookup;",
           "      (next as { role?: string | null }).role = await requestContextStore.run(",
-          "        { ...ctx!, currentUser: next },",
+          "        { ...ctx!, currentUser: { ...next } },",
           `        () => roleIn(String(user.${idField}), target, handle),`,
           "      );",
           ...(grants?.source === "membership"
@@ -1521,10 +1526,16 @@ function renderSystemPrincipal(
     '    "tenant override",',
     "  );",
     "  sendingOrg.set(next, before?.tenant ?? null);",
-    "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",
+    ...(refusesInBlocks
+      ? [
+          "  // What a rule read in this tenant stays in it, whoever the answer goes to.",
+          `  const body = async (): Promise<T> => { try { return await fn(next); } catch (err) { throw ${T.withoutParams}(err); } };`,
+        ]
+      : ["  const body = (): Promise<T> => fn(next);"]),
+    "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, body);",
     principals.entersTenants
-      ? "  return requestContextStore.run({ ...ctx, currentUser: next, answersTo: answersToThere(ctx, next), actorId: next.isSystem ? (next.causedBy ?? null) : ctx.actorId }, () => fn(next));"
-      : "  return requestContextStore.run({ ...ctx, currentUser: next, answersTo: answersToThere(ctx, next) }, () => fn(next));",
+      ? "  return requestContextStore.run({ ...ctx, currentUser: next, actorId: next.isSystem ? (next.causedBy ?? null) : ctx.actorId }, body);"
+      : "  return requestContextStore.run({ ...ctx, currentUser: next }, body);",
     "}",
     ...renderRunAsPrincipal(
       user,
@@ -1560,7 +1571,12 @@ function tenantOfUser(tenantClaim: string | undefined, operating: boolean): stri
     : "null";
 }
 
-function callersPlan(sys: SystemIR, plan: TenantContextPlan, closable: boolean): CallersPlan {
+function callersPlan(
+  sys: SystemIR,
+  plan: TenantContextPlan,
+  closable: boolean,
+  refusesInBlocks: boolean,
+): CallersPlan {
   const user = sys.user!;
   const claim = sys.tenancy?.claimField;
   const member = claim === undefined ? undefined : snakeToCamel(claim);
@@ -1581,6 +1597,7 @@ function callersPlan(sys: SystemIR, plan: TenantContextPlan, closable: boolean):
     keepsHome: copiesHomeTenant(principalCopy(sys)),
     entersTenants: copiesOperatingTenant(principalCopy(sys)),
     registry: plan.registry !== undefined,
+    refusesInBlocks,
     causeMembers: ([PRINCIPAL_ROLE, "permissions"] as const).filter(named),
   };
 }
@@ -1683,7 +1700,9 @@ function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): str
   const shapes = claimShapes(user.fields, auth);
   const formatted = shapes.some((s) => s.format !== null);
   const toUserLines = shapes.map(({ field: f, path, optional, list, format }) => {
-    const t = f.optional ? renderTsType({ kind: "optional", inner: f.type }) : renderTsType(f.type);
+    const t = f.optional
+      ? renderModuleType({ kind: "optional", inner: f.type })
+      : renderModuleType(f.type);
     const raw = `claim(payload, ${JSON.stringify(path)})`;
     if (format !== null && list) {
       const read = `claimList(${raw}, ${JSON.stringify(format)})`;
@@ -1732,7 +1751,9 @@ function claimList(value: unknown, format: ClaimFormat): string[] {
 import { createRemoteJWKSet, errors, type JWTPayload, type JWTVerifyGetKey, jwtVerify } from "jose";${
     testClock ? `\nimport { realNow } from "${NODE_MODULES.testClock}";` : ""
   }
-${idsImport(user).join("\n")}import { requestLog } from "${obsModule("als")}";
+${tsImportSlot(barrel("ids"))}
+${tsImportSlot(barrel("value-objects"))}
+import { requestLog } from "${obsModule("als")}";
 import { baseLogger } from "${obsModule("log")}";
 import type { UserClaims } from "${authModule("user-types")}";
 import { registerUserVerifier } from "${authModule("verifier")}";
@@ -2364,7 +2385,7 @@ function stubValueForType(t: TypeIR): string {
     // `TS2322: Type 'string' is not assignable to type 'CustomerId'` — it must
     // go through the emitted factory.
     case "id":
-      return devStubIdExpr(t, "ts");
+      return `${T.Ids}.${devStubIdExpr(t, "ts")}`;
     case "array":
       return "[]";
     default:
@@ -2502,7 +2523,7 @@ function renderRunAsPrincipal(
     "    log: baseLogger,",
     "  };",
     "  // A refusal in the block is answered to the caller, not to the principal it runs as.",
-    "  const answersTo = ctx?.answersTo ?? [ctx?.currentUser];",
+    "  const answersTo = ctx?.answersTo ?? { user: ctx?.currentUser };",
     "  return requestContextStore.run({ ...frame, currentUser: next, answersTo, actorId: id }, () => fn(next));",
     "}",
     ...(recheck ? renderCauseRecheck(user, registry) : []),

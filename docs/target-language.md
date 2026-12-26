@@ -83,7 +83,7 @@ aggregate Stock is timestamped, attributed {
 | Construct | Notes | When |
 | --- | --- | --- |
 | `aggregate`, entity parts, `valueObject`, `enum`, `event` | Parts are contained and saved with their aggregate. Cross-aggregate links are `X id` (and `X id[]` for a join table). The keyword is `valueObject`, with a capital. | today, changing |
-| `invariant [name:] expr [when …]` | Checked after every operation. On a value object it is input validation (422); on an aggregate a violation is a bug (500). | today |
+| `invariant [name:] expr [when …]` | Checked after every operation. On a value object it is input validation (422); on an aggregate a create or an update that breaks it is refused as input (422), and an operation body that breaks it is a bug (500). | today |
 | `operation`, `when` gate, `precondition [name:] expr`, `emit` | `requires` 403, then `when` 409, then `precondition` 422. | today |
 | `precondition onUpdate \| onDelete <expr> else <Error>` | A save-time guard compared against the stored row (`persisted.<field>`). The `else` names a field-less error. It may list several join points (`precondition onUpdate, onDelete … else E`), as `stamp` and `observe` do. On a `persistedAs: eventLog` aggregate it is an error. | today |
 | `unique (a, b)` | A database unique index; 409 on conflict. The one cross-row guarantee in the language. On tenant-owned data it is unique inside the tenant (`tenant_id` leads the index); the rare global case is written `unique (sku) ignoring tenantOwned`. | today |
