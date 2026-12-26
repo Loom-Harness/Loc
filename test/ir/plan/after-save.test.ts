@@ -6,7 +6,12 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { withChangeAuditAsAudited } from "../../../src/ir/plan/frozen-change-audit.js";
 import { queuedAuditSubjects } from "../../../src/ir/plan/handler-audit.js";
-import { announcementPlan, nestedSaves, observedOperation } from "../../../src/ir/plan/index.js";
+import {
+  announcementPlan,
+  LIVE_SAVES,
+  nestedSaves,
+  observedOperation,
+} from "../../../src/ir/plan/index.js";
 import type {
   CommandHandlerIR,
   EnrichedBoundedContextIR,
@@ -26,7 +31,7 @@ beforeAll(async () => {
 /** Each write of the handler with the saves it is announced after. */
 function placed(name: string) {
   const h = handlers.find((x) => x.name === `${name}Handler`)!;
-  const plan = announcementPlan(h.statements, h.savesAtExit);
+  const plan = announcementPlan(h.statements, h.savesAtExit, LIVE_SAVES);
   const writes: WorkflowStmtIR[] = [];
   for (const root of h.statements) {
     walkWorkflowStmtsDeep(root, (st) => {
@@ -62,8 +67,8 @@ describe("announcementPlan", () => {
 
   it("splits a parent's writes between its early save and its last one", () => {
     const { h, plan, at, writes } = placed("OpenBatch");
-    const parent = h.savesAtExit.find((s) => s.name === "parent")!;
-    expect(plan.early(parent)?.writes).toEqual([writes[0]]);
+    const loop = h.statements.find((s) => s.kind === "for-each")!;
+    expect(plan.early(loop, "parent")?.writes).toEqual([writes[0]]);
     expect(at("charge")).toEqual([plan.atEnd(h.statements, "parent")]);
     expect(plan.atEnd(h.statements, "parent")?.writes).toEqual([writes[2]]);
   });

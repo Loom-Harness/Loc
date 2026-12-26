@@ -15,7 +15,14 @@
  *  the emitters can't disagree about the shape.  Lives in `ir/util/` because
  *  enrich, validate and generator consumers all read it. */
 
-import { PAGED_QUERY_PARAMS, pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
+import {
+  controlForWireKey,
+  PAGING_CONTROLS,
+  PAGING_WIRE,
+  type PagingControl,
+  pagingControl,
+} from "../../util/paging-controls.js";
+import { pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
 import {
   type BoundedContextIR,
   type CommandHandlerIR,
@@ -245,14 +252,14 @@ export function pagesInReadOrder(h: Pick<QueryHandlerIR, "statements" | "returnV
   return (pagedRowRead(h) ?? returnedListRead(h)) !== undefined;
 }
 
-/** The paging controls the route of a paged handler takes, in wire spelling: all
+/** The paging controls the route of a paged handler takes, as a model names them: all
  *  four, or `page` / `pageSize` alone for rows that come in the read's order.
  *  A field of these names in the handler's `query` record IS the control: the
  *  route parses it once and the paged read takes it. */
 export function pagingControls(
   h: Pick<QueryHandlerIR, "statements" | "returnValue">,
-): readonly string[] {
-  return pagesInReadOrder(h) ? ["page", "pageSize"] : PAGED_QUERY_PARAMS;
+): readonly PagingControl[] {
+  return pagesInReadOrder(h) ? ["page", "pageSize"] : PAGING_CONTROLS;
 }
 
 /** The workflow instance lists and projection rows a context's paged handlers
@@ -302,7 +309,17 @@ export function writtenPageControls(
   const declared = new Set(
     h.params.flatMap((p) => (requestRecordFor(p.type, ctx)?.fields ?? [p]).map((f) => f.name)),
   );
-  return PAGE_CONTROLS.filter((c) => !declared.has(c.name));
+  return PAGE_CONTROLS.filter((c) => !declared.has(controlForWireKey(c.name) ?? c.name));
+}
+
+/** The query key of the slot `name` a routed handler declares: a hand-written
+ *  page's own `sortKey` / `sortDir` rides as the control's key. */
+export function writtenControlWire(
+  h: CommandHandlerIR | QueryHandlerIR,
+  name: string,
+): string | undefined {
+  const control = h.extern && h.returnType && pagedReturn(h.returnType) && pagingControl(name);
+  return control ? PAGING_WIRE[control] : undefined;
 }
 
 const PAGE_CONTROLS: readonly ParamIR[] = [

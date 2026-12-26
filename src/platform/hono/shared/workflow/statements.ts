@@ -31,7 +31,7 @@ import { crossTenantWrites } from "../../../../ir/plan/cross-tenant-writes.js";
 import { bodyRaisedFilePaths } from "../../../../ir/plan/file-columns.js";
 import type { BodyGatePlan, HoistedGate } from "../../../../ir/plan/gate-ladder.js";
 import { importedStampFields } from "../../../../ir/plan/imported-stamps.js";
-import { type ByIdLoadScopes, bodyPorts, lookupOp } from "../../../../ir/plan/index.js";
+import { type ByIdLoadScopes, bodyPorts, LIVE_SAVES, lookupOp } from "../../../../ir/plan/index.js";
 import { recordsOverrides } from "../../../../ir/plan/override-record.js";
 import { projectionQueryParams } from "../../../../ir/plan/projection-params.js";
 import { queryMethodName } from "../../../../ir/plan/query-method.js";
@@ -348,6 +348,7 @@ export function honoWorkflowStmtTarget(
     ...(sends ? honoSendLeaf(sends, renderArg, (t) => renderBodyType(t, ctx)) : {}),
     // A workflow body changes no row; a handler's saves are its announcer's.
     saveBefore: () => [],
+    saveRules: LIVE_SAVES,
     precondition: (st, indent) => {
       // A named precondition also hands up the values it read (the wire `params`).
       const params = st.message ? tsRuleParams(st, renderArg, undefined, ctx) : undefined;
@@ -531,7 +532,8 @@ export function honoWorkflowStmtTarget(
       // `with currentTenant = x { … }` → the body runs in a frame whose
       // operating tenant is `x`.  The frame's principal is handed to the body as `currentUser`, so every filter,
       // stamp, gate and mask below reads `x`.
-      const site = st.origin?.kind === "source" ? `${ctx.name}:${st.origin.span.start}` : ctx.name;
+      const site =
+        st.origin?.kind === "source" ? `${home.name}:${st.origin.span.start}` : home.name;
       return [
         `${indent}await ${ref(tsNamed(authModule("middleware"), "runInOrg"))}(${renderArg(st.org)}, { site: ${JSON.stringify(site)} }, async (currentUser) => {`,
         `${indent}  void currentUser;`,
@@ -547,7 +549,8 @@ export function honoWorkflowStmtTarget(
       // `with currentUser = Janitor | cause { … }` → the body runs in a frame
       // whose principal is the service principal or the event's cause; the frame's principal is handed to the body as
       // `currentUser`.
-      const site = st.origin?.kind === "source" ? `${ctx.name}:${st.origin.span.start}` : ctx.name;
+      const site =
+        st.origin?.kind === "source" ? `${home.name}:${st.origin.span.start}` : home.name;
       const principal =
         st.principal.kind === "service"
           ? `{ service: ${JSON.stringify(st.principal.name)} }`

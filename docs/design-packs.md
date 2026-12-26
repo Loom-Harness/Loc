@@ -296,10 +296,12 @@ markup text node or a user-facing attribute** — that scan is what stops the ne
 hardcoded word from shipping untranslatable.
 
 ### `helpers` — optional
-Pack-specific lookup tables consulted by helpers in templates.  Today
-the only registered helper is `lucide`, used by the shadcn pack to
-translate Tabler-style icon names from the DSL (`IconPlus`) to
-Lucide's names (`Plus`).
+Pack-specific lookup tables; each table is a template helper of its name.  A
+key the table does not hold answers the table's `"*"` entry, or the key itself
+where it has none.  The shadcn pack uses `lucide` to translate Tabler-style icon
+names from the DSL (`IconPlus`) to Lucide's names (`Plus`), and `alertVariant`,
+`badgeVariant` and `badgeClass` to turn a `color:` into a variant it ships and
+its classes.
 
 ### `stack` — required for `tsx` packs
 

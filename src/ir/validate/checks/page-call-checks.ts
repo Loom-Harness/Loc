@@ -10,6 +10,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { lowerFirst } from "../../../util/naming.js";
+import { controlForWireKey } from "../../../util/paging-controls.js";
 import {
   formArmForeignReads,
   formResultSitesOf,
@@ -315,6 +316,7 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
               operation: c.operation,
               arg: n,
               params: list,
+              suggestion: params.find((p) => p === controlForWireKey(n)),
             }),
             source: `${ui.name}/${c.site}`,
           });

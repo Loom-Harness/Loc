@@ -1,1 +1,1 @@
-<Badge{{#if hasColor}} variant={{{color}}}{{/if}}{{{testidAttr}}}>{ {{{valueExpr}}} }</Badge>
+<Badge{{#if hasColor}} variant="{{badgeVariant colorName}}"{{#if (badgeClass colorName)}} className="{{badgeClass colorName}}"{{/if}}{{/if}}{{{testidAttr}}}>{ {{{valueExpr}}} }</Badge>

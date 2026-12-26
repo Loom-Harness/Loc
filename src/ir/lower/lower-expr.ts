@@ -2834,7 +2834,8 @@ function uiEnumOwnersFor(name: string, node: AstNode | undefined): readonly stri
   const local = (root ? uiEnumIndexFor(root).get(name) : undefined) ?? [];
   if (local.length > 0) return local;
   const ambient = findAmbientEnumForValue(name)?.name;
-  return ambient ? [ambient] : [];
+  // A built-in enum (`Currency`) is declared in no model file.
+  return ambient ? [ambient] : projectEnumOwnersFor(name);
 }
 
 // ── Contextual resolution of a bare enum value (F-022) ────────────────────

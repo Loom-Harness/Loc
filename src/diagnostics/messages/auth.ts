@@ -299,6 +299,9 @@ export const messages = {
     `no request-scoped ${p.principalNoun} to evaluate it against, so the gate is emitted as an ` +
     `unbound identifier and the generated project does not compile. Add 'auth: required' (and a ` +
     `system 'user {}' block), or drop the principal reference from the gate.`,
+  "loom.guard-principal-without-auth#body": (p: { dep: unknown; body: unknown }) =>
+    `'${p.body}' reads currentUser, but deployable '${p.dep}' has no auth, so its requests carry ` +
+    `no caller to read. Add 'auth: required' (and a system 'user {}' block), or drop the read.`,
   "loom.field-mask-principal-without-auth": (p: {
     dep: unknown;
     family: unknown;

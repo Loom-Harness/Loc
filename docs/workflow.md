@@ -541,6 +541,10 @@ changes an aggregate; a workflow gets them through the handlers it sends to.
   the end unless an operation changes it afterwards.
 - **Loaded aggregates** (`Order.get` etc.) are saved only if at
   least one operation was invoked on them inside the body.
+- **A row the body changed and then removes** is saved just before the removal
+  (or before the `if`, `match` or loop that holds it): the change raises its
+  events and leaves its history, and then the row goes. This holds on the live
+  backend; a frozen one saves such a row at the end of the body.
 - **There is no save statement.**  An explicit `Order.save(x)` (or
   `insert` / `update` / `add` / `commit`) in a workflow or handler body
   is an error, `loom.workflow-explicit-save`: the exit save above is the

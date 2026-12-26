@@ -46,6 +46,7 @@ import {
   isModel,
   isNameRef,
   isOperation,
+  isPayloadDecl,
   isPolicyDecl,
   isProperty,
   isRetrieval,
@@ -499,6 +500,43 @@ export function absentRecordMember(recvType: Ty, name: string): string | undefin
     default:
       return undefined;
   }
+}
+
+/** For a ui body, which holds a record as the api answers it: the response
+ *  record of the aggregate or part in `recvType`, when `name` is a stored or
+ *  derived member of it that the record leaves out (an `internal` or `secret`
+ *  field, or one a hand-written response omits).  Undefined where the context
+ *  declares no such record. */
+export function responseWithout(recvType: Ty, name: string): string | undefined {
+  const t = recvType.kind === "optional" ? recvType.inner : recvType;
+  if (t.kind !== "record") return undefined;
+  const viewed = t.shape.of === "wire" ? t.shape.ref : t;
+  const r = viewed.kind === "record" ? declaredRecord(viewed) : undefined;
+  if (r?.of !== "aggregate" && r?.of !== "part") return undefined;
+  if (name === "id" || !holdsValue(r.ref, name)) return undefined;
+  const response = AstUtils.getContainerOfType(r.ref, isBoundedContext)?.members.find(
+    (m): m is PayloadDecl =>
+      isPayloadDecl(m) && m.kind === "response" && m.name === `${r.ref.name}Response`,
+  );
+  if (!response || response.fields.some((f) => f.name === name)) return undefined;
+  return response.name;
+}
+
+/** Whether `name` is a field, a derived field or a containment of the record. */
+function holdsValue(owner: Aggregate | EntityPart, name: string): boolean {
+  const seen = new Set<AstNode>();
+  let cur: Aggregate | EntityPart | undefined = owner;
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    const holds = (cur.members as readonly AstNode[]).some(
+      (m) =>
+        (isProperty(m) || isDerivedProp(m) || isContainment(m)) &&
+        (m as { name?: string }).name === name,
+    );
+    if (holds) return true;
+    cur = isAggregate(cur) ? cur.superType?.ref : undefined;
+  }
+  return false;
 }
 
 /** True iff `name` is declared anywhere in an aggregate's `extends` chain.

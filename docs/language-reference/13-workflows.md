@@ -1210,7 +1210,7 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
     }
   }
   ```
-- A sent query runs under the caller's principal (the system principal for event-started work): the producer's `requires`, row rules and `mask unless` apply to it as to its route. `let p = send` types from the producer's declared result, so an aggregate response keeps its mask; a hand-built payload carries what the producer's handler puts in it. Query sends between contexts, and between a context's handlers, form no cycle (`loom.query-send-cycle`). A handler `send` renders on the node backend; a frozen backend refuses it (`loom.target-frozen-unsupported`).
+- A sent query runs under the caller's principal (the system principal for event-started work): the producer's `requires`, row rules and `mask unless` apply to it as to its route. `let p = send` types from the producer's declared result, so an aggregate response keeps its mask. The binding is that response record, not the aggregate: calling one of the aggregate's functions on it, reading a field the response leaves out, or passing it to a domain service or function that takes the aggregate is `loom.query-answer-misuse`. Do that in the query's handler and answer the result; a hand-built payload carries what the producer's handler puts in it. Query sends between contexts, and between a context's handlers, form no cycle (`loom.query-send-cycle`). A handler `send` renders on the node backend; a frozen backend refuses it (`loom.target-frozen-unsupported`).
 
   ```ddd
   context Sales {

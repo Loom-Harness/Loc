@@ -130,7 +130,8 @@ export function handlerAnnouncer(
     ],
     wrap: (target) => ({
       ...target,
-      saveBefore: (entries, indent) => entries.flatMap((e) => saveLines(e, plan.early(e), indent)),
+      saveBefore: (entries, indent, st) =>
+        entries.flatMap((e) => saveLines(e, plan.early(st, e.name), indent)),
       // Each block's saves are rendered into its body.
       forEach: (st, indent, body) =>
         target.forEach(st, indent, saved(body, st.body, st.savesPerIteration, indent)),

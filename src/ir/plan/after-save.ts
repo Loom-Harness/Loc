@@ -17,7 +17,7 @@
 
 import type { WorkflowStmtIR } from "../types/loom-ir.js";
 import { observedOperation } from "./handler-observation.js";
-import { parentFirstSaves } from "./workflow-parent-saves.js";
+import { parentFirstSaves, type SaveRules } from "./workflow-parent-saves.js";
 import { nestedSaveScopes, type SaveEntry } from "./workflow-saves.js";
 
 /** One save, and the writes announced after it, in source order. */
@@ -36,8 +36,8 @@ export interface AnnouncingSave {
 export interface AnnouncementPlan {
   /** The saves `st` is announced after; empty when nothing saves it. */
   savesOf(st: WorkflowStmtIR): readonly AnnouncingSave[];
-  /** The save `entry` the plan places ahead of a loop or branch. */
-  early(entry: SaveEntry): AnnouncingSave | undefined;
+  /** The save of `name` the plan places ahead of the statement `st`. */
+  early(st: WorkflowStmtIR, name: string): AnnouncingSave | undefined;
   /** The save of `name` at the end of the statement list `body`. */
   atEnd(body: readonly WorkflowStmtIR[], name: string): AnnouncingSave | undefined;
   /** Whether the save `entry`, ahead of a loop or branch or at a list's end, has no
@@ -68,9 +68,10 @@ interface Site {
 export function announcementPlan(
   body: readonly WorkflowStmtIR[],
   saves: readonly SaveEntry[],
+  rules: SaveRules,
 ): AnnouncementPlan {
-  const early = new Map<SaveEntry, Site>();
-  const ends = new Map<readonly WorkflowStmtIR[], Map<string, Site>>();
+  /** The sites by where they stand: ahead of a statement, or at a list's end. */
+  const sites = new Map<WorkflowStmtIR | readonly WorkflowStmtIR[], Map<string, Site>>();
   const of = new Map<WorkflowStmtIR, Site[]>();
   const all: Site[] = [];
   const handed = new Set<SaveEntry>();
@@ -79,14 +80,9 @@ export function announcementPlan(
     all.push(s);
     return s;
   };
-  const earlySite = (entry: SaveEntry): Site => {
-    const s = early.get(entry) ?? site();
-    early.set(entry, s);
-    return s;
-  };
-  const endSite = (list: readonly WorkflowStmtIR[], name: string): Site => {
-    const names = ends.get(list) ?? new Map<string, Site>();
-    ends.set(list, names);
+  const siteAt = (place: WorkflowStmtIR | readonly WorkflowStmtIR[], name: string): Site => {
+    const names = sites.get(place) ?? new Map<string, Site>();
+    sites.set(place, names);
     const s = names.get(name) ?? site();
     names.set(name, s);
     return s;
@@ -95,37 +91,43 @@ export function announcementPlan(
   /** The save of `name` in `scope` that follows its statement `at`. */
   const saveIn = (scope: Scope, at: number, name: string): Site | undefined => {
     for (const [index, entries] of scope.before) {
-      const entry = entries.find((e) => e.name === name);
-      if (entry && index > at) return earlySite(entry);
+      if (index > at && entries.some((e) => e.name === name))
+        return siteAt(scope.body[index]!, name);
     }
-    return scope.remaining.some((e) => e.name === name) ? endSite(scope.body, name) : undefined;
+    return scope.remaining.some((e) => e.name === name) ? siteAt(scope.body, name) : undefined;
   };
 
-  /** The lists nested in `stmts` that save `name`: the arms of the `match`
-   *  over a call's result. */
+  /** The first save of `name` in each list nested in `stmts` that saves it: the
+   *  arms of the `match` over a call's result. */
   const armsSaving = (stmts: readonly WorkflowStmtIR[], name: string): Site[] =>
     stmts.flatMap((st) =>
       nestedSaveScopes(st).flatMap((s) =>
-        s.saves.some((e) => e.name === name) ? [endSite(s.body, name)] : armsSaving(s.body, name),
+        s.saves.some((e) => e.name === name)
+          ? (saveIn(
+              { body: s.body, saves: s.saves, ...parentFirstSaves(s.body, s.saves, rules) },
+              -1,
+              name,
+            ) ?? [])
+          : armsSaving(s.body, name),
       ),
     );
 
   const placeWrite = (st: WorkflowStmtIR, scope: Scope, at: number, name: string): void => {
-    let sites: Site[] = [];
+    let found: Site[] = [];
     for (let s = scope, i = at; ; s = s.parent.scope) {
-      const found = saveIn(s, i, name);
-      if (found) {
-        if (s !== scope) found.queued = true;
-        found.lastRan = s === scope;
-        sites = [found];
+      const save = saveIn(s, i, name);
+      if (save) {
+        if (s !== scope) save.queued = true;
+        save.lastRan = s === scope;
+        found = [save];
         break;
       }
       if (!s.parent) break;
       i = s.parent.at;
     }
-    if (sites.length === 0) sites = armsSaving(scope.body.slice(at + 1), name);
-    for (const s of sites) s.writes.push(st);
-    of.set(st, sites);
+    if (found.length === 0) found = armsSaving(scope.body.slice(at + 1), name);
+    for (const s of found) s.writes.push(st);
+    of.set(st, found);
   };
 
   const walk = (
@@ -133,7 +135,7 @@ export function announcementPlan(
     listSaves: readonly SaveEntry[],
     parent?: Scope["parent"],
   ): void => {
-    const { before, handedOnly, remaining } = parentFirstSaves(list, listSaves);
+    const { before, handedOnly, remaining } = parentFirstSaves(list, listSaves, rules);
     for (const e of handedOnly) handed.add(e);
     const scope: Scope = {
       before,
@@ -151,8 +153,8 @@ export function announcementPlan(
   walk(body, saves);
 
   return {
-    atEnd: (list, name) => ends.get(list)?.get(name),
-    early: (entry) => early.get(entry),
+    atEnd: (list, name) => sites.get(list)?.get(name),
+    early: (st, name) => sites.get(st)?.get(name),
     handedOnly: (entry) => handed.has(entry),
     queues: all.filter((s) => s.queued),
     savesOf: (st) => of.get(st) ?? [],

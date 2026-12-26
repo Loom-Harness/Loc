@@ -15,15 +15,17 @@
 
 system PagedUiSystem {
   subdomain Catalog {
-    context Catalog has handlers {
+    context Catalog has handlers, pagedHandler(of: RankedFrom) {
+      criterion RankedFrom(least: int) of Widget = this.rank >= least
       aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
         rank: int
+        price: Money
       }
     }
   }
 
-  api CatalogApi has routes(of: Catalog)
+  api CatalogApi has routes(of: Catalog), pagedRoute(of: RankedFrom)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
 
@@ -37,6 +39,25 @@ system PagedUiSystem {
         data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
           Column { "Name", o => Text { o.name }, sortable: true, field: "name" },
           Column { "Rank", o => Text { o.rank }, sortable: true, field: "rank" }
+        }
+      }
+    }
+    // A paged handler's read, paged by the page beside its own parameter.  The
+    // badge names colors the pack has and one it has not; the price reads a
+    // value of the built-in `Currency`.
+    page RankedWidgets {
+      route: "/ranked"
+      state { pageNum: int = 1 }
+      body: Stack {
+        EnumBadge { "ok", color: "green", testid: "badge-green" },
+        EnumBadge { "odd", color: "mauve", testid: "badge-mauve" },
+        QueryView {
+          of: CatalogApi.listWidgetByRankedFrom(least: 950, page: pageNum, pageSize: 20),
+          paged: true,
+          data: rows => Table { rows: rows.items, page: pageNum, serverPaged: true, totalPages: rows.totalPages,
+            Column { "Name", o => Text { o.name } },
+            Column { "Currency", o => Stack { match { o.price.currency == EUR => Text { "euro" }, else => Text { "other" } } } }
+          }
         }
       }
     }

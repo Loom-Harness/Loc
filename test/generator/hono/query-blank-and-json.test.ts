@@ -4,6 +4,8 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { JsonValue } from "../../../kit/node/platform/json-value.js";
+import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import type { TypeIR } from "../../../src/ir/types/loom-ir.js";
 import { requiredParam, zodFor } from "../../../src/platform/hono/shared/routes-builder.js";
 
@@ -12,12 +14,12 @@ const opt = (inner: TypeIR): TypeIR => ({ kind: "optional", inner });
 
 /** Evaluates an emitted schema; a source that does not parse throws. */
 const evaluate = (source: string): z.ZodType => {
-  const { outputText, diagnostics } = ts.transpileModule(`return ${source};`, {
+  const { outputText, diagnostics } = ts.transpileModule(`return ${spellMarkers(source)};`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
     reportDiagnostics: true,
   });
   expect(diagnostics, source).toEqual([]);
-  return new Function("z", outputText)(z) as z.ZodType;
+  return new Function("z", "JsonValue", outputText)(z, JsonValue) as z.ZodType;
 };
 
 const schema = (t: TypeIR, context: "body" | "query"): z.ZodType => evaluate(zodFor(t, context));

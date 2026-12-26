@@ -200,6 +200,7 @@ export function emitEnumBadge(
     valueText: value ? ctx.target.renderEnumBadgeText?.(value, ctx) : undefined,
     hasColor: color !== undefined,
     color: color !== undefined ? JSON.stringify(color) : "",
+    colorName: color ?? "",
     testidAttr: testidAttr(call, ctx),
     styleAttr: styleAttr(call, ctx),
   });

@@ -64,6 +64,7 @@ import {
   refineParseErrorOffset,
   reservedDeclarationName,
   ruleParserOf,
+  sortText,
   sourceTextOf,
 } from "./parse-errors.js";
 import { removedSpelling } from "./removed-spellings.js";
@@ -183,7 +184,7 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
 
     const text = sourceTextOf(parseResult);
     if (!text) return;
-    const refined =
+    const found =
       removedSpelling(first.token.startOffset, text) ??
       refineParseErrorOffset(first, text, ruleParserOf(this.coreServices)) ??
       storageConfigKey(first, text) ??
@@ -193,6 +194,7 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
       bareConditionForm(first, text) ??
       declaredFind(first, text) ??
       misplacedDeclaration(first, text);
+    const refined = sortText(found?.offset ?? first.token.startOffset, text) ?? found;
     if (!refined) return;
     rewrite(diagnostic, text, refined);
   }

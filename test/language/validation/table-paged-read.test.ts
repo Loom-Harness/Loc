@@ -37,6 +37,18 @@ const page = (body: string, state = ""): string =>
 const TITLE = `Column { "Title", o => Text { o.title } }`;
 const BARE = `QueryView { of: TasksApi.listTasks(), data: rows => Table { rows: rows, ${TITLE} } }`;
 
+/** `BARE` over a paged handler: the rows of a criterion, or a hand-written read
+ *  that takes a parameter of its own. */
+const handlerPage = (read: string): string =>
+  sys(
+    page(BARE.replace("listTasks()", read)),
+    `aggregate Task has crud { title: string  rank: int }
+      criterion Top of Task = this.rank > 1
+      criterion Above(least: int) of Task = this.rank > least`,
+  )
+    .replace("has handlers", "has handlers, pagedHandler(of: Top), pagedHandler(of: Above)")
+    .replace("has routes(of: D)", "has routes(of: D), pagedRoute(of: Top), pagedRoute(of: Above)");
+
 async function flagged(source: string): Promise<JsonDiagnostic[]> {
   return (await validate(source)).diagnostics.filter((d) => d.code === CODE);
 }
@@ -97,15 +109,9 @@ describe("loom.table-paged-read", () => {
     expect(await flagged(sys(page(body, "state { pageNum: int = 1 }")))).toEqual([]);
   });
 
-  it("leaves a paged handler's own read alone: a page cannot pass it a page", async () => {
-    const source = sys(
-      page(BARE.replace("listTasks()", "listTaskByTop()")),
-      "aggregate Task has crud { title: string  rank: int }  criterion Top of Task = this.rank > 1",
-    )
-      .replace("has handlers", "has handlers, pagedHandler(of: Top)")
-      .replace("has routes(of: D)", "has routes(of: D), pagedRoute(of: Top)");
-    const found = (await validate(source)).diagnostics.filter((d) => d.severity === "error");
-    expect(found.map((d) => d.message)).toEqual([]);
+  it("refuses it over a paged handler's read", async () => {
+    expect(await flagged(handlerPage("listTaskByTop()"))).toHaveLength(1);
+    expect(await flagged(handlerPage("listTaskByTop(pageSize: 50)"))).toEqual([]);
   });
 
   it("leaves a table alone over a list that is not paged", async () => {
@@ -170,6 +176,15 @@ describe("loom.table-paged-read — the fix", () => {
     expect(text).toContain('state { q: string = "" pageNum: int = 1');
     expect(text).toContain("taskPageNum: int = 1");
     expect(text).toContain("page: taskPageNum, sortKey: taskSortKey");
+  });
+
+  it("passes a paged handler its page beside the parameters it takes", async () => {
+    expect(await fixed(handlerPage("listTaskByAbove(least: 3)"))).toContain(
+      "state { pageNum: int = 1 } body: QueryView { " +
+        "of: TasksApi.listTaskByAbove(least: 3, page: pageNum, pageSize: 20), paged: true, " +
+        "data: rows => Table { rows: rows.items, page: pageNum, serverPaged: true, " +
+        "totalPages: rows.totalPages, ",
+    );
   });
 
   it("offers none for a table with `filter:`, which a paged table cannot have", async () => {

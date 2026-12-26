@@ -33,6 +33,7 @@ import { gatesReadParam, type HoistedGate } from "../../../ir/plan/gate-ladder.j
 import { lookupOp } from "../../../ir/plan/operation-lookup.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
 import { namesBound } from "../../../ir/plan/workflow-names.js";
+import { LIVE_SAVES } from "../../../ir/plan/workflow-parent-saves.js";
 import { nestedSaveScopes, type SaveEntry } from "../../../ir/plan/workflow-saves.js";
 import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
 import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
@@ -51,6 +52,14 @@ function boundBy(st: WorkflowStmtIR, i: number): string | undefined {
   if (st.kind === "for-each") return st.var;
   if (st.kind === "if-let") return i === 0 ? st.var : undefined;
   return st.kind === "variant-match" ? st.arms[i]?.binding : undefined;
+}
+
+/** The statement `st` when it acts on a row the body holds, and the row's name. */
+function actedRow(st: WorkflowStmtIR): { st: Call | Remove; name: string } | undefined {
+  if (st.kind === "op-call") return { name: st.target, st };
+  return st.kind === "repo-delete" && st.entity.kind === "ref"
+    ? { name: st.entity.name, st }
+    : undefined;
 }
 
 /** What the body around the acts knows. */
@@ -103,7 +112,7 @@ export interface BodyActs {
 
 export function bodyActs(env: ActEnv): BodyActs {
   const { ctx, statements } = env;
-  const plan = announcementPlan(statements, env.saves);
+  const plan = announcementPlan(statements, env.saves, LIVE_SAVES);
   const taken = new Set(
     [...namesBound([statements]), ...env.params.map((p) => p.name)].map((n) => N.binding(n)),
   );
@@ -140,16 +149,15 @@ export function bodyActs(env: ActEnv): BodyActs {
   const calls: Call[] = [];
   /** The create each act's row came from.  Two blocks beside each other may bind one
    *  name to two rows, so a name says which row only inside its statement list. */
-  const createOf = new Map<Call, Create>();
+  const createOf = new Map<Call | Remove, Create>();
   const collect = (list: readonly WorkflowStmtIR[], outer: ReadonlyMap<string, Create>): void => {
     const visible = new Map(outer);
     for (const st of list) {
       if (st.kind === "factory-let") visible.set(st.name, st);
-      if (st.kind === "op-call") {
-        calls.push(st);
-        const create = visible.get(st.target);
-        if (create) createOf.set(st, create);
-      }
+      if (st.kind === "op-call") calls.push(st);
+      const acted = actedRow(st);
+      const create = acted && visible.get(acted.name);
+      if (create) createOf.set(acted.st, create);
       nestedSaveScopes(st).forEach((nested, i) => {
         const inside = new Map(visible);
         const own = boundBy(st, i);
@@ -185,8 +193,8 @@ export function bodyActs(env: ActEnv): BodyActs {
     });
     for (const st of acts) results.set(st, name);
   }
-  /** A created row that is stored and then changed again: acts after its insert take
-   *  the stored one. */
+  /** A created row that is stored and then changed again or removed: acts after its
+   *  insert take the stored one. */
   const stored = new Map<Create, string>();
   const changesStored = (st: Call): boolean =>
     plan.savesOf(st).some((s) => !inserted(s, st.target));
@@ -194,6 +202,10 @@ export function bodyActs(env: ActEnv): BodyActs {
     const create = createOf.get(st);
     if (create && !stored.has(create) && changesStored(st))
       stored.set(create, free(`stored${upperFirst(N.binding(st.target))}`));
+  }
+  for (const [st, create] of createOf) {
+    if (st.kind === "repo-delete" && !stored.has(create))
+      stored.set(create, free(`stored${upperFirst(N.binding(create.name))}`));
   }
   const rowOf = (st: Call): string => {
     const create = createOf.get(st);
@@ -204,12 +216,7 @@ export function bodyActs(env: ActEnv): BodyActs {
    *  load's index: it runs its gates and the load's version check itself. */
   const loads = new Map<WorkflowStmtIR, number>();
   statements.forEach((st, c) => {
-    const row =
-      st.kind === "op-call"
-        ? st.target
-        : st.kind === "repo-delete" && st.entity.kind === "ref"
-          ? st.entity.name
-          : undefined;
+    const row = actedRow(st)?.name;
     const load = statements[c - 1];
     if (row === undefined || !pauses(st)) return;
     if (load?.kind === "repo-let" && load.op === "load" && load.name === row) loads.set(st, c - 1);
@@ -327,7 +334,7 @@ export function bodyActs(env: ActEnv): BodyActs {
     remove: (st, row, indent) =>
       act(
         `await ${env.handleOf(st.repoName)}.remove(await ${fn(st.aggName, names(st.aggName).destroy)}`,
-        [theWork(), row],
+        [theWork(), stored.get(createOf.get(st) as Create) ?? row],
         st,
         ")",
         indent,

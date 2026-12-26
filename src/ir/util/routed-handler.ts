@@ -22,6 +22,7 @@ import { routeConcurrency } from "../plan/route-concurrency.js";
 import { routeHandler } from "../plan/route-handler.js";
 import { bodyCanRepeatKey, uniqueConflictStatus } from "../plan/unique-conflict.js";
 import { bodyCallsUpstream } from "../plan/upstream-answer.js";
+import { bodyCanLoseRace, handWrittenCanLoseRace } from "../plan/version-conflict.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import type {
   ApiIR,
@@ -42,7 +43,7 @@ import { aggregateSegment, explicitRouteSlot, routeSlot } from "./api-surface.js
 import { bytesType } from "./bytes-type.js";
 import { emitsRestCreate } from "./canonical-lifecycle.js";
 import { requestRecordFor, routedAbsenceAnswers404 } from "./handler-contracts.js";
-import { pagingControls, writtenPageControls } from "./paged-run.js";
+import { pagingControls, writtenControlWire, writtenPageControls } from "./paged-run.js";
 import { routePathTokens } from "./route-path.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
 import { walkWorkflowStmtsDeep } from "./walk.js";
@@ -161,7 +162,7 @@ export interface RoutedParamBinding {
 /** Every handler param of `h` with the wire slots `route` parses for it, in
  *  declared order.  A paged run reads its non-path slots from the query
  *  string beside `page` / `pageSize` / `sort` / `dir`; a record field that
- *  declares one of those is the control itself (`pagingControls`), so it is no
+ *  declares one of those (`sortKey` and `sortDir` for the last two) is the control itself (`pagingControls`), so it is no
  *  slot of its own.  Every backend's explicit-route and paged-run emitter binds
  *  by this. */
 export function routedParamBindings(
@@ -170,19 +171,25 @@ export function routedParamBindings(
   ctx: BoundedContextIR,
 ): RoutedParamBinding[] {
   const paged = routedPagedRun(h);
-  const controls = paged ? pagingControls(h as QueryHandlerIR) : [];
+  const controls: readonly string[] = paged ? pagingControls(h as QueryHandlerIR) : [];
   return h.params.map((p) => {
     const rec = requestRecordFor(p.type, ctx);
     const fields: readonly { name: string; type: TypeIR; default?: ExprIR }[] = rec
       ? rec.fields.filter((f) => !controls.includes(f.name))
       : [p];
-    const slots = fields.map((f) => ({
-      name: f.name,
-      type: f.type,
-      source: routedParamSource(f.name, route, paged),
-      wire: routedWireName(f.name, route) ?? f.name,
-      ...(rec && f.default ? { default: f.default } : {}),
-    }));
+    const slots = fields.map((f) => {
+      const source = routedParamSource(f.name, route, paged);
+      return {
+        name: f.name,
+        type: f.type,
+        source,
+        wire:
+          routedWireName(f.name, route) ??
+          (source === "query" ? writtenControlWire(h, f.name) : undefined) ??
+          f.name,
+        ...(rec && f.default ? { default: f.default } : {}),
+      };
+    });
     return rec ? { param: p, record: rec.name, slots } : { param: p, slots };
   });
 }
@@ -306,8 +313,9 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
  *     `null` of a single-row `T?` result (`routedAbsenceAnswers404`);
  *   - 403 where the body refuses a caller (`routedGates`: its own
  *     `requires`, its call-site gates, a query's by-id read deny);
- *   - 409 where the route reads `If-Match` (`routeConcurrency`) and where an
- *     operation's `when` refuses;
+ *   - 409 where the route reads `If-Match` (`routeConcurrency`), on a live
+ *     backend where the body changes a loaded row (`version-conflict.ts`), and
+ *     where an operation's `when` refuses;
  *   - the context's `Referenced` status where the body reaches a delete
  *     of a row another row can still name, itself or through a `send`
  *     (`referenced-delete.ts`);
@@ -349,7 +357,12 @@ export function routedErrorStatuses(
     ...answers.saveErrors,
     ...(validates ? [wireStatus("field-invalid")] : []),
     ...(isQuery ? [] : [wireStatus("domain-floor", overrides)]),
-    ...(routeConcurrency(route, ctx, h)?.readsIfMatch ? [wireStatus("version-conflict")] : []),
+    ...(routeConcurrency(route, ctx, h)?.readsIfMatch ||
+    (ctx.readsBeforeWrites &&
+      !isQuery &&
+      (h.extern ? handWrittenCanLoseRace(ctx) : bodyCanLoseRace(h.statements, [ctx])))
+      ? [wireStatus("version-conflict")]
+      : []),
     ...(routeTakesRawBody(route) ? [RAW_BODY_TOO_LARGE] : []),
     ...(ctx.readsBeforeWrites && bodyCallsUpstream(h.statements) ? [UPSTREAM_FAILED.status] : []),
     ...(entryLimits(h, ctx).length > 0 ? [RATE_LIMITED_STATUS] : []),

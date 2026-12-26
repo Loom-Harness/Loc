@@ -1,0 +1,13 @@
+{
+  "title": "a row a handler changes or creates and then removes is saved first, so its event is raised and the removal finds the row",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

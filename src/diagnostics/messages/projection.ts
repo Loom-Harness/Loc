@@ -14,6 +14,13 @@ export const segments = ["projection", "query", "read", "paged", "instance"] as 
 export const messages = {
   "loom.projection-row-ruled-source": (p: { name: unknown; event: unknown }) =>
     `folded projection '${p.name}' folds '${p.event}', whose source has a row rule: the projection's rows carry no rule, so a user the source excludes would read them. Use a query-time projection (\`from … select\`), which reads under the source's rules.`,
+  "loom.query-answer-misuse#member": (p: { name: unknown; member: unknown }) =>
+    `a sent query answers '${p.name}Response', a record without '${p.member}': it carries the fields the ` +
+    `response declares, and none of the functions of '${p.name}'. Read a field it carries, or use ` +
+    `'${p.member}' in the query's handler and answer the result.`,
+  "loom.query-answer-misuse#argument": (p: { name: unknown; callee: unknown }) =>
+    `'${p.callee}' takes a '${p.name}', and a sent query answers '${p.name}Response', a record with neither its ` +
+    `functions nor its hidden fields. Call '${p.callee}' in the query's handler and answer its result.`,
   "loom.query-send-cycle#context": (p: { path: unknown }) =>
     `query sends form a cycle between contexts: ${p.path}.  A query send must end: break the cycle, so the contexts read one way.`,
   "loom.query-send-cycle#handler": (p: { path: unknown }) =>
@@ -69,23 +76,17 @@ export const messages = {
     `collides with the paging query parameter '${p.key}' every paged read adds (${p.reserved}) — the request ` +
     `would carry two values for one query key.  Write it as '${p.key}' to declare the paging parameter itself, ` +
     `or rename the field (e.g. '${p.field}Filter').`,
+  "loom.paged-param-reserved#wire-word": (p: Record<string, unknown>) =>
+    `queryHandler '${p.name}' returns a \`paged\` result, and '${p.field}' is only the query key of the paging ` +
+    `parameter a model names '${p.control}'.  Write '${p.control}: string'; the request still carries '${p.field}'.`,
   "loom.paged-param-reserved#no-sort": (p: { name: unknown; record: unknown; field: unknown }) =>
     `queryHandler '${p.name}' answers rows in the order of the read itself, so field '${p.field}' of its query ` +
     `record '${p.record}' would sort nothing.  Declare 'page' and 'pageSize' only.`,
-  "loom.paged-param-reserved#control-type": (p: {
-    name: unknown;
-    record: unknown;
-    field: unknown;
-    type: unknown;
-  }) =>
+  "loom.paged-param-reserved#control-type": (p: Record<string, unknown>) =>
     `field '${p.field}' of query record '${p.record}' is the paging parameter of queryHandler '${p.name}'.  ` +
     `Declare it '${p.field}: ${p.type}' (or '${p.type}?'), with no default: a request that leaves it off ` +
     `gets the first page at the standard size.`,
-  "loom.paged-param-reserved#control-read": (p: {
-    name: unknown;
-    param: unknown;
-    field: unknown;
-  }) =>
+  "loom.paged-param-reserved#control-read": (p: Record<string, unknown>) =>
     `queryHandler '${p.name}' reads '${p.param}.${p.field}', but the paged read takes the paging parameters of ` +
     `its query record by itself.  Drop the read: \`let r = Order.all(<Criterion>(…))\` answers the requested page.`,
   "loom.paged-param-reserved#criterion": (p: {
@@ -301,6 +302,10 @@ export const messages = {
     `projection '${p.name}': 'join' and 'group by' don't compose — a join is a ` +
     `by-id bulk load AFTER the query, so its columns can't participate in the SQL ` +
     `GROUP BY. Group by source columns only, or drop the 'group by'.`,
+  "loom.projection-groupby-join-invalid#whole-table": (p: { name: unknown }) =>
+    `projection '${p.name}': a 'join' and an aggregation over the whole source don't compose — ` +
+    `a join is a by-id bulk load AFTER the query, so its columns can't be aggregated in SQL. ` +
+    `Aggregate the source's own columns, or make the joined aggregate the 'from' source.`,
   "loom.projection-groupby-no-aggregate": (p: { name: unknown }) =>
     `projection '${p.name}' declares 'group by' but no aggregate 'select' ` +
     `(count/sum/avg/min/max) to compute per group — that is just DISTINCT. Add an ` +

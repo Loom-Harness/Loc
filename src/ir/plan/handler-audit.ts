@@ -22,6 +22,7 @@ import { opHasProvSite } from "../util/prov-id.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { announcementPlan } from "./after-save.js";
 import { lookupOp } from "./operation-lookup.js";
+import { FROZEN_SAVES } from "./workflow-parent-saves.js";
 import type { SaveEntry } from "./workflow-saves.js";
 
 /** One audited write a statement performs. */
@@ -114,7 +115,7 @@ export function queuedAuditSubjects(
   saves: readonly SaveEntry[],
   ctx: Scope,
 ): ReadonlySet<string> {
-  const audited = announcementPlan(stmts, saves).queues.flatMap((save) =>
+  const audited = announcementPlan(stmts, saves, FROZEN_SAVES).queues.flatMap((save) =>
     save.writes.flatMap((st) => auditedHandlerWrite(st, ctx) ?? []),
   );
   return new Set(audited.filter((w) => w.kind !== "destroy").map((w) => w.subject));

@@ -68,6 +68,9 @@ describe("runtime kit census", () => {
       // The write-only marks ship with a value object that has a `secret` field;
       // the verbatim-copy check is below.
       if (f === "platform/write-only.ts") continue;
+      // The `json` schema ships with a request that carries one; the verbatim-copy
+      // check is below.
+      if (f === "platform/json-value.ts") continue;
       // The cookie origin check ships with an `auth { oidc }` project; its
       // verbatim-copy check is below.
       if (f === "platform/auth/cookie-origin.ts") continue;
@@ -180,6 +183,21 @@ describe("runtime kit census", () => {
       readFileSync(join(root, "platform/write-only.ts"), "utf8"),
     );
     expect((await model("")).has("d/platform/write-only.ts")).toBe(false);
+  });
+
+  it("the `json` schema ships verbatim, and only where a request carries one", async () => {
+    const model = (type: string) =>
+      generateSystemFiles(`system S {
+  subdomain M { context C has handlers { aggregate A has crud { body: ${type} } } }
+  api A has routes(of: M)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+}`);
+    expect((await model("json")).get("d/platform/json-value.ts")).toBe(
+      readFileSync(join(root, "platform/json-value.ts"), "utf8"),
+    );
+    expect((await model("string")).has("d/platform/json-value.ts")).toBe(false);
   });
 
   it("the cookie origin check ships verbatim, and is mounted, with an OIDC sign-in only", async () => {

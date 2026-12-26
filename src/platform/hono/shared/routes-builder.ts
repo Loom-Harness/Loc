@@ -869,10 +869,11 @@ const queryMismatch = (kind: QueryParamMismatchKind): string =>
  *  query mismatch sentence. */
 const QUERY_DATE = `z.string().date(${queryMismatch("date")})`;
 
-/** A required `json` value.  `z.unknown()` alone accepts `undefined`, so a
- *  request that omits the field would pass, and the served document would call
- *  it optional.  An optional one adds `.nullish()` back. */
-const REQUIRED_JSON = "z.unknown().nonoptional()";
+/** A required `json` value the server answers.  `z.unknown()` alone accepts
+ *  `undefined`, so the served document would call it optional.  An optional one
+ *  adds `.nullish()` back.  A request's is the kit's `JsonValue`, which also
+ *  bounds how deep it nests. */
+const ANSWERED_JSON = "z.unknown().nonoptional()";
 
 /** A number read off a query or path value.  `Number("")` is `0`, so an empty
  *  value is turned into one that does not parse and refused as the mismatch it
@@ -899,7 +900,7 @@ const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
   // A `guid` lands in a `uuid` column: a value that is none is a 422 here, not
   // a driver error.
   guid: T.UuidString,
-  json: REQUIRED_JSON,
+  json: T.JsonValue,
   File: FILE_REF_ZOD,
   // A request never carries the history entry record (`loom.audit-entry-position`).
   AuditEntry: "z.never()",
@@ -918,7 +919,7 @@ export const BODY_PRIMITIVE: Record<WirePrimitive, string> = {
   datetime: BODY_DATETIME,
   date: BODY_DATE,
   guid: T.UuidString,
-  json: REQUIRED_JSON,
+  json: T.JsonValue,
   File: FILE_REF_ZOD,
   // A request never carries the history entry record (`loom.audit-entry-position`).
   AuditEntry: "z.never()",
@@ -943,7 +944,7 @@ export const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   datetime: "z.string()",
   date: "z.string()",
   guid: RESPONSE_UUID,
-  json: REQUIRED_JSON,
+  json: ANSWERED_JSON,
   File: FILE_REF_ZOD,
   // The entry schema the history route serves (`audit/history.ts`).
   AuditEntry: T.AuditEntryResponse,

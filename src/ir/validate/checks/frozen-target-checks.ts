@@ -572,7 +572,9 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           (h) =>
             routedPagedRun(h) &&
             h.params.some((p) =>
-              requestRecordFor(p.type, ctx)?.fields.some((f) => pagingControls(h).includes(f.name)),
+              requestRecordFor(p.type, ctx)?.fields.some((f) =>
+                pagingControls(h).some((c) => c === f.name),
+              ),
             ),
         )
         .map((h) => ({

@@ -139,7 +139,8 @@ describe("node wire-policy census — ingress", () => {
     string: /^(z\.string\(\)|moneySchema|.*UuidString\b)/,
     boolean: /^z\.boolean\(\)/,
     object: /^z\.object\(/,
-    any: /^z\.unknown\(\)/,
+    // Any value; the shared schema bounds only how deep it nests.
+    any: /^JsonValue$/,
   };
 
   // `AuditEntry` is never a body field (`loom.audit-entry-position`), so its

@@ -1,0 +1,204 @@
+// A handler that changes a row and then removes it: the change is saved while the
+// row is there (its event is raised, its history row written), then the row goes.
+//
+//   - changed, then removed, in one list                       (Close)
+//   - changed, then removed on one side of an `if`             (CloseIf)
+//   - changed and removed in the same branch                   (CloseIn)
+//   - changed on one side, removed on the other                (CloseOr)
+//   - changed and removed per turn of a loop                   (CloseAll)
+//   - created, then removed                                    (Probe)
+//   - changed by an operation that can refuse, removed in the arm of its answer
+//                                                              (Settle)
+//   - changed and saved, then a `fail` before the removal      (CloseEmpty)
+system ChangeThenRemove {
+  subdomain Banking {
+    context Accounts has handlers {
+      aggregate Account is optimisticallyConcurrent, has crud {
+        name: string
+        note: string
+        operation rename(to: string) {
+          name := to
+          emit Renamed { account: id, name: to }
+        }
+        operation settle(by: string): string or Refused {
+          if by == "nobody" { fail Refused { reason: "nobody settles nothing" } }
+          note := by
+          emit Renamed { account: id, name: by }
+          return by
+        }
+      }
+      error Refused { reason: string }
+      event Renamed { account: Account id  name: string }
+      channel Names { carries: Renamed  delivery: broadcast  retention: ephemeral }
+
+      criterion Named(n: string) of Account = this.name == n
+
+      projection Renames keyed by account {
+        account: Account id
+        last: string
+        on(r: Renamed) { last := r.name }
+      }
+
+      commandHandler Close(accountId: Account id) {
+        let a = Account.get(accountId)
+        a.rename("closed")
+        Account.remove(a)
+      }
+      commandHandler CloseIf(accountId: Account id, gone: bool) {
+        let a = Account.get(accountId)
+        a.rename("closing")
+        if gone { Account.remove(a) }
+      }
+      commandHandler CloseIn(accountId: Account id, gone: bool) {
+        let a = Account.get(accountId)
+        if gone {
+          a.rename("closed inside")
+          Account.remove(a)
+        }
+      }
+      commandHandler CloseOr(accountId: Account id, gone: bool) {
+        let a = Account.get(accountId)
+        if gone { Account.remove(a) } else { a.rename("kept") }
+      }
+      commandHandler CloseEmpty(accountId: Account id): int or Refused {
+        let a = Account.get(accountId)
+        a.rename("closed empty")
+        if a.note == "" { Account.remove(a) } else { fail Refused { reason: "the account is in use" } }
+        return 1
+      }
+      commandHandler CloseAll(name: string) {
+        let all = Account.all(Named(name), page: { offset: 0, limit: 100 })
+        for a in all {
+          a.rename("swept")
+          Account.remove(a)
+        }
+      }
+      commandHandler Probe(name: string): Account id {
+        let a = Account.create(name: name, note: "")
+        Account.remove(a)
+        return a.id
+      }
+      commandHandler Settle(accountId: Account id, by: string): string or Refused {
+        let a = Account.get(accountId)
+        let r = a.settle(by)
+        match r {
+          string s => { Account.remove(a)  return s }
+          Refused e => { fail e }
+        }
+      }
+    }
+  }
+  api BankApi has routes(of: Banking) {
+    httpStatus Refused -> 422
+    route POST "/accounts/{accountId}/close" -> Accounts.Close
+    route POST "/accounts/{accountId}/close-if" -> Accounts.CloseIf
+    route POST "/accounts/{accountId}/close-in" -> Accounts.CloseIn
+    route POST "/accounts/{accountId}/close-or" -> Accounts.CloseOr
+    route POST "/accounts/{accountId}/close-empty" -> Accounts.CloseEmpty
+    route POST "/sweeps" -> Accounts.CloseAll
+    route POST "/probes" -> Accounts.Probe
+    route POST "/accounts/{accountId}/settle-up" -> Accounts.Settle
+  }
+  storage pg { type: postgres }
+  resource state { for: Accounts, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Accounts]
+    dataSources: [state]
+    serves: BankApi
+    port: 4000
+  }
+
+  // `Renames` outlives the row, so it shows that the change was saved and its event
+  // raised before the row went.
+  test e2e "a changed row is saved, then removed" against d {
+    let a = BankApi.createAccount(name: "a", note: "")
+    BankApi.close(accountId: a.id)
+    expect(BankApi.getAccountById(id: a.id)).toThrow(404)
+    expect(BankApi.getRenames(key: a.id).last).toBe("closed")
+    expect(BankApi.close(accountId: a.id)).toThrow(404)
+  }
+
+  test e2e "a removal on one side of an if" against d {
+    let gone = BankApi.createAccount(name: "a", note: "")
+    BankApi.closeIf(accountId: gone.id, gone: true)
+    expect(BankApi.getAccountById(id: gone.id)).toThrow(404)
+    expect(BankApi.getRenames(key: gone.id).last).toBe("closing")
+    let kept = BankApi.createAccount(name: "b", note: "")
+    BankApi.closeIf(accountId: kept.id, gone: false)
+    expect(BankApi.getAccountById(id: kept.id).name).toBe("closing")
+    expect(BankApi.getRenames(key: kept.id).last).toBe("closing")
+  }
+
+  test e2e "a change and a removal in one branch" against d {
+    let gone = BankApi.createAccount(name: "a", note: "")
+    BankApi.closeIn(accountId: gone.id, gone: true)
+    expect(BankApi.getAccountById(id: gone.id)).toThrow(404)
+    expect(BankApi.getRenames(key: gone.id).last).toBe("closed inside")
+    let kept = BankApi.createAccount(name: "b", note: "")
+    BankApi.closeIn(accountId: kept.id, gone: false)
+    expect(BankApi.getAccountById(id: kept.id).name).toBe("b")
+  }
+
+  test e2e "a removal on one side and a change on the other" against d {
+    let gone = BankApi.createAccount(name: "a", note: "")
+    BankApi.closeOr(accountId: gone.id, gone: true)
+    expect(BankApi.getAccountById(id: gone.id)).toThrow(404)
+    expect(BankApi.getRenames(key: gone.id)).toThrow(404)
+    let kept = BankApi.createAccount(name: "b", note: "")
+    BankApi.closeOr(accountId: kept.id, gone: false)
+    expect(BankApi.getAccountById(id: kept.id).name).toBe("kept")
+  }
+
+  test e2e "a change and a removal per turn of a loop" against d {
+    let one = BankApi.createAccount(name: "dust", note: "")
+    let two = BankApi.createAccount(name: "dust", note: "")
+    let other = BankApi.createAccount(name: "gold", note: "")
+    BankApi.closeAll(name: "dust")
+    expect(BankApi.getAccountById(id: one.id)).toThrow(404)
+    expect(BankApi.getAccountById(id: two.id)).toThrow(404)
+    expect(BankApi.getRenames(key: one.id).last).toBe("swept")
+    expect(BankApi.getRenames(key: two.id).last).toBe("swept")
+    expect(BankApi.getAccountById(id: other.id).name).toBe("gold")
+  }
+
+  test e2e "a created row that is removed again" against d {
+    let probed = BankApi.probe(name: "probe")
+    expect(BankApi.getAccountById(id: probed.id)).toThrow(404)
+  }
+
+  test e2e "a removal in the arm of an operation that can refuse" against d {
+    let gone = BankApi.createAccount(name: "a", note: "")
+    expect(BankApi.settle(accountId: gone.id, by: "Ada").value).toBe("Ada")
+    expect(BankApi.getAccountById(id: gone.id)).toThrow(404)
+    expect(BankApi.getRenames(key: gone.id).last).toBe("Ada")
+    let kept = BankApi.createAccount(name: "b", note: "")
+    expect(BankApi.settle(accountId: kept.id, by: "nobody")).toThrow(422)
+    expect(BankApi.getAccountById(id: kept.id).note).toBe("")
+  }
+
+  test e2e "a `fail` in place of the removal keeps the row as it was" against d {
+    let gone = BankApi.createAccount(name: "a", note: "")
+    BankApi.closeEmpty(accountId: gone.id)
+    expect(BankApi.getAccountById(id: gone.id)).toThrow(404)
+    expect(BankApi.getRenames(key: gone.id).last).toBe("closed empty")
+    let kept = BankApi.createAccount(name: "b", note: "in use")
+    expect(BankApi.closeEmpty(accountId: kept.id)).toThrow(422)
+    expect(BankApi.getAccountById(id: kept.id).name).toBe("b")
+    expect(BankApi.getRenames(key: kept.id)).toThrow(404)
+  }
+
+  // The derived routes of the same aggregate, so each route has a caller.
+  test e2e "the derived routes" against d {
+    let a = BankApi.createAccount(name: "x", note: "")
+    BankApi.updateAccount(id: a.id, name: "y", note: "n")
+    BankApi.renameAccount(id: a.id, to: "z")
+    expect(BankApi.getAccountById(id: a.id).name).toBe("z")
+    expect(BankApi.settleAccount(id: a.id, by: "Bo").value).toBe("Bo")
+    expect(BankApi.listRenames().items.count()).toBeGreaterThan(0)
+    let n = BankApi.listAccounts().total
+    BankApi.destroyAccount(id: a.id)
+    expect(BankApi.listAccounts().total).toBe(n - 1)
+  }
+}
+language Domain { term Account { plural: Accounts } }

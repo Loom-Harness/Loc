@@ -84,8 +84,8 @@ describe("node folded projection — a value-object row field", () => {
         // BOTH directly and through `Audit`.
         expect(proj).toContain("const StampSchema = z.object({");
         expect(proj).toContain("const AuditSchema = z.object({");
-        expect(proj).toContain("  st: z.lazy(() => StampSchema).nullish(),");
-        expect(proj).toContain("  au: z.lazy(() => AuditSchema).nullish(),");
+        expect(proj).toContain("  st: StampSchema,");
+        expect(proj).toContain("  au: AuditSchema,");
         // A nested value object's schema references its child's, so the child
         // must be declared FIRST or the const is used before initialisation.
         expect(proj.indexOf("const StampSchema")).toBeLessThan(proj.indexOf("const AuditSchema"));
@@ -95,16 +95,16 @@ describe("node folded projection — a value-object row field", () => {
         const files = await generateSystemFiles(SOURCE(persistence));
         const wire = files.get("d/host/projections.wire.ts")!;
         const iso = (at: string) => `(${at}! as Date).toISOString().replace(/\\.000Z$/, "Z")`;
-        // Null when never written: absent exactly when every leaf it requires is
-        // NULL (`absenceProbe`).  A required one is no different: a row folded
-        // before the field was added holds NULL in its leaves.
-        for (const f of ["st", "seen"])
-          expect(wire).toContain(
-            `${f}: r.${f}AtTime == null && r.${f}Who == null ? null : { atTime: ${iso(`r.${f}AtTime`)}, who: r.${f}Who! }`,
-          );
+        // An optional one is null when never written: absent exactly when every leaf
+        // it requires is NULL (`absenceProbe`).  A required one is always there: the
+        // fold seeds it, and a migration that adds the field fills the stored rows.
+        expect(wire).toContain(`st: { atTime: ${iso("r.stAtTime")}, who: r.stWho! }`);
+        expect(wire).toContain(
+          `seen: r.seenAtTime == null && r.seenWho == null ? null : { atTime: ${iso("r.seenAtTime")}, who: r.seenWho! }`,
+        );
         // Nested, and not double-guarded.
         expect(wire).toContain(
-          `? null : { made: { atTime: ${iso("r.auMadeAtTime")}, who: r.auMadeWho! }, note: `,
+          `au: { made: { atTime: ${iso("r.auMadeAtTime")}, who: r.auMadeWho! }, note: `,
         );
         // The spread cannot serve this shape: it would ship the LEAF props and no
         // `st` at all.

@@ -16,6 +16,7 @@ import {
   bodyIsolation,
   byIdLoadScope,
   handlerScope,
+  LIVE_SAVES,
   savesOwedAtExit,
 } from "../../../../ir/plan/index.js";
 import { handlerConcurrency, routeConcurrency } from "../../../../ir/plan/route-concurrency.js";
@@ -281,7 +282,9 @@ export function routeBody(at: {
     out.push(...chunk);
     if (i === cc?.loadIndex && !acts.checksVersionInAct) out.push(...versionLines("    "));
   });
-  out.push(...announcer.exitSaves(savesOwedAtExit(h.statements, h.savesAtExit), "    "));
+  out.push(
+    ...announcer.exitSaves(savesOwedAtExit(h.statements, h.savesAtExit, LIVE_SAVES), "    "),
+  );
   out.push(...carried.tail);
   const idObject = success.body === "id-object";
   const type = hasReturn ? h.returnType : undefined;

@@ -6,6 +6,8 @@
 import { describe, expect, it } from "vitest";
 import {
   deferredCreates,
+  FROZEN_SAVES,
+  LIVE_SAVES,
   type ParentFirstSaves,
   parentFirstSaves,
   withParentFirstSaves,
@@ -48,7 +50,7 @@ const FIXTURE = `
 describe("parentFirstSaves", () => {
   it("saves the created parent before the loop and drops its exit save", async () => {
     const wf = await fanOut(FIXTURE);
-    const plan = parentFirstSaves(wf.statements, wf.savesAtExit);
+    const plan = parentFirstSaves(wf.statements, wf.savesAtExit, LIVE_SAVES);
     const loopAt = wf.statements.findIndex((s) => s.kind === "for-each");
     expect([...plan.before.keys()]).toEqual([loopAt]);
     expect(plan.before.get(loopAt)?.map((s) => s.name)).toEqual(["b"]);
@@ -62,7 +64,7 @@ describe("parentFirstSaves", () => {
       'label: s.label)\n      }\n      b.rename("done")',
     );
     const wf = await fanOut(changed);
-    const plan = parentFirstSaves(wf.statements, wf.savesAtExit);
+    const plan = parentFirstSaves(wf.statements, wf.savesAtExit, LIVE_SAVES);
     expect(plan.before.size).toBe(1);
     expect(plan.remaining.map((s) => s.name)).toEqual(["b"]);
   });
@@ -70,17 +72,17 @@ describe("parentFirstSaves", () => {
   it("saves nothing early when the loop writes no rows or never reads the parent", async () => {
     const unread = FIXTURE.replace("parent: string(b.id)", 'parent: "none"');
     const wf = await fanOut(unread);
-    expect(parentFirstSaves(wf.statements, wf.savesAtExit).before.size).toBe(0);
+    expect(parentFirstSaves(wf.statements, wf.savesAtExit, LIVE_SAVES).before.size).toBe(0);
   });
 
   it("hands a nesting statement only the saves it still owes", async () => {
     const wf = await fanOut(FIXTURE);
     const loop = wf.statements.find((s) => s.kind === "for-each");
     expect(loop).toBeDefined();
-    expect(withParentFirstSaves(loop!)).toMatchObject({ kind: "for-each" });
+    expect(withParentFirstSaves(loop!, LIVE_SAVES)).toMatchObject({ kind: "for-each" });
     // A statement that nests no body comes back unchanged.
     const first = wf.statements[0]!;
-    expect(withParentFirstSaves(first)).toBe(first);
+    expect(withParentFirstSaves(first, LIVE_SAVES)).toBe(first);
   });
 });
 
@@ -112,8 +114,10 @@ language Domain { term Bin { plural: Bins } }`;
     });
     const loop = wf.statements.find((s) => s.kind === "for-each");
     return {
-      ...named(parentFirstSaves(wf.statements, wf.savesAtExit)),
-      ...(loop ? { loop: named(parentFirstSaves(loop.body, loop.savesPerIteration)) } : {}),
+      ...named(parentFirstSaves(wf.statements, wf.savesAtExit, LIVE_SAVES)),
+      ...(loop
+        ? { loop: named(parentFirstSaves(loop.body, loop.savesPerIteration, LIVE_SAVES)) }
+        : {}),
     };
   };
   const GET = "let a = Bin.get(b)";
@@ -207,5 +211,50 @@ describe("deferredCreates", () => {
     const read = GUARD.replace("Bin.get(b)", "Bin.get(r.id)");
     const wf = await handlerNamed(read, "settle");
     expect(deferredCreates(wf.statements, wf.savesAtExit)).toEqual([]);
+  });
+});
+
+// Gate for the rule that a row is saved before the statement that removes it.
+describe("a changed row that is removed", () => {
+  const body = (text: string): Promise<CommandHandlerIR> =>
+    fanOut(`
+      context Fanout {
+        aggregate Node has crud {
+          label: string
+          operation rename(to: string) { label := to }
+        }
+        commandHandler fanOut(a: Node id, gone: bool) {
+          let x = Node.get(a)
+          ${text}
+        }
+      }
+      language Domain { term Node { plural: Nodes } }`);
+  const placed = (plan: ParentFirstSaves) => ({
+    before: [...plan.before].map(([at, entries]) => [at, entries.map((e) => e.name)]),
+    remaining: plan.remaining.map((e) => e.name),
+  });
+
+  it("is saved just before the removal, and not at the end", async () => {
+    const h = await body('x.rename("bye")  Node.remove(x)');
+    const plan = parentFirstSaves(h.statements, h.savesAtExit, LIVE_SAVES);
+    expect(placed(plan)).toEqual({ before: [[2, ["x"]]], remaining: [] });
+  });
+
+  it("is saved before a branch that removes it", async () => {
+    const h = await body('x.rename("bye")  if gone { Node.remove(x) }');
+    const plan = parentFirstSaves(h.statements, h.savesAtExit, LIVE_SAVES);
+    expect(placed(plan)).toEqual({ before: [[2, ["x"]]], remaining: [] });
+  });
+
+  it("owes nothing when nothing changed it", async () => {
+    const h = await body("if gone { Node.remove(x) }");
+    const plan = parentFirstSaves(h.statements, h.savesAtExit, LIVE_SAVES);
+    expect(placed(plan)).toEqual({ before: [], remaining: [] });
+  });
+
+  it("is saved at the end on a frozen target", async () => {
+    const h = await body('x.rename("bye")  Node.remove(x)');
+    const plan = parentFirstSaves(h.statements, h.savesAtExit, FROZEN_SAVES);
+    expect(placed(plan)).toEqual({ before: [], remaining: ["x"] });
   });
 });

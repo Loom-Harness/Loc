@@ -77,8 +77,9 @@ export const messages = {
     operation: unknown;
     arg: unknown;
     params: unknown;
+    suggestion?: unknown;
   }) =>
-    `${p.site} calls \`${p.api}.${p.operation}(…)\` with '${p.arg}', which is no parameter of that operation.  Its parameters: ${p.params}.`,
+    `${p.site} calls \`${p.api}.${p.operation}(…)\` with '${p.arg}', which is no parameter of that operation.${didYouMean(p.suggestion)}  Its parameters: ${p.params}.`,
   "loom.api-call-argument#wrong-id": (p: {
     site: unknown;
     api: unknown;

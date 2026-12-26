@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { PAGED_QUERY_PARAMS } from "../../src/ir/stdlib/generics.js";
+import { pageRouteOperationsOf } from "../../src/ir/util/route-operations.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -76,8 +77,16 @@ describe("loom.paged-param-reserved", () => {
   });
 
   it.each([
-    "pageNo",
     "sortKey",
+    "sortDir",
+  ])("refuses '%s', the name a call gives the control", async (name) => {
+    const diags = await reserved(findModel(name));
+    expect(diags.map((d) => d.message)).toEqual([expect.stringContaining(`parameter '${name}'`)]);
+  });
+
+  it.each([
+    "pageNo",
+    "sorting",
     "direction",
     "rank",
     "pages",
@@ -103,7 +112,7 @@ describe("loom.paged-param-reserved", () => {
 
   it.each([
     "page: int  pageSize: int",
-    "page: int?  pageSize: int?  sort: string?  dir: string?",
+    "page: int?  pageSize: int?  sortKey: string?  sortDir: string?",
   ])("takes `%s` in the query record as the paging parameters themselves", async (fields) => {
     expect(await reserved(recordModel(fields))).toEqual([]);
   });
@@ -111,6 +120,8 @@ describe("loom.paged-param-reserved", () => {
   it.each([
     ["a field that only spells like one", "page_size: int", "Write it as 'pageSize'"],
     ["another type", "page: string", "Declare it 'page: int'"],
+    ["the query key of the sort column", "sort: string?", "Write 'sortKey: string'"],
+    ["the query key of the direction", "dir: string?", "Write 'sortDir: string'"],
     ["a default", "pageSize: int = 50", "with no default"],
   ])("refuses %s", async (_label, fields, text) => {
     const diags = await reserved(recordModel(fields));
@@ -123,7 +134,7 @@ describe("loom.paged-param-reserved", () => {
   });
 
   it("refuses a sort field on a read that answers in its own order", async () => {
-    const src = recordModel("page: int  sort: string")
+    const src = recordModel("page: int  sortKey: string")
       .replace("Thing paged", "Totals paged")
       .replace("let r = Thing.all(Ranked(query.min))", "let r = Totals.all()")
       .replace(
@@ -143,6 +154,16 @@ describe("loom.paged-param-reserved", () => {
     expect(await reserved(src)).toEqual([]);
   });
 
+  it("refuses the query key as the parameter of a hand-written body", async () => {
+    const src = handlerModel("sort", "min").replace(
+      / \{\s*let r = Thing\.all\(Ranked\(sort\)\)\s*return r\s*\}/,
+      " extern",
+    );
+    expect(src).toContain("Thing paged extern");
+    const diags = await reserved(src);
+    expect(diags.map((d) => d.message)).toEqual([expect.stringContaining("Write 'sortKey: ")]);
+  });
+
   it("refuses a criterion parameter a paged queryHandler threads into its synthesized find", async () => {
     const diags = await reserved(handlerModel("min", "page"));
     expect(diags).toHaveLength(1);
@@ -152,5 +173,53 @@ describe("loom.paged-param-reserved", () => {
 
   it("stays silent on a paged queryHandler + criterion with free names", async () => {
     expect(await reserved(handlerModel("min", "floor"))).toEqual([]);
+  });
+});
+
+// Gate for the one spelling of the sort pair in a model: a page or a `test e2e`
+// names `sortKey` / `sortDir` on every paged operation, and the request carries
+// `sort` / `dir`.
+describe("the sort pair of a paged operation", () => {
+  const model = (args: string) =>
+    handlerModel("min", "min").replace(
+      /\}$/,
+      `  ui Web { framework: react
+    page Home { route: "/" state { k: string = "name"  dir: string = "asc" }
+      body: QueryView { of: A.listRanked(min: 1, ${args}), data: ts => Text { string(ts.length) } } }
+  }
+}`,
+    );
+
+  it("is `sortKey` and `sortDir` on a call, `sort` and `dir` on the wire", async () => {
+    const { model: ast } = await parseString(model("sortKey: k, sortDir: dir"), {
+      validate: false,
+    });
+    const loom = enrichLoomModel(lowerModel(ast));
+    expect(validateLoomModel(loom).filter((d) => d.severity === "error")).toEqual([]);
+    const sys = loom.systems[0]!;
+    const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+    const op = pageRouteOperationsOf(sys.apis[0]!.routes, contexts).find(
+      (o) => o.id === "listRanked",
+    )!;
+    expect(op.params.map((p) => [p.name, p.wire])).toEqual([
+      ["min", "min"],
+      ["page", "page"],
+      ["pageSize", "pageSize"],
+      ["sortKey", "sort"],
+      ["sortDir", "dir"],
+    ]);
+  });
+
+  it("names the word to write when a call passes the query key", async () => {
+    const { model: ast } = await parseString(model("sortKey: k, dir: dir"), { validate: false });
+    const messages = validateLoomModel(enrichLoomModel(lowerModel(ast)))
+      .filter((d) => d.severity === "error")
+      .map((d) => d.message);
+    expect(messages).toEqual([expect.stringContaining("Did you mean 'sortDir'?")]);
+  });
+
+  it("names the word to write for a `sort:` slot holding a text", async () => {
+    const { errors } = await parseString(model('sort: "name"'), { validate: true });
+    expect(errors.join("\n")).toContain("'sortKey:'");
   });
 });
