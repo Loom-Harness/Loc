@@ -190,7 +190,7 @@ language Domain { term Order { plural: Orders } }
     // `block`/`indent`). It must come out multi-line and indented instead.
     const listBody = result.slice(result.indexOf("page List"), result.indexOf("page New"));
     expect(listBody.split("\n").length).toBeGreaterThan(5);
-    expect(listBody).toMatch(/\n\s+Column\(/);
+    expect(listBody).toMatch(/\n\s+Column \{/);
     for (const line of listBody.split("\n")) expect(line.length).toBeLessThanOrEqual(120);
     // And the source re-parses cleanly:
     const reparse = await validate(result);

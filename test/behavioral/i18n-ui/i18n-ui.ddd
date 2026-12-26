@@ -68,7 +68,7 @@ system Ledgerfront {
       state { q: string = "" }
       body: QueryView {
         of: BillingApi.Invoice.all,
-        data: rows => Table { Column { "Label", o => o.label }, rows: rows, filter: q }
+        paged: true, data: rows => Table { Column { "Label", o => o.label }, rows: rows.items, filter: q }
       }
     }
   }

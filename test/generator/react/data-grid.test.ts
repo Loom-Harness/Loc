@@ -284,8 +284,8 @@ describe("DataGrid — row selection", () => {
 describe("DataGrid — Table is untouched", () => {
   it("a plain Table still renders inline, with no child component", async () => {
     const page = await genPage(
-      `QueryView { of: SalesApi.Customer.all, data: rows => Table {
-        Column { "Name", o => o.name }, rows: rows } }`,
+      `QueryView { of: SalesApi.Customer.all, paged: true, data: rows => Table {
+        Column { "Name", o => o.name }, rows: rows.items } }`,
     );
     expect(page).not.toContain("useReactTable");
     expect(page).not.toContain("@tanstack/react-table");

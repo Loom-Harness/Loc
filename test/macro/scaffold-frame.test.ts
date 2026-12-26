@@ -219,9 +219,16 @@ describe("the scaffolded frame", () => {
   });
 
   it("leaves out a page no typed link can name", async () => {
-    // `Card()` is the primitive, so no link opens the page.
+    // `Desk()` is the component, so no link opens the page.
+    const page = `page Desk { route: "/desk" title: "Desk" body: Text { "x" } }`;
+    expect(await frameOf({ body: page })).toContain("Desk()");
+    const body = `component Desk() { body: Text { "x" } } ${page}`;
+    expect(await frameOf({ body })).not.toContain("Desk()");
+  });
+
+  it("links a page that shares an element's name", async () => {
     const body = `page Card { route: "/card" title: "Card" body: Text { "x" } }`;
-    expect(await frameOf({ body })).not.toContain("/card");
+    expect(await frameOf({ body })).toContain("Card()");
   });
 
   it("writes one frame that links both when two calls scaffold one ui", async () => {

@@ -52,6 +52,7 @@ import type { TypeIR } from "../../src/ir/types/loom-ir.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import {
   type Expression,
+  isBuilderCall,
   isExpression,
   isMemberSuffix,
   isNameRef,
@@ -296,6 +297,12 @@ function irKey(t: TypeIR | undefined): string {
   }
 }
 
+/** A page element a macro built: the pass types it a slot, and the IR names the
+ *  element (`rec:Stack`, design §D7).  It has no source text, so its count would
+ *  say how much a scaffold writes and nothing about the document. */
+const isBuiltElement = (node: Expression, pass: string, ir: string): boolean =>
+  isBuilderCall(node) && !node.$cstNode && pass === "slot" && ir === `rec:${node.type}`;
+
 type Klass =
   | "declaration-name"
   | "agree"
@@ -536,7 +543,7 @@ async function differential(): Promise<Tally> {
           bump(tally.unresolvedNames, `UNREACHED ${node.$type} ${key} ${node.$container?.$type}`);
         } else if (nt.kind === "unknown" && nt.cause === "not-a-value") klass = "declaration-name";
         else if (irk === undefined) klass = "not-lowered";
-        else if (neu === irk) klass = "agree";
+        else if (neu === irk || isBuiltElement(node, neu, irk)) klass = "agree";
         else if (nt.kind === "unknown" && irk === "p:string") klass = "nobody-knows";
         else if (inTestBody(node)) klass = "test-statement";
         else klass = "ir-differs";

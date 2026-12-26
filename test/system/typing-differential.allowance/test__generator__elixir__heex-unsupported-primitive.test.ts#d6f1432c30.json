@@ -1,0 +1,3 @@
+{
+  "test/generator/elixir/heex-unsupported-primitive.test.ts#d6f1432c30 :: ir-differs": {"n": 4, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

@@ -100,6 +100,7 @@ describe("printStmt — match statement arms", () => {
 describe("printExpr — lambda block bodies", () => {
   const SRC = `system D {
   ui U {
+    component GoButton(label: string, onClick: action) { body: Button { label, onClick: onClick } }
     page P {
       route: "/p"
       state { count: int = 0 }

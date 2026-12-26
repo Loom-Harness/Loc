@@ -27,7 +27,7 @@ system Cu {
   ui Web {
     framework: ${framework}
     component Greeting(label: string) {
-      body: Text { "Hi " + currentUser.role + " " + label }
+      body: Text { \`Hi {currentUser.role} {label}\` }
     }
     page Home {
       route: "/"

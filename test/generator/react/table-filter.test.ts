@@ -41,9 +41,9 @@ async function genPage(body: string, state = `state { q: string = "" }`) {
 describe("Table client-side filter (React)", () => {
   it("a `filter:` ref emits a controlled search box + an inline .filter()", async () => {
     const files = await genPage(
-      `QueryView { of: SalesApi.Customer.all, data: rows => Table {
+      `QueryView { of: SalesApi.Customer.all, paged: true, data: rows => Table {
         Column { "Name", o => o.name },
-        rows: rows, filter: q } }`,
+        rows: rows.items, filter: q } }`,
     );
     const content = files.get("web/src/pages/x.tsx")!;
     // Controlled search input bound to the `q` state field.
@@ -84,9 +84,9 @@ describe("Table client-side filter (React)", () => {
 
   it("a Table without `filter:` is unaffected (no search box, no .filter chain)", async () => {
     const files = await genPage(
-      `QueryView { of: SalesApi.Customer.all, data: rows => Table {
+      `QueryView { of: SalesApi.Customer.all, paged: true, data: rows => Table {
         Column { "Name", o => o.name },
-        rows: rows } }`,
+        rows: rows.items } }`,
       `state { }`,
     );
     const content = files.get("web/src/pages/x.tsx")!;

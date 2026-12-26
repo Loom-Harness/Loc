@@ -63,7 +63,7 @@ system Shop {
       route: "/listing"
       body: QueryView {
         of: ShopApi.Product.all,
-        data: rows => Table { Column { "Sku", o => o.sku }, rows: rows }
+        paged: true, data: rows => Table { Column { "Sku", o => o.sku }, rows: rows.items }
       }
     }
   }

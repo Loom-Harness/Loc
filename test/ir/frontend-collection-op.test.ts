@@ -309,7 +309,7 @@ describe("loom.frontend-collection-op-unsupported — what it must NOT flag", ()
       await codes(`
       page X {
         route: "/x"
-        body: QueryView { of: A.Customer.all, data: rows => Table { Column { "Name", o => o.name }, rows: rows } }
+        body: QueryView { of: A.Customer.all, paged: true, data: rows => Table { Column { "Name", o => o.name }, rows: rows.items } }
       }`),
     ).not.toContain(CODE);
   });

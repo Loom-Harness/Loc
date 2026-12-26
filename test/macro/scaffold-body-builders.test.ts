@@ -452,7 +452,7 @@ describe("scaffold list/detail — the optimistic-concurrency counter stays off 
     expect(errors).toEqual([]);
     const release = findNode(model, "Aggregate", "Release");
     expect(scalarColumnsForAggregate(release).map((c) => c.name)).toEqual(["name", "version"]);
-    expect(printExpr(scaffoldDetails(release, links))).toContain(
+    expect(flat(printExpr(scaffoldDetails(release, links)))).toContain(
       "KeyValueRow { label(Release.version)",
     );
   });
