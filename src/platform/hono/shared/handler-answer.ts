@@ -40,6 +40,7 @@ import { renderModuleExpr } from "../../../generator/typescript/render-module-ex
 import { TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsErrorVariantExt } from "../../../generator/typescript/wire-policy-ts.js";
 import { isWorkflowSelfType } from "../../../ir/plan/index.js";
+import { holdsLong } from "../../../ir/plan/long-widening.js";
 import { aggregateWireMasked, projectionRowMasks } from "../../../ir/plan/mask-points.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
 import type {
@@ -315,20 +316,21 @@ function answerNames(t: TypeIR, ctx: EnrichedBoundedContextIR): string[] {
 
 /** `schema`, the 200 of an answer of type `t`, as a response holds it.  A value
  *  object's `secret` field is a member of the one component requests and
- *  responses share: `answers()` leaves it out of the response's type. */
+ *  responses share: `answers()` leaves it out of the response's type.  A
+ *  `long` in one is a `bigint` a request reads and text a response holds. */
 export function answerSchema(
   schema: string,
   t: TypeIR | undefined,
   ctx: EnrichedBoundedContextIR,
 ): string {
-  return t && namesSecret(t, ctx)
+  return t && namesRequestForm(t, ctx)
     ? `${ref(tsNamed(NODE_MODULES.writeOnly, "answers"))}(${schema})`
     : schema;
 }
 
 /** Whether the schema of an answer of type `t` names a value object with a
- *  `secret` field. */
-function namesSecret(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
+ *  `secret` field or a `long`. */
+function namesRequestForm(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
   const seeds = answerNames(t, ctx).flatMap((name) => {
     const agg = ctx.aggregates.find((a) => a.name === name) ?? partHome(name, ctx)?.agg;
     if (agg) return [agg, ...agg.parts].flatMap((e) => responseWireFor(ctx.payloads, e));
@@ -342,7 +344,9 @@ function namesSecret(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
     [...seeds.map((f) => f.type), ...answeredFieldTypes(t, ctx)],
     ctx.valueObjects,
   );
-  return ctx.valueObjects.some((v) => valueObjects.has(v.name) && v.fields.some(isWriteOnly));
+  return ctx.valueObjects.some(
+    (v) => valueObjects.has(v.name) && v.fields.some((f) => isWriteOnly(f) || holdsLong(f.type)),
+  );
 }
 
 /** The field types of the records an answer of type `t` is made of, and `t`

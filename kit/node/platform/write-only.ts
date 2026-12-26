@@ -27,10 +27,13 @@ type Marked<T> = [NonNullable<T>] extends [never]
     ? true
     : false;
 
-/** `T` without its write-only members, at any depth.  A class that spells its own
+/** `T` without its write-only members, at any depth, and each `bigint` a request
+ *  reads as the digits a response holds.  A class that spells its own
  *  JSON (`Decimal`, `Date`) is one value, not an object of members. */
 export type Answered<T> = T extends readonly (infer E)[]
   ? Answered<E>[]
+  : T extends bigint
+    ? string
   : T extends { toJSON(): unknown }
     ? T
     : T extends object
