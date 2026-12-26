@@ -1011,6 +1011,8 @@ operation rename(n: string) {
 
 `can o.op(args)` asks whether operation `op` would pass its own gates on the bound aggregate `o` for the current caller, without running it. It answers a `bool`. The gates are the operation's own — its signature `requires`, each `requires` its body starts with, and its `when` — checked in the order its route checks them: the `requires` gates that read no row, then the ones that read the row, then `when`. A later gate may therefore rely on an earlier one. An ungated operation answers `true`.
 
+Where a `policy` lets the caller read a row it may not write, the answer includes the write scope: the operation would answer 404 for that row, so `can` answers `false`. That reads the database, so there `can` stands only in a handler's or workflow's own statements: inside a lambda, or in a synchronous body, it is refused (`loom.can-write-scope`).
+
 ```ddd
 aggregate Order is optimisticallyConcurrent {
   code: string

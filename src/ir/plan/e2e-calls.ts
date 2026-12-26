@@ -23,7 +23,7 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import { macroNameOf } from "../types/origin.js";
-import { pagesInReadOrder } from "../util/paged-run.js";
+import { pagesInReadOrder, writtenPageControls } from "../util/paged-run.js";
 import { resolvedRouteOperations, workflowStartRoutes } from "../util/route-operations.js";
 import {
   apisServedBy,
@@ -149,9 +149,19 @@ const PAGING_WIRE: Readonly<Record<(typeof PAGING_CONTROLS)[number], string>> = 
   sortDir: "dir",
 };
 
-const pagingParams = (h: CommandHandlerIR | QueryHandlerIR): E2eParam[] =>
-  PAGING_CONTROLS.filter((name) => PAGING_WIRE[name] === name || !pagesInReadOrder(h)).map(
-    (name) => ({
+/** The paging controls `h`'s route reads beside its own parameters: a paged run's,
+ *  or a hand-written page's (`writtenPageControls`). */
+function pagingParams(
+  h: CommandHandlerIR | QueryHandlerIR,
+  ctx: BoundedContextIR,
+): readonly E2eParam[] {
+  const written = new Set(writtenPageControls(h, ctx).map((c) => c.name));
+  const read = (name: (typeof PAGING_CONTROLS)[number]): boolean =>
+    routedPagedRun(h)
+      ? PAGING_WIRE[name] === name || !pagesInReadOrder(h)
+      : written.has(PAGING_WIRE[name]);
+  return PAGING_CONTROLS.filter(read).map(
+    (name): E2eParam => ({
       name,
       type: {
         kind: "primitive",
@@ -162,6 +172,7 @@ const pagingParams = (h: CommandHandlerIR | QueryHandlerIR): E2eParam[] =>
       required: false,
     }),
   );
+}
 
 /** The operations `d` answers, over the apis it serves: per api its routes in
  *  written order, then its workflow starts. */
@@ -262,5 +273,5 @@ function routedParams(
       }),
     ),
   );
-  return routedPagedRun(handler) ? [...out, ...pagingParams(handler)] : out;
+  return [...out, ...pagingParams(handler, ctx)];
 }

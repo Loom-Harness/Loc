@@ -185,6 +185,11 @@ const NODE_POSITIONS: Readonly<Record<string, (t: string) => Point>> = {
   workflowState: (t) => ({
     body: `event E { h: H id f: ${t} } aggregate H is optimisticallyConcurrent { f: ${t} operation go() { emit E { h: id, f: f } } } workflow W { h: H id f: ${t} create(e: E) by e.h { f := e.f } }`,
   }),
+  /** A stored field handed back on: the state row's type must be the type
+   *  the member it goes into takes, the id it is keyed by included. */
+  workflowStateRead: (t) => ({
+    body: `event E { h: H id f: ${t} } event Done { h: H id f: ${t} } aggregate H is optimisticallyConcurrent { f: ${t} operation go() { emit E { h: id, f: f } } } workflow W { h: H id f: ${t} create(e: E) by e.h { f := e.f emit Done { h: h, f: f } } }`,
+  }),
   criterionParam: (t) => ({
     body: `aggregate H is optimisticallyConcurrent { f: ${t} } criterion By(v: ${t}) of H = f == v queryHandler L(v: ${t}): H[] { let r = H.all(By(v)) return r }`,
     routes: 'route GET "/l" -> C.L',

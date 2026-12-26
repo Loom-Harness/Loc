@@ -1,0 +1,221 @@
+{
+  "case": "embedded-root-value-objects",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/parcels",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/parcels/{id}",
+      "status": 200,
+      "body": {
+        "code": "P1",
+        "id": "<volatile:key>",
+        "origin": {
+          "geo": {
+            "lat": 1.5,
+            "lng": -2.25
+          },
+          "street": "Quai \"3\"",
+          "zone": "Outer"
+        },
+        "stops": [],
+        "via": null
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/parcels/{id}/add_stop",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/parcels/{id}",
+      "status": 200,
+      "body": {
+        "code": "P1",
+        "id": "<volatile:key>",
+        "origin": {
+          "geo": {
+            "lat": 1.5,
+            "lng": -2.25
+          },
+          "street": "Quai \"3\"",
+          "zone": "Outer"
+        },
+        "stops": [
+          {
+            "id": "<volatile:key>",
+            "sku": "A"
+          }
+        ],
+        "via": null
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/parcels/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/parcels/{id}",
+      "status": 200,
+      "body": {
+        "code": "P1",
+        "id": "<volatile:key>",
+        "origin": {
+          "geo": null,
+          "street": "Dock",
+          "zone": "Inner"
+        },
+        "stops": [
+          {
+            "id": "<volatile:key>",
+            "sku": "A"
+          }
+        ],
+        "via": {
+          "geo": {
+            "lat": 0,
+            "lng": 0
+          },
+          "street": "Hub",
+          "zone": "Outer"
+        }
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/parcels",
+      "status": 200,
+      "body": [
+        {
+          "code": "P1",
+          "id": "<volatile:key>",
+          "origin": {
+            "geo": null,
+            "street": "Dock",
+            "zone": "Inner"
+          },
+          "stops": [
+            {
+              "id": "<volatile:key>",
+              "sku": "A"
+            }
+          ],
+          "via": {
+            "geo": {
+              "lat": 0,
+              "lng": 0
+            },
+            "street": "Hub",
+            "zone": "Outer"
+          }
+        }
+      ]
+    },
+    {
+      "seq": 7,
+      "method": "DELETE",
+      "path": "/api/parcels/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/parcels/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Parcel {id} not found",
+        "instance": "/api/parcels/{id}",
+        "params": {
+          "type": "Sales.Parcel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "PATCH",
+      "path": "/api/parcels",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/parcels",
+        "instance": "/api/parcels",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/parcels",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/parcels",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/parcels/{id}/add_stop",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "sku is required",
+            "pointer": "/sku"
+          }
+        ],
+        "instance": "/api/parcels/{id}/add_stop",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

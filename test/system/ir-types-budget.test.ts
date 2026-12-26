@@ -84,7 +84,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `exists` carries `forWrite` (only on `for write`), `read` (only in an
   // in-app gate position; a query-position quantifier has no read) and
   // `ignoring` (only on the registry's derived member read); a `paren`
-  // carries `can` only where a permission query `can o.op()` lowered to it, and
+  // carries `can` only where a permission query `can o.op()` lowered to it (its
+  // `row` is absent where the query asks about a lambda's parameter), and
   // `exposed` only where the author wrote `exposed(…)`; a
   // page's api call carries `paged` only on a list read that answers one page and
   // `responseType` only on an explicit route, `answersId` only on a `create` call,
@@ -95,7 +96,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // where a constructed command leaves an optional field out.  A
   // variant arm carries `ok` only when it is the `Ok` arm of an operation that
   // answers nothing.
-  "expr.ts": 47,
+  "expr.ts": 48,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
