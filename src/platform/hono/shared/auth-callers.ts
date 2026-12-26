@@ -425,7 +425,7 @@ function renderInTenant(plan: CallersPlan): string[] {
           `    const id = String(user.${plan.idField});`,
           ...(isMember ? [`    if (${isMember.slice(4)}) {`] : ["    {"]),
           "      // Asked as the caller there, who has no role yet.",
-          "      const asking = principalScope(user, target, enteredFrom);",
+          `      const asking = principalScope(${plan.grants === "membership" ? "withRole(user, null)" : "{ ...user, role: null as string | null } as User"}, target, enteredFrom);`,
           "      const role = await lookups().roleIn(work.as(asking), id);",
           `      user = ${plan.grants === "membership" ? "withRole(user, role)" : "{ ...user, role } as User"};`,
           "    }",

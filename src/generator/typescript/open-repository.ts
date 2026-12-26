@@ -7,7 +7,7 @@ import { authModule, NODE_MODULES, repositoryModule } from "./layout.js";
 import { T } from "./ts-symbols.js";
 
 /** The repository class of `aggregate`. */
-export const repositorySymbol = (aggregate: string): ImportSymbol =>
+const repositorySymbol = (aggregate: string): ImportSymbol =>
   tsNamed(repositoryModule(aggregate), `${aggregate}Repository`);
 
 /** A reference to it. */
