@@ -35,11 +35,25 @@
     "operation POST /api/crate_shares/{id}/revoke": "sharedTenancyIdentity",
     "find GET /api/crate_shares": "sharedTenancyIdentity",
     "destroy DELETE /api/crates/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/crates/anywhere": "tenancyProvenByFixture",
     "destroy DELETE /api/letters/{id}": "sharedTenancyIdentity",
     "operation POST /api/letters/{id}/relabel": "sharedTenancyIdentity",
     "getById GET /api/letters/{id}": "sharedTenancyIdentity",
     "getById GET /api/crates/{id}": "tenancyProvenByFixture",
-    "operation POST /api/crates/{id}/relabel": "tenancyProvenByFixture"
+    "operation POST /api/crates/{id}/relabel": "tenancyProvenByFixture",
+    "explicitHandler DELETE /api/crates/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/letters/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/crate_shares/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/crate_shares": "sharedTenancyIdentity",
+    "explicitHandler GET /api/crates/{id}": "tenancyProvenByFixture",
+    "explicitHandler GET /api/crates": "sharedTenancyIdentity",
+    "explicitHandler GET /api/letters/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/letters": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler POST /api/crate_shares/{id}/revoke": "sharedTenancyIdentity",
+    "explicitHandler POST /api/crates/{id}/relabel": "tenancyProvenByFixture",
+    "explicitHandler POST /api/letters/{id}/relabel": "sharedTenancyIdentity"
   },
   "behavioural": {
     "xfail": {
