@@ -2,6 +2,7 @@
 // first segment the `gateway` message family owns (`../messages/gateway.ts`).
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.gateway-after-v1": "02-systems-and-topology.md#gateway-platform--gathers",
   "loom.gateway-gathers-misplaced": "02-systems-and-topology.md#gateway-platform--gathers",
   "loom.gateway-gathers-missing": "02-systems-and-topology.md#gateway-platform--gathers",
   "loom.gateway-clause-invalid": "02-systems-and-topology.md#gateway-platform--gathers",

@@ -80,6 +80,54 @@ end
 The Elixir backend keeps invariants in the schema's changeset (`base_changeset` / `update_changeset`, and the operation-persist pipe calls `validate_invariants/1` too), not in a hand-written assert method. A violated one surfaces as an invalid changeset → 422.
 ::: end
 
+### What a broken invariant answers
+
+Who broke the rule decides. A `create`, and an update that stores what the request carried, refuse the caller's values: **422**, also when the wire validator cannot judge the rule (a `private` rule, a money bound, a rule over a `derived` field or over a stored value the patch left out). An operation whose **body** leaves the aggregate in a state its `invariant` forbids has a bug: **500**, nothing is stored, and the answer does not name the rule. A part is only ever built by a body, so its own invariants answer 500 as well.
+
+A refusal the caller should expect is a `precondition` (422) or a `when` (409), written on the operation. An operation that leaned on the invariant to refuse its caller states that refusal itself; the invariant stays, as the promise the body keeps.
+
+Before — taking more than there is answers 500:
+
+```ddd
+aggregate Stock is optimisticallyConcurrent, has crud {
+  n: int
+  invariant notNegative: n >= 0
+  operation take(by: int) { n := n - by }
+}
+```
+
+After — it answers 422 and names `inStock`:
+
+```ddd
+aggregate Stock is optimisticallyConcurrent, has crud {
+  n: int
+  invariant notNegative: n >= 0
+  operation take(by: int) {
+    precondition inStock: n >= by
+    n := n - by
+  }
+}
+```
+
+```ts
+// node — <context>/stock.ts, before
+public take(by: number): void {
+  this._n = /* this._n - by, range-checked */;
+  assertKept("Stock.take", () => this._assertInvariants());   // InvariantError → 500
+}
+public update(n: number): void {
+  this._n = n;
+  this._assertInvariants();                                   // DomainError → 422
+}
+```
+
+```json
+{ "type": "about:blank", "title": "Internal Server Error", "status": 500, "detail": "internal",
+  "instance": "/api/stocks/{id}/take", "code": "problem.internal", "params": { "requestId": "…" } }
+```
+
+A returned `error` variant discards what the body wrote, so no invariant is checked before it: the declared error is answered, and nothing is stored or published. The frozen backends answer 422 for an operation body too.
+
 ### Naming a rule
 
 An `invariant`, a field `check` and a `precondition` each take an optional name, written with a colon before the predicate:
@@ -284,7 +332,7 @@ An unnamed rule carries no `code`, and its text is the generic message (`field.r
 
 ### A named rule at the domain floor — the same `errors[]` entry, with its code
 
-A rule the **wire** layer can evaluate answers the wire rung (below): 422 "Validation failed", one `errors[]` entry per field, each named rule carrying its identity-key `code`.  A rule that reads the aggregate's own **state** — a `precondition` relating a field to a parameter, an `invariant` an operation body breaks — is invisible to any request validator and trips at the **domain floor**.  A NAMED rule there answers the domain-floor status with **one** `errors[]` entry of the value-object shape above: the rule's message, the **same** `<Ctx>.<Owner>.rule.<name>` code the wire rung carries (so one catalog entry localises both rungs), and the pointer `/<field>` when the rule is single-field-shaped, `""` otherwise.  An unnamed rule keeps the plain domain floor — it has no code, and its text is the generic message.
+A rule the **wire** layer can evaluate answers the wire rung (below): 422 "Validation failed", one `errors[]` entry per field, each named rule carrying its identity-key `code`.  A rule that reads the aggregate's own **state** — a `precondition` relating a field to a parameter, an `invariant` a patch breaks against a value it left out — is invisible to any request validator and trips at the **domain floor**.  A NAMED rule there answers the domain-floor status with **one** `errors[]` entry of the value-object shape above: the rule's message, the **same** `<Ctx>.<Owner>.rule.<name>` code the wire rung carries (so one catalog entry localises both rungs), and the pointer `/<field>` when the rule is single-field-shaped, `""` otherwise.  An unnamed rule keeps the plain domain floor — it has no code, and its text is the generic message.
 
 ```ddd
 aggregate Account is optimisticallyConcurrent, has crud {
@@ -297,11 +345,10 @@ aggregate Account is optimisticallyConcurrent, has crud {
     precondition insufficientFunds: balance >= amount
     balance := balance - amount
   }
-  operation overdraw(amount: int) { balance := balance - amount }
 }
 ```
 
-With `locales/en/Demo.json` holding `Account.rule.insufficientFunds` → "Insufficient funds" and `Account.rule.balanceNonNegative` → "Balance cannot be negative", `POST /api/accounts/{id}/withdraw {"amount": 50}` on a balance of 12, and `overdraw` by the same amount, answer on all five backends (pinned by the `domain-floor-messages` wire golden):
+With `locales/en/Demo.json` holding `Account.rule.insufficientFunds` → "Insufficient funds" and `Account.rule.balanceUnderCeiling` → "Balance cannot exceed the ceiling", `POST /api/accounts/{id}/withdraw {"amount": 50}` on a balance of 12, and `POST /api/accounts/{id}/update {"ceiling": 5}`, answer on all five backends (pinned by the `domain-floor-messages` wire golden):
 
 ```json
 { "type": "about:blank", "title": "Unprocessable Entity", "status": 422,
@@ -309,8 +356,8 @@ With `locales/en/Demo.json` holding `Account.rule.insufficientFunds` → "Insuff
   "errors": [{ "pointer": "", "message": "Insufficient funds", "code": "Demo.Account.rule.insufficientFunds" }] }
 
 { "type": "about:blank", "title": "Unprocessable Entity", "status": 422,
-  "detail": "Balance cannot be negative", "instance": "/api/accounts/{id}/overdraw",
-  "errors": [{ "pointer": "/balance", "message": "Balance cannot be negative", "code": "Demo.Account.rule.balanceNonNegative" }] }
+  "detail": "Balance cannot exceed the ceiling", "instance": "/api/accounts/{id}/update",
+  "errors": [{ "pointer": "", "message": "Balance cannot exceed the ceiling", "code": "Demo.Account.rule.balanceUnderCeiling" }] }
 ```
 
 ::: tabs backend

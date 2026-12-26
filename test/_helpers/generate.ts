@@ -75,7 +75,7 @@ function assertModelVerifies(model: Model, context = ".ddd fixture"): void {
  * the orchestrator would have done with it.  A test asserting on that output is
  * asserting on output that does not exist in the product.
  */
-async function assertGeneratable(source: string): Promise<Model> {
+async function assertGeneratable(source: string, admit: readonly string[] = []): Promise<Model> {
   const { model, doc } = await parseString(source);
   const syntaxErrors = doc.parseResult.parserErrors;
   if (syntaxErrors.length) {
@@ -85,7 +85,9 @@ async function assertGeneratable(source: string): Promise<Model> {
         syntaxErrors.map((e) => `  ${e.message}`).join("\n"),
     );
   }
-  const astErrors = extractErrors(doc.diagnostics ?? []);
+  const astErrors = extractErrors(
+    (doc.diagnostics ?? []).filter((d) => !admit.includes(String(d.code))),
+  );
   if (astErrors.length) {
     throw new Error(
       `.ddd fixture has ${astErrors.length} AST-validation error(s) (phase ④) — ` +
@@ -161,6 +163,25 @@ export async function generateSystemFilesAndLoom(
   const { generateSystemsFromLoom } = await import("../../src/system/index.js");
   return { files: withHatchStubs(generateSystemsFromLoom(loom, withOverrides(source, {}))), loom };
 }
+
+/** The files and the enriched model of a system with a `platform: gateway`.
+ *  Version 1 refuses the gateway and keeps its emitters, so the refusal is the
+ *  one error such a model may have. */
+export async function generateGatewayFilesAndLoom(
+  source: string,
+  options: GenerateSystemOptions = {},
+): Promise<{ files: Map<string, string>; loom: EnrichedLoomModel }> {
+  const model = await assertGeneratable(source, ["loom.gateway-after-v1"]);
+  return {
+    files: withHatchStubs(generateSystems(model, withOverrides(source, options))),
+    loom: enrichLoomModel(lowerModel(model)),
+  };
+}
+
+export const generateGatewayFiles = async (
+  source: string,
+  options: GenerateSystemOptions = {},
+): Promise<Map<string, string>> => (await generateGatewayFilesAndLoom(source, options)).files;
 
 /** {@link generateSystemFiles}, with every python deployable also listed under
  *  the flat-layout paths the context-first tree replaced (see

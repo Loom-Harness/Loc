@@ -407,7 +407,7 @@ or change 'Asset' to sharedTable (TPH) in the binding's `inheritanceUsing:` map 
 
 Both strategies emit on **all five backends** (node/Hono, .NET, Phoenix, Python, Java). The one storage gate (`loom.tph-backend-unsupported`) fires only when a `sharedTable` hierarchy's context is hosted on **no DB backend** — there is no emission target — and suggests a DB host or `inheritanceUsing: ownTable`.
 
-**`tenantOwned` reaches every concrete.** A base's `is tenantOwned` applies to every subtype: each concrete's row carries the `tenant_id NOT NULL` column, the create stamps it and every read filters by it, with no marker on the concrete (D-INHERITED-CAPABILITIES). A subtype of a base without `tenantOwned` is shared data unless it carries `tenantOwned` itself.
+**`tenantOwned` reaches every concrete.** A base's `is tenantOwned` applies to every subtype: each concrete's row carries the `tenant_id NOT NULL` column, the create stamps it and every read filters by it, with no marker on the concrete (D-INHERITED-CAPABILITIES). A hierarchy is tenant data or shared data as a whole: `tenantOwned` on only some of the subtypes is refused (`loom.tenant-owned-partial-hierarchy`).
 
 **.NET EF hosts TPH filters on the root.** EF Core registers a query filter on the **root** entity type only, so under TPH the .NET backend hosts every `filter` in the hierarchy on the root config — a subtype's own one type-guarded (`!(x is Car) || !((Car)x).IsDeleted`) and name-prefixed — and reads every concrete from the root set (`_db.Vehicles.OfType<Car>()`), where EF translates the guard. A subtype filter may read a column only that subtype declares.
 

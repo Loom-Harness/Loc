@@ -1,0 +1,25 @@
+version 0
+system S {
+  user { id: string tenantId: string }
+  subdomain D {
+    tenancy using Org
+    context R has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.id == "a" }
+    }
+    context C has handlers {
+      abstract aggregate Party { name: string }
+      aggregate Person extends Party is tenantOwned { age: int }
+      aggregate Company extends Party { size: int }
+    }
+  }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  resource sr { for: R, kind: state, use: pg }
+  deployable d {
+    platform: node contexts: [C, R] dataSources: [st, sr] serves: A port: 4000
+    auth: required tenant: user.tenantId
+  }
+}
+language Domain { term Org { plural: Orgs } term Party { plural: Parties } term Person { plural: People } term Company { plural: Companies } }

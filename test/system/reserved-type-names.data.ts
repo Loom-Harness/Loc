@@ -215,6 +215,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "InProcessDispatchOptions",
     "Instance",
     "Intl",
+    "InvariantError",
     "Iterable",
     "Iterator",
     "JWTPayload",
