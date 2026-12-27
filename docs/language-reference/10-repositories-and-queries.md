@@ -34,10 +34,10 @@ if let q = Product.find(Pricey(floor)) { … }        // Product? — the first 
 let xs = Product.all(Pricey(floor))                  // Product[]
 ```
 
-On a `tenantOwned` aggregate a key is unique per tenant — `unique (tenantId, number)` — and a natural-key read names it **without** `tenantId`: the tenant floor already pins that column to the operating tenant (and `tenantId` is `internal`, so the author has no value to pass). A read that drops the floor with `ignoring tenantOwned` or `ignoring *` spans tenants, so it names the whole tuple.
+On a `tenantOwned` aggregate a key is unique per tenant — `unique (tenant, number)` — and a natural-key read names it **without** `tenant`: the tenant floor already pins that column to the operating tenant (and `tenant` is `internal`, so the author has no value to pass). A read that drops the floor with `ignoring tenantOwned` or `ignoring *` spans tenants, so it names the whole tuple.
 
 ```ddd
-aggregate Invoice is tenantOwned has crud { number: string  amountDue: int  unique (tenantId, number) }
+aggregate Invoice is tenantOwned has crud { number: string  amountDue: int  unique (tenant, number) }
 
 let i = Invoice.getBy(number: n)        // this tenant's invoice `n`
 ```

@@ -850,7 +850,7 @@ the conforming backends, and the fix that established it.
   `forApiRead` is the read-boundary projection over `wireShape`, and every read
   surface applies it.
 - **Trigger.** A GET on an aggregate carrying an `internal` field — for example
-  the `tenantId` that the `tenantOwned` capability injects
+  the `tenant` that the `tenantOwned` capability injects
   ([`tenancy.md`](tenancy.md)).
 - **Why it mattered.** The vanilla REST serializer projected the **raw**
   `wireShape` and never applied `forApiRead`, so a multi-tenant aggregate shipped
@@ -873,7 +873,7 @@ the conforming backends, and the fix that established it.
   `forApiRead(wireShape)`.
 - **Conforms.** node, dotnet, java, python, elixir.
 - **Provenance.** Found 2026-08-01 by the M-T9.11 gate on the elixir leg
-  (`tenancy-owned` `$.tenantId`). Tier: **behavioral**.
+  (`tenancy-owned` `$.tenant`). Tier: **behavioral**.
 
 ### RS-26 · An omitted UPDATE field is a client error, never a silent default
 - **Guarantee.** A field omitted from an operation body is **never** silently

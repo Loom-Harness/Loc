@@ -18,10 +18,6 @@ import { liveSourceFiles } from "../_helpers/live-sources.js";
 const SPELLERS: Record<string, string> = {
   "src/util/tenant-names.ts": "the names themselves",
   "src/cli/new-templates.ts": "model source: the `user { }` claim of a starter project",
-  "src/diagnostics/messages/auth.ts": "text that quotes the model an author writes",
-  "src/diagnostics/messages/migration.ts": "text that quotes the model an author writes",
-  "src/diagnostics/messages/removed.ts": "text that quotes the model an author writes",
-  "src/diagnostics/messages/tenancy.ts": "text that quotes the model an author writes",
 };
 
 /** Files that may read the constant instead of asking for an aggregate's field. */

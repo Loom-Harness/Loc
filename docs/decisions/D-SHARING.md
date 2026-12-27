@@ -85,7 +85,7 @@ already renders.
 6. **Who may share, and what a share opens.**
    - Creating or revoking a share needs `allow share on X [when …]` **and**
      write access to that row in the sharer's operating tenant — the unfold's
-     `requires exists X for write as x where x.id == <x> && x.tenantId ==
+     `requires exists X for write as x where x.id == <x> && x.tenant ==
      currentTenant` (403). A grantee cannot re-share.
    - A grant opens the row only: `mask unless` still applies by the grantee's
      own principal.
@@ -107,7 +107,7 @@ already renders.
 8. **A share is proven from the rule itself.** No marker names a share
    record: the compiler proves it. A share's every alternative holds an
    `exists S as s where …` whose `S`
-   - sits in the shared row's own tenant — `s.tenantId == x.tenantId` is a conjunct;
+   - sits in the shared row's own tenant — `s.tenant == x.tenant` is a conjunct;
    - names the caller — a conjunct compares a column of `s` with `currentUser`
      or `currentTenant`;
    - is written only by its own tenant — `S` is `tenantOwned` and no rule widens
@@ -134,10 +134,10 @@ context Catalog {
     user: guid                // the system's `user { id: … }` type: the principal has no aggregate to name
     write: bool
     revoked: bool = false
-    create(category: Category id, user: guid, write: bool) requires exists Category for write as x where x.id == category && x.tenantId == currentTenant {
+    create(category: Category id, user: guid, write: bool) requires exists Category for write as x where x.id == category && x.tenant == currentTenant {
       emit CategoryShared { share: id, category: category }
     }
-    operation revoke() requires exists Category for write as x where x.id == category && x.tenantId == currentTenant {
+    operation revoke() requires exists Category for write as x where x.id == category && x.tenant == currentTenant {
       revoked := true
       emit CategoryUnshared { share: id, category: category }
     }
@@ -145,14 +145,14 @@ context Catalog {
   event CategoryShared { share: CategoryShare id  category: Category id }
   event CategoryUnshared { share: CategoryShare id  category: Category id }
   policy CategoryGranteeIsMe(s: CategoryShare): bool =
-    !s.revoked && (s.user == currentUser.id && s.tenantId == currentTenant)
+    !s.revoked && (s.user == currentUser.id && s.tenant == currentTenant)
   policy CategorySharedWithMe(x: Category): bool =
-    exists CategoryShare as s where s.category == x.id && s.tenantId == x.tenantId && CategoryGranteeIsMe(s)
+    exists CategoryShare as s where s.category == x.id && s.tenant == x.tenant && CategoryGranteeIsMe(s)
   policy CategorySharing {
     allow read on CategoryShare as s where CategoryGranteeIsMe(s)   // a grantee sees the shares addressed to it
     allow read on Category as x where CategorySharedWithMe(x)
     allow write on Category as x where
-      exists CategoryShare as s where s.category == x.id && s.tenantId == x.tenantId && s.write && CategoryGranteeIsMe(s)
+      exists CategoryShare as s where s.category == x.id && s.tenant == x.tenant && s.write && CategoryGranteeIsMe(s)
   }
 
   // authored:
@@ -185,7 +185,7 @@ another tenant see the share rows addressed to it — and therefore what lets th
 `exists` inside `CategorySharedWithMe` find them under the scoping rule of item 3. No
 special case: the share aggregate is read through its own rules like any other.
 A share counts only when it sits in the shared row's own tenant
-(`s.tenantId == x.tenantId`): a share another tenant writes for a row it does not
+(`s.tenant == x.tenant`): a share another tenant writes for a row it does not
 own — or a grantee's re-share — opens nothing.
 
 **Validation (new `loom.*` codes; catalog text in the owning family).**

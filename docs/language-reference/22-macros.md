@@ -87,7 +87,7 @@ Five capabilities ship built in ([`src/macros/prelude.ts`](../../src/macros/prel
 | `timestamped` | `createdAt` / `updatedAt` (`managed`) + the `onCreate` / `onUpdate` stamp rules |
 | `attributed` | `createdBy` / `updatedBy` (`managed`) + the principal stamp rules |
 | `softDeletable` | `isDeleted` (`internal`) + `deletedAt?` (`managed`) + `filter !this.isDeleted` |
-| `tenantOwned` | `tenantId` (`internal`) + the principal-claim stamp + the tenant read filter ([Tenancy](../tenancy.md)) |
+| `tenantOwned` | `tenant` (`internal`) + the principal-claim stamp + the tenant read filter ([Tenancy](../tenancy.md)) |
 | `tenantRegistry` | none — marks the flat tenant registry aggregate |
 | `optimisticallyConcurrent` | `rowVersion: int token = 1` — the optimistic-concurrency marker |
 

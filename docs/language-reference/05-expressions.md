@@ -322,6 +322,18 @@ def is_big(self) -> bool:
 
 The leaf differences here: TS rewrites `==`→`===`, Python/Elixir spell `&&`→`and`, and non-money `==`/`>=` stay as native operators on every backend.
 
+An `X id` compares with an `X id`, and with a text literal that is a well-formed id. Any other text is `loom.compare-type-mismatch`: no id equals it, so the comparison would have one answer. Test for a missing id with `null`:
+
+```ddd
+currentTenant == "00000000-0000-4000-8000-0000000000a1"   // ok
+currentTenant != null                                     // ok
+currentTenant != ""                                       // error: "" is not an id
+```
+
+```ts
+String(currentUser.operatingTenant) === "00000000-0000-4000-8000-0000000000a1"
+```
+
 Two lists compare with `==` / `!=` element by element, in order: the lengths match and each element equals the one at the same position.
 
 ## Ternary & `match`

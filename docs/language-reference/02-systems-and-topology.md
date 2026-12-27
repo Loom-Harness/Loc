@@ -865,11 +865,11 @@ TenancyEntry: kind=ID 'using' binding=MacroCall;
 TenantSource: 'user' '.' claim=[UserField] | ('header' | 'path') name=STRING;   // deployable `tenant:` clause
 ```
 
-A subdomain member naming the tenant registry: the block lives in the subdomain that declares the registry (`loom.tenancy-block-registry-elsewhere`), a subdomain holds at most one (`loom.tenancy-block-duplicate`), two registries of one system differ in name (`loom.tenancy-registry-duplicate`), and with several tenancies a context names the one it joins, `has multitenancy(Lab)` ([Several tenancies](../tenancy.md#several-tenancies)). The block marks its registry `is tenantRegistry`, so the author never writes that. Its entries bind an author's aggregate to a runtime concept: `membership using Member(…)` and `partnership using Partner(…)` (`loom.tenancy-entry-kind`, `loom.tenancy-entry-duplicate`, `loom.tenancy-entry-unknown-aggregate`). How a request names its tenant is the backend deployable's `tenant:` clause — `tenant: user.<claim>` (the token claim, a `string`: `loom.tenant-owned-claim-type`), `tenant: header "<name>"` or `tenant: path "<param>"`; a deployable that serves tenant data without one is `loom.tenancy-tenant-missing`, and every claim the deployables name must agree (`loom.tenancy-claim-disagreement`). A context that `has multitenancy` holds tenant data: every aggregate in it is `tenantOwned` (stamped + filtered) and every event carries a tenant. `is tenantOwned` marks one aggregate or event of another context the same way. The registry lives outside a `has multitenancy` context (`loom.tenancy-registry-marked`). Every other aggregate is shared reference data, read by every tenant, with no marker.
+A subdomain member naming the tenant registry: the block lives in the subdomain that declares the registry (`loom.tenancy-block-registry-elsewhere`), a subdomain holds at most one (`loom.tenancy-block-duplicate`), two registries of one system differ in name (`loom.tenancy-registry-duplicate`), and with several tenancies a context names the one it joins, `has multitenancy(Lab)` ([Several tenancies](../tenancy.md#several-tenancies)). The block marks its registry `is tenantRegistry`, so the author never writes that. Its entries bind an author's aggregate to a runtime concept: `membership using Member(…)` and `partnership using Partner(…)` (`loom.tenancy-entry-kind`, `loom.tenancy-entry-duplicate`, `loom.tenancy-entry-unknown-aggregate`). How a request names its tenant is the backend deployable's `tenant:` clause — `tenant: user.<claim>` (the token claim, typed `<Registry> id` or `<Registry> id?`: `loom.tenancy-claim-type-mismatch`), `tenant: header "<name>"` or `tenant: path "<param>"`; a deployable that serves tenant data without one is `loom.tenancy-tenant-missing`, and every claim the deployables name must agree (`loom.tenancy-claim-disagreement`). A context that `has multitenancy` holds tenant data: every aggregate in it is `tenantOwned` (stamped + filtered) and every event carries a tenant. `is tenantOwned` marks one aggregate or event of another context the same way. The registry lives outside a `has multitenancy` context (`loom.tenancy-registry-marked`). Every other aggregate is shared reference data, read by every tenant, with no marker.
 
 ```ddd
 system Shop {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   subdomain Sales {
     tenancy using Org
     context Accounts {
@@ -886,7 +886,7 @@ system Shop {
 }
 ```
 
-Data visibility is flat: a `tenantOwned` row is visible to its own tenant only (`tenant_id = <operating tenant>`), and `tenantId` is the only column tenancy adds. The registry is flat: it carries no hierarchy, and a registry row is visible to its own tenant only. The generated filters, stamps, and the `loom.tenancy-*` / `loom.policy-*` gate catalogue are covered in [`../tenancy.md`](../tenancy.md) and [Capabilities, filters & stamps](11-capabilities-filters-stamps.md).
+Data visibility is flat: a `tenantOwned` row is visible to its own tenant only (`tenant_id = <operating tenant>`), and `tenant` (the column `tenant_id`) is the only field tenancy adds. The registry is flat: it carries no hierarchy, and a registry row is visible to its own tenant only. The generated filters, stamps, and the `loom.tenancy-*` / `loom.policy-*` gate catalogue are covered in [`../tenancy.md`](../tenancy.md) and [Capabilities, filters & stamps](11-capabilities-filters-stamps.md).
 
 A create of the registry founds a new tenant, so it must be gated, by its own `requires` or by a `policy { write <Registry> requires … }` rule (`loom.tenancy-root-create-ungated`).
 
@@ -927,7 +927,7 @@ if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantCo
 const user: User = { ...homeUser, operatingTenant };
 
 // db/audit-stamp.ts (generated)
-return { ...row, tenantId: currentUser.operatingTenant };
+return { ...row, tenant: currentUser.operatingTenant };
 ```
 
 `tenant` is the only member, and it is backend-only (`loom.tenant-context-surface`); a read needs `auth: required` on every backend deployable hosting it (`loom.tenant-context-gate-unmet`). The gate table and the per-backend seams are in [`../tenancy.md`](../tenancy.md#currenttenant--the-operating-scope-and-its-switch-gate).

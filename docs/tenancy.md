@@ -25,7 +25,7 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 
 ```ddd
 system Billder {
-  user { id: guid  email: string  tenantId: string  permissions: string[] }
+  user { id: guid  email: string  tenantId: Organization id  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Billing {
@@ -95,7 +95,7 @@ system Billder {
 - **`has multitenancy(<Registry>)`** — names the tenancy the context joins, bare (`Org`) or qualified by its subdomain (`Core.Org`); with one tenancy it says what `has multitenancy` says. A name that is no tenancy's registry is `loom.tenancy-join-unknown`.
 - **`context X has multitenancy`** — makes the context tenant data: it applies
   `is tenantOwned` to every aggregate and every event the context declares, so
-  each aggregate gains the `tenantId` field, its stamp and the tenant floor, and
+  each aggregate gains the `tenant` field, its stamp and the tenant floor, and
   each event carries a tenant. A context without it is **shared data**: every tenant
   reads its aggregates, and its events carry no tenant. One aggregate or event of a
   shared context can still be written `is tenantOwned` by hand (a mixed
@@ -114,60 +114,62 @@ system Billder {
     number: string
     amountDue: decimal
     // — what `is tenantOwned` expands to —
-    tenantId: string internal
-    stamp onCreate { tenantId := currentUser.tenantId }
-    filter this.tenantId == currentUser.tenantId
+    tenant: Organization id unchecked internal
+    stamp onCreate { tenant := currentTenant }
+    filter this.tenant == currentTenant
   }
   ```
 
-  The `tenantId` column lands in the migrations automatically — **with a
-  derived non-unique `(tenant_id, id)` index, `<table>_tenant_id_id_idx`**
-  (every tenant read prefixes on `tenant_id`, and a list orders by `id`, so the
-  composite serves the page in index order; derived in the shared
-  `MigrationsIR`, so all DB backends emit it); `internal` keeps the column out of create inputs (the client can
-  never pass it); the filter is AND-ed into **every** generated read on all
-  five backends; the stamp copies the claim at create.
+  The field is a reference to the registry, stored in the column `tenant_id` with
+  the type of the registry's id. It is `unchecked`, so no save looks the tenant
+  up. The migrations carry the column with a derived non-unique
+  `(tenant_id, id)` index, `<table>_tenant_id_id_idx`: every tenant read starts
+  with `tenant_id` and a list orders by `id`, so the index serves the page in
+  order. `internal` keeps the field out of create inputs, so a client can never
+  send it. The filter is part of every generated read, and the stamp writes the
+  operating tenant at create.
 
-  **The two `tenantId`s are different things.** The one on the row is the
-  COLUMN this capability provides — always spelled `tenantId`, not the
-  author's to rename. The one it is compared against is the **declared
-  claim**, whatever the deployables' `tenant: user.<claim>` names. They
-  coincide in the examples here only because those declare the claim as
-  `tenantId`. Under `tenant: user.orgId`, node emits
-  `eq(t.tenantId, requireCurrentUser().orgId)` and stamps
-  `tenantId: currentUser.orgId`. The capability itself cannot see the
-  declaration (a prelude definition has no system in scope), so enrichment
-  binds the principal side in phase ⑥ — the same pass that derives the
-  registry self-scope, which is why both halves agree on one claim.
+  The field is always called `tenant`; the claim has the name the deployable's
+  `tenant: user.<claim>` gives it. An aggregate that declares a `tenant` field
+  of its own next to the capability is refused.
+
+  **What makes a row tenant data is the capability, not the name.** A field you
+  write by hand, `tenant: Organization id` with a filter of your own, is an
+  ordinary field: reads apply the filter you wrote, and nothing else of this page
+  (the index, per-tenant unique keys, the purge, the audit trail's tenant) follows
+  from it.
 
   The node stamp, for the `Invoice` above:
 
   ```ts
-  // db/audit-stamp.ts (generated)
-  export function stampInsertInvoice<T extends Record<string, unknown>>(row: T): T {
-    const ctx = requestContext();
-    if (!ctx) return row;
-    const currentUser = ctx.currentUser as User | null;
-    if (!currentUser) return row;
-    if (currentUser.tenantId == null || currentUser.tenantId === "") {
-      throw new ForbiddenError("Forbidden: the access token carries no \"tenantId\" claim, which this system stamps into tenantId on every write. Obtain a token whose \"tenantId\" claim is set.");
+  // audit-stamp.ts (generated)
+  export function stampInsertInvoice<T extends Record<string, unknown>>(row: T, by?: StampedBy): T {
+    const ctx = by ?? requestContext();
+    // … no user and no tenant on the row: ForbiddenError
+    const currentUser = (ctx?.currentUser ?? null) as User | null;
+    if (!currentUser) return { ...row };
+    if (currentUser.operatingTenant == null) {
+      throw new ForbiddenError("Forbidden: this request has no operating tenant, which this system stamps into tenant on every write. Obtain a token that carries the tenancy claim.");
     }
-    return { ...row, tenantId: currentUser.tenantId };
+    return { ...row, tenant: currentUser.operatingTenant };
   }
   ```
 
   ```sql
-  -- migrations/…_billing_initial.sql (generated)
+  -- migrations/…_invoicing_initial.sql (generated)
   CREATE TABLE "invoicing"."invoices" (
     …
-    "tenant_id" TEXT NOT NULL,
+    "tenant_id" UUID NOT NULL,
     …
   );
   CREATE INDEX "invoices_tenant_id_id_idx" ON "invoicing"."invoices" ("tenant_id", "id");
   ```
 
-  `tenantId` is the only column tenancy adds to a row. The registry is
+  `tenant` is the only field tenancy adds to a row. The registry is
   flat: a row is visible to its own tenant only.
+
+  A frozen backend keeps the field as text under the name `tenantId`: its model is
+  rewritten once, before the emitter runs (`src/system/frozen-tenant-view.ts`).
 - **Shared data** takes no marker — reference data such as `Plan` or
   `Country` is any aggregate that does not carry `tenantOwned`. Nothing is
   attached and nothing is generated; every tenant reads its rows. A header takes
@@ -219,7 +221,7 @@ subdomain Core {
 
 ## The registry: derived self-scope + claim-less bootstrap
 
-`tenantId ≡ <Registry>.id` is a **derived type link**:
+A tenant is a row of the registry, so
 from the `tenancy using` block alone, every read of the registry is scoped
 to the caller's own tenant. You never write this filter — enrichment appends it
 to the registry's capability filters, so it rides the exact pipeline
@@ -228,7 +230,7 @@ to the registry's capability filters, so it rides the exact pipeline
 ```ddd
 aggregate Organization is optimisticallyConcurrent { name: string }   // you write only this
 // derived by the toolchain (never in source):
-//   filter this.id == currentUser.tenantId
+//   filter this.id == currentUser.tenantId   (the deployable's tenant claim)
 ```
 
 ```ts
@@ -253,27 +255,28 @@ identity), closing the loop: create tenant → issue token with
 `tenantId = <tenant id>` → read it back. Pinned end-to-end by
 `test/e2e/tenancy-isolation.test.ts` (`LOOM_TENANCY_E2E=1`).
 
-**The id-vs-claim type rule.** The registry id is usually `guid`; JWT claims
-are usually strings. The comparison binds the claim **as the id's value type
-at each backend's accessor site**:
+**The claim is typed by the registry.** The claim that names the tenant is
+declared `<claim>: <Registry> id` (or `<Registry> id?`); any other type is
+`loom.tenancy-claim-type-mismatch`, and the message spells the declaration to
+write. Comparing the claim, `currentTenant` or a row's `tenant` with another
+`<Registry> id` needs no conversion, and comparing one with a text that is not an
+id is an error (`loom.compare-type-mismatch`):
 
-| Claim type vs `ids` | Result |
-|---|---|
-| same-typed (`guid`/`guid`, `string`/`string`, …) | compared directly, no conversion |
-| `string` claim, `guid` aggregate id | **parsed** to the id's value type at each backend's accessor site, yielding null when it doesn't parse (see below) |
-| anything else | `loom.tenancy-claim-type-mismatch` (error, with the fix spelled out) |
+```ddd
+user { id: guid  tenantId: Organization id?  permissions: string[] }
 
-A **malformed** tenant claim (an authenticated token carrying
-`tenantId: "not-a-guid"`) is an ordinary empty read on every backend — the
-same 200-with-an-empty-list / 404-by-id a foreign-but-well-formed claim gives,
-never a 500. That is what the parse-to-null accessor buys: the `string` claim
-is coerced in the host language *before* it reaches the database, so a value
-the `guid` id cannot represent binds NULL and matches no row. A **missing**
-principal claim takes the same path, for the same reason.
+filter this.tenant != null            // ok
+filter this.tenant != ""              // error: "" is not an id
+```
+
+On node a token whose claim is not a well-formed id describes no principal, so
+the request answers 401. A token that carries no value for an optional claim has no
+tenant: its reads match no row and its creates answer 403. A frozen backend parses
+the claim where it reads the registry, and a value that is no id matches no row.
 <!-- gate: `test/fixtures/corpus/tenancy-owned.ddd`, `test/e2e/tenancy-isolation.test.ts` -->
 
 Pinned on every behavioural leg by `corpus/tenancy-owned` (the harness
-principal's claim is not a uuid, so the registry reads 404 / empty, never 500),
+principal's tenant has no registry row, so the registry reads 404 / empty),
 by the remaining .NET and Java `tenancy-registry-self-scope` generator suites
 for the guid-claim and Criteria arms, and end-to-end by
 `assertCrossTenantIsolation` (the `tenancy-e2e` matrix: node, .NET, Java,
@@ -284,7 +287,7 @@ Per-backend registry read scope (each row compile-gated by the corpus legs over
 
 | Backend | Registry read scope | Malformed claim |
 |---|---|---|
-| node (Hono/Drizzle) | `eq(schema.organizations.id, requireCurrentUser().tenantId)` AND-ed into every root read, behind a UUID-shape ternary | falls to the always-false term (`and(isNull(id), isNotNull(id))`) |
+| node (Hono/Drizzle) | `eq(schema.organizations.id, requireCurrentUser().tenantId)` AND-ed into every root read | 401: the token describes no principal |
 | .NET (EF Core) | `HasQueryFilter("IdFilter", x => x.Id == __SelfScopeId_Organization_0)`, a hoisted `OrganizationId?` member | `Guid.TryParse(…) ? new OrganizationId(g) : null` → `= NULL` |
 | elixir (Ecto) | `fragment("? = ?", record.id, ^…)` — cast in Elixir, compared on the uuid column so the PK index still serves it | `Ecto.UUID.cast/1` → `nil` → `= NULL` |
 | python (SQLAlchemy) | `OrganizationRow.id == user.guid_claim("tenant_id")`, a `with_loader_criteria` the read-scope hook (`app/host/read_scope.py`) builds from the request principal on every ORM read (`false()` with no principal) | `guid_claim` → `None` → `IS NULL` |
@@ -344,7 +347,7 @@ projection PlatformRevenue {          // every tenant's revenue, to any caller
 
 ```ts
 // the emitted read — no `where`, where the un-bypassed sibling carries
-// `.where(eq(schema.workOrders.tenantId, requireCurrentUser().orgId))`
+// `.where(eq(schema.workOrders.tenant, requireCurrentUser().orgId))`
 const [row] = await db.select({ revenue: sum(schema.workOrders.amount) }).from(schema.workOrders);
 ```
 
@@ -410,7 +413,7 @@ index leads with `tenant_id`, so two tenants may hold the same value, and a 409
 never tells one tenant that another holds it. The rare key no two tenants may share
 is written `unique (…) ignoring tenantOwned`, which keeps the index global; the
 clause is an error on an aggregate that is not tenant-owned
-(`loom.unique-ignoring-invalid`). A key that already names `tenantId` renders
+(`loom.unique-ignoring-invalid`). A key that already names `tenant` renders
 once, with no second `tenant_id`.
 
 ```ddd
@@ -445,7 +448,7 @@ In a tenant system (one with a `tenancy using` block), each aggregate is one of 
 
 The tenant fields only ever come from a capability the model names: a context's
 `has multitenancy` or an aggregate's `is tenantOwned`, both unfoldable to the
-`tenantId` field, stamp and filter they carry. The diagnostics:
+`tenant` field, stamp and filter they carry. The diagnostics:
 
 | Code | Fires when | Severity |
 |---|---|---|
@@ -454,11 +457,11 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.tenancy-nobody-enters` | a deployable takes its tenant from a header or path, and neither a membership nor an `allow on <Registry> when …` rule lets any caller into one | error |
 | `loom.tenancy-tenant-missing` | a backend deployable serves tenant data (a `tenantOwned` aggregate or the registry) but declares no `tenant:`. A deployable that serves no api and no ui needs none: its listeners take the tenant from the event. A frozen one still needs another deployable to read its tenant from a claim | error |
 | `loom.removed-tenancy-by` | the system-level line `tenancy by user.<claim> of <Registry>` — write the `tenancy using` block and `tenant: user.<claim>` | error |
+| `loom.tenancy-claim-shared` | two tenancies read their tenant from one claim (see [Several tenancies](#several-tenancies)) | error |
 | `loom.tenant-owned-without-tenancy` | `is tenantOwned` but no `tenancy using` block | error |
 | `loom.tenancy-registry-marked` | the registry carries `tenantOwned` — written on it, or applied by a `has multitenancy` context; move it to a context of its own | error |
 | `loom.removed-cross-tenant` | an aggregate or event header, or a policy rule, carries the word `crossTenant`; drop it — data outside a `has multitenancy` context is shared, and a policy rule widens across tenants only through a share record or the registry rung | error |
-| `loom.tenancy-claim-type-mismatch` | the claim's type can't bind against the registry's `ids` type (see the id-vs-claim rule above) | error |
-| `loom.tenant-owned-claim-type` | a `tenantOwned` aggregate exists but the claim isn't `string` (the capability's field is `tenantId: string`; a `guid` claim mis-compiles typed backends — declare the claim `string`, guid values round-trip as text) | error |
+| `loom.tenancy-claim-type-mismatch` | the claim is not typed `<Registry> id` or `<Registry> id?` (see the claim rule above) | error |
 | `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `<Agg>.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
 | `loom.ignoring-read-after-write` | a read with `ignoring tenantOwned` / `*` after the body's transaction has written — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter) | error |
 | `loom.projection-shared-field` | a folded projection over shared and tenant events where both write one field, or a handler reads a field the other side fills — see [Folded projections](#folded-projections--rows-carry-the-events-tenant) | error |
@@ -485,11 +488,12 @@ tenancy adds **no bespoke backend code**:
 
 The principal-side spellings below assume the common `tenant:
 user.tenantId` claim; under any other claim name the `currentUser.…`
-half follows the declaration while the row column stays `tenantId`.
+half follows the declaration while the row column stays `tenant_id`. The frozen
+rows hold the tenant as text.
 
-| Backend | Read scope | Create stamp (`tenantId`) |
+| Backend | Read scope | Create stamp |
 |---|---|---|
-| node (Hono/Drizzle) | `.where(and(…, eq(t.tenantId, requireCurrentUser().tenantId)))` on every repository read | `stampInsert<Agg>` copies the claim off the ambient principal — `{ ...row, tenantId: currentUser.tenantId }` (no-op for system/seed saves) |
+| node (Hono/Drizzle) | `.where(and(…, eq(t.tenant, whose(use).operatingTenant)))` on every repository read | `stampInsert<Agg>` copies the operating tenant off the ambient principal — `{ ...row, tenant: currentUser.operatingTenant }` (no-op for system/seed saves) |
 | .NET (EF Core) | `HasQueryFilter(x => x.TenantId == RequestContext.Current!.CurrentUser!.TenantId)` | the `AuditableInterceptor` (a `SaveChangesInterceptor`) sets `Property(x => x.TenantId).CurrentValue = RequestContext.Current!.CurrentUser!.TenantId` on `Added` |
 | elixir (Ecto) | a `Repo.prepare_query/3` clause on the schema, fail-closed `^(current_user && current_user.tenant_id)` against the read's `current_user:` or the ambient principal; raises when neither is set (`Repo.async/1` carries it into a task) | `Ecto.Changeset.put_change(:tenant_id, current_user && current_user.tenant_id)` |
 | python (FastAPI/SQLAlchemy) | one `do_orm_execute` hook (`app/host/read_scope.py`) adds `with_loader_criteria(<Row>, <Row>.tenant_id == user.tenant_id)` to every ORM read; `false()` with no principal | `self._tenant_id = current_user.tenant_id` in the create factory |
@@ -498,8 +502,8 @@ half follows the declaration while the row column stays `tenantId`.
 Every stamp refuses a create whose principal carries an empty claim with a 403
 (`ForbiddenError` / `ForbiddenException`), so a row never lands with no tenant.
 
-Frontends need nothing: enforcement is server-side, and `tenantId` never
-appears in create forms. `tenantId` (like `softDeletable`'s `isDeleted`) is
+Frontends need nothing: enforcement is server-side, and `tenant` never
+appears in create forms. `tenant` (like `softDeletable`'s `isDeleted`) is
 wire-visible on reads — internals aren't hidden from read DTOs by default.
 
 Cross-tenant reads of another tenant's row return **404** (existence hidden),
@@ -509,9 +513,9 @@ The isolation is assertable from the model: a context integration test switches
 tenant mid-body with an `as { … }` line, and the read comes back empty.
 
 ```ddd
-test "beta cannot read acme's note" as { tenantId: "acme" } {
+test "beta cannot read acme's note" as { tenantId: "00000000-0000-4000-8000-0000000000a1" } {
   let n = Note.create(text: "acme only")
-  as { tenantId: "beta" }
+  as { tenantId: "00000000-0000-4000-8000-0000000000b1" }
   let r = Note.find(n.id)
   expect(r).toBeNull()
 }
@@ -666,7 +670,7 @@ unless the field is `unchecked`.
 ## Event-sourced aggregates — the tenant lives on the stream
 
 An event-sourced aggregate (`persistedAs: eventLog`) has no state row to carry
-a `tenantId` column, so `is tenantOwned` puts the tenant **on its stream**,
+a tenant column, so `is tenantOwned` puts the tenant **on its stream**,
 as metadata of every stored event. Event payloads stay pure domain data.
 
 ```ddd
@@ -683,7 +687,7 @@ aggregate Ledger persistedAs: eventLog is tenantOwned {
   holding no tenant-scoped stream is unchanged; the rows of its other streams
   (a shared aggregate, an `persistedAs: eventLog` workflow) leave it null.
 - **Stamp.** The creation command stamps the new stream from the principal —
-  the capability's own `onCreate` stamp (`tenantId := currentUser.<claim>`).
+  the capability's own `onCreate` stamp (`tenant := currentTenant`).
   Every later append copies the loaded stream's tenant forward, never the
   caller's.
 - **Scope.** Every stream load — by id, the list, and the load an operation
@@ -719,8 +723,8 @@ export function ledgerStreamScope(use: ScopeUse = {}): SQL | undefined {
 
 // save — a new stream is stamped, an append carries the stream's tenant
 const meta = aggregate._streamVersion === 0
-  ? stampInsertLedger({ tenantId: aggregate.tenantId })
-  : { tenantId: aggregate.tenantId };
+  ? stampInsertLedger({ tenantId: aggregate.tenant })
+  : { tenantId: aggregate.tenant };
 ```
 
 `loom.stamp-on-event-sourced-invalid` still refuses a genuine lifecycle stamp
@@ -956,7 +960,7 @@ workflow sweepRun {
   sweep: Sweep id
   create(t: SweepTick) by t.sweep {
     let js = Job.all(ByCode("x")) ignoring tenantOwned   // without `ignoring`: loom.timer-tenant-read
-    for j in js { with currentTenant = j.tenantId { send CloseJob { id: j.id } } }
+    for j in js { with currentTenant = j.tenant { send CloseJob { id: j.id } } }
   }
 }
 ```
@@ -1014,12 +1018,12 @@ each block; a change to the membership counts from the next request or block.
 ```ddd
 let js = Job.all(ByCode("x")) ignoring tenantOwned
 for j in js { j.close() }                                                     // refused
-for j in js { with currentTenant = j.tenantId { j.close() } }       // ok
+for j in js { with currentTenant = j.tenant { j.close() } }       // ok
 ```
 
 ```ts
-// node, for a block that names a tenant other than `j.tenantId`
-if (String(j.tenantId) !== String(cmd.tenant)) throw new ForbiddenError("Forbidden: …");
+// node, for a block that names a tenant other than `j.tenant`
+if (String(j.tenant) !== String(cmd.tenant)) throw new ForbiddenError("Forbidden: …");
 j.close();
 await jobs.save(j);
 ```
@@ -1033,7 +1037,7 @@ and writes in the event's tenant too
 
 ```ts
 // node — the stream's reactors run in the stream's tenant
-await runAsEventOrigin({ tenant: aggregate.tenantId, causedBy: origin?.causedBy ?? null }, dispatchAll);
+await runAsEventOrigin({ tenant: aggregate.tenant, causedBy: origin?.causedBy ?? null }, dispatchAll);
 ```
 
 ## The registry — `is tenantRegistry`
@@ -1050,7 +1054,7 @@ row is visible to its own tenant only, plus a registry rule an author writes (se
 tenancy binds a membership, a caller also reads (never writes) the row of every
 tenant they hold an active membership in, from any operating tenant: the registry's read filter is
 `this.id == <operating tenant> || exists Member as m where m.user ==
-currentUser.id && m.tenantId == this.id && m.status == active`, and that
+currentUser.id && m.tenant == this.id && m.status == active`, and that
 `exists` looks past the membership's own tenant floor. The system principal
 in a frame with no tenant (a timer tick, a reaction to a shared event) reads every
 registry row: the self-scope also admits `currentUser.isSystem` with an empty
@@ -1112,10 +1116,10 @@ subdomain declares, else none. A context that belongs to none is shared.
 | A deployable that hosts only shared contexts serves no tenancy and takes no `tenant:` | `loom.tenancy-source-no-tenancy` |
 
 An event published by a shared context may be listened to from every tenancy. Two
-tenancies that read their tenant from one claim warn (`loom.tenancy-claim-shared`):
-a token of one names a tenant that the other's registry doesn't hold. Where the
-other tenancy binds a membership the request is refused with 403; without one it
-reads and writes as a tenant of its own, which holds no rows at first.
+tenancies that read their tenant from one claim are refused
+(`loom.tenancy-claim-shared`): a claim is typed by one registry, and a token of one
+tenancy would name a tenant that the other's registry doesn't hold. Give each
+tenancy a claim of its own, optional where a token may carry only one of them.
 
 **Generated output.** Each deployable is generated from the system as its
 tenancy sees it, so its project is the one a model with only that tenancy gives:
@@ -1393,8 +1397,8 @@ subdomain Ops {
     seed default raw {
       Org { id: "…acme", name: "Acme" }
       Org { id: "…initech", name: "Initech" }
-      Partner { tenantId: "…acme", other: "…initech" }
-      Partner { tenantId: "…initech", other: "…acme" }
+      Partner { tenant: "…acme", other: "…initech" }
+      Partner { tenant: "…initech", other: "…acme" }
     }
   }
 }
@@ -1490,7 +1494,7 @@ public tell(partner: Ids.OrgId): void {
 // directory/bulletin.repository.ts, inside save()'s transaction
 for (const event of pendingEvents) if (!(await crossOrgRaiseAllowed(event, tx))) throw new ForbiddenError(`Forbidden: ${(event as { type: string }).type} crosses to a tenant that is not a partner of the sending tenant`);
 // … and after commit
-await runInRowTenant(aggregate.tenantId, async () => runAsRaised(event, () => this.events.dispatch(event)));
+await runInRowTenant(aggregate.tenant, async () => runAsRaised(event, () => this.events.dispatch(event)));
 ```
 
 The save is the relational one: an operation on an event-sourced aggregate
@@ -1540,7 +1544,7 @@ subdomain Ops {
   the sharer's tenant holds a partner row naming the grantee, or the share is
   refused (403).
 - **A tenant share counts only while the tenants are partners.** `DocGranteeIsMe`
-  adds `exists Partner as l where l.other == s.tenantId` to its tenant arm: the
+  adds `exists Partner as l where l.other == s.tenant` to its tenant arm: the
   reader's tenant holds a partner row naming the sharer's tenant. After an unlink,
   the grantee no longer reads or writes the row. The share row stays on
   record, and it counts again once the tenants are partners again.
@@ -1660,7 +1664,7 @@ prove, from the rule itself, that each row it opens was granted by that row's
 own tenant to this caller. Each alternative holds an `exists S as s where …`
 whose `S` is a share record:
 
-- **tied to the row's tenant** — `s.tenantId == x.tenantId` is a conjunct, so a
+- **tied to the row's tenant** — `s.tenant == x.tenant` is a conjunct, so a
   grant written in another tenant (a grantee's own re-share included) opens nothing;
 - **addressed to the caller** — a conjunct compares a column of `s` with
   `currentUser` or `currentTenant`;
@@ -1690,12 +1694,12 @@ context Catalog has handlers {
 
   policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
   policy SharedWithMe(p: Product): bool =
-    exists CategoryShare as s where s.category == p.category && s.tenantId == p.tenantId && GranteeIsMe(s)
+    exists CategoryShare as s where s.category == p.category && s.tenant == p.tenant && GranteeIsMe(s)
 
   policy {
     allow read on CategoryShare as s where GranteeIsMe(s)
-    allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId
-    allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId && s.write
+    allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenant == c.tenant && s.grantee == currentUser.tenantId
+    allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenant == c.tenant && s.grantee == currentUser.tenantId && s.write
     allow on Product as p where SharedWithMe(p)   // products follow their category
     allow local on Note when currentUser.role == manager
     allow own on Note when currentUser.role == clerk
@@ -1718,13 +1722,13 @@ filter, which `ignoring tenantOwned` drops whole.
 // <ctx>/read-scopes.ts
 export function productScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : or(eq(schema.products.tenantId, requireCurrentUser().operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.products.category), eq(schema.categoryShares.tenantId, schema.products.tenantId)), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)), or(eq(schema.categoryShares.tenantId, requireCurrentUser().operatingTenant), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)))})`),
+    drops(use, "tenantOwned") ? undefined : or(eq(schema.products.tenant, requireCurrentUser().operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.products.category), eq(schema.categoryShares.tenant, schema.products.tenant)), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)), or(eq(schema.categoryShares.tenant, requireCurrentUser().operatingTenant), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)))})`),
   );
 }
 
 export function noteScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.notes.tenantId, requireCurrentUser().operatingTenant),
+    drops(use, "tenantOwned") ? undefined : eq(schema.notes.tenant, requireCurrentUser().operatingTenant),
     or((requireCurrentUser().isSystem === true ? sql`true` : sql`false`), or(or(or((requireCurrentUser().role === "manager" ? sql`true` : sql`false`), (requireCurrentUser().role === "agent" ? sql`true` : sql`false`)), and((requireCurrentUser().role === "clerk" ? sql`true` : sql`false`), eq(schema.notes.createdBy, requireCurrentUser().id))), and((requireCurrentUser().role === "reviewer" ? sql`true` : sql`false`), ne(schema.notes.body, "draft")))),
   );
 }
@@ -1743,7 +1747,7 @@ floor on reads and makes the mutation load find nothing:
 // <ctx>/read-scopes.ts — reads: the floor
 export function noteScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.notes.tenantId, requireCurrentUser().tenantId),
+    drops(use, "tenantOwned") ? undefined : eq(schema.notes.tenant, whose(use).operatingTenant),
   );
 }
 
@@ -1809,16 +1813,16 @@ workflow remind {
   create(e: PlanRepriced) by e.plan {
     let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
-      with currentTenant = o.tenantId { send CreateReminder { invoice: o.number, note: "repriced" } }
+      with currentTenant = o.tenant { send CreateReminder { invoice: o.number, note: "repriced" } }
     }
   }
 }
 ```
 
-Inside `with currentTenant = o.tenantId { … }` the body runs in `o`'s tenant — `o.id` for a registry row, `o.tenantId` for a tenant-owned row — and what it creates or changes is saved at the block's end, in that tenant. A tenant-less body already runs as the system principal, so the block gives it a tenant and audits the entry. On node:
+Inside `with currentTenant = o.tenant { … }` the body runs in `o`'s tenant — `o.id` for a registry row, `o.tenant` for a tenant-owned row — and what it creates or changes is saved at the block's end, in that tenant. A tenant-less body already runs as the system principal, so the block gives it a tenant and audits the entry. On node:
 
 ```ts
-await inTenant(work, o.tenantId, { site: "Billing:1584" }, async (work) => {
+await inTenant(work, o.tenant, { site: "Billing:1584" }, async (work) => {
   await dispatchCreateReminder(work, { invoice: o.number, note: "repriced" });
 });
 ```
@@ -1923,7 +1927,7 @@ names the home tenant.
 
 ```ddd
 system TenantContext {
-  user { id: guid  tenantId: string  permissions: string[] }
+  user { id: guid  tenantId: Org id  permissions: string[] }
   subdomain Core {
     tenancy using Org
     permissions { orgFound }
@@ -1961,9 +1965,9 @@ if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantCo
 const user: User = { ...homeUser, operatingTenant };
 
 // <ctx>/read-scopes.ts — the floor anchors on the operating tenant
-eq(schema.accounts.tenantId, requireCurrentUser().operatingTenant)
+eq(schema.accounts.tenant, requireCurrentUser().operatingTenant)
 // db/audit-stamp.ts — so does the stamp
-return { ...row, tenantId: currentUser.operatingTenant };
+return { ...row, tenant: currentUser.operatingTenant };
 ```
 
 **The gate.** A switch re-roots every read and the write stamp onto a value the
@@ -2171,7 +2175,7 @@ actor's access record for the entry's UTC day in force at the entry's time (the
 day's latest record first seen by then, else the day's earliest).
 
 The viewed tenant is the tenant that owns the viewed row (the registry row's own
-id, or a tenant-owned row's `tenantId`); a change-audited aggregate outside tenancy
+id, or a tenant-owned row's `tenant`); a change-audited aggregate outside tenancy
 keeps the stored copy. One membership read covers the distinct actors of a
 response, however many entries it holds. The frozen backends refuse an audited
 aggregate in a system with a membership (`loom.target-frozen-unsupported`) and

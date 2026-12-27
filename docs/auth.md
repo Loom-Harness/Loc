@@ -241,7 +241,7 @@ system Acme {
     role: string
     permissions: string[]          // populated by the verifier hook from JWT claims
     customerId: Customer id?
-    tenantId: string
+    tenantId: Org id
   }
   auth { provider: keycloak  enforcement: opt }
 
@@ -362,7 +362,7 @@ between tenants carries only the system and the sending tenant: there `causedBy`
 null and `homeTenant` names the tenant the event was sent from.
 
 ```ddd
-user { id: string  tenantId: string  role: string  permissions: string[]  nickname: string? }
+user { id: string  tenantId: Org id  role: string  permissions: string[]  nickname: string? }
 ```
 
 ```ts
@@ -378,7 +378,7 @@ export function principalCopy(user: Record<string, unknown>): Record<string, unk
 ```
 
 Each audit row also records `tenant_id` — the changed row's owner (a registry
-row is its own, a `tenantOwned` row its `tenantId`, null outside tenancy) —
+row is its own, a `tenantOwned` row its `tenant`, null outside tenancy) —
 and `operating_tenant`, the tenant the command ran in. A `sensitive(…)` field's value
 enters the row in clear; the trail is refused (403) until a `policy { read
 AuditEntry requires … }` line names an auditor permission, and only the retention purge removes it. `secret` and
@@ -429,7 +429,7 @@ roles {
   manager grants [ordersClose, ordersRead]
   clerk   grants [ordersRead]
 }
-user { id: string  tenantId: string  permissions: string[] }
+user { id: string  tenantId: Org id  permissions: string[] }
 // …
 operation close() requires currentUser.permissions.contains(ordersClose) { open := false }
 ```
@@ -1118,7 +1118,7 @@ write = the same, over the write rules
 - **Shares** — `allow [write] on X as x where …` — show a row whatever the
   caller's reach. Each share goes through a **share record**: an
   `exists S as s where …` that is tied to the shared row's own tenant
-  (`s.tenantId == x.tenantId`), names the caller (a column of `s` compared with
+  (`s.tenant == x.tenant`), names the caller (a column of `s` compared with
   `currentUser` or `currentTenant`), and whose `S` only its own tenant may
   write (`tenantOwned`, no rule widening who writes it). A rule on `S` itself,
   addressed to the caller, lets a grantee read its grants. Anything else is
@@ -1189,7 +1189,7 @@ dereferences with `exists`) is inlined into the query predicate:
 
 ```ddd
 policy SharedWithMe(p: Product): bool =
-  exists CategoryShare as s where s.category == p.category && s.tenantId == p.tenantId
+  exists CategoryShare as s where s.category == p.category && s.tenant == p.tenant
     && s.grantee == currentUser.tenantId
 
 policy {
@@ -2068,7 +2068,7 @@ operation, a create, a destroy, a handler, a workflow start or a page), in
 given the claim.
 
 ```ddd
-user { id: string  tenantId: string  desk: string? }
+user { id: string  tenantId: Org id  desk: string? }
 // …
 operation close() requires currentUser.desk != "north" { }
 policy { allow local on Visit as v where v.desk != currentUser.desk }
@@ -2364,7 +2364,7 @@ the `password` grant, and rotates refresh tokens (each redeems once).
 
 ```ddd
 system Desk {
-  user { id: guid  role: string  permissions: string[]  tenantId: string }
+  user { id: guid  role: string  permissions: string[]  tenantId: Org id }
   auth {
     provider: keycloak
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: "desk-api" }
