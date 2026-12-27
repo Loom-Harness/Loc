@@ -855,6 +855,7 @@ describe("a row its creator's stamp shows only to his own kind", async () => {
 system Rota {
   roles { admin crew }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   capability ownerStamped {
     createdByRole: string
     filter this.createdByRole == currentUser.role

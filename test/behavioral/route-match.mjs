@@ -71,7 +71,7 @@ export async function run() {
     }
 
     // The fixed path answers whatever the declared order, under its own rule.
-    const told = async (path, headers = { authorization: "Bearer ok" }) =>
+    const told = async (path, headers = { authorization: bearer({ id: "ann" }) }) =>
       (await (await booted.app.fetch(new Request("http://x" + path, { headers }))).text());
     for (const [path, want, status] of [
       ["/api/signs/exit", '{"text":"anonymous"}', [200, 200]],
@@ -99,8 +99,8 @@ export async function run() {
       check("written pattern: " + path + " is its own", got.includes(want), { got, want });
     }
     for (const [path, status] of [
-      ["/api/audit_entries", 200],
-      ["/api/audit_entries/" + ID, 404],
+      ["/api/audit_entries/board", 200],
+      ["/api/audit_entries/board/" + ID, 404],
       ["/api/orders", 200],
       ["/api/orders/" + ID, 404],
       ["/api/orders/" + ID + "/history", 404],
@@ -109,7 +109,7 @@ export async function run() {
       ["/api/realtime/events", 200],
       ["/health", 200],
     ]) {
-      const r = await booted.app.fetch(new Request("http://x" + path, { headers: { authorization: "Bearer ok" } }));
+      const r = await booted.app.fetch(new Request("http://x" + path, { headers: { authorization: bearer({ id: "ann" }) } }));
       const stream = (r.headers.get("content-type") ?? "").includes("event-stream");
       const text = stream ? "" : await r.text();
       if (stream) await r.body?.cancel();

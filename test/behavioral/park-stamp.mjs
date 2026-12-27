@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
+import { startMockIssuer } from "./oidc-mock.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -25,6 +26,7 @@ function entrySource(deplDir) {
 ${MIGRATOR_IMPORT}
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
+import { bearer } from ${JSON.stringify(join(REPO, "test/support/bearer.mjs"))};
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
 import { runSeeds } from ${J(join(deplDir, "host/seed.ts"))};
@@ -40,14 +42,14 @@ export async function run() {
     ${applyMigrationsStmt(deplDir)}
     const db = drizzle(pglite, { schema });
     await runSeeds(db);
-    const booted = await bootApp(db, { verifier: "dev-stub" });
+    const booted = await bootApp(db);
     stop = booted.stop;
     const q = async (sql) => (await pglite.query(sql)).rows;
     const claims = { id: "ann", tenantId: "${ACME}", permissions: ["core.operate"] };
     const call = async (path, body) => {
       const r = await booted.app.fetch(new Request("http://x/api" + path, {
         method: "POST",
-        headers: { "content-type": "application/json", "x-dev-claims": Buffer.from(JSON.stringify(claims)).toString("base64") },
+        headers: { "content-type": "application/json", authorization: bearer(claims) },
         body: JSON.stringify(body ?? {}),
       }));
       const text = await r.text();
@@ -100,6 +102,7 @@ export async function runParkStampChecks() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runParkStampChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;

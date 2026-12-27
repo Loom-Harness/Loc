@@ -12,6 +12,7 @@ import { parseString } from "../_helpers/parse.js";
 const system = (ctx: string) => `
 system S {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
     context C has handlers {
