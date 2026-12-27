@@ -946,10 +946,16 @@ export function renderHttpIndex(
             "  );",
           ]
         : []),
-      // Inside the request's `work`: the route then runs on that of the key's transaction.
-      options.idempotencyKeys
-        ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(db));`
-        : null,
+      // Inside the request's `work`.  A request with a key runs in the transaction that
+      // stores its answer, every other one in a transaction of its own.
+      ...(options.opensWork
+        ? [
+            `  const inOneTransaction = ${ref(tsNamed(NODE_MODULES.requestTransaction, "oneTransaction"))}(${T.requestWork}, ${T.holdWork});`,
+            options.idempotencyKeys
+              ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(db, inOneTransaction));`
+              : '  app.use("*", inOneTransaction);',
+          ]
+        : []),
       authRoutesMount,
       "  // Liveness probe — cheap, no I/O.  K8s livenessProbe / docker-compose",
       '  // healthcheck use this to decide "is the process alive?".  A DB blip',

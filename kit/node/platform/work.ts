@@ -355,6 +355,8 @@ class Work<out Caller> extends Handed<Caller> {
    *  snapshot, so a list and its total agree; the database refuses a write in it.
    *  Otherwise it runs at the level `at`, or the default.
    *
+   *  Inside a transaction `body` runs in that one.
+   *
    *  An app with several databases has no transaction over all of them: there each body
    *  opens its own, as it does in a reaction. */
   async request<T>(
@@ -365,7 +367,7 @@ class Work<out Caller> extends Handed<Caller> {
     if (refused) throw refused;
     const outer = this.#unit;
     const { entry, database, db } = outer;
-    if (db === undefined) return body(this);
+    if (db === undefined || outer.level !== undefined) return body(this);
     const level = at ?? (reads ? "repeatable read" : undefined);
     const inner = unit(entry, database, undefined, level ?? null, outer.beside);
     let end!: (failed?: { readonly error: unknown }) => void;

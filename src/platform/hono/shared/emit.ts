@@ -2879,6 +2879,10 @@ export function generateTypeScriptForContexts(
     out.set(NODE_FILES.testFaults, kitFile("node", NODE_FILES.testFaults));
   }
 
+  const transactionModule = `/${NODE_FILES.requestTransaction.replace(/\.ts$/, "")}"`;
+  if ([...out.values()].some((text) => text.includes(transactionModule)))
+    out.set(NODE_FILES.requestTransaction, kitFile("node", NODE_FILES.requestTransaction));
+
   // The declared isolation levels ship as kit source wherever something imports them:
   // the key middleware, and a route that declares its own.
   const isolationModule = `/${NODE_FILES.routeIsolation.replace(/\.ts$/, "")}"`;

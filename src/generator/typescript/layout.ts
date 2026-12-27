@@ -49,6 +49,7 @@ export const NODE_FILES = {
   workflows: "host/workflows.ts",
   workflowStore: "host/workflows.store.ts",
   idempotency: "host/idempotency.ts",
+  requestTransaction: "platform/request-transaction.ts",
   routeIsolation: "platform/route-isolation.ts",
   refusedCommit: "platform/refused-commit.ts",
   recordingReads: "platform/recording-reads.ts",
