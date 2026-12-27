@@ -25,7 +25,7 @@ On both branches merged, **before** `main` with train R (#8959) came in:
 ## Not proven, do this first
 
 - **Strict compile sweep** (`npm run test:tsc-corpus`): cut off after two hours without a result. Only the storefront web app was typechecked by hand, and its api was not.
-- **MikroORM booted suite:** 125 wire results matched when this was written, run not finished. The one failed case, `erase-closed-tenant`, is a known expected failure (#6867).
+- **MikroORM booted suite:** stopped before the end, on the tree before the merge. 141 wire results matched. The two cases that failed, `erase-closed-tenant` and `listener-cause`, are listed expected failures (#6867).
 - **Fast suite:** shards 1 to 6 of 8 ran before the merge. They failed 13 tests. 12 are fixed on the branches (11 read text that had moved, one was a module-level cache I removed); `playground-feature-examples` (`erp/main.ddd`) was a timeout under load and passed alone. Shards 7 and 8 and the four corpus shards have no result.
 - Nothing booted was repeated after train R came in.
 - No mutation proof was run for the new tests.
