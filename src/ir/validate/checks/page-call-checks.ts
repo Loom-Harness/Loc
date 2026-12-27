@@ -3,7 +3,7 @@
 // Two refusals, each read off the `pageCallsOf` plan fact:
 //   - the api routes no operation of that name;
 //   - an argument that is positional, names no parameter, or leaves a
-//     required parameter out.
+//     required parameter out, or that reads the row of an enclosing lambda.
 // That the page's backend serves the api is checked on the deployable's
 // binding (`loom.ui-binding-*`), which every api a ui names must have.
 
@@ -285,6 +285,27 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
           });
           continue;
         }
+      }
+      // A page starts its reads and probes when it opens, before a `data:` or a
+      // `For` holds the row; a link and a sent write take theirs when used.
+      const row =
+        op.method.toUpperCase() === "GET" && !c.matched && !c.linkOperand
+          ? c.rowArgs?.[0]
+          : undefined;
+      if (row) {
+        once({
+          severity: "error",
+          code: "loom.api-call-argument",
+          message: diagMessage("loom.api-call-argument#row", {
+            site: c.site,
+            api: c.api,
+            operation: c.operation,
+            arg: row.arg,
+            row: row.row,
+          }),
+          source: `${ui.name}/${c.site}`,
+        });
+        continue;
       }
       const spec = callParameters(op, sys);
       const params = spec.map((p) => p.name);

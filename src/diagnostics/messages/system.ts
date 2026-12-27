@@ -105,6 +105,14 @@ export const messages = {
     arg: unknown;
   }) =>
     `${p.site} calls \`${p.api}.${p.operation}(…)\` without '${p.arg}', a required parameter of that operation.`,
+  "loom.api-call-argument#row": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    arg: unknown;
+    row: unknown;
+  }) =>
+    `${p.site} calls \`${p.api}.${p.operation}(…)\` with a value of '${p.row}' as '${p.arg}'.  A page starts its calls when it opens, before it has '${p.row}'.  Make the call in a component that takes the value as a parameter, and pass it from here.`,
   "loom.api-call-argument#route": (p: {
     site: unknown;
     api: unknown;

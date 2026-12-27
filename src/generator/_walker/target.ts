@@ -754,6 +754,10 @@ export interface WalkerTarget {
    *  claim's declared type (for the None-branch zero value). */
   renderCurrentUserAccess?(field: string, memberType: TypeIR): string;
 
+  /** The function that writes the state cell `name`, handed to a pack's inputs as `setter`.
+   *  `set<Name>` unless the target spells it otherwise. */
+  stateSetter?(name: string): string;
+
   /** Render a write to `state.<field>` from a `state.field := <expr>`
    *  statement encountered inside a block-body lambda.  TSX returns
    *  the React setter call (`setStep(value)`); HEEx returns the
