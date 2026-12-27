@@ -172,6 +172,22 @@ export function validateChannelWiring(sys: DeclaredSystemIR, diags: LoomDiagnost
     }
   }
 
+  // Every publisher and consumer of a channel meets at one broker: a publisher sends
+  // each event to one binding, so a consumer at another would never hear of it.
+  const storageOf = new Map((sys.channelSources ?? []).map((cs) => [cs.name, cs.storageName]));
+  for (const [chName, csNames] of activeBindings) {
+    if (new Set(csNames.map((n) => storageOf.get(n))).size < 2) continue;
+    diags.push({
+      severity: "error",
+      code: "loom.channel-two-brokers",
+      message: diagMessage("loom.channel-two-brokers", {
+        chName,
+        csNames: csNames.map((n) => `'${n}' (${storageOf.get(n)})`).join(" and "),
+      }),
+      source: `${channelOwner.get(chName)?.ctxName ?? sys.name}/${chName}`,
+    });
+  }
+
   // event name -> the contexts that declare it.
   const declaredIn = new Map<string, string[]>();
   for (const [name, c] of ctxByName)
