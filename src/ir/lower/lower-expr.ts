@@ -4226,6 +4226,8 @@ export function provSiteFor(
   stmt: AstNode,
   env: Env,
   op: ProvSite["op"] = ":=",
+  /** The write is `n += v`, whose rule is the whole sum `n + v`: `text` spells it. */
+  sum?: { op: "+" | "-"; text: string },
 ): ProvSite | undefined {
   const hit = resolveProvenancedProperty(path, env);
   if (!hit) return undefined;
@@ -4233,13 +4235,14 @@ export function provSiteFor(
   const start = cst?.offset ?? 0;
   const span = { start, end: start + (cst?.length ?? 0) };
   const docPath = AstUtils.getDocument(stmt).uri.path;
-  const exprText = cstText(valueNode);
-  const { uses, canonical } = valueNode ? ruleClosure(valueNode) : { uses: [], canonical: "" };
+  const { uses, canonical } = valueNode
+    ? ruleClosure(valueNode, sum && { op: sum.op, field: hit.prop })
+    : { uses: [], canonical: "" };
   return {
     snapshotId: snapshotIdFor({ type: hit.type, field: hit.prop.name, op, canonical }),
     target: { type: hit.type, field: hit.prop.name },
     op,
-    exprText,
+    exprText: sum?.text ?? cstText(valueNode),
     uses,
     source: { path: docPath, span },
   };

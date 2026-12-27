@@ -24,8 +24,10 @@ import {
   primType,
   query,
   queryHandler,
+  removeRow,
   response,
   returnStmt,
+  rowsOf,
 } from "../../api/index.js";
 import { contractRecords, idField } from "./_contracts-shared.js";
 import {
@@ -155,7 +157,10 @@ export default defineMacro({
           [
             letStmt(
               "result",
-              memberAccess(nameRef(repo.name), repoOpVerb("select-many"), { call: true, args: [] }),
+              memberAccess(rowsOf(agg.name, repo.name), repoOpVerb("select-many"), {
+                call: true,
+                args: [],
+              }),
             ),
             returnStmt(nameRef("result")),
           ],
@@ -171,7 +176,10 @@ export default defineMacro({
           [
             letStmt(
               "result",
-              memberAccess(nameRef(repo.name), repoOpVerb("select-many"), { call: true, args: [] }),
+              memberAccess(rowsOf(agg.name, repo.name), repoOpVerb("select-many"), {
+                call: true,
+                args: [],
+              }),
             ),
             returnStmt(nameRef("result")),
           ],
@@ -221,7 +229,7 @@ export default defineMacro({
         [
           letStmt(
             "h",
-            memberAccess(nameRef(repo.name), "history", {
+            memberAccess(rowsOf(agg.name, repo.name), "history", {
               call: true,
               args: [memberAccess(nameRef(QUERY), ID_PARAM)],
             }),
@@ -245,7 +253,7 @@ export default defineMacro({
         [
           letStmt(
             "events",
-            memberAccess(nameRef(repo.name), EVENT_STREAM_VERB, {
+            memberAccess(rowsOf(agg.name, repo.name), EVENT_STREAM_VERB, {
               call: true,
               args: [memberAccess(nameRef(QUERY), ID_PARAM)],
             }),
@@ -525,7 +533,7 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
         // `let <agg> = <Repo>.get(cmd.id)`
         loadById(t.agg.name, t.repo.name, CMD),
         // `<Repo>.remove(<agg>)` — a repo-delete statement.
-        callStmt([t.repo.name, repoOpVerb("remove")], [nameRef(recordLocal(t.agg.name))]),
+        removeRow(t.agg.name, t.repo.name, recordLocal(t.agg.name)),
       ];
       return commandHandler(targetHandlerName(t), params, body);
     }
@@ -543,11 +551,11 @@ function recordParam(t: HandlerTarget) {
   return param(t.kind === "getById" ? QUERY : CMD, namedType(targetRecordName(t)));
 }
 
-/** `let <agg> = <Repo>.get(<record>.id)` — load the aggregate a record addresses. */
+/** `let <agg> = <Agg>.get(<record>.id)` — load the aggregate a record addresses. */
 function loadById(aggName: string, repoName: string, record: string) {
   return letStmt(
     recordLocal(aggName),
-    memberAccess(nameRef(repoName), repoOpVerb("load"), {
+    memberAccess(rowsOf(aggName, repoName), repoOpVerb("load"), {
       call: true,
       args: [memberAccess(nameRef(record), ID_PARAM)],
     }),
