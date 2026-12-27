@@ -36,6 +36,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { ownIds } from "../e2e/support/job-shard.js";
 import { limiter } from "../e2e/support/parallel.js";
 import { caseId, type PairwiseCase, type Persistence } from "./axes.js";
 import { pairwiseCover } from "./cases.js";
@@ -254,7 +255,9 @@ export function bestEffortRm(dir: string): void {
 export function describeCompileLeg(recipe: CompileRecipe): void {
   const cases = pairwiseCover(recipe.platform, recipe.persistence);
   const only = process.env.LOOM_PAIRWISE_COMPILE_CASE;
-  const selected = cases.filter((c) => !only || caseId(c) === only);
+  // One named case, or this job's slice of the cover (all of it by default).
+  const mine = new Set(only ? [only] : ownIds(cases.map(caseId)));
+  const selected = cases.filter((c) => mine.has(caseId(c)));
   const scratch: string[] = [];
   const parallel = recipe.parallel ?? 1;
   const compiling = limiter(parallel);
