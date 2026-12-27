@@ -556,8 +556,9 @@ function withTrace(
 }
 
 /** An input as the record reads it.  It is read before the write, outside any
- *  null guard the rule puts around it, so a path through an optional value is
- *  null where that value is absent. */
+ *  null guard the rule puts around it, so a path through an absent value is
+ *  null.  A member's type does not say whether its field is optional, so every
+ *  value object or part the path goes through is guarded. */
 function renderLineageInput(e: ExprIR): string {
   const absent: string[] = [];
   const through = (x: ExprIR): void => {
@@ -565,7 +566,10 @@ function renderLineageInput(e: ExprIR): string {
     through(x.receiver);
     const r = x.receiver;
     const type = r.kind === "ref" ? r.type : r.kind === "member" ? r.memberType : undefined;
-    if (type?.kind === "optional") absent.push(`${renderModuleExpr(r)} == null`);
+    const held = type?.kind === "optional" ? type.inner : type;
+    if (held?.kind === "valueobject" || held?.kind === "entity") {
+      absent.push(`${renderModuleExpr(r)} == null`);
+    }
   };
   through(e);
   const read = renderModuleExpr(e);
