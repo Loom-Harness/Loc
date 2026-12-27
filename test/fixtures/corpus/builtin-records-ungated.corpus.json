@@ -26,35 +26,35 @@
       }
     },
     "gated": [
-      { "label": "dead-letter list read", "method": "GET", "path": "/api/dead_letters" },
+      { "label": "dead-letter list read", "method": "GET", "path": "/api/dead_letters/vault" },
       { "label": "dead-letter handler read", "method": "GET", "path": "/api/ops/stuck" },
       {
         "label": "dead-letter by-id read, a missing id: the gate runs before the load",
         "method": "GET",
-        "path": "/api/dead_letters/00000000-0000-4000-8000-0000000000a1"
+        "path": "/api/dead_letters/vault/00000000-0000-4000-8000-0000000000a1"
       },
       {
         "label": "dead-letter retry, a missing id: the read gate runs before the load",
         "method": "POST",
-        "path": "/api/dead_letters/00000000-0000-4000-8000-0000000000a1/retry",
+        "path": "/api/dead_letters/vault/00000000-0000-4000-8000-0000000000a1/retry",
         "body": {}
       },
       {
         "label": "dead-letter discard, a missing id: the read gate runs before the load",
         "method": "POST",
-        "path": "/api/dead_letters/00000000-0000-4000-8000-0000000000a1/discard",
+        "path": "/api/dead_letters/vault/00000000-0000-4000-8000-0000000000a1/discard",
         "body": {}
       },
       { "label": "dead-letter read through a domain service", "method": "GET", "path": "/api/ops/stuck_via/{id}" },
       { "label": "dead-letter read in a handler body", "method": "GET", "path": "/api/ops/stuck_direct/{id}" },
       { "label": "dead-letter read in a workflow precondition", "method": "POST", "path": "/api/workflows/recount", "body": { "kind": "ladder" } },
       { "label": "audit trail read through a domain service", "method": "GET", "path": "/api/audit/trail_via/{id}" },
-      { "label": "audit trail list read", "method": "GET", "path": "/api/audit_entries" },
+      { "label": "audit trail list read", "method": "GET", "path": "/api/audit_entries/vault" },
       { "label": "audit trail handler read", "method": "GET", "path": "/api/audit/trail" },
       {
         "label": "audit trail by-id read, a missing id: the gate runs before the load",
         "method": "GET",
-        "path": "/api/audit_entries/00000000-0000-4000-8000-0000000000a1"
+        "path": "/api/audit_entries/vault/00000000-0000-4000-8000-0000000000a1"
       }
     ],
     "arms": {

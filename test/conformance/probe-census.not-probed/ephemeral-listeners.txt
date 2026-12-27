@@ -1,9 +1,9 @@
-d: concurrency on GET /api/dead_letters/{id} :: no create operation for DeadLetter, so the gate cannot seed one
+d: concurrency on GET /api/dead_letters/orders/{id} :: no create operation for DeadLetter, so the gate cannot seed one
 d: concurrency on GET /api/receipts/{id} :: no claim values satisfy currentUser.isSystem
 d: concurrency on POST /api/receipts/{id}/update :: no claim values satisfy currentUser.isSystem and currentUser.isSystem
 d: requires on DELETE /api/receipts/{id} :: no claim values satisfy currentUser.isSystem
-d: requires on GET /api/dead_letters/{id} :: no create operation for DeadLetter, so the gate cannot seed one
-d: requires on POST /api/dead_letters/{id}/discard :: no create operation for DeadLetter, so the gate cannot seed one
-d: requires on POST /api/dead_letters/{id}/retry :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on GET /api/dead_letters/orders/{id} :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on POST /api/dead_letters/orders/{id}/discard :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on POST /api/dead_letters/orders/{id}/retry :: no create operation for DeadLetter, so the gate cannot seed one
 d: requires on POST /api/receipts :: no claim values satisfy currentUser.isSystem
 d: requires on POST /api/receipts/{id}/update :: no claim values satisfy currentUser.isSystem

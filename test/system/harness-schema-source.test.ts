@@ -112,7 +112,8 @@ describe("harness schema source — the emitted migrations, not the ORM schema",
     expect(helper).toContain('join(deplDir, "migrations")');
     expect(helper).toContain('from "drizzle-orm/migrator"');
     const emitter = readFileSync(join(REPO, "src/platform/hono/shared/emit.ts"), "utf8");
-    expect(emitter).toContain('migrationsFolder: "./${NODE_FILES.migrations}"');
+    expect(emitter).toContain('const folder = `"./${NODE_FILES.migrations}"`;');
+    expect(emitter).toMatch(/T\.migrate\}\(db, \{ migrationsFolder: \$\{folder\} \}/);
     expect(NODE_FILES.migrations).toBe("migrations");
   });
 });
