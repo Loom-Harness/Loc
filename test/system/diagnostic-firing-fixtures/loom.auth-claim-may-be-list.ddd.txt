@@ -1,0 +1,4 @@
+system S {
+  user { id: string  team: string }
+  auth { provider: keycloak  claims: { team: "groups" } }
+}

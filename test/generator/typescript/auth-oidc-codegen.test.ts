@@ -21,7 +21,7 @@ system Helpdesk {
       issuer: env("OIDC_ISSUER")
       clientId: env("OIDC_CLIENT_ID")
     }
-    claims: { role: "realm_access.roles" }
+    claims: { role: "access.role" }
   }
   subdomain S {
     context C has handlers {
@@ -93,7 +93,7 @@ describe("hono OIDC turnkey auth — codegen", () => {
     expect(oidc).toContain("createRemoteJWKSet");
     expect(oidc).toContain('const ISSUER = process.env.OIDC_ISSUER ?? "";');
     // explicit claim mapping wins; id defaults to `sub`; others read own name
-    expect(oidc).toContain('role: claimAs(claim(payload, "realm_access.roles"), "string")');
+    expect(oidc).toContain('role: claimAs(claim(payload, "access.role"), "string")');
     expect(oidc).toContain('id: claimAs(claim(payload, "sub"), "string")');
     expect(oidc).toContain('email: claimAs(claim(payload, "email"), "string")');
     expect(oidc).toContain('permissions: claimList(payload, "permissions", "string")');
@@ -107,7 +107,7 @@ describe("hono OIDC turnkey auth — codegen", () => {
   it("an absent optional claim is null (not undefined), so a `!= null` gate refuses it", async () => {
     const files = await generateSystemFiles(OPTIONAL_CLAIMS);
     const toUser = emittedToUser(findFile(files, /auth\/oidc\.ts$/));
-    const base = { sub: "u1", realm_access: { roles: "agent" }, email: "a@b.c" };
+    const base = { sub: "u1", access: { role: "agent" }, email: "a@b.c" };
     const user = toUser(base) as Record<string, unknown>;
     expect(user.agentId).toBeNull();
     expect(user.customerId).toBeNull();
@@ -135,7 +135,7 @@ describe("hono OIDC turnkey auth — codegen", () => {
     const toUser = emittedToUser(findFile(files, /auth\/oidc\.ts$/));
     const base = {
       sub: "u1",
-      realm_access: { roles: "agent" },
+      access: { role: "agent" },
       email: "a@b.c",
       owner: "00000000-0000-0000-0000-0000000000c1",
     };
@@ -163,12 +163,12 @@ describe("hono OIDC turnkey auth — codegen", () => {
         "user { id: string role: string email: string permissions: string[] }",
         "user { id: string role: string email: string permissions: string[] scopes: string[] groups: string[]? emailVerified: bool vip: bool? levels: int[] }",
       ).replace(
-        'claims: { role: "realm_access.roles" }',
-        'claims: { role: "realm_access.roles", scopes: "scope" }',
+        'claims: { role: "access.role" }',
+        'claims: { role: "access.role", scopes: "scope" }',
       ),
     );
     const toUser = emittedToUser(findFile(files, /auth\/oidc\.ts$/));
-    const base = { sub: "u1", realm_access: { roles: "agent" }, email: "a@b.c" };
+    const base = { sub: "u1", access: { role: "agent" }, email: "a@b.c" };
     const user = (claims: object) =>
       toUser({ ...base, emailVerified: true, ...claims }) as Record<string, unknown> | null;
 
@@ -209,7 +209,7 @@ describe("hono OIDC turnkey auth — codegen", () => {
       ),
     );
     const toUser = emittedToUser(findFile(files, /auth\/oidc\.ts$/));
-    const base = { sub: "u1", realm_access: { roles: "agent" }, email: "a@b.c" };
+    const base = { sub: "u1", access: { role: "agent" }, email: "a@b.c" };
     const read = (field: string, sent: unknown) => {
       const user = toUser({ ...base, [field]: sent }) as Record<string, unknown> | null;
       if (user === null) return "refused";
@@ -288,7 +288,7 @@ describe("hono OIDC turnkey auth — codegen", () => {
       OIDC.replace(
         "user { id: string role: string email: string permissions: string[] }",
         "user { id: string role: string email: string permissions: string[] level: int big: long ratio: decimal budget: money since: datetime born: date vip: bool key: guid lvls: int[] }",
-      ).replace('claims: { role: "realm_access.roles" }', ""),
+      ).replace('claims: { role: "access.role" }', ""),
     );
     const warned: object[] = [];
     const toUser = emittedToUser(findFile(files, /auth\/oidc\.ts$/), warned);
@@ -312,10 +312,10 @@ describe("hono OIDC turnkey auth — codegen", () => {
     );
     const warned: object[] = [];
     const toUser = emittedToUser(findFile(files, /auth\/oidc\.ts$/), warned);
-    const base = { sub: "u1", realm_access: { roles: "agent" }, email: "a@b.c" };
+    const base = { sub: "u1", access: { role: "agent" }, email: "a@b.c" };
     for (let i = 0; i < 2; i++) {
-      toUser({ ...base, realm_access: { roles: ["agent"] }, dept: ["s3cret"], level: "s3cret" });
-      toUser({ sub: "u1", realm_access: { roles: "agent" }, permissions: ["a", 7] });
+      toUser({ ...base, access: { role: ["agent"] }, dept: ["s3cret"], level: "s3cret" });
+      toUser({ sub: "u1", access: { role: "agent" }, permissions: ["a", 7] });
     }
     expect(toUser(base)).not.toBeNull();
     const mismatch = (claim: string, declared: string, arrived: string) => ({
@@ -325,7 +325,7 @@ describe("hono OIDC turnkey auth — codegen", () => {
       arrived,
     });
     expect(warned).toEqual([
-      mismatch("realm_access.roles", "string", "list"),
+      mismatch("access.role", "string", "list"),
       mismatch("dept", "string", "list"),
       mismatch("level", "int", "string"),
       mismatch("email", "string", "nothing"),
@@ -338,7 +338,7 @@ describe("hono OIDC turnkey auth — codegen", () => {
     const toUser = emittedToUser(findFile(files, /auth\/oidc\.ts$/));
     const base: Record<string, unknown> = {
       sub: "u1",
-      realm_access: { roles: "agent" },
+      access: { role: "agent" },
       email: "a@b.c",
     };
     // `permissions` is absent from `base`: an IdP omits an empty list, and the
@@ -348,7 +348,7 @@ describe("hono OIDC turnkey auth — codegen", () => {
       const { [drop]: _gone, ...rest } = base;
       expect(toUser(rest), `without ${drop}`).toBeNull();
     }
-    expect(toUser({ ...base, realm_access: {} }), "without realm_access.roles").toBeNull();
+    expect(toUser({ ...base, access: {} }), "without access.role").toBeNull();
     expect(toUser({ ...base, email: null }), "email: null").toBeNull();
   });
 

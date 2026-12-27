@@ -2382,7 +2382,8 @@ enum claims included, and leaves only `json` and value-object claims as the toke
 sent them. A `bool` may arrive as `"true"` or `"false"`, a list sent as one bare
 value is a list of one, and `scope` and `scp` are split on their spaces. On node a
 `string` claim is read only from text: map a claim that holds a list, such as
-`realm_access.roles`, onto a `string[]` field. Python and Elixir carry the JSON
+`realm_access.roles`, onto a `string[]` field (a field of a single value is refused
+there, `loom.auth-claim-is-list`). Python and Elixir carry the JSON
 value, except that an identifier claim (`guid`, or an `X id`) must be a UUID. An optional
 claim that is absent is `null`, and a **required** one rejects the token with 401. One
 that can't be decoded rejects the token on node; .NET and Java count it as absent.
@@ -2394,12 +2395,12 @@ or a required one is missing. It names the claim, the declared type and the type
 arrived, never the value:
 
 ```json
-{ "event": "auth_claim_mismatch", "claim": "realm_access.roles", "declared": "string", "arrived": "list" }
+{ "event": "auth_claim_mismatch", "claim": "department", "declared": "string", "arrived": "list" }
 ```
 
 If callers get 401 although they can sign in, look for this event, then declare the
-field as the type the provider sends (here `roles: string[]`, tested with
-`currentUser.roles.contains("agent")`) or map it to another claim.
+field as the type the provider sends (here `department: string[]`, tested with
+`currentUser.department.contains("sales")`) or map it to another claim.
 
 ## Playground: the in-browser identity provider
 

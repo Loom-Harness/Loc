@@ -52,7 +52,7 @@ describe("auth block — parsing & lowering", () => {
           issuer: env("OIDC_ISSUER")
           clientId: env("OIDC_CLIENT_ID")
         }
-        claims: { role: "realm_access.roles", email: "email" }
+        claims: { role: "access.role", email: "email" }
         enforcement: denyByDefault
       }`),
     );
@@ -65,7 +65,7 @@ describe("auth block — parsing & lowering", () => {
     expect(auth.oidc.clientId).toEqual({ kind: "env", env: "OIDC_CLIENT_ID" });
     expect(auth.enforcement).toBe("denyByDefault");
     expect(auth.claims).toEqual([
-      { field: "role", path: "realm_access.roles" },
+      { field: "role", path: "access.role" },
       { field: "email", path: "email" },
     ]);
     // keycloak preset carries default scopes.
@@ -209,6 +209,34 @@ describe("auth block — validation", () => {
       }`),
     );
     expect(errors.some((e) => e.includes("unknown user field 'nope'"))).toBe(true);
+  });
+
+  // `user` and `claims` of one field, and what the claim it reads is told.
+  it.each([
+    ["role: string", 'role: "realm_access.roles"', "error"],
+    ["role: string?", 'role: "resource_access.my.app.roles"', "error"],
+    ["how: string", 'how: "amr"', "error"],
+    ["amr: string", "", "error"],
+    ["team: string", 'team: "groups"', "warning"],
+    ["team: string", 'team: "https://acme.example/roles"', "warning"],
+    ["groups: string", "", "warning"],
+    ["groups: string", 'groups: "team"', undefined],
+    ["roles: string[]", 'roles: "realm_access.roles"', undefined],
+    ["roles: string[]?", 'roles: "realm_access.roles"', undefined],
+    ["role: string", 'role: "app.role"', undefined],
+    ["role: string", "", undefined],
+  ])("a field `%s` reading `%s`: %s", async (field, claims, severity) => {
+    const { errors, warnings } = await parseModel(
+      bindUiApis(`system Acme {
+        user { id: string  ${field} }
+        auth { provider: keycloak  claims: { ${claims} } }
+      }`),
+    );
+    const said = (list: string[], text: string) => list.filter((m) => m.includes(text)).length;
+    expect(said(errors, "which is always a list")).toBe(severity === "error" ? 1 : 0);
+    expect(said(warnings, "which most providers send as a list")).toBe(
+      severity === "warning" ? 1 : 0,
+    );
   });
 
   it("rejects two auth blocks in one system", async () => {

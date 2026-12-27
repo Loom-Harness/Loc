@@ -209,7 +209,8 @@ if bypass_path?(conn.request_path), do: conn, else:
 - `oidc { issuer, clientId, clientSecret, audience, scopes: […] }` — each value is a `"literal"` or `env("VAR")`, so secrets never land in source. Written beside a `provider:`, it needs only the values that differ.
   - **`audience:` is always checked.** The emitted verifier validates the signature (JWKS), the `issuer`, `exp` and `aud`, so a token the same issuer minted for a different client is refused with 401. A block that names no `audience:` reads it from `OIDC_AUDIENCE`, and a server without it stops at boot. `OIDC_AUDIENCE` also overrides a declared value. It does not default to `clientId`: what a provider puts in an access token's `aud` is the provider's configuration. See [`../auth.md`](../auth.md#token-audience-aud).
 - `enforcement: denyByDefault | opt` (default `denyByDefault` — an `auth` block that names no `enforcement:` is deny-by-default; write `enforcement: opt` for the opt-in posture — see [`requires`](#requires--the-authorization-gate-http-403)).
-- `claims: { field: "dotted.claim.path" }` — maps an IdP claim path onto a `user` field; an unknown target field is `loom.auth-unknown-claim-field`.
+- `claims: { field: "dotted.claim.path" }` — maps an IdP claim path onto a `user` field; an unknown target field is `loom.auth-unknown-claim-field`. A field with no mapping reads the claim of its own name.
+  - **A claim that is a list needs a list field.** Keycloak's `realm_access.roles` and `resource_access.<client>.roles`, and the standard `amr`, are always lists, so reading one into a field of a single value is refused (`loom.auth-claim-is-list`): declare it `string[]` and ask `.contains(…)`. Any other claim called `roles` or `groups` is a warning (`loom.auth-claim-may-be-list`), because a provider can be set up to send one value there.
 
 ```ddd
 auth {
@@ -1383,6 +1384,7 @@ string("Ticket(" <> "id: " <> to_string(record.id) <> ", " <> "subject: " <> "'"
 | `auth: required` + a `user` block but no `auth` block | `loom.auth-block-required` |
 | Two `auth` blocks / two `user` blocks / two fields same name | `loom.duplicate-auth-block` / `loom.duplicate-user-block` / `loom.user-duplicate-field` |
 | Unknown `provider:` / no `provider:` and no issuer / no `provider:` and no `clientId` / unknown `claims:` target | `loom.auth-unknown-provider` / `loom.auth-missing-issuer` / `loom.auth-missing-client-id` / `loom.auth-unknown-claim-field` |
+| a field of a single value reads a claim that is always a list / is usually one (warning) | `loom.auth-claim-is-list` / `loom.auth-claim-may-be-list` |
 | `provider: google` or `provider: cognito`: a server cannot check its access tokens | `loom.auth-provider-unsupported` |
 | `provider: google` or `provider: cognito`: a server cannot check its access tokens | `loom.auth-provider-unsupported` |
 | a frontend of an `auth: required` backend without `auth: ui` (warning) | `loom.auth-ui-missing` |
