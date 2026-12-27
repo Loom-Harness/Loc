@@ -129,6 +129,133 @@
     },
     {
       "seq": 11,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/notes/{id}/stamp",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/notes/{id}/stamp",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/restamp-in",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/restamp-in",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/discard-in",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/discard-in",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "text": "acme's"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/restamp-in",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/restamp-in",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/restamp-in",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 2,
+        "text": "from acme"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/discard-in",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Note {id} not found",
+        "instance": "/api/notes/{id}",
+        "params": {
+          "type": "People.Note"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
       "method": "PATCH",
       "path": "/api/file-by-role",
       "status": 405,
@@ -142,7 +269,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 23,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -156,7 +283,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 24,
       "method": "POST",
       "path": "/api/file-by-role",
       "status": 403,
@@ -170,7 +297,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 25,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,

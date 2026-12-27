@@ -17,6 +17,7 @@ export const segments = [
   "bindable",
   "a11y",
   "button",
+  "async",
 ] as const;
 
 export const messages = {
@@ -495,7 +496,7 @@ export const messages = {
     `but deployable '${p.deployable}' renders this page with ${p.framework}, which reaches the ` +
     `read over HTTP, and its backend serves no \`GET\` route for that handler.  The find has ` +
     `no route of its own, so the client would call a path that ` +
-    `404s.  Expose it: add \`pagedRoute(of: <read>)\` (or a \`route GET … -> <handler>\` ` +
+    `404s.  Expose it: add \`pagedRoute(of: <read>)\` (or a \`route GET … send <record>\` ` +
     `with no path tokens) to an api the backend \`serves:\`.  (Feliz and Flutter do not ` +
     `reach these reads yet; read the aggregate's \`all\` there.)`,
   "loom.ui-instance-view-of": (p: { site: unknown }) =>
@@ -528,4 +529,13 @@ export const messages = {
     `compile error on React and Feliz, and nothing at all on Vue / Svelte / Angular / ` +
     `Flutter.  Move the shared markup into a \`component … { body: … Slot { } }\` and ` +
     `have the page call it with the content as extra positional arguments.`,
+  // Every frontend resolves a `match await` subject to an aggregate instance
+  // operation and renders nothing else.
+  "loom.async-effect-subject-unsupported": (p: { uiName: unknown; reason: unknown }) =>
+    `\`match await …\` (an async effect) on ui '${p.uiName}' cannot be rendered by ANY ` +
+    `frontend — ${p.reason}.  Every frontend resolves the awaited subject the same way, so ` +
+    `this is not a per-target limit: write \`match await <api>.<Agg>.<op>(args?) { <Variant> ` +
+    `b => … … else? => … }\` — an aggregate instance operation (with or without params), one ` +
+    `or more named success/error arms, and an optional \`else\`.  To await a workflow or a ` +
+    `collection read, drive it through a form primitive (WorkflowForm / QueryView) instead.`,
 } satisfies Record<string, MessageEntry>;

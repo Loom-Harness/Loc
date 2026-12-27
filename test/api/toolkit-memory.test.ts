@@ -1,7 +1,7 @@
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 // Every toolkit `validate()` builds a fresh Langium services instance, and a run
 // of AWAITED calls with nothing between them — a census looping over fixtures,

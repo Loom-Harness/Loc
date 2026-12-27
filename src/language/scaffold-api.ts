@@ -26,9 +26,7 @@ import {
  *  every explicit route it declares. */
 export function apiContexts(api: Api): BoundedContext[] {
   const out: BoundedContext[] = [...(apiCoveredSubdomain(api)?.contexts ?? [])];
-  const named = new Set(
-    (api.routes ?? []).map((r) => (r.target ?? r.sends)?.context?.$refText).filter(Boolean),
-  );
+  const named = new Set((api.routes ?? []).map((r) => r.sends?.context?.$refText).filter(Boolean));
   if (named.size === 0) return out;
   for (const node of AstUtils.streamAllContents(AstUtils.findRootNode(api))) {
     if (isBoundedContext(node) && named.has(node.name) && !out.includes(node)) out.push(node);

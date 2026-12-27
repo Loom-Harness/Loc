@@ -1,13 +1,14 @@
 // Where a ui is hosted, and whether that host is the reference pair.  Read by the
 // page macros, which run before linking, and by the checks that hold there only.
 
-import { AstUtils } from "langium";
 import { hostReadsThroughApis } from "../platform/reads-through-apis.js";
+import { projectNodes } from "./composed-roots.js";
 import { type Deployable, isDeployable, type Ui } from "./generated/ast.js";
 
-/** Every deployable that hosts the ui, found by name: macros run before linking. */
+/** Every deployable of the project that hosts the ui, in whatever file it is
+ *  written, found by name: macros run before linking. */
 export function uiHosts(ui: Ui): Deployable[] {
-  return AstUtils.streamAllContents(AstUtils.findRootNode(ui))
+  return projectNodes(ui)
     .filter(isDeployable)
     .filter((d) =>
       [d.uiCompose?.ref, d.uiSugar?.ref, ...d.hosts].some((r) => r?.$refText === ui.name),

@@ -384,7 +384,7 @@ A read `getHandler` cannot express — one that widens the capability filters
 aggregate, which has no generated single-row handler read on every backend —
 is a hand-written routed `queryHandler`: `if let order = Order.find(C(c)) ignoring
 tenantOwned { return x } else { notFound "not_found" }` plus
-`route GET "/orders/any_tenant" -> Shop.GetOrderByAnyTenant` keeps the URL
+`route GET "/orders/any_tenant" send Shop.GetOrderByAnyTenant` keeps the URL
 (`test/fixtures/corpus/find-bypass.ddd`).
 
 Generated (node, `http/shopApi-routes.ts`):
@@ -400,7 +400,7 @@ createRoute({
 async (c) => {
   const queryParams = c.req.valid("query");
   const code = queryParams.code;
-  const orders = new OrderRepository(db, events);
+  const orders = new OrderRepository(work);
   const x = (await orders.findByCode(code, { limit: 1 }))[0] ?? null;
   if (x === null) {
     throw new AggregateNotFoundError("not_found");
@@ -408,6 +408,19 @@ async (c) => {
   return c.json(orders.toWire(x) as z.infer<typeof OrderResponse>, 200);
 },
 ```
+
+### Handler names
+
+An operation's handler and request record, and so its `operationId` and the name
+a workflow `send`s, come from the operation:
+
+- a multi-word operation goes by its own name (`addLine` → `AddLine`) when
+  nothing else in the project has that name;
+- a one-word operation, an operation whose name is taken, and one a built-in
+  macro writes (`softDelete`) take the aggregate too (`confirm` on `Order` →
+  `ConfirmOrder`).
+
+A create is `Create<Agg>` and a destroy `Destroy<Agg>`.
 
 ### Contract records on every exposed context
 
@@ -499,12 +512,13 @@ queryHandler GetOrderHistory(query: GetOrderHistory): AuditEntry paged {
 }
 // a folded projection `Totals keyed by order`
 query GetTotals { key: Order id }
-queryHandler ListTotals(): Totals paged { let result = Totals.all()  return result }
+query ListTotals { }
+queryHandler ListTotals(q: ListTotals): Totals paged { let result = Totals.all()  return result }
 queryHandler GetTotals(query: GetTotals): Totals { let result = Totals.get(query.key)  return result }
 
 // on the api
 route GET "/orders/{id}/history" send Ordering.GetOrderHistory
-route GET "/projections/totals" -> Ordering.ListTotals
+route GET "/projections/totals" send Ordering.ListTotals
 route GET "/projections/totals/{key}" send Ordering.GetTotals
 ```
 
@@ -540,13 +554,14 @@ event, `handlers` writes the stream read and `routes` routes it at
 
 ```ddd
 // an event-sourced aggregate `Account`
-queryHandler AccountEvents(id: Account id): AccountEvent paged {
-  let e = Account.events(id)
+query AccountEvents { id: Account id }
+queryHandler AccountEvents(q: AccountEvents): AccountEvent paged {
+  let e = Account.events(q.id)
   return e
 }
 
 // on the api
-route GET "/accounts/{id}/events" -> Ledger.AccountEvents
+route GET "/accounts/{id}/events" send Ledger.AccountEvents
 ```
 
 The macros print the pair on every host; a frozen backend refuses the read with

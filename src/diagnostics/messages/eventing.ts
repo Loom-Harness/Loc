@@ -12,6 +12,7 @@ import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 export const segments = [
   "event",
   "reactor",
+  "listener",
   "correlation",
   "emit",
   "applier",
@@ -332,7 +333,7 @@ export const messages = {
     `write the return as \`${p.name} paged\`, with no \`[]\`, \`?\` or \`or\`.`,
   "loom.event-stream-read-placement": (p: { where: unknown }) =>
     `${p.where} reads an event stream with '<Aggregate>.events(id)', but the read stands only as ` +
-    `the whole body of a paged queryHandler: \`queryHandler H(id: X id): XEvent paged ` +
+    `the whole body of a paged queryHandler: \`query H { id: X id }  queryHandler H(q: H): XEvent paged ` +
     `{ let e = X.events(id)  return e }\`, whose route takes the page window. Move it ` +
     `into such a handler and route to it.`,
   "loom.event-stream-not-event-sourced": (p: {
@@ -361,6 +362,10 @@ export const messages = {
 
   "loom.reactor-cause-claim": (p: { record: unknown; gate: unknown; claim: unknown }) =>
     `'send ${p.record}' runs as the user who caused the event, of whom only the id, the role, the permissions and the tenant are stored, but its gate \`requires ${p.gate}\` reads \`currentUser.${p.claim}\`: the claim is unknown there and the gate refuses. Test a permission or the role instead.`,
+  "loom.listener-at-most-once": (p: { listener: unknown; event: unknown }) =>
+    `${p.listener} can lose '${p.event}', which only 'ephemeral' channels carry: remove the channel ` +
+    `(the listener is then durable, and browsers of one replica hear an event without one), or add a ` +
+    `'retention: work' channel that carries '${p.event}'.`,
   "loom.reactor-channel-ambiguous": (p: {
     name: unknown;
     label: unknown;

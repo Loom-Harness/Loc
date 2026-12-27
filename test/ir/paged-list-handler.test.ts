@@ -4,14 +4,15 @@
 // on an aggregate whose list read is not paged in SQL it is refused too.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 const SRC = (opts: { agg?: string; ret?: string; handler?: "query" | "command" } = {}) => `
 system S {
   subdomain Sales {
     context Ordering has handlers {
       aggregate Order ${opts.agg ?? "has crud"} { code: string }
-      ${opts.handler === "command" ? "commandHandler" : "queryHandler"} ListOrders()${
+      ${opts.handler ?? "query"} ListOrders { }
+      ${opts.handler ?? "query"}Handler ListOrders(q: ListOrders)${
         opts.handler === "command" ? "" : `: ${opts.ret ?? "Order paged"}`
       } {
         let r = Order.all()

@@ -8,10 +8,10 @@
 // `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/unfold-printer-layout-review-2026-07.md`).
 
 import { NodeFileSystem } from "langium/node";
-import { validationHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import type { CodeAction, Position, TextEdit } from "vscode-languageserver";
 import { createDddServices } from "../../src/language/ddd-module.js";
+import { validationHelper } from "../_helpers/versioned.js";
 
 const services = createDddServices(NodeFileSystem);
 const validate = validationHelper(services.Ddd);

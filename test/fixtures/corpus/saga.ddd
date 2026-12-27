@@ -63,14 +63,15 @@ system FulfillmentSaga {
       }
       // A handler reads one of the saga's instances through the reader the
       // instance route calls: a key with no saga answers that route's 404.
-      queryHandler FulfillmentAttempts(orderId: Order id): int {
-        let one = OrderFulfillment.instance(orderId)
+      query FulfillmentAttempts { orderId: Order id }
+      queryHandler FulfillmentAttempts(q: FulfillmentAttempts): int {
+        let one = OrderFulfillment.instance(q.orderId)
         return one.attempts * 10
       }
     }
   }
   api FulfillmentApi has routes(of: Fulfillment), getRoute(of: ByOrder) {
-    route GET "/orders/{orderId}/fulfillment-attempts" -> Fulfillment.FulfillmentAttempts
+    route GET "/orders/{orderId}/fulfillment-attempts" send Fulfillment.FulfillmentAttempts
   }
   storage pg { type: postgres }
   resource fulfillmentState { for: Fulfillment, kind: state, use: pg }

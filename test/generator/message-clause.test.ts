@@ -14,7 +14,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const TEXT = new Map([
   ["Cat.Product.rule.skuRequired", "SKU is required"],
   ["Cat.Product.rule.nameLength", "Name must be 2-120 characters"],
-  ["Cat.Product.rule.amountPositive", "Amount must be positive"],
+  ["Cat.Product.restock.rule.amountPositive", "Amount must be positive"],
 ]);
 
 const SOURCE = `

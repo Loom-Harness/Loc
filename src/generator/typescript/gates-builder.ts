@@ -29,6 +29,7 @@ import {
   ladderGates,
   operationLadder,
 } from "../../ir/plan/gate-ladder.js";
+import { asksWriteRules, tenantWrites } from "../../ir/plan/tenant-writes.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -51,11 +52,12 @@ import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { gateForAnyPrincipal } from "../../ir/util/row-scope.js";
 import { lines } from "../../util/code-builder.js";
 import { lowerFirst, upperFirst } from "../../util/naming.js";
-import { refType, tsNamed } from "../_imports/ts.js";
+import { refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { aggregateGatesModule, aggregateModule, barrel } from "./layout.js";
-import { renderTsExpr, renderTsType } from "./render-expr.js";
+import { openOnWork, repositoryRef } from "./open-repository.js";
+import { renderModuleExpr, renderModuleType } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -188,10 +190,18 @@ const exprsOf = (gates: readonly RequiresStmtIR[]): ExprIR[] =>
 const readsUser = (gates: readonly RequiresStmtIR[]): boolean =>
   exprsOf(gates).some(exprUsesCurrentUser);
 
+/** What names the tenant of a row of `agg`, as the trailing arguments of its record
+ *  (`tenantWrites`). */
+export function tenantArgs(agg: AggregateIR, ctx: BoundedContextIR): string {
+  const rule = tenantWrites(agg, ctx);
+  return rule === undefined ? "" : `, ${JSON.stringify(rule.field)}${rule.shared ? ", true" : ""}`;
+}
+
 /** The names a function binds or calls beside the operation's own parameters. */
 const FRAME = [
   "work",
   "_work",
+  "entryOf",
   "own",
   "patch",
   "onAllowed",
@@ -215,14 +225,21 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   // No model name holds a `$`, so the type parameter hides none.
   const taken = "Row$";
   const acted = `${TT.Acted}<${taken}, ${names.fresh}, ${names.changed}>`;
-  /** The work the act belongs to.  One that reads no user takes any caller's,
+  /** The work the act belongs to, which its mark on the row names.  One that reads no user takes any caller's,
    *  one that is nobody included. */
-  const frame = (readsUser: boolean, used: boolean): string =>
+  const frame = (readsUser: boolean, used = true): string =>
     `${used ? "work" : "_work"}: ${TT.HandedWork}<${readsUser ? `${TT.Actor}<${TT.User}>` : `${TT.Caller}<unknown>`}>`;
   /** The `work` a gate's `exists` opens its store on.  An act may be anybody's, so the
    *  type is let go: a store whose rows are a user's refuses nobody itself. */
   const existsWork = `${T.own}(work) as never`;
   const { readOnly } = names;
+  /** An act on a row the body read, ahead of its gates. */
+  const admits = (act: string): string[] =>
+    asksWriteRules(agg, ctx)
+      ? [
+          `await ${T.mayWrite}(work, ${row}, ${JSON.stringify(act)}, () => ${openOnWork(repositoryRef(A), existsWork)}.getById(${row}.id));`,
+        ]
+      : [];
   const ops = bodyOperations(agg);
   const body: string[] = [];
 
@@ -239,7 +256,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     patch = false,
   ): string => {
     const expr = gateForAnyPrincipal(g.expr);
-    const pred = renderTsExpr(expr, {
+    const pred = renderModuleExpr(expr, {
       thisName: row,
       readOnlyThis: true,
       principalExpr: "work.caller.user",
@@ -262,12 +279,15 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   ): void => {
     if (gates.length === 0) return;
     const reads = readsUser(gates);
-    const sig = [frame(reads, reads || queries(exprsOf(gates))), ...params];
+    const asks = reads || queries(exprsOf(gates));
+    const sig = [frame(reads, asks), ...params];
     body.push(
       "",
       "/** What refuses before the row is loaded, so a refused caller cannot tell",
       " *  whether it exists.  The act checks it again. */",
       `export async function ${name}(${sig.join(", ")}): Promise<void> {`,
+      // It marks no row, so it asks itself whose `work` this is.
+      ...(asks ? [`  ${T.entryOf}(work);`] : []),
       ...gates.map((g) => `  ${check(g, local)}`),
       "}",
     );
@@ -301,11 +321,11 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     body.push(
       "",
       `export async function ${names.create}(${[
-        frame(readsUser(gates) || passesUser, gates.length > 0 || passesUser),
+        frame(readsUser(gates) || passesUser),
         `input: ${TT.CreateInput}<typeof ${A}>`,
       ].join(", ")}): Promise<${names.fresh}> {`,
       ...gates.map((g) => `  ${check(g, input)}`),
-      `  return ${T.pass}(${A}.create(input${passesUser ? ", work.caller.user" : ""}), "new") as unknown as ${names.fresh};`,
+      `  return ${T.pass}(work, ${A}.create(input${passesUser ? ", work.caller.user" : ""}), "new"${tenantArgs(agg, ctx)}) as unknown as ${names.fresh};`,
       "}",
     );
   }
@@ -317,11 +337,10 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     const all = [...gates.early, ...gates.late];
     // A `when` that queries is not in the domain method, so it runs here.
     const state = op.when && queries([op.when]) ? op.when : undefined;
-    const exprs = [...exprsOf(all), ...(state ? [state] : [])];
     const patch = isMergePatchUpdate(op);
     const passesUser = operationBodyUsesCurrentUser(op);
     const carried = patch ? provenancedPatchFields(op) : [];
-    const params = op.params.map((p) => `${local(p.name)}: ${renderTsType(p.type)}`);
+    const params = op.params.map((p) => `${local(p.name)}: ${renderModuleType(p.type)}`);
     const entry = operationEntryGates(op);
     early(own.may, entry, gatesReadParam(entry) ? params : []);
     if (patch) {
@@ -329,12 +348,13 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         "",
         "/** The fields to change; one left out keeps its value. */",
         `export interface ${own.patch} {`,
-        ...op.params.map((p) => `  ${N.field(p.name)}?: ${renderTsType(p.type)} | undefined;`),
+        ...op.params.map((p) => `  ${N.field(p.name)}?: ${renderModuleType(p.type)} | undefined;`),
         "}",
       );
     }
     const pauses = pausesBeforeAct(op);
     const run = [
+      ...admits(own.run),
       ...(patch
         ? op.params.map(
             (p) =>
@@ -352,7 +372,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       `${T.recordDomainOperation}(${JSON.stringify(A)}, ${JSON.stringify(op.name)});`,
       ...(state
         ? [
-            `if (!(${renderTsExpr(state, { thisName: row, readOnlyThis: true, paramExpr: local, existsWork })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
+            `if (!(${renderModuleExpr(state, { thisName: row, readOnlyThis: true, paramExpr: local, existsWork })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
           ]
         : []),
       `${op.returnType ? "const result = " : ""}${T.change}(${row}, ${JSON.stringify(own.run)}, () => writable(${row}).${N.method(lowerFirst(op.name))}(${[
@@ -372,7 +392,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       : acted;
     const reads = readsUser(all) || passesUser;
     const sig = [
-      frame(reads, reads || queries(exprs)),
+      frame(reads),
       `${row}: ${taken}`,
       ...(patch ? [`patch: ${own.patch}`] : params),
       ...(pauses ? [ON_ALLOWED] : []),
@@ -383,7 +403,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         ? ["/** `onAllowed` runs between the gates and the act: an entry's version check. */"]
         : []),
       `export function ${own.run}<${taken} extends ${anyRow}>(${sig}): Promise<${answer}> {`,
-      `  return ${T.gatedAsync}(${row}, ${JSON.stringify(own.run)}, async () => {`,
+      `  return ${T.gatedAsync}(work, ${row}, ${JSON.stringify(own.run)}, async () => {`,
       ...run.map((l) => `    ${l}`),
       "  });",
       "}",
@@ -400,25 +420,27 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       "",
       `export type ${names.removed} = ${TT.Removed}<${readOnly}>;`,
       `export async function ${names.destroy}(${[
-        frame(reads, reads || queries(exprsOf(all))),
+        frame(reads),
         `${row}: ${held}`,
         ...(all.length > 0 ? [ON_ALLOWED] : []),
       ].join(", ")}): Promise<${names.removed}> {`,
+      ...admits(names.destroy).map((l) => `  ${l}`),
       ...all.map((g) => `  ${check(g, local)}`),
       ...(all.length > 0 ? ["  await onAllowed?.();"] : []),
-      `  return ${T.pass}(${row}, "removed") as unknown as ${names.removed};`,
+      `  return ${T.pass}(work, ${row}, "removed") as unknown as ${names.removed};`,
       "}",
     );
   }
 
-  const text = body.join("\n");
   return `${lines(
     "// Auto-generated.",
     // Bound plainly: a model may name an aggregate as the kit names a type.
     `import { ${A} } from "${aggregateModule(A)}";`,
-    ...modelImports(text, ctx),
+    tsImportSlot(barrel("value-objects")),
+    tsImportSlot(barrel("services")),
+    tsImportSlot("decimal.js"),
     "",
-    text,
+    ...body,
   )}\n`;
 }
 
@@ -429,19 +451,4 @@ function operationMembers(ops: readonly OperationIR[]): string {
     ...(op.extern ? [`check${upperFirst(op.name)}`] : []),
   ]);
   return members.length === 0 ? "never" : members.map((m) => JSON.stringify(m)).join(" | ");
-}
-
-/** The imports of the model names `text` spells. */
-function modelImports(text: string, ctx: EnrichedBoundedContextIR): string[] {
-  const code = text.replace(/"(?:[^"\\]|\\.)*"/g, '""');
-  const model = modelNames(ctx);
-  const used = (names: readonly string[]): string[] =>
-    [...new Set(names)].filter((n) => new RegExp(`(?<![\\w.])${n}\\b`).test(code)).sort();
-  const from = (names: readonly string[], module: string): string[] =>
-    names.length > 0 ? [`import { ${names.join(", ")} } from "${module}";`] : [];
-  return [
-    ...from(used(model.types), barrel("value-objects")),
-    ...from(used(model.services), barrel("services")),
-    ...(/(?<![\w.])Decimal\b/.test(code) ? ['import Decimal from "decimal.js";'] : []),
-  ];
 }

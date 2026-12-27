@@ -475,7 +475,7 @@ function partUsesMoney(p: EntityPartIR): boolean {
 
 /** True when the aggregate touches money anywhere — fields, derived,
  *  invariants, operations, functions, or nested parts. */
-export function aggregateUsesMoney(a: AggregateIR): boolean {
+function aggregateUsesMoney(a: AggregateIR): boolean {
   if (a.fields.some((f) => typeUsesMoney(f.type))) return true;
   if (a.derived.some((d) => typeUsesMoney(d.type) || exprUsesMoney(d.expr))) return true;
   if (a.invariants.some((iv) => exprUsesMoney(iv.expr))) return true;

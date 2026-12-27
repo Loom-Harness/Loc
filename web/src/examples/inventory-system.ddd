@@ -35,15 +35,6 @@ system InventorySystem {
         units: int
       }
 
-      // Carries the events the ReservationTracker saga reacts to / emits, so
-      // the dispatcher wires its create/on reactors (which append to the
-      // saga's stream).
-      channel Reservations {
-        carries: [ItemReserved, ReservationRecorded]
-        delivery: broadcast
-        retention: ephemeral
-      }
-
       aggregate Warehouse is optimisticallyConcurrent, has crud {
         code: string check warehouseCodeIsRequired: code.trim().length > 0
         contains stocks: Stock[]

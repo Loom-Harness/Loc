@@ -48,13 +48,33 @@ describe("built-in AuditEntry", () => {
 
   it("a handler over the repository is use enough", async () => {
     const src = system({
-      ctx: `queryHandler Trail(): AuditEntryResponse paged {
+      ctx: `query Trail { }  queryHandler Trail(q: Trail): AuditEntryResponse paged {
         let r = AuditEntries.all()
         return r
       }`,
     });
     const ctx = enrichedContexts(await buildLoomModel(src)).find((c) => c.name === "C")!;
     expect(ctx.aggregates.some((a) => a.name === "AuditEntry")).toBe(true);
+  });
+
+  it("is read by its own name, as any aggregate is", async () => {
+    const trail = (read: string) =>
+      system({
+        ctx: `query Trail { }  queryHandler Trail(q: Trail): AuditEntryResponse paged {
+        let r = ${read}.all()
+        return r
+      }
+      criterion TrailOf(row: string) of AuditEntry = targetId == row
+      query Of { row: string }
+      queryHandler Of(q: Of): AuditEntryResponse paged {
+        let r = ${read}.all(TrailOf(q.row))
+        return r
+      }`,
+      });
+    expect((await parseString(trail("AuditEntry"), { validate: true })).errors).toEqual([]);
+    const byName = await generateSystemFiles(trail("AuditEntry"));
+    const byRepository = await generateSystemFiles(trail("AuditEntries"));
+    expect([...byName]).toEqual([...byRepository]);
   });
 
   it("a context that names neither sees none of it", async () => {
@@ -99,7 +119,7 @@ describe("built-in AuditEntry", () => {
   it("refuses an append outside an observer (loom.builtin-readonly)", async () => {
     const { diagnostics } = await parseString(
       system({
-        ctx: `commandHandler Forge() {
+        ctx: `command Forge { }  commandHandler Forge(cmd: Forge) {
           AuditEntry.create(kind: change, targetType: "Order", targetId: "x", action: "a",
             commandId: "c", at: now())
         }`,

@@ -22,12 +22,15 @@ system ExternHandlerImplSys {
       }
       // The impl saves an order for any caller, so a 403 that leaves the table
       // unchanged shows the gate ran before it.
-      commandHandler PlaceOrder(customerId: string): Order id extern requires customerId != "blocked";
-      queryHandler   GetQuote(sku: string): string extern requires sku != "SKU-FORBIDDEN";
+      command PlaceOrder { customerId: string }
+      commandHandler PlaceOrder(cmd: PlaceOrder): Order id extern requires cmd.customerId != "blocked";
+      query GetQuote { sku: string }
+      queryHandler   GetQuote(q: GetQuote): string extern requires q.sku != "SKU-FORBIDDEN";
       // An expected failure: the impl saves an order, then answers the
       // declared error for `sku: "none"`; the error keeps nothing.
       error OutOfStock { sku: string }
-      commandHandler Reserve(sku: string): Order id or OutOfStock extern;
+      command Reserve { sku: string }
+      commandHandler Reserve(cmd: Reserve): Order id or OutOfStock extern;
       // The same, as the one catcher of a record: dispatched through the bus.
       command HoldOrder { sku: string }
       commandHandler Hold(cmd: HoldOrder): Order id or OutOfStock extern;
@@ -35,9 +38,9 @@ system ExternHandlerImplSys {
   }
   api SalesApi has routes(of: Sales) {
     httpStatus OutOfStock -> 409
-    route POST "/orders"        -> Sales.PlaceOrder
-    route GET  "/quotes/{sku}"  -> Sales.GetQuote
-    route POST "/reservations"  -> Sales.Reserve
+    route POST "/orders"        send Sales.PlaceOrder
+    route GET  "/quotes/{sku}"  send Sales.GetQuote
+    route POST "/reservations"  send Sales.Reserve
     route POST "/holds"         send Sales.HoldOrder
   }
   storage pg { type: postgres }
@@ -70,6 +73,31 @@ system ExternHandlerImplSys {
     // sanitized 500, and the saved row rolled back with the unit of work.
     expect(SalesApi.placeOrder(customerId: "boom")).toThrow(500)
     expect(SalesApi.listOrders().items.length).toBe(committed)
+  }
+
+  test e2e "a hand-written handler that forgets to await a save stores nothing" against d {
+    let before = SalesApi.listOrders().items.length
+    // It throws while its save still runs: the save ends inside the transaction, and
+    // rolls back with it.
+    expect(SalesApi.placeOrder(customerId: "hasty")).toThrow(500)
+    // It answers before its save has ended, which nobody else would tell the author.
+    expect(SalesApi.placeOrder(customerId: "late")).toThrow(500)
+    expect(SalesApi.listOrders().items.length).toBe(before)
+  }
+
+  test e2e "a hand-written handler works with the rows of its own request" against d {
+    SalesApi.placeOrder(customerId: "keep")
+    let before = SalesApi.listOrders().items.length
+    // The transaction its `ctx` stood in is over.
+    expect(SalesApi.placeOrder(customerId: "kept ctx")).toThrow(500)
+    // The row's gate judged the caller of the first request, not of this one.
+    expect(SalesApi.placeOrder(customerId: "kept row")).toThrow(500)
+    // What that caller could read is no answer for this one: refused before the
+    // operation's hook, whose stub answers 501.
+    expect(SalesApi.placeOrder(customerId: "kept stored row")).toThrow(500)
+    expect(SalesApi.listOrders().items.length).toBe(before)
+    SalesApi.placeOrder(customerId: "c-after")
+    expect(SalesApi.listOrders().items.length).toBe(before + 1)
   }
 
   test e2e "a declared error from a hand-written handler answers its status and keeps nothing" against d {

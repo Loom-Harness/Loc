@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { COLLECTION_OP_SIGNATURES } from "../../src/util/collection-ops.js";
+import { validate } from "../_helpers/versioned.js";
 
 // Lowering and every renderer read only the arguments a collection op declares,
 // so an extra one validates and answers as if it were absent: `xs.first(pred)`
@@ -127,7 +127,10 @@ describe("collection-op signatures", () => {
     ["a criterion", model("", `      criterion K of Item = nums.count(3) > 0`)],
     [
       "a handler body",
-      model("", `      queryHandler Q(xs: int[]): int { return xs.first(x => x > 1) }`),
+      model(
+        "",
+        `      query Q { xs: int[] }  queryHandler Q(q: Q): int { return q.xs.first(x => x > 1) }`,
+      ),
     ],
     [
       "a domain service",

@@ -80,7 +80,7 @@ describe("parameterised query-time projection — the parameter is threaded", ()
     const route = srcOf(files, (p) => p.endsWith("/p-api/routes.ts"));
     expect(route).toContain("request: { query: z.object({ o: z.string()");
     expect(route).toContain("{ o: query.o }");
-    const reader = srcOf(files, (p) => p.endsWith("query-projections.ts"));
+    const reader = srcOf(files, (p) => p.endsWith("query-projections.store.ts"));
     expect(reader).toContain("const { o } = args;");
     expect(reader).toContain("repo.myThingsPage(o, ");
   });

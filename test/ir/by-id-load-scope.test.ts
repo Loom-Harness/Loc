@@ -34,28 +34,32 @@ describe("byIdLoadScope", () => {
   it("writes the row a handler changes, and only that one", async () => {
     expect(
       await scopes(
-        "commandHandler H(x: Doc id, y: Doc id) { let a = Doc.get(x)  let b = Doc.get(y)  if a.open { b.close() } }",
+        "command H { x: Doc id  y: Doc id }  commandHandler H(cmd: H) { let a = Doc.get(cmd.x)  let b = Doc.get(cmd.y)  if a.open { b.close() } }",
       ),
     ).toEqual({ a: "read", b: "write" });
   });
 
   it("writes a row the handler deletes", async () => {
     expect(
-      await scopes("commandHandler H(x: Doc id) { let a = Doc.get(x)  a.destroy() }"),
+      await scopes(
+        "command H { x: Doc id }  commandHandler H(cmd: H) { let a = Doc.get(cmd.x)  a.destroy() }",
+      ),
     ).toMatchObject({ a: "write" });
   });
 
   it("writes a row that may be the one changed under a name nothing loads", async () => {
     expect(
       await scopes(
-        "commandHandler H(x: Doc id) { let a = Doc.get(x)  let ds = Doc.all(Open())  for d in ds { d.close() } }",
+        "command H { x: Doc id }  commandHandler H(cmd: H) { let a = Doc.get(cmd.x)  let ds = Doc.all(Open())  for d in ds { d.close() } }",
       ),
     ).toMatchObject({ a: "write" });
   });
 
   it("reads the row a query handler answers", async () => {
     expect(
-      await scopes("queryHandler H(x: Doc id): string { let a = Doc.get(x)  return a.name }"),
+      await scopes(
+        "query H { x: Doc id }  queryHandler H(q: H): string { let a = Doc.get(q.x)  return a.name }",
+      ),
     ).toMatchObject({ a: "read" });
   });
 });

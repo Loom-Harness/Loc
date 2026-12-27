@@ -3,10 +3,10 @@
 // (`persistedAs: eventLog`); there is no paren form.
 
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Aggregate, Model } from "../../../src/language/generated/ast.js";
+import { parseHelper } from "../../_helpers/versioned.js";
 
 describe("aggregate-header colon modifiers (M-T5.17 Phase 2)", () => {
   let parse: ReturnType<typeof parseHelper>;

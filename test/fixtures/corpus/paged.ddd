@@ -4,14 +4,15 @@ system PagedShop {
     context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud { code: string  region: string }
       criterion OrdersInRegion(region: string) of Order = this.region == region
-      queryHandler ListOrdersInRegion(region: string): Order paged {
-        let r = Order.all(OrdersInRegion(region))
+      query ListOrdersInRegion { region: string }
+      queryHandler ListOrdersInRegion(q: ListOrdersInRegion): Order paged {
+        let r = Order.all(OrdersInRegion(q.region))
         return r
       }
     }
   }
   api OrdersApi has routes(of: Sales) {
-    route GET "/orders/in_region/{region}" -> Orders.ListOrdersInRegion
+    route GET "/orders/in_region/{region}" send Orders.ListOrdersInRegion
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }

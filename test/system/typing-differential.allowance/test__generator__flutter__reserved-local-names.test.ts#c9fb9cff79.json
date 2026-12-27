@@ -1,3 +1,0 @@
-{
-  "test/generator/flutter/reserved-local-names.test.ts#c9fb9cff79 :: ir-differs": {"n": 1, "why": "empty `[]` literals (never[]): the IR, which has no type for \"no value\", carries its string placeholder"}
-}

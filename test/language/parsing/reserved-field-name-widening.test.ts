@@ -124,7 +124,7 @@ const SYSTEM_SYNTAX = `context C has handlers {
   commandHandler place(cmd: PlaceCmd) { }
 }
 api OrdApi has routes(of: C) {
-  route POST "/place" -> C.place
+  route POST "/place" send C.PlaceCmd
 }
 system S {
   theme { primary: "#3b82f6" }
@@ -249,7 +249,7 @@ const WORDS: Word[] = [
   commandHandler place(cmd: PlaceCmd) { }
 }
 api OrdApi has routes(of: C) {
-  route POST "/place" -> C.place
+  route POST "/place" send C.PlaceCmd
 }
 ui U {
   page Detail {

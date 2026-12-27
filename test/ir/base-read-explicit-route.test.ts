@@ -11,7 +11,8 @@ system S {
     context Fleet has handlers {
       abstract aggregate Vehicle { plate: string }
       aggregate Car extends Vehicle has crud { seats: int }
-      queryHandler plates(n: int): int { return n }
+      query Plates { n: int }
+      queryHandler plates(q: Plates): int { return q.n }
     }
   }
   api FleetApi has routes(of: Fleet) { ${route} }
@@ -31,13 +32,13 @@ const baseRouter = async (route: string): Promise<string> => {
 
 describe("an explicit route on a base read's slot", () => {
   it("leaves the list read to the route", async () => {
-    const router = await baseRouter('route GET "/vehicles" -> Fleet.plates');
+    const router = await baseRouter('route GET "/vehicles" send Fleet.Plates');
     expect(router).not.toContain('path: "/",');
     expect(router).toContain('path: "/{id}",');
   });
 
   it("keeps both base reads otherwise", async () => {
-    const router = await baseRouter('route GET "/plates" -> Fleet.plates');
+    const router = await baseRouter('route GET "/plates" send Fleet.Plates');
     expect(router).toContain('path: "/",');
     expect(router).toContain('path: "/{id}",');
   });

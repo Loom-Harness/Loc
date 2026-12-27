@@ -276,17 +276,25 @@ Frozen targets refuse it with `loom.target-frozen-unsupported`.
 ## The effect marker
 
 A **bare** (un-`await`ed) remote mutating call in an action body has an invisible
-async boundary. The validator flags it — `loom.missing-effect-marker` (a warning
-during the Stage-2 ramp) — pointing you at the `match await` form:
+async boundary. The validator refuses it — `loom.missing-effect-marker`, an error
+— and points at the `match await` form:
 
 ```ddd
 action confirm() {
-  Orders.Order.confirm()          // ⚠ loom.missing-effect-marker
+  Orders.Order.confirm()          // ✗ loom.missing-effect-marker
 }
 ```
 
 Reads (`byId`, finders), sibling-action calls, pure helpers, and view-effects
 (`navigate` / `toast` / `signOut`) are **not** flagged.
+
+## A lost race (409)
+
+A write to an `optimisticallyConcurrent` row whose version has moved answers 409.
+A form (`CreateForm`, `OperationForm`, `WorkflowForm`) shows the server's message
+on the form, and the user reloads and submits again. A `match await` action does
+not tell a 409 apart from the operation's own error, so use a form where a lost
+race has to be reported.
 
 ## Parameter defaults — `param: T = <expr>`
 

@@ -9,6 +9,7 @@ import type {
 } from "../../web/src/build/protocol.js";
 import type { BundleOk } from "../../web/src/bundle/protocol.js";
 import type { VfsEntry } from "../../web/src/vfs/types.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // One playground database per Node deployable, as the generated compose file
@@ -42,7 +43,7 @@ async function storages(source: string): Promise<StoragePlan[]> {
 const ids = (s: StoragePlan): string[] =>
   s.plan.kind === "chain" ? s.plan.units.map((u) => u.id) : [];
 
-const ONE_STORAGE = `subdomain Sales {
+const ONE_STORAGE = asRoot(`subdomain Sales {
   context Sales has handlers { aggregate Customer is optimisticallyConcurrent, has crud { name: string } }
 }
 subdomain Billing {
@@ -56,9 +57,9 @@ system Shop {
 }
   deployable billing { platform: node contexts: [Billing] dataSources: [billingState] port: 3001   serves: none
 }
-}`;
+}`);
 
-const TWO_STORAGES = `subdomain Sales {
+const TWO_STORAGES = asRoot(`subdomain Sales {
   context Sales has handlers { aggregate Customer is optimisticallyConcurrent, has crud { name: string } }
 }
 subdomain Billing {
@@ -73,7 +74,7 @@ system Shop {
 }
   deployable billing { platform: node contexts: [Billing] dataSources: [billingState] port: 3001   serves: none
 }
-}`;
+}`);
 
 describe("migrationPlan storages", () => {
   it("two Node deployables on one storage: two databases, each with only its chains", async () => {

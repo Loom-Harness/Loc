@@ -32,6 +32,29 @@ import { tsProvSibling } from "./prov-names.js";
 import { renderTsType } from "./render-expr.js";
 import { T } from "./ts-symbols.js";
 
+/** The names a repository's read binds or imports itself, on either adapter. */
+const READ_LOCALS: ReadonlySet<string> = new Set([
+  "em",
+  "loaded",
+  "root",
+  "rootRows",
+  "row",
+  "rows",
+  "schema",
+  "tx",
+]);
+
+/** The local that holds what the member `name` stores (a part, a list of them or of values
+ *  or ids), and the stem of the locals it is loaded through (`<stem>Rows`,
+ *  `<stem>ByParent`).  It is the member's name; one the read binds itself is reserved, and
+ *  the spelling pass numbers it (`rows2`, `src/generator/_symbols/ts-locals.ts`). */
+export const storedLocal = (name: string): string =>
+  READ_LOCALS.has(name) ? `__${name}__0` : name;
+
+/** `name` in the state a read hands on: `lines`, or `rows: rows2`. */
+const storedEntry = (name: string): string =>
+  storedLocal(name) === name ? name : `${name}: ${storedLocal(name)}`;
+
 export function hydrateRootExpr(
   agg: EnrichedAggregateIR,
   rowVar: string,
@@ -50,14 +73,14 @@ export function hydrateRootExpr(
       // Loaded into a local const from its join / child table (see
       // findByIdMethod): a reference collection from the join table, a
       // value-object collection from its id-less child table.
-      fields.push(`${f.name}`);
+      fields.push(storedEntry(f.name));
     } else {
       fields.push(`${f.name}: ${hydrateFieldExpr(f, rowVar, ctx, forceNonNull)}`);
     }
   }
   fields.push(...provHydrateEntries(agg.fields, rowVar));
   for (const c of agg.contains) {
-    fields.push(`${c.name}`);
+    fields.push(storedEntry(c.name));
   }
   return markLoaded(agg, ctx, `${agg.name}._rehydrate({ ${fields.join(", ")} })`);
 }
@@ -150,7 +173,7 @@ export function hydrateEntityExpr(
   // just before this hydrate (`<name>ByParent`, keyed by this part row's id).
   for (const nc of part.contains) {
     fields.push(
-      `${nc.name}: ${nc.name}ByParent.get(${rowVar}.id) ?? ${nc.collection ? "[]" : "null"}`,
+      `${nc.name}: ${storedLocal(nc.name)}ByParent.get(${rowVar}.id) ?? ${nc.collection ? "[]" : "null"}`,
     );
   }
   return `${part.name}._rehydrate({ ${fields.join(", ")} })`;
@@ -365,9 +388,9 @@ export function hydrateRootForFindAllExpr(
   fields.push(`id: ${T.Ids}.${agg.name}Id(${rowVar}.id)`);
   for (const f of agg.fields) {
     if (isRefCollectionType(f.type)) {
-      fields.push(`${f.name}: ${f.name}ByOwner.get(${rowVar}.id) ?? []`);
+      fields.push(`${f.name}: ${storedLocal(f.name)}ByOwner.get(${rowVar}.id) ?? []`);
     } else if (isValueCollectionType(f.type)) {
-      fields.push(`${f.name}: ${f.name}ByParent.get(${rowVar}.id) ?? []`);
+      fields.push(`${f.name}: ${storedLocal(f.name)}ByParent.get(${rowVar}.id) ?? []`);
     } else {
       fields.push(`${f.name}: ${hydrateFieldExpr(f, rowVar, ctx, forceNonNull)}`);
     }
@@ -375,9 +398,9 @@ export function hydrateRootForFindAllExpr(
   fields.push(...provHydrateEntries(agg.fields, rowVar));
   for (const c of agg.contains) {
     if (c.collection) {
-      fields.push(`${c.name}: ${c.name}ByParent.get(${rowVar}.id) ?? []`);
+      fields.push(`${c.name}: ${storedLocal(c.name)}ByParent.get(${rowVar}.id) ?? []`);
     } else {
-      fields.push(`${c.name}: ${c.name}ByParent.get(${rowVar}.id) ?? null`);
+      fields.push(`${c.name}: ${storedLocal(c.name)}ByParent.get(${rowVar}.id) ?? null`);
     }
   }
   return markLoaded(agg, ctx, `${agg.name}._rehydrate({ ${fields.join(", ")} })`);

@@ -94,8 +94,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // unknown-permission sentinel, and an `object` `absent` only
   // where a constructed command leaves an optional field out.  A
   // variant arm carries `ok` only when it is the `Ok` arm of an operation that
-  // answers nothing.
-  "expr.ts": 48,
+  // answers nothing.  A value object's `call` and an `object` carry `withCopy`
+  // only where the author wrote `x with { … }`, which a frozen target refuses.
+  "expr.ts": 50,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
@@ -136,8 +137,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `with currentTenant = …` block (the event is raised in the
   // operation's own tenant).
   // A returned match arm's `arms`: present only where the arm's value is itself
-  // a `match`.
-  "stmt.ts": 11,
+  // a `match`.  A `requires`' `maskLookup`: present only on the gate enrichment
+  // puts ahead of a lookup by a masked field.
+  "stmt.ts": 12,
 
   // Kept: the declared-or-absent system blocks (`user`, `auth`,
   // `theme`, the service principals — absent keeps a system that declares

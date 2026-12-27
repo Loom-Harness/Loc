@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
 import { withPlurals } from "../_helpers/plurals.js";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
+import { asRoot } from "../_helpers/versioned.js";
 import {
   assertExternUserModulesUnchanged,
   externUserModules,
@@ -405,7 +406,7 @@ describe.skipIf(!ENABLED)("generated Vue project compiles + bundles (vue-tsc + v
           const raw = fromFile
             ? fs.readFileSync(path.join(repoRoot, fromFile), "utf-8")
             : (source ?? "");
-          fs.writeFileSync(dddPath, withPlurals(injectDesign(raw, pack)));
+          fs.writeFileSync(dddPath, asRoot(withPlurals(injectDesign(raw, pack))));
           const projectDir = path.join(outDir, vueDir);
           const userHashes = seedExternUserModules(projectDir, userModules ?? {});
           await sh(

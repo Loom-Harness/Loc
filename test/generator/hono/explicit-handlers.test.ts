@@ -36,21 +36,25 @@ system Shop {
         status: string
         operation abandon() { status := "cancelled" }
       }
-      queryHandler GetOrder(orderId: Order id): Order { let o = Order.get(orderId)  return o }
-      queryHandler CountOrders(): int { return 0 }
-      commandHandler CancelOrder(orderId: Order id): Order id {
-        let o = Order.get(orderId)
+      query GetOrder { orderId: Order id }
+      queryHandler GetOrder(q: GetOrder): Order { let o = Order.get(q.orderId)  return o }
+      query CountOrders { }
+      queryHandler CountOrders(q: CountOrders): int { return 0 }
+      command CancelOrder { orderId: Order id }
+      commandHandler CancelOrder(cmd: CancelOrder): Order id {
+        let o = Order.get(cmd.orderId)
         o.abandon()
         return o.id
       }
-      commandHandler Purge(orderId: Order id) { let o = Order.get(orderId)  o.abandon() }
+      command Purge { orderId: Order id }
+      commandHandler Purge(cmd: Purge) { let o = Order.get(cmd.orderId)  o.abandon() }
     }
   }
   api SalesApi has routes(of: Sales) {
-    route GET  "/orders/{orderId}"        -> Ordering.GetOrder
-    route GET  "/orders/count"            -> Ordering.CountOrders
-    route POST "/orders/{orderId}/cancel" -> Ordering.CancelOrder
-    route POST "/orders/{orderId}/purge"  -> Ordering.Purge
+    route GET  "/orders/{orderId}"        send Ordering.GetOrder
+    route GET  "/orders/count"            send Ordering.CountOrders
+    route POST "/orders/{orderId}/cancel" send Ordering.CancelOrder
+    route POST "/orders/{orderId}/purge"  send Ordering.Purge
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
@@ -74,7 +78,7 @@ describe("hono — explicit handler 200 body typing (M-T5.10)", () => {
     expect(router).toContain(
       '200: { description: "OK", content: { "application/json": { schema: z.number().int().openapi({ format: "int32" }) } } }',
     );
-    expect(router).toContain("return answer(c, 0, 200);");
+    expect(router).toContain("return answer(c, result, 200);");
     // An `X id` return is the `{ id }` object at 200, typed by the aggregate's
     // `Create<Agg>Response` (behaviour: the `id-result-answers-object` corpus
     // fixture; this pins the emitted wiring).
@@ -95,13 +99,15 @@ system Shop {
   subdomain Sales {
     context Ordering has handlers {
       aggregate Order is optimisticallyConcurrent { code: string }
-      commandHandler PlaceOrder(code: string): Order id extern;
-      queryHandler GetQuote(orderId: Order id): string extern;
+      command PlaceOrder { code: string }
+      commandHandler PlaceOrder(cmd: PlaceOrder): Order id extern;
+      query GetQuote { orderId: Order id }
+      queryHandler GetQuote(q: GetQuote): string extern;
     }
   }
   api SalesApi has routes(of: Sales) {
-    route POST "/orders" -> Ordering.PlaceOrder
-    route GET  "/orders/{orderId}/quote" -> Ordering.GetQuote
+    route POST "/orders" send Ordering.PlaceOrder
+    route GET  "/orders/{orderId}/quote" send Ordering.GetQuote
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
@@ -110,17 +116,18 @@ system Shop {
 `;
 
 describe("hono — extern commandHandler / queryHandler", () => {
-  it("route dispatch calls the scaffold-once impl and returns its value", async () => {
+  it("the record's dispatch calls the scaffold-once impl, and the route answers its value", async () => {
     const m = await generateSystemFiles(EXTERN_SRC);
-    const router = fileEndingWith(m, "sales-api/routes.ts");
+    const dispatch = fileEndingWith(m, "ordering/dispatch.ts");
     // Imports + calls the user impl module (not an inline repo/workflow body).
-    expect(router).toContain(
-      'import { placeOrderImpl } from "../ordering/place-order-handler-impl";',
-    );
-    // Called as `(request, ctx)` inside the generated wrapper (`hatch-wrapper.test.ts`).
-    expect(router).toContain("result = await placeOrderImpl(request, ctx);");
-    // The extern query dispatches likewise (path-coerced id passed through).
-    expect(router).toContain("result = await getQuoteImpl(request, ctx);");
+    expect(dispatch).toContain('import { placeOrderImpl } from "./place-order-handler-impl";');
+    // Called as `(<record>, ctx)` inside the generated wrapper (`hatch-wrapper.test.ts`).
+    expect(dispatch).toContain("result = await placeOrderImpl(cmd, ctx);");
+    // The extern query dispatches likewise .
+    expect(dispatch).toContain("result = await getQuoteImpl(q, ctx);");
+    const router = fileEndingWith(m, "sales-api/routes.ts");
+    expect(router).toContain("await dispatchPlaceOrder(db, events, cmd");
+    expect(router).toContain("await dispatchGetQuote(db, events, q");
   });
 
   it("emits a scaffold-once impl stub that throws loudly", async () => {

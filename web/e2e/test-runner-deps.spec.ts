@@ -11,13 +11,14 @@
 
 import { expect, test } from "./_test";
 import {
+  asRoot,
   browserCanReachNetwork,
   recordAndGenerate,
   waitForBundle,
   waitForPlaygroundReady,
 } from "./_helpers";
 
-const MODEL = `system Shop {
+const MODEL = asRoot(`system Shop {
   subdomain Core {
     context Projects has handlers {
       aggregate Project has crud {
@@ -38,7 +39,7 @@ const MODEL = `system Shop {
   deployable api { platform: node, contexts: [Projects], dataSources: [appState], serves: AApi, port: 3000 }
   deployable webApp { platform: web, targets: api, ui: WebApp { AApi: api }, port: 3001, design: shadcn }
 }
-`;
+`);
 
 test("Tests tab installs the generated suites' npm deps, then lists and runs the unit and API tests", async ({
   page,

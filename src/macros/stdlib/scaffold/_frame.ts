@@ -18,7 +18,6 @@
 // menu.  A link's gate is its page's own `requires` (`src/ir/plan/nav-link-gate.ts`),
 // so none is spelled here.
 
-import { AstUtils } from "langium";
 import { projectNodes } from "../../../language/composed-roots.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import {
@@ -45,7 +44,7 @@ import { constantPageTitle, pageRoute } from "../../../language/page-link.js";
 import { apiContexts } from "../../../language/scaffold-api.js";
 import { apisInScope } from "../../../language/ui-apis.js";
 import { uiHosts } from "../../../language/ui-hosts.js";
-import { humanize, plural, snake } from "../../../util/naming.js";
+import { humanize, plural, snake, upperFirst } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { MEMBERSHIP_FEED_HANDLER } from "../../../util/principal.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -163,7 +162,7 @@ function orgSwitch(ui: Ui, opts: { apis: readonly Api[]; facts?: MacroFacts }): 
   const byPath = uiHosts(ui).some((d) => {
     const target = d.targets?.$refText;
     const backend = target
-      ? AstUtils.streamAllContents(AstUtils.findRootNode(ui)).find(
+      ? projectNodes(ui).find(
           (n) => n.$type === "Deployable" && (n as { name?: string }).name === target,
         )
       : d;
@@ -204,9 +203,7 @@ function readRoutedBy(
   const api = apis.find((a) => {
     const ctx = apiContexts(a).find(holds);
     if (!ctx) return false;
-    const written = (a.routes ?? []).some(
-      (r) => r.target?.handler === handler || r.sends?.record === handler,
-    );
+    const written = (a.routes ?? []).some((r) => r.sends?.record === upperFirst(handler));
     const subdomain = (ctx.$container as { name?: string }).name;
     return written || headerCalls(a.header).some((c) => routesOf(c) === subdomain);
   });
@@ -260,8 +257,7 @@ function navSections(ui: Ui, pages: readonly SitePage[]): Expression[] {
       ]),
     ];
   };
-  const root = AstUtils.findRootNode(ui);
-  const declared = AstUtils.streamAllContents(root).toArray();
+  const declared = projectNodes(ui).toArray();
   const listed = declared.filter((n): n is Aggregate => isAggregate(n) && !n.isAbstract);
   // An aggregate's other pages, the author's included, are reached from its list.
   for (const a of listed)

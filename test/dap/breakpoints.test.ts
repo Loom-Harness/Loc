@@ -6,6 +6,7 @@ import { translateBreakpoint } from "../../src/dap/breakpoints.js";
 import { parseFrames } from "../../src/trace/frames.js";
 import { resolveFrame, type SourceMap } from "../../src/trace/resolve.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -434,7 +435,7 @@ describe("translateBreakpoint", () => {
 // forward(reverse(line)) must land back on the same `.ddd` line.
 // ---------------------------------------------------------------------------
 
-const REAL_SOURCE = `
+const REAL_SOURCE = asRoot(`
 system SourceMapDemo {
   subdomain Sales {
     context Orders has handlers {
@@ -456,7 +457,7 @@ system SourceMapDemo {
 
   deployable honoApi { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }
 }
-`;
+`);
 
 const LET_LINE = REAL_SOURCE.split("\n").findIndex((l) => l.includes("let ok = 1")) + 1;
 

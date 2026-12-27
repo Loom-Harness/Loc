@@ -60,58 +60,66 @@ system IntrinsicsSystem {
       }
       criterion Bobbish of Product as p = p.name.trim() == "Bob"
       criterion ProductsByExactName(q: string) of Product = this.name.trim() == q
-      queryHandler ListProductsByExactName(q: string): Product[] {
-        let r = Product.all(ProductsByExactName(q))
+      query ListProductsByExactName { q: string }
+      queryHandler ListProductsByExactName(request: ListProductsByExactName): Product[] {
+        let r = Product.all(ProductsByExactName(request.q))
         return r
       }
       criterion ProductsByLowerName(q: string) of Product = this.name.toLower() == q
-      queryHandler ListProductsByLowerName(q: string): Product[] {
-        let r = Product.all(ProductsByLowerName(q))
+      query ListProductsByLowerName { q: string }
+      queryHandler ListProductsByLowerName(request: ListProductsByLowerName): Product[] {
+        let r = Product.all(ProductsByLowerName(request.q))
         return r
       }
       // Not `x`: a find parameter named `x` collides with the .NET emitter's
       // EF lambda variable (`Where(x => Math.Floor(x.Price) == x)`, CS0019) —
       // handed off.
       criterion ProductsByFloorPrice(whole: money) of Product = this.price.floor() == whole
-      queryHandler ListProductsByFloorPrice(whole: money): Product[] {
-        let r = Product.all(ProductsByFloorPrice(whole))
+      query ListProductsByFloorPrice { whole: money }
+      queryHandler ListProductsByFloorPrice(q: ListProductsByFloorPrice): Product[] {
+        let r = Product.all(ProductsByFloorPrice(q.whole))
         return r
       }
       criterion ProductsByRoundedPrice(whole: money) of Product = this.price.round(0) == whole
-      queryHandler ListProductsByRoundedPrice(whole: money): Product[] {
-        let r = Product.all(ProductsByRoundedPrice(whole))
+      query ListProductsByRoundedPrice { whole: money }
+      queryHandler ListProductsByRoundedPrice(q: ListProductsByRoundedPrice): Product[] {
+        let r = Product.all(ProductsByRoundedPrice(q.whole))
         return r
       }
       criterion ProductsByAbsQty(n: int) of Product = this.qty.abs() == n
-      queryHandler ListProductsByAbsQty(n: int): Product[] {
-        let r = Product.all(ProductsByAbsQty(n))
+      query ListProductsByAbsQty { n: int }
+      queryHandler ListProductsByAbsQty(q: ListProductsByAbsQty): Product[] {
+        let r = Product.all(ProductsByAbsQty(q.n))
         return r
       }
-      queryHandler ListBobbish(): Product[] {
+      query ListBobbish { }
+      queryHandler ListBobbish(q: ListBobbish): Product[] {
         let r = Product.all(Bobbish())
         return r
       }
       criterion ProductsByTrimmedQuery(q: string) of Product = this.name == q.trim()
-      queryHandler ListProductsByTrimmedQuery(q: string): Product[] {
-        let r = Product.all(ProductsByTrimmedQuery(q))
+      query ListProductsByTrimmedQuery { q: string }
+      queryHandler ListProductsByTrimmedQuery(request: ListProductsByTrimmedQuery): Product[] {
+        let r = Product.all(ProductsByTrimmedQuery(request.q))
         return r
       }
       criterion ProductsByLoweredQuery(q: string) of Product = this.name.toLower() == q.toLower()
-      queryHandler ListProductsByLoweredQuery(q: string): Product[] {
-        let r = Product.all(ProductsByLoweredQuery(q))
+      query ListProductsByLoweredQuery { q: string }
+      queryHandler ListProductsByLoweredQuery(request: ListProductsByLoweredQuery): Product[] {
+        let r = Product.all(ProductsByLoweredQuery(request.q))
         return r
       }
     }
   }
   api CatalogApi has routes(of: Catalog) {
-    route GET "/products/by_exact_name/{q}" -> Catalog.ListProductsByExactName
-    route GET "/products/by_lower_name/{q}" -> Catalog.ListProductsByLowerName
-    route GET "/products/by_floor_price/{whole}" -> Catalog.ListProductsByFloorPrice
-    route GET "/products/by_rounded_price/{whole}" -> Catalog.ListProductsByRoundedPrice
-    route GET "/products/by_abs_qty/{n}" -> Catalog.ListProductsByAbsQty
-    route GET "/bobbish_products" -> Catalog.ListBobbish
-    route GET "/products/by_trimmed_query/{q}" -> Catalog.ListProductsByTrimmedQuery
-    route GET "/products/by_lowered_query/{q}" -> Catalog.ListProductsByLoweredQuery
+    route GET "/products/by_exact_name/{q}" send Catalog.ListProductsByExactName
+    route GET "/products/by_lower_name/{q}" send Catalog.ListProductsByLowerName
+    route GET "/products/by_floor_price/{whole}" send Catalog.ListProductsByFloorPrice
+    route GET "/products/by_rounded_price/{whole}" send Catalog.ListProductsByRoundedPrice
+    route GET "/products/by_abs_qty/{n}" send Catalog.ListProductsByAbsQty
+    route GET "/bobbish_products" send Catalog.ListBobbish
+    route GET "/products/by_trimmed_query/{q}" send Catalog.ListProductsByTrimmedQuery
+    route GET "/products/by_lowered_query/{q}" send Catalog.ListProductsByLoweredQuery
   }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }

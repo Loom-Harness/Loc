@@ -81,6 +81,6 @@ describe("typescript generator — reified criteria principal binding (DEBT-24)"
     expect(repo!).not.toMatch(/eq\(schema\.accounts\.tenantId, currentUser\.tenantId\)/);
     // The accessor is imported, and both the find and the retrieval consume the fn.
     expect(repo!).toMatch(/\buserOf\b[^}]*\} from "\.\.\/platform\/auth\/callers";/);
-    expect(repo!).toMatch(/\.where\(myTenantCriterion\(this\.work\.caller\)\)/);
+    expect(repo!).toMatch(/\.where\(myTenantCriterion\(this\.#work\.caller\)\)/);
   });
 });

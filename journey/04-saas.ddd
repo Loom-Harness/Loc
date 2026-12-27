@@ -3,7 +3,7 @@
 // `has multitenancy` on the tenant context, the built-in capabilities `auditable` / `softDeletable` /
 // `optimisticallyConcurrent` (+ the `softDelete` operation macro), a `permissions {}`
 // catalogue, `requires` authorization gates (403) distinct from
-// `precondition` domain gates (400), and `auth: required` / `auth: ui`.
+// `precondition` domain gates (422), and `auth: required` / `auth: ui`.
 //
 // The whole point: none of the Stage-3 domain code changed. Multi-tenancy,
 // audit columns, soft-delete, optimistic concurrency, and per-request tenant
@@ -51,7 +51,7 @@ system Todo {
 
       // The context's `has multitenancy` gives every aggregate and event the
       // tenantId column + per-request read filter + create stamp.
-      // auditable    → createdAt/updatedAt/createdBy/updatedBy + stamps
+      // timestamped, attributed → createdAt/updatedAt/createdBy/updatedBy + stamps
       // softDeletable→ isDeleted/deletedAt + read filter; softDelete → ops
       aggregate Project is timestamped, attributed, softDeletable, optimisticallyConcurrent has crud, softDelete {
         name: string
@@ -71,7 +71,7 @@ system Todo {
 
       criterion ProjectsActive of Project = this.archived == false
 
-      // versioned → optimistic-concurrency `version` column + 409 on conflict
+      // optimisticallyConcurrent → `version` column + 409 on conflict
       aggregate Task is timestamped, attributed, softDeletable, optimisticallyConcurrent has crud, softDelete {
         project: Project id
         title: string

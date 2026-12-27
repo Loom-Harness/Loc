@@ -31,12 +31,13 @@ system S {
     aggregate Order is optimisticallyConcurrent, has crud { code: string }
     commandHandler PlaceOrder(cmd: Place): Order id extern;
     queryHandler GetQuote(q: Quote): string extern;
-    commandHandler Bump(n: int, note: string) extern;
+    command Bump { n: int  note: string }
+    commandHandler Bump(cmd: Bump) extern;
   } }
   api Api has routes(of: M) {
     route POST "/orders" send C.Place
     route GET "/quote" send C.Quote
-    route POST "/bump" -> C.Bump
+    route POST "/bump" send C.Bump
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -60,24 +61,16 @@ describe("node hand-written handler wrapper", () => {
     expect(dispatch).toMatch(/^export async function dispatchQuote\(/m);
     expect(dispatch).toContain('import { placeOrderImpl } from "./place-order-handler-impl";');
     // The call is `(request, ctx)`: the record local, then the context object
-    // whose repositories sit on the transaction handle and its deferred dispatcher.
+    // with the transaction's `work` and the repositories on it.
     expect(dispatch).toContain("await placeOrderImpl(cmd, ctx)");
-    const work = (over: string, member: string): RegExp =>
-      new RegExp(
-        `const (\\w+) = ambientWork\\(${over}\\);\\n[^\\n]*\\n${member} *repositories: \\{ orders: new OrderRepository\\(\\1\\)`,
-      );
-    expect(dispatch).toMatch(work("tx, deferredEvents", " *work(?:: \\1)?,\\n"));
-    // The query holds no transaction: its repositories sit on the request handle, and it
-    // is handed no `work`.
-    expect(dispatch).toMatch(work("db, events", ""));
+    expect(dispatch).toContain("orders: new OrderRepository(work)");
     const routes = file(files, /\/api\/routes\.ts$/);
-    expect(routes).toContain("await dispatchPlace(db, events, cmd");
+    expect(routes).toContain("await dispatchPlace(work, cmd");
     // The route imports the dispatch, not the impl of a dispatched handler.
-    expect(routes).not.toContain("import { placeOrderImpl }");
-    expect(routes).toContain('import { bumpImpl } from "../c/bump-handler-impl";');
+    expect(routes).not.toMatch(/import \{ \w+Impl \}/);
   });
 
-  it("orders the steps: unit of work, call, commit, events", async () => {
+  it("raises the body's events in its transaction, after the call", async () => {
     const files = await generateSystemFiles(SRC);
     const dispatch = file(files, /\/c\/dispatch\.ts$/);
     const at = (needle: string): number => {
@@ -90,11 +83,10 @@ describe("node hand-written handler wrapper", () => {
       at("export type Quote"),
     );
     const order = [
-      "deferredDispatcher(events)",
-      "db.transaction(async (tx) =>",
+      "work.transaction(async (work) =>",
       "await placeOrderImpl(cmd, ctx)",
-      "await deferredEvents.flush();",
-      "await events.dispatch(ev)",
+      "await work.raise(raisedBy(work.caller, workflowEvents));",
+      "\n  });",
     ].map((n) => {
       const i = place.indexOf(n);
       expect(i, `missing ${n}`).toBeGreaterThan(-1);
@@ -104,14 +96,6 @@ describe("node hand-written handler wrapper", () => {
     // A log event and a span, named by the hatch's owner key, around the call.
     expect(place).toContain('event: "extern_handler_invoked", handler: "C.PlaceOrder"');
     expect(place).toContain('tracer.startSpan("C.PlaceOrder")');
-  });
-
-  it("a handler declaring plain parameters receives them as one object keyed by name", async () => {
-    const files = await generateSystemFiles(SRC);
-    expect(file(files, /\/api\/routes\.ts$/)).toContain("await bumpImpl(request, ctx)");
-    const contract = file(files, /\/c\/bump-handler-contract\.ts$/);
-    expect(contract).toContain("export interface BumpCtx");
-    expect(contract).toContain("export type BumpRequest = { n: number; note: string };");
   });
 
   it("only a result that must be there is checked for being there", async () => {
@@ -146,10 +130,7 @@ describe("node hand-written handler wrapper", () => {
     // Spelling with no wire effect: a name already ending in `Handler` is not
     // doubled, and the stub's message names the file it lives in.
     const files = await generateSystemFiles(
-      SRC.replace("commandHandler Bump(", "commandHandler BumpHandler(").replace(
-        "C.Bump",
-        "C.BumpHandler",
-      ),
+      SRC.replace("commandHandler Bump(", "commandHandler BumpHandler("),
     );
     const stub = file(files, /\/c\/bump-handler-impl\.ts$/);
     expect(stub).toContain("is not implemented — fill in c/bump-handler-impl.ts");
@@ -170,11 +151,11 @@ describe("node hand-written handler wrapper", () => {
     );
     const gated: HandlerHatch = { ...hatch, steps };
     const lines = renderHatchWrapper(gated, ctx, {
+      handler: h,
       implFn: "placeOrderImpl",
       ctxType: "PlaceOrderCtx",
       requestType: "PlaceOrderRequest",
       paramExprs: new Map([["cmd", "cmd"]]),
-      usingMikro: false,
       exit: () => [],
     });
     const text = spellMarkers(lines.join("\n"));
@@ -183,14 +164,14 @@ describe("node hand-written handler wrapper", () => {
     expect(gateAt).toBeGreaterThan(-1);
     expect(gateAt).toBeLessThan(callAt);
     // Before the unit of work: a denied caller opens no transaction.
-    expect(gateAt).toBeLessThan(text.indexOf("db.transaction("));
+    expect(gateAt).toBeLessThan(text.indexOf(".transaction("));
     // The plan's own (empty) gate list renders no gate.
     const plain = renderHatchWrapper(hatch, ctx, {
+      handler: h,
       implFn: "placeOrderImpl",
       ctxType: "PlaceOrderCtx",
       requestType: "PlaceOrderRequest",
       paramExprs: new Map([["cmd", "cmd"]]),
-      usingMikro: false,
       exit: () => [],
     }).join("\n");
     expect(plain).not.toContain("ForbiddenError");
@@ -198,18 +179,19 @@ describe("node hand-written handler wrapper", () => {
 });
 
 // String tier (the compile of a scaffold-once impl file is no booted tier's
-// concern): an impl file declares the payload types its request names, so it
+// concern): an impl file declares the payload types its result names, so it
 // compiles standing alone.
-describe("extern impl declares the payloads its request names", () => {
-  it("declares a payload an array parameter names", async () => {
+describe("extern impl declares the payloads its result names", () => {
+  it("declares a payload an array result names", async () => {
     const files = await generateSystemFiles(`
 system S {
   subdomain M { context C has handlers {
     payload Row { name: string  qty: int }
     aggregate Order is optimisticallyConcurrent, has crud { code: string }
-    commandHandler Import(rows: Row[]): int extern;
+    command Import { code: string }
+    commandHandler Import(cmd: Import): Row[] extern;
   } }
-  api Api has routes(of: M) { route POST "/import" -> C.Import }
+  api Api has routes(of: M) { route POST "/import" send C.Import }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
@@ -219,7 +201,7 @@ language Domain { term Order { plural: Orders } }
     const records = file(files, /\/c\/record-types\.ts$/);
     expect(records).toContain("export interface Row { name: string; qty: number }");
     const contract = file(files, /import-handler-contract\.ts$/);
-    expect(contract).toContain("export type ImportRequest = { rows: Row[] };");
+    expect(contract).toContain("export type ImportResult = Row[];");
   });
 });
 
@@ -233,13 +215,15 @@ system S {
     aggregate Order is optimisticallyConcurrent, has crud { code: string }
     payload Slip { at: datetime }
     error Gone { why: string }
-    queryHandler Either(id: Order id): Order or Gone extern;
-    queryHandler Dated(id: Order id): Slip extern;
+    query Either { id: Order id }
+    queryHandler Either(q: Either): Order or Gone extern;
+    query Dated { id: Order id }
+    queryHandler Dated(q: Dated): Slip extern;
   } }
   api Api has routes(of: M) {
     httpStatus Gone -> 410
-    route GET "/either/{id}" -> C.Either
-    route GET "/dated/{id}" -> C.Dated
+    route GET "/either/{id}" send C.Either
+    route GET "/dated/{id}" send C.Dated
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -249,7 +233,7 @@ language Domain { term Order { plural: Orders } }
 `;
   const EITHER = "api/c/either-handler-impl.ts";
   const DATED = "api/c/dated-handler-impl.ts";
-  const ROUTES = "api/api/routes.ts";
+  const DISPATCH = "api/c/dispatch.ts";
   /** `path`'s errors with `text` in it, beside those the stubs have. */
   const refused = async (path: string, text: string, at = path): Promise<string[]> => {
     const files = await generateSystemFiles(RESULTS);
@@ -284,15 +268,15 @@ export async function ${name.toLowerCase()}Impl(request: ${name}Request, ctx: ${
     expect(old.join("\n")).toContain("TS2322 Type 'string' is not assignable to type 'Date'");
   });
 
-  it("a body that declares its own result type, where the route takes it", async () => {
+  it("a body that declares its own result type, where the dispatch takes it", async () => {
     const own = `import type { DatedCtx, DatedRequest } from "./dated-handler-contract";
 export async function datedImpl(_request: DatedRequest, _ctx: DatedCtx): Promise<{ at: string }> {
   return { at: "1970-01-01T00:00:00Z" };
 }
 `;
     expect(await refused(DATED, own)).toEqual([]);
-    const route = await refused(DATED, own, ROUTES);
-    expect(route.join("\n")).toMatch(
+    const dispatch = await refused(DATED, own, DISPATCH);
+    expect(dispatch.join("\n")).toMatch(
       /TS2322 .*'\{ at: string; \}'.*'Slip'[\s\S]*await datedImpl\(/,
     );
   });
@@ -312,12 +296,14 @@ system S {
       operation ship(carrier: string) requires currentUser.role == agent { code := carrier }
       destroy requires currentUser.role == lead { }
     }
-    commandHandler ByHand(id: Order id) extern;
-    queryHandler Look(id: Order id): string extern;
+    command ByHand { id: Order id }
+    commandHandler ByHand(cmd: ByHand) extern;
+    query Look { id: Order id }
+    queryHandler Look(q: Look): string extern;
   } }
   api Api has routes(of: M) {
-    route POST "/by-hand/{id}" -> C.ByHand
-    route GET "/look/{id}" -> C.Look
+    route POST "/by-hand/{id}" send C.ByHand
+    route GET "/look/{id}" send C.Look
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

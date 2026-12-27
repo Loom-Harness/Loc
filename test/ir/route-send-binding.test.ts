@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 // A `send` route's binding block and the `bytes(max: N)` type it binds the raw
 // body to: the validator rules.  The runtime behaviour (the raw body reaching
@@ -132,13 +132,13 @@ describe("route binding block", () => {
     }
   });
 
-  it("refuses a handler-form path placeholder that binds no parameter", async () => {
+  it("refuses a path placeholder that names no field", async () => {
     const msgs = await messages(
       sys(
         `command Close { id: P id }
     commandHandler OnClose(cmd: Close): string extern requires true;`,
-        `route POST "/close/{orderId}" -> C.OnClose
-    route POST "/close2/{id}" -> C.OnClose`,
+        `route POST "/close/{orderId}" send C.Close
+    route POST "/close2/{id}" send C.Close`,
       ).replace(
         "context C with scaffoldHandlers {",
         "context C with scaffoldHandlers {\n    aggregate P with crudish { name: string }",
@@ -146,7 +146,7 @@ describe("route binding block", () => {
       "loom.route-send-placeholder",
     );
     expect(msgs).toHaveLength(1);
-    expect(msgs[0]).toContain("'{orderId}' names no parameter of 'OnClose'");
+    expect(msgs[0]).toContain("'{orderId}' names no field of 'Close'");
   });
 
   it("admits query, path, form and part sources under their own wire names", async () => {

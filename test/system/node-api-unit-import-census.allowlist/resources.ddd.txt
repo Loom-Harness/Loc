@@ -1,3 +1,1 @@
-resources.ddd d/a/order.routes.ts repository sales/order.repository
-resources.ddd d/a/routes.ts host-schema host/schema
 resources.ddd d/a/routes.ts repository sales/order.repository

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
+import { validate } from "../_helpers/versioned.js";
 
 // A form's `<X> id` picker lists X with `GET /<x>`, so a ui renders one only
 // where the target serves that route.
@@ -30,7 +30,7 @@ system S {
 }`);
 
 const BY_ID = `route GET "/flow/{id}" send Flows.GetFlowById`;
-const LIST = `${BY_ID}  route GET "/flow" -> Flows.ListFlow`;
+const LIST = `${BY_ID}  route GET "/flow" send Flows.ListFlow`;
 
 async function refused(routes: string, body: string): Promise<string[]> {
   const report = await validate(sys(routes, body));

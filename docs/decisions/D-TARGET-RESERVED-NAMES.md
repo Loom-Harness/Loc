@@ -59,10 +59,11 @@ grammar admits, on all five compile legs.  The ruling is unchanged — escape,
 never refuse.  See `generators.md` § "The per-target reserved-identifier
 table".
 
-**Exception (owner decision, 2026-12-23).** `constructor` and `__proto__` are
+**Exception (owner decision).** `constructor`, `__proto__`, `toString`, `valueOf`,
+`hasOwnProperty`, `toLocaleString`, `isPrototypeOf` and `propertyIsEnumerable` are
 refused as member names on every target (`loom.reserved-member-name`), not
-escaped. They are the only two; every other name is escaped. Every JavaScript object already has
-both members. An escape gives the class member another name, but the wire key keeps
+escaped; every other name is escaped. Every JavaScript object already has
+these members. An escape gives the class member another name, but the wire key keeps
 the declared one, and a body that omits `constructor` still answers `Object` for it,
 so a partial update without the key is refused as mistyped. An enum value or service
 operation named `__proto__` sets the prototype of its object literal and is missing

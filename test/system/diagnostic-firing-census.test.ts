@@ -3,15 +3,18 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { type ToolkitOptions, validate } from "../../src/api/index.js";
+import type { ToolkitOptions } from "../../src/api/index.js";
+import * as api from "../../src/api/index.js";
 import { codeOfMessageKey, DIAGNOSTIC_MESSAGES } from "../../src/diagnostics/messages.js";
 import { fsDesignPackInspector } from "../../src/generator/_packs/loader-fs.js";
 import { TABLE_FILTER_FRAMEWORKS } from "../../src/ir/validate/checks/ui-collection-display-checks.js";
 import { VALUE_MENUS } from "../../src/language/validators/value-menus.js";
 import { FLUTTER_UNRENDERED_PRIMITIVES } from "../../src/util/flutter-deferred-primitives.js";
+import { LANGUAGE_VERSION } from "../../src/util/toolchain-version.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { validate } from "../_helpers/versioned.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 import { COVERED_ELSEWHERE, UNCOVERED } from "./diagnostic-firing-census.data.js";
 
@@ -1165,7 +1168,8 @@ system P {
 system S {
   subdomain D { context Orders has handlers {
     aggregate Order has crud { total: int  operation close(n: int) requires n > 0 { total := n } }
-    queryHandler Q(id: Order id): bool { let o = Order.get(id)  return can o.close() }
+    query Q { id: Order id }
+    queryHandler Q(q: Q): bool { let o = Order.get(q.id)  return can o.close() }
   } }
 }`,
   // A permission query naming an operation the aggregate does not declare.
@@ -1173,7 +1177,8 @@ system S {
 system S {
   subdomain D { context Orders has handlers {
     aggregate Order has crud { total: int  operation close(n: int) { total := n } }
-    queryHandler Q(id: Order id): bool { let o = Order.get(id)  return can o.open(1) }
+    query Q { id: Order id }
+    queryHandler Q(q: Q): bool { let o = Order.get(q.id)  return can o.open(1) }
   } }
 }`,
   // A permission query on a value that is not an aggregate.
@@ -1181,7 +1186,8 @@ system S {
 system S {
   subdomain D { context Orders has handlers {
     aggregate Order has crud { total: int  operation close(n: int) { total := n } }
-    queryHandler Q(id: Order id): bool { let o = Order.get(id)  let k = 1  return can k.close(1) }
+    query Q { id: Order id }
+    queryHandler Q(q: Q): bool { let o = Order.get(q.id)  let k = 1  return can k.close(1) }
   } }
 }`,
   // A permission query inside a lambda, over rows a caller may read but not write.
@@ -1200,7 +1206,8 @@ system S {
         allow local on Order when currentUser.role == admin
         allow write local on Order when currentUser.role == admin
       }
-      queryHandler Q(n: int): bool { let os = Order.all(Big(n))  return os.any(o => can o.close()) }
+      query Q { n: int }
+      queryHandler Q(q: Q): bool { let os = Order.all(Big(q.n))  return os.any(o => can o.close()) }
     }
   }
 }`,
@@ -1533,8 +1540,9 @@ system R {
         operation close() { code := "closed" }
       }
       criterion ByCode(c: string) of Job = this.code == c
-      commandHandler CloseAll(c: string): int {
-        let js = Job.all(ByCode(c)) ignoring tenantOwned
+      command CloseAll { c: string }
+      commandHandler CloseAll(cmd: CloseAll): int {
+        let js = Job.all(ByCode(cmd.c)) ignoring tenantOwned
         for j in js { j.close() }
         return 1
       }
@@ -2035,12 +2043,13 @@ system S {
 system S {
   subdomain D { context Billing has handlers {
     aggregate Invoice has crud { email: string }
-    queryHandler Remind(email: string): int {
-      mail.send(email, "Reminder", "Your invoice is due.")
+    query Remind { email: string }
+    queryHandler Remind(q: Remind): int {
+      mail.send(q.email, "Reminder", "Your invoice is due.")
       return 1
     }
   } }
-  api A has routes(of: D) { route GET "/invoices/remind/{email}" -> Billing.Remind }
+  api A has routes(of: D) { route GET "/invoices/remind/{email}" send Billing.Remind }
   storage pg { type: postgres }
   storage box { type: smtp, config: { from: "billing@rm.test" } }
   resource st { for: Billing, kind: state, use: pg }
@@ -2052,12 +2061,13 @@ system S {
 system S {
   subdomain D { context Billing has handlers {
     aggregate Invoice has crud { email: string }
-    commandHandler Remind(email: string): int {
-      mail.send(email, "Reminder", "Your invoice is due.")
+    command Remind { email: string }
+    commandHandler Remind(cmd: Remind): int {
+      mail.send(cmd.email, "Reminder", "Your invoice is due.")
       return 1
     }
   } }
-  api A has routes(of: D) { route POST "/invoices/remind/{email}" -> Billing.Remind }
+  api A has routes(of: D) { route POST "/invoices/remind/{email}" send Billing.Remind }
   storage pg { type: postgres }
   storage box { type: smtp, config: { from: "billing@rm.test" } }
   resource st { for: Billing, kind: state, use: pg }
@@ -2193,8 +2203,9 @@ system S {
     payload AccountEvent { note: string }`),
   // A stream read over an aggregate that keeps no stream.
   "loom.event-stream-not-event-sourced": repoOnly(`    aggregate Thing has crud { name: string }
-    queryHandler ThingEvents(id: Thing id): ThingEvent paged {
-      let e = Thing.events(id)
+    query ThingEvents { id: Thing id }
+    queryHandler ThingEvents(q: ThingEvents): ThingEvent paged {
+      let e = Thing.events(q.id)
       return e
     }`),
   // The stream union as a field type rather than a paged return.
@@ -2214,8 +2225,9 @@ system S {
       create open(owner: string) { emit Opened { account: id, owner: owner } }
       apply(e: Opened) { owner := e.owner }
     }
-    commandHandler Peek(id: Account id) {
-      let e = Account.events(id)
+    command Peek { id: Account id }
+    commandHandler Peek(cmd: Peek) {
+      let e = Account.events(cmd.id)
     }`),
   // An `exists` over another context's aggregate: a different database.
   "loom.exists-cross-context": `
@@ -2592,11 +2604,17 @@ system S {
 }`,
   // A handler `return` nested in a branch would not stop the statements after
   // it; only a trailing single-row guard may hold one.
+  "loom.handler-one-record": `
+system S { subdomain M { context C {
+  query Peek { n: int }
+  queryHandler Peek(q: Peek, by: int): int { return q.n }
+} } }`,
   "loom.handler-return-not-last": `
 system S {
   subdomain D { context Orders has handlers {
     aggregate Order has crud { total: int }
-    queryHandler Q(n: int): int { if n > 0 { return 1 } else { return 2 } }
+    query Q { n: int }
+    queryHandler Q(q: Q): int { if q.n > 0 { return 1 } else { return 2 } }
   } }
 }`,
   // A command handler that answers a value must declare its result type.
@@ -2604,7 +2622,8 @@ system S {
 system S {
   subdomain D { context Orders has handlers {
     aggregate Order has crud { total: int }
-    commandHandler C(n: int) { return n }
+    command C { n: int }
+    commandHandler C(cmd: C) { return cmd.n }
   } }
 }`,
   // A name that binds to nothing inside a `commandHandler` body — the handler
@@ -2616,20 +2635,23 @@ system S {
       thingId: Thing id
       create(thingId: Thing id) { let t = Thing.get(thingId) }
     }
-    commandHandler StartOnboard(tid: Thing id) {
-      Onboard.create(tid)
+    command StartOnboard { tid: Thing id }
+    commandHandler StartOnboard(cmd: StartOnboard) {
+      Onboard.create(cmd.tid)
     }`),
   "loom.handler-unknown-name":
     repoOnly(`    aggregate Thing has crud { name: string  operation rename(n: string) { name := n } }
-    commandHandler RenameThing(tid: Thing id) {
-      let t = Thing.get(tid)
+    command RenameThing { tid: Thing id }
+    commandHandler RenameThing(cmd: RenameThing) {
+      let t = Thing.get(cmd.tid)
       t.rename(Nowhere.label)
     }`),
   // An assignment in a `commandHandler` body — a handler has no state to write.
   "loom.handler-unrecognised-statement":
     repoOnly(`    aggregate Thing has crud { name: string  operation rename(n: string) { name := n } }
-    commandHandler RenameThing(tid: Thing id) {
-      let t = Thing.get(tid)
+    command RenameThing { tid: Thing id }
+    commandHandler RenameThing(cmd: RenameThing) {
+      let t = Thing.get(cmd.tid)
       let n = 1
       t.rename("x")
       n := 2
@@ -2663,8 +2685,9 @@ system S {
     page Home { route: "/" body: Stack { Counter(), Counter() } }`),
   // A history read over an aggregate that keeps no trail (no `audited` command).
   "loom.history-not-audited": repoOnly(`    aggregate Thing has crud { name: string }
-    queryHandler ThingHistoryCount(tid: Thing id): int {
-      let h = Thing.history(tid)
+    query ThingHistoryCount { tid: Thing id }
+    queryHandler ThingHistoryCount(q: ThingHistoryCount): int {
+      let h = Thing.history(q.tid)
       return h.count
     }`),
   // A history read in a command handler — it binds only in a queryHandler.
@@ -2672,9 +2695,10 @@ system S {
       name: string
       operation rename(n: string) { name := n }
     }
-    commandHandler RenameThing(tid: Thing id) {
-      let h = Thing.history(tid)
-      let t = Thing.get(tid)
+    command RenameThing { tid: Thing id }
+    commandHandler RenameThing(cmd: RenameThing) {
+      let h = Thing.history(cmd.tid)
+      let t = Thing.get(cmd.tid)
       t.rename("x")
     }`),
   // Two contexts one deployable hosts, each declaring an `Order` aggregate.
@@ -2766,9 +2790,10 @@ system P {
       thingId: Thing id
       create(thingId: Thing id) by thingId { let t = Thing.get(thingId) }
     }
-    commandHandler TouchThing(tid: Thing id) {
+    command TouchThing { tid: Thing id }
+    commandHandler TouchThing(cmd: TouchThing) {
       let xs = Track.instances()
-      let t = Thing.get(tid)
+      let t = Thing.get(cmd.tid)
     }`),
   // An instance read of a workflow that keeps no instance rows (no
   // correlation key).
@@ -2776,7 +2801,8 @@ system P {
     workflow Ping {
       create(tid: Thing id) { let t = Thing.get(tid) }
     }
-    queryHandler PingCount(tid: Thing id): int {
+    query PingCount { tid: Thing id }
+    queryHandler PingCount(q: PingCount): int {
       let xs = Ping.instances()
       return xs.count
     }`),
@@ -3187,9 +3213,10 @@ system Beta {
    `),
 
   "loom.not-found-unreachable": repoOnly(`    aggregate Order has crud { code: string }
-    commandHandler Touch(code: string) {
+    command Touch { code: string }
+    commandHandler Touch(cmd: Touch) {
       notFound
-      precondition code != ""
+      precondition cmd.code != ""
     }`),
   "loom.not-throw-invalid": matcherTest('expect("x").not.toThrow()'),
 
@@ -3412,7 +3439,8 @@ system S {
 system S {
   subdomain M { context C has handlers {
     aggregate P persistedAs: eventLog has crud { name: string }
-    queryHandler ListPs(): P paged { let r = P.all()  return r }
+    query ListPs { }
+    queryHandler ListPs(q: ListPs): P paged { let r = P.all()  return r }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -3429,8 +3457,9 @@ system PagedParam {
   subdomain S { context Shop {
     aggregate Thing has crud { rank: int }
     criterion ThingsByRank(page: int) of Thing = this.rank == page
-    queryHandler ListThingsByRank(page: int): Thing paged {
-      let r = Thing.all(ThingsByRank(page))
+    query ListThingsByRank { page: int }
+    queryHandler ListThingsByRank(q: ListThingsByRank): Thing paged {
+      let r = Thing.all(ThingsByRank(q.page))
       return r
     }
   } }
@@ -3442,9 +3471,10 @@ system S {
     aggregate Order has crud { code: string  region: string }
     criterion InRegion(rgn: string) of Order = region == rgn
     retrieval ByRegion(rgn: string) of Order { where InRegion(rgn)  sort: [code asc] }
-    queryHandler ListViaRetrieval(rgn: string): Order paged {
+    query ListViaRetrieval { rgn: string }
+    queryHandler ListViaRetrieval(q: ListViaRetrieval): Order paged {
       let tag = "x"
-      let r = Order.all(ByRegion(rgn))
+      let r = Order.all(ByRegion(q.rgn))
       return r
     }
   } }
@@ -3941,6 +3971,22 @@ system NoStart {
   // A fill step naming no projection.
   "loom.projection-fill-invalid": `migration "add-overview" { Missing empty }
 ${repoOnly("    aggregate Thing has crud { name: string }")}`,
+  "loom.projection-folds-gated-events": `
+system S {
+  roles { clerk }
+  user { id: string  role: string }
+  subdomain D { context C has handlers {
+    event Booked { booking: Booking id  guest: string }
+    channel Bookings { carries: Booked  delivery: broadcast  retention: ephemeral }
+    aggregate Booking { guest: string  create(guest: string) { guest := guest  emit Booked { booking: id, guest: guest } } }
+    policy { read Booking requires currentUser.role == clerk }
+    projection Seen keyed by booking { booking: Booking id  guest: string  on(e: Booked) { guest := e.guest } }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: none  port: 4000  auth: required }
+}
+`,
   // A projection joining a context of another subdomain (row 504).
   "loom.projection-foreign-source": `
 system P {
@@ -4002,15 +4048,17 @@ system S {
       count: int
       on(e: Tagged) { count += 1 }
     }
-    commandHandler Touch(tid: Thing id) {
+    command Touch { tid: Thing id }
+    commandHandler Touch(cmd: Touch) {
       let xs = Tags.all()
-      let t = Thing.get(tid)
+      let t = Thing.get(cmd.tid)
     }`),
   // A body read that does not fit the projection: \`.all()\` over one that
   // answers a single aggregate row.
   "loom.projection-read-shape": repoOnly(`    aggregate Thing has crud { name: string }
     projection Names { total: int  from Thing as t select total = count }
-    queryHandler NameCount(): int {
+    query NameCount { }
+    queryHandler NameCount(q: NameCount): int {
       let xs = Names.all()
       return xs.count
     }`),
@@ -4109,7 +4157,8 @@ system S {
     context C has handlers {
       aggregate N has crud { t: string }
       payload QueueStats { depth: int }
-      queryHandler Depth(): int {
+      query Depth { }
+      queryHandler Depth(q: Depth): int {
         let s = jobs.stats()
         return 1
       }
@@ -4256,6 +4305,13 @@ system S {
     "  aggregate Order { code: string }\n" +
     '  retrieval ByCode of Order { where: code == "a" }\n} } }',
 
+  // The `->` target is the point of this fixture, so keep it as written.
+  "loom.removed-route-arrow":
+    "system S { subdomain M { context C {\n" +
+    "  query Peek { n: int }\n  queryHandler Peek(q: Peek): int { return q.n }\n} }\n" +
+    '  api A { route GET "/peek" ' +
+    "-> C.Peek }\n}",
+
   // A page macro over the domain.
   "loom.removed-scaffold": `
 system S {
@@ -4392,7 +4448,8 @@ system S {
   // A base read the base reader cannot serve: a second step beside the read.
   "loom.repository-base-read": repoOnly(`    abstract aggregate Party { name: string }
     aggregate Customer extends Party { email: string }
-    queryHandler Both(): Party paged { let a = Customer.all()  let r = Party.all()  return r }`),
+    query Both { }
+    queryHandler Both(q: Both): Party paged { let a = Customer.all()  let r = Party.all()  return r }`),
   // A member holding the plural an aggregate is read through.
   "loom.repository-name-taken": `
 language L { term Thing { plural: Things } }
@@ -4670,10 +4727,10 @@ system S {
   subdomain M { context C has handlers {
     aggregate P has crud { name: string }
     event Renamed { p: P id }
-    queryHandler OnRenamed(e: Renamed): string extern;
+    workflow Rename { create(e: Renamed, note: string) { precondition note != "" } }
   } }
   api A has routes(of: M) {
-    route POST "/e" -> C.OnRenamed
+    route POST "/e" send C.StartRename
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -6446,7 +6503,8 @@ system S {
   // An unread `find` read: it answers absence as a value, so the binding does
   // nothing (a `get` would be an existence check and is not flagged).
   "loom.unused-let": repoOnly(`    aggregate Claim has crud { reference: string }
-    commandHandler Touch(c: Claim id) { let x = Claim.find(c) }`),
+    command Touch { c: Claim id }
+    commandHandler Touch(cmd: Touch) { let x = Claim.find(cmd.c) }`),
   // A `crud` aggregate whose `status` field is BOTH mass-assigned by the
   // macro's generic `update` and written by a `requires`-gated `approve()` —
   // audit D3.  `POST /invoices/{id}/update {"status":…}` skips the gate.  The
@@ -6558,8 +6616,8 @@ system VanillaActor {
    `),
   // A source for another language version: read by the pre-scan, ahead of a parse.
   "loom.version-mismatch": "version 999\nsystem S {}\n",
-  "loom.version-misplaced": "system S {}\nversion 0\n",
-  "loom.version-repeated": "version 0\nversion 0\nsystem S {}\n",
+  "loom.version-misplaced": `system S {}\nversion ${LANGUAGE_VERSION}\n`,
+  "loom.version-repeated": `version ${LANGUAGE_VERSION}\nversion ${LANGUAGE_VERSION}\nsystem S {}\n`,
   "loom.web-deployable-missing-ui": spaMissingUi("web"),
   "loom.when-not-bool": orderOps("operation p() when name { total := total + 1 }"),
   "loom.when-private-operation": orderOps(
@@ -7508,7 +7566,9 @@ describe("diagnostic firing census", () => {
   describe("every fixture raises the code it claims", () => {
     for (const [code, source] of Object.entries(ALL_FIXTURES)) {
       it(`${code} fires`, async () => {
-        const raised = (await validate(source, FIXTURE_HOST_OPTIONS[code])).diagnostics.map(
+        // A fixture about the line is the whole source; the helper would write it.
+        const read = code.startsWith("loom.version-") ? api.validate : validate;
+        const raised = (await read(source, FIXTURE_HOST_OPTIONS[code])).diagnostics.map(
           (d) => d.code,
         );
         expect(

@@ -88,29 +88,32 @@ system WorkflowExpectedFailure {
         }
       }
 
-      commandHandler Charge(account: Account id, amt: int): Account or PaymentDeclined {
-        let a = Account.get(account)
-        let r = a.withdraw(amt)
+      command Charge { account: Account id  amt: int }
+      commandHandler Charge(cmd: Charge): Account or PaymentDeclined {
+        let a = Account.get(cmd.account)
+        let r = a.withdraw(cmd.amt)
         match r {
           int left => { return a }
-          Insufficient e => { fail PaymentDeclined { available: amt - e.needed } }
+          Insufficient e => { fail PaymentDeclined { available: cmd.amt - e.needed } }
         }
       }
 
-      commandHandler Topup(wallet: Wallet id, amt: int): Wallet or PaymentDeclined {
-        let w = Wallet.get(wallet)
-        let r = w.deposit(amt)
+      command Topup { wallet: Wallet id  amt: int }
+      commandHandler Topup(cmd: Topup): Wallet or PaymentDeclined {
+        let w = Wallet.get(cmd.wallet)
+        let r = w.deposit(cmd.amt)
         match r {
           int f => { return w }
           NegativeDeposit e => { fail PaymentDeclined { available: e.amount } }
         }
       }
 
-      queryHandler Peek(account: Account id, limit: int): int or PaymentDeclined {
-        let found = Account.find(account)
+      query Peek { account: Account id  limit: int }
+      queryHandler Peek(q: Peek): int or PaymentDeclined {
+        let found = Account.find(q.account)
         match found {
-          Account x => { return x.balance - limit }
-          else => { fail PaymentDeclined { available: limit } }
+          Account x => { return x.balance - q.limit }
+          else => { fail PaymentDeclined { available: q.limit } }
         }
       }
     }
@@ -119,9 +122,9 @@ system WorkflowExpectedFailure {
     httpStatus PaymentDeclined -> 409
     httpStatus Insufficient -> 409
     httpStatus NegativeDeposit -> 409
-    route POST "/charge/{account}" -> Ledger.Charge
-    route GET "/peek/{account}" -> Ledger.Peek
-    route POST "/topup/{wallet}" -> Ledger.Topup
+    route POST "/charge/{account}" send Ledger.Charge
+    route GET "/peek/{account}" send Ledger.Peek
+    route POST "/topup/{wallet}" send Ledger.Topup
   }
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }

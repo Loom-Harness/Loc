@@ -31,6 +31,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AUTHZ_LADDERS, declaresE2e, featureCases, fileProbesOf, sharedSystemCases } from "./cases.mjs";
 import { copyHatches, localesBeside, writeCaseSource } from "./case-source.mjs";
+import { replaceAmbientCaller } from "./ambient-caller.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 const { OUTBOX_PENDING_PREDICATE } = await import(new URL("../../out/util/channels.js", import.meta.url).href);
 import { authzLadderTail, makeWireGate, recorderPreamble } from "./wire-differential.mjs";
@@ -52,6 +53,7 @@ import { runTenantGateChecks } from "./tenant-gate.mjs";
 import { runTestMemberHookChecks } from "./test-member-hook.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runClosedOrgChecks } from "./closed-org.mjs";
+import { runRouteMatchChecks } from "./route-match.mjs";
 import { runHandlerHistoryChecks } from "./handler-history.mjs";
 import { runCallerCopyRenameChecks } from "./caller-copy-rename.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
@@ -442,6 +444,9 @@ async function runCase(c) {
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", srcPath, "-o", genDir], { stdio: "pipe" });
     fakes = await startSidecars(srcPath, c.source, { genDir, caseName: c.name });
     const deplDir = findNodeDeployable(genDir);
+    // `run-ambient-caller.mjs` sets it.
+    if (process.env.LOOM_OTHER_AMBIENT_CALLER === "1" && !replaceAmbientCaller(deplDir))
+      process.stdout.write("  ambient caller: not replaced, nobody signs in\n");
     const e2eDir = join(genDir, "e2e");
     // Tiers are DERIVED from the emitted file map, not declared: a system that
     // emits an e2e suite runs the api tier; one that emits unit tests runs the
@@ -827,6 +832,18 @@ if (runsCheck("test-member-hook")) {
 if (runsCheck("closed-org")) {
   process.stdout.write("\n▶ closed-org\n");
   const checks = await runClosedOrgChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// Which route's rule a request is held to (route-match.mjs), with no token and
+// with one, which a `test e2e` block's one signed-in principal cannot tell.
+if (runsCheck("route-match")) {
+  process.stdout.write("\n▶ route-match\n");
+  const checks = await runRouteMatchChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

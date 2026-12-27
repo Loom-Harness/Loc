@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { containsHatchTag } from "../../src/util/hatch.js";
 import { generateSystemResult } from "../_helpers/generate.js";
+import { asRoot } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -44,11 +45,12 @@ system S {
         status: string
         operation confirm() extern { precondition status == "draft" }
       }
-      queryHandler GetQuote(sku: string): string extern;
+      query GetQuote { sku: string }
+      queryHandler GetQuote(q: GetQuote): string extern;
     }
   }
   api CApi has routes(of: M) {
-    route GET "/quotes/{sku}" -> C.GetQuote
+    route GET "/quotes/{sku}" send C.GetQuote
   }
   storage pg { type: postgres }
   resource ordersState { for: C, kind: state, use: pg }
@@ -73,7 +75,7 @@ describe("a hatch path is never a generated path", () => {
       system(platform)
         .replace(/\s*operation confirm\(\) extern \{[^}]*\}/, "")
         .replace(/\s*queryHandler GetQuote\([^)]*\): string extern;/, "")
-        .replace(/\s*route GET "\/quotes\/\{sku\}" -> C\.GetQuote/, ""),
+        .replace(/\s*route GET "\/quotes\/\{sku\}" send C\.GetQuote/, ""),
     );
     expect(without.hatches.size).toBe(0);
     for (const p of withExterns.hatches.keys()) {
@@ -100,7 +102,7 @@ describe("generate system / scaffold — hatch files", () => {
 
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hatch-preserve-"));
     const dddPath = path.join(tmp, "main.ddd");
-    fs.writeFileSync(dddPath, source);
+    fs.writeFileSync(dddPath, asRoot(source));
     const out = path.join(tmp, "out");
     const generate = () => runCli(["generate", "system", dddPath, "-o", out]);
     const scaffold = () => runCli(["scaffold", dddPath, "-o", out]);

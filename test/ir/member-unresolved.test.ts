@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
+import { validate } from "../_helpers/versioned.js";
 
 // `loom.member-unresolved` — the IR backstop for an invented member the
 // language layer never typed (`src/ir/validate/checks/member-resolution-checks.ts`).

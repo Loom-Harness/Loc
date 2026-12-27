@@ -21,8 +21,9 @@ const SRC = `
       filter !this.isDeleted
     }
     criterion DocsBySubject(s: string) of Doc = subject == s
-    queryHandler ListBySubject(s: string): Doc[] {
-      let r = Doc.all(DocsBySubject(s))
+    query ListBySubject { s: string }
+    queryHandler ListBySubject(q: ListBySubject): Doc[] {
+      let r = Doc.all(DocsBySubject(q.s))
       return r
     }
   }
@@ -77,8 +78,9 @@ describe("typescript generator — capability filter (contextFilters)", () => {
           filter NotDeleted
         }
         criterion DocsBySubject(s: string) of Doc = subject == s
-        queryHandler ListBySubject(s: string): Doc[] {
-          let r = Doc.all(DocsBySubject(s))
+        query ListBySubject { s: string }
+        queryHandler ListBySubject(q: ListBySubject): Doc[] {
+          let r = Doc.all(DocsBySubject(q.s))
           return r
         }
       }
@@ -216,10 +218,10 @@ describe("typescript generator — principal capability filter (DEBT-01)", () =>
 
     // findById and findManyByIds both AND the aggregate's scope helper in.
     expect(repo).toContain(
-      ".where(and(eq(schema.accounts.id, id), accountScope({ by: this.work.caller })))",
+      ".where(and(eq(schema.accounts.id, id), accountScope({ by: this.#work.caller })))",
     );
     expect(repo).toContain(
-      ".where(and(inArray(schema.accounts.id, ids), accountScope({ by: this.work.caller })))",
+      ".where(and(inArray(schema.accounts.id, ids), accountScope({ by: this.#work.caller })))",
     );
     // The tenancy predicate renders against the caller the read names, inside the helper …
     expect(scopeFn(files, "accountScope")).toContain(

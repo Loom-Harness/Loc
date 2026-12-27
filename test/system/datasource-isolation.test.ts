@@ -259,27 +259,26 @@ describe("resource isolationLevel — end-to-end emit", () => {
 
   it("node (drizzle) transactional workflow picks up the dataSource's isolationLevel", async () => {
     const body = await nodeWorkflows(nodeModel("node", "bumpCredit transactional"));
-    expect(body).toMatch(
-      /db\.transaction\(async \(tx\) => \{[\s\S]*\}, \{ isolationLevel: "serializable" \}\)/,
-    );
+    expect(body).toMatch(/work\.transaction\(async \(work\) => \{[\s\S]*\}, "serializable"\)/);
   });
 
   it("node (mikroorm) transactional workflow picks up the dataSource's isolationLevel", async () => {
     const body = await nodeWorkflows(
       nodeModel("node { persistence: mikroorm }", "bumpCredit transactional"),
     );
-    expect(body).toMatch(/\{ isolationLevel: IsolationLevel\.SERIALIZABLE \}/);
+    expect(body).toMatch(/\}, "serializable"\)/);
   });
 
   it("node workflow's explicit isolation overrides the dataSource default", async () => {
     const body = await nodeWorkflows(nodeModel("node", "bumpCredit transactional(repeatableRead)"));
-    expect(body).toMatch(/\{ isolationLevel: "repeatable read" \}/);
-    expect(body).not.toMatch(/isolationLevel: "serializable"/);
+    expect(body).toMatch(/\}, "repeatable read"\)/);
+    expect(body).not.toMatch(/"serializable"/);
   });
 
   it("node non-transactional workflow ignores the dataSource isolationLevel", async () => {
     const body = await nodeWorkflows(nodeModel("node", "bumpCredit"));
-    expect(body).not.toMatch(/isolationLevel/);
+    expect(body).toMatch(/work\.transaction\(/);
+    expect(body).not.toMatch(/"serializable"/);
   });
 
   // One rule on every backend: the dataSource default applies only to a

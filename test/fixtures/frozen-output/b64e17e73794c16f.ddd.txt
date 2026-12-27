@@ -3,13 +3,15 @@ system Shop {
   subdomain Sales {
     context Ordering has handlers {
       aggregate Order is optimisticallyConcurrent { code: string }
-      commandHandler PlaceOrder(code: string): Order id extern;
-      queryHandler GetQuote(orderId: Order id): string extern;
+      command PlaceOrder { code: string }
+      commandHandler PlaceOrder(cmd: PlaceOrder): Order id extern;
+      query GetQuote { orderId: Order id }
+      queryHandler GetQuote(q: GetQuote): string extern;
     }
   }
   api SalesApi has routes(of: Sales) {
-    route POST "/orders" -> Ordering.PlaceOrder
-    route GET  "/orders/{orderId}/quote" -> Ordering.GetQuote
+    route POST "/orders" send Ordering.PlaceOrder
+    route GET  "/orders/{orderId}/quote" send Ordering.GetQuote
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }

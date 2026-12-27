@@ -9,6 +9,7 @@ import { unfoldMacro } from "../../src/language/lsp/unfold-macro.js";
 import { printStructural } from "../../src/language/print/index.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/index.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 const system = (ui: string) =>
   bindUiApis(`
@@ -62,7 +63,7 @@ describe("has home", () => {
   });
 
   it("writes the same page after `pages` is unfolded", async () => {
-    const src = system("ui Web has pages(of: [SalesApi]), home { framework: react }");
+    const src = asRoot(system("ui Web has pages(of: [SalesApi]), home { framework: react }"));
     const { doc, ui, home } = await parsed(
       "ui Web has pages(of: [SalesApi]), home { framework: react }",
     ).then((r) => ({ ...r, doc: r.ui.$cstNode!.root.astNode.$document! }));
