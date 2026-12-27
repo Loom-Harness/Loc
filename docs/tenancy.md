@@ -1536,7 +1536,7 @@ subdomain Ops {
 ```
 
 - **A tenant grantee must be a partner.** The share's `create` requires
-  `granteeKind != ShareGranteeKind.Org || exists Partner as l where l.other == tenant`:
+  `granteeKind != ShareGranteeKind.Partner || exists Partner as l where l.other == partner`:
   the sharer's tenant holds a partner row naming the grantee, or the share is
   refused (403).
 - **A tenant share counts only while the tenants are partners.** `DocGranteeIsMe`

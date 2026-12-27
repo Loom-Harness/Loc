@@ -707,7 +707,7 @@ if (!(((await new CategoryRepository(work).findWritableByIdAndTenantId(Ids.Categ
 ```
 ::: end
 
-`sharing(partners: P)` limits tenant grantees to partners of the sharer's tenant, where `P` is the aggregate the tenancy block's `partnership using` entry binds ([partnership](#partnership-between-tenants--partnership-using)). Its share names a grantee by kind (`granteeKind: ShareGranteeKind`, the stdlib's `enum { Org, User }`, `tenant: <Registry> id?`, `user: <user id type>?`, with two grantee invariants); a person share still counts only in the sharer's tenant. The share's `create` adds `requires granteeKind != ShareGranteeKind.Org || exists P as l where l.other == tenant` (403). `XGranteeIsMe`'s tenant arm adds `exists P as l where l.other == s.tenantId`, so a tenant share counts only while the reader's tenant holds a partner row naming the sharer's tenant. After an unlink the row closes and the share row stays; a re-link opens it again. A row's `tenantId` compares with a `<Registry> id` as text, as `currentTenant` does.
+`sharing(partners: P)` limits tenant grantees to partners of the sharer's tenant, where `P` is the aggregate the tenancy block's `partnership using` entry binds ([partnership](#partnership-between-tenants--partnership-using)). Its share names a grantee by kind (`granteeKind: ShareGranteeKind`, the stdlib's `enum { Partner, User }`, `partner: <Registry> id?`, `user: <user id type>?`, with two grantee invariants); a person share still counts only in the sharer's tenant. The share's `create` adds `requires granteeKind != ShareGranteeKind.Partner || exists P as l where l.other == partner` (403). `XGranteeIsMe`'s tenant arm adds `exists P as l where l.other == s.tenantId`, so a tenant share counts only while the reader's tenant holds a partner row naming the sharer's tenant. After an unlink the row closes and the share row stays; a re-link opens it again. A row's `tenantId` compares with a `<Registry> id` as text, as `currentTenant` does.
 
 | Situation | Diagnostic |
 | --- | --- |
@@ -855,7 +855,7 @@ system Shop {
       //     let invite = Member.create(email: cmd.email, role: cmd.role)
       //   }
       //   workflow MemberFounding {
-      //     tenant: Org id
+      //     founded: Org id
       //     create(e: OrgFounded) by e.tenant {
       //       if e.owner != null {
       //         with currentTenant = e.tenant {

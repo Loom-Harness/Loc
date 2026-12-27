@@ -73,7 +73,7 @@ already renders.
      (`user`), and counts only while that person operates in the row's tenant.
    - `sharing(partners: P)` is what leaves the tenant. Its grantee is a
      **kind**, not an include-below flag, so every kind carries exactly the
-     data it needs: `tenant` (that one tenant, a partner of the sharer's tenant), `user`
+     data it needs: `partner` (that one tenant, a partner of the sharer's tenant), `user`
      (a person of the row's tenant). The protection is `allow share on X`, write
      access to the row in the sharer's own tenant, a share counting only when it
      sits in the row's own tenant, and a tenant share counting only while the two
