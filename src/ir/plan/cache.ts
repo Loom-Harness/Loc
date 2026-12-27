@@ -401,7 +401,9 @@ function decide(
   const restrictions = readFilterRestrictions(readScopeFor(agg, ctx.aggregates, opts));
   const masks = maskPredicates(agg, ctx.valueObjects);
   const masked = maskedFields(agg, ctx.valueObjects);
-  const owners = [agg, ...agg.parts, ...heldValueObjects(agg, ctx.valueObjects)];
+  // One published by another context is held the same way.
+  const valueObjects = [...ctx.valueObjects, ...(ctx.siblingValueObjects ?? [])];
+  const owners = [agg, ...agg.parts, ...heldValueObjects(agg, valueObjects)];
   const derived = owners.flatMap((o) => o.derived.map((d) => d.expr));
   const inputs = evaluated([...restrictions.map((r) => r.predicate), ...masks, ...derived], owners);
   if (inputs.some(readsOtherRows)) return skip("scope-reads-other-rows");
