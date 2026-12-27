@@ -589,6 +589,11 @@ function renderPageModule(
   // absorbed here rather than serialized beside the shell's own line.  See
   // `takeDecimalImport`.
   const packDeclaresDecimal = takeDecimalImport(imports);
+  // An action reads the loaded record too, so it is declared below the guard
+  // that narrows it; the hooks of the ones that await stay above it.
+  const pending = pendingReadGuard(dataBindings, `${tsx}${actionLines}`);
+  let actionRuns = "";
+  if (pending) ({ actionRuns, actionLines } = liftActionRuns(actionLines, imports));
   const mantineImport = renderImportLines(imports, srcImportPrefix);
   // One default-import line per user component
   // referenced in the body, sorted alphabetically.
@@ -766,11 +771,8 @@ function renderPageModule(
   const moduleDecls = (hoistedModuleDecls ?? []).join("\n");
   // Everything below the import block, assembled FIRST so the decimal.js
   // import can be decided by scanning it — see `decimalImportFor`.
-  // An action reads the loaded record too, so it is declared below the guard
-  // that narrows it.
-  const pending = pendingReadGuard(dataBindings, `${tsx}${actionLines}`);
   const tail = pending
-    ? `${titleEffect}${route.guard}${gate.guard}${pending}${actionLines}`
+    ? `${actionRuns}${titleEffect}${route.guard}${gate.guard}${pending}${actionLines}`
     : `${actionLines}${titleEffect}${route.guard}${gate.guard}`;
   const belowImports = `${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${pageName}() {
@@ -1409,6 +1411,11 @@ function renderComponentModule(
   if (needsPackChromeT(form.moduleScope)) addImportToMap(imports, I18N_MODULE, "t");
   const bodyReactSpecifiers = takeReactSpecifiers(imports);
   const packDeclaresDecimal = takeDecimalImport(imports);
+  // An action reads the loaded record too, so it is declared below the guard
+  // that narrows it; the hooks of the ones that await stay above it.
+  const pending = pendingReadGuard(dataBindings, `${tsx}${actionLines}`);
+  let actionRuns = "";
+  if (pending) ({ actionRuns, actionLines } = liftActionRuns(actionLines, imports));
   const mantineImport = renderImportLines(imports);
   // Components don't have routes — useNavigate/Link still legal in
   // a component subtree (e.g. Button(to:) inside).
@@ -1483,24 +1490,23 @@ function renderComponentModule(
     if (isSlotShape(p.type)) {
       return "ReactNode";
     }
-    // A live pack types the callback by its declared argument.
-    if (actionShape(p.type) && !isBuiltinFrozenPack(pack.manifest.name)) {
-      return paramPropTsType(p, aggregatesByName, dtoImports, valueObjects);
+    const action = actionShape(p.type);
+    // A live pack types the callback by its declared argument, and the control
+    // that starts it waits with it (`busy`).
+    if (action && cells) {
+      dtoImports.set("ActionHandler", "../platform/use-action");
+      return action.arg
+        ? `ActionHandler<[arg: ${componentPropTsType(action.arg, aggregatesByName, dtoImports, valueObjects)}]>`
+        : "ActionHandler";
     }
     // `action` / `action(Order)` → void callback (Tier 2); the arg
     // maps by the same wire-DTO rule as a data param.
-    const action = actionShape(p.type);
     if (action) {
-      const args = (arg: string | undefined): string => {
-        if (!cells) return arg ? `(arg: ${arg}) => void` : "() => void";
-        dtoImports.set("ActionHandler", "../platform/use-action");
-        return arg ? `ActionHandler<[arg: ${arg}]>` : "ActionHandler";
-      };
       if (action.arg?.kind === "entity" && aggregatesByName.has(action.arg.name)) {
         dtoImports.set(`${action.arg.name}Response`, `../api/${lowerFirst(action.arg.name)}`);
-        return args(`${action.arg.name}Response`);
+        return `(arg: ${action.arg.name}Response) => void`;
       }
-      return args(action.arg ? "string" : undefined);
+      return action.arg ? "(arg: string) => void" : "() => void";
     }
     // Component props carry their DECLARED type — NOT `typeRefAsTsString`,
     // whose `string` answer is right for a ROUTE param (React Router hands
@@ -1576,10 +1582,9 @@ function renderComponentModule(
   // the page shell's `belowImports` contract, applied here for the same reason
   // (a `Decimal` can come from a cast or an intrinsic, not just a money state
   // field, and only the rendered text knows).
-  const pending = pendingReadGuard(dataBindings, `${tsx}${actionLines}`);
   const belowImports = `${propsType}${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${name}(${propDestructure}) {
-${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${stateLines}${derivedLines}${apiHookDecls}${pending}${actionLines}  return (
+${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${stateLines}${derivedLines}${apiHookDecls}${actionRuns}${pending}${actionLines}  return (
     ${indentJsx(tsx, "    ")}
   );
 }
@@ -1731,6 +1736,27 @@ function collectExprRefs(expr: ExprIR, out: Set<string>): void {
     if (e.kind === "ref" && e.refKind === "store-field") return;
     if (e.kind === "ref") out.add(e.name);
   });
+}
+
+/** Split the hook of each action that awaits off its handler, so the handler can
+ *  stand below an early return: `const __saveRun__0 = useActionRun();` above it
+ *  and `const save = __saveRun__0(async () => …)` below. */
+function liftActionRuns(
+  source: string,
+  imports: Map<string, Set<string>>,
+): { actionRuns: string; actionLines: string } {
+  let actionRuns = "";
+  const actionLines = source.replace(
+    /^( *)const (\w+) = useAction\(/gm,
+    (_line, indent: string, name: string) => {
+      const run = `__${name}Run__0`;
+      actionRuns += `${indent}const ${run} = useActionRun();\n`;
+      return `${indent}const ${name} = ${run}(`;
+    },
+  );
+  if (actionRuns)
+    for (const names of imports.values()) if (names.delete("useAction")) names.add("useActionRun");
+  return { actionRuns, actionLines };
 }
 
 /** A read the body dereferences (`task.data.title`, the handle of a `use`)

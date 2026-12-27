@@ -97,6 +97,19 @@ export async function actionProbe(page, origin) {
     });
   }
 
+  await check("an action of a page that waits for its record", async () => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    const errors = [];
+    const note = (e) => errors.push(String(e.message ?? e).split("\n")[0]);
+    page.on("pageerror", note);
+    await page.goto(`${origin}/loaded/${id}`);
+    await says("name", "A1");
+    await at("take").click();
+    await says("said", "took A1");
+    page.off("pageerror", note);
+    if (errors.length > 0) throw new Error(errors[0]);
+  });
+
   // A page action refuses a second start in the same task, before React can
   // render the button disabled.  An `Action` button is the mutation's own
   // pending state, which arrives a tick later: 20 ms apart, faster than a hand.
