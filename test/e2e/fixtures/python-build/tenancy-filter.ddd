@@ -15,6 +15,7 @@
 // mypy --strict-clean under the python-build gate.
 system PythonTenancy {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     context Ledger has handlers {

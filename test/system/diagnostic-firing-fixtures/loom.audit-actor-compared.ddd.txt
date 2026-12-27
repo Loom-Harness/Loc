@@ -1,6 +1,7 @@
 // A criterion over the audit store that compares the stored actor.
 system S {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sub { context C has handlers {
     aggregate Order is changeAudited has crud { code: string }
     criterion By(who: json) of AuditEntry = actor == who

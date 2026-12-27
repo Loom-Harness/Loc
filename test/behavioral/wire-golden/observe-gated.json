@@ -412,6 +412,20 @@
       "seq": 29,
       "method": "POST",
       "path": "/api/lines",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/lines",
+        "instance": "/api/lines",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/lines",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
@@ -423,7 +437,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 31,
       "method": "POST",
       "path": "/api/lines",
       "status": 201,

@@ -27,13 +27,26 @@ export interface RouteRead {
   operationId: string;
   /** Absolute wire path, `API_BASE_PATH` included (`/api/orders/{id}/history`). */
   path: string;
-  params: readonly { name: string; location: "path" | "query"; wire: string }[];
+  params: readonly { name: string; location: "path" | "query"; wire: string; type: TypeIR }[];
   returnType: TypeIR;
   /** A page binds the route's one answer (`use<OperationId>`). */
   once: boolean;
   /** A grid binds every row of the paged route (`use<OperationId>Rows`). */
   everyRow: boolean;
 }
+
+/** What a page holds for a slot of the URL that is no text: a `0` and a `false` are given as
+ *  any other value.  A page's own parameter arrives as text, whatever its type. */
+function heldAs(type: TypeIR): "number" | "boolean" | "Decimal" | undefined {
+  const t = type.kind === "optional" ? type.inner : type;
+  if (t.kind !== "primitive") return undefined;
+  if (t.name === "money") return "Decimal";
+  if (t.name === "bool") return "boolean";
+  return ["int", "long", "decimal"].includes(t.name) ? "number" : undefined;
+}
+
+const isGiven = (p: { name: string; type: TypeIR }): string =>
+  heldAs(p.type) ? `${p.name} != null && ${p.name} !== ""` : `!!${p.name}`;
 
 /** The hook a route read binds: `use<OperationId>`. */
 export function routeHookName(operationId: string): string {
@@ -144,26 +157,30 @@ export function buildRoutesApiModule(
   const names = new SchemaNames(scope);
   const writes = options.writes ?? [];
   let usesSeg = false;
+  let usesDecimal = false;
   for (const r of reads) {
     const schema = answerSchema(r.returnType, scope);
     names.use(schema, undefined, r.operationId);
     const signatureOf = (params: RouteRead["params"]): string =>
       params
-        .map((p) =>
-          p.location === "path"
-            ? `${p.name}: string | undefined`
-            : `${p.name}?: string | number | boolean | null`,
-        )
+        .map((p) => {
+          const money = heldAs(p.type) === "Decimal";
+          usesDecimal ||= money;
+          if (p.location === "query")
+            return `${p.name}?: string | number | boolean${money ? " | Decimal" : ""} | null`;
+          return `${p.name}: string${heldAs(p.type) ? ` | ${heldAs(p.type)}` : ""} | undefined`;
+        })
         .join(", ");
     const pathParams = r.params.filter((p) => p.location === "path");
     const queryParams = r.params.filter((p) => p.location === "query");
     const template = r.path.slice(API_BASE_PATH.length).replace(/\{([^}]+)\}/g, (_m, w: string) => {
       const p = pathParams.find((q) => q.wire === w);
       usesSeg = true;
-      return `\${pathSegment(${p ? p.name : w})}`;
+      const value = p ? p.name : w;
+      const held = p && heldAs(p.type);
+      return `\${pathSegment(${held && held !== "number" ? `String(${value})` : value})}`;
     });
-    const enabled =
-      pathParams.length > 0 ? pathParams.map((p) => `!!${p.name}`).join(" && ") : "true";
+    const enabled = pathParams.length > 0 ? pathParams.map(isGiven).join(" && ") : "true";
     const searchOf = (value: (name: string) => string): string =>
       `new URLSearchParams([${queryParams
         .map((p) => `[${JSON.stringify(p.wire)}, ${value(p.name)}] as const`)
@@ -225,7 +242,7 @@ export function buildRoutesApiModule(
     body.push(...lines, "");
   }
   const text = [...names.declared, ...body].join("\n");
-  const usesDecimal = takeMoneyPropImport(dtos);
+  usesDecimal = takeMoneyPropImport(dtos) || usesDecimal;
   for (const [type, from] of dtos) {
     const mod = from.replace("../api/", "./");
     names.imports.set(mod, (names.imports.get(mod) ?? new Set()).add(`type ${type}`));

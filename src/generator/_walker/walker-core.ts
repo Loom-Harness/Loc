@@ -75,7 +75,6 @@ import { apiReadMemberType } from "../_frontend/optional-member.js";
 import { sentThroughRoutes } from "../_frontend/routes-module.js";
 import { isValueObjectEquality } from "../_frontend/value-equals.js";
 import type { LoadedPack } from "../_packs/loader.js";
-import { isBuiltinFrozenPack } from "../_packs/pack-defects.js";
 import {
   PROVENANCE_LINEAGE_FIELD,
   PROVENANCE_VALUE_FIELD,
@@ -94,9 +93,10 @@ import {
   renderRouteLink,
 } from "./data-access.js";
 import { giveUp, giveUpText, wrapLoneRootComment } from "./give-up.js";
-import { localizedModelText } from "./i18n-emit.js";
+import { localizedModelTextNode } from "./i18n-emit.js";
 import { storeAwaitingMember, storeMemberLocal } from "./js-target-helpers.js";
 import { emitUserComponent } from "./primitives/controls.js";
+import { isReferencePair } from "./reference-pair.js";
 import { WALKER_PRIMITIVES } from "./registry.js";
 import { wirePackChromeImport } from "./render-primitive.js";
 import { describeReceiver, positionalArgs } from "./shared/args.js";
@@ -1123,7 +1123,7 @@ export function walk(
       return emitComponent(expr, ctx, depth, slot);
     case "modelText":
       // `label(…)` / `plural(…)` as a markup child — its translated text.
-      return ctx.target.renderInterpolation(localizedModelText(ctx, expr.key, expr.defaultText), {
+      return ctx.target.renderInterpolation(localizedModelTextNode(ctx, expr), {
         kind: "primitive",
         name: "string",
       });
@@ -1613,13 +1613,6 @@ export function renderActionHandlers(
     );
   }
   return out.join("\n");
-}
-
-/** Whether the walk renders React on a live pack. */
-export function isReferencePair(ctx: WalkContext): boolean {
-  // A store module is rendered without a pack.
-  const pack = ctx.pack.manifest?.name;
-  return ctx.target.framework === "react" && pack !== undefined && !isBuiltinFrozenPack(pack);
 }
 
 /** action → the awaiting actions a run of it starts, itself or through a
@@ -2403,7 +2396,7 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
     case "modelText":
       // `label(…)` / `plural(…)` — the identity-keyed translation call, or the
       // English default when the UI has no translation runtime.
-      return localizedModelText(ctx, expr.key, expr.defaultText);
+      return localizedModelTextNode(ctx, expr);
     case "i18nFormat":
       // Transparent i18n wrapper (M-T1.11).  When a body opts into i18n the
       // format is spliced into the ICU message by `icuFromConcat`/`localizedRaw`

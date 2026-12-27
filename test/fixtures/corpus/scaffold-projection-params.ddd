@@ -7,6 +7,7 @@
 // `api … from` is corpus `projection-params`.
 system ScaffoldProjectionParamsSys {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Matching {
     context Ranking has handlers {

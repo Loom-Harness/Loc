@@ -181,7 +181,9 @@ describe("loom.toast-message-unsupported", () => {
   describe("renders the same chain on every target", () => {
     it("React/Vue/Svelte/Angular — optional chain + empty-string fallback", async () => {
       const f = await generateSystemFiles(sys(`toast("Order " + e.order.id)`, "web"));
-      expect(oneLine(f, "String(event")).toContain(`"Order " + String(event.order?.id ?? "")`);
+      expect(oneLine(f, "String(event")).toContain(
+        `"Order {id}", { id: String(event.order?.id ?? "") }`,
+      );
     }, 180_000);
 
     it("Feliz — the toastField helper, declared once and called with the path", async () => {

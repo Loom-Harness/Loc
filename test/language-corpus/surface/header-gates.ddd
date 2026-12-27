@@ -3,6 +3,7 @@
 // `rateLimited` clause follows the gates.
 system HeaderGates {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { agent }
   subdomain Desk {
     context Tickets has handlers {

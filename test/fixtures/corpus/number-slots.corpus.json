@@ -1,0 +1,11 @@
+{
+  "title": "A bare number written as a `money` argument, answer or `match` arm is a decimal value in the domain and on the wire",
+  "doc": "language",
+  "backends": [
+    "node",
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

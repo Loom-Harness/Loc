@@ -16,13 +16,13 @@ export default function ProductList() {
   const [pageNum, setPageNum] = useState<number>(1);
   const products = useProductList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
   return (
-    <div className="flex flex-col gap-4" data-testid="products-list">
+    <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="products-list">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
         <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.List.anchor.n0mxf2", "Home")}</RouterLink>
     
         <p className="text-sm leading-relaxed">{t("Products.Product.name.other", "Products")}</p>
       </nav>
-      <div className="flex flex-row items-center justify-between gap-4" role="toolbar" aria-label={t("chrome.toolbarActions", "Actions")}>
+      <div className="flex flex-row flex-wrap items-center justify-between gap-4" role="toolbar" aria-label={t("chrome.toolbarActions", "Actions")}>
         <h2 className="text-2xl font-semibold tracking-tight">{t("Products.Product.name.other", "Products")}</h2>
         <Button onClick={() => navigate("/products/new")} data-testid="products-list-create">{t("WebApp.page.List.button.j7i5mi", "New product")}</Button>
       </div>
@@ -45,7 +45,7 @@ export default function ProductList() {
             <><Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "sku") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("sku"); setSortDir("asc"); } }}>{t("Products.Product.field.sku", "Sku")}{sortKey === "sku" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</button></TableHead>
+                  <TableHead aria-sort={ sortKey === "sku" ? (sortDir === "asc" ? "ascending" : "descending") : "none" }><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "sku") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("sku"); setSortDir("asc"); } }}>{t("Products.Product.field.sku", "Sku")}<span aria-hidden="true">{sortKey === "sku" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</span></button></TableHead>
                   <TableHead>{t("Products.Product.field.price", "Price")}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -59,7 +59,11 @@ export default function ProductList() {
                 )) }
               </TableBody>
             </Table>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "0.5rem", marginTop: "0.75rem" }} data-testid="pager"><button type="button" disabled={pageNum <= 1} onClick={() => setPageNum(pageNum - 1)}>{t("chrome.prev", "Prev")}</button><span>{t("chrome.pageOf", "Page {page} of {pages}", { page: pageNum, pages: Math.max(1, products.data.totalPages) })}</span><button type="button" disabled={pageNum >= Math.max(1, products.data.totalPages)} onClick={() => setPageNum(pageNum + 1)}>{t("chrome.next", "Next")}</button></div></>
+            <div className="mt-3 flex flex-wrap items-center justify-end gap-2 text-sm" data-testid="pager">
+              <Button type="button" variant="outline" size="sm" disabled={ pageNum <= 1 } onClick={() => { setPageNum(pageNum - 1); }}>{t("chrome.prev", "Prev")}</Button>
+              <span className="text-muted-foreground">{t("chrome.pageOf", "Page {page} of {pages}", { page: pageNum, pages: Math.max(1, products.data.totalPages) })}</span>
+              <Button type="button" variant="outline" size="sm" disabled={ pageNum >= Math.max(1, products.data.totalPages) } onClick={() => { setPageNum(pageNum + 1); }}>{t("chrome.next", "Next")}</Button>
+            </div></>
           </div>
         ) }
       </>

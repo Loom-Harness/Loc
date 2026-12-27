@@ -377,7 +377,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 25,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,

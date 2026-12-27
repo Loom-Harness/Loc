@@ -15,6 +15,7 @@ import { lookupBuiltinIcon } from "../icons.js";
 import { actionButtonLabel } from "../model-text-sites.js";
 import { opGateFor, opRequiresClientGate } from "../op-gate.js";
 import { queryShape } from "../paged-query.js";
+import { isReferencePair } from "../reference-pair.js";
 import { addImport, renderPrimitive } from "../render-primitive.js";
 import {
   actionRefArg,
@@ -34,7 +35,6 @@ import {
   enterScope,
   extendLambdaParams,
   handlerLocal,
-  isReferencePair,
   navArgValue,
   navAttrFragment,
   propagateChildFlags,
@@ -256,7 +256,7 @@ function joinBusy(busy: string | undefined, loading: string | undefined): string
 
 /** The template values of a control that is disabled and marked `aria-busy`
  *  while `busy` holds, beside its own `disabled`. */
-export function busyControl(
+function busyControl(
   busy: string | undefined,
   disabled: string | undefined,
 ): {
@@ -267,6 +267,17 @@ export function busyControl(
 } {
   const both = busy && disabled ? `(${disabled}) || ${busy}` : (busy ?? disabled);
   return { disabled: both, hasDisabled: both !== undefined, busy, hasBusy: busy !== undefined };
+}
+
+/** The template values of a button that waits for its own write: `busy` on the
+ *  reference pair, whose button is disabled by it, else the pack's `loading`. */
+export function pendingControl(pending: string, disabled: string | undefined, ctx: WalkContext) {
+  const reference = isReferencePair(ctx);
+  return {
+    ...busyControl(reference ? pending : undefined, disabled),
+    loading: pending,
+    hasLoading: !reference,
+  };
 }
 
 /** The client gate of a list page's "New <agg>" link: a caller the create's
@@ -387,9 +398,7 @@ export function emitAction(
     label: actionButtonLabel(ctx, agg, op.name),
     onClick,
     hasOnClick: true,
-    ...busyControl(isReferencePair(ctx) ? `${localVar}.isPending` : undefined, gate?.disabledExpr),
-    loading: `${localVar}.isPending`,
-    hasLoading: true,
+    ...pendingControl(`${localVar}.isPending`, gate?.disabledExpr, ctx),
     testidAttr: testidAttr(call, ctx),
     styleAttr: styleAttr(call, ctx),
     // Action button's visible text (the humanised op) is its accessible name;
@@ -446,9 +455,7 @@ function emitRowAction(
         label,
         onClick: `() => void ${local}.mutateAsync({}).then(() => onDone?.(), showRefusalToast)`,
         hasOnClick: true,
-        ...busyControl(isReferencePair(ctx) ? `${local}.isPending` : undefined, undefined),
-        loading: `${local}.isPending`,
-        hasLoading: true,
+        ...pendingControl(`${local}.isPending`, undefined, ctx),
         testidAttr: " data-testid={testid}",
         styleAttr: "",
         a11yAttr: "",
@@ -754,7 +761,11 @@ export function emitQueryView(
   const forbiddenJsx = showsForbidden
     ? asBranchExpr(walkBranch(forbidden, ctx, depth, nothing), ctx)
     : undefined;
-  if (forbidden) noteAccessErrorType(ctx, addImport);
+  // A one-record read of a row that is not there answers 404, a failure to the
+  // query library: `empty:` is what the author wrote for it.  A view with no
+  // `empty:` arm keeps showing `error:`.
+  const missingShowsEmpty = single && empty !== undefined && isReferencePair(ctx);
+  if (forbidden || missingShowsEmpty) noteAccessErrorType(ctx, addImport);
   const emptyJsx = asBranchExpr(walkBranch(empty, ctx, depth, nothing), ctx);
 
   // `data:` branch supports the lambda-binding form `rows => …`.
@@ -899,6 +910,7 @@ export function emitQueryView(
     loadingJsx,
     errorJsx,
     hasForbidden: forbidden !== undefined,
+    missingShowsEmpty,
     forbiddenJsx,
     emptyJsx,
     dataJsx,
@@ -1042,23 +1054,7 @@ function componentAttr(
   // dynamic-attr form (`name={expr}` JSX vs `:name="expr"` v-bind).
   // `renderAttrBinding` returns the attr with a leading separator
   // space; the open-tag assembly adds its own, so trim it here.
-  return ctx.target
-    .renderAttrBinding(name, emitArgument(asPropValue(expr, paramType), ctx))
-    .trimStart();
-}
-
-/** A numeric literal given to a `money` prop is an amount, as it is in a
- *  `money` field: `Price { due: 5 }`. */
-function asPropValue(expr: ExprIR, type: TypeIR | undefined): ExprIR {
-  const declared = type?.kind === "optional" ? type.inner : type;
-  if (declared?.kind !== "primitive" || declared.name !== "money") return expr;
-  if (expr.kind === "literal" && (expr.lit === "int" || expr.lit === "decimal"))
-    return { ...expr, lit: "money" };
-  if (expr.kind !== "unary" || expr.op !== "-" || expr.operand.kind !== "literal") return expr;
-  const { lit, value } = expr.operand;
-  return lit === "int" || lit === "decimal"
-    ? { ...expr.operand, lit: "money", value: `-${value}` }
-    : expr;
+  return ctx.target.renderAttrBinding(name, emitArgument(expr, ctx)).trimStart();
 }
 
 /** Render a lambda passed to an `action`-typed component param as a TS

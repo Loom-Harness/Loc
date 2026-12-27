@@ -14,6 +14,7 @@
 // `gradle testClasses bootJar` (the java-build gate).
 system JavaDocTenancy {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     context Ledger has handlers {
