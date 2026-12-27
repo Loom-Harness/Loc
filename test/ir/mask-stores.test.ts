@@ -591,3 +591,39 @@ describe("a masked event field of another context", () => {
     expect(await refused(reader)).toHaveLength(1);
   });
 });
+
+describe("two contexts declaring one event name", () => {
+  // A fold carries its event's bare name, so the declarations are joined.  No
+  // deployable listens to one and handles the other, so the join refuses a
+  // model that would be sound under its qualified name and never admits one
+  // that is not.  Resolving by name alone to either declaration would.
+  it("is refused on the other declaration's answer, across deployables", async () => {
+    const { model: ast, errors } = await parseString(`system S {
+      roles { hr }
+      user { id: guid  role: string }
+      subdomain Core {
+        context Src has handlers {
+          published event Moved { who: Acct id, pay: int ${MASK} }
+          aggregate Acct { n: int  operation go() { emit Moved { who: id, pay: 1 } } }
+          channel Moves { carries: Moved  delivery: broadcast  retention: ephemeral }
+        }
+        context Other has handlers {
+          published event Moved { pay: int }
+          channel Others { carries: Moved  delivery: broadcast  retention: ephemeral }
+        }
+        context Views has handlers {
+          projection View keyed by who {
+            who: Src.Acct id
+            pay: int ${MASK}
+            on(e: Src.Moved) by e.who { pay := e.pay }
+          }
+        }
+      }
+      deployable d { platform: node contexts: [Src, Views] serves: none port: 4000 auth: required }
+      deployable o { platform: node contexts: [Other] serves: none port: 4001 auth: required }
+    }`);
+    expect(errors).toEqual([]);
+    const refused = validateLoomModel(toLoomModel(ast)).filter((d) => d.code === "loom.mask-flow");
+    expect(refused.map((d) => d.source)).toEqual(["Views/View"]);
+  });
+});
