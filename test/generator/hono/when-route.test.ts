@@ -58,7 +58,7 @@ describe("hono routes — when canCommand gate", () => {
   it("maps DisallowedError to a 409 Disallowed ProblemDetails in onError", async () => {
     const r = await routes();
     expect(r).toContain("if (err instanceof DisallowedError) {");
-    expect(r).toContain('return problem(409, "Disallowed", err.message, "problem.state-gate");');
+    expect(r).toContain('return problem(409, "Disallowed", err.message, err.problemCode);');
   });
 
   it("an ungated operation emits no gate, can-route, or 409", async () => {
