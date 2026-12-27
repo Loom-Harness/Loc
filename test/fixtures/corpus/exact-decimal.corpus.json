@@ -1,5 +1,5 @@
 {
-  "//": "Gate for `decimal(p, s)` (docs/language-reference/04-type-system.md).",
+  "//": "Gate for D-DECIMAL-SIZE (docs/decisions).",
   "title": "`decimal(p, s)`: every declared digit survives the column and the wire, a value with more digits is a 422, a computed one rounds half-even",
   "doc": "language",
   "backends": ["node"],

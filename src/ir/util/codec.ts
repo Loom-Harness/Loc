@@ -278,6 +278,11 @@ export function sizeOf(t: TypeIR | undefined): DecimalSize {
     : MONEY_SIZE;
 }
 
+/** The size of a `decimal(p, s)` other than `money`'s, undefined for any other type. */
+export function ownSizeOf(t: TypeIR): DecimalSize | undefined {
+  return t.kind === "primitive" && t.precision !== undefined ? sizeOf(t) : undefined;
+}
+
 /** Whether a decimal of this size crosses the wire as a JSON number. */
 export const isNumberSized = (size: DecimalSize): boolean => size.precision <= MAX_NUMBER_DIGITS;
 

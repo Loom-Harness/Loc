@@ -379,9 +379,9 @@ A value of up to 15 digits is exact in a JSON number, so it is sent as one; a lo
 
 **Input is never rounded.** A request value with more decimals than `s`, or more digits before the point than `p - s`, is a 422 at its field. The same holds for `money`: `"1.23456"` is refused.
 
-**A computed value is rounded once, where it is stored or sent**, half-even to `s` decimals. In between it keeps every digit. A result too large for its type is a 422 and nothing is stored.
+**A computed value is rounded once, where it is stored or sent**, half-even to `s` decimals. In between it keeps every digit. A result too large for its column is a 422 and nothing is stored.
 
-**Any two exact decimals mix.** Each is assignable to every other, `money` included, and `+ - * /` between them is exact — see [Arithmetic](05-expressions.md#arithmetic). An `int`, a `long` or a bare `decimal` multiplies and divides one (`fx * qty`), and joins in otherwise through a conversion: `fx + money(loose)`. `fx + loose` and `fx: loose` are refused. A numeric literal takes the type of its place digit for digit. A literal past 2^53 is written with a point (`12345678901234567.0`), since a whole-number literal is an `int` or a `long`.
+**Any two exact decimals mix.** Each is assignable to every other, `money` included, and `+ - * /` between them is exact — see [Arithmetic](05-expressions.md#arithmetic--widening). An `int`, a `long` or a bare `decimal` multiplies and divides one (`fx * qty`), and joins in otherwise through a conversion: `fx + money(loose)`. `fx + loose` and `fx: loose` are refused. A numeric literal takes the type of its place digit for digit. A literal past 2^53 is written with a point (`12345678901234567.0`), since a whole-number literal is an `int` or a `long`.
 
 Changing a size is a migration: a size that holds every value of the old one is a safe change, a smaller one is destructive. A change of `p` across 15 also changes the JSON type, so `ddd diff` reports it as breaking for clients.
 

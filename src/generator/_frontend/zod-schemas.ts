@@ -8,7 +8,7 @@
 // src/generator/react/api-builder.ts.
 // ---------------------------------------------------------------------------
 
-import { isNumberSized, sizeOf } from "../../ir/util/codec.js";
+import { isNumberSized, ownSizeOf } from "../../ir/util/codec.js";
 import type { FormTextKind } from "../../ir/plan/form-text.js";
 import { unionInstanceName } from "../../ir/stdlib/unions.js";
 import type { InvariantIR, OperationIR, TypeIR } from "../../ir/types/loom-ir.js";
@@ -275,16 +275,14 @@ export function formTextZod(kind: FormTextKind, optional: boolean): string {
  *  `exactTextOpt` from `lib/schemas`, which also read what the server answers, since
  *  a value object has one schema for both. */
 export function exactTextZod(t: TypeIR, optional: boolean): string | undefined {
-  if (t.kind !== "primitive" || t.precision === undefined) return undefined;
-  const { precision, scale } = sizeOf(t);
-  return `${optional ? "exactTextOpt" : "exactText"}(${precision}, ${scale})`;
+  const size = ownSizeOf(t);
+  return size && `${optional ? "exactTextOpt" : "exactText"}(${size.precision}, ${size.scale})`;
 }
 
 /** The schema of a `decimal(p, s)` the server answers as a JSON number. */
 export function exactValueZod(t: TypeIR): string | undefined {
-  if (t.kind !== "primitive" || t.precision === undefined) return undefined;
-  const size = sizeOf(t);
-  return isNumberSized(size) ? `exactValue(${size.scale})` : undefined;
+  const size = ownSizeOf(t);
+  return size && isNumberSized(size) ? `exactValue(${size.scale})` : undefined;
 }
 
 /** A request field the client may omit: its rules skip the absent value. */

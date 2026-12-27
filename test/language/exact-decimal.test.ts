@@ -1,3 +1,4 @@
+// Gate for D-DECIMAL-SIZE (docs/decisions).
 // `decimal(p, s)`, an exact decimal in a size of its own: how a size is written,
 // which sizes there are, what the type mixes with, and what the frozen targets say.
 
