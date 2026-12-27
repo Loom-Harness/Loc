@@ -322,6 +322,8 @@
   "problem.not-found": "Not found",
   "problem.not-implemented": "This is not available yet.",
   "problem.referenced-in-use": "This is still in use and cannot be deleted.",
+  "problem.request-key-taken": "This was first sent by someone else.",
+  "problem.request-running": "This is still being saved. Try again in a moment.",
   "problem.state-gate": "Not allowed in the current state.",
   "problem.unauthenticated": "Please sign in.",
   "problem.unavailable": "The service is temporarily unavailable. Try again in a moment.",

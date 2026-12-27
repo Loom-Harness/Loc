@@ -1122,9 +1122,9 @@ await payInvoice.press({ id: inv }).send({ amount: due });
 | other values, and the old request succeeds when it is repeated | "Your first save went through. What you changed since then is not saved yet." The new values are not sent; the form keeps them, and a create form links to the record |
 | other values, and the server refuses the old request | nothing was saved, so the new values go out |
 | still no answer, or the first request still runs | the message stays, and nothing else is sent |
-| the user is signed in as someone else, or 12 hours have passed | "This may already have been saved. Check before you save it again." Nothing is sent; the next press is a new write |
+| nobody can tell: the user signed in again as someone else, 12 hours have passed, or the refusal names no reason | "This may already have been saved. Check before you save it again." Nothing is sent; the next press is a new write |
 
-The server keeps a key for 24 hours ([request dedupe](14-apis-storage-resources-channels.md#request-dedupe-idempotency-key)). Closing a dialog or leaving the page ends its draft, so an equal write made on purpose afterwards is a write of its own.
+The server keeps a key for 24 hours ([request dedupe](14-apis-storage-resources-channels.md#request-dedupe-idempotency-key)). A server that keeps no keys (a frozen backend) would run a repeat again, so there the last row holds for every press after a lost answer. Closing a dialog or leaving the page ends its draft, so an equal write made on purpose afterwards is a write of its own.
 
 ## `QueryView` — async data branching
 

@@ -20,6 +20,9 @@ them until the write has its answer.
 - After an earlier save went through, the new values are not sent: the user is told,
   and sends them on purpose. The draft's version moves on by the one save it made,
   so somebody else's change in between is still refused.
+- A refusal of a repeat counts as one only when it names its reason. The key
+  store's two are told apart by their code, and a bare 403 or 409 leaves the first
+  request open: the user is told that it may have been saved, and nothing is sent.
 - A page is mounted anew per path, and its `navigate` ends with it.
 
 **Why.** Deciding any of them at press time reads it off whatever the page shows
@@ -29,6 +32,12 @@ cannot say whether a key arrived, because a repeat of a request that never did r
 it; so the only safe question to ask is the old request itself, and after it
 succeeds the old values are saved. Sending the edit as well would make "add 10",
 corrected to 20, add 30.
+
+**A server that keeps no keys.** No frozen backend has a key store, and there a
+repeat would run the write again. The generated app knows its server
+(`dedupesRequests`) and repeats nothing there: the press after a lost answer says
+that the write may have been saved, and the one after it is a new write. What the
+draft promises there is the record, the version, one send at a time and the screen.
 
 **Not covered.** A component that is given another record on an unchanged path
 keeps its `state`. A call of the api client by hand is an attempt of its own.

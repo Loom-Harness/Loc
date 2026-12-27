@@ -14,12 +14,13 @@
 //     old values are saved, and the new ones are not sent: `EarlierSave` says so
 //     and the form keeps them.  If the server refuses it, nothing was saved, and
 //     the new values go out.
+//
+// A server that keeps no keys would run a repeat again, so nothing is repeated
+// there (`REPEATS_FOR_MS` is 0): the next submit says that the write may have been
+// saved, and the one after it is a new write.
 import { ApiError } from "../api/client";
 import { ATTEMPT_KEY, attemptKey } from "./attempt-key";
-
-/** How long an unanswered key is repeated.  The server keeps a key for 24 hours
- *  (`IDEMPOTENCY_KEY_TTL_HOURS`); past that a repeat would run the request again. */
-export const REPEATS_FOR_MS = 12 * 60 * 60 * 1000;
+import { REPEATS_FOR_MS, REQUEST_KEY_TAKEN, REQUEST_RUNNING } from "./draft.params";
 
 /** What a write is about: nothing for a create, else the record, and the version
  *  its values come from where the server checks one. */
@@ -28,9 +29,10 @@ export interface WriteTarget {
   readonly version?: number;
 }
 
-/** Sends one request about `to`; `headers` go with it. */
+/** Sends one request about `to`, which has no `id` for a create; `headers` go with
+ *  it. */
 export type SendWrite<I, O> = (
-  to: { readonly id: string },
+  to: { readonly id?: string },
   input: I,
   headers: Record<string, string>,
 ) => Promise<O>;
@@ -62,17 +64,14 @@ interface Unanswered<I> {
   readonly since: number;
 }
 
-/** What the server's key store says of a repeat: `src/ir/plan/effect-key.ts` holds
- *  the same two sentences. */
-export const STILL_RUNNING = "a request with this idempotency-key is still running";
-export const ANOTHER_CALLER = "the idempotency-key belongs to another caller";
+/** The problem code of a refusal, when it carries one. */
+const codeOf = (err: ApiError): string | undefined => {
+  const code = (err.body as { code?: unknown } | null | undefined)?.code;
+  return typeof code === "string" ? code : undefined;
+};
 
-const says = (err: unknown, status: number, detail: string): boolean =>
-  err instanceof ApiError &&
-  err.status === status &&
-  (err.body as { detail?: unknown } | null | undefined)?.detail === detail;
-
-const isStillRunning = (err: unknown): boolean => says(err, 409, STILL_RUNNING);
+const isStillRunning = (err: unknown): boolean =>
+  err instanceof ApiError && codeOf(err) === REQUEST_RUNNING;
 
 /** Does the failure leave open whether the write was done?  No answer, a 5xx
  *  (a proxy's says nothing about the server behind it), or the server's word that
@@ -82,21 +81,35 @@ const leavesOpen = (err: unknown): boolean =>
   err.status >= 500 ||
   isStillRunning(err);
 
-/** Is a repeat refused for who sends it?  The caller has signed in again as
- *  someone else, or with other claims. */
-const isAnotherCaller = (err: unknown): boolean => says(err, 403, ANOTHER_CALLER);
+/** Does the refusal of a repeat say nothing about the first request?  The key
+ *  belongs to another caller (the user has signed in again, as someone else or
+ *  with other claims), or a 403 or 409 comes from something that does not name its
+ *  reason. */
+const isUnclear = (err: unknown): boolean =>
+  err instanceof ApiError &&
+  (err.status === 403 || err.status === 409) &&
+  (codeOf(err) ?? REQUEST_KEY_TAKEN) === REQUEST_KEY_TAKEN;
 
 const isSignedOut = (err: unknown): boolean => err instanceof ApiError && err.status === 401;
+
+/** The version a save of the record at `from` made: the answer's, when it is the
+ *  record.  Most writes answer nothing.  Then it is one more, since a request
+ *  saves the root once, parts included, and every guarded save writes
+ *  `expected + 1` (`src/generator/typescript/saved-version.ts`). */
+function versionMade(answer: unknown, from: number): number {
+  const made = (answer as { rowVersion?: unknown } | null | undefined)?.rowVersion;
+  return typeof made === "number" ? made : from + 1;
+}
 
 /** A draft over `send`. */
 export function openDraft<I, O>(
   send: SendWrite<I, O>,
   target: WriteTarget,
   /** The version of the record on screen, for a target that names none. */
-  loadedVersion: (to: { readonly id: string }, input: I) => number | undefined = () => undefined,
-  now: () => number = Date.now,
+  loadedVersion: (to: { readonly id?: string }, input: I) => number | undefined = () => undefined,
+  { now = Date.now, repeatsForMs = REPEATS_FOR_MS } = {},
 ): Draft<I, O> {
-  const to = { id: target.id ?? "" };
+  const to = target.id === undefined ? {} : { id: target.id };
   let version = target.version;
   let sentOnce = false;
   let running: Promise<O> | undefined;
@@ -114,10 +127,10 @@ export function openDraft<I, O>(
       unanswered = undefined;
       return answer;
     } catch (err) {
-      if (repeats && isAnotherCaller(err)) return unknown();
+      if (repeats && isUnclear(err)) return unknown();
       unanswered = leavesOpen(err) || (repeats && isSignedOut(err)) ? attempt : undefined;
       // Still running is no answer yet, and reads like one that never came.
-      throw isStillRunning(err) ? new Error(STILL_RUNNING) : err;
+      throw isStillRunning(err) ? new Error("no answer yet") : err;
     }
   };
 
@@ -134,7 +147,7 @@ export function openDraft<I, O>(
     sentOnce = true;
     const open = unanswered;
     if (open !== undefined) {
-      if (now() - open.since >= REPEATS_FOR_MS) return unknown();
+      if (now() - open.since >= repeatsForMs) return unknown();
       if (JSON.stringify(open.input) === JSON.stringify(input)) return request(open);
       let saved: O | undefined;
       let refused = false;
@@ -145,9 +158,9 @@ export function openDraft<I, O>(
         refused = true;
       }
       if (!refused) {
-        // The save moved the record one version on.  Anyone else's change since
-        // then moved it further, and the server still refuses to overwrite it.
-        if (version !== undefined) version += 1;
+        // Whatever anyone else has changed since is still refused: the version is
+        // the one this save made, never the one on screen.
+        if (version !== undefined) version = versionMade(saved, version);
         earlier = { saved: saved as O };
         throw new EarlierSave("saved");
       }

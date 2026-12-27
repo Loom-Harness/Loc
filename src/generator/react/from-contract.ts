@@ -134,7 +134,7 @@ import { defaultNavSections } from "./templating/preparers/app-shell.js";
 import { renderAppShell, renderMain, renderShellFile, renderTheme } from "./templating/render.js";
 import { REACT_LIB_TOAST, REACT_LIB_TOAST_PATH, uiUsesToastEffect } from "./toast-runtime.js";
 import { tsxTarget } from "./walker/tsx-target.js";
-import { WRITE_PATH, WRITE_TS } from "./write-runtime.js";
+import { DRAFT_PARAMS_PATH, draftParamsTs, WRITE_PATH, WRITE_TS } from "./write-runtime.js";
 
 // ---------------------------------------------------------------------------
 // React + React Query + Zod + Mantine generator.
@@ -323,6 +323,7 @@ export function generateReactFromContract(
     signInNotice: authUi,
     crashPanel: pack.manifest.crashPanel === true,
     liveProblems: true,
+    drafts: livePack,
     menuPageNames: navPageNameFallbacks(ui, pageCtx),
   };
   const emitCtx = {
@@ -563,6 +564,7 @@ export function generateReactFromContract(
       const path = `src/platform/${file}.ts`;
       out.set(path, kitFile("react", path));
     }
+    out.set(DRAFT_PARAMS_PATH, draftParamsTs(host.dedupesRequests === true));
     out.set(WRITE_PATH, WRITE_TS);
   }
   out.set("src/logger.ts", kitFile("react", "src/logger.ts"));

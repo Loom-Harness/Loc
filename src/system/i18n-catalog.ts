@@ -241,6 +241,8 @@ export function buildMessageCatalog(sys: EnrichedDeclaredSystemIR): Record<strin
         signInNotice: authUiDeployables(sys, ui).some((d) => deployableUiFormat(d) === "tsx"),
         crashPanel: uiDrawsCrashPanel(sys, ui),
         liveProblems: formats.has("tsx"),
+        // The frontends that label a picker are the ones on a live design pack.
+        drafts: pickerLabelsFor(sys, ui) !== undefined,
         fallbackLabels: formats.has("heex"),
         // Feliz's navbar and Flutter's app bar label an untitled page by name.
         pageNames: formats.has("flutter")

@@ -2,6 +2,34 @@
 // The rule it keeps is `kit/react/src/platform/draft.ts`; this half binds it to
 // the query library and to the component that opens the draft.
 
+import {
+  IDEMPOTENCY_KEY_TTL_HOURS,
+  REQUEST_KEY_TAKEN,
+  REQUEST_RUNNING,
+} from "../../ir/plan/effect-key.js";
+
+/** Where the app keeps what its server does with a repeated write. */
+export const DRAFT_PARAMS_PATH = "src/platform/draft.params.ts";
+
+/** `draft.params.ts`: a key is repeated for half the time the server keeps it. */
+export function draftParamsTs(dedupesRequests: boolean): string {
+  const hours = dedupesRequests ? IDEMPOTENCY_KEY_TTL_HOURS / 2 : 0;
+  return `// Auto-generated.  Do not edit by hand.
+
+/** How long an unanswered write is repeated under its key.${
+    dedupesRequests
+      ? ` The server keeps one
+ *  for ${IDEMPOTENCY_KEY_TTL_HOURS} hours.`
+      : ` The server keeps none, so
+ *  a repeat would run again.`
+  } */
+export const REPEATS_FOR_MS: number = ${hours} * 60 * 60 * 1000;
+/** The codes the server's key store refuses a repeat with. */
+export const REQUEST_RUNNING: string = ${JSON.stringify(REQUEST_RUNNING.code)};
+export const REQUEST_KEY_TAKEN: string = ${JSON.stringify(REQUEST_KEY_TAKEN.code)};
+`;
+}
+
 /** Where the app keeps the hook. */
 export const WRITE_PATH = "src/lib/write.ts";
 
@@ -37,7 +65,7 @@ export type WriteAnswer<W> = W extends Write<never, infer O> ? O : never;
  *  version the server checks. */
 export function useWrite<I, O>(
   send: SendWrite<I, O>,
-  versionedRead?: (to: { readonly id: string }, input: I) => readonly unknown[],
+  versionedRead?: (to: { readonly id?: string }, input: I) => readonly unknown[],
 ): Write<I, O> {
   const queryClient = useQueryClient();
   const { mutateAsync, isPending } = useMutation({

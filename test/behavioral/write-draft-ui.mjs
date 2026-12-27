@@ -14,7 +14,7 @@ const ANOTHER_CALLER = {
     status: 403,
     title: "Forbidden",
     detail: "the idempotency-key belongs to another caller",
-    code: "problem.forbidden",
+    code: "problem.request-key-taken",
   }),
 };
 

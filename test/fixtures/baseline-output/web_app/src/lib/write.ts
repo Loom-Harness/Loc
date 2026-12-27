@@ -30,7 +30,7 @@ export type WriteAnswer<W> = W extends Write<never, infer O> ? O : never;
  *  version the server checks. */
 export function useWrite<I, O>(
   send: SendWrite<I, O>,
-  versionedRead?: (to: { readonly id: string }, input: I) => readonly unknown[],
+  versionedRead?: (to: { readonly id?: string }, input: I) => readonly unknown[],
 ): Write<I, O> {
   const queryClient = useQueryClient();
   const { mutateAsync, isPending } = useMutation({
