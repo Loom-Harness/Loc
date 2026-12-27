@@ -1047,10 +1047,12 @@ would announce as the meaningless default), and `loom.a11y-theme-contrast` (a
 `src/util/walker-primitive-args.ts` and is tabulated in
 [`language-reference/16`](language-reference/16-ui-walker-primitives.md).
 
-A bare name in a rendered slot must resolve to a route parameter, a `state`
-field, a `derived` binding, an enclosing lambda's parameter, or a store field.
-An unresolved one (`Text { nosuchthing }`) has nothing to read, so it is
-rejected as `loom.unresolved-page-ref`, the ref-spelling twin of
+A bare name anywhere in a page, component, frame or store must resolve to a
+route parameter, a `state` field, a `derived` binding, an enclosing lambda's
+parameter, a `let`, a store field or an enum value.  An unresolved one
+(`Text { nosuchthing }`, `Column { "Name", o => nosuchthing }`,
+`count := nosuchthing`) has nothing to read, so it is rejected as
+`loom.unresolved-page-ref`, the ref-spelling twin of
 `loom.unknown-page-element`.
 
 `List` / `Detail` / `MasterDetail` were also retired: they were legacy

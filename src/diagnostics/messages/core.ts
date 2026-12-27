@@ -323,13 +323,10 @@ export const messages = {
   "loom.unknown-page-element#page-body": (p: { page: unknown }) =>
     `the body of page \`${p.page}\` is not a page element, so the page is not generated.  ` +
     `Put the value in one, \`Text { … }\`.`,
-  "loom.unresolved-page-ref": (p: { where: unknown; name: unknown }) =>
-    `\`${p.name}\` in a rendered slot names no route parameter, \`state\` field, ` +
-    `\`derived\` binding, enclosing lambda parameter, or store field, so the frontend has ` +
-    `nothing to read — the walker emits a COMMENT in its place and the content is silently ` +
-    `DROPPED on every frontend (\`{/* ref: ${p.name} */}\` on React/Vue/Svelte/Angular, ` +
-    `\`Html.none\` on Feliz, \`SizedBox.shrink()\` on Flutter).  Check the spelling, or declare ` +
-    `\`${p.name}\` as page state / a route parameter.`,
+  "loom.unresolved-page-ref": (p: { name: unknown }) =>
+    `\`${p.name}\` names nothing that can be read here: no route parameter, \`state\` field, ` +
+    `\`derived\` binding, enclosing lambda parameter, \`let\`, store field or enum value. ` +
+    `Check the spelling, or declare \`${p.name}\`.`,
   "loom.unresolved-action-ref#call-references-no-sibling": (p: { where: unknown; name: unknown }) =>
     `call \`${p.name}(…)\` references no sibling action and resolves to no ` +
     `function — declare an \`action ${p.name}(…)\` on this page/component, or fix the name.`,
