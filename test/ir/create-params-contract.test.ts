@@ -291,6 +291,17 @@ describe("a request value the create body replaces", () => {
     expect(ds[0]!.message).toContain("stamp onCreate");
   });
 
+  it("nor is the row version", async () => {
+    const src = sys(`who: string
+      create(who: string) { rowVersion := 9 }`).replace(
+      "aggregate A {",
+      "aggregate A is optimisticallyConcurrent {",
+    );
+    const ds = await codes(src);
+    expect(ds.map((d) => d.code)).toEqual(["loom.create-param-overwritten"]);
+    expect(ds[0]!.message).toContain("the row's version");
+  });
+
   it("a parameter only the gate reads is on the request", async () => {
     const src = sys(`who: string
       create(who: string, key: string) requires key == "k" { }`);

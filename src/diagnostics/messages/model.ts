@@ -409,6 +409,9 @@ export const messages = {
     `Aggregate '${p.agg}': the \`create\` body assigns '${p.field}', which a ` +
     `\`stamp onCreate\` writes when the new row is saved, so the body's value is lost.  ` +
     `Remove the assignment, or the stamp.`,
+  "loom.create-param-overwritten#version": (p: { agg: unknown; field: unknown }) =>
+    `Aggregate '${p.agg}': the \`create\` body assigns '${p.field}', the row's version, which ` +
+    `the save sets on every new row, so the body's value is lost.  Remove the assignment.`,
   "loom.create-param-required-omitted": (p: { agg: unknown; field: unknown }) =>
     `Aggregate '${p.agg}': the declared \`create(…)\` leaves out '${p.field}', which is ` +
     `required (non-nullable, with no default), and its body does not assign it on every path.  ` +

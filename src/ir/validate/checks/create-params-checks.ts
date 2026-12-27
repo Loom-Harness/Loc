@@ -1,4 +1,6 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
+import { rowVersionGuarded } from "../../enrich/version-check.js";
 import {
   createInputFields,
   declaredCreateParamNames,
@@ -100,14 +102,18 @@ export function validateDeclaredCreateParams(ctx: BoundedContextIR, diags: LoomD
         origin: create.origin,
       });
     }
-    // An `onCreate` stamp runs at the save, after the body.
+    // An `onCreate` stamp runs at the save, after the body, and the save mints
+    // the row version.
     const stamped = stampedFields(agg);
     for (const field of createBodyEffect(agg, []).targets) {
-      if (!stamped.has(field)) continue;
+      const minted = field === ROW_VERSION_FIELD && rowVersionGuarded(agg);
+      if (!minted && !stamped.has(field)) continue;
       diags.push({
         severity: "error",
         code: "loom.create-param-overwritten",
-        message: diagMessage("loom.create-param-overwritten#stamped", { agg: agg.name, field }),
+        message: minted
+          ? diagMessage("loom.create-param-overwritten#version", { agg: agg.name, field })
+          : diagMessage("loom.create-param-overwritten#stamped", { agg: agg.name, field }),
         source,
         origin: create.origin,
       });
