@@ -377,6 +377,35 @@ export function validateCurrentUserNeedsAuthUi(
   }
 }
 
+/** A page's `requires` on a frontend with `auth: required` and no `auth: ui`.
+ *
+ *  Only `auth: ui` puts the gate in the browser: without it there is no session
+ *  to ask, and the page is shown to everybody.  A warning, because the app works
+ *  and the api still refuses the calls behind the page.  A ui that renders on
+ *  the server (LiveView) checks the gate there. */
+export function validatePageGatesEnforced(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+  const onServer = frameworksWithScope("reads:in-process");
+  for (const d of sys.deployables) {
+    if (d.auth?.ui || !d.auth?.required) continue;
+    for (const { ui, fw } of mountedUis(sys, d)) {
+      if (onServer.has(fw)) continue;
+      const gated = ui.pages.filter((p) => exprUsesCurrentUser(p.requires));
+      if (gated.length === 0) continue;
+      diags.push({
+        severity: "warning",
+        code: "loom.page-gate-unenforced",
+        message: diagMessage("loom.page-gate-unenforced", {
+          ui: ui.name,
+          deployable: d.name,
+          pages: `page${gated.length > 1 ? "s" : ""} ${gated.map((p) => `'${p.name}'`).join(", ")}`,
+        }),
+        source: `${ui.name}/${d.name}`,
+        origin: gated[0]!.origin,
+      });
+    }
+  }
+}
+
 /** The render-scope members a page and a component share — every place a
  *  `currentUser` read can hide in one.  (`PageIR` carries more; only these
  *  five are walked here.)

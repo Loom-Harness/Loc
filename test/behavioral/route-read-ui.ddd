@@ -15,6 +15,9 @@
 // on generated ones.  `SeatBoard` reads that api straight into a `Table`, a
 // `DataGrid` and a `For`, with columns whose whole body is a `match` of
 // elements, and its actions navigate to addresses built at run time.
+//
+// `SeatFacts` and `SeatHandle` read what the api answers as values: through a
+// `use` handle, and straight from the call.
 
 system RouteReadUiSystem {
   subdomain Desk {
@@ -43,6 +46,12 @@ system RouteReadUiSystem {
           return this
         }
       }
+      criterion InRow(row: int) of Seat = this.row == row
+      query SeatsInRow { row: int }
+      queryHandler SeatsInRow(q: SeatsInRow): int {
+        let found = Seat.all(InRow(q.row))
+        return found.count
+      }
     }
   }
 
@@ -51,6 +60,7 @@ system RouteReadUiSystem {
     httpStatus Taken -> 409
     route GET "/seats" send Seating.ListSeats
     route GET "/seats/{id}" send Seating.GetSeatById
+    route GET "/seat-count" send Seating.SeatsInRow
     route POST "/seats" send Seating.CreateSeat
     route POST "/seats/{id}/claim" send Seating.ClaimSeat
   }
@@ -103,6 +113,32 @@ system RouteReadUiSystem {
           Column { "Next", o => o.row + 1 }
         },
         Stack { testid: "seat-list", For { each: SeatApi.listSeats(page: 1, pageSize: 50), o => Text { o.name } } }
+      }
+    }
+    page SeatFacts(id: Seat id) {
+      route: "/seat-facts/:id"
+      state { picked: string = "" }
+      use seat = SeatApi.getSeatById(id: id)
+      action pick(name: string) { picked := name }
+      body: Stack {
+        Text { seat.data.name, testid: "facts-name" },
+        Stack { testid: "facts-place", seat.data.row == 0 ? Badge { "front" } : Badge { "back" } },
+        Text { match { seat.isLoading => "loading", else => seat.data.name }, testid: "facts-waited" },
+        Text { SeatApi.seatsInRow(row: 41), testid: "facts-count" },
+        Button { "Pick", onClick: pick(seat.data.name), testid: "facts-pick" },
+        Text { picked, testid: "facts-picked" }
+      }
+    }
+    page SeatHandle {
+      route: "/seat-handle"
+      use seats = SeatApi.listSeats(page: 1, pageSize: 50)
+      body: Stack {
+        Stack { testid: "handle-list", For { each: seats.data, empty: Text { "no seats" }, s => Text { s.name } } },
+        Table { rows: seats.data, testid: "handle-table",
+          Column { "Name", s => s.name },
+          Column { "Of", s => s.row < seats.data.total ? "few" : "many" }
+        },
+        Text { `{seats.data.total} seats`, testid: "handle-total" }
       }
     }
   }

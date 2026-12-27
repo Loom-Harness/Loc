@@ -185,6 +185,7 @@ import {
   validateNeedCapabilities,
   validatePagedQueryHandlerShape,
   validatePageGateExprs,
+  validatePageGatesEnforced,
   validatePermissions,
   validateProvenancedStorage,
   validateReactIdReferences,
@@ -401,6 +402,7 @@ function validateLoomModelIn(
     validateAuthUiFramework(sys, diags);
     validateUiOneFramework(sys, diags);
     validateCurrentUserNeedsAuthUi(sys, diags);
+    validatePageGatesEnforced(sys, diags);
     // UI ↔ backend wiring: a frontend is generated against the ONE backend in
     // `targets:`, so a ui whose api handles fan out across several is refused
     // rather than emitted half-wired.

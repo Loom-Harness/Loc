@@ -14,6 +14,8 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { nearestName } from "../../../util/edit-distance.js";
+import { snake } from "../../../util/naming.js";
 import { WALKER_PRIMITIVE_ARG_FORMS } from "../../../util/walker-primitive-arg-forms.js";
 import { walkerPrimitiveArgValues } from "../../../util/walker-primitive-arg-values.js";
 import { isWalkerPrimitive, WALKER_READ_PRIMITIVES } from "../../../util/walker-primitive-names.js";
@@ -39,6 +41,7 @@ const DECLARATION_SLOTS: Readonly<Record<string, readonly string[]>> = {
 };
 
 type Call = Extract<ExprIR, { kind: "call" }>;
+type Ref = Extract<ExprIR, { kind: "ref" }>;
 
 /** True when argument `slot` of `call` is not a value read, or its bare name is
  *  already another check's to report. */
@@ -91,7 +94,7 @@ function claimedBy(e: ExprIR, heads: ReadonlySet<string>): ExprIR[] {
 
 /** The page a `navigate(…)` goes to, in either form lowering gives the call: a
  *  bare name there is a route, never a value. */
-function pageTarget(call: { name: string; args: readonly ExprIR[] }): ExprIR[] {
+function pageTarget(call: { name: string; args: readonly ExprIR[] }): Ref[] {
   const target = call.name === "navigate" ? call.args[0] : undefined;
   return target?.kind === "ref" ? [target] : [];
 }
@@ -113,6 +116,8 @@ export function checkUnresolvedRefs(
   host: PageIR | ComponentIR | StoreIR,
   where: string,
   heads: ReadonlySet<string>,
+  /** Page name → its route, the targets of `navigate`. */
+  pages: ReadonlyMap<string, string>,
   diags: LoomDiagnostic[],
 ): void {
   const flagged = new Set<string>(scopeNames(host));
@@ -143,8 +148,31 @@ export function checkUnresolvedRefs(
     if (b.form === "expr") exprs.push(b.expr);
     else if (b.form === "stmts") stmts.push(...b.stmts);
   });
+  const checkTarget = (target: Ref): void => {
+    const path = `/${snake(target.name)}`;
+    if (target.refKind !== "unknown" || pages.has(target.name) || flagged.has(target.name)) return;
+    // The walker takes a name it does not know for the path of that name, which
+    // may be a page's.
+    if ([...pages.values()].some((r) => r === path || /^\/:[^/]+$/.test(r))) return;
+    flagged.add(target.name);
+    diags.push({
+      severity: "error",
+      code: "loom.page-navigate-unknown",
+      message: diagMessage("loom.page-navigate-unknown", {
+        name: target.name,
+        path,
+        suggestion: nearestName(target.name, [...pages.keys()]),
+      }),
+      source: where,
+      origin: "origin" in host ? host.origin : undefined,
+    });
+  };
   const claimTarget = (s: StmtIR): void => {
-    if (s.kind === "call") for (const c of pageTarget(s)) claimed.add(c);
+    if (s.kind !== "call") return;
+    for (const c of pageTarget(s)) {
+      claimed.add(c);
+      checkTarget(c);
+    }
   };
   for (const e of exprs) walkExprStmtsDeep(e, claimTarget);
   for (const s of stmts) walkStmtDeep(s, claimTarget);
