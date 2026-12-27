@@ -94,7 +94,7 @@ export async function run() {
     let memberReads = 0;
     const query = pglite.query.bind(pglite);
     pglite.query = (text, ...rest) => {
-      if (typeof text === "string" && text.includes('FROM "people"."members" WHERE "tenant_id"::text')) memberReads++;
+      if (typeof text === "string" && text.includes('FROM "people"."members" WHERE "tenant_id"')) memberReads++;
       return query(text, ...rest);
     };
     const db = drizzle(pglite, { schema });

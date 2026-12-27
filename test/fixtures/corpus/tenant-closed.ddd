@@ -43,7 +43,7 @@ system TenantClosed {
       }
 
       seed default raw {
-        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme", isDeleted: false }
+        Org acme { id: "00000000-0000-4000-8000-0000000000e1", name: "Acme", isDeleted: false }
         Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex", isDeleted: false }
         Org initech { id: "00000000-0000-4000-8000-0000000000c3", name: "Initech", isDeleted: false }
         Org hooli { id: "00000000-0000-4000-8000-0000000000d4", name: "Hooli", isDeleted: false }
@@ -84,10 +84,10 @@ system TenantClosed {
   }
 
   test e2e "a closed tenant refuses every request of its callers and leaves other tenants alone" against d {
-    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000e1", role: "admin" }
     let i = CoreApi.createInvoice(number: "A-1")
     expect(CoreApi.getInvoiceById(id: i.id).number).toBe("A-1")
-    CoreApi.closeOrg(id: "00000000-0000-4000-8000-0000000000a1")
+    CoreApi.closeOrg(id: "00000000-0000-4000-8000-0000000000e1")
     expect(CoreApi.getInvoiceById(id: i.id)).toThrow(403)
     expect(CoreApi.listInvoices()).toThrow(403)
     expect(CoreApi.createInvoice(number: "A-2")).toThrow(403)

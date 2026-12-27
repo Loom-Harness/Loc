@@ -30,6 +30,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { bearer } from "../support/bearer.mjs";
 import { reportChecks, runOnMikroApp } from "./mikro-app.mjs";
 
+const ACME = "00000000-0000-4000-8000-0000000000a1";
+const GLOBEX = "00000000-0000-4000-8000-0000000000b1";
+
 const MODEL = join(dirname(fileURLToPath(import.meta.url)), "dead-letters.ddd");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -44,10 +47,10 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
         await sleep(100);
       }
     };
-    const clerk = claims("acme", ["ops.shop"]);
-    const reader = claims("acme", ["ops.opsRead"]);
-    const operator = claims("acme", ["ops.opsRead", "ops.opsRetry"]);
-    const stranger = claims("globex", ["ops.opsRead", "ops.opsRetry"]);
+    const clerk = claims(ACME, ["ops.shop"]);
+    const reader = claims(ACME, ["ops.opsRead"]);
+    const operator = claims(ACME, ["ops.opsRead", "ops.opsRetry"]);
+    const stranger = claims(GLOBEX, ["ops.opsRead", "ops.opsRetry"]);
 
     /** Place an order at a shut gate and wait until its row parks. */
     const park = async () => {
@@ -57,12 +60,12 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
       const row = () => q("select id from d.__outbox where dead_at is not null and payload->>'order' = $1", [order]);
       await until(async () => (await row()).length === 1);
       const [{ id }] = await row();
-      await q("update d.__outbox set tenant = 'acme', destination = 'Fulfil', last_error = 'the gate is shut' where id = $1", [id]);
+      await q("update d.__outbox set tenant = '00000000-0000-4000-8000-0000000000a1', destination = 'Fulfil', last_error = 'the gate is shut' where id = $1", [id]);
       return { gate, order, id };
     };
     const first = await park();
-    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant, dead_at) values (gen_random_uuid(), now(), 'OtherEvent', '{}', 5, 'acme', now())");
-    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant, dispatched_at) values (gen_random_uuid(), now(), 'OrderPlaced', '{}', 1, 'acme', now())");
+    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant, dead_at) values (gen_random_uuid(), now(), 'OtherEvent', '{}', 5, '00000000-0000-4000-8000-0000000000a1', now())");
+    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant, dispatched_at) values (gen_random_uuid(), now(), 'OrderPlaced', '{}', 1, '00000000-0000-4000-8000-0000000000a1', now())");
 
     const list = await send(reader, "GET", "/api/dead_letters/orders");
     const letter = list.body?.items?.[0];
