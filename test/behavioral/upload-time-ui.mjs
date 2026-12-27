@@ -15,6 +15,12 @@ export async function uploadTimeProbe(browser, origin) {
   const file = { name: "poster.txt", mimeType: "text/plain", buffer: Buffer.from(BYTES) };
 
   await page.goto(`${origin}/shows/new`);
+  // `listedAt` defaults to `now()`: the form opens on the current time.
+  const opened = page.getByTestId("shows-new-input-listedAt");
+  const listed = `${await opened.inputValue()}:00+09:00`;
+  if (Math.abs(Date.parse(listed) - Date.now()) > 5 * 60_000) {
+    why.push(`the form opens \`listedAt\` on ${listed}, not on the current time`);
+  }
   await page.getByTestId("shows-new-input-title").fill("Hamlet");
   await page.getByTestId("shows-new-input-startsAt").fill(TYPED);
   const uploaded = page.waitForResponse((r) => r.url().endsWith("/api/files"), { timeout: 15_000 });
@@ -47,6 +53,29 @@ export async function uploadTimeProbe(browser, origin) {
   await page.getByTestId("shows-op-update").click();
   const prefill = await page.getByTestId("shows-op-update-input-startsAt").inputValue();
   if (prefill !== TYPED) why.push(`update form holds ${prefill}, not ${TYPED}`);
+
+  // An edit of the title leaves the times alone, seconds included, and an unset
+  // `bool?` unset.
+  const stamped = "2027-03-01T10:30:45.678Z";
+  const { id: other } = await (
+    await page.request.post(`${origin}/api/shows`, {
+      data: { title: "Lear", startsAt: stamped, listedAt: stamped },
+    })
+  ).json();
+  await page.goto(`${origin}/shows/${other}`);
+  await page.getByTestId("shows-op-update").click();
+  await page.getByTestId("shows-op-update-input-title").fill("King Lear");
+  const updated = page.waitForResponse((r) => r.url().endsWith("/update"), { timeout: 15_000 });
+  await page.getByTestId("shows-op-update-submit").click();
+  await updated;
+  const edited = await (await page.request.get(`${origin}/api/shows/${other}`)).json();
+  if (edited.title !== "King Lear") why.push(`the edit saved the title ${edited.title}`);
+  if (edited.soldOut !== null) why.push(`editing the title set soldOut to ${edited.soldOut}`);
+  for (const at of ["startsAt", "listedAt"]) {
+    if (Date.parse(edited[at]) !== Date.parse(stamped)) {
+      why.push(`editing the title changed ${at} from ${stamped} to ${edited[at]}`);
+    }
+  }
 
   // `label:` replaces the name; a file stored without a name reads "Download".
   const reads = async (testid) => page.getByTestId(testid).innerText({ timeout: 10_000 }).catch((e) => String(e));

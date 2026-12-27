@@ -3,6 +3,7 @@
   "version": "v4",
   "stack": "v3",
   "formControl": "form.control",
+  "datetimeInput": "instant",
   "emits": {
     "theme": "theme.hbs",
     "main": "main.hbs",
@@ -120,6 +121,12 @@
     "removeItem": "Remove"
   },
   "imports": {
+    "form-op-module": [
+      {
+        "from": "../api/client",
+        "named": ["ApiError"]
+      }
+    ],
     "primitive-button": [
       {
         "from": "@/components/ui/button",
