@@ -1,6 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 import { useState } from "react";
 import { useParams, useNavigate, Link as RouterLink } from "react-router";
+import { ApiError } from "../../api/client";
 import { ProductResponse, UpdateProductRequest, type UpdateProductFormState, useUpdateProduct } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
@@ -22,12 +23,24 @@ import { useProductById } from "../../api/product";
 import { useDeleteProduct } from "../../api/product";
 function UpdateProductDialog({ mutation, record }: { mutation: ReturnType<typeof useUpdateProduct>; record: ProductResponse }) {
   const [open, setOpen] = useState(false);
+  // The version the form was filled from.  The page may load a newer one while
+  // the dialog is open.
+  const [filledFrom, setFilledFrom] = useState(record.rowVersion);
   const form = useForm<UpdateProductFormState, unknown, UpdateProductRequest>({
     resolver: zodResolver(UpdateProductRequest),
     defaultValues: { sku: record.sku, price: { ...record.price } },
   });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(opening) => {
+        if (opening) {
+          form.reset({ sku: record.sku, price: { ...record.price } });
+          setFilledFrom(record.rowVersion);
+        }
+        setOpen(opening);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="default" data-testid="products-op-update">{t("Products.Product.op.update", "Update")}</Button>
       </DialogTrigger>
@@ -39,6 +52,7 @@ function UpdateProductDialog({ mutation, record }: { mutation: ReturnType<typeof
           <form
             onSubmit={form.handleSubmit(async (values) => {
               try {
+                if (record.rowVersion !== filledFrom) throw new ApiError(409, "Conflict");
                 await mutation.mutateAsync(values);
                 sonnerToast.success(t("chrome.operationDone", "Done"));
                 setOpen(false);
