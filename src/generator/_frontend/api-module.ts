@@ -756,7 +756,9 @@ export function responseWireType(f: ContractResponseField): TypeIR {
   return f.provenanced ? { kind: "genericInstance", ctor: "provenanced", arg: t } : t;
 }
 
-function recordRefsToEntities(t: TypeIR): TypeIR {
+/** `t` with each `<X>Response` record named `<X>`: the schema emitters append the
+ *  suffix. */
+export function recordRefsToEntities(t: TypeIR): TypeIR {
   switch (t.kind) {
     case "entity":
       return t.declKind === "response" && t.name.endsWith("Response")
@@ -766,6 +768,8 @@ function recordRefsToEntities(t: TypeIR): TypeIR {
       return { kind: "array", element: recordRefsToEntities(t.element) };
     case "optional":
       return { kind: "optional", inner: recordRefsToEntities(t.inner) };
+    case "genericInstance":
+      return { ...t, arg: recordRefsToEntities(t.arg) };
     default:
       return t;
   }

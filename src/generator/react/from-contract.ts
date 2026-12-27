@@ -1,4 +1,4 @@
-import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
+import type { ContractProjection, FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { FrontendHost } from "../../ir/contract/host.js";
 import { gridRouteRead } from "../../ir/plan/grid-read.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
@@ -27,7 +27,7 @@ import {
   systemNamespace,
 } from "../../util/system-namespace.js";
 import { contractAggregate, frontendAggregatesOfContract } from "../_frontend/aggregate-model.js";
-import { buildApiModule } from "../_frontend/api-module.js";
+import { buildApiModule, recordRefsToEntities } from "../_frontend/api-module.js";
 import { AUTH_SESSION_TS, authGateTsx } from "../_frontend/auth-ui.js";
 import { HIGHLIGHT_MODULE_VITE_TS } from "../_frontend/code-highlight.js";
 import { valueObjectIndexOfContract } from "../_frontend/component-prop-type.js";
@@ -407,9 +407,12 @@ export function generateReactFromContract(
   const clientProjs = clientProjections(contract, contextNames);
   const routeReads = routeReadsOf(ui);
   const returned = new Set(routeReads.flatMap((r) => namedTypes(r.returnType)));
-  const rowsOnly = (contract.wire.foldedProjections ?? []).filter(
-    (p) => [...contextNames].includes(p.context) && returned.has(p.name),
-  );
+  const rowsOnly = [
+    ...(contract.wire.foldedProjections ?? []).filter(
+      (p) => [...contextNames].includes(p.context) && returned.has(p.name),
+    ),
+    ...handWrittenRecords(contract, returned),
+  ];
   if (clientProjs.length > 0 || rowsOnly.length > 0) {
     out.set(
       "src/api/projections.ts",
@@ -989,8 +992,25 @@ function routeReadsOf(ui: UiIR): RouteRead[] {
         location: p.location as "path" | "query",
         wire: p.wire,
       })),
-      returnType: op.responseType,
+      returnType: recordRefsToEntities(op.responseType),
     });
   });
   return [...reads.values()];
+}
+
+/** The records among `names` that belong to no aggregate or part, so no
+ *  aggregate module holds their schema, each named without its `Response`
+ *  suffix.  A record names no other hand-written record. */
+function handWrittenRecords(
+  contract: FrontendContract,
+  names: ReadonlySet<string>,
+): Pick<ContractProjection, "name" | "fields">[] {
+  const { records, responses } = contract.wire;
+  return [...names].flatMap((name) => {
+    if (responses.some((r) => r.entity === name)) return [];
+    const record = records.find(
+      (r) => !r.generic && (r.name === name || r.name === `${name}Response`),
+    );
+    return record ? [{ name, fields: record.fields }] : [];
+  });
 }

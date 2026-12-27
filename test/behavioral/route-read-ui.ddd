@@ -19,6 +19,9 @@
 // `SeatFacts` and `SeatHandle` read what the api answers as values: through a
 // `use` handle, and straight from the call; `SeatFacts` makes one call twice, with
 // different arguments.
+//
+// `SeatRecords` reads routes that answer a response record: the aggregate's own,
+// one, as a list and as a page, and `SeatNote`, which no aggregate has.
 
 system RouteReadUiSystem {
   subdomain Desk {
@@ -53,6 +56,29 @@ system RouteReadUiSystem {
         let found = Seat.all(InRow(q.row))
         return found.count
       }
+      enum Side { Left, Right }
+      valueObject Spot { block: string }
+      response SeatNote { label: string  price: money  side: Side  spot: Spot }
+      query SeatPages { }
+      queryHandler SeatPages(q: SeatPages): SeatResponse paged {
+        let found = Seat.all()
+        return found
+      }
+      query RowSeats { row: int }
+      queryHandler RowSeats(q: RowSeats): SeatResponse[] {
+        let found = Seat.all(InRow(q.row))
+        return found
+      }
+      query SeatRecord { id: Seat id }
+      queryHandler SeatRecord(q: SeatRecord): SeatResponse {
+        let s = Seat.get(q.id)
+        return s
+      }
+      query NoteOf { id: Seat id }
+      queryHandler NoteOf(q: NoteOf): SeatNote {
+        let s = Seat.get(q.id)
+        return SeatNote { label: s.name, price: money("12.50"), side: Side.Left, spot: Spot { block: "B" } }
+      }
     }
   }
 
@@ -62,6 +88,10 @@ system RouteReadUiSystem {
     route GET "/seats" send Seating.ListSeats
     route GET "/seats/{id}" send Seating.GetSeatById
     route GET "/seat-count" send Seating.SeatsInRow
+    route GET "/seat-pages" send Seating.SeatPages
+    route GET "/row-seats" send Seating.RowSeats
+    route GET "/seat-records/{id}" send Seating.SeatRecord
+    route GET "/seat-notes/{id}" send Seating.NoteOf
     route POST "/seats" send Seating.CreateSeat
     route POST "/seats/{id}/claim" send Seating.ClaimSeat
   }
@@ -114,6 +144,18 @@ system RouteReadUiSystem {
           Column { "Next", o => o.row + 1 }
         },
         Stack { testid: "seat-list", For { each: SeatApi.listSeats(page: 1, pageSize: 50), o => Text { o.name } } }
+      }
+    }
+    page SeatRecords(id: Seat id) {
+      route: "/seat-records/:id"
+      body: Stack {
+        QueryView { of: SeatApi.seatRecord(id: id), single: true, data: s => Text { s.name, testid: "record-one" } },
+        Stack { testid: "record-list", QueryView { of: SeatApi.rowSeats(row: 12), data: rows => For { rows, s => Text { s.name } } } },
+        Stack { testid: "record-page", QueryView { of: SeatApi.seatPages(page: 1, pageSize: 50), data: rows => For { rows, s => Text { s.name } } } },
+        QueryView { of: SeatApi.noteOf(id: id), single: true, data: n => Stack {
+          Text { n.label, testid: "note-label" }, Stack { testid: "note-price", Money { n.price } },
+          Text { n.spot.block, testid: "note-block" }, Text { n.side == Side.Left ? "left" : "right", testid: "note-side" }
+        } }
       }
     }
     page SeatFacts(id: Seat id) {
