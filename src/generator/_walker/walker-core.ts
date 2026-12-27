@@ -2655,6 +2655,8 @@ function emitVariantMatch(
       walkExprDeep(detected.instanceId, (e) => {
         if (e.kind === "ref" && ctx.lambdaParams.has(e.name)) perCall = true;
       });
+      // Nor can one named by a read's record, which is absent until it answers.
+      if (isReferencePair(ctx) && instance?.includes(".data.")) perCall = true;
     }
     const binding = bindAccess(detected, ctx, (e) => emitExpr(e, ctx), {
       ...(perCall ? { perCall } : { bindingArgs: [`${routeId} ?? ""`] }),
