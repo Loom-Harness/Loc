@@ -60,7 +60,7 @@ import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
 import type { FieldRejectionReason } from "../../../ir/util/wire-policy.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
-import { MONEY_SIZE, sizeDescription } from "../../../util/exact-decimal.js";
+import { MAX_PRECISION, MONEY_SIZE, sizeDescription } from "../../../util/exact-decimal.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 import { projectPackageName } from "../../../util/system-namespace.js";
@@ -3529,13 +3529,12 @@ export function projectTsconfigJson(debugImports: boolean): string {
   );
 }
 
-/** Significant digits `Decimal` computes with.  decimal.js defaults to 20, which
- *  rounds a product/quotient that .NET (`decimal`, 28-29 digits) and Python
- *  (`decimal` context, 28) keep exact; 28 is the floor all backends agree on. */
-const DECIMAL_PRECISION = 28;
+/** Significant digits `Decimal` computes with: a product of two of the largest exact
+ *  decimals is exact, and a value rounds once, where it is stored or sent. */
+const DECIMAL_PRECISION = 2 * MAX_PRECISION;
 const DECIMAL_SETUP_TS = `// Auto-generated.  Do not edit by hand.
-// decimal.js computes with 20 significant digits by default; the other
-// backends keep 28, so configure the shared Decimal constructor to match.
+// decimal.js computes with 20 significant digits by default; a product of two
+// exact decimals needs up to ${DECIMAL_PRECISION}.
 import Decimal from "decimal.js";
 
 Decimal.set({ precision: ${DECIMAL_PRECISION} });

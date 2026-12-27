@@ -225,7 +225,9 @@ export function withFormTextImports(
     new RegExp(`\\b${n}\\(`).test(src),
   );
   if (numbers.length > 0) lines.push(`import { ${numbers.join(", ")} } from "${formTextSpec}";`);
-  const money = ["moneyText", "moneyTextOpt"].filter(used);
+  const money = ["moneyText", "moneyTextOpt", "exactText", "exactTextOpt", "exactValue"].filter(
+    used,
+  );
   if (money.length > 0) lines.push(`import { ${money.join(", ")} } from "${schemasSpec}";`);
   // A module whose money fields all moved to the form builders no longer reads
   // the read schema; its import goes with it.

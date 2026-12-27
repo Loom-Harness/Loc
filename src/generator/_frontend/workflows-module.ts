@@ -32,6 +32,7 @@ import {
   collectUsedTypes,
   emitEnumSchema,
   emitValueObjectSchema,
+  exactTextZod,
   formTextZod,
   schemaRef,
 } from "./zod-schemas.js";
@@ -436,7 +437,7 @@ function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): string {
         case "long":
         case "decimal":
         case "money":
-          return formTextZod(t.name, false);
+          return exactTextZod(t, false) ?? formTextZod(t.name, false);
         case "string":
         case "guid":
           return "z.string()";
@@ -473,7 +474,9 @@ function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): string {
       return `z.array(${zodForRequest(t.element, isRecord)})`;
     case "optional": {
       const text = typeFormText(t.inner);
-      return text ? formTextZod(text, true) : `${zodForRequest(t.inner, isRecord)}.nullish()`;
+      return text
+        ? (exactTextZod(t.inner, true) ?? formTextZod(text, true))
+        : `${zodForRequest(t.inner, isRecord)}.nullish()`;
     }
     case "action":
     case "slot":

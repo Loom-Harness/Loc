@@ -1,0 +1,118 @@
+// `decimal(p, s)`, an exact decimal in a size of its own (#7062):
+//
+//   - the column is `DECIMAL(p, s)` and the value keeps every declared digit;
+//   - the wire is a decimal string, or a JSON number when `p` is at most 15;
+//   - a value sent with more digits than the type holds is a 422, never rounded,
+//     and so is a `money`, which is `decimal(19, 4)`;
+//   - a computed value is rounded half-even where it is stored or sent, and is a
+//     422 when it does not fit;
+//   - two exact decimals add, subtract, multiply and divide.
+system ExactDecimal {
+  subdomain Trading {
+    context Rates has handlers {
+      valueObject Spread { low: decimal(12, 6)  high: decimal(28, 10)? }
+
+      event Repriced { rate: Rate id  fx: decimal(28, 10)  share: decimal(5, 2) }
+
+      aggregate Rate is optimisticallyConcurrent, has crud {
+        code: string
+        fx: decimal(28, 10)
+        share: decimal(precision: 5, scale: 2) = 0.25
+        price: money
+        cap: decimal(28, 10)?
+        spread: Spread
+        steps: decimal(12, 6)[]
+        history: decimal(28, 10) = 0
+
+        derived cost: money = price * fx
+        derived square: decimal(38, 8) = price * price
+        derived back: decimal(28, 10) = price / fx
+        derived rest: decimal(28, 10) = fx - 0.0000000001
+
+        invariant shareIsAPart: share <= 1
+
+        operation reprice(by: decimal(28, 10)) {
+          history := fx
+          fx := fx * by
+          emit Repriced { rate: id, fx: fx, share: share }
+        }
+
+        test "two exact decimals multiply without losing a digit" {
+          let r = Rate.create(code: "a", fx: 1.0000000001, price: money("2.5"), cap: null,
+            spread: Spread { low: 0.000001, high: null }, steps: [])
+          r.reprice(12345678901234567.5)
+          expect(r.fx).toBe(12345678902469135.39012345675)
+          expect(r.rest).toBe(12345678902469135.39012345665)
+          expect(r.square).toBe(6.25)
+        }
+      }
+
+      criterion Above(floor: decimal(28, 10)) of Rate = fx > floor
+
+      query RatesAbove { floor: decimal(28, 10)  share: decimal(5, 2) }
+      queryHandler RatesAbove(q: RatesAbove): Rate[] {
+        return Rate.all(Above(q.floor))
+      }
+
+      projection RateTotals {
+        code: string
+        fx: decimal(38, 10)
+        share: decimal(9, 2)
+        from Rate as r
+        group by r.code
+        select code = r.code, fx = sum(r.fx), share = max(r.share)
+      }
+
+      projection LastFx key: rate {
+        rate: Rate id
+        fx: decimal(28, 10)
+        shares: decimal(9, 2)
+        on(e: Repriced) { fx := e.fx  shares += e.share }
+      }
+    }
+  }
+
+  api RatesApi has routes(of: Trading) {
+    route GET "/rates-above" send Rates.RatesAbove
+  }
+
+  storage primary { type: postgres }
+  resource ratesState { for: Rates, kind: state, use: primary }
+
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Rates]
+    dataSources: [ratesState]
+    serves: RatesApi
+    port: 3000
+  }
+
+  test e2e "a declared decimal keeps every digit" against d {
+    let r = RatesApi.createRate(code: "eur", fx: "1.0000000001", price: money("10.5"), cap: null,
+      spread: { low: 1.234567, high: "0.0000000001" }, steps: [0.1, 0.000001])
+    let first = RatesApi.getRateById(id: r.id)
+    expect(first.cost).toBe("10.5000")
+    expect(first.square).toBe("110.25000000")
+    RatesApi.repriceRate(id: r.id, by: "123456789012345678.1234567891")
+    RatesApi.getRateById(id: r.id)
+    settle
+    RatesApi.listRates()
+    RatesApi.listRateTotals()
+    RatesApi.getLastFx(key: r.id)
+    expect(RatesApi.ratesAbove(floor: "123456789024691357.0246913568", share: 0.5).count).toBe(1)
+    expect(RatesApi.ratesAbove(floor: "123456789024691357.0246913569", share: 0.5).count).toBe(0)
+  }
+
+  test e2e "digits the type does not hold are refused" against d {
+    expect(RatesApi.createRate(code: "a", fx: "1.00000000001", price: money("1"), cap: null, spread: { low: 0, high: null }, steps: [])).toThrow(422)
+    expect(RatesApi.createRate(code: "a", fx: "1234567890123456789.0", price: money("1"), cap: null, spread: { low: 0, high: null }, steps: [])).toThrow(422)
+    expect(RatesApi.createRate(code: "a", fx: "1", share: 0.215, price: money("1"), cap: null, spread: { low: 0, high: null }, steps: [])).toThrow(422)
+    expect(RatesApi.createRate(code: "a", fx: "1", price: money("1.23456"), cap: null, spread: { low: 0, high: null }, steps: [])).toThrow(422)
+    let r = RatesApi.createRate(code: "b", fx: "999999999999999999.0", price: money("1"), cap: null, spread: { low: 0, high: null }, steps: [])
+    expect(RatesApi.repriceRate(id: r.id, by: "10")).toThrow(422)
+  }
+}
+
+language Domain {
+  term Rate { plural: Rates }
+}
