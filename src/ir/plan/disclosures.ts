@@ -44,7 +44,7 @@ import { ENTRY_KINDS, type Entry, entryCommand } from "./entry-surface.js";
 import { gatheredRead, type JoinedMember } from "./gathered-read.js";
 import { labelledAnswers } from "./mask-answers.js";
 import { type MaskPoint, readMasks } from "./mask-points.js";
-import { homeOf, type MaskScope, maskScope } from "./mask-scope.js";
+import { homesOf, type MaskScope, maskScope } from "./mask-scope.js";
 import { readObserversAt, type ServedShape } from "./read-observers.js";
 import { sensitivePaths } from "./sensitive-paths.js";
 
@@ -950,7 +950,7 @@ export function copiedDisclosures(
 ): CopiedDisclosure[] {
   const out = new Map<string, CopiedDisclosure>();
   for (const a of labelledAnswers(ctx, followTags(ctx, contexts))) {
-    const found = declared(a.via, undefined, [homeOf(a.via.split(".")[0] ?? "", ctx, contexts)]);
+    const found = declared(a.via, undefined, homesOf(a.via.split(".")[0] ?? "", ctx, contexts));
     const [owner, field] = a.via.split(".") as [string, string];
     if (found)
       out.set(`${a.unit}<${a.via}`, {

@@ -737,6 +737,62 @@ describe("the answer of a sent query", () => {
     expect(await views(`${read}  emit Noted { n: exposed(p.cost) }`)).toEqual([]);
   });
 
+  // A deployable hosts one context per name, so a second declaration is another
+  // deployable's; the bare name in the IR does not say which one is meant.
+  const PLAIN =
+    "aggregate Product { title: string  cost: int  contains lines: Line[]  entity Line { n: int  z: int } }";
+  const twoDeclare = async (first: boolean, body: string, answers = ""): Promise<string[]> => {
+    const src = `context Src has handlers { ${PRODUCT} }`;
+    const other = `context Other has handlers { ${PLAIN} }`;
+    const { model: ast, errors } = await parseString(`system S {
+      roles { hr }
+      user { id: guid  role: string }
+      user Clerk { role: hr }
+      auth { provider: keycloak }
+      subdomain Core {
+        ${first ? `${other} ${src}` : `${src} ${other}`}
+        context Views has handlers { ${takes("Src.", body, answers)} }
+      }
+      deployable d { platform: node contexts: [Src, Views] serves: none port: 4000 auth: required }
+      deployable o { platform: node contexts: [Other] serves: none port: 4001 auth: required }
+    }`);
+    expect(errors).toEqual([]);
+    const found = validateLoomModel(toLoomModel(ast));
+    expect(found.filter((d) => /name/.test(d.code ?? ""))).toEqual([]);
+    return found
+      .filter((d) => d.code === "loom.mask-flow")
+      .map((d) => `${d.source}: ${/field '([\w.]+)'/.exec(d.message)?.[1]}`);
+  };
+  it.each([
+    ["the other declaration first", true],
+    ["the named declaration first", false],
+  ])("keeps its mask where another deployable's context declares the name too: %s", async (_, first) => {
+    for (const [body, via] of [
+      [`${read}  emit Noted { n: p.cost }`, "Product.cost"],
+      ["let p = send Src.Row { product: cmd.product }  emit Noted { n: p.cost }", "Product.cost"],
+      [`${read}  for l in p.lines { emit Noted { n: l.n } }`, "Line.n"],
+    ] as const) {
+      expect(await twoDeclare(first, body), body).toEqual([`Views/CopyHandler: ${via}`]);
+    }
+    const fails = `with currentUser = Clerk { ${read}  if p.title == "x" { fail Bad { n: p.cost } } }  return 1`;
+    expect(await twoDeclare(first, fails, ": int or Bad")).toEqual([
+      "Views/CopyHandler: Product.cost",
+    ]);
+  });
+
+  it("cannot be of a name the body's own context declares: one deployable hosts both", async () => {
+    const { model: ast } = await parseString(`system S {
+      user { id: guid  role: string }
+      subdomain Core {
+        context Src has handlers { ${PRODUCT.replaceAll(MASK, "")} }
+        context Views has handlers { ${PLAIN.replace("Line[]", "Row[]").replace("entity Line", "entity Row")}  ${takes("Src.", `${read}  emit Noted { n: p.cost }`)} }
+      }
+      deployable d { platform: node contexts: [Src, Views] serves: none port: 4000 }
+    }`);
+    const codes = validateLoomModel(toLoomModel(ast)).map((d) => d.code);
+    expect(codes).toContain("loom.hosted-type-name-collision");
+  });
+
   it("is masked for the caller already, but not when a service principal asked", async () => {
     const fails = `${read}  if p.title == "x" { fail Bad { n: p.cost } }`;
     expect(await views(`${fails}  return 1`, ": int or Bad")).toEqual([]);
