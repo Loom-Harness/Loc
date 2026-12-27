@@ -1580,11 +1580,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "A context integration test statement outside let/expression/expect/expect-throws — refused since #3133 (the test-tier statement vocabulary).",
   },
 
-  "src/generator/typescript/emit/mikroorm-entities.ts#columnsForType": {
-    guardedBy: ["loom.collection-field-unpersisted"],
-    note: "A collection of references or value objects nested inside a persisted value object is refused (loom.collection-field-unpersisted#nested-in-value-object), and a state row's `X id[]` takes the jsonb stateFieldColumns arm, so only primitive / enum arrays reach the array arm.",
-  },
-  "src/generator/typescript/emit/mikroorm-entities.ts#columnsForType$2": {
+  "src/generator/typescript/emit/mikroorm-entities.ts#mikroColumn": {
     invariant:
       "The remaining kinds cannot reach a stored field: genericInstance/union/none are refused in Property position (loom.generic-position, loom.union-position), slot/action by loom.slot-out-of-position/loom.action-out-of-position, a bare aggregate by loom.bare-aggregate-in-type, and the linker's field-type scope resolves no event/payload names (tried: 'Unknown type'), while a bare entity-part field lowers as containment. (src/language/validators/generics.ts:86; src/language/validators/unions.ts:58; src/language/validators/structural.ts:74-118; src/language/validators/structural.ts:171)",
   },
@@ -1654,31 +1650,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "reached only for `currentTenant.ancestors.contains(<column>)`, which the predicate gate admits only with a row column — exactly what `lineageSql` renders",
   },
 
-  "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName": {
-    invariant:
-      "`duration` is not a writable PrimitiveType in the grammar (only an inferred expression type), and every drizzle column comes from a declared Property TypeRef (aggregate/part/VO/workflow/folded-projection fields). (src/language/ddd.langium:2161-2162)",
-  },
-  "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName$2": {
-    guardedBy: ["loom.slot-out-of-position", "loom.action-out-of-position"],
-    note: "slot/action types are only legal on a Component parameter; any stored-field position is rejected.",
-  },
-  "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName$3": {
-    guardedBy: ["loom.generic-position"],
-    note: "Any TypeRef with generic ctors (paged/envelope) outside a find/queryHandler return or payload field is rejected, so no stored field can carry a genericInstance (the IR gate validateGenericInstancesUnimplemented is a no-op since all backends are 'supported').",
-  },
-  "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName$4": {
-    guardedBy: ["loom.union-position", "loom.generic-position"],
-    note: "Inline `A or B` unions are refused outside find/op returns and payload fields (loom.union-position), and `T option` (the only other source of union/none) is a GenericCtor refused by loom.generic-position.",
-  },
-
-  "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName$5": {
-    guardedBy: ["loom.audit-entry-position"],
-    note: "`AuditEntry` stands only as a queryHandler's `AuditEntry[]` return; in a field, a parameter, a payload, an event or a projection column it is refused (src/language/validators/type-positions.ts#checkAuditEntryPositions).",
-  },
-  "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName$6": {
-    guardedBy: ["loom.bytes-position", "loom.bytes-record"],
-    note: "`bytes` stands only as a field of a `command` / `query` record (src/language/validators/type-positions.ts#checkBytesTypes), so it never reaches a stored column, an event, a projection row or a workflow request.",
-  },
   "src/generator/typescript/emit/tests.ts#renderTestStmt": {
     guardedBy: ["loom.expect-requires-matcher"],
     note: "Every `expect` must end in an intrinsic matcher call, which lowers to a method-call with isIntrinsicMatcher=true, so renderExplicitMatcher always succeeds.",

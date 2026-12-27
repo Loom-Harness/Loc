@@ -183,7 +183,9 @@
         ],
         "steps": [
           {
-            "n": 7
+            "line2Text": null,
+            "n": 7,
+            "place": null
           }
         ]
       }
@@ -309,7 +311,9 @@
             ],
             "steps": [
               {
-                "n": 7
+                "line2Text": null,
+                "n": 7,
+                "place": null
               }
             ]
           },
@@ -390,6 +394,91 @@
     },
     {
       "seq": 23,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "amounts": [],
+        "closed": [
+          "end"
+        ],
+        "friends": [],
+        "id": "<volatile:key>",
+        "kinds": [],
+        "labels": {
+          "name": "l",
+          "tags": []
+        },
+        "notes": [],
+        "rates": [],
+        "steps": [
+          {
+            "line2Text": null,
+            "n": 1,
+            "place": null
+          },
+          {
+            "line2Text": "b",
+            "n": 2,
+            "place": {
+              "kind": "large",
+              "town": "Bern"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "amounts": [],
+        "closed": [
+          "end"
+        ],
+        "friends": [],
+        "id": "<volatile:key>",
+        "kinds": [],
+        "labels": {
+          "name": "l",
+          "tags": []
+        },
+        "notes": [],
+        "rates": [],
+        "steps": [
+          {
+            "line2Text": "b",
+            "n": 2,
+            "place": {
+              "kind": "large",
+              "town": "Bern"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "seq": 27,
       "method": "PATCH",
       "path": "/api/cards",
       "status": 405,
@@ -403,7 +492,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 28,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -417,7 +506,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 29,
       "method": "POST",
       "path": "/api/cards",
       "status": 400,
@@ -431,7 +520,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 30,
       "method": "POST",
       "path": "/api/cards/{id}/tag",
       "status": 422,
