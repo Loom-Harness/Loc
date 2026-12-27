@@ -17,6 +17,7 @@ import { clientSortTieBreak, orderingCollatesByCodePoint } from "../../ir/plan/i
 import { isMoneyType } from "../../ir/plan/money-ops.js";
 import {
   hasIgnoring,
+  ignoringDrops,
   type ReadBypass,
   type ReadRestriction,
   type ReadScope,
@@ -563,10 +564,8 @@ export function lowerToDrizzleSymbols(
     else rows.set(e.binding, shadowed);
     if (pred === null) return null;
     const scope = scopeConjuncts(inner, innerCtx, opts?.scopeUser ?? `${T.requireCurrentUser}()`);
-    const dropped = new Set(e.ignoring ?? []);
-    const filters = scope.filters.filter(
-      (f) => f.capability === undefined || !dropped.has(f.capability),
-    );
+    const ignoring = { bypassCaps: e.ignoring };
+    const filters = scope.filters.filter((f) => !ignoringDrops(f.capability, ignoring));
     const terms = [pred, ...(scope.kind ? [scope.kind] : []), ...filters.map((f) => f.expr)];
     ops.add("sql");
     const where = terms.length === 1 ? pred : `${op("and")}(${terms.join(", ")})`;

@@ -147,7 +147,7 @@ Every probe uses its own tenant claims and principal ids, so probes never see ea
 
 ### Proof
 
-`test/conformance/exit-proof.test.ts` is M2's exit check: on the exit model (`tenancy-gated` plus the additions `test/conformance/exit-model.ts` lists), the gate passes the generated node backend and fails each planted leak in `test/conformance/planted-leaks.ts` — a dropped tenant filter, a missing `requires`, a skipped invariant, a missing gate on delete, a dropped mask, a handler that answers the raw aggregate, a workflow that answers a masked field — naming the rule or the sweep finding each breaks. A second model (`test/conformance/member-model.ts`, a membership tenancy) does the same for gates that read the caller's membership row, which the gate reaches by founding each tenant and inviting its callers ([harness contract → Members of a tenant](harness-contract.md#members-of-a-tenant)).
+`test/conformance/exit-proof.test.ts` is M2's exit check: on the exit model (`tenancy-gated` plus the additions `test/conformance/exit-model.ts` lists), the gate passes the generated node backend and fails each planted leak in `test/conformance/planted-leaks.ts` — a dropped tenant filter, a missing `requires`, a skipped invariant, a missing gate on delete, a dropped mask, a handler that answers the raw aggregate, a workflow that answers a masked field, an unverified token, a reference to another tenant's row, an ignored `If-Match`, a field lost in an update — naming the rule or the sweep finding each breaks. A second model (`test/conformance/member-model.ts`, a membership tenancy) does the same for gates that read the caller's membership row, which the gate reaches by founding each tenant and inviting its callers ([harness contract → Members of a tenant](harness-contract.md#members-of-a-tenant)).
 
 ```bash
 LOOM_CONFORMANCE_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres npm run test:conformance-gate
@@ -206,6 +206,8 @@ That server has no database the gate may touch, so the run differs from the one 
 `--expect-fail` takes a finding as `{ "rule": "sweep: mask read Note.secret", "entry": "GET /api/notes/titled/{t}", "issue": "#N" }`.
 
 `test/behavioral/known-leaks.json` lists what the sweep already finds: a leak with the issue that tracks it, or an opening the model declares with the reason. The list may only shrink. A finding outside it fails the run, and so does an entry that no longer shows. `test/behavioral/leaks/` holds one small model per leak shape.
+
+A sweep that stops reaching the generated code finds nothing, which reads as a clean app. So a run over every model ends with the planted defects of `test/conformance/sweep-plants.ts`: one edit to a generated app per kind of finding (another tenant's row, a row no rule opens, a missing gate, a hidden field, an event that streams to every tenant, a request key that answers another caller, …), each of which the sweep must report. `node run-leaks.mjs --planted` runs them alone. `test/conformance/planted-leaks-apply.test.ts` checks in the fast suite that every edit still lands.
 
 Each app reports three counts, and fails when the last two together exceed the first:
 

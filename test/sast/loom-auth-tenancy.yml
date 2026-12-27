@@ -6,11 +6,11 @@
 # `.github/workflows/sast-generated.yml`).  Two rule families:
 #
 #   forbidden — a hit is a finding; the harness fails on any hit not triaged in
-#               `test/sast/triage.ts` (and on a triage row no hit matches);
+#               `test/sast/registers.ts` (and on a triage row no hit matches);
 #   required  — the pattern MUST fire on every backend of a fixture that carries
 #               the feature (metadata.required-when); zero hits is the finding.
 #
-# Every rule is proved by the harness on every run: `test/sast/seeds.ts` re-seeds
+# Every rule is proved by the harness on every run: `test/sast/registers.ts` re-seeds
 # the historical defect each rule exists for into a COPY of the emitted tree and
 # asserts the rule names it.  The two tenancy rules re-find the two historical
 # leaks the authz missions name — F2-ADP-1 (#2668 wave 1: `ignoring *` lifting
