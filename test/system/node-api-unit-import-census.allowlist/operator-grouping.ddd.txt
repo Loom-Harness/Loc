@@ -1,3 +1,1 @@
-operator-grouping.ddd d/ops-api/routes.ts host-schema host/schema
 operator-grouping.ddd d/ops-api/routes.ts repository ops/thing.repository
-operator-grouping.ddd d/ops-api/thing.routes.ts repository ops/thing.repository

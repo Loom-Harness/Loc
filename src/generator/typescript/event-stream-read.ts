@@ -36,7 +36,7 @@ import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { readOnlyRow } from "./gates-builder.js";
 import { barrel, eventStreamWireModule, NODE_MODULES } from "./layout.js";
 import { servedArg, servedEventLines, servedParam } from "./read-record.js";
-import { renderTsExpr } from "./render-expr.js";
+import { renderModuleExpr } from "./render-module-expr.js";
 import { canonicalIsoExpr, wireProjectionValue } from "./repository-wire-builder.js";
 import { TT } from "./ts-symbols.js";
 
@@ -105,7 +105,7 @@ export function renderEventStreamWire(
     const passes = (name: string): string | undefined => {
       const mask = masks.get(e.name)?.get(name);
       if (!mask) return undefined;
-      const pred = renderTsExpr(mask, { thisName: "this", principalExpr: "currentUser" });
+      const pred = renderModuleExpr(mask, { thisName: "this", principalExpr: "currentUser" });
       return `currentUser !== null && (${pred})`;
     };
     const shown = forApiRead(e.fields);
@@ -177,7 +177,7 @@ export function drizzleEventStreamMethod(
     `    const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;`,
     `    const rows = await this.#query((__conn) => __conn.select().from(schema.${table}).where(${where}).orderBy(schema.${table}.version).limit(pageSize).offset((page - 1) * pageSize));`,
     ...(masked
-      ? [`    const currentUser: ${TT.User} | null = this.work.caller.user ?? null;`]
+      ? [`    const currentUser: ${TT.User} | null = this.#work.caller.user ?? null;`]
       : []),
     ...answerPageLines(aggName, masked, recorded),
     `  }`,
@@ -198,7 +198,7 @@ export function mikroEventStreamMethod(
     `    const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;`,
     `    const rows = await this.#query((em) => em.find(${eventRow}, ${where}, { orderBy: { version: "ASC" }, limit: pageSize, offset: (page - 1) * pageSize }));`,
     ...(masked
-      ? [`    const currentUser: ${TT.User} | null = this.work.caller.user ?? null;`]
+      ? [`    const currentUser: ${TT.User} | null = this.#work.caller.user ?? null;`]
       : []),
     ...answerPageLines(aggName, masked),
     `  }`,

@@ -15,7 +15,7 @@ import {
 import { routeSlot } from "../../../src/ir/util/api-surface.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { buildLoomModel } from "../../_helpers/index.js";
+import { buildLoomModel, buildLoomModelUnchecked } from "../../_helpers/index.js";
 import { deployableFiles, mountedRoutes } from "../../_helpers/mounted-entries.js";
 import { systemsOf, theSystem } from "../../_helpers/system-view.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
@@ -117,7 +117,12 @@ system Gw {
 language Domain { term Product { plural: Products } }
 `);
     const surfaceOfSite = async (source: string): Promise<EntrySurface> => {
-      const sys = theSystem(await buildLoomModel(source));
+      const sys = theSystem(
+        await buildLoomModelUnchecked(
+          source,
+          "version 1 refuses the gateway; its entries stay planned",
+        ),
+      );
       const site = sys.deployables.find((d) => d.name === "site")!;
       return entrySurface({ deployable: site, contexts: [], sys });
     };

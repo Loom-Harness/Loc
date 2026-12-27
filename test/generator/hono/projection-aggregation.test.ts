@@ -38,7 +38,9 @@ const SRC = `
 
 async function routes(): Promise<string> {
   const files = await generateBackendFiles(withPlurals(SRC), "node");
-  return files.get("host/query-projections.ts")! + files.get("host/query-projections.wire.ts")!;
+  return (
+    files.get("host/query-projections.store.ts")! + files.get("host/query-projections.wire.ts")!
+  );
 }
 
 describe("hono whole-table aggregation", () => {
@@ -70,7 +72,8 @@ describe("hono whole-table aggregation", () => {
   });
 
   it("returns ONE row — the response is the row, not an array of one", async () => {
-    const p = await routes();
+    const files = await generateBackendFiles(withPlurals(SRC), "node");
+    const p = files.get("host/query-projections.ts")!;
     expect(p).toContain("const SalesTotalsResponse = SalesTotalsRow.openapi(");
     expect(p).not.toContain("z.array(SalesTotalsRow)");
   });

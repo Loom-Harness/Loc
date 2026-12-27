@@ -161,3 +161,36 @@ describe("the shapes with no honest emission are refused", () => {
     );
   });
 });
+
+// `unchecked` says how the field's reference is stored; the parameter is the
+// `X id` the client sends, and the grammar gives it no such word.
+describe("a create parameter for an `unchecked` reference", () => {
+  const over = (field: string, param: string): string => `system T {
+  subdomain S {
+    context C { aggregate A { x: ${field}  create(x: ${param}) { } } }
+    context D { aggregate B { n: int }  aggregate Other { n: int } }
+  }
+  storage p { type: postgres }
+  resource r { for: C, kind: state, use: p }
+  resource s { for: D, kind: state, use: p }
+  deployable api { platform: node, contexts: [C, D], dataSources: [r, s], port: 3000, serves: none }
+}`;
+
+  it.each([
+    ["D.B id unchecked", "D.B id"],
+    ["D.B id? unchecked", "D.B id?"],
+    ["D.B id[] unchecked", "D.B id[]"],
+  ])("takes the field `%s` as `%s`", async (field, param) => {
+    expect(await codes(over(field, param))).toEqual([]);
+    expect(await inputOf(over(field, param))).toEqual(["x"]);
+  });
+
+  it.each([
+    ["D.B id unchecked", "D.Other id"],
+    ["D.B id unchecked", "D.B id?"],
+  ])("still refuses the field `%s` as `%s`", async (field, param) => {
+    expect((await codes(over(field, param))).map((d) => d.code)).toEqual([
+      "loom.create-param-not-a-field",
+    ]);
+  });
+});

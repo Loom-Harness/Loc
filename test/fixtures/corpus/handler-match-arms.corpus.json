@@ -1,12 +1,13 @@
 {
   "title": "a handler's `return match` over a `T or E` result answers each arm's own variant",
   "doc": "payloads",
-  "backends": ["node"],
-  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
-  "typing": {
-    "ir-differs": {
-      "n": 1,
-      "why": "the empty list `prices: []`: lowering records `string[]` for an empty list literal, the pass `never[]`"
-    }
-  }
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
 }

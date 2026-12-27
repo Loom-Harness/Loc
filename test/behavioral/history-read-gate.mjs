@@ -22,6 +22,7 @@
 //
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -37,6 +38,7 @@ const J = JSON.stringify;
 function entrySource(dir) {
   return `
 ${MIGRATOR_IMPORT}
+import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(dir, "host/schema.ts"))};
@@ -47,12 +49,12 @@ export async function withApp(fn) {
   const pg = new PGlite();
   const db = drizzle(pg, { schema });
   ${applyMigrationsStmt(dir, "pg")}
-  const booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
+  const booted = await bootApp(db, { infra: "in-process" });
   try {
     return await fn(async (role, method, path, body) => {
       const r = await booted.app.fetch(new Request("http://x" + path, {
         method,
-        headers: { "content-type": "application/json", "x-dev-claims": Buffer.from(JSON.stringify({ id: "u-" + role, role })).toString("base64") },
+        headers: { "content-type": "application/json", authorization: bearer({ id: "u-" + role, role }) },
         body: body === undefined ? undefined : JSON.stringify(body),
       }));
       const text = await r.text();
@@ -128,6 +130,7 @@ export async function runHistoryReadGateChecks() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runHistoryReadGateChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;

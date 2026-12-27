@@ -15,11 +15,38 @@ import type { BoundTarget } from "../_helpers/generated-bound-names.js";
 
 export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
   node: [
+    // Project names the emitters spell as import symbols; the finalizer imports
+    // each under an alias where the module also binds a model type of that name.
+    "Acted",
+    "Actor",
+    "AggregateModel",
+    "AggregateNotFoundError",
+    "Changed",
+    "CreateInput",
+    "CronBoss",
+    "DomainError",
+    "HandedWork",
+    "Loaded",
+    "New",
+    "OpenHandles",
+    "ReadOnlyRow",
+    "Removed",
+    "ResultOf",
+    "StoredAnswer",
+    "TenantScope",
+    "UuidString",
+    "Wire",
     // The kit's request context, logger and tracing wiring (`kit/node/platform/obs`);
     // those units bind no model name.
     "Logger",
     "ProblemParams",
     "RequestContext",
+    // Where a `work` sends its events (`platform/delivery.ts`): binds no model name.
+    "Dispatcher",
+    // The kit's refusal of a late store call (`platform/work.ts`) binds none either.
+    "LateStoreCall",
+    // Nor does its record of a row (`platform/gate.ts`), which names the `work` it is for.
+    "HandedWork",
     // The kit's reply writer (`platform/reply.ts`) binds no model name.
     "AnswerContext",
     "Wire",
@@ -188,6 +215,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "InProcessDispatchOptions",
     "Instance",
     "Intl",
+    "InvariantError",
     "Iterable",
     "Iterator",
     "JWTPayload",
@@ -217,7 +245,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Omit",
     "OpenAPIHono",
     "Option",
-    "OrmTransactionContext",
     "Page",
     "Parameters",
     "Partial",
@@ -1196,7 +1223,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
   ],
 };
 
-export const UNDECLARABLE: readonly string[] = ["AuditEntry", "File"];
+export const UNDECLARABLE: readonly string[] = ["AuditEntry", "AuditKind", "File"];
 
 /** A binding the compile proof skips: parked work with an expiry, not a
  *  rationale.  `test/system/reserved-type-names.test.ts` fails it once

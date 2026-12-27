@@ -1,6 +1,5 @@
-import type { AggregateIR, BoundedContextIR } from "../../ir/types/loom-ir.js";
+import type { AggregateIR, BoundedContextIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { operationBodyUsesCurrentUser } from "../../ir/util/op-gates.js";
-import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { lowerFirst } from "../../util/naming.js";
 import { tsImportSlot } from "../_imports/ts.js";
 import { renderOperationReturnType } from "./emit/aggregate.js";
@@ -12,6 +11,7 @@ import {
   NODE_MODULES,
 } from "./layout.js";
 import { renderTsType } from "./render-expr.js";
+import { domainTypeRef } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
 
 // ---------------------------------------------------------------------------
@@ -39,6 +39,11 @@ import { T, TT } from "./ts-symbols.js";
 // downstream changes.
 // ---------------------------------------------------------------------------
 
+/** A type of an override's signature.  The value objects and enums it names are
+ *  imported as values: the body the user writes constructs and compares them. */
+const signatureType = (t: TypeIR): string =>
+  renderTsType(t, (kind, name) => (kind === "entity" ? name : domainTypeRef(name)));
+
 /** Emit the scaffold-once concrete subclass for an aggregate with ≥1 extern op.
  *  Returns "" when the aggregate has no extern op (caller skips it). */
 export function buildExternSubclassFile(agg: AggregateIR, ctx: BoundedContextIR): string {
@@ -47,19 +52,19 @@ export function buildExternSubclassFile(agg: AggregateIR, ctx: BoundedContextIR)
 
   const slug = lowerFirst(agg.name);
   const methods: string[] = [];
-  const sigScanParts: string[] = [];
   for (const op of externOps) {
     const usesUser = operationBodyUsesCurrentUser(op);
     // Params are `_`-prefixed (unused in the throwing stub — keeps the emitted
     // file's Biome lint clean); the user renames them when filling in the body.
     const params = [
-      ...op.params.map((p) => `_${p.name}: ${renderTsType(p.type)}`),
+      ...op.params.map((p) => `_${p.name}: ${signatureType(p.type)}`),
       usesUser ? `_currentUser: ${TT.User}` : "",
     ]
       .filter(Boolean)
       .join(", ");
-    const ret = op.returnType ? renderOperationReturnType(op.returnType, ctx) : "void";
-    sigScanParts.push(params, ret);
+    const ret = op.returnType
+      ? renderOperationReturnType(op.returnType, ctx, signatureType)
+      : "void";
     const hookName = `${lowerFirst(op.name)}Extern`;
     const msg = `extern operation '${op.name}' on ${agg.name} is not implemented — write its body in ${slug}.extern.ts`;
     methods.push(
@@ -74,14 +79,8 @@ export function buildExternSubclassFile(agg: AggregateIR, ctx: BoundedContextIR)
     );
   }
 
-  // Header imports = whatever the override SIGNATURES reference (blank the
-  // string literals first so a name inside the throw message can't count).
-  const scan = sigScanParts.join(" ").replace(/"(?:\\.|[^"\\])*"/g, '""');
-  const refersTo = (n: string): boolean => new RegExp(`\\b${n}\\b`).test(scan);
-  // Kept in the emitted file's ASCII import order (Biome's sorter): the
-  // kernel's `../kernel/errors` sorts before the sibling `./<agg>.base`.
   const imports: string[] = [
-    `import { NotImplementedError } from "${NODE_MODULES.errors}";`,
+    tsImportSlot(NODE_MODULES.errors),
     `import { ${agg.name}Base } from "${aggregateBaseModule(agg.name)}";`,
   ];
   // Re-export the entity-part classes (emitted in `<agg>.base.ts`) so
@@ -95,13 +94,7 @@ export function buildExternSubclassFile(agg: AggregateIR, ctx: BoundedContextIR)
   }
   imports.push(tsImportSlot(barrel("ids")));
   imports.push(tsImportSlot(authModule("user-types")));
-  const voEnum = [
-    ...new Set([...valueObjectPool(ctx).map((v) => v.name), ...enumPool(ctx).map((e) => e.name)]),
-  ]
-    .filter(refersTo)
-    .sort();
-  if (voEnum.length > 0)
-    imports.push(`import { ${voEnum.join(", ")} } from "${barrel("value-objects")}";`);
+  imports.push(tsImportSlot(barrel("value-objects")));
 
   return `// This file is yours: it is written only when it is missing, and
 // regeneration never overwrites it, so your implementation survives.

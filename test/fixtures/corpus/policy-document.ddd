@@ -131,7 +131,7 @@ system PolicyDocument {
   // NO ladder entry accompanies this (unlike `read-gates`): both stances are
   // principal-free with respect to the arms a ladder varies — `deny` is
   // always-false for every caller, and `allow local` scopes by tenant, which
-  // `DEV_CLAIMS_UNAUTHORIZED` shares with `DEV_CLAIMS` by design.  There is no
+  // `UNAUTHORIZED_CLAIMS` shares with `RUNNER_CLAIMS` by design.  There is no
   // 403 arm to assert; the e2e is the whole proof, exactly as in `policy-deny`.
   //
   // STILL NOT PROVEN, stated rather than hidden: that the floor HIDES an

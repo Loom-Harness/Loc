@@ -1,0 +1,131 @@
+{
+  "title": "The mask's gate on a lookup by a `mask unless` field: an `exists` in the `requires` or `when` of an operation, a create or a destroy; and a row rule that reads one through `exposed(…)`",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "Node only: a row rule on data with no tenant is a post-freeze construct (`policy:levelWithoutTenant@context`).",
+  "authzGate": {
+    "//": "A read mask redacts inside a 200; the fixture's own `test e2e` reads the row as both roles.  Whose memos a caller gets is asserted there too, with callers it names.",
+    "find GET /api/badges": "maskIsNotAStatus",
+    "getById GET /api/badges/{id}": "maskIsNotAStatus",
+    "create POST /api/memos": "levelRuleByFixture",
+    "explicitHandler GET /api/memos": "levelRuleByFixture",
+    "explicitHandler GET /api/memos/{id}": "levelRuleByFixture",
+    "find GET /api/memos": "levelRuleByFixture",
+    "getById GET /api/memos/{id}": "levelRuleByFixture"
+  },
+  "authzLadder": {
+    "//": [
+      "Two badges share a code, so every lookup by it finds a row: only the mask refuses the second identity.  `hint` and `greet` ask no mask, and a guess that finds nothing is refused to both."
+    ],
+    "seed": [
+      {
+        "path": "/api/badges",
+        "body": {
+          "name": "ladder",
+          "code": 71
+        }
+      },
+      {
+        "path": "/api/badges",
+        "body": {
+          "name": "twin",
+          "code": 71
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "an operation's requires looks a row up by a masked field",
+        "method": "POST",
+        "path": "/api/badges/{id}/enter",
+        "body": {
+          "guess": 71
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "an operation's when looks a row up by a masked field",
+        "method": "POST",
+        "path": "/api/badges/{id}/pair",
+        "body": {
+          "why": "twins"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "an exposed lookup that finds nothing",
+        "method": "POST",
+        "path": "/api/badges/{id}/hint",
+        "body": {
+          "guess": 72
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "a lookup by a clear field that finds nothing",
+        "method": "POST",
+        "path": "/api/badges/{id}/greet",
+        "body": {
+          "to": "nobody"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "a create's requires looks a row up by a masked field",
+        "method": "POST",
+        "path": "/api/lockers",
+        "body": {
+          "label": "L",
+          "key": 71
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "a destroy's requires looks a row up by a masked field",
+        "method": "DELETE",
+        "path": "/api/lockers/{id}",
+        "seed": {
+          "path": "/api/lockers",
+          "body": {
+            "label": "L",
+            "key": 71
+          }
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      }
+    ],
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

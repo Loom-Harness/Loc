@@ -39,6 +39,7 @@ import { mapInWorkers } from "../_helpers/census-pool/pool.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import type { Cell, CellResult, Finding } from "../_helpers/entry-surface-cell.js";
+import { gatewayExample } from "../_helpers/gateway-example.js";
 import type { MountedBackend } from "../_helpers/mounted-entries.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -121,6 +122,9 @@ function cells(): Cell[] {
       out.push({ ddd, source: dddSourceOf(ddd), templated: false });
     }
   }
+  const site = "gateway-example.ts [gateway]";
+  if (!ONLY || new RegExp(ONLY).test(site))
+    out.push({ ddd: site, source: gatewayExample(), templated: true, gateway: true });
   return out;
 }
 

@@ -175,6 +175,16 @@
     },
     {
       "seq": 13,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 14,
       "method": "POST",
       "path": "/api/secrets",
       "status": 201,
@@ -183,7 +193,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 15,
       "method": "POST",
       "path": "/api/secrets",
       "status": 401,
@@ -197,7 +207,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 16,
       "method": "POST",
       "path": "/api/secrets",
       "status": 403,
@@ -211,7 +221,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 17,
       "method": "POST",
       "path": "/api/secrets",
       "status": 201,
@@ -220,7 +230,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 18,
       "method": "GET",
       "path": "/api/secrets/{id}",
       "status": 401,
@@ -230,20 +240,6 @@
         "instance": "/api/secrets/{id}",
         "status": 401,
         "title": "Unauthorized",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 18,
-      "method": "GET",
-      "path": "/api/secrets/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/secrets/{id}",
-        "status": 403,
-        "title": "Forbidden",
         "type": "about:blank"
       }
     },
@@ -264,6 +260,20 @@
     {
       "seq": 20,
       "method": "GET",
+      "path": "/api/secrets/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/secrets/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
       "path": "/api/secrets",
       "status": 401,
       "body": {
@@ -272,20 +282,6 @@
         "instance": "/api/secrets",
         "status": 401,
         "title": "Unauthorized",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 21,
-      "method": "GET",
-      "path": "/api/secrets",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/secrets",
-        "status": 403,
-        "title": "Forbidden",
         "type": "about:blank"
       }
     },
@@ -306,6 +302,20 @@
     {
       "seq": 23,
       "method": "GET",
+      "path": "/api/secrets",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/secrets",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
       "path": "/api/store/secrets/{id}",
       "status": 401,
       "body": {
@@ -314,20 +324,6 @@
         "instance": "/api/store/secrets/{id}",
         "status": 401,
         "title": "Unauthorized",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 24,
-      "method": "GET",
-      "path": "/api/store/secrets/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/store/secrets/{id}",
-        "status": 403,
-        "title": "Forbidden",
         "type": "about:blank"
       }
     },
@@ -349,20 +345,6 @@
       "seq": 26,
       "method": "GET",
       "path": "/api/store/secrets/{id}",
-      "status": 401,
-      "body": {
-        "code": "problem.unauthenticated",
-        "detail": "no valid credentials for GET /api/store/secrets/{id}",
-        "instance": "/api/store/secrets/{id}",
-        "status": 401,
-        "title": "Unauthorized",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 27,
-      "method": "GET",
-      "path": "/api/store/secrets/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
@@ -370,6 +352,20 @@
         "instance": "/api/store/secrets/{id}",
         "status": 403,
         "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/store/secrets/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/store/secrets/{id}",
+        "instance": "/api/store/secrets/{id}",
+        "status": 401,
+        "title": "Unauthorized",
         "type": "about:blank"
       }
     },
@@ -389,6 +385,20 @@
     },
     {
       "seq": 29,
+      "method": "GET",
+      "path": "/api/store/secrets/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/store/secrets/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
       "method": "POST",
       "path": "/api/notes",
       "status": 401,
@@ -402,7 +412,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 31,
       "method": "POST",
       "path": "/api/notes",
       "status": 403,
@@ -413,15 +423,6 @@
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
-      }
-    },
-    {
-      "seq": 31,
-      "method": "POST",
-      "path": "/api/notes",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
       }
     },
     {
@@ -435,6 +436,15 @@
     },
     {
       "seq": 33,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 34,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 401,
@@ -448,7 +458,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 35,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 403,
@@ -462,7 +472,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 36,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
@@ -473,7 +483,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 37,
       "method": "GET",
       "path": "/api/notes",
       "status": 401,
@@ -487,7 +497,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 38,
       "method": "GET",
       "path": "/api/notes",
       "status": 403,
@@ -501,7 +511,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 39,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -530,7 +540,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 40,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -539,7 +549,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 41,
       "method": "GET",
       "path": "/api/store/notes/{id}",
       "status": 401,
@@ -553,7 +563,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 42,
       "method": "GET",
       "path": "/api/store/notes/{id}",
       "status": 403,
@@ -567,7 +577,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 43,
       "method": "GET",
       "path": "/api/store/notes/{id}",
       "status": 200,

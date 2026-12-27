@@ -15,14 +15,13 @@
 // OWN toolchain → serve the built bundle and the generated Hono backend (PGlite,
 // in-process) from ONE origin → drive it in headless Chromium — against
 // `test/e2e/fixtures/feliz-flutter-auth-ui/auth-ui.ddd`, with the backend's
-// DEV-STUB verifier registered.  The principal is chosen per browser context by
-// the `x-dev-claims` header, the behavioural tier's `DEV_CLAIMS`
-// mechanism (`cases.mjs`): every request the app makes carries it, so `/auth/me`
+// own verifier registered.  The principal is chosen per browser context by
+// a signed token, the behavioural tier's `RUNNER_CLAIMS`
+// mechanism (`principals.mjs`): every request the app makes carries it, so `/auth/me`
 // answers that principal from the real backend and the backend's own `requires`
 // on `approve` judges the same one the button mirrors.  Nothing is mocked on
-// the authenticated paths.  The one mock is the ANONYMOUS probe: the dev stub
-// authenticates every request by design, so "no session" is a `/auth/me` 401
-// fulfilled in the browser — the branch that renders the sign-in prompt.
+// the authenticated paths.  The ANONYMOUS probe sends no token, so
+// `/auth/me` answers 401 — the branch that renders the sign-in prompt.
 //
 // Per frontend, the assertion surface differs the way run-ui-flutter.mjs
 // already established: Feliz renders DOM (roles and text), Flutter renders to a
@@ -35,6 +34,8 @@
 //         LOOM_UI_MUTATE=<module.mjs> — mutation-proof seam, as in run-ui.mjs
 // Exit code is non-zero if any frontend errors or any probe fails.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
+import { bearer } from "../support/bearer.mjs";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -56,7 +57,7 @@ const FIXTURE = join(REPO, "test/e2e/fixtures/feliz-flutter-auth-ui/auth-ui.ddd"
 const FLUTTER = process.env.FLUTTER ?? "flutter";
 const npx = process.platform === "win32" ? "npx.cmd" : "npx";
 
-/** The three principals, as `x-dev-claims` payloads.  `id` differs per
+/** The three principals, as `user { … }` claims.  `id` differs per
  *  role so a probe that accidentally reuses a context is visible in the log. */
 const PRINCIPAL = {
   admin: { id: "u-admin", role: "admin" },
@@ -64,7 +65,7 @@ const PRINCIPAL = {
   viewer: { id: "u-viewer", role: "viewer" },
 };
 const claimsHeader = (p) => ({
-  "x-dev-claims": Buffer.from(JSON.stringify(p)).toString("base64"),
+  authorization: bearer(p),
 });
 
 /** The frontend deployable dir for each target: Feliz ships an `App.fsproj`,
@@ -139,11 +140,6 @@ async function visit(browser, origin, fw, principal, path, until) {
     }
   });
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
-  if (!principal) {
-    await page.route("**/api/auth/me", (route) =>
-      route.fulfill({ status: 401, contentType: "application/json", body: "{}" }),
-    );
-  }
   // Flutter routes by hash (`#/admin`), Feliz by path.
   await page.goto(fw === "flutter" ? `${origin}/#${path}` : `${origin}${path}`);
   const text = await pageText(page, fw, until);
@@ -290,9 +286,7 @@ async function runFrontend(fw) {
       await mutate.default({ genDir: out, frontendDir, caseName: fw });
     }
     const distDir = build(fw, frontendDir);
-    const { startServer } = await buildServerModule(findNodeDeployable(out), workDir, {
-      devStub: true,
-    });
+    const { startServer } = await buildServerModule(findNodeDeployable(out), workDir);
     server = await startServer({ distDir });
     const origin = `http://127.0.0.1:${server.port}`;
     process.stdout.write(`    stack on :${server.port}\n`);
@@ -431,6 +425,7 @@ let pass = 0;
 let fail = 0;
 let xfail = 0;
 let errored = 0;
+await startMockIssuer();
 for (const fw of frontends) {
   process.stdout.write(`\n▶ auth-ui on ${fw}  (${FIXTURE.slice(REPO.length + 1)})\n`);
   let out;

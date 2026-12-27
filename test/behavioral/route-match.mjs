@@ -88,8 +88,9 @@ export async function run() {
     }
 
     // A written pattern takes no request a route of the generator's own fits.
-    const PATTERN = /"text":"(place|area|deep) /;
+    const PATTERN = /"text":"(slug|place|area|deep) /;
     for (const [path, want] of [
+      ["/api/shop", '{"text":"slug shop"}'],
       ["/api/shop/orders", '{"text":"area shop"}'],
       ["/api/shop/other", '{"text":"place shop other"}'],
       ["/api/shop/other/part", '{"text":"deep shop"}'],
@@ -98,7 +99,9 @@ export async function run() {
       check("written pattern: " + path + " is its own", got.includes(want), { got, want });
     }
     for (const [path, status] of [
+      ["/api/audit_entries", 200],
       ["/api/audit_entries/" + ID, 404],
+      ["/api/orders", 200],
       ["/api/orders/" + ID, 404],
       ["/api/orders/" + ID + "/history", 404],
       ["/api/files/none", 404],

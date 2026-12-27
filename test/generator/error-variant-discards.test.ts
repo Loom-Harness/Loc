@@ -79,7 +79,9 @@ describe("an error variant discards the operation's writes", () => {
       "await accounts.save(changedAccount);",
     );
     const fn = slice(src, "export async function dispatchWithdrawAccount(", "\n}\n");
-    expectBefore(fn, "throw rollback;", "await deferredEvents.flush();");
+    // Thrown inside the transaction, so neither the write nor its event stays.
+    expectBefore(fn, "await work.transaction(async (work) => {", "throw rollback;");
+    expectBefore(fn, "throw rollback;", "\n  })");
   });
 
   it("python answers the error before repo.save", async () => {
