@@ -608,6 +608,8 @@ const hasRoute = (ctx: WalkContext, route: string): boolean =>
   ctx.pageRoutes === undefined ||
   [...ctx.pageRoutes.values()].includes(route);
 
+const isNavigation = (then: ExprIR): boolean => then.kind === "call" && then.name === "navigate";
+
 /** Where a form goes once a record of the aggregate routed under `segment` is
  *  created: its page, else its list, else nowhere, with the form emptied for the
  *  next one.  Asked where the ui's routes decide it; a frozen target opens the
@@ -984,7 +986,8 @@ function emitFormOfAggregate(
   const landing = thenArg ? undefined : landingOf(ctx, slug);
   const redirectStmt =
     thenArg && onSubmitJs === null
-      ? emitActionThen(thenArg, ctx)
+      ? // The form that stays on the page is emptied for the next record.
+        `${isNavigation(thenArg) ? "" : "form.reset(); "}${emitActionThen(thenArg, ctx)}`
       : landing === "list"
         ? `navigate("/${slug}")`
         : landing === "stay"

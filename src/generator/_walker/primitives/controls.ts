@@ -497,6 +497,9 @@ export function emitActionThen(then: ExprIR, ctx: WalkContext): string {
     const nav = tryRenderNavigateCall(then.name, then.args, ctx);
     if (nav !== undefined) return nav;
   }
+  // A named action (`then: close`) runs.  The frozen frameworks only name it.
+  if (then.kind === "action-ref" && ctx.target.framework === "react")
+    return `${emitExpr(then, ctx)}()`;
   return emitExpr(then, ctx);
 }
 
