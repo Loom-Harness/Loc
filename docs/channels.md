@@ -336,6 +336,9 @@ the poll and the claim are the per-event ones (node on drizzle picks one
 delivery row at a time, above):
 <!-- tracked: #6018 — a booted relay leg per backend asserting batch, claim and outage behaviour; `test/system/channel-delivery-policy-census.test.ts` holds the shared numbers and `test/system/outbox-retention-dead-letter.test.ts` the poll, dead-letter and retention -->
 
+- **Confirm.** On `platform: node` a RabbitMQ publish is done once the broker
+  has confirmed that it holds the message; one that is not confirmed within
+  10 seconds is published again, and the consumer's inbox drops the copy.
 - **Poll.** The relay drains the *pending* rows, `WHERE dispatched_at IS NULL
   AND dead_at IS NULL ORDER BY occurred_at`, 50 per pass every 500 ms. The
   partial index `_outbox_pending_idx` carries the same predicate, so the
