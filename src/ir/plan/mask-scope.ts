@@ -22,6 +22,8 @@ import type { LoweredFieldIR } from "../types/lowered.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { eventNames, eventsNamed } from "../util/events-named.js";
 import { fieldMask } from "../util/mask-of.js";
+import { sentHandler } from "./route-handler.js";
+import { startHandler, workflowStartFor } from "./workflow-start.js";
 
 /** A record whose fields a body can read or write. */
 interface Holder {
@@ -233,13 +235,20 @@ export function maskScope(
         }),
       );
     },
-    answerOf(name) {
-      const record = responses.find((r) => r.name === name);
-      if (record) return new Map(record.fields.map((f) => [f.name, entityLabel(record, f.name)]));
-      const others = elsewhere(name).flatMap((o) => [...(o.answerOf(name) ?? [])]);
-      if (others.length === 0) return undefined;
-      const named = (field: string) => others.filter(([f]) => f === field).map(([, l]) => l);
-      return new Map(others.map(([field]) => [field, join(named(field))] as const));
+    handlerOf(context, record, forOthers) {
+      const home = context === ctx.name ? ctx : contexts.find((c) => c.name === context);
+      const start = home && workflowStartFor(home, record);
+      const unit = home && (start ? startHandler(start) : sentHandler(home, record)?.handler);
+      if (!home || !unit) return undefined;
+      const same = forOthers === (opts.forOthers === true);
+      const asked = { ...opts, forOthers: forOthers ? (true as const) : undefined };
+      const known = home === ctx ? scope : scopes.get(home.name);
+      return {
+        unit,
+        scope: same
+          ? (known ?? maskScope(home, contexts, opts, scopes))
+          : maskScope(home, contexts, asked),
+      };
     },
     partOf(owner, member) {
       const entity = aggregates.get(owner) ?? parts.find((p) => p.name === owner);

@@ -686,7 +686,30 @@ describe("the answer of a sent query", () => {
     published query Info { product: Product id }
     queryHandler InfoHandler(q: Info): ProductResponse { let p = Product.get(q.product)  return p }
     published query Row { product: Product id }
-    queryHandler RowHandler(q: Row): Product { let p = Product.get(q.product)  return p }`;
+    queryHandler RowHandler(q: Row): Product { let p = Product.get(q.product)  return p }
+    published response Summary { title: string  c: int }
+    published query Cost { product: Product id }
+    queryHandler CostHandler(q: Cost): int requires currentUser.role == hr {
+      let p = Product.get(q.product)
+      return p.cost
+    }
+    published query Sum { product: Product id }
+    queryHandler SumHandler(q: Sum): Summary requires currentUser.role == hr {
+      let p = Product.get(q.product)
+      return Summary { title: p.title, c: p.cost }
+    }
+    published query Relay { product: Product id }
+    queryHandler RelayHandler(q: Relay): int requires currentUser.role == hr {
+      let c = send Cost { product: q.product }
+      return c
+    }
+    published query Echo { product: Product id  n: int }
+    queryHandler EchoHandler(q: Echo): int { return q.n }
+    published command Bump { product: Product id }
+    commandHandler BumpHandler(cmd: Bump): int requires currentUser.role == hr {
+      let p = Product.get(cmd.product)
+      return p.cost
+    }`;
   const takes = (at: string, body: string, answers = "") => `event Noted { n: int }
     error Bad { n: int }
     command Copy { product: ${at}Product id }
@@ -722,8 +745,28 @@ describe("the answer of a sent query", () => {
     ["a derived", `${read}  emit Noted { n: p.twice }`, "Product.cost"],
     ["a branch on it", `${read}  if p.cost > 5 { emit Noted { n: 1 } }`, "Product.cost"],
     ["a part", `${read}  for l in p.lines { emit Noted { n: l.n } }`, "Line.n"],
-  ])("is refused in an event when it is the masked field of %s", async (_, body, via) => {
-    expect(await views(body)).toEqual([`Views/CopyHandler: ${via}`]);
+    [
+      "a value a gated query answers",
+      "let c = send Src.Cost { product: cmd.product }  emit Noted { n: c }",
+      "Product.cost",
+    ],
+    [
+      "a record a gated query makes",
+      "let s = send Src.Sum { product: cmd.product }  emit Noted { n: s.c }",
+      "Product.cost",
+    ],
+    [
+      "a query that sends another",
+      "let c = send Src.Relay { product: cmd.product }  emit Noted { n: c }",
+      "Product.cost",
+    ],
+    [
+      "a query given it",
+      `${read}  let c = send Src.Echo { product: cmd.product, n: p.cost }  emit Noted { n: c }`,
+      "Product.cost",
+    ],
+  ])("is refused in an event when it is the masked field behind %s", async (_, body, via) => {
+    expect([...new Set(await views(body))]).toEqual([`Views/CopyHandler: ${via}`]);
   });
 
   it("is refused the same within one context", async () => {
@@ -731,6 +774,19 @@ describe("the answer of a sent query", () => {
     expect(await refusedIn(`${PRODUCT} ${takes("", own)}`, "event Other { n: int }")).toEqual([
       "Src/CopyHandler: Product.cost",
     ]);
+  });
+
+  it("is refused where a workflow passes on what a command answers", async () => {
+    const body = "let c = send Src.Bump { product: product }  emit Noted { n: c }";
+    const flow = `event Noted { n: int }  workflow Copy { create(product: Src.Product id) { ${body} } }`;
+    expect(await refusedIn(PRODUCT, flow)).toEqual(["Views/Copy.create(): Product.cost"]);
+  });
+
+  it("leaves the clear field of a record, and a value that was sent clear", async () => {
+    const sum = "let s = send Src.Sum { product: cmd.product }";
+    expect(await views(`${sum}  emit Noted { n: s.title.length }`)).toEqual([]);
+    const echo = "let c = send Src.Echo { product: cmd.product, n: 1 }";
+    expect(await views(`${echo}  emit Noted { n: c }`)).toEqual([]);
   });
 
   it("leaves a clear field, and one written `exposed(…)`", async () => {
@@ -742,9 +798,17 @@ describe("the answer of a sent query", () => {
   // deployable's; the bare name in the IR does not say which one is meant.
   const PLAIN =
     "aggregate Product { title: string  cost: int  contains lines: Line[]  entity Line { n: int  z: int } }";
-  const twoDeclare = async (first: boolean, body: string, answers = ""): Promise<string[]> => {
-    const src = `context Src has handlers { ${PRODUCT} }`;
-    const other = `context Other has handlers { ${PLAIN} }`;
+  const twoDeclare = async (
+    first: boolean,
+    body: string,
+    answers = "",
+    swapped = false,
+  ): Promise<string[]> => {
+    const [mine, theirs] = swapped
+      ? [PRODUCT.replaceAll(MASK, ""), PLAIN.replaceAll(": int", `: int ${MASK}`)]
+      : [PRODUCT, PLAIN];
+    const src = `context Src has handlers { ${mine} }`;
+    const other = `context Other has handlers { ${theirs} }`;
     const { model: ast, errors } = await parseString(`system S {
       roles { hr }
       user { id: guid  role: string }
@@ -779,6 +843,14 @@ describe("the answer of a sent query", () => {
     expect(await twoDeclare(first, fails, ": int or Bad")).toEqual([
       "Views/CopyHandler: Product.cost",
     ]);
+  });
+
+  it.each([
+    true,
+    false,
+  ])("is judged by the context it was sent to alone (first: %s)", async (first) => {
+    const mine = (await twoDeclare(first, `${read}  emit Noted { n: p.cost }`, "", true)).join();
+    expect(mine).toBe("");
   });
 
   it("cannot be of a name the body's own context declares: one deployable hosts both", async () => {
