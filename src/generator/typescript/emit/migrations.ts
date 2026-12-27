@@ -192,26 +192,27 @@ function renderRuntimeGrants(
   sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,
   tables: SystemTables,
 ): string {
-  const schemaOf = new Map<string, string>();
-  for (const h of chains) {
-    for (const m of h.migrations) {
-      for (const t of m.next.tables) schemaOf.set(t.name, t.schema ?? "public");
-    }
-  }
   const rows: { schema: string; table: string; revoke: string[] }[] = [];
-  for (const sd of sys?.subdomains ?? []) {
-    for (const ctx of sd.contexts) {
-      for (const agg of ctx.aggregates) {
-        const revoke = [
-          ...(refusesAlways(agg, "update") ? ["UPDATE"] : []),
-          ...(refusesAlways(agg, "delete") ? ["DELETE"] : []),
-        ];
-        const table = aggregateTableName(agg, ctx.aggregates);
-        const schema = schemaOf.get(table);
-        if (revoke.length === 0 || schema === undefined) continue;
-        if (!rows.some((r) => r.schema === schema && r.table === table)) {
-          rows.push({ schema, table, revoke });
-        }
+  const contexts = (sys?.subdomains ?? []).flatMap((sd) => sd.contexts);
+  for (const chain of chains) {
+    // The deployable's own chain holds no aggregate.  A context's tables are its
+    // chain's, as the last generation leaves them: another context may keep a
+    // table of the same name.
+    const ctx = chain.kind === "context" && contexts.find((c) => c.name === chain.name);
+    if (!ctx) continue;
+    const stored = chain.migrations.at(-1)?.next.tables ?? [];
+    for (const agg of ctx.aggregates) {
+      const revoke = [
+        ...(refusesAlways(agg, "update") ? ["UPDATE"] : []),
+        ...(refusesAlways(agg, "delete") ? ["DELETE"] : []),
+      ];
+      const table = stored.find((t) => t.name === aggregateTableName(agg, ctx.aggregates));
+      if (
+        revoke.length > 0 &&
+        table &&
+        !rows.some((r) => r.table === table.name && r.schema === (table.schema ?? "public"))
+      ) {
+        rows.push({ schema: table.schema ?? "public", table: table.name, revoke });
       }
     }
   }
