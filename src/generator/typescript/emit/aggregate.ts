@@ -740,7 +740,7 @@ function renderEntity(
       ops.push(`  ${checkName}(${params}): void {`);
       const checkBody = renderTsStatements(
         opBody,
-        emitProvenance,
+        emitProvenance && e.functions,
         {
           emitTrace,
           aggregate: e.name,
@@ -840,15 +840,18 @@ function renderEntity(
           }
         : {}),
     };
-    const chunks = renderTsStatementChunks(opBody, emitProvenance, bodyCtx, MODULE_BODY).map(
-      (chunk, i) => {
-        const s = opBody[i]!;
-        const field = s.kind === "assign" ? s.target.segments[0] : undefined;
-        return field !== undefined && patched.includes(field)
-          ? `    if (__carries.${field} !== false) {\n${chunk}\n    }`
-          : chunk;
-      },
-    );
+    const chunks = renderTsStatementChunks(
+      opBody,
+      emitProvenance && e.functions,
+      bodyCtx,
+      MODULE_BODY,
+    ).map((chunk, i) => {
+      const s = opBody[i]!;
+      const field = s.kind === "assign" ? s.target.segments[0] : undefined;
+      return field !== undefined && patched.includes(field)
+        ? `    if (__carries.${field} !== false) {\n${chunk}\n    }`
+        : chunk;
+    });
     const body = chunks.join("\n");
     if (opFragments && chunks.length > 0) {
       // Expression-level marks (span-tracking-emission.md)
@@ -1113,7 +1116,7 @@ function renderEntity(
             .join(", ")}): void {`,
           renderTsStatements(
             esCreate.statements,
-            emitProvenance,
+            emitProvenance && e.functions,
             {
               emitTrace,
               aggregate: e.name,
@@ -1221,7 +1224,7 @@ function renderEntity(
                 ].join(", ")}): void {`,
                 renderTsStatements(
                   e.createBody,
-                  emitProvenance,
+                  emitProvenance && e.functions,
                   {
                     emitTrace,
                     aggregate: e.name,
@@ -1342,7 +1345,7 @@ function renderEntity(
     ap,
     body: renderTsStatements(
       ap.statements,
-      emitProvenance,
+      emitProvenance && e.functions,
       { emitTrace, aggregate: e.name, unprinted, op: `apply(${ap.event})`, eventSourced: true },
       foldCtx,
     ),

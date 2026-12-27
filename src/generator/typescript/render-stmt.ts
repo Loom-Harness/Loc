@@ -1,6 +1,7 @@
 import type {
   BoundedContextIR,
   ExprIR,
+  FunctionIR,
   MessageIR,
   PathIR,
   ProvSite,
@@ -99,6 +100,10 @@ export interface TraceCtx {
 
 const NO_TRACE: TraceCtx = { emitTrace: false, aggregate: "", op: "" };
 
+/** Whether write sites record their lineage: the functions of the entity that
+ *  writes, whose reads of the row the inputs list, or `false`. */
+export type Lineage = false | readonly FunctionIR[];
+
 /** When `emitProvenance` is true, instrumented write-sites (statements
  *  carrying a `prov` snapshot) build a `ProvLineage` and route it to the
  *  co-located backing field + the `_provTraces` history buffer.  When
@@ -107,7 +112,7 @@ const NO_TRACE: TraceCtx = { emitTrace: false, aggregate: "", op: "" };
  *  before every precondition's throw. */
 export function renderTsStatements(
   stmts: StmtIR[],
-  emitProvenance = false,
+  emitProvenance: Lineage = false,
   traceCtx: TraceCtx = NO_TRACE,
   exprCtx?: TsRenderContext,
   /** Under a tenancy, the tenant an appended `AuditEntry` belongs to, as the
@@ -126,7 +131,7 @@ export function renderTsStatements(
  *  `statementSubRegions` below. */
 export function renderTsStatementChunks(
   stmts: StmtIR[],
-  emitProvenance = false,
+  emitProvenance: Lineage = false,
   traceCtx: TraceCtx = NO_TRACE,
   exprCtx?: TsRenderContext,
 ): string[] {
@@ -234,7 +239,7 @@ export function statementExprMarks(s: StmtIR, chunk: string): ChunkMark[] {
  *  under — absent everywhere except a body whose bare names resolve through a
  *  scope of its own (a domain-service operation's sibling calls). */
 function tsStmtTarget(
-  emitProvenance: boolean,
+  emitProvenance: Lineage,
   traceCtx: TraceCtx,
   exprCtx?: TsRenderContext,
   auditOwner?: string,
@@ -525,13 +530,15 @@ function withTrace(
   prov: ProvSite | undefined,
   target: PathIR,
   value: ExprIR,
-  emitProvenance: boolean,
+  emitProvenance: Lineage,
   index: number,
   targetType?: TypeIR,
 ): string {
   if (!emitProvenance || !prov) return base;
   const targetLit = JSON.stringify(prov.target);
-  const inputs = collectLeaves(value, renderTsExpr)
+  const inputs = collectLeaves(value, renderTsExpr, [], (name) =>
+    emitProvenance.find((f) => f.name === name),
+  )
     .map((l) => `{ path: ${JSON.stringify(l.path)}, value: ${tsLineageValue(l.value, l.type)} }`)
     .join(", ");
   const { tmp, lin } = provTempNames(index);

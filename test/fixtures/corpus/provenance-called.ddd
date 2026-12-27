@@ -1,0 +1,38 @@
+// The inputs of a provenanced write whose rule calls a `function`
+// (provenance.md): the lineage lists the arguments the rule names and the
+// fields the function reads by itself, through a second function too.
+system CalledInputs {
+  subdomain Ordering {
+    context Ordering has handlers {
+      aggregate Order has crud {
+        price: int
+        fee: int
+        total: int provenanced
+        function calc(q: int): int = q * price + surcharge()
+        function surcharge(): int = fee
+        operation order(q: int) { total := calc(q) }
+      }
+    }
+  }
+  api OrderingApi has routes(of: Ordering)
+  storage primary { type: postgres }
+  resource orderingState { for: Ordering, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Ordering]
+    dataSources: [orderingState]
+    serves: OrderingApi
+    port: 4000
+  }
+
+  test e2e "a lineage lists what the called functions read" against d {
+    let o = OrderingApi.createOrder(price: 10, fee: 3, total: 0)
+    OrderingApi.orderOrder(id: o.id, q: 4)
+    let read = OrderingApi.getOrderById(id: o.id)
+    expect(read.total.value).toBe(43)
+    expect(read.total.lineage.inputs.length).toBe(3)
+    expect(read.total.lineage.inputs.where(i => i.path == "q").first().value).toBe(4)
+    expect(read.total.lineage.inputs.where(i => i.path == "price").first().value).toBe(10)
+    expect(read.total.lineage.inputs.where(i => i.path == "fee").first().value).toBe(3)
+  }
+}

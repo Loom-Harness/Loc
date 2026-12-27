@@ -109,7 +109,7 @@ export function observerMethodLines(
       const bodies = observersAt(agg, event).flatMap((o) => {
         const stmts = renderTsStatements(
           o.body,
-          emitProvenance,
+          emitProvenance && agg.functions,
           undefined,
           MODULE_BODY,
           auditOwner,

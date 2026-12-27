@@ -28,7 +28,7 @@
 // value), so it lives here rather than being restated four times.
 // ---------------------------------------------------------------------------
 
-import type { ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
+import type { ExprIR, FunctionIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { lineageInputs } from "../../ir/util/lineage-inputs.js";
 
 /** One snapshotted leaf input of a provenanced write's RHS. */
@@ -57,8 +57,9 @@ export function collectLeaves(
   e: ExprIR,
   render: (e: ExprIR) => string,
   out: ProvLeaf[] = [],
+  functionOf?: (name: string) => FunctionIR | undefined,
 ): ProvLeaf[] {
-  for (const x of lineageInputs(e)) {
+  for (const x of lineageInputs(e, functionOf)) {
     const type = x.kind === "ref" ? x.type : x.kind === "member" ? x.memberType : undefined;
     out.push({ path: leafPath(x), value: render(x), type });
   }

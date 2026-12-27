@@ -339,3 +339,37 @@ describe("a migration that copies a masked value", () => {
     ]);
   });
 });
+
+describe("a provenanced write through a function", () => {
+  const written = (functions: string, value: string) =>
+    leaks(
+      "",
+      `total: int provenanced
+      ${functions}
+      operation order(q: int) { total := ${value} }`,
+    );
+
+  it.each([
+    ["a masked field the function reads", "function calc(q: int): int = q * pay", "calc(q)"],
+    [
+      "one read through a second function",
+      "function calc(q: int): int = q + base()  function base(): int = pay",
+      "calc(q)",
+    ],
+    ["one read behind `this`", "function calc(q: int): int = q * this.pay", "this.calc(q)"],
+  ])("is refused: %s", async (_, functions, call) => {
+    expect(await written(functions, `exposed(${call})`)).toEqual(["Emp.pay"]);
+  });
+
+  it("is admitted where the function reads nothing hidden, or through a `let`", async () => {
+    expect(await written("function calc(q: int): int = q * rate", "calc(q)")).toEqual([]);
+    expect(
+      await leaks(
+        "",
+        `total: int provenanced
+      function calc(q: int): int = q * pay
+      operation order(q: int) { let v = exposed(calc(q))  total := v }`,
+      ),
+    ).toEqual([]);
+  });
+});

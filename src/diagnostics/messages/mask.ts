@@ -48,11 +48,11 @@ export const messages = {
     `'${p.target}' (workflow state cannot carry one), or accept this one write with \`exposed(…)\`.`,
   "loom.mask-flow#lineage": (p: { unit: unknown; via: unknown; target: unknown }) =>
     `'${p.unit}' writes the provenanced field '${p.target}' from '${p.via}', which is \`internal\` or \`secret\`. ` +
-    `A read serves '${p.target}' with its lineage, which lists every value it was computed from, so each caller would read '${p.via}' there. ` +
+    `A read serves '${p.target}' with its lineage, which lists every value it was computed from, the fields a called function reads among them, so each caller would read '${p.via}' there. ` +
     `Mark '${p.target}' \`internal\` or \`secret\` too, or compute it from served values.`,
   "loom.mask-flow#lineage-masked": (p: { unit: unknown; via: unknown; target: unknown }) =>
     `'${p.unit}' writes the provenanced field '${p.target}', and a read serves that field with its lineage, which lists ` +
-    `each value the assigned expression names. Among them is the \`mask unless\` field '${p.via}', so every caller would ` +
+    `each value the assigned expression names and each field a function it calls reads. Among them is the \`mask unless\` field '${p.via}', so every caller would ` +
     `read it there. \`exposed(…)\` accepts only the computed value. Compute the value into a \`let\` first and assign ` +
     `that, use a field that is not \`provenanced\`, or mark '${p.target}' \`internal\` or \`secret\`.`,
   "loom.mask-flow#sent": (p: { unit: unknown; via: unknown; target: unknown }) =>
