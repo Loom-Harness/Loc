@@ -172,10 +172,8 @@ function enumUnion(name: string, ctx: EnrichedBoundedContextIR): string {
 
 /** MikroORM type + Row TS type for a primitive — the `Codec` fact's column,
  *  spelled by `mikroScalar`. */
-function primTypes(name: string): MikroScalar {
-  return name === "duration"
-    ? { mikro: "string", ts: "string" }
-    : mikroScalar(name as CodecPrimitive);
+function primTypes(t: Extract<TypeIR, { kind: "primitive" }>): MikroScalar {
+  return t.name === "duration" ? { mikro: "string", ts: "string" } : mikroScalar(t);
 }
 
 /** The `fieldName` of a property stored in `column`: `undefined` where MikroORM
@@ -210,7 +208,7 @@ function mikroColumn(c: StoredColumn, ctx: EnrichedBoundedContextIR): MikroColum
     return { ...base, mikroType: "json", tsType: docFieldType(type, ctx), jsonArray: true };
   switch (type.kind) {
     case "primitive": {
-      const { mikro, ts, columnType } = primTypes(type.name);
+      const { mikro, ts, columnType } = primTypes(type);
       return { ...base, mikroType: mikro, tsType: ts, columnType };
     }
     case "enum": {
@@ -234,7 +232,7 @@ function mikroColumn(c: StoredColumn, ctx: EnrichedBoundedContextIR): MikroColum
         return { ...base, mikroType: "string", tsType, array: true };
       }
       if (element.kind === "primitive") {
-        const { mikro, ts, columnType } = primTypes(element.name);
+        const { mikro, ts, columnType } = primTypes(element);
         return {
           ...base,
           mikroType: mikro,
@@ -904,7 +902,10 @@ function builtinRowEntity(
     json: "json",
   };
   const fields = descriptor.fields.map((f): MikroColumn => {
-    const scalar = mikroScalar(scalars[f.type as keyof typeof scalars]);
+    const scalar = mikroScalar({
+      kind: "primitive",
+      name: scalars[f.type as keyof typeof scalars],
+    });
     return {
       prop: f.name,
       mikroType: f.hiddenKeys ? "jsonb" : scalar.mikro,

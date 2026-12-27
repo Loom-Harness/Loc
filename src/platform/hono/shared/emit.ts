@@ -56,7 +56,9 @@ import { principalIdType } from "../../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
+import type { FieldRejectionReason } from "../../../ir/util/wire-policy.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
+import { MONEY_SIZE, sizeDescription } from "../../../util/exact-decimal.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 import { projectPackageName } from "../../../util/system-namespace.js";
@@ -2990,7 +2992,14 @@ export function generateTypeScriptForContexts(
       authRequired && tenantContextPlan(system.sys, system.deployable.contextNames, source).gate;
     out.set(NODE_FILES.fileAddress, renderFileAddress(switches ? source : undefined));
   }
-  const importsMoneySchema = [...out.values()].some((c) => c.includes("import { moneySchema }"));
+  const wireSchemas = new Set(
+    [...out.values()].flatMap((c) => [
+      ...(/import \{([^}]*)\} from "[^"]*\/schemas"/.exec(c)?.[1]?.match(/\w+/g) ?? []),
+    ]),
+  );
+  const importsMoneySchema = ["moneySchema", "exactDecimal", "exactNumber", "exactMember"].some(
+    (n) => wireSchemas.has(n),
+  );
   const projectImportsDecimalJs =
     projectUsesMoney ||
     importsMoneySchema ||
@@ -3023,7 +3032,14 @@ export function generateTypeScriptForContexts(
   // the project uses money so non-money projects' tsc surface stays
   // identical.
   if (projectUsesMoney || importsMoneySchema) {
-    out.set(NODE_FILES.libSchemas, LIB_SCHEMAS_MONEY_TS);
+    out.set(
+      NODE_FILES.libSchemas,
+      renderLibSchemas({
+        text: wireSchemas.has("exactDecimal"),
+        number: wireSchemas.has("exactNumber") || wireSchemas.has("exactMember"),
+        member: wireSchemas.has("exactMember"),
+      }),
+    );
   }
   out.set("tsconfig.json", projectTsconfigJson(!!sourcemap));
   out.set("tsup.config.ts", renderTsupConfig(jobEntries(jobs).map((j) => j.file)));
@@ -3358,58 +3374,78 @@ export default defineConfig({
 
 // Shared primitive-schema helpers — emitted to `lib/schemas.ts` when
 // the project uses money.  Single canonical wire-shape for the
-// money primitive: parses a decimal-formatted string, surfaces parse
-// failures as typed Zod issues (so bad input becomes a typed 400, not
-// an uncaught throw → 500), and exposes the parsed `Decimal`
-// instance to route handlers.  Routes reference `moneySchema` rather
-// than redeclaring the chain at every field site.
-export const LIB_SCHEMAS_MONEY_TS = `// Auto-generated.  Do not edit by hand.
-import Decimal from "decimal.js";
-import { z } from "@hono/zod-openapi";
-
-/**
- * Wire schema for the \`money\` primitive.
- *
- * Inbound JSON: a decimal-formatted string (\`"123.4500"\`).  Parses
- * to a \`decimal.js\` Decimal instance.  Format violations and parse
- * failures both surface as typed Zod issues — invalid input becomes
- * a 400 with the field name attached, not an uncaught throw.
- */
-export const moneySchema = z.string().openapi({ format: "decimal" }).transform((s: string, ctx: any) => {
-  if (!${TS_MONEY_GRAMMAR}.test(s)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: \`${fieldValuePrefix("money-grammar")}: \${JSON.stringify(s)}\`,
-      params: { ${TS_RUNTIME.issueCode}: ${JSON.stringify(fieldCode("money-grammar"))}, ${TS_RUNTIME.issueValues}: { value: s } },
-    });
-    return z.NEVER;
-  }
-  // RANGE, not format: the grammar above already passed, and what is left is a
-  // magnitude question the COLUMN answers.  Without this a 40-digit price is a
-  // well-formed decimal string every parser accepts, so it reached
-  // ${tsMoneyColumnLabel()} and the DATABASE refused it
-  // — a 500 for a client fault.  Counted on the digits
-  // rather than computed, so a value too large to hold is never constructed.
-  if (s.replace(/^-/, "").split(".")[0]!.replace(/^0+(?=\\d)/, "").length > ${tsMoneyIntegerDigits()}) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: \`${fieldValuePrefix("money-range")}: \${JSON.stringify(s)}\`,
-      params: { ${TS_RUNTIME.issueCode}: ${JSON.stringify(fieldCode("money-range"))}, ${TS_RUNTIME.issueValues}: { value: s } },
-    });
-    return z.NEVER;
-  }
-  try {
-    return ${numericEncode(TS_NUMERIC, "money", "find-param", "s")};
-  } catch {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: \`${fieldValuePrefix("money-grammar")}: \${JSON.stringify(s)}\`,
-      params: { ${TS_RUNTIME.issueCode}: ${JSON.stringify(fieldCode("money-grammar"))}, ${TS_RUNTIME.issueValues}: { value: s } },
-    });
-    return z.NEVER;
-  }
-});
-`;
+// The exact decimals of a request: `money` and `decimal(p, s)`.  A value that is
+// none, or that the column could only hold by dropping digits, is a typed zod
+// issue on its field, never a rounded value or a driver error.
+export function renderLibSchemas(used: {
+  readonly text: boolean;
+  readonly number: boolean;
+  readonly member: boolean;
+}): string {
+  const issue = (reason: FieldRejectionReason, values: string): string =>
+    `refuse(\`${fieldValuePrefix(reason)}\`, ${JSON.stringify(fieldCode(reason))}, ${values})`;
+  return lines(
+    "// Auto-generated.  Do not edit by hand.",
+    'import Decimal from "decimal.js";',
+    'import { z } from "@hono/zod-openapi";',
+    "",
+    "/** The text of an exact decimal, refused when it is none or has more digits than",
+    " *  `precision` and `scale` hold.  Counted on the digits, so a value too large to",
+    " *  hold is never constructed; trailing zeros are no digits. */",
+    "function readExact(s: string, precision: number, scale: number, money: boolean, ctx: any): Decimal {",
+    "  const refuse = (message: string, code: string, values: object): never => {",
+    "    ctx.addIssue({",
+    "      code: z.ZodIssueCode.custom,",
+    "      message: `${message}: ${JSON.stringify(s)}`,",
+    `      params: { ${TS_RUNTIME.issueCode}: code, ${TS_RUNTIME.issueValues}: { value: s, ...values } },`,
+    "    });",
+    "    return z.NEVER;",
+    "  };",
+    `  if (!${TS_MONEY_GRAMMAR}.test(s)) return ${issue("money-grammar", "{}")};`,
+    '  const [whole = "", fraction = ""] = s.replace(/^-/, "").split(".");',
+    '  if (whole.replace(/^0+/, "").length > precision - scale)',
+    `    return money ? ${issue("money-range", "{}")} : ${issue("decimal-range", "{}")};`,
+    `  if (fraction.replace(/0+$/, "").length > scale) return ${issue("decimal-scale", "{ scale }")};`,
+    "  return new Decimal(s);",
+    "}",
+    "",
+    (used.text || used.number) && [
+      "const sized = (precision: number, scale: number): string =>",
+      `  \`${sizeDescription({ precision: "${precision}", scale: "${scale}" })}\`;`,
+      "",
+    ],
+    used.text && [
+      "/** An exact decimal sent as text: `decimal(precision, scale)`.  A query parameter",
+      " *  of a size that a JSON number carries is published as a number. */",
+      'export const exactDecimal = (precision: number, scale: number, published?: "number") =>',
+      "  z",
+      "    .string()",
+      '    .openapi({ ...(published ? { type: published } : { format: "decimal" }), description: sized(precision, scale) })',
+      "    .transform((s: string, ctx: any) => readExact(s, precision, scale, false, ctx));",
+      "",
+    ],
+    used.number && [
+      "/** An exact decimal small enough for a JSON number. */",
+      "export const exactNumber = (precision: number, scale: number) =>",
+      "  z",
+      "    .number()",
+      "    .openapi({ description: sized(precision, scale) })",
+      "    .transform((n: number, ctx: any) => readExact(new Decimal(n).toFixed(), precision, scale, false, ctx));",
+      "",
+    ],
+    used.member && [
+      "/** `exactNumber` in a schema a response shares: the server answers a number there. */",
+      "export const exactMember = (precision: number, scale: number) =>",
+      "  exactNumber(precision, scale) as unknown as z.ZodType<Decimal & { toJSON(): number }, number>;",
+      "",
+    ],
+    '/** Wire schema of `money`: the text of a `decimal(19, 4)` (`"123.4500"`). */',
+    'export const moneySchema = z.string().openapi({ format: "decimal" }).transform((s: string, ctx: any) =>',
+    `  readExact(s, ${MONEY_SIZE.precision}, ${MONEY_SIZE.scale}, true, ctx),`,
+    ");",
+    "",
+  );
+}
 
 /** `debugImports` — (Node debug wiring, `--sourcemap`
  *  only): once `addTsExtensionsForNodeDebug` suffixes relative imports with

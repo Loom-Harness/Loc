@@ -3,8 +3,9 @@
 // row and for the store that reads shared fields no event has filled.
 
 import { numericEncode } from "../../../generator/_numeric/target.js";
-import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { TS_NUMERIC, tsExact } from "../../../generator/typescript/numeric-codec.js";
 import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
+import { sizeOf } from "../../../ir/enrich/codec.js";
 import { type FoldRowSeed, foldRowSeeds } from "../../../ir/plan/index.js";
 import { isFlattenedValueObject, voLeaves } from "../../../ir/plan/value-object-columns.js";
 import type { EnrichedBoundedContextIR, ProjectionIR, TypeIR } from "../../../ir/types/loom-ir.js";
@@ -121,7 +122,7 @@ export function toColumn(t: TypeIR | undefined, value: string): string {
   }
   const p = t;
   if (p?.kind !== "primitive") return value;
-  if (p.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-write", value);
+  if (p.name === "money") return tsExact(sizeOf(p), "repo-write", value);
   if (p.name === "decimal") return numericEncode(TS_NUMERIC, "decimal", "repo-write", value);
   return value;
 }

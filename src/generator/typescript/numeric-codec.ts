@@ -1,10 +1,9 @@
-import { moneyWire } from "../../ir/enrich/codec.js";
+import { isNumberSized } from "../../ir/enrich/codec.js";
 import { lines } from "../../util/code-builder.js";
+import { type DecimalSize, MONEY_SIZE } from "../../util/exact-decimal.js";
 import type { NumericTarget } from "../_numeric/target.js";
 import { tsMoneyColumnLabel, tsMoneyIntegerDigits } from "./codec-spelling.js";
 import { T } from "./ts-symbols.js";
-
-const MONEY_WIRE_SCALE = moneyWire().scale;
 
 // ---------------------------------------------------------------------------
 // TypeScript's `NumericTarget` (M-T9.36) — the ONE place `.toFixed(4)` /
@@ -20,31 +19,6 @@ const MONEY_WIRE_SCALE = moneyWire().scale;
 
 export const TS_NUMERIC: NumericTarget = {
   lang: "typescript",
-  money: {
-    // Drizzle's `numeric()` column reads back as a STRING at runtime;
-    // `new Decimal(...)` consumes it without precision loss (money does NOT
-    // hydrate lossy through JS `number` the way `decimal` does).
-    "repo-read": (e) => `new ${T.Decimal}(${e})`,
-    // The inbound wire boundary (`moneySchema`, emitted to every generated
-    // project's `lib/schemas.ts` — `hono/shared/emit.ts`): a validated
-    // decimal-formatted STRING parses the same way a stored column does.
-    "find-param": (e) => `new ${T.Decimal}(${e})`,
-    // Domain value is already a `Decimal` instance — format to the FIXED
-    // wire scale (RS-12): decimal.js `.toJSON()` strips trailing zeros
-    // (`"12.50"` → `"12.5"`), so every dto-map / operation-scalar-return
-    // boundary formats explicitly instead.
-    "dto-map": (e) => `${e}.toFixed(${MONEY_WIRE_SCALE}, ${T.Decimal}.ROUND_HALF_EVEN)`,
-    // Rounds to the column's scale and refuses a value the column cannot hold
-    // (`renderStoredNumbers`).
-    "repo-write": (e) => `${T.storedMoney}(${e})`,
-    // A query-time projection reads a RAW driver value (not yet a `Decimal`
-    // instance) for an aggregate select or a GROUP BY key — re-wrap before
-    // formatting to the same fixed scale the per-row `dto-map` path uses
-    // (#2549: an aggregate/grouped read must not disagree with the
-    // aggregate's own `toWire`).
-    "projection-read": (e) =>
-      `new ${T.Decimal}(${e}).toFixed(${MONEY_WIRE_SCALE}, ${T.Decimal}.ROUND_HALF_EVEN)`,
-  },
   decimal: {
     // `numeric` (decimal) columns hydrate lossy through JS `number` by
     // design — money exists precisely for the case that can't afford this.
@@ -66,6 +40,40 @@ export const TS_NUMERIC: NumericTarget = {
   },
 };
 
+type ExactBoundary = "repo-read" | "find-param" | "dto-map" | "repo-write" | "projection-read";
+
+/** An exact decimal (`money`, or a `decimal(p, s)` of `size`) at one boundary.
+ *
+ *   - `repo-read` / `find-param`: a column's or a request's own text or number
+ *     becomes a `Decimal`; the driver reads `numeric` as a string, so nothing is
+ *     lost on the way.
+ *   - `dto-map`: the FIXED wire scale (RS-12), because decimal.js drops trailing
+ *     zeros; a size a JSON number carries exactly crosses as one.
+ *   - `repo-write`: rounded half-even to the column's scale, and refused when the
+ *     column cannot hold it (`renderStoredNumbers`).
+ *   - `projection-read`: a raw driver value, wrapped first, then as `dto-map`, so an
+ *     aggregate read spells an amount as the row read does. */
+export function tsExact(size: DecimalSize, boundary: ExactBoundary, e: string): string {
+  const { precision, scale } = size;
+  const wire = (d: string): string =>
+    isNumberSized(size)
+      ? `${d}.toDecimalPlaces(${scale}, ${T.Decimal}.ROUND_HALF_EVEN).toNumber()`
+      : `${d}.toFixed(${scale}, ${T.Decimal}.ROUND_HALF_EVEN)`;
+  switch (boundary) {
+    case "repo-read":
+    case "find-param":
+      return `new ${T.Decimal}(${e})`;
+    case "dto-map":
+      return wire(e);
+    case "projection-read":
+      return wire(`new ${T.Decimal}(${e})`);
+    case "repo-write":
+      return precision === MONEY_SIZE.precision && scale === MONEY_SIZE.scale
+        ? `${T.storedMoney}(${e})`
+        : `${T.storedExact}(${e}, ${precision}, ${scale})`;
+  }
+}
+
 /** The functions of `kernel/stored-numbers.ts` that `module` imports. */
 export function storedNumberFunctions(module: string): string[] {
   const clause = /import \{([^}]*)\} from "[^"]*\/stored-numbers";/.exec(module)?.[1] ?? "";
@@ -85,6 +93,7 @@ export function storedNumberFunctions(module: string): string[] {
  *  money does not depend on decimal.js. */
 export function renderStoredNumbers(used: ReadonlySet<string>): string {
   const money = used.has("storedMoney");
+  const exact = used.has("storedExact");
   return lines(
     "// Auto-generated.",
     "",
@@ -101,14 +110,24 @@ export function renderStoredNumbers(used: ReadonlySet<string>): string {
       "  return String(finite(value));",
       "}",
     ],
+    exact && [
+      "",
+      `/** The text an exact decimal column of \`precision\` digits stores, rounded half-even to`,
+      " *  `scale`; a value with more integer digits than the column is refused. */",
+      `export function storedExact(value: ${T.Decimal}, precision: number, scale: number): string {`,
+      `  const rounded = finite(value).toDecimalPlaces(scale, ${T.Decimal}.ROUND_HALF_EVEN);`,
+      `  if (rounded.abs().gte(\`1e\${precision - scale}\`)) throw ${T.DomainError}.arithmeticOverflow();`,
+      "  return rounded.toFixed(scale);",
+      "}",
+    ],
     money && [
       "",
       `/** The text a \`money\` column (${tsMoneyColumnLabel()}) stores, rounded half-even to`,
       " *  its scale; a value with more integer digits than the column is refused. */",
       `export function storedMoney(value: ${T.Decimal}): string {`,
-      `  const rounded = finite(value).toDecimalPlaces(${MONEY_WIRE_SCALE}, ${T.Decimal}.ROUND_HALF_EVEN);`,
+      `  const rounded = finite(value).toDecimalPlaces(${MONEY_SIZE.scale}, ${T.Decimal}.ROUND_HALF_EVEN);`,
       `  if (rounded.abs().gte("1e${tsMoneyIntegerDigits()}")) throw ${T.DomainError}.arithmeticOverflow();`,
-      `  return rounded.toFixed(${MONEY_WIRE_SCALE});`,
+      `  return rounded.toFixed(${MONEY_SIZE.scale});`,
       "}",
     ],
     used.has("storable") && [

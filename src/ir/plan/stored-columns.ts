@@ -24,7 +24,7 @@
 
 import type { TypeIR } from "../types/loom-ir.js";
 import type { ColumnType } from "../types/migrations-ir.js";
-import { idColumn, scalarCodec } from "../util/codec.js";
+import { idColumn, primitiveCodec } from "../util/codec.js";
 import { type ColumnField, columnOf, valueColumn } from "../util/column-name.js";
 import { isRefCollectionType } from "../util/ref-collection.js";
 import { isValueCollectionType } from "../util/value-collections.js";
@@ -121,7 +121,7 @@ export function lineageColumn(field: {
 export function columnTypeOf(t: TypeIR): ColumnType {
   switch (t.kind) {
     case "primitive":
-      return scalarCodec(t.name).column;
+      return primitiveCodec(t).column;
     case "id":
       return idColumn();
     case "enum":
