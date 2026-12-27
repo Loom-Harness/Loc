@@ -45,7 +45,7 @@ import { validateEventKeys } from "./checks/event-key-checks.js";
 import { validateEventDefaults, validateEventStreamReads } from "./checks/event-stream-checks.js";
 import { validateEventLogStarts } from "./checks/eventlog-start-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
-import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
+import { validateFrozenTargets, warnExperimentalTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
 import { validateOneHandlerPerRecord } from "./checks/handler-bus-checks.js";
 import { validateHandlerUnionAnswer } from "./checks/handler-union-answer-checks.js";
@@ -418,6 +418,7 @@ function validateLoomModelIn(
     // the capability table (`src/util/target-capabilities.ts`).
     perTenancy(sys, diags, validateTargetCapabilities);
     perTenancy(sys, diags, validateFrozenTargets);
+    warnExperimentalTargets(sys, diags);
     perTenancy(sys, diags, validateBrokerEventMasks);
     perTenancy(sys, diags, validateAnonymousRoutes);
     perTenancy(sys, diags, validateDisclosures);
