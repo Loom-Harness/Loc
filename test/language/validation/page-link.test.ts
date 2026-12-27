@@ -97,3 +97,41 @@ describe("typed page links — lowering", () => {
     });
   });
 });
+
+describe("typed page links — a page named like a primitive or a component", () => {
+  const PAGES = `component Panel() { body: Text { "c" } }
+    page Button { route: "/button"  body: Text { "b" } }
+    page Panel { route: "/panel"  body: Text { "p" } }`;
+
+  it("is the page where a link target is written, and the primitive elsewhere", async () => {
+    const model = await parseValid(
+      sys(`${PAGES}
+        page Board { route: "/board"
+          action go() { navigate(Button()) }
+          body: Stack { Anchor { "a", to: Panel() }, Button { "b", onClick: go }, Panel() } }`),
+    );
+    const board = toLoomModel(model).systems[0]!.uis[0]!.pages.find((p) => p.name === "Board")!;
+    expect(board.actions[0]!.body[0]).toMatchObject({
+      name: "navigate",
+      args: [{ kind: "literal", value: "/button" }],
+    });
+    const calls: string[] = [];
+    const targets: ExprIR[] = [];
+    walkExprDeep(board.body!, (e) => {
+      if (e.kind !== "call") return;
+      calls.push(e.name);
+      const i = e.argNames?.indexOf("to") ?? -1;
+      if (i >= 0) targets.push(e.args[i]!);
+    });
+    expect(calls).toEqual(expect.arrayContaining(["Button", "Panel"]));
+    expect(targets).toMatchObject([{ kind: "literal", value: "/panel" }]);
+  });
+
+  it("is refused where no page has the name", async () => {
+    for (const link of [
+      'action go() { navigate(Card()) } body: Text { "x" }',
+      'body: Anchor { "x", to: Card() }',
+    ])
+      expect(await codes(`page P { route: "/p"  ${link} }`)).toEqual(["loom.link-unknown-page"]);
+  });
+});

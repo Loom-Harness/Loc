@@ -141,8 +141,11 @@ export async function reactCompileProbe(page, origin) {
   await say("name-row", "row", "names");
   await page.getByTestId("name-go").click();
   await say("name-back", "Back", "names");
-  await page.goto(`${origin}/button`);
-  await say("name-page", "a page", "names");
+  for (const via of ["name-go-page", "name-link-page"]) {
+    await page.goto(`${origin}/names`);
+    await page.getByTestId(via).click();
+    await say("name-page", "a page", via);
+  }
 
   // A table over a projection's rows.
   await page.goto(`${origin}/titles`);

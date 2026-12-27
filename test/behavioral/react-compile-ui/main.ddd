@@ -77,6 +77,8 @@ system ReactCompileUi {
       route: "/names"
       state { t: string = "typed"  navigate: string = "kept" }
       action go() { navigate(Away()) }
+      // `Button` is a primitive too: written as a link target it is the page.
+      action page() { navigate(Button()) }
       body: Stack {
         Fragment { x: "a fragment" },
         RouterLink { x: "a link" },
@@ -84,7 +86,9 @@ system ReactCompileUi {
         Text { navigate, testid: "name-state" },
         Field { "Q", bind: t, testid: "name-field" },
         For { each: ["row"], r => Text { r, testid: "name-row" } },
-        Button { "Away", onClick: go, testid: "name-go" }
+        Button { "Away", onClick: go, testid: "name-go" },
+        Button { "Page", onClick: page, testid: "name-go-page" },
+        Anchor { "Link", to: Button(), testid: "name-link-page" }
       }
     }
     page Away { route: "/away"  body: Anchor { "Back", to: Outlet(), testid: "name-back" } }

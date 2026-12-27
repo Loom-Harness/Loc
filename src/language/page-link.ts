@@ -10,7 +10,9 @@
 //
 // A name the ui already gives another meaning keeps it: a walker primitive, a
 // component or a ui function wins over a top-level page of the same name, and a
-// store wins over an area of the same name.
+// store wins over an area of the same name.  Where a link target is written,
+// only a ui function can mean something else (it returns a value; a primitive
+// or component returns markup), so there the name is the page's.
 
 import { type AstNode, AstUtils } from "langium";
 import { isWalkerPrimitive } from "../util/walker-primitive-names.js";
@@ -97,10 +99,16 @@ export function namesArea(ui: Ui, head: string): boolean {
   return ui.members.some((m) => isArea(m) && m.name === head);
 }
 
-/** True when a one-segment `Name(…)` already means something else in `ui`. */
-function nameTaken(ui: Ui, name: string): boolean {
-  if (isWalkerPrimitive(name)) return true;
-  return ui.members.some((m) => (isComponent(m) || isUiFunction(m)) && m.name === name);
+/** True when `Name(…)` renders markup: a walker primitive or a component. */
+export function rendersMarkup(ui: Ui, name: string): boolean {
+  return isWalkerPrimitive(name) || ui.members.some((m) => isComponent(m) && m.name === name);
+}
+
+/** True when a one-segment `Name(…)` already means something else in `ui`;
+ *  `linkTarget` says the call is written where a link target goes. */
+function nameTaken(ui: Ui, name: string, linkTarget: boolean): boolean {
+  if (!linkTarget && rendersMarkup(ui, name)) return true;
+  return ui.members.some((m) => isUiFunction(m) && m.name === name);
 }
 
 /** The page `chain` links to, when it is a typed page link of its ui. */
@@ -110,7 +118,7 @@ export function resolvePageLink(chain: PostfixChain): ResolvedPageLink | undefin
   const ui = AstUtils.getContainerOfType(chain, isUi);
   if (!ui) return undefined;
   if (shape.path.length === 1) {
-    if (nameTaken(ui, shape.path[0]!)) return undefined;
+    if (nameTaken(ui, shape.path[0]!, isLinkPosition(chain))) return undefined;
   } else if (!namesArea(ui, shape.path[0]!)) {
     return undefined;
   }
@@ -159,7 +167,7 @@ export function pathLink(to: Expression): { text: string; link?: string } | unde
         /^:\w+$/.test(route.slice(head.value.length)) &&
         route.startsWith(head.value)
       : route === head.value;
-    if (matches && !(path.length === 1 && nameTaken(ui, path[0]!)))
+    if (matches && !(path.length === 1 && nameTaken(ui, path[0]!, true)))
       return { text: head.value, link: `${path.join(".")}(${arg ?? ""})` };
   }
   return { text: head.value };
