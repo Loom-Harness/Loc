@@ -181,7 +181,7 @@ aggregate reads by itself, through every function it calls: `total :=
 lineTotal(qty)` lists `qty` and `price`.  The other backends list what the
 expression names; the formula in `uses` shows that `price` was read.  A function
 that reads a value the field's readers may not see is refused like the value
-named directly.
+named directly, on every platform, also where the lineage records less.
 A list stands there with every field of its parts, so a sum
 over parts that hold a hidden field is refused too. Compute the value into a
 `let` first and assign that: the lineage then lists the `let`. The capture
