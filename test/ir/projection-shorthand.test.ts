@@ -111,11 +111,8 @@ system Shop {
     model(
       `QueryView { of: ${read}, data: rows => Table { rows: rows, Column { "N", o => Text { o.${member} } } } }`,
     );
-  // The table shows the first page only, which is another rule's subject.
   const refused = async (source: string) =>
-    (await validate(source)).diagnostics
-      .filter((d) => d.severity === "error" && d.code !== "loom.table-paged-read")
-      .map((d) => d.code);
+    (await validate(source)).diagnostics.filter((d) => d.severity === "error").map((d) => d.code);
 
   it.each([
     "SalesApi.cheaps(page: 1, pageSize: 5)",
