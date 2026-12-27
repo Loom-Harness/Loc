@@ -28,7 +28,6 @@ export const segments = [
   "string",
   "matches",
   "operator",
-  "assign",
   "let",
   "call",
   "lambda",
@@ -47,14 +46,6 @@ export const segments = [
   "join",
   "copy",
 ] as const;
-
-/** A write into the value object or part `holder`; `whole` is the assignment that replaces it. */
-export interface Into {
-  readonly path: unknown;
-  readonly holder: unknown;
-  readonly type: unknown;
-  readonly whole: unknown;
-}
 
 export const messages = {
   // ----------------------------------------------------------------------
@@ -204,29 +195,6 @@ export const messages = {
   // --- the M-T9.56 drain of `statements.ts` -------------------------------
   "loom.precondition-not-bool": (p: Record<"actual", unknown> & Branched) =>
     `'precondition' must be of type 'bool', got '${p.actual}'.${misfitBranch(p.branch)}`,
-  "loom.assign-to-derived": (p: { path: unknown }) =>
-    `Cannot assign to derived property '${p.path}'.`,
-  "loom.assign-to-local": (p: { name: unknown; what: unknown }) =>
-    `Cannot assign to '${p.name}': it is a ${p.what}, not a member. An assignment writes a ` +
-    "stored member of `this`, and a local is immutable — assign to a field, or bind the new " +
-    "value with another `let` name.",
-  "loom.assign-through-local-unsupported": (p: {
-    path: unknown;
-    name: unknown;
-    what: unknown;
-    type: unknown;
-  }) =>
-    `Cannot assign '${p.path}': '${p.name}' is a ${p.what} holding a '${p.type}', not a member. ` +
-    "An assignment writes a stored member of `this`; changing a part or record selected into " +
-    "a local is not supported yet.",
-  "loom.assign-into-value-object": (p: Into) =>
-    `Cannot assign '${p.path}': '${p.holder}' is a value object ('${p.type}'), which never changes. ` +
-    `Replace it, and its invariants run on the new value: \`${p.whole}\`.`,
-  "loom.assign-into-part-unsupported": (p: Into) =>
-    `Cannot assign '${p.path}': '${p.holder}' is a contained part ('${p.type}'), and writing a part's own field is not supported yet. ` +
-    `\`${p.whole}\` (every other field written out where the … stands) replaces the part, and the new part has a new id.`,
-  "loom.assign-type-mismatch": (p: Record<"actual" | "expected", unknown> & Branched) =>
-    `Cannot assign '${p.actual}' to '${p.expected}'.${misfitBranch(p.branch)}`,
   "loom.collection-mutation-non-collection": (p: { op: unknown; actual: unknown }) =>
     `'${p.op}' requires a collection on the left-hand side, got '${p.actual}'.`,
   "loom.collection-mutation-element-type": (
@@ -418,6 +386,9 @@ export const messages = {
   "loom.collection-op-in-ui#avg":
     "collection op '.avg' isn't available in a page body — the frontends render the ops that RESHAPE a collection (count, where, any, all, map, sortBy, take, skip, join), but not this one: it desugars to a sum over the projected values, and 'money' is a Decimal object on React/Vue/Svelte/Angular and Phoenix but a native scalar on Feliz and Flutter. Do the transformation server-side instead — a 'derived' or a 'projection' read model.",
   "loom.avg-non-numeric": "`.avg` requires a numeric projection (int, long, decimal, or money).",
+  "loom.nullable-receiver#write": (p: { path: unknown; holder: unknown; type: unknown }) =>
+    `Cannot assign '${p.path}': '${p.holder}' ('${p.type}') may be absent. ` +
+    `Write it where a test has found it: \`if ${p.holder} != null { … }\`, or after \`precondition ${p.holder} != null\`.`,
   "loom.nullable-receiver": (p: { member: unknown; recv: unknown }) =>
     `'${p.member}' can't be read on '${p.recv}' — the receiver may be null and every backend emits a bare dereference. ` +
     `Guard it with a null test the read depends on: '<expr> != null ? <expr>${p.member} : …', ` +

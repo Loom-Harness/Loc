@@ -256,7 +256,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
 });
 
 export const messageRule = record<MessageIR>("MessageIR", { key: keep, text: keep });
-const path = record<PathIR>("PathIR", { segments: keep });
+const path = record<PathIR>("PathIR", { segments: keep, into: drop });
 const PROVENANCE = "provenance capture is server-side";
 
 type StmtCase<K extends StmtIR["kind"]> = Extract<StmtIR, { kind: K }>;
@@ -291,6 +291,7 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
   },
   emit: { deny: "a domain event is raised server-side" },
   append: { deny: "a row is appended server-side" },
+  "for-each": { deny: "a UI body holds no loop" },
   call: {
     // A UI body has no operations in scope: lowering gives a page effect
     // (`toast`, `navigate`) or an extern ui function the `private-operation`

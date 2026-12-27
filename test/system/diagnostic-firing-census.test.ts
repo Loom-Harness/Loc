@@ -945,10 +945,9 @@ system Ledger {
     }
   } }
 }`,
-  "loom.assign-through-local-unsupported": orderOps(
-    'operation p() { let t = tag\n t.label := "x" }',
-  ),
+  "loom.assign-through-local": orderOps('operation p() { let t = tag\n t.label := "x" }'),
   "loom.assign-to-derived": orderOps('operation p() { label := "x" }'),
+  "loom.assign-to-id": orderOps("operation p(o: Order id) { this.id := o }"),
   "loom.assign-to-local": orderOps("operation p(n: int) { n := 2 }"),
   "loom.assign-type-mismatch": orderOps("operation p() { name := 1 }"),
 
@@ -2465,10 +2464,20 @@ system P {
 }`,
   "loom.flutter-deployable-missing-ui": spaMissingUi("flutter"),
 
+  "loom.for-changes-list": repoOnly(`    aggregate Order has crud {
+      notes: string[]
+      operation touch() { for n in notes { notes += n } }
+    }
+   `),
+  "loom.for-not-list": repoOnly(`    aggregate Order has crud {
+      code: string
+      operation touch() { for n in code { code := "x" } }
+    }
+   `),
   "loom.for-placement": repoOnly(`    aggregate Order has crud {
       code: string
       notes: string[]
-      operation touch() { for n in notes { code := n } }
+      function last(of: string[]): string { for n in of { return n } return "" }
     }
    `),
   // Another context listening to an event its context keeps internal.
@@ -3533,6 +3542,12 @@ system S {
   deployable web { platform: reactt, targets: api, ui: WebApp, port: 3001 }
 }`,
   // `partnership` with no tenancy block: there are no tenants to link.
+  "loom.part-get-placement": orderOps(
+    "contains lines: Line[]  entity Line { n: int }  function f(l: Line id): int = lines.get(l).n",
+  ),
+  "loom.part-write-lost": orderOps(
+    "contains lines: Line[]  entity Line { n: int }  operation p(l: Line id) { let x = lines.get(l)  lines -= x  x.n := 1 }",
+  ),
   "loom.partnership-no-tenancy": `
 system S {
   user { id: string  permissions: string[] }

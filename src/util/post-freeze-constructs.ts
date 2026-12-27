@@ -294,10 +294,17 @@ const SORTED = [
    *  `src/language/handler-return.ts`).  A `fail` that is the body's last
    *  answer renders everywhere. */
   "stmt:earlyFail@entry",
+  /** `for x in xs { … }` in an aggregate operation or `apply`, over a list the
+   *  body holds (`for-each`, `src/ir/types/stmt.ts`). */
+  "stmt:for@body",
   /** `Agg.create(…) ignoring X`: the named capability's stamp is skipped for
    *  that row, and the call supplies the fields
    *  (`src/ir/plan/imported-stamps.ts`). */
   "stmt:ignoring@create",
+  /** A contained part changed in place (`l.qty := q`, `bill.city := t`), and the
+   *  selection of one by its id (`lines.get(id)`): `partWritesOf`,
+   *  `src/ir/plan/part-writes.ts`. */
+  "stmt:partWrite@body",
   /** An `update` with `patch(…)` whose body does more than gates and the
    *  patch: the frozen backends' update seam runs the patch alone. */
   "stmt:patch@operationBody",

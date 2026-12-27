@@ -35,11 +35,13 @@ import {
   routedPolymorphicRead,
   workflowsDedupe,
 } from "../../../ir/plan/index.js";
+import { checksHeldParts } from "../../../ir/plan/lost-parts.js";
 import {
   contextReadsCommand,
   observerAppendTargets,
   observersRead,
 } from "../../../ir/plan/observers.js";
+import { selectsPartById } from "../../../ir/plan/part-writes.js";
 import {
   principalCopy,
   systemPrincipalIdValue,
@@ -199,6 +201,7 @@ import {
 } from "../../../generator/typescript/repository-port-builder.js";
 import { TsOutputMap } from "../../../generator/typescript/ts-output.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { tsSentence } from "../../../generator/typescript/wire-policy-ts.js";
 import {
   brokerBoundChannelsCarrying,
   forwardsCallerCredential,
@@ -469,6 +472,32 @@ export function assertKept(during: string, check: () => void): void {
 }
 `;
 
+const PART_OF_TS = `/** The part of \`parts\` with this id; none answers 404. */
+export function partOf<Part extends { readonly id: string }>(parts: readonly Part[], name: string, id: Part["id"]): Part {
+  const found = parts.find((part) => part.id === id);
+  if (found === undefined) throw new AggregateNotFoundError(${tsSentence("not-found", "${name} ${id}")});
+  return found;
+}
+`;
+
+const HELD_PART_TS = `/** A body wrote to a part its aggregate no longer held, so the write would be stored
+ *  nowhere.  The model is wrong, not the request, so this is answered as a 500. */
+class LostPartWrite extends Error {
+  constructor(message: string) {
+    // The log line of a 500 holds the message alone.
+    super(\`\${message} (LostPartWrite)\`);
+    this.name = "LostPartWrite";
+  }
+}
+
+/** \`part\`, which \`parts\` has to hold for a write to it to be stored. */
+export function heldPart<Part>(parts: readonly Part[], part: Part, name: string, field: string): Part {
+  if (!parts.includes(part)) throw new LostPartWrite(\`'\${field}' was written on a \${name} that had left its list\`);
+  return part;
+}
+
+`;
+
 /** The base `DomainError`.  It carries the refusing rung as `kind`; with the
  *  domain-floor code carriage on a named invariant / field
  *  check / precondition also throws its wire `<Ctx>.<Owner>.rule.<name>` code and RFC 6901
@@ -592,6 +621,8 @@ function errorsTs(
   emitSavePrecondition = false,
   emitReferencedInUse = false,
   emitWithoutParams = false,
+  emitPartOf = false,
+  emitHeldPart = false,
 ): string {
   // `message` names the failed gate and feeds the `forbidden` log line every
   // onError arm writes; `detail` is what the 403 BODY says.  The gate is DSL
@@ -601,7 +632,7 @@ function errorsTs(
 ${domainErrorTs(emitDomainFloorCodes)}${emitValueObjectInvariant ? valueObjectInvariantErrorTs(emitDomainFloorCodes) : ""}${INVARIANT_ERROR_TS}${emitWithoutParams ? withoutParamsTs(emitDomainFloorCodes) : ""}export class AggregateNotFoundError extends Error {
   constructor(message: string) { super(message); this.name = "AggregateNotFoundError"; }
 }
-/** Authorization failure — raised by \`requires\` expressions in
+${emitPartOf ? PART_OF_TS : ""}${emitHeldPart ? HELD_PART_TS : ""}/** Authorization failure — raised by \`requires\` expressions in
  *  operation / workflow bodies when the resolved currentUser
  *  doesn't satisfy the gate.  The per-route catch maps this to
  *  HTTP 403 (Forbidden).
@@ -1378,6 +1409,8 @@ export function generateTypeScriptForContexts(
       // stays byte-identical.
       handlersDeleteRows([merged]) || workflowsReachDelete([merged]),
       refusesInBlocks,
+      merged.aggregates.some(selectsPartById),
+      merged.aggregates.some(checksHeldParts),
     ),
   );
   // The server never translates a response: every refusal carries the

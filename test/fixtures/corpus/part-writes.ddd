@@ -1,0 +1,622 @@
+// A contained part changed in place: it keeps its id, in every storage shape.
+// A list's part is reached by its id (`lines.get(id)`), a single one by its
+// path (`bill.city`), and a part inside a part through the reference to it.
+system PartWrites {
+  subdomain D {
+    context C has handlers {
+      error TooFew { qty: int }
+
+      aggregate Rel has crud {
+        name: string
+        contains lines: RelLine[]
+        contains bill: RelBill?
+        contains notes: RelNote[]
+        entity RelLine {
+          sku: string
+          qty: int
+          contains marks: RelMark[]
+          contains box: RelBox?
+          invariant qtyPositive: qty > 0
+        }
+        entity RelMark { label: string  tags: string[] }
+        entity RelBox { width: money }
+        entity RelBill { city: string  zip: string? }
+        entity RelNote { text: string }
+        operation fill() {
+          lines += RelLine { sku: "a", qty: 1, marks: [RelMark { label: "x", tags: ["t"] }, RelMark { label: "y", tags: [] }] }
+          lines += RelLine { sku: "b", qty: 2, marks: [] }
+          bill := RelBill { city: "Rome", zip: "1" }
+          notes += RelNote { text: "n" }
+        }
+        operation changeQty(line: RelLine id, q: int) {
+          let l = lines.get(line)
+          l.qty := q
+        }
+        // The rules hold once, at the end: the line is out of range in between.
+        operation resetQty(line: RelLine id, q: int) {
+          let l = lines.get(line)
+          l.qty := 0
+          l.qty := l.qty + q
+        }
+        operation relabel(line: RelLine id, mark: RelMark id, label: string) {
+          let l = lines.get(line)
+          let m = l.marks.get(mark)
+          m.label := label
+          m.tags += label
+          m.tags -= "t"
+          l.marks += RelMark { label: "new", tags: [] }
+        }
+        operation boxed(line: RelLine id, w: money) {
+          let l = this.lines.get(line)
+          if l.box != null { l.box.width := w } else { l.box := RelBox { width: 1 } }
+        }
+        // The line stands in the list once more, as a line of its own.
+        operation again(line: RelLine id) {
+          let l = lines.get(line)
+          lines += l
+          l.qty := 40
+        }
+        operation drop(line: RelLine id) { lines := lines.where(x => x.id != line) }
+        // A write to a line that may have left asks the list first.
+        operation keepOver(line: RelLine id, min: int) {
+          let l = lines.get(line)
+          lines := lines.where(x => x.qty > min)
+          l.qty := l.qty + 1
+        }
+        operation takeFirst(line: RelLine id) {
+          let l = lines.get(line)
+          lines -= lines.first
+          l.qty := 9
+        }
+        operation markAfter(line: RelLine id, mark: RelMark id) {
+          let l = lines.get(line)
+          let m = l.marks.get(mark)
+          prune(50)
+          m.label := "late"
+        }
+        private operation prune(min: int) { lines := lines.where(x => x.qty > min) }
+        operation tryQty(line: RelLine id, q: int): string or TooFew {
+          let l = lines.get(line)
+          l.qty := q
+          if q < 1 { fail TooFew { qty: q } }
+          return "ok"
+        }
+        operation moveTo(city: string): string {
+          precondition billed: bill != null
+          bill.city := city
+          bill.zip := null
+          return bill.city
+        }
+      }
+
+      aggregate Emb has crud {
+        name: string
+        contains lines: EmbLine[]
+        contains bill: EmbBill?
+        contains notes: EmbNote[]
+        entity EmbLine {
+          sku: string
+          qty: int
+          contains marks: EmbMark[]
+          contains box: EmbBox?
+          invariant qtyPositive: qty > 0
+        }
+        entity EmbMark { label: string  tags: string[] }
+        entity EmbBox { width: money }
+        entity EmbBill { city: string  zip: string? }
+        entity EmbNote { text: string }
+        operation fill() {
+          lines += EmbLine { sku: "a", qty: 1, marks: [EmbMark { label: "x", tags: ["t"] }, EmbMark { label: "y", tags: [] }] }
+          lines += EmbLine { sku: "b", qty: 2, marks: [] }
+          bill := EmbBill { city: "Rome", zip: "1" }
+          notes += EmbNote { text: "n" }
+        }
+        operation changeQty(line: EmbLine id, q: int) {
+          let l = lines.get(line)
+          l.qty := q
+        }
+        // The rules hold once, at the end: the line is out of range in between.
+        operation resetQty(line: EmbLine id, q: int) {
+          let l = lines.get(line)
+          l.qty := 0
+          l.qty := l.qty + q
+        }
+        operation relabel(line: EmbLine id, mark: EmbMark id, label: string) {
+          let l = lines.get(line)
+          let m = l.marks.get(mark)
+          m.label := label
+          m.tags += label
+          m.tags -= "t"
+          l.marks += EmbMark { label: "new", tags: [] }
+        }
+        operation boxed(line: EmbLine id, w: money) {
+          let l = this.lines.get(line)
+          if l.box != null { l.box.width := w } else { l.box := EmbBox { width: 1 } }
+        }
+        // The line stands in the list once more, as a line of its own.
+        operation again(line: EmbLine id) {
+          let l = lines.get(line)
+          lines += l
+          l.qty := 40
+        }
+        operation drop(line: EmbLine id) { lines := lines.where(x => x.id != line) }
+        // A write to a line that may have left asks the list first.
+        operation keepOver(line: EmbLine id, min: int) {
+          let l = lines.get(line)
+          lines := lines.where(x => x.qty > min)
+          l.qty := l.qty + 1
+        }
+        operation takeFirst(line: EmbLine id) {
+          let l = lines.get(line)
+          lines -= lines.first
+          l.qty := 9
+        }
+        operation markAfter(line: EmbLine id, mark: EmbMark id) {
+          let l = lines.get(line)
+          let m = l.marks.get(mark)
+          prune(50)
+          m.label := "late"
+        }
+        private operation prune(min: int) { lines := lines.where(x => x.qty > min) }
+        operation tryQty(line: EmbLine id, q: int): string or TooFew {
+          let l = lines.get(line)
+          l.qty := q
+          if q < 1 { fail TooFew { qty: q } }
+          return "ok"
+        }
+        operation moveTo(city: string): string {
+          precondition billed: bill != null
+          bill.city := city
+          bill.zip := null
+          return bill.city
+        }
+      }
+
+      aggregate Doc has crud {
+        name: string
+        contains lines: DocLine[]
+        contains bill: DocBill?
+        contains notes: DocNote[]
+        entity DocLine {
+          sku: string
+          qty: int
+          contains marks: DocMark[]
+          contains box: DocBox?
+          invariant qtyPositive: qty > 0
+        }
+        entity DocMark { label: string  tags: string[] }
+        entity DocBox { width: money }
+        entity DocBill { city: string  zip: string? }
+        entity DocNote { text: string }
+        operation fill() {
+          lines += DocLine { sku: "a", qty: 1, marks: [DocMark { label: "x", tags: ["t"] }, DocMark { label: "y", tags: [] }] }
+          lines += DocLine { sku: "b", qty: 2, marks: [] }
+          bill := DocBill { city: "Rome", zip: "1" }
+          notes += DocNote { text: "n" }
+        }
+        operation changeQty(line: DocLine id, q: int) {
+          let l = lines.get(line)
+          l.qty := q
+        }
+        // The rules hold once, at the end: the line is out of range in between.
+        operation resetQty(line: DocLine id, q: int) {
+          let l = lines.get(line)
+          l.qty := 0
+          l.qty := l.qty + q
+        }
+        operation relabel(line: DocLine id, mark: DocMark id, label: string) {
+          let l = lines.get(line)
+          let m = l.marks.get(mark)
+          m.label := label
+          m.tags += label
+          m.tags -= "t"
+          l.marks += DocMark { label: "new", tags: [] }
+        }
+        operation boxed(line: DocLine id, w: money) {
+          let l = this.lines.get(line)
+          if l.box != null { l.box.width := w } else { l.box := DocBox { width: 1 } }
+        }
+        // The line stands in the list once more, as a line of its own.
+        operation again(line: DocLine id) {
+          let l = lines.get(line)
+          lines += l
+          l.qty := 40
+        }
+        operation drop(line: DocLine id) { lines := lines.where(x => x.id != line) }
+        // A write to a line that may have left asks the list first.
+        operation keepOver(line: DocLine id, min: int) {
+          let l = lines.get(line)
+          lines := lines.where(x => x.qty > min)
+          l.qty := l.qty + 1
+        }
+        operation takeFirst(line: DocLine id) {
+          let l = lines.get(line)
+          lines -= lines.first
+          l.qty := 9
+        }
+        operation markAfter(line: DocLine id, mark: DocMark id) {
+          let l = lines.get(line)
+          let m = l.marks.get(mark)
+          prune(50)
+          m.label := "late"
+        }
+        private operation prune(min: int) { lines := lines.where(x => x.qty > min) }
+        operation tryQty(line: DocLine id, q: int): string or TooFew {
+          let l = lines.get(line)
+          l.qty := q
+          if q < 1 { fail TooFew { qty: q } }
+          return "ok"
+        }
+        operation moveTo(city: string): string {
+          precondition billed: bill != null
+          bill.city := city
+          bill.zip := null
+          return bill.city
+        }
+      }
+
+      // Hand-written code holds the row's parts to read them: `tsc` refuses each way
+      // of changing one past the operations (`hatches/part-writes/node/`).
+      command MeddleDoc { doc: Doc id }
+      commandHandler MeddleDoc(cmd: MeddleDoc): string extern;
+
+      // One part type in several places: what is put in a second place is a part of
+      // its own, so a later write reaches only the one it names.
+      aggregate Swap has crud {
+        name: string
+        contains quote: Offer?
+        contains spare: Offer?
+        contains lines: Offer[]
+        contains others: Offer[]
+        entity Offer { cost: int  contains tag: Tag? }
+        entity Tag { label: string }
+        operation fill() {
+          spare := Offer { cost: 1, tag: Tag { label: "a" } }
+          others += Offer { cost: 5 }
+          others += Offer { cost: 6 }
+        }
+        operation promote(cost: int) {
+          quote := spare
+          precondition quoted: quote != null
+          quote.cost := cost
+          if quote.tag != null { quote.tag.label := "b" }
+        }
+        operation take(offer: Offer id, cost: int) {
+          let o = others.get(offer)
+          lines += o
+          // The list stays the aggregate's own, so `o` still names its part.
+          let kept = others.where(x => x.cost > 0)
+          others := kept
+          o.cost := cost
+        }
+      }
+
+      event Opened { log: Log id }
+      event Filled { log: Log id }
+      event QtyChanged { log: Log id  line: LogLine id  qty: int }
+      event Relabelled { log: Log id  line: LogLine id  mark: LogMark id  label: string }
+      event Moved { log: Log id  city: string }
+      event Repeated { log: Log id  line: LogLine id }
+      event Kept { log: Log id  line: LogLine id  min: int }
+      // Event-sourced: an operation raises the event, and `apply` changes the part.
+      aggregate Log persistedAs: eventLog {
+        name: string
+        contains lines: LogLine[]
+        contains bill: LogBill?
+        contains notes: LogNote[]
+        entity LogLine {
+          sku: string
+          qty: int
+          contains marks: LogMark[]
+          contains box: LogBox?
+          invariant qtyPositive: qty > 0
+        }
+        entity LogMark { label: string  tags: string[] }
+        entity LogBox { width: money }
+        entity LogBill { city: string  zip: string? }
+        entity LogNote { text: string }
+        create open() { emit Opened { log: id } }
+        operation fill() { emit Filled { log: id } }
+        operation changeQty(line: LogLine id, q: int) { emit QtyChanged { log: id, line: line, qty: q } }
+        operation relabel(line: LogLine id, mark: LogMark id, label: string) {
+          emit Relabelled { log: id, line: line, mark: mark, label: label }
+        }
+        operation keepOver(line: LogLine id, min: int) { emit Kept { log: id, line: line, min: min } }
+        operation again(line: LogLine id) { emit Repeated { log: id, line: line } }
+        operation moveTo(city: string) { emit Moved { log: id, city: city } }
+        apply(e: Opened) { name := "x" }
+        apply(e: Filled) {
+          lines += LogLine { sku: "a", qty: 1, marks: [LogMark { label: "x", tags: ["t"] }, LogMark { label: "y", tags: [] }] }
+          lines += LogLine { sku: "b", qty: 2, marks: [] }
+          bill := LogBill { city: "Rome", zip: "1" }
+          notes += LogNote { text: "n" }
+        }
+        apply(e: QtyChanged) {
+          let l = lines.get(e.line)
+          l.qty := e.qty
+        }
+        apply(e: Relabelled) {
+          let l = lines.get(e.line)
+          let m = l.marks.get(e.mark)
+          m.label := e.label
+          m.tags += e.label
+          m.tags -= "t"
+          l.marks += LogMark { label: "new", tags: [] }
+        }
+        apply(e: Repeated) {
+          let l = lines.get(e.line)
+          lines += l
+          l.qty := 40
+        }
+        apply(e: Kept) {
+          let l = lines.get(e.line)
+          lines := lines.where(x => x.qty > e.min)
+          l.qty := l.qty + 1
+        }
+        apply(e: Moved) {
+          if bill != null {
+            bill.city := e.city
+            bill.zip := null
+          }
+        }
+      }
+    }
+  }
+  api A has routes(of: D) {
+    httpStatus TooFew -> 422
+    route POST "/doc/meddle" send C.MeddleDoc
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg, shape: { Emb: embedded, Doc: document, Swap: document } }
+  resource ev { for: C, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [C]
+    dataSources: [st, ev]
+    serves: A
+    port: 4000
+  }
+
+  test e2e "Rel: a part changed in place keeps its id" against d {
+    let e = A.createRel(name: "N")
+    A.fillRel(id: e.id)
+    let b = A.getRelById(id: e.id)
+    let line = b.lines.first()
+    let mark = line.marks.first()
+
+    A.changeQtyRel(id: e.id, line: line.id, q: 9)
+    A.relabelRel(id: e.id, line: line.id, mark: mark.id, label: "z")
+    A.moveToRel(id: e.id, city: "Oslo")
+
+    let r = A.getRelById(id: e.id)
+    expect(r.lines.map(x => x.id).join("|")).toBe(b.lines.map(x => x.id).join("|"))
+    expect(r.lines.map(x => `{x.qty}`).join("|")).toBe("9|2")
+    expect(r.lines.first().marks.map(x => x.label).join("|")).toBe("z|y|new")
+    expect(r.lines.first().marks.first().id).toBe(mark.id)
+    expect(r.lines.first().marks.first().tags.join("|")).toBe("z")
+    expect(r.bill.id).toBe(b.bill.id)
+    expect(r.bill.city).toBe("Oslo")
+    expect(r.bill.zip).toBeNull()
+    expect(r.notes.first().id).toBe(b.notes.first().id)
+
+    // An optional part inside the line: built once, then changed.
+    A.boxedRel(id: e.id, line: line.id, w: money("7"))
+    let box = A.getRelById(id: e.id).lines.first().box
+    expect(box.width).toBe("1.0000")
+    A.boxedRel(id: e.id, line: line.id, w: money("7"))
+    expect(A.getRelById(id: e.id).lines.first().box.id).toBe(box.id)
+    expect(A.getRelById(id: e.id).lines.first().box.width).toBe("7.0000")
+
+    // The part's rule is checked at the end of the body, and a refused body changes nothing.
+    A.resetQtyRel(id: e.id, line: line.id, q: 4)
+    expect(A.getRelById(id: e.id).lines.first().qty).toBe(4)
+    expect(A.changeQtyRel(id: e.id, line: line.id, q: 0)).toThrow(500)
+    expect(A.getRelById(id: e.id).lines.first().qty).toBe(4)
+
+    // The body leaves the line breaking its rule and refuses: the caller sees the refusal.
+    expect(A.tryQtyRel(id: e.id, line: line.id, q: 0)).toThrow(422)
+    expect(A.getRelById(id: e.id).lines.first().qty).toBe(4)
+
+    A.againRel(id: e.id, line: line.id)
+    let two = A.getRelById(id: e.id).lines
+    expect(two.map(x => `{x.qty}`).join("|")).toBe("40|2|4")
+    expect(two.map(x => x.sku).join("|")).toBe("a|b|a")
+    expect(two.where(x => x.id == line.id).count()).toBe(1)
+    let copy = two.where(x => x.qty == 4).first()
+    expect(copy.marks.map(x => x.label).join("|")).toBe("z|y|new")
+    expect(copy.marks.where(x => x.id == mark.id).count()).toBe(0)
+    // The write lands while the line is held, and fails the request once it has left.
+    A.keepOverRel(id: e.id, line: line.id, min: 1)
+    expect(A.keepOverRel(id: e.id, line: line.id, min: 100)).toThrow(500)
+    expect(A.takeFirstRel(id: e.id, line: line.id)).toThrow(500)
+    expect(A.markAfterRel(id: e.id, line: line.id, mark: mark.id)).toThrow(500)
+    expect(A.getRelById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("41|2|4")
+    A.dropRel(id: e.id, line: line.id)
+    expect(A.getRelById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("2|4")
+
+    // An id of no line of this row.
+    expect(A.changeQtyRel(id: e.id, line: "00000000-0000-4000-8000-000000000001", q: 3)).toThrow(404)
+  }
+
+  test e2e "Emb: a part changed in place keeps its id" against d {
+    let e = A.createEmb(name: "N")
+    A.fillEmb(id: e.id)
+    let b = A.getEmbById(id: e.id)
+    let line = b.lines.first()
+    let mark = line.marks.first()
+
+    A.changeQtyEmb(id: e.id, line: line.id, q: 9)
+    A.relabelEmb(id: e.id, line: line.id, mark: mark.id, label: "z")
+    A.moveToEmb(id: e.id, city: "Oslo")
+
+    let r = A.getEmbById(id: e.id)
+    expect(r.lines.map(x => x.id).join("|")).toBe(b.lines.map(x => x.id).join("|"))
+    expect(r.lines.map(x => `{x.qty}`).join("|")).toBe("9|2")
+    expect(r.lines.first().marks.map(x => x.label).join("|")).toBe("z|y|new")
+    expect(r.lines.first().marks.first().id).toBe(mark.id)
+    expect(r.lines.first().marks.first().tags.join("|")).toBe("z")
+    expect(r.bill.id).toBe(b.bill.id)
+    expect(r.bill.city).toBe("Oslo")
+    expect(r.bill.zip).toBeNull()
+    expect(r.notes.first().id).toBe(b.notes.first().id)
+
+    // An optional part inside the line: built once, then changed.
+    A.boxedEmb(id: e.id, line: line.id, w: money("7"))
+    let box = A.getEmbById(id: e.id).lines.first().box
+    expect(box.width).toBe("1.0000")
+    A.boxedEmb(id: e.id, line: line.id, w: money("7"))
+    expect(A.getEmbById(id: e.id).lines.first().box.id).toBe(box.id)
+    expect(A.getEmbById(id: e.id).lines.first().box.width).toBe("7.0000")
+
+    // The part's rule is checked at the end of the body, and a refused body changes nothing.
+    A.resetQtyEmb(id: e.id, line: line.id, q: 4)
+    expect(A.getEmbById(id: e.id).lines.first().qty).toBe(4)
+    expect(A.changeQtyEmb(id: e.id, line: line.id, q: 0)).toThrow(500)
+    expect(A.getEmbById(id: e.id).lines.first().qty).toBe(4)
+
+    // The body leaves the line breaking its rule and refuses: the caller sees the refusal.
+    expect(A.tryQtyEmb(id: e.id, line: line.id, q: 0)).toThrow(422)
+    expect(A.getEmbById(id: e.id).lines.first().qty).toBe(4)
+
+    A.againEmb(id: e.id, line: line.id)
+    let two = A.getEmbById(id: e.id).lines
+    expect(two.map(x => `{x.qty}`).join("|")).toBe("40|2|4")
+    expect(two.map(x => x.sku).join("|")).toBe("a|b|a")
+    expect(two.where(x => x.id == line.id).count()).toBe(1)
+    let copy = two.where(x => x.qty == 4).first()
+    expect(copy.marks.map(x => x.label).join("|")).toBe("z|y|new")
+    expect(copy.marks.where(x => x.id == mark.id).count()).toBe(0)
+    // The write lands while the line is held, and fails the request once it has left.
+    A.keepOverEmb(id: e.id, line: line.id, min: 1)
+    expect(A.keepOverEmb(id: e.id, line: line.id, min: 100)).toThrow(500)
+    expect(A.takeFirstEmb(id: e.id, line: line.id)).toThrow(500)
+    expect(A.markAfterEmb(id: e.id, line: line.id, mark: mark.id)).toThrow(500)
+    expect(A.getEmbById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("41|2|4")
+    A.dropEmb(id: e.id, line: line.id)
+    expect(A.getEmbById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("2|4")
+
+    // An id of no line of this row.
+    expect(A.changeQtyEmb(id: e.id, line: "00000000-0000-4000-8000-000000000001", q: 3)).toThrow(404)
+  }
+
+  test e2e "Doc: a part changed in place keeps its id" against d {
+    let e = A.createDoc(name: "N")
+    A.fillDoc(id: e.id)
+    let b = A.getDocById(id: e.id)
+    let line = b.lines.first()
+    let mark = line.marks.first()
+
+    A.changeQtyDoc(id: e.id, line: line.id, q: 9)
+    A.relabelDoc(id: e.id, line: line.id, mark: mark.id, label: "z")
+    A.moveToDoc(id: e.id, city: "Oslo")
+
+    let r = A.getDocById(id: e.id)
+    expect(r.lines.map(x => x.id).join("|")).toBe(b.lines.map(x => x.id).join("|"))
+    expect(r.lines.map(x => `{x.qty}`).join("|")).toBe("9|2")
+    expect(r.lines.first().marks.map(x => x.label).join("|")).toBe("z|y|new")
+    expect(r.lines.first().marks.first().id).toBe(mark.id)
+    expect(r.lines.first().marks.first().tags.join("|")).toBe("z")
+    expect(r.bill.id).toBe(b.bill.id)
+    expect(r.bill.city).toBe("Oslo")
+    expect(r.bill.zip).toBeNull()
+    expect(r.notes.first().id).toBe(b.notes.first().id)
+
+    // An optional part inside the line: built once, then changed.
+    A.boxedDoc(id: e.id, line: line.id, w: money("7"))
+    let box = A.getDocById(id: e.id).lines.first().box
+    expect(box.width).toBe("1.0000")
+    A.boxedDoc(id: e.id, line: line.id, w: money("7"))
+    expect(A.getDocById(id: e.id).lines.first().box.id).toBe(box.id)
+    expect(A.getDocById(id: e.id).lines.first().box.width).toBe("7.0000")
+
+    // The part's rule is checked at the end of the body, and a refused body changes nothing.
+    A.resetQtyDoc(id: e.id, line: line.id, q: 4)
+    expect(A.getDocById(id: e.id).lines.first().qty).toBe(4)
+    expect(A.changeQtyDoc(id: e.id, line: line.id, q: 0)).toThrow(500)
+    expect(A.getDocById(id: e.id).lines.first().qty).toBe(4)
+
+    // The body leaves the line breaking its rule and refuses: the caller sees the refusal.
+    expect(A.tryQtyDoc(id: e.id, line: line.id, q: 0)).toThrow(422)
+    expect(A.getDocById(id: e.id).lines.first().qty).toBe(4)
+
+    A.againDoc(id: e.id, line: line.id)
+    let two = A.getDocById(id: e.id).lines
+    expect(two.map(x => `{x.qty}`).join("|")).toBe("40|2|4")
+    expect(two.map(x => x.sku).join("|")).toBe("a|b|a")
+    expect(two.where(x => x.id == line.id).count()).toBe(1)
+    let copy = two.where(x => x.qty == 4).first()
+    expect(copy.marks.map(x => x.label).join("|")).toBe("z|y|new")
+    expect(copy.marks.where(x => x.id == mark.id).count()).toBe(0)
+    // The write lands while the line is held, and fails the request once it has left.
+    A.keepOverDoc(id: e.id, line: line.id, min: 1)
+    expect(A.keepOverDoc(id: e.id, line: line.id, min: 100)).toThrow(500)
+    expect(A.takeFirstDoc(id: e.id, line: line.id)).toThrow(500)
+    expect(A.markAfterDoc(id: e.id, line: line.id, mark: mark.id)).toThrow(500)
+    expect(A.getDocById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("41|2|4")
+    A.dropDoc(id: e.id, line: line.id)
+    expect(A.getDocById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("2|4")
+
+    // Past the compiler too: the row's parts take no change from outside its module.
+    expect(A.meddleDoc(doc: e.id)).toBe("unchanged")
+
+    // An id of no line of this row.
+    expect(A.changeQtyDoc(id: e.id, line: "00000000-0000-4000-8000-000000000001", q: 3)).toThrow(404)
+  }
+
+  test e2e "Log: a part changed in place keeps its id" against d {
+    let e = A.openLog()
+    A.fillLog(id: e.id)
+    let b = A.getLogById(id: e.id)
+    let line = b.lines.first()
+    let mark = line.marks.first()
+
+    A.changeQtyLog(id: e.id, line: line.id, q: 9)
+    A.relabelLog(id: e.id, line: line.id, mark: mark.id, label: "z")
+    A.moveToLog(id: e.id, city: "Oslo")
+
+    let r = A.getLogById(id: e.id)
+    expect(r.lines.map(x => x.id).join("|")).toBe(b.lines.map(x => x.id).join("|"))
+    expect(r.lines.map(x => `{x.qty}`).join("|")).toBe("9|2")
+    expect(r.lines.first().marks.map(x => x.label).join("|")).toBe("z|y|new")
+    expect(r.lines.first().marks.first().id).toBe(mark.id)
+    expect(r.lines.first().marks.first().tags.join("|")).toBe("z")
+    expect(r.bill.id).toBe(b.bill.id)
+    expect(r.bill.city).toBe("Oslo")
+    expect(r.bill.zip).toBeNull()
+    expect(r.notes.first().id).toBe(b.notes.first().id)
+
+    // The copy a fold makes has the same id each time the stream is folded.
+    A.againLog(id: e.id, line: line.id)
+    let two = A.getLogById(id: e.id).lines
+    expect(two.map(x => `{x.qty}`).join("|")).toBe("40|2|9")
+    expect(two.where(x => x.id == line.id).count()).toBe(1)
+    expect(A.getLogById(id: e.id).lines.map(x => x.id).join("|")).toBe(two.map(x => x.id).join("|"))
+
+    // The fold's write to a line that has left fails the request, and no event is stored.
+    A.keepOverLog(id: e.id, line: line.id, min: 1)
+    expect(A.keepOverLog(id: e.id, line: line.id, min: 100)).toThrow(500)
+    expect(A.getLogById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("41|2|9")
+
+    // The stream holds the events; the changed part is their fold.
+    expect(A.logEvents(id: e.id).total).toBe(7)
+
+    // An id of no line of this row.
+    expect(A.changeQtyLog(id: e.id, line: "00000000-0000-4000-8000-000000000001", q: 3)).toThrow(404)
+  }
+
+  test e2e "a part put in a second place is changed on its own" against d {
+    let e = A.createSwap(name: "S")
+    A.fillSwap(id: e.id)
+    A.promoteSwap(id: e.id, cost: 9)
+    let r = A.getSwapById(id: e.id)
+    expect(r.quote.cost).toBe(9)
+    expect(r.quote.tag.label).toBe("b")
+    expect(r.spare.cost).toBe(1)
+    expect(r.spare.tag.label).toBe("a")
+
+    A.takeSwap(id: e.id, offer: r.others.first().id, cost: 8)
+    let t = A.getSwapById(id: e.id)
+    expect(t.lines.map(x => `{x.cost}`).join("|")).toBe("5")
+    expect(t.others.map(x => `{x.cost}`).join("|")).toBe("8|6")
+  }
+}

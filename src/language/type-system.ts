@@ -4,6 +4,7 @@ import type { PrimitiveName } from "../ir/types/loom-ir.js";
 import {
   COLLECTION_OP_SIGNATURES,
   isCollectionOp,
+  PART_GET,
   renderCollectionSignature,
 } from "../util/collection-ops.js";
 import { intrinsicsForReceiver } from "../util/intrinsics.js";
@@ -59,7 +60,7 @@ import { PRIMITIVE_FIELDS } from "./typing/primitive-fields.js";
 import { type OutOfScopePolicy, policyInOtherContext } from "./typing/qualified-policy.js";
 import { typeToString } from "./typing/relations.js";
 import { typingFor } from "./typing/shared.js";
-import { PAGED_META, type Ty } from "./typing/ty.js";
+import { isPartTy, PAGED_META, type Ty } from "./typing/ty.js";
 
 // ---------------------------------------------------------------------------
 // Type representation
@@ -452,7 +453,10 @@ export function absentRecordMember(recvType: Ty, name: string): string | undefin
       // `length` is an alias `collectionOpType` types as `int` (see there); it
       // is legal on an array but absent from the catalogue, so `isCollectionOp`
       // alone would reject it.
-      return isCollectionOp(name) || name === "length" || (t.pagedMeta && PAGED_META.has(name))
+      return isCollectionOp(name) ||
+        name === "length" ||
+        (name === PART_GET && isPartTy(t.element)) ||
+        (t.pagedMeta && PAGED_META.has(name))
         ? undefined
         : typeToString(t);
     case "record": {

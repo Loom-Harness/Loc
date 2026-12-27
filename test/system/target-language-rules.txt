@@ -112,7 +112,14 @@ unenforced #8647 until 2027-03-31 @ not built <= An operation that writes into o
 unenforced #8647 until 2027-03-31 @ not built <= There is no list-plus-list, no `list - item` and no method form: removing is `.where(x => x != t)`.
 unenforced #8647 until 2027-03-31 @ not built <= Frozen targets refuse it.
 unenforced #6001 until 2027-03-31 @ not built <= `x with { field: value }` answers a copy of a value object or a payload record with those fields replaced, and there is no `.copy(…)`.
-unenforced #8647 until 2027-03-31 @ not built <= Coming: writing a contained part's own field (`bill.city := t`) is refused in `version 1`.
+run time @ 06-behavior-and-statements.md#assignment----- <= A contained part is changed in place and keeps its id: a single part through its path (`bill.city := t`), a part of a list through a reference by its id (`let l = lines.get(line)  l.qty := q`), which answers 404 for an id the list does not hold.
+loom.part-write-lost @ 06-behavior-and-statements.md#assignment----- <= A write through a reference to a part the body has taken out before is refused; where the body only may have, the request fails with a 500 when the part is gone.
+loom.assign-through-local @ 06-behavior-and-statements.md#assignment----- <= A write through a local that hides a member of the same name is refused.
+loom.assign-through-local loom.assign-to-id @ 06-behavior-and-statements.md#assignment----- <= A write through a selection that is not a reference (`lines.where(…).first`) is refused, and so is a write to an id.
+loom.target-frozen-unsupported @ 06-behavior-and-statements.md#assignment----- <= Frozen targets refuse a part write.
+loom.for-not-list loom.for-placement @ 06-behavior-and-statements.md#for--a-loop-over-a-list <= An operation takes a `for` over a list it holds: a parameter, a list field, a contained list, or a list made from one.
+loom.for-changes-list @ 06-behavior-and-statements.md#for--a-loop-over-a-list <= A loop that changes the list it walks is refused, whether the write stands in its body, in an operation it calls or in the fold of an event it emits.
+loom.target-frozen-unsupported @ 06-behavior-and-statements.md#for--a-loop-over-a-list <= Frozen targets refuse a `for` in an operation or an `apply`.
 unenforced #8581 until 2027-03-31 @ not built <= Coming: two declarations of one kind and name in one scope are refused, and so is a value object as a projection parameter.
 loom.handler-one-record @ 03-domain-modeling.md#commandhandler--queryhandler <= A handler takes its record as its only parameter: anything else is an error.
 loom.handler-duplicate @ 03-domain-modeling.md#commandhandler--queryhandler <= At most one handler per record: a second one is an error.

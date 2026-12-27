@@ -153,8 +153,8 @@ export function walkExprChildren(e: ExprIR, v: ExprChildVisitor): void {
  * Visit the immediate child *expressions* of an operation-body statement — one
  * level only.  Almost every `StmtIR` kind carries only expression children (a
  * nested lambda block is reached by descending into the child expression, not
- * here); the exceptions are `variant-match` (arm / else bodies) and `if`
- * (then / else bodies), which nest further statements — those are delivered
+ * here); the exceptions are `variant-match` (arm / else bodies), `if` (then /
+ * else bodies) and `for-each`, which nest further statements — those are delivered
  * through the optional `nestedStmt` channel.
  * Exhaustive + `never`-checked.
  */
@@ -173,6 +173,9 @@ export function walkStmtChildren(
     case "assign":
     case "add":
     case "remove":
+      if (s.target.into) visit(s.target.into.ref);
+      visit(s.value);
+      break;
     case "return":
       visit(s.value);
       break;
@@ -190,6 +193,10 @@ export function walkStmtChildren(
       visit(s.subject);
       for (const a of s.arms) for (const st of a.body) nestedStmt?.(st);
       for (const st of s.elseBody ?? []) nestedStmt?.(st);
+      break;
+    case "for-each":
+      visit(s.iterable);
+      for (const st of s.body) nestedStmt?.(st);
       break;
     case "if":
       visit(s.cond);
@@ -391,7 +398,7 @@ export function mapExprChildren(e: ExprIR, f: (child: ExprIR) => ExprIR): ExprIR
 
 /**
  * Rebuild an operation-body statement with every child expression replaced by
- * `f(child)`; nested `if` / `variant-match` bodies are rebuilt the same way, so
+ * `f(child)`; nested `if` / `for-each` / `variant-match` bodies are rebuilt the same way, so
  * `f` reaches every expression the statement holds.  Exhaustive +
  * `never`-checked, slot for slot with {@link walkStmtChildren}.
  */
@@ -405,7 +412,14 @@ export function mapStmtChildExprs(s: StmtIR, f: (child: ExprIR) => ExprIR): Stmt
       return { ...s, expr: f(s.expr) };
     case "assign":
     case "add":
-    case "remove":
+    case "remove": {
+      const { into } = s.target;
+      return {
+        ...s,
+        ...(into ? { target: { ...s.target, into: { ...into, ref: f(into.ref) } } } : {}),
+        value: f(s.value),
+      };
+    }
     case "return":
       return { ...s, value: f(s.value) };
     case "emit":
@@ -425,6 +439,8 @@ export function mapStmtChildExprs(s: StmtIR, f: (child: ExprIR) => ExprIR): Stmt
         arms: s.arms.map((a) => ({ ...a, body: body(a.body) })),
         ...(s.elseBody ? { elseBody: body(s.elseBody) } : {}),
       };
+    case "for-each":
+      return { ...s, iterable: f(s.iterable), body: body(s.body) };
     case "if":
       return {
         ...s,

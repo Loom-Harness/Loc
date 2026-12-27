@@ -186,6 +186,7 @@ const SHIPPED: Record<string, string[] | null> = {
   "StmtIR.call": ["args", "name", "store", "target", "targetPrivate"],
   "StmtIR.emit": null,
   "StmtIR.expression": ["expr"],
+  "StmtIR.for-each": null,
   "StmtIR.if": ["cond", "elseBody", "thenBody"],
   "StmtIR.let": ["expr", "name", "type"],
   "StmtIR.precondition": ["expr", "message", "source"],

@@ -103,6 +103,7 @@ function scalarFold(st: StmtIR): StmtIR {
       ...(st.elseBody ? { elseBody: st.elseBody.map(scalarFold) } : {}),
     };
   }
+  if (st.kind === "for-each") return { ...st, body: st.body.map(scalarFold) };
   if ((st.kind !== "add" && st.kind !== "remove") || st.collection) return st;
   const { target, elementType: type, prov } = st;
   if (target.segments.length !== 1) return st;

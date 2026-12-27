@@ -2698,16 +2698,19 @@ ForStmt:
     '}';
 
 // The loop iterable is restricted to a name or a postfix chain
-// (`customers`, `Customers.run(R(args), …)`) — deliberately NOT the full
+// (`customers`, `this.lines`, `Customers.run(R(args), …)`) — deliberately NOT the full
 // `Expression`, because `BuilderCall` (`Name { … }`) would otherwise
-// swallow the loop's own `{ body }` block.  These are the only forms
-// that produce an aggregate array anyway.
+// swallow the loop's own `{ body }` block.
 // An `if let` source shares the rule, so a trailing `ignoring …` parses here
 // for the natural-key read it widens (`if let p = Products.findBy(sku: s)
 // ignoring softDeletable { … }`); `validators/bypass-placement.ts` refuses it
 // on any other iterable.
 ForIterable infers Expression:
-    NameRef ({infer PostfixChain.head=current} suffixes+=PostfixSuffix+ IgnoringClause?)?;
+    ForIterableHead ({infer PostfixChain.head=current} suffixes+=PostfixSuffix+ IgnoringClause?)?;
+
+// A rule of its own, so a parse error at the head lists what a head can be.
+ForIterableHead infers Expression:
+    NameRef | ThisRef;
 
 PreconditionStmt:
     // `precondition [name:] <expr>` — the optional `name:` names the rule

@@ -1,0 +1,836 @@
+{
+  "case": "operation-for",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/guests",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/guests",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/dinners",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/dinners/{id}/seat_hosts",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/dinners/{id}",
+      "status": 200,
+      "body": {
+        "attendees": [
+          {
+            "guest": "<uuid>",
+            "id": "<volatile:key>",
+            "role": "Host"
+          },
+          {
+            "guest": "<uuid>",
+            "id": "<volatile:key>",
+            "role": "Host"
+          }
+        ],
+        "courses": [],
+        "id": "<volatile:key>",
+        "name": "D",
+        "seats": 1,
+        "tags": []
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/dinners/{id}/seat_hosts",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/dinners/{id}",
+      "status": 200,
+      "body": {
+        "attendees": [
+          {
+            "guest": "<uuid>",
+            "id": "<volatile:key>",
+            "role": "Host"
+          },
+          {
+            "guest": "<uuid>",
+            "id": "<volatile:key>",
+            "role": "Host"
+          }
+        ],
+        "courses": [],
+        "id": "<volatile:key>",
+        "name": "D",
+        "seats": 1,
+        "tags": []
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/dinners",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/dinners/{id}/cook",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/dinners/{id}",
+      "status": 200,
+      "body": {
+        "attendees": [],
+        "courses": [
+          {
+            "id": "<volatile:key>",
+            "plates": [
+              {
+                "hot": false,
+                "id": "<volatile:key>",
+                "label": "a"
+              },
+              {
+                "hot": false,
+                "id": "<volatile:key>",
+                "label": "b"
+              }
+            ],
+            "servings": 1,
+            "title": "soup"
+          },
+          {
+            "id": "<volatile:key>",
+            "plates": [
+              {
+                "hot": false,
+                "id": "<volatile:key>",
+                "label": "a"
+              },
+              {
+                "hot": false,
+                "id": "<volatile:key>",
+                "label": "b"
+              }
+            ],
+            "servings": 1,
+            "title": "fish"
+          }
+        ],
+        "id": "<volatile:key>",
+        "name": "D",
+        "seats": 1,
+        "tags": []
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/dinners/{id}/serve",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/dinners/{id}",
+      "status": 200,
+      "body": {
+        "attendees": [],
+        "courses": [
+          {
+            "id": "<volatile:key>",
+            "plates": [
+              {
+                "hot": true,
+                "id": "<volatile:key>",
+                "label": "a"
+              },
+              {
+                "hot": false,
+                "id": "<volatile:key>",
+                "label": "b"
+              }
+            ],
+            "servings": 3,
+            "title": "soup"
+          },
+          {
+            "id": "<volatile:key>",
+            "plates": [
+              {
+                "hot": true,
+                "id": "<volatile:key>",
+                "label": "a"
+              },
+              {
+                "hot": false,
+                "id": "<volatile:key>",
+                "label": "b"
+              }
+            ],
+            "servings": 3,
+            "title": "fish"
+          }
+        ],
+        "id": "<volatile:key>",
+        "name": "D",
+        "seats": 1,
+        "tags": []
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/dinners/{id}/serve",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/dinners/{id}/serve",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/dinners/{id}",
+      "status": 200,
+      "body": {
+        "attendees": [],
+        "courses": [
+          {
+            "id": "<volatile:key>",
+            "plates": [
+              {
+                "hot": true,
+                "id": "<volatile:key>",
+                "label": "a"
+              },
+              {
+                "hot": false,
+                "id": "<volatile:key>",
+                "label": "b"
+              }
+            ],
+            "servings": 3,
+            "title": "soup"
+          },
+          {
+            "id": "<volatile:key>",
+            "plates": [
+              {
+                "hot": true,
+                "id": "<volatile:key>",
+                "label": "a"
+              },
+              {
+                "hot": false,
+                "id": "<volatile:key>",
+                "label": "b"
+              }
+            ],
+            "servings": 3,
+            "title": "fish"
+          }
+        ],
+        "id": "<volatile:key>",
+        "name": "D",
+        "seats": 1,
+        "tags": []
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/dinners/{id}/count",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/dinners/{id}",
+      "status": 200,
+      "body": {
+        "attendees": [],
+        "courses": [
+          {
+            "id": "<volatile:key>",
+            "plates": [
+              {
+                "hot": true,
+                "id": "<volatile:key>",
+                "label": "a"
+              },
+              {
+                "hot": false,
+                "id": "<volatile:key>",
+                "label": "b"
+              }
+            ],
+            "servings": 3,
+            "title": "soup"
+          },
+          {
+            "id": "<volatile:key>",
+            "plates": [
+              {
+                "hot": true,
+                "id": "<volatile:key>",
+                "label": "a"
+              },
+              {
+                "hot": false,
+                "id": "<volatile:key>",
+                "label": "b"
+              }
+            ],
+            "servings": 3,
+            "title": "fish"
+          }
+        ],
+        "id": "<volatile:key>",
+        "name": "D",
+        "seats": 6,
+        "tags": []
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/dinners",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/dinners/{id}/tag_all",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/dinners/{id}/retitle",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/dinners/{id}",
+      "status": 200,
+      "body": {
+        "attendees": [],
+        "courses": [],
+        "id": "<volatile:key>",
+        "name": "D#x#y",
+        "seats": 1,
+        "tags": [
+          "#x",
+          "#y"
+        ]
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/dinners/{id}/first_long",
+      "status": 200,
+      "body": "abcd"
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/dinners/{id}/first_long",
+      "status": 200,
+      "body": "none"
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/dinners",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/dinners/{id}/invite",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/invitations",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "guest": "ann",
+            "id": "<volatile:key>"
+          },
+          {
+            "guest": "bob",
+            "id": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/baskets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/baskets/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rows": [
+          {
+            "id": "<volatile:key>",
+            "qty": 1,
+            "sku": "a"
+          },
+          {
+            "id": "<volatile:key>",
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "total": 3
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/baskets/{id}/top_up",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/baskets/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rows": [
+          {
+            "id": "<volatile:key>",
+            "qty": 1,
+            "sku": "a"
+          },
+          {
+            "id": "<volatile:key>",
+            "qty": 7,
+            "sku": "b"
+          }
+        ],
+        "total": 3
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/trays",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/trays/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/trays/{id}",
+      "status": 200,
+      "body": {
+        "cups": [
+          {
+            "id": "<volatile:key>",
+            "lids": [
+              {
+                "color": "red",
+                "id": "<volatile:key>"
+              }
+            ],
+            "ml": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "lids": [
+              {
+                "color": "red",
+                "id": "<volatile:key>"
+              }
+            ],
+            "ml": 2
+          }
+        ],
+        "id": "<volatile:key>",
+        "name": "T",
+        "spares": []
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/trays/{id}/top",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/trays/{id}",
+      "status": 200,
+      "body": {
+        "cups": [
+          {
+            "id": "<volatile:key>",
+            "lids": [
+              {
+                "color": "blue",
+                "id": "<volatile:key>"
+              }
+            ],
+            "ml": 2
+          },
+          {
+            "id": "<volatile:key>",
+            "lids": [
+              {
+                "color": "blue",
+                "id": "<volatile:key>"
+              }
+            ],
+            "ml": 3
+          }
+        ],
+        "id": "<volatile:key>",
+        "name": "T",
+        "spares": []
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/trays/{id}/spare",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/trays/{id}",
+      "status": 200,
+      "body": {
+        "cups": [
+          {
+            "id": "<volatile:key>",
+            "lids": [
+              {
+                "color": "blue",
+                "id": "<volatile:key>"
+              }
+            ],
+            "ml": 0
+          },
+          {
+            "id": "<volatile:key>",
+            "lids": [
+              {
+                "color": "blue",
+                "id": "<volatile:key>"
+              }
+            ],
+            "ml": 0
+          }
+        ],
+        "id": "<volatile:key>",
+        "name": "T",
+        "spares": [
+          {
+            "id": "<volatile:key>",
+            "lids": [
+              {
+                "color": "blue",
+                "id": "<volatile:key>"
+              }
+            ],
+            "ml": 2
+          },
+          {
+            "id": "<volatile:key>",
+            "lids": [
+              {
+                "color": "blue",
+                "id": "<volatile:key>"
+              }
+            ],
+            "ml": 3
+          }
+        ]
+      }
+    },
+    {
+      "seq": 44,
+      "method": "PATCH",
+      "path": "/api/guests",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/guests",
+        "instance": "/api/guests",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/guests",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/guests",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/dinners/{id}/count",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Dinner {id} not found",
+        "instance": "/api/dinners/{id}/count",
+        "params": {
+          "type": "C.Dinner"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/dinners/{id}/count",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Dinner {id} not found",
+        "instance": "/api/dinners/{id}/count",
+        "params": {
+          "type": "C.Dinner"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "POST",
+      "path": "/api/dinners/{id}/count",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Dinner {id} not found",
+        "instance": "/api/dinners/{id}/count",
+        "params": {
+          "type": "C.Dinner"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 50,
+      "method": "POST",
+      "path": "/api/dinners/{id}/seat_hosts",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "guests is required",
+            "pointer": "/guests"
+          }
+        ],
+        "instance": "/api/dinners/{id}/seat_hosts",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

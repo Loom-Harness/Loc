@@ -29,7 +29,7 @@
 // Every switch is exhaustive: a new expression or statement kind does not
 // compile until it says how a label passes through it.
 
-import { COPY_WITH, LIST_PLUS_ITEM } from "../../util/collection-ops.js";
+import { COPY_WITH, LIST_PLUS_ITEM, PART_GET } from "../../util/collection-ops.js";
 import type {
   ApplyIR,
   DomainServiceOperationIR,
@@ -607,6 +607,7 @@ const KEEPS_ELEMENTS: ReadonlySet<string> = new Set([
   "take",
   "skip",
   LIST_PLUS_ITEM,
+  PART_GET,
 ]);
 
 /** A member of the body's own entity. */
@@ -849,7 +850,7 @@ function endsOf(stmts: readonly StmtIR[], f: Frame): Ends {
   let value = false;
   for (const s of stmts) {
     if (s.kind === "return") return { value: value || !returnsError(s, f), runsOn: false };
-    if (s.kind !== "if" && s.kind !== "variant-match") continue;
+    if (s.kind !== "if" && s.kind !== "for-each" && s.kind !== "variant-match") continue;
     const branches = branchesOf(s).map((b) => endsOf(b, f));
     value ||= branches.some((b) => b.value);
     if (branches.every((b) => !b.runsOn)) return { value, runsOn: false };
@@ -858,11 +859,15 @@ function endsOf(stmts: readonly StmtIR[], f: Frame): Ends {
 }
 
 /** The bodies one branching statement chooses between, the absent `else`
- *  included. */
-const branchesOf = (s: Extract<StmtIR, { kind: "if" | "variant-match" }>): StmtIR[][] =>
+ *  included, and a loop that runs no row. */
+const branchesOf = (
+  s: Extract<StmtIR, { kind: "if" | "for-each" | "variant-match" }>,
+): StmtIR[][] =>
   s.kind === "if"
     ? [s.thenBody, s.elseBody ?? []]
-    : [...s.arms.map((a) => a.body), s.elseBody ?? []];
+    : s.kind === "for-each"
+      ? [s.body, []]
+      : [...s.arms.map((a) => a.body), s.elseBody ?? []];
 
 /** Whether some branch of `s` ends the body, and some does not. */
 const someEnds = (s: Extract<StmtIR, { kind: "if" | "variant-match" }>, f: Frame): boolean =>
@@ -977,6 +982,17 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
         }
         if (s.elseBody) add(branchFlow(s.elseBody, inner));
         f = past(f, subject.own, someEnds(s, f));
+        break;
+      }
+      case "for-each": {
+        const rows = flowOf(s.iterable, f);
+        const row = withLocal(inBranch(f, whole(rows)), s.var, rows);
+        const part = entityNameOf(s.elementType);
+        const inner =
+          part === undefined ? row : { ...row, parts: new Map(f.parts).set(s.var, part) };
+        // Zero rows run on past the loop, so a `return` in it shows whether there was one.
+        if (choiceShows(branchesOf(s), f)) selects = union(selects, whole(rows));
+        add(branchFlow(s.body, inner));
         break;
       }
       case "precondition":

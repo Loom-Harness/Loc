@@ -564,6 +564,7 @@ export function validateEventSourcedDiscipline(
           case "call":
           case "append":
           case "expression":
+          case "for-each":
           case "if":
           case "let":
           case "precondition":
@@ -1018,6 +1019,7 @@ export function validateFunctionBlockBodies(ctx: BoundedContextIR, diags: LoomDi
         case "expression":
         case "return":
         case "append":
+        case "for-each":
         case "if":
         case "variant-match":
           break;
@@ -1237,6 +1239,8 @@ function droppedStmtReason(kind: StmtIR["kind"], label: "create" | "destroy"): s
       return "the call never runs — its side effects never happen";
     case "append":
       return "the row is never appended";
+    case "for-each":
+      return "the loop never runs";
     case "variant-match":
     case "if":
       return "the branch never runs";
