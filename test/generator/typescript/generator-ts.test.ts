@@ -944,7 +944,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     );
     expect(wf).toMatch(/await work\.raise\(raisedBy\(work\.caller, workflowEvents\)\);/);
     // The transaction opens at the first send, after the precondition.
-    expect(wf.indexOf("work.transaction(")).toBeGreaterThan(wf.indexOf("if (!(amount > 0))"));
+    expect(wf.indexOf("work.join(")).toBeGreaterThan(wf.indexOf("if (!(amount > 0))"));
 
     // http/index.ts mounts /workflows.
     const httpIndex = files.get("host/app.ts")!;
@@ -976,10 +976,10 @@ language Domain { term Customer { plural: Customers } }
 `;
     const files = await generateBackendFromSource(src, "node");
     const wf = files.get("host/workflows.ts")!;
-    expect(wf).toMatch(/await work\.transaction\(async \(work\) => \{/);
+    expect(wf).toMatch(/await work\.join\(async \(work\) => \{/);
     // The command runs on the transaction.
     const send = wf.indexOf("dispatchAddCredit(work,");
-    expect(send).toBeGreaterThan(wf.indexOf("work.transaction(async"));
+    expect(send).toBeGreaterThan(wf.indexOf("work.join(async"));
   });
   it("emits <Vo>Schema / <Enum>Schema declarations for value-object + enum workflow params", async () => {
     // Regression for the Banking-system "Bundle import failed:
@@ -1101,7 +1101,7 @@ language Domain { term Customer { plural: Customers } }
     expect(wf.match(/\}, "(serializable|re[^"]*)"\);/g)?.length).toBe(4);
     // The `plain` route still has the transaction wrapper, just without the option.
     expect(wf).toMatch(/operationId: "plainWorkflow"/);
-    expect(wf).toMatch(/await work\.transaction\(async \(work\) =>/);
+    expect(wf).toMatch(/await work\.join\(async \(work\) =>/);
   });
 
   it("Drizzle schema emits the migration's FK indexes, not find-filter ones", async () => {
