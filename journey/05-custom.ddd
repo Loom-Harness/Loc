@@ -160,6 +160,22 @@ system Todo {
       }
     }
 
+    // A task belongs to a project, so the console creates both.
+    page ProjectNew {
+      route: "/projects/new"
+      title: "New project"
+      body: Stack {
+        Breadcrumbs {
+          Anchor { "Home", to: Home() },
+          Anchor { "Projects", to: ProjectList() },
+          Text { "New" }
+        },
+        Heading { "Create project", level: 2 },
+        Card { CreateForm { WorkApi.createProject, then: navigate(ProjectList()), testid: "projects-new" } },
+        testid: "projects-new-page"
+      }
+    }
+
     // Custom project list.
     page ProjectList {
       route: "/projects"
@@ -170,7 +186,10 @@ system Todo {
           Anchor { "Home", to: Home() },
           Text { "Projects" }
         },
-        Heading { "Projects", level: 2 },
+        Toolbar {
+          Heading { "Projects", level: 2 },
+          Button { "New project", to: ProjectNew(), testid: "projects-create" }
+        },
         QueryView {
           of: WorkApi.listProjects(page: pageNum, pageSize: 20, sortKey: sortKey, sortDir: sortDir),
           paged: true,
@@ -182,7 +201,6 @@ system Todo {
               rows: rows.items,
               page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
               rowTestid: p => "project-row-" + p.id,
-              Column { "ID", p => IdLink { p.id, of: Project }, sortable: true, field: "id" },
               Column { "Name", p => Text { p.name }, sortable: true, field: "name" },
               Column { "Archived", p => Text { (p.archived ? "Yes" : "No") } }
             }

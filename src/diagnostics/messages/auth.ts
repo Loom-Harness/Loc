@@ -163,7 +163,7 @@ export const messages = {
   // `.ddd` that had just validated `0 error(s), 0 warning(s)`.
   // ----------------------------------------------------------------------
   "loom.current-user-needs-auth-ui": (p: { what: unknown; uiName: unknown; dName: unknown }) =>
-    `${p.what} on ui '${p.uiName}' reads 'currentUser', but deployable '${p.dName}' binds no verified session user, so the read emits a dangling reference (react 'undefined.<claim>', invalid Dart on flutter, an unbound match on feliz). Add the auth guard: 'auth: ui' on a frontend deployable, or 'auth: required' on a fullstack deployable that mounts the ui itself.`,
+    `${p.what} on ui '${p.uiName}' reads 'currentUser', but deployable '${p.dName}' binds no verified session user, so the read emits a dangling reference (react 'undefined.<claim>', invalid Dart on flutter, an unbound match on feliz). Add the auth guard: 'auth: ui' on a frontend deployable (instead of 'auth: required'), or serve the ui as Phoenix LiveView from an 'auth: required' deployable. A ui embedded in a backend binds no session: host it on a frontend deployable with 'auth: ui'.`,
   "loom.current-user-may-be-absent": (p: { where: unknown; page: unknown }) =>
     `${p.where} reads \`currentUser\`, which is null for a visitor who is not signed in: page '${p.page}' is ` +
     `\`requires true\`, so it shows without sign-in. Test it first, e.g. ` +

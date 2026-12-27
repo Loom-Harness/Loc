@@ -43,3 +43,9 @@ export function namedArg(
   }
   return undefined;
 }
+
+/** The named-arg slots that bind a page/component action handler — a bare
+ *  reference here is an `action-ref` when it resolves, or an unresolved ref
+ *  when it names nothing (`src/generator/_walker/shared/args.ts:actionRefArg`,
+ *  enumerated from the primitives' `actionRefArg(call, …)` slots). */
+export const ACTION_HANDLER_SLOTS = ["onClick", "onRowClick", "onSubmit"] as const;

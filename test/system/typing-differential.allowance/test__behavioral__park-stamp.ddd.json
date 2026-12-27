@@ -1,0 +1,3 @@
+{
+  "test/behavioral/park-stamp.ddd :: unknown{no-rule}": {"n": 2, "why": "the two blocks enter the tenant a `string` field of the event names: nodes of that expression the pass has no rule for, as in other `with currentTenant` fixtures", "issue": "#8478"}
+}

@@ -60,3 +60,24 @@ describe("scaffolded tenant-registry create page", () => {
     expect(refused.join("\n")).toContain("Web/Add uses `CreateForm`'s `then:`");
   });
 });
+
+describe("a create form with an action for `then:`", () => {
+  it("empties the form and runs the action", async () => {
+    const files = await generateSystemFiles(`
+system L {
+  subdomain S { context C has handlers { aggregate Tag has crud { name: string } } }
+  api Api has routes(of: S)
+  ui Web { page Tags { route: "/"
+    state { adding: bool = false }
+    action hide() { adding := false }
+    body: Modal { CreateForm { Api.createTag, then: hide }, title: "New tag", open: adding } } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: Api port: 4000 }
+  deployable w { platform: web targets: d ui: Web { Api: d } design: shadcn port: 4001 }
+}
+language Domain { term Tag { plural: Tags } }
+`);
+    expect(page(files, "w/src/pages/tags.tsx")).toContain("form.reset(); hide();");
+  });
+});

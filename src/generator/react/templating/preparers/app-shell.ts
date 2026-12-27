@@ -401,7 +401,23 @@ export function prepareAppShellVM(
   // project's Biome config rejects as an error.
   const navUsesSession = finalNavSections.some((s) => s.entries.some((e) => !!e.requiresJs));
 
+  // An app with no page of its own at "/" opens on the first page its menu links.
+  const paths = [
+    ...routes,
+    ...outOfShellRoutesVM,
+    ...namedLayoutsVM.flatMap((nl) => nl.routes),
+    ...subframedRoutes.map((r) => ({ path: r.route })),
+  ].map((r) => r.path);
+  const fixed = (path: string): boolean => paths.includes(path) && !path.includes(":");
+  const startPath = paths.includes("/")
+    ? undefined
+    : [
+        ...finalNavSections.flatMap((s) => s.entries).flatMap((e) => (e.external ? [] : [e.to])),
+        ...paths,
+      ].find(fixed);
+
   return {
+    startPath,
     systemNameHuman: humanize(systemName),
     imports,
     lazyPages,

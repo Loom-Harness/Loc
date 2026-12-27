@@ -5,6 +5,8 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.page-navigate-unknown": "15-ui-pages-structure.md#state--derived--action",
+
   // --- src/language/validators/ui.ts (M-T9.56 drain) -----------------------
   "loom.theme-property-unknown": "02-systems-and-topology.md#theme",
   "loom.theme-property-duplicate": "02-systems-and-topology.md#theme",

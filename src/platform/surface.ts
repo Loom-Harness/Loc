@@ -219,10 +219,15 @@ export interface SkeletonShell {
   readonly agentFiles: readonly string[];
 }
 
+/** Why a contract has no shell: the place and the shape that cannot be typed. */
+export interface SkeletonShellRefusal {
+  readonly refusal: string;
+}
+
 export interface PlatformSurface extends PlatformDescriptor {
   /** Skeleton form C: the typed shell around the form A bundle, paths from
    *  the bundle's root.  Absent on a platform that builds no shell. */
-  skeletonShell?(input: SkeletonShellInput): SkeletonShell;
+  skeletonShell?(input: SkeletonShellInput): SkeletonShell | SkeletonShellRefusal;
   /** All files for one deployable's project, paths relative to the
    * deployable's folder under `<outdir>/`.
    *
