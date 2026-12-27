@@ -1,8 +1,9 @@
 // Where a page may use what an api read answers, and what names a page.
 //
-// A page holds a read as a query.  An element of a body waits for its answer
-// (`test/behavioral/route-read-ui.ddd` drives that in a browser); nothing else
-// does, so the other places are refused, each once.
+// A page holds a read as a query.  An element of a body waits for its answer, and
+// a page waits for the answer its actions read off a handle
+// (`test/behavioral/route-read-ui.ddd` and `react-compile-ui` drive both in a
+// browser); nothing else does, so the other places are refused, each once.
 
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
@@ -48,7 +49,7 @@ describe(OUT, () => {
     ["a derived", page("derived t: string = doc.data.title", "Text { t }"), "derived 't'"],
     ["a derived's flag", page("derived w: bool = doc.isLoading", 'Text { w ? "a" : "b" }'), "'w'"],
     ["a page title", page("title: doc.data.title", 'Text { "a" }'), "page title"],
-    ["an assignment", page("action go() { s := doc.data.title }", GO), "action 'go'"],
+    ["an assignment", page('action go() { n := A.docCount(k: "x") }', GO), "action 'go'"],
     ["a let", page('action go() { let c = A.docCount(k: "x")  n := c }', GO), "A.docCount"],
     [
       "a state default",
@@ -79,6 +80,7 @@ describe(OUT, () => {
       "a handler's argument",
       page("action go(t: string) { s := t }", 'Button { "a", onClick: go(doc.data.title) }'),
     ],
+    ["a handle in an action", page("action go() { s := doc.data.title }", GO)],
     ["a flag in an action", page('action go() { if doc.isLoading { s := "a" } }', 'Text { "a" }')],
   ])("leaves %s alone", async (_place, ui) => {
     expect(await codes(ui)).not.toContain(OUT);
