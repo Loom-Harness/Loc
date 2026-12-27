@@ -102,8 +102,8 @@ function validatePolicyReadLevels(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
         seen.add(key);
 
         const agg = ctx.aggregates.find((a) => a.name === rule.aggregate);
-        // A rung may open a folded projection's rows (its fold keeps a tenant
-        // floor); any other projection has no floor to open.
+        // A rung on a projection is refused by `loom.policy-rung-not-registry`; one
+        // whose fold keeps no tenant floor has nothing to open either.
         const fold = (ctx.projections ?? []).find((p) => p.name === rule.aggregate);
         if (!agg && fold && rule.level === "crossTenant") {
           if (fold.foldTenantClaim === undefined)

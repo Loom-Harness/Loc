@@ -57,7 +57,7 @@ describe("cross-context foreign-key steps", () => {
         schema: "ordering",
         column: "product",
       }),
-    ).toMatch(/^DO .*'"ordering"."order_lines"'::regclass AND a.attname = 'product' .*;$/);
+    ).toMatch(/^DO .*to_regclass\('"ordering"."order_lines"'\) AND a.attname = 'product' .*;$/);
   });
 
   it("adding one is destructive (a stored row may dangle); dropping one is not", () => {

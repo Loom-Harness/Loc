@@ -140,6 +140,7 @@ import {
   opWorkflowInstanceById,
   opWorkflowInstances,
 } from "../util/openapi-ids.js";
+import { PAGING_WIRE } from "../util/paging-controls.js";
 import {
   ACCESS_REASON_HEADER,
   ACCESS_REASON_MAX_LENGTH,
@@ -802,7 +803,7 @@ function explicitRoutes(
           ).filter((p) => !ownOrder || (p.name !== "sort" && p.name !== "dir")),
         );
       }
-      const controls = new Set(writtenPageControls(h, ctx).map((c) => c.name));
+      const controls = new Set(writtenPageControls(h, ctx).map((c) => PAGING_WIRE[c.name]));
       parameters.push(
         ...pagingParameters({ type: "string", default: "" }, doc.used.live).filter((p) =>
           controls.has(p.name as string),
@@ -1113,9 +1114,14 @@ function rowSchema(fields: readonly WireField[], doc: Document): Schema {
   const properties: Record<string, Schema> = {};
   const required: string[] = [];
   for (const f of fields) {
-    properties[f.name] =
+    const s =
       f.source === "id" ? rowKey(f.type, doc.used) : schemaFor(f.type, "response", doc.used);
-    if (f.source === "id") required.push(f.name);
+    const optional = f.optional || f.type.kind === "optional";
+    const masked = doc.used.live && wireMaskable(f);
+    properties[f.name] = masked && !optional ? nullableAnswer(s, true) : s;
+    // A stored row holds a value in each required field.  A frozen backend's
+    // reference requires the key alone.
+    if (f.source === "id" || (doc.used.live && !optional && !masked)) required.push(f.name);
   }
   return { type: "object", properties, required };
 }

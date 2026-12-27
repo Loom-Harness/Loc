@@ -641,6 +641,13 @@ export function checkUnresolvedPageRefs(
         // on "is this a declared name?" because the latter has to enumerate
         // every declaration namespace and silently reopens the hole for the one
         // it forgets.
+        // A `Table`'s `key:` is a value too, read off each row: its lambda's body
+        // is the slot.  The key's type check stands down on a name that did not
+        // resolve, so this is where such a name is reported.
+        if (e.name === "Table" && argName === "key") {
+          if (arg.kind === "lambda" && arg.body) directlyRenderedRefs(arg.body, slots);
+          return;
+        }
         if (argName !== undefined && !VALUE_SLOT_ARGS.has(argName)) return;
         directlyRenderedRefs(arg, slots);
       });

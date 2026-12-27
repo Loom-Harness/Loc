@@ -17,7 +17,6 @@ import { mikroProjectionRowClass } from "../../../generator/typescript/emit/mikr
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { storePageLines } from "../../../generator/typescript/list-page.js";
 import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
-import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import { T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
   type FoldTenancy,
@@ -27,10 +26,9 @@ import {
 } from "../../../ir/enrich/fold-tenancy.js";
 import { foldParts } from "../../../ir/plan/fold-parts.js";
 import { foldRowHoldsValue, inboxClaimSql } from "../../../ir/plan/index.js";
-import { foldReadRungs } from "../../../ir/plan/row-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { isFlattenedValueObject } from "../../../ir/plan/value-object-columns.js";
-import type { EnrichedBoundedContextIR, ExprIR, ProjectionIR } from "../../../ir/types/loom-ir.js";
+import type { EnrichedBoundedContextIR, ProjectionIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { lines } from "../../../util/code-builder.js";
@@ -81,22 +79,9 @@ export function buildProjectionStoreFile(
   );
 }
 
-/** The caller conditions that drop the tenant floor, over the scope's user. */
-function acrossTest(rungs: readonly ExprIR[]): string | undefined {
-  if (rungs.length === 0) return undefined;
-  return rungs
-    .map((r) => `(${renderModuleExpr(r, { thisName: "this", principalExpr: "within.user" })})`)
-    .join(" || ");
-}
-
 /** The rows the opened scope's principal may read, as a drizzle condition or
  *  MikroORM filter entries. */
-function visibleRows(
-  t: FoldTenancy,
-  rungs: readonly ExprIR[],
-  table: string,
-  usingMikro: boolean,
-): string {
+function visibleRows(t: FoldTenancy, table: string, usingMikro: boolean): string {
   // Every term of a fold's floor compares the row's tenant (`foldFloorTerms`); no
   // tenant is the empty name, which is on no row.
   const org = `within.tenant ?? ""`;
@@ -108,8 +93,7 @@ function visibleRows(
     : terms.length === 1
       ? terms[0]!
       : `${TS.and}(${terms.join(", ")})`;
-  const across = acrossTest(rungs);
-  return `  const visible = ${across === undefined ? floor : `${across} ? ${usingMikro ? "{}" : "undefined"} : ${floor}`};`;
+  return `  const visible = ${floor};`;
 }
 
 /** How one stored part of a projection is named and typed. */
@@ -239,7 +223,7 @@ function renderStore(
       ? [
           `  const { caller: within } = work;`,
           `  ${TS.userOf}(within);`,
-          visibleRows(tenancy, foldReadRungs(p.name, ctx), table, usingMikro),
+          visibleRows(tenancy, table, usingMikro),
         ]
       : []),
     ...onLines(database, real, usingMikro),

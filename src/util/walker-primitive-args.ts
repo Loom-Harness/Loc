@@ -120,7 +120,7 @@ export const WALKER_PRIMITIVE_NAMED_ARGS: Record<string, readonly string[]> = {
   Divider: ["label"],
   Table: [
     "rows",
-    "keyExpr",
+    "key",
     "onRowClick",
     "rowTestid",
     "pageSize",

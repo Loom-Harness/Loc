@@ -170,6 +170,9 @@ const UNSCOPED: Record<string, string> = {
   "src/api/migrate.ts migrationStatusModels": "delegates to `migrationStatus`",
   "src/api/migrate.ts recordMigrationModels": "delegates to `recordPendingMigrations`",
   "src/api/sign-in.ts signInPlan": "spells claims and principals, no plural",
+  "src/system/chain-order.ts migrationsForDeployable": "picks recorded generations by chain name",
+  "src/system/chain-order.ts refuseUnorderedChains":
+    "reads recorded steps, whose names are settled",
   "src/system/deployable-view.ts systemForSchema": "copies the system and marks audited members",
   "src/system/deployable-view.ts viewForEmission":
     "rewrites authorization predicates, which spell no plural",

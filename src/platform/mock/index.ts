@@ -141,6 +141,8 @@ export function generateMockProject(args: {
     [...out.values()].some((text) => text.includes(`from "${module}"`));
   const money = imported("../lib/schemas");
   if (money) out.set("lib/schemas.ts", LIB_SCHEMAS_MONEY_TS);
+  if (imported("../platform/json-value"))
+    out.set(NODE_FILES.jsonValue, kitFile("node", NODE_FILES.jsonValue));
   const decimal = money || imported("decimal.js");
   out.set("boot.ts", renderBootTs());
   out.set("index.ts", renderIndexTs(deployable));

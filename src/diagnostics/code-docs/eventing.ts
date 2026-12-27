@@ -18,6 +18,8 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.emit-field-type": "06-behavior-and-statements.md#let--emit",
   "loom.emit-field-missing": "06-behavior-and-statements.md#let--emit",
+  "loom.applier-field-no-start":
+    "06-behavior-and-statements.md#applye-event--the-event-sourcing-fold",
   "loom.applier-stmt-invalid":
     "06-behavior-and-statements.md#applye-event--the-event-sourcing-fold",
   "loom.applier-on-non-event-sourced":

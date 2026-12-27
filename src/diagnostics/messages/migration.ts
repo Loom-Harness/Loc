@@ -154,7 +154,7 @@ export const messages = {
   }) =>
     `Context '${p.context}' of deployable '${p.deployable}' was recorded in database '${p.from}', and the model now puts it in '${p.to}'.  Its migration chain would start over in an empty database and leave its rows behind.  Move it in three steps: add a new context whose state is in '${p.to}', copy the rows across, and drop the old context in a later release.`,
   "loom.migration-move-cycle": (p: { first: unknown; second: unknown }) =>
-    `the migration chains of contexts '${p.first}' and '${p.second}' each move a table in from the other, so neither chain can be applied before the other: a fresh database cannot replay them. Each chain applies whole, one after another — record the move back as a new table with a raw \`sql\` step instead (in a block that also has a step naming an aggregate of that context).`,
+    `the migration chains of contexts '${p.first}' and '${p.second}' each need a table of the other, so neither chain can be applied before the other: a fresh database cannot replay them. This backend applies each chain whole, one after another — record the move back as a new table with a raw \`sql\` step instead (in a block that also has a step naming an aggregate of that context).`,
   // src/ir/validate/checks/ref-scope-checks.ts — `validateForeignKeyCycles`.
   "loom.migration-fk-cycle": (p: {
     first: unknown;
@@ -374,6 +374,12 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.seed-missing-field": (p: { aggregate: unknown; field: unknown }) =>
     `seed '${p.aggregate}': the row names no '${p.field}', which '${p.aggregate}' requires. Add it, or give the field a default.`,
+  "loom.seed-missing-field#raw": (p: { aggregate: unknown; field: unknown }) =>
+    `seed '${p.aggregate}': the row names no '${p.field}'. A \`raw\` row is inserted past ` +
+    `'${p.aggregate}'s \`create\`, so nothing else fills it. Name it in the row, or seed through the domain path (without \`raw\`).`,
+  "loom.seed-missing-field#raw-unwritable": (p: { aggregate: unknown; field: unknown }) =>
+    `seed '${p.aggregate}': '${p.field}' is required, and a \`raw\` row can write neither a list nor a value object. ` +
+    `Seed '${p.aggregate}' through the domain path (without \`raw\`).`,
   "loom.seed-unknown-field": (p: { aggregate: unknown; name: unknown; suggestion?: unknown }) =>
     `seed '${p.aggregate}.${p.name}': '${p.aggregate}' has no field '${p.name}', so the seeder would drop it.` +
     didYouMean(p.suggestion),

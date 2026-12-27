@@ -26,6 +26,8 @@ on:
   workflow_dispatch:
 
 permissions:
+  # Before a success the gate lists the head's workflow runs (`fetchOpenRuns`).
+  actions: read
   checks: write
   contents: read
   pull-requests: read
