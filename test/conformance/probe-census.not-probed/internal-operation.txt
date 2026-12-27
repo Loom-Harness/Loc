@@ -1,0 +1,1 @@
+d: requires on POST /api/orders/pay-now :: no claim values satisfy currentUser.isSystem
