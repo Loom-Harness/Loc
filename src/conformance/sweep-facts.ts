@@ -320,15 +320,13 @@ function enteringRoutes(sys: SystemIR, contexts: readonly BoundedContextIR[]): E
   const out: EnteringRoute[] = [];
   for (const { method, path, binding } of sys.apis.flatMap((a) => a.routes)) {
     const ctx = contexts.find((c) => c.name === binding.context);
-    if (!ctx) continue;
+    if (!ctx || binding.kind !== "send") continue;
     const bodies = [
       ...ctx.commandHandlers,
       ...ctx.queryHandlers,
       ...ctx.workflows.flatMap((w) => w.creates),
     ].filter((h) =>
-      binding.kind === "handler"
-        ? h.name === binding.handler
-        : h.params.some((p) => p.type.kind === "entity" && p.type.name === binding.record),
+      h.params.some((p) => p.type.kind === "entity" && p.type.name === binding.record),
     );
     const fields = new Set<string>();
     for (const top of bodies.flatMap((b) => b.statements)) {
