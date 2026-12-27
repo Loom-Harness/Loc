@@ -90,11 +90,11 @@ export function buildProjectionStoreFile(
 
 /** `<p>Value(row)`: the declared fields of a stored row in their domain form, as a
  *  repository reads an aggregate's.  A `mask unless` field holds its value here, as
- *  an aggregate's does: what a body does with it is the mask flow's to refuse
- *  (D-MASK-FLOW). */
+ *  an aggregate's does, and so do an `internal` and a `secret` one: what a body does
+ *  with them is the mask flow's to refuse (D-MASK-FLOW). */
 function renderValue(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[] {
   // The fold holds a value in every required column, and each is nullable.
-  const fields = (p.wireShape ?? []).map(
+  const fields = p.stateFields.map(
     (f) => `${f.name}: ${hydrateValueExpr(f.name, f.type, "row", ctx, f.optional, true)}`,
   );
   return [
