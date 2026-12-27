@@ -5,7 +5,6 @@ import type { LoomDiagnostic } from "../../src/ir/validate/checks/diagnostic.js"
 import { validateFrozenTargets } from "../../src/ir/validate/checks/frozen-target-checks.js";
 import { backendPlatformNames, factsFor } from "../../src/platform/metadata.js";
 import { parseValid } from "../_helpers/index.js";
-import { withPlurals } from "../_helpers/plurals.js";
 import { systemsOf } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -48,10 +47,11 @@ system Post {
     auth: required
     tenant: user.tenantId
   }
-}`;
+}
+language Domain { term Org { plural: Orgs }  term Crate { plural: Crates } }`;
 
 async function refused(src: string): Promise<LoomDiagnostic[]> {
-  const loom = enrichLoomModel(lowerModel(await parseValid(withPlurals(src))));
+  const loom = enrichLoomModel(lowerModel(await parseValid(src)));
   const diags: LoomDiagnostic[] = [];
   for (const sys of systemsOf(loom)) {
     validateFrozenTargets(sys, diags, ["policy:writeRule@externHandler"]);
