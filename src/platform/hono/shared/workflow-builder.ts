@@ -55,6 +55,7 @@ import type {
   EventSubscriptionIR,
   IsolationLevel,
   SystemIR,
+  TypeIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
 import {
@@ -110,7 +111,11 @@ import {
 } from "./workflow/route.js";
 import { handlerName, settlingUnit, storeLog, wfDbType } from "./workflow/shared.js";
 import { reactionWhy } from "./workflow/state.js";
-import { type SentRecord, sendOnDatabaseDecl } from "./workflow-send-builder.js";
+import {
+  type SentRecord,
+  sendOnDatabaseDecl,
+  structuralResultTs,
+} from "./workflow-send-builder.js";
 
 export { type CountedEntry, countedEntryLines, countLines, takeLine } from "./workflow/counted.js";
 export { entryResultLines, savedRow, taggedRecord } from "./workflow/exits.js";
@@ -169,10 +174,20 @@ export interface WorkflowFiles {
   readonly bodies: readonly WorkflowBodies[];
 }
 
-/** The TypeScript type of the record a workflow's own start takes. */
-function startRecordTs(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): string {
-  const fields = workflowStartRecord(wf, ctx)?.record.fields ?? wf.params;
-  return `{ ${fields.map((f) => `${f.name}: ${renderModuleType(f.type)}`).join("; ")} }`;
+/** The TypeScript type of the record a start takes, each payload record and union spelled
+ *  as its fields: node declares no type for them. */
+const startRecordTs = (fields: readonly StartField[], ctx: EnrichedBoundedContextIR): string =>
+  `{ ${fields
+    .map((f) => {
+      const type: TypeIR =
+        f.optional && f.type.kind !== "optional" ? { kind: "optional", inner: f.type } : f.type;
+      return `${f.name}: ${structuralResultTs(type, ctx)}`;
+    })
+    .join("; ")} }`;
+interface StartField {
+  readonly name: string;
+  readonly type: TypeIR;
+  readonly optional?: boolean;
 }
 
 const addBody = (to: WorkflowBodies, lines: readonly string[]): void => {
@@ -364,7 +379,7 @@ export function buildWorkflowsFile(
         durable,
         dispatch: {
           fn: sent.fn,
-          recordTs: `{ ${sent.fields.map((f) => `${f.name}: ${renderModuleType(f.type)}`).join("; ")} }`,
+          recordTs: startRecordTs(sent.fields, ctx),
           ...(startTakesRecord(start) ? { whole: start.create.params[0]!.name } : {}),
           answer: startAnswer(start),
         },
@@ -390,7 +405,7 @@ export function buildWorkflowsFile(
       ctx,
       dispatch: {
         fn,
-        recordTs: startRecordTs(wf, ctx),
+        recordTs: startRecordTs(workflowStartRecord(wf, ctx)?.record.fields ?? wf.params, ctx),
         ...(workflowStartRecord(wf, ctx) ? { whole: wf.params[0]!.name } : {}),
         answer: result ? { kind: "result", type: result.type } : { kind: "none" },
         ownRoute: true,

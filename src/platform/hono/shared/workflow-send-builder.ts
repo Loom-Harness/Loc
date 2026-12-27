@@ -104,7 +104,9 @@ export function structuralResultTs(
 ): string {
   const own = (v: TypeIR): string | undefined => {
     if (v.kind !== "entity") return undefined;
-    const rec = records.find((r) => r.name === v.name && !r.variants);
+    const rec = records.find((r) => r.name === v.name);
+    if (rec?.variants)
+      return structuralResultTs({ kind: "union", variants: rec.variants }, ctx, records);
     return rec
       ? `{ ${rec.fields
           .map((f) => {
