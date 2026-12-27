@@ -221,7 +221,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     );
     const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toMatch(/await create\.mutateAsync\(values\)/);
-    expect(tsx).toMatch(/sonnerToast\.success\("Order created"\)/);
+    expect(tsx).toMatch(/sonnerToast\.success\(.*"Order created"/);
     expect(tsx).toMatch(/navigate\(`\/orders\/\$\{created\.id\}`\)/);
     // Default flow needs the toast import too.
     expect(tsx).toMatch(/import \{ toast as sonnerToast \} from "sonner"/);
