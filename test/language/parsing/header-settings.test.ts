@@ -34,13 +34,23 @@ const FORMS: readonly (readonly [older: string, now: string])[] = [
   ],
 ];
 
+const TRACE_FORMS: readonly (readonly [older: string, now: string])[] = [
+  ["testCase T verifies R { covers [ C.A ] }", "testCase T verifies R { covers: [ C.A ] }"],
+  ["solution S for R { entitles [C.A, C] }", "solution S for R { entitles: [C.A, C] }"],
+];
+
 describe("header settings", () => {
-  it.each(FORMS)("%s", async (older, now) => {
+  it.each([
+    ...FORMS.map(([older, now]) => [older, now, inContext] as const),
+    ...TRACE_FORMS.map(
+      ([older, now]) => [older, now, (s: string) => `requirement R { }  ${s}`] as const,
+    ),
+  ])("%s", async (older, now, wrap) => {
     expect(rewrite(older)).toBe(now);
     expect(rewrite(now)).toBe(now);
     const parse = parseHelper(createDddServices(EmptyFileSystem).Ddd);
     const syntax = async (src: string) =>
-      (await parse(inContext(src))).parseResult.parserErrors.map((e) => e.message);
+      (await parse(wrap(src))).parseResult.parserErrors.map((e) => e.message);
     expect(await syntax(now)).toEqual([]);
     expect(await syntax(older)).not.toEqual([]);
   });
@@ -68,6 +78,8 @@ describe("header settings", () => {
       "await em.transactional(async (em) => work(em))",
       "a workflow is transactional by itself",
       "resource s { for: C, kind: state, use: pg, isolationLevel: serializable }",
+      "expect(tc.covers[0]).toBe(tc.entitles[1])",
+      "chapter 3 covers [the rest](03.md)",
       "| `workflow W transactional[(level)] { … }` |",
     ])
       expect(rewrite(text)).toBe(text);

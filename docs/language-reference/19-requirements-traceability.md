@@ -162,7 +162,7 @@ Names are **ticket-style ids** — `US-001`, `AC-001`, `SOL-001`, `TC-001` — b
 Solution:
   'solution' name=TraceId 'for' requirement=[Requirement:TraceId] '{'
     ('title' ':' title=STRING)?
-    ('entitles' '[' (entitles+=[Targetable:QualifiedName] (',' …)* ','?)? ']')?
+    ('entitles' ':' '[' (entitles+=[Targetable:QualifiedName] (',' …)* ','?)? ']')?
   '}';
 ```
 
@@ -197,7 +197,7 @@ Entitles:
 TestCase:
   'testCase' name=TraceId 'verifies' requirement=[Requirement:TraceId] '{'
     ('title' ':' title=STRING)?
-    ('covers' '[' (covers+=[Targetable:QualifiedName] (',' …)* ','?)? ']')?
+    ('covers' ':' '[' (covers+=[Targetable:QualifiedName] (',' …)* ','?)? ']')?
   '}';
 ```
 

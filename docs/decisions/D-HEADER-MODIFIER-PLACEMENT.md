@@ -21,6 +21,9 @@ can read every other header, and a setting has the same name in a header as insi
 braces (`isolationLevel:` on a resource, `key:` on a channel). `transactional: default`
 rather than a bare word, so the setting has one form.
 
+The same holds inside the braces: a setting there has its colon too
+(`covers: [Order.ship]` on a `testCase`, `entitles: [Order]` on a `solution`).
+
 **Consequence.** A new header modifier is placed by this rule, not by its
 value type.
 
