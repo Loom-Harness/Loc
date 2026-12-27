@@ -80,6 +80,54 @@ end
 The Elixir backend keeps invariants in the schema's changeset (`base_changeset` / `update_changeset`, and the operation-persist pipe calls `validate_invariants/1` too), not in a hand-written assert method. A violated one surfaces as an invalid changeset → 422.
 ::: end
 
+### What a broken invariant answers
+
+Who broke the rule decides. A `create`, and an update that stores what the request carried, refuse the caller's values: **422**, also when the wire validator cannot judge the rule (a `private` rule, a money bound, a rule over a `derived` field or over a stored value the patch left out). An operation whose **body** leaves the aggregate in a state its `invariant` forbids has a bug: **500**, nothing is stored, and the answer does not name the rule. A part is only ever built by a body, so its own invariants answer 500 as well.
+
+A refusal the caller should expect is a `precondition` (422) or a `when` (409), written on the operation. An operation that leaned on the invariant to refuse its caller states that refusal itself; the invariant stays, as the promise the body keeps.
+
+Before — taking more than there is answers 500:
+
+```ddd
+aggregate Stock is optimisticallyConcurrent, has crud {
+  n: int
+  invariant notNegative: n >= 0
+  operation take(by: int) { n := n - by }
+}
+```
+
+After — it answers 422 and names `inStock`:
+
+```ddd
+aggregate Stock is optimisticallyConcurrent, has crud {
+  n: int
+  invariant notNegative: n >= 0
+  operation take(by: int) {
+    precondition inStock: n >= by
+    n := n - by
+  }
+}
+```
+
+```ts
+// node — <context>/stock.ts, before
+public take(by: number): void {
+  this._n = /* this._n - by, range-checked */;
+  assertKept("Stock.take", () => this._assertInvariants());   // InvariantError → 500
+}
+public update(n: number): void {
+  this._n = n;
+  this._assertInvariants();                                   // DomainError → 422
+}
+```
+
+```json
+{ "type": "about:blank", "title": "Internal Server Error", "status": 500, "detail": "internal",
+  "instance": "/api/stocks/{id}/take", "code": "problem.internal", "params": { "requestId": "…" } }
+```
+
+A returned `error` variant discards what the body wrote, so no invariant is checked before it: the declared error is answered, and nothing is stored or published. The frozen backends answer 422 for an operation body too.
+
 ### Naming a rule
 
 An `invariant`, a field `check` and a `precondition` each take an optional name, written with a colon before the predicate:
@@ -99,7 +147,7 @@ context Projects {
 }
 ```
 
-A named rule's user-facing text is keyed by **what it is**, not by its wording: `<Ctx>.<Owner>.rule.<name>`. The key is the wire `errors[].code` on all five backends, the client validators' code, and the catalog key — so rewording the English never orphans a translation. The English default is the name as a sentence (`withinBudget` → "Within budget"); a translator tree overrides it in `locales/en/<Ctx>.json`:
+A named rule's user-facing text is keyed by **what it is**, not by its wording: `<Ctx>.<Owner>.rule.<name>`, or `<Ctx>.<Agg>.<action>.rule.<name>` for a `precondition` of an aggregate action (and of a workflow's named `create`). The key is the wire `errors[].code` on all five backends, the client validators' code, and the catalog key — so rewording the English never orphans a translation. The English default is the name as a sentence (`withinBudget` → "Within budget"); a translator tree overrides it in `locales/en/<Ctx>.json`:
 
 ```json
 // locales/en/Projects.json
@@ -133,7 +181,7 @@ setError(target, { type: "server", message: localizeProblem(code ?? "field.rule"
 raise DomainError("A project cannot exceed its budget", "invariant", "Projects.Project.rule.withinBudget", "/total")
 ```
 
-The OWNER is the declaration whose rule namespace the name lives in: an aggregate (its invariants, its parts' invariants, every field `check` and every operation `precondition` share one namespace), a value object, a command / query handler, or a workflow. A rule declared outside every bounded context files under `_system`.
+The OWNER is the declaration whose rule namespace the name lives in: an aggregate (its invariants, its parts' invariants and every field `check` share one namespace), a value object, a command / query handler, or a workflow. Each action of an aggregate has a namespace of its own, so two operations may use one rule name: `precondition someQty: q > 0` in `reprice` and in `take` is `Catalog.Product.reprice.rule.someQty` and `Catalog.Product.take.rule.someQty` (an unnamed `create` or `destroy` goes by its keyword). So has each named `create` of a workflow (`Catalog.Restock.nightly.rule.someQty`); a workflow's unnamed `create` and its `on` bodies share the workflow's own (`Catalog.Restock.rule.someQty`), where a name used twice is refused. A rule declared outside every bounded context files under `_system`.
 
 An **unnamed** rule answers a generic message and carries no code of its own: `field.rule` ("Invalid value") on the `errors[]` entry when the wire validator refuses it at one field, otherwise `problem.domain-floor` ("Business rule violated") — both overridable in `locales/en/_chrome.json`. A rule tripped at the domain floor always answers `problem.domain-floor` with that sentence as `detail`, even when it is single-field-shaped: the `detail` is the text of the body's own `code` (`floorRuleText`, `src/generator/_i18n/rule-text.ts`). Its source expression (`total >= 0`) never reaches a response.
 
@@ -284,7 +332,7 @@ An unnamed rule carries no `code`, and its text is the generic message (`field.r
 
 ### A named rule at the domain floor — the same `errors[]` entry, with its code
 
-A rule the **wire** layer can evaluate answers the wire rung (below): 422 "Validation failed", one `errors[]` entry per field, each named rule carrying its identity-key `code`.  A rule that reads the aggregate's own **state** — a `precondition` relating a field to a parameter, an `invariant` an operation body breaks — is invisible to any request validator and trips at the **domain floor**.  A NAMED rule there answers the domain-floor status with **one** `errors[]` entry of the value-object shape above: the rule's message, the **same** `<Ctx>.<Owner>.rule.<name>` code the wire rung carries (so one catalog entry localises both rungs), and the pointer `/<field>` when the rule is single-field-shaped, `""` otherwise.  An unnamed rule keeps the plain domain floor — it has no code, and its text is the generic message.
+A rule the **wire** layer can evaluate answers the wire rung (below): 422 "Validation failed", one `errors[]` entry per field, each named rule carrying its identity-key `code`.  A rule that reads the aggregate's own **state** — a `precondition` relating a field to a parameter, an `invariant` a patch breaks against a value it left out — is invisible to any request validator and trips at the **domain floor**.  A NAMED rule there answers the domain-floor status with **one** `errors[]` entry of the value-object shape above: the rule's message, the **same** `<Ctx>.<Owner>.rule.<name>` code the wire rung carries (so one catalog entry localises both rungs), and the pointer `/<field>` when the rule is single-field-shaped, `""` otherwise.  An unnamed rule keeps the plain domain floor — it has no code, and its text is the generic message.
 
 ```ddd
 aggregate Account is optimisticallyConcurrent, has crud {
@@ -297,27 +345,26 @@ aggregate Account is optimisticallyConcurrent, has crud {
     precondition insufficientFunds: balance >= amount
     balance := balance - amount
   }
-  operation overdraw(amount: int) { balance := balance - amount }
 }
 ```
 
-With `locales/en/Demo.json` holding `Account.rule.insufficientFunds` → "Insufficient funds" and `Account.rule.balanceNonNegative` → "Balance cannot be negative", `POST /api/accounts/{id}/withdraw {"amount": 50}` on a balance of 12, and `overdraw` by the same amount, answer on all five backends (pinned by the `domain-floor-messages` wire golden):
+With `locales/en/Demo.json` holding `Account.withdraw.rule.insufficientFunds` → "Insufficient funds" and `Account.rule.balanceUnderCeiling` → "Balance cannot exceed the ceiling", `POST /api/accounts/{id}/withdraw {"amount": 50}` on a balance of 12, and `POST /api/accounts/{id}/update {"ceiling": 5}`, answer on all five backends (pinned by the `domain-floor-messages` wire golden):
 
 ```json
 { "type": "about:blank", "title": "Unprocessable Entity", "status": 422,
   "detail": "Insufficient funds", "instance": "/api/accounts/{id}/withdraw",
-  "errors": [{ "pointer": "", "message": "Insufficient funds", "code": "Demo.Account.rule.insufficientFunds" }] }
+  "errors": [{ "pointer": "", "message": "Insufficient funds", "code": "Demo.Account.withdraw.rule.insufficientFunds" }] }
 
 { "type": "about:blank", "title": "Unprocessable Entity", "status": 422,
-  "detail": "Balance cannot be negative", "instance": "/api/accounts/{id}/overdraw",
-  "errors": [{ "pointer": "/balance", "message": "Balance cannot be negative", "code": "Demo.Account.rule.balanceNonNegative" }] }
+  "detail": "Balance cannot exceed the ceiling", "instance": "/api/accounts/{id}/update",
+  "errors": [{ "pointer": "", "message": "Balance cannot exceed the ceiling", "code": "Demo.Account.rule.balanceUnderCeiling" }] }
 ```
 
 ::: tabs backend
 == node
 ```ts
 // <context>/account.ts — the throw carries the rule's code and pointer
-if (!(this._balance >= amount)) throw new DomainError("Insufficient funds", "Demo.Account.rule.insufficientFunds", "");
+if (!(this._balance >= amount)) throw new DomainError("Insufficient funds", "Demo.Account.withdraw.rule.insufficientFunds", "");
 if (!(this._balance >= 0)) throw new DomainError("Balance cannot be negative", "Demo.Account.rule.balanceNonNegative", "/balance");
 // <api>/account.routes.ts — the DomainError arm (one serializer for both refusals)
 return domainFloorProblem(c, err, 422, "Unprocessable Entity") ?? problem(422, "Unprocessable Entity", err.message);
@@ -325,21 +372,21 @@ return domainFloorProblem(c, err, 422, "Unprocessable Entity") ?? problem(422, "
 == dotnet
 ```csharp
 // <Context>/Domain/Accounts/Account.cs
-if (!(this.Balance >= amount)) throw new DomainException("Insufficient funds", "Demo.Account.rule.insufficientFunds", "");
+if (!(this.Balance >= amount)) throw new DomainException("Insufficient funds", "Demo.Account.withdraw.rule.insufficientFunds", "");
 // Api/DomainExceptionFilter.cs — the value-object arm's template, ahead of the plain DomainException arm
 if (context.Exception is DomainException dfe && dfe.RuleCode != null) { … Extensions["errors"] = … }
 ```
 == java
 ```java
 // accounts/domain/Account.java
-if (!(this.balance >= amount)) throw new DomainException("Insufficient funds", "Demo.Account.rule.insufficientFunds", "");
+if (!(this.balance >= amount)) throw new DomainException("Insufficient funds", "Demo.Account.withdraw.rule.insufficientFunds", "");
 // api/ApiExceptionAdvice.java — onDomain shares domainFloorWithEntry with onValueObjectInvariant
 if (e.getRuleCode() != null) return domainFloorWithEntry(e, e.getRuleCode(), e.getPointer() == null ? "" : e.getPointer(), request);
 ```
 == python
 ```python
 # app/<context>/domain.py
-raise DomainError("Insufficient funds", "Demo.Account.rule.insufficientFunds", "")
+raise DomainError("Insufficient funds", "Demo.Account.withdraw.rule.insufficientFunds", "")
 # app/platform/http/problem.py — _domain shares _domain_floor_with_entry with the value-object handler
 if err.code is not None:
     return _domain_floor_with_entry(request, err, err.pointer if err.pointer is not None else "")
@@ -347,7 +394,7 @@ if err.code is not None:
 == elixir
 ```elixir
 # lib/d/accounts.ex — a named precondition's denial carries a coded detail map…
-:ok <- ensure(record.balance >= amount, {:precondition_failed, %{detail: "Insufficient funds", code: "Demo.Account.rule.insufficientFunds", pointer: ""}})
+:ok <- ensure(record.balance >= amount, {:precondition_failed, %{detail: "Insufficient funds", code: "Demo.Account.withdraw.rule.insufficientFunds", pointer: ""}})
 # …and the op persist re-asserts the invariants at the DOMAIN FLOOR, tagging a
 # named violation so ProblemDetails answers this rung, not "Validation failed"
 |> D.Accounts.AccountChangeset.validate_domain_floor()

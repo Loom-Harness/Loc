@@ -15,7 +15,7 @@ import type { WalkResult } from "../../../src/generator/elixir/heex-walker.js";
 import { POST_FREEZE_CALLS } from "../../../src/util/post-freeze-constructs.js";
 import { uiCapability } from "../../../src/util/target-capabilities.js";
 import { repoRoot } from "../../_helpers/examples.js";
-import { generateSystemFiles } from "../../_helpers/generate.js";
+import { generateGatewayFiles } from "../../_helpers/generate.js";
 
 // The HEEx showcase fixture reaches every walker primitive the HEEx target
 // renders (`heexRenderedPrimitives`: every registered primitive the capability
@@ -66,7 +66,12 @@ describe("HEEx showcase coverage", () => {
     );
     recorder.setInput("heex-showcase");
     try {
-      files = await generateSystemFiles(fs.readFileSync(FIXTURE, "utf8"));
+      // `Apps {}` is refused in version 1 with the gateway it lists, and keeps
+      // its renderer, so it joins the fixture here.
+      const showcase = fs.readFileSync(FIXTURE, "utf8");
+      const withApps = showcase.replace("LocaleSwitcher {}", "LocaleSwitcher {}, Apps {}");
+      expect(withApps).not.toBe(showcase);
+      files = await generateGatewayFiles(withApps);
     } finally {
       recorder.uninstall();
     }

@@ -34,10 +34,9 @@ import {
   WALKER_SUB_PRIMITIVES,
 } from "../../../src/util/walker-primitive-names.js";
 import { forReferencePair } from "../../_helpers/api-reads.js";
-import {
-  generateSystemFiles as generateRaw,
-  generateSystemFilesUnchecked,
-} from "../../_helpers/index.js";
+// `Apps {}` is refused in version 1 with the gateway it lists, and keeps its renderers.
+import { generateGatewayFiles as generateRaw } from "../../_helpers/generate.js";
+import { generateSystemFilesUnchecked } from "../../_helpers/index.js";
 
 const generateSystemFiles = (src: string, ...rest: unknown[]) =>
   (generateRaw as (src: string, ...rest: unknown[]) => ReturnType<typeof generateRaw>)(

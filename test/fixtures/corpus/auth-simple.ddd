@@ -91,7 +91,7 @@ system SimpleAuth {
   }
 
   // The behavioural harness authenticates as the canonical principal
-  // (`role: "agent"`; see cases.mjs DEV_CLAIMS).  `close()` is guarded by
+  // (`role: "agent"`; see principals.mjs `RUNNER_CLAIMS`).  `close()` is guarded by
   // `requires currentUser.role == agent`, so it must SUCCEED for this
   // principal — a backend that fails to resolve `currentUser` from the
   // dev-stub claims (or mis-evaluates the guard) rejects the op and the

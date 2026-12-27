@@ -67,6 +67,12 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
           diagMessage("loom.extends-non-abstract", { name: agg.name, baseName: base.name }),
           { node: agg, property: "superType", code: "loom.extends-non-abstract" },
         );
+      } else if (base.$container !== agg.$container) {
+        accept(
+          "error",
+          diagMessage("loom.extends-cross-context", { name: agg.name, base: base.name }),
+          { node: agg, property: "superType", code: "loom.extends-cross-context" },
+        );
       }
     }
 

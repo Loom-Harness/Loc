@@ -15,7 +15,7 @@ public sealed class AddLineOrderCommandValidator : AbstractValidator<AddLineOrde
         RuleFor(x => x).Must(x => x.Qty > 0)
             .WithName("Qty")
             .WithMessage("Quantity must be positive")
-            .WithErrorCode("Orders.Order.rule.quantityMustBePositive")
+            .WithErrorCode("Orders.Order.addLine.rule.quantityMustBePositive")
             .WithState(x => new System.Collections.Generic.Dictionary<string, object?> { ["qty"] = x.Qty });
     }
 }

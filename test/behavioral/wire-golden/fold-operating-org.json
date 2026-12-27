@@ -204,28 +204,30 @@
       "seq": 16,
       "method": "GET",
       "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/auth/me",
       "status": 200,
       "body": {
         "email": null,
         "emailVerified": null,
         "id": "<volatile:key>",
-        "permissions": [],
+        "permissions": [
+          "ops.manage"
+        ],
         "role": null,
         "tenantId": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 17,
-      "method": "POST",
-      "path": "/api/plans/{id}/view",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating tenant",
-        "instance": "/api/plans/{id}/view",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
       }
     },
     {
@@ -244,6 +246,20 @@
     },
     {
       "seq": 19,
+      "method": "POST",
+      "path": "/api/plans/{id}/view",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the caller has no active membership in the operating tenant",
+        "instance": "/api/plans/{id}/view",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
       "method": "POST",
       "path": "/api/plans/{id}/view",
       "status": 403,

@@ -428,15 +428,29 @@
       "seq": 32,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "desk": "admin",
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 33,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "desk": "desk",
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 34,
       "method": "POST",
       "path": "/api/badges/{id}/enter",
       "status": 422,
@@ -457,15 +471,6 @@
       }
     },
     {
-      "seq": 34,
-      "method": "POST",
-      "path": "/api/badges",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
       "seq": 35,
       "method": "POST",
       "path": "/api/badges",
@@ -476,6 +481,15 @@
     },
     {
       "seq": 36,
+      "method": "POST",
+      "path": "/api/badges",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 37,
       "method": "POST",
       "path": "/api/badges/{id}/enter",
       "status": 403,
@@ -489,14 +503,14 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 38,
       "method": "POST",
       "path": "/api/badges/{id}/enter",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 38,
+      "seq": 39,
       "method": "POST",
       "path": "/api/badges/{id}/pair",
       "status": 403,
@@ -510,25 +524,11 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 40,
       "method": "POST",
       "path": "/api/badges/{id}/pair",
       "status": 204,
       "body": ""
-    },
-    {
-      "seq": 40,
-      "method": "POST",
-      "path": "/api/badges/{id}/hint",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/badges/{id}/hint",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
     },
     {
       "seq": 41,
@@ -547,12 +547,12 @@
     {
       "seq": 42,
       "method": "POST",
-      "path": "/api/badges/{id}/greet",
+      "path": "/api/badges/{id}/hint",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/badges/{id}/greet",
+        "instance": "/api/badges/{id}/hint",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -575,12 +575,12 @@
     {
       "seq": 44,
       "method": "POST",
-      "path": "/api/lockers",
+      "path": "/api/badges/{id}/greet",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/lockers",
+        "instance": "/api/badges/{id}/greet",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -590,9 +590,14 @@
       "seq": 45,
       "method": "POST",
       "path": "/api/lockers",
-      "status": 201,
+      "status": 403,
       "body": {
-        "id": "<volatile:key>"
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/lockers",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
       }
     },
     {
@@ -606,6 +611,15 @@
     },
     {
       "seq": 47,
+      "method": "POST",
+      "path": "/api/lockers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 48,
       "method": "DELETE",
       "path": "/api/lockers/{id}",
       "status": 403,
@@ -619,7 +633,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 49,
       "method": "DELETE",
       "path": "/api/lockers/{id}",
       "status": 204,

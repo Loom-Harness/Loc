@@ -10,11 +10,12 @@
 //   - /invoices/:id  a `ProvenanceInfo` disclosure and an `Action { x.op }`;
 //   - /invoices    a `Table { filter: … }` search box (placeholder + accessible
 //                  name: `chrome.tableFilterPlaceholder` / `chrome.tableFilterAria`).
-// The backend registers its dev-stub verifier, so `x-dev-claims` picks the
+// The runner signs its callers in, so a token picks the
 // principal; no IdP, nothing mocked.
 system Ledgerfront {
   roles { admin }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Billing {
     context Invoicing has handlers {

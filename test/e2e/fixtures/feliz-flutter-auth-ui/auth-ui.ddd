@@ -7,26 +7,24 @@
 // It is `test/e2e/fixtures/auth-gate-e2e/auth-gate.ddd` (the react/vue/svelte/
 // angular gate smoke) with two deliberate differences:
 //
-//   1. NO `auth { oidc … }` block, so the backend registers its DEV-STUB
-//      verifier — every request is a principal, and the `x-dev-claims`
-//      header (the behavioural tier's `DEV_CLAIMS` mechanism) picks WHICH one.
-//      The leg therefore needs no IdP and mocks nothing on the happy paths: the
-//      app's own `/auth/me` probe reaches the real backend and decodes the
-//      principal the header chose, and the `requires` on `approve` is checked by
-//      the backend as well as mirrored by the button.  (The JSX gate smoke
-//      mocks `/auth/me` with no backend at all.)
+//   1. A real backend answers.  The browser context carries a persona's token,
+//      signed by the behavioural tier's fake issuer, so the app's own
+//      `/auth/me` probe reaches the backend, and the `requires` on `approve` is
+//      checked by the backend as well as mirrored by the button.  (The JSX gate
+//      smoke mocks `/auth/me` with no backend at all.)
 //   2. `Job` is `crud`, so the leg can seed the row the gated detail page
 //      reads.
 //
 // Gates, one per site the frontends mirror:
 //   - nav:    "Public" ungated (control), "Admin" role == admin, "Super" role
-//             == superadmin — the dev-stub admin sees Admin and not Super;
+//             == superadmin — an admin sees Admin and not Super;
 //   - page:   /admin and /super render their body or the Forbidden view;
 //   - action: the Approve button on a Job's page is shown to admin only, and
 //             the backend refuses a non-admin `approve` with a 403.
 system Gatekeeper {
   roles { admin superadmin }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Ops {
     context Work has handlers {

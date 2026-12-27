@@ -28,6 +28,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -71,7 +72,7 @@ describe("generate system / parse diagnostic parity", () => {
   it("prints the identical diagnostic set on a clean-but-warned model", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-diag-parity-"));
     const file = path.join(dir, "main.ddd");
-    fs.writeFileSync(file, WARNED);
+    fs.writeFileSync(file, asRoot(WARNED));
 
     const parsed = run(["parse", file]);
     const generated = run(["generate", "system", file, "-o", path.join(dir, "out")]);

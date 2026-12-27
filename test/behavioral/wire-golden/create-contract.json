@@ -115,11 +115,11 @@
       "path": "/api/appointments",
       "status": 422,
       "body": {
-        "code": "Scheduling.Appointment.rule.patientNameNeedsTwo",
+        "code": "Scheduling.Appointment.create.rule.patientNameNeedsTwo",
         "detail": "A patient name needs two characters",
         "errors": [
           {
-            "code": "Scheduling.Appointment.rule.patientNameNeedsTwo",
+            "code": "Scheduling.Appointment.create.rule.patientNameNeedsTwo",
             "message": "A patient name needs two characters",
             "params": {
               "patient": "x"

@@ -2,6 +2,7 @@ import { EmptyFileSystem, URI } from "langium";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { EditorOwnedDocumentsModule } from "../../../src/language/lsp/editor-owned-documents.js";
+import { asRoot } from "../../_helpers/versioned.js";
 
 // The playground's language server runs on `EmptyFileSystem`: the editor is
 // its only document source.  A document the editor closes (a workspace switch
@@ -33,7 +34,10 @@ async function setup(withModule: boolean, staleText = STALE, currentText = CURRE
   const docs = shared.workspace.LangiumDocuments;
   // The previous workspace's file, still in the server, then the new one's.
   const stale = factory.fromString(staleText, URI.parse("inmemory:///old/main.ddd"));
-  const current = factory.fromString(currentText, URI.parse("inmemory:///workspace/main.ddd"));
+  const current = factory.fromString(
+    asRoot(currentText),
+    URI.parse("inmemory:///workspace/main.ddd"),
+  );
   docs.addDocument(stale);
   docs.addDocument(current);
   await shared.workspace.DocumentBuilder.build([stale, current], { validation: true });

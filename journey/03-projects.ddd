@@ -1,7 +1,7 @@
 // Stage 3 — a system, not a table. Tasks now live under Projects.
 // New surface exercised: a second aggregate, a cross-aggregate reference
 // (`Project id`), reads through the aggregate (`Task.all(…)`), a reusable
-// `criterion`, a named `retrieval`, a `view`, and a `workflow` that
+// `criterion`, a named `retrieval`, a `projection`, and a `workflow` that
 // orchestrates across the reads (page a query, mutate each element).
 system Todo {
 
@@ -86,7 +86,7 @@ system Todo {
       }
 
       // Reusable predicate (Specification pattern) — composable, testable,
-      // referenceable from retrievals and views.
+      // referenceable from retrievals and projections.
       // NOTE: a *parameterised* criterion is queryable inside a retrieval;
       // a zero-arg one (`StillOpen()`) is currently mis-classified as a free
       // call and rejected — see build-journal Friction #3 — so the open-check is

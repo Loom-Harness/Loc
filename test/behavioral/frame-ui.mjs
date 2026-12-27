@@ -5,10 +5,12 @@
 // frame stays mounted across a navigation, and where an unknown address lands.
 // run-ui.mjs calls `frameProbe` for a case with `textProbe: "frame"`.
 
-/** The principal a context signs in as: the backend's dev stub reads it from
- *  the `x-dev-claims` header of every request the app makes. */
+import { bearer } from "../support/bearer.mjs";
+
+/** The principal a context signs in as: a signed token goes with
+ *  every request the app makes. */
 export const claimsHeader = (principal) => ({
-  "x-dev-claims": Buffer.from(JSON.stringify(principal)).toString("base64"),
+  authorization: bearer(principal),
 });
 
 /** The menu-link gates, on one page per principal: a link to a page whose

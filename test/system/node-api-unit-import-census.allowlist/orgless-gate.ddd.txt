@@ -1,5 +1,2 @@
-orgless-gate.ddd d/core-api/org.routes.ts repository catalog/org.repository
-orgless-gate.ddd d/core-api/plan.routes.ts repository catalog/plan.repository
-orgless-gate.ddd d/core-api/routes.ts host-schema host/schema
 orgless-gate.ddd d/core-api/routes.ts repository catalog/org.repository
 orgless-gate.ddd d/core-api/routes.ts repository catalog/plan.repository

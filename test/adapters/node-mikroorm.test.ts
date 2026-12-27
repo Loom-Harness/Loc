@@ -5,7 +5,6 @@
 // domain layer; the validator now gates only genuinely-impossible shapes.
 
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
@@ -16,6 +15,7 @@ import { mikroOrmPersistenceAdapter } from "../../src/platform/hono/shared/adapt
 import { adaptersFor } from "../../src/platform/resolve-adapters.js";
 import { diagText } from "../_helpers/diagnostics.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { parseHelper } from "../_helpers/versioned.js";
 
 /** Lower + enrich + run parse diagnostics AND the IR validator (where
  *  `loom.mikroorm-unsupported` lives), then emit. */
@@ -664,18 +664,13 @@ language Domain { term Order { plural: Orders } }
     expect(repo).toContain("totalProvenance: row.totalProvenance ?? null");
   });
 
-  it("runs the history flush on the EntityManager (db.transactional + em.insert), not drizzle", async () => {
+  it("runs the history flush on the EntityManager (em.insert), not drizzle", async () => {
     const { files } = await emit(AP_SRC);
     const routes = files.get("api/o/dispatch.ts")!;
-    expect(routes).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
-    expect(routes).toContain("db: EntityManager");
-    expect(routes).toContain("await db.transactional(async (tx) => {");
-    expect(routes).toContain("await openOrderHistory(tx).lineage(order);");
+    expect(routes).toContain("await work.run((db) => openOrderHistory(db).lineage(order));");
     const store = files.get("api/o/history.store.ts")!;
     expect(store).toContain("const conn = sqlOf<EntityManager>(db);");
     expect(store).toContain("await conn.insert(provenanceRecordRowOf.O.Order, {");
-    // The drizzle transaction seam is gone on the mikro emission.
-    expect(routes).not.toContain("db.transaction(");
     expect(routes).not.toContain("NodePgDatabase");
     expect(store).not.toContain("NodePgDatabase");
   });
@@ -765,7 +760,7 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
     const { files } = await emit(inh("sharedTable"));
     const reader = files.get("api/o/paymentMethod.repository.ts")!;
     expect(reader).toContain("class PaymentMethodRepository");
-    expect(reader).toContain("new CreditCardRepository(this.work)");
+    expect(reader).toContain("new CreditCardRepository(this.#work)");
     expect(reader).toContain('em.find(PaymentMethodRow, {}, { orderBy: { id: "asc" } })');
     expect(reader).toContain("switch (row.kind)");
     expect(reader).toContain("findPage(");
@@ -840,9 +835,10 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
     // Singular optional containment → nullable local.
     expect(repo).toContain("const shipping = shippingByParent.get(row.id) ?? null;");
     // Save diff-syncs: delete removed child rows, upsert current.
-    expect(repo).toContain("await em.upsert(OrderLineRow,");
+    expect(repo).toContain("await em.upsertMany(OrderLineRow, order.lines.map((orderLine) =>");
+    expect(repo).toContain("!currentOrderLineIds.has(row.id)");
     expect(repo).toContain(
-      "if (!currentOrderLineIds.has(orderLineRow.id)) await em.nativeDelete(OrderLineRow",
+      "await em.nativeDelete(OrderLineRow, { id: { $in: removedOrderLineIds } });",
     );
     // Delete clears child rows before the root.
     expect(repo).toContain("await em.nativeDelete(OrderLineRow, { parentId: id as string });");
@@ -901,7 +897,7 @@ language Domain { term Order { plural: Orders } term Box { plural: Boxes } term 
     const repo = files.get("api/o/order.repository.ts")!;
     // Save recurses into box.items, stamping the nested FK from tree position.
     expect(repo).toContain("for (const box of order.boxes)");
-    expect(repo).toContain("for (const item of box.items)");
+    expect(repo).toContain("await em.upsertMany(ItemRow, box.items.map((item) =>");
     expect(repo).toContain("parentId: box.id as string");
     // Delete cascades deepest-first (no DB FK): collect box ids, clear items.
     expect(repo).toContain("const boxIds = (await em.find(BoxRow,");
@@ -1067,7 +1063,7 @@ language Domain { term Article { plural: Articles } term Section { plural: Secti
     expect(repo).toContain("function sectionToDoc");
     // Read casts the jsonb blob; the versioned root takes the authoritative
     // version COLUMN (not the stale blob copy).
-    expect(repo).toContain("articleFromDoc(row.data as ArticleDoc, row.rowVersion)");
+    expect(repo).toContain("articleFromDoc(this.#work, row.data as ArticleDoc, row.rowVersion)");
     // Save is the version-CAS write over the blob (default-on versioning).
     expect(repo).toContain("const data = articleToDoc(article);");
     expect(repo).toContain(
@@ -1440,7 +1436,7 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
     expect(repo).not.toContain('{ kind: "CreditCard" }');
     // …with the containment child-table hydrate + diff-sync.
     expect(repo).toContain("ChargeRow");
-    expect(repo).toContain("await em.upsert(ChargeRow,");
+    expect(repo).toContain("await em.upsertMany(ChargeRow, creditCard.charges.map((charge) =>");
     expect(repo).toContain("await em.nativeDelete(ChargeRow,");
   });
 

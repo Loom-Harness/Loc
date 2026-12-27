@@ -4,12 +4,13 @@
 import { type AstNode, AstUtils, EmptyFileSystem, URI } from "langium";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { TextDocument } from "vscode-languageserver-textdocument";
-import { applyPatches, validate } from "../../../src/api/index.js";
+import { applyPatches } from "../../../src/api/index.js";
 import { rename } from "../../../src/api/refactor.js";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
 import { USE_SITE_TYPES } from "../../../src/language/lsp/name-refs.js";
 import { setDeclaredPlurals } from "../../../src/util/naming.js";
+import { validate } from "../../_helpers/versioned.js";
 
 // Each rename builds the whole project twice, to compare its errors.
 vi.setConfig({ testTimeout: 120_000 });
@@ -43,6 +44,7 @@ const MODEL = `system Shop {
         function ready(): bool = state == Open
         operation touch() requires currentUser.role == admin { title := title }
         operation open() { precondition !ready()  state := Status.Open  touch() }
+        operation waive() { price := price with { amount: 0 } }
         operation add(qty: int) { lines += Line { qty: qty } }
       }
       aggregate Receipt has crud { note: string  item: Item id?  total: int }

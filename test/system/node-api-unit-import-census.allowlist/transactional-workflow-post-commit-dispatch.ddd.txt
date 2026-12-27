@@ -1,5 +1,2 @@
-transactional-workflow-post-commit-dispatch.ddd d/ledger-api/acct.routes.ts repository ledger/acct.repository
-transactional-workflow-post-commit-dispatch.ddd d/ledger-api/audit.routes.ts repository ledger/audit.repository
-transactional-workflow-post-commit-dispatch.ddd d/ledger-api/routes.ts host-schema host/schema
 transactional-workflow-post-commit-dispatch.ddd d/ledger-api/routes.ts repository ledger/acct.repository
 transactional-workflow-post-commit-dispatch.ddd d/ledger-api/routes.ts repository ledger/audit.repository

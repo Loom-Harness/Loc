@@ -15,12 +15,14 @@
 //
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
 import { applyMigrationsStmt, databasesOfDeployable, MIGRATOR_IMPORT } from "./emitted-schema.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -45,8 +47,8 @@ const READ_PORT = `
     const made = await send("POST", "/api/customers", manager, { name: "Ada", email: "ada@acme.test" });
     const id = JSON.parse(made.body).id;
     const read = (claims) =>
-      runAsUser(claims, async () => {
-        const { rows, hidden } = await customersReadPort.customerByIds([id]);
+      withWork((name) => onDatabase(name, db), principalScope({ isSystem: false, operatingTenant: claims.tenantId, ...claims }, claims.tenantId), quiet, async (work) => {
+        const { rows, hidden } = await customersReadPort.customerByIds(work, [id]);
         return { row: rows.get(id), hidden: [...hidden].sort() };
       });
     const seen = await read(manager);
@@ -65,8 +67,10 @@ const CASES = [
     checks: READ_PORT,
     imports: (dir) => `
 import { customersReadPort } from ${J(join(dir, "customers/read-port.store.ts"))};
-import { runAsUser } from ${J(join(dir, "platform/auth/middleware.ts"))};
-import { registerDatabase } from ${J(join(dir, "platform/databases.ts"))};`,
+import { principalScope } from ${J(join(dir, "platform/store.ts"))};
+import { withWork } from ${J(join(dir, "platform/work.ts"))};
+import { onDatabase, registerDatabase } from ${J(join(dir, "platform/databases.ts"))};
+const quiet = { record: async (raised) => raised, deliver: async () => {}, failed: () => {}, unwritten: () => {} };`,
   },
 ];
 
@@ -75,11 +79,12 @@ function entrySource(dir, c) {
   const extra = names.slice(1).map((name, i) => ({ name, pg: `pg${i + 1}` }));
   return `
 ${MIGRATOR_IMPORT}
+import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(dir, "host/schema.ts"))};
 import { createApp } from ${J(join(dir, "host/app.ts"))};
-import { registerDevStubVerifier } from ${J(join(dir, "platform/auth/dev-stub.ts"))};
+import { registerOidcVerifier } from ${J(join(dir, "platform/auth/oidc.ts"))};
 ${c.imports(dir)}
 
 const J = JSON.stringify;
@@ -93,14 +98,14 @@ export async function run() {
     ${extra.map((x) => applyMigrationsStmt(dir, x.pg, x.name)).join("\n    ")}
     const db = drizzle(pg0, { schema });
     ${names.length > 1 ? [`registerDatabase(${J(names[0])}, db);`, ...extra.map((x) => `registerDatabase(${J(x.name)}, drizzle(${x.pg}, { schema }));`)].join("\n    ") : ""}
-    registerDevStubVerifier(true);
+    registerOidcVerifier();
     const app = createApp(db);
     const send = async (method, path, claims, body) => {
       const res = await app.fetch(new Request("http://x" + path, {
         method,
         headers: {
           "content-type": "application/json",
-          "x-dev-claims": Buffer.from(J(claims)).toString("base64"),
+          authorization: bearer(claims),
         },
         body: body === undefined ? undefined : J(body),
       }));
@@ -124,7 +129,7 @@ async function runCase(c) {
   try {
     const src = join(genDir, `${c.fixture}.ddd`);
     const model = readFileSync(join(REPO, "test/fixtures/corpus", `${c.fixture}.ddd`), "utf8");
-    writeFileSync(src, model.replaceAll("__PLATFORM__", "node"));
+    writeFileSync(src, withAuthBlock(model.replaceAll("__PLATFORM__", "node")));
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
@@ -145,6 +150,7 @@ export async function runMaskedReaderChecks() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runMaskedReaderChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;

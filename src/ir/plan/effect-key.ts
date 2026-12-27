@@ -39,6 +39,11 @@
 //     hours (`IDEMPOTENCY_KEY_TTL_HOURS`).  A request without the header runs
 //     as before.
 //
+// A workflow start that a `send` reaches (from a workflow or a route) takes
+// that send's effect key as its base, so a retry of the sender repeats the
+// started body's keys; the sender numbers such a send with its sends to
+// another database.
+//
 // A workflow `send` to a context in another database of the same deployable
 // (`sendDelivery` → `own-database`) is keyed the same way: the step is
 // `<Context>.<Record>` (`sendEffectStep`) and the position counts the

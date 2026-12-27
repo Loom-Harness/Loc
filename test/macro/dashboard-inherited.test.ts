@@ -22,7 +22,7 @@ system S {
 describe("dashboard over an inheritance subtype", () => {
   it("sums the inherited columns beside its own", async () => {
     const files = await generateSystemFiles(withPlurals(source));
-    const reads = [...files].find(([p]) => p.endsWith("/query-projections.ts"))![1];
+    const reads = [...files].find(([p]) => p.endsWith("/query-projections.store.ts"))![1];
     expect(reads).toContain("rentSum: sum(schema.units.rent)");
     expect(reads).toContain("bedsSum: sum(schema.units.beds)");
   });

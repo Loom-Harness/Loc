@@ -1,5 +1,2 @@
-test-delivery.ddd api/shop-api/order.routes.ts repository sales/order.repository
-test-delivery.ddd api/shop-api/routes.ts host-schema host/schema
 test-delivery.ddd api/shop-api/routes.ts repository sales/order.repository
 test-delivery.ddd api/shop-api/routes.ts repository sales/stock.repository
-test-delivery.ddd api/shop-api/stock.routes.ts repository sales/stock.repository

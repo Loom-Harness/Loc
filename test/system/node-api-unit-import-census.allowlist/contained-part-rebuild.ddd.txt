@@ -1,3 +1,1 @@
-contained-part-rebuild.ddd d/carts-api/cart.routes.ts repository carts/cart.repository
-contained-part-rebuild.ddd d/carts-api/routes.ts host-schema host/schema
 contained-part-rebuild.ddd d/carts-api/routes.ts repository carts/cart.repository

@@ -204,7 +204,7 @@ system S {
   deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
   ui Web {
     framework: react
-    page Board {
+    page Board(id: Order id) {
       route: "/board/:id"
       body: ${body}
     }
@@ -254,7 +254,7 @@ system S {
   deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
   ui Web {
     framework: ${frontend}
-    page Board {
+    page Board(id: Order id) {
       route: "/board/:id"
       body: Button { "Ship", disabled: ${cond} }
     }
@@ -307,7 +307,7 @@ system S {
   deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
   ui Web {
     framework: react
-    page Board {
+    page Board(id: Order id) {
       route: "/board/:id"
       body: Stack { OperationForm { ${formArgs} } }
     }
