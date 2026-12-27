@@ -1289,7 +1289,7 @@ QueryView { of: Sales.Customer.all, data: rows => DataGrid {
   rows: rows, selection: picked, multiSort: true, columnVisibility: true, pageSize: 25, testid: "customers-grid" } }
 ```
 
-The view around a grid reads every page of the list on React, so sorting and filtering cover all rows: a grid loads every row the caller may read, and a large list belongs in a paged `Table`.
+The view around a grid reads every page of the list on React, so sorting and filtering cover all rows. So does a view whose `data:` body uses `rows` as the list: counts it (`rows.count`), filters it or repeats it with `For`. Such a view loads every row the caller may read, and a large list belongs in a paged `Table`. A body that reads the page itself (`rows.total`), or a call that passes `page:`, keeps its one page.
 
 `selection:` must name a `string[]` field of the page's `state` (`loom.datagrid-selection-not-state`, `loom.datagrid-selection-not-array`). It ships on react, vue, svelte, angular and feliz; Phoenix (no client row model) and Flutter (no JS runtime) reject it with `loom.target-unsupported#datagrid` — use `Table`, whose sort and paging are server-driven there. The 15 JS packs each ship a `primitive-data-grid.hbs` for the chrome. Full design notes: [page-metamodel.md §9.1](../page-metamodel.md).
 

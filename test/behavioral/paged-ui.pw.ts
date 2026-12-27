@@ -141,6 +141,13 @@ test("a grid sorts, filters and pages every row, not the first page of the list"
   await expect(rank).toHaveText("499");
 });
 
+test("a body that counts, filters or repeats the rows has every row", async ({ page }) => {
+  await page.goto("/widget-count");
+  await expect(page.getByTestId("count-all")).toHaveText(String(TOTAL));
+  await expect(page.getByTestId("count-some")).toHaveText(String(TOTAL - 500));
+  await expect(page.getByTestId("count-last")).toHaveText(`w0${TOTAL - 1}`);
+});
+
 test("a grid whose list fails on a later page says so, and shows no shorter table", async ({
   page,
 }) => {

@@ -57,6 +57,18 @@ system PagedUiSystem {
         }
       }
     }
+    // A body that counts or repeats `rows` means the whole list.
+    page WidgetCount {
+      route: "/widget-count"
+      body: QueryView {
+        of: CatalogApi.listWidgets(),
+        data: rows => Stack {
+          Text { rows.count, testid: "count-all" },
+          Text { rows.where(r => r.rank >= 500).count, testid: "count-some" },
+          For { each: rows.where(r => r.rank == 0), r => Text { r.name, testid: "count-last" } }
+        }
+      }
+    }
     // The same over a paged handler's read, whose own parameter is kept.
     page RankedGrid {
       route: "/ranked-grid"
