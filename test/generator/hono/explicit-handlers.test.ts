@@ -126,8 +126,8 @@ describe("hono — extern commandHandler / queryHandler", () => {
     // The extern query dispatches likewise .
     expect(dispatch).toContain("result = await getQuoteImpl(q, ctx);");
     const router = fileEndingWith(m, "sales-api/routes.ts");
-    expect(router).toContain("await dispatchPlaceOrder(db, events, cmd");
-    expect(router).toContain("await dispatchGetQuote(db, events, q");
+    expect(router).toContain("await dispatchPlaceOrder(work, cmd");
+    expect(router).toContain("await dispatchGetQuote(work, q");
   });
 
   it("emits a scaffold-once impl stub that throws loudly", async () => {
