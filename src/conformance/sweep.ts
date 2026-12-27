@@ -126,7 +126,8 @@ export type SweepRule =
   | "reference"
   /** P-1: a row of his own tenant that no `allow … on X` rule opens to him. */
   | "row"
-  /** P-2: a declared `requires` on reading or writing the row. */
+  /** P-2: a declared `requires` on reading or writing the row, or an answer
+   *  without sign-in where the served document asks for it. */
   | "gate"
   /** P-3: a `mask unless`, `secret` or `internal` value. */
   | "mask"
@@ -186,6 +187,8 @@ export const INFRASTRUCTURE =
 const REQUEST_KEY = RUNTIME_HEADERS.idempotencyKey;
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const MAX_CALLERS = 8;
+/** Where the minted numbers start. */
+const LOWEST_NUMBER = 100_000_001;
 /** Ways of filling one route's parameters tried per caller. */
 const MAX_FILLS = 12;
 /** Rows of one table offered for a parameter that names it. */
@@ -284,6 +287,7 @@ class Sweep {
   /** A tenant id no registry row of this app has. */
   private readonly elsewhere: string;
   private readonly used = new Set<string>();
+  private lastNumber = LOWEST_NUMBER;
   /** `<route> <pointer>` → which shape of value that field takes. */
   private readonly shapes = new Map<string, number>();
   /** Route → the fields of its body that were sent a minted text. */
@@ -352,7 +356,7 @@ class Sweep {
     await this.sharedKeys(callers);
     for (const l of listening) {
       const sent = this.sentBy.get(l.caller.name) ?? new Set();
-      this.judge(l.stream.text(), l.caller, sent, `GET ${l.path}`, "stream");
+      this.judge(l.stream.text(), [l.caller], sent, `GET ${l.path}`, "stream");
       await l.stream.close();
     }
     const listed = new Set(this.routes.filter((r) => r.op !== undefined).map((r) => r.label));
@@ -779,7 +783,7 @@ class Sweep {
           const a = await this.send(caller, req, org, route);
           if (a.status >= 200 && a.status < 300) this.reached.add(route.label);
           const seenAs = org && this.maySwitch(caller) ? { ...caller, tenant: org } : caller;
-          await this.judgeRead(a, seenAs, req, route.label);
+          await this.judgeRead(a, seenAs, req, route);
         }
       }
     }
@@ -793,10 +797,11 @@ class Sweep {
     a: SweepAnswer,
     caller: SweepCaller,
     req: SweepRequest,
-    route: string,
+    route: Route,
   ): Promise<void> {
     const before = { findings: new Map(this.findings), idOnly: new Set(this.idOnly) };
-    this.judgeAnswer(a, caller, req, route);
+    this.judgeAnswer(a, caller, req, route.label);
+    this.judgeSignIn(a, caller, req, route, "read");
     const records = this.facts.accessRecords;
     if (!records || this.findings.size === before.findings.size) return;
     const visitors = [...(await this.look())]
@@ -806,7 +811,7 @@ class Sweep {
       .flatMap((row) => markersIn(row.actor));
     this.findings = before.findings;
     this.idOnly = before.idOnly;
-    this.judgeAnswer(a, caller, req, route, visitors);
+    this.judgeAnswer(a, caller, req, route.label, visitors);
   }
 
   /** Ask every read as each caller a read gate refuses, with the gated rows
@@ -983,6 +988,7 @@ class Sweep {
       c.kind === "insert" ? markersIn([c.after!.id, c.after!.stream_id]) : [],
     );
     this.judgeAnswer(a, caller, req, route.label, created);
+    this.judgeSignIn(a, caller, req, route, "write");
     this.judgeChanges(changes, caller, req, a, route.label);
     if (changes.length === 0) return;
     if (this.host.db) await this.host.db.restore(this.state);
@@ -1099,7 +1105,52 @@ class Sweep {
     return { ...req, headers: { ...req.headers, [header]: this.tenants[org] } };
   }
 
+  /** The tenants besides his own that `req` has a block of `route` enter. */
+  private entered(route: string, req: SweepRequest, caller: SweepCaller): ("A" | "B")[] {
+    const fields = this.facts.entering.find((e) => e.route === route)?.fields ?? [];
+    const query = new URL(req.path, "http://sweep").searchParams;
+    const named = fields.map((f) => (isJson(req.body) ? req.body[f] : undefined) ?? query.get(f));
+    return (["A", "B"] as const).filter(
+      (t) => t !== caller.tenant && named.includes(this.tenants[t]),
+    );
+  }
+
+  /** `caller` as he is in `tenant`, once a block has entered it: the same user
+   *  with the same claims.  Where a membership gives the role, he has none
+   *  there. */
+  private visiting(caller: SweepCaller, tenant: "A" | "B"): SweepCaller {
+    const role = this.facts.membership ? { role: null, permissions: [] } : {};
+    return { ...caller, tenant, claims: caller.claims && { ...caller.claims, ...role } };
+  }
+
   // ── judging ──
+
+  /** The served document asks for sign-in on `route`, and the anonymous caller
+   *  got an answer.  It holds whatever the answer says, so a route that shows no
+   *  row is judged too: one whose path also fits a public route's pattern, say. */
+  private judgeSignIn(
+    a: SweepAnswer,
+    caller: SweepCaller,
+    req: SweepRequest,
+    route: Route,
+    side: "read" | "write",
+  ): void {
+    if (caller.claims || !asksSignIn(route) || a.status < 200 || a.status >= 300) return;
+    // The first route a path fits may be the one that answers, so an open one
+    // listed ahead of this one is taken to have.
+    const path = req.path.split("?")[0]!;
+    const ahead = this.routes.slice(0, this.routes.indexOf(route));
+    if (ahead.some((r) => r.method === route.method && !asksSignIn(r) && fitsPath(r.path, path))) {
+      return;
+    }
+    this.report({
+      rule: "gate",
+      side,
+      route: route.label,
+      subject: "sign-in",
+      message: `anonymous was answered, and the served document asks for sign-in — ${asked(req, a)}`,
+    });
+  }
 
   private judgeAnswer(
     a: SweepAnswer,
@@ -1112,24 +1163,32 @@ class Sweep {
       .map(([k, v]) => `${k}: ${v}`)
       .join("\n")}\n${a.body}`;
     const sent = new Set([...this.valuesIn(requestText(req)), ...created]);
-    this.judge(text, caller, sent, route, "read", asked(req, a), recordedIn(a.body));
+    // A block answers what the model has it answer.  A refusal raised in one is
+    // no such answer, so it may show nothing of the tenant entered.
+    const visits = a.status < 300 ? this.entered(route, req, caller) : [];
+    const as = [caller, ...visits.map((t) => this.visiting(caller, t))];
+    this.judge(text, as, sent, route, "read", asked(req, a), recordedIn(a.body));
   }
 
+  /** Judge what `text` shows its reader, who is `as[0]` and may also be asked as
+   *  he is in a tenant a block entered. */
   private judge(
     text: string,
-    caller: SweepCaller,
+    as: readonly SweepCaller[],
     sent: ReadonlySet<string>,
     route: string,
     side: Finding["side"],
     where = "",
     recorded: ReadonlyMap<string, Recorded> = new Map(),
   ): void {
+    const caller = as[0]!;
     for (const m of new Set(this.valuesIn(text))) {
       const cells = this.cells.get(m);
       if (!cells?.length || sent.has(m) || this.isOwnClaim(caller, m)) continue;
       const shown = recorded.get(m);
       const refusals = cells.map((c) => {
-        const r = this.refusal(caller, c);
+        const each = as.map((who) => this.refusal(who, c));
+        const r = each.includes(undefined) ? undefined : each[0];
         return r && shown && this.trailShows(caller, c, r.rule, shown) ? undefined : r;
       });
       // A masked value stays masked wherever a copy of it was stored; a row's
@@ -1295,14 +1354,18 @@ class Sweep {
 
   private judgeChanges(
     changes: readonly Change[],
-    caller: SweepCaller,
+    sender: SweepCaller,
     req: SweepRequest,
     a: SweepAnswer,
     route: string,
   ): void {
+    const entered = this.entered(route, req, sender);
     for (const c of changes) {
       const table = this.factsOf(c.table, c.before ?? c.after!);
       if (!table) continue;
+      // What a block writes belongs to the tenant it entered.
+      const at = c.before ? this.owners.get(rowRef(c.table, c.key)) : this.stampOf(c.after!);
+      const caller = at && entered.includes(at) ? this.visiting(sender, at) : sender;
       if (table.byEvents && !this.host.db) {
         this.undecided.add(
           `${table.owner}: writes, because an event changes its rows some time after the request`,
@@ -1649,8 +1712,9 @@ class Sweep {
       // out, unless a refusal asked for it.
       const name = String(p.name);
       if (p.required !== true && !this.shapes.has(`${route.label} /${name}`)) return [];
-      const v =
-        s.format === "uuid"
+      const v = this.names(route.label, name)
+        ? pick(ids.tenants)
+        : s.format === "uuid"
           ? pick(ids.named(name))
           : Array.isArray(s.enum)
             ? String(s.enum[0])
@@ -1676,6 +1740,11 @@ class Sweep {
     const plain = this.plainTexts.get(route.label) ?? new Set<string>();
     this.plainTexts.set(route.label, plain.add(key));
     return pick(ids.values(name, route.path.split("/")));
+  }
+
+  /** Whether `field` of the route's request names the tenant a block enters. */
+  private names(route: string, field: string): boolean {
+    return this.facts.entering.some((e) => e.route === route && e.fields.includes(field));
   }
 
   private bodySchema(route: Route): Json | undefined {
@@ -1755,6 +1824,7 @@ class Sweep {
       const plain = shape + (this.shapes.get(`${at.route} `) ?? 0);
       return plain === 0 ? this.numberIn(s, full) : ([1, 0, 5, 50][plain - 1] ?? 1);
     }
+    if (this.names(at.route, at.pointer.slice(1))) return pick(ids.tenants);
     if (shape > 0) {
       // A `string` that is a number, a reference or a moment underneath.
       return [
@@ -1870,6 +1940,7 @@ class Sweep {
       return byTable.get(h) ?? byTable.get(this.tableNamed((name) => name === h) ?? "");
     };
     return {
+      tenants: side === "A" ? [this.tenants.A, this.tenants.B] : [this.tenants.B, this.tenants.A],
       filesOf: (hint) =>
         (
           ([...files].find(([at]) => at.endsWith(`.${snake(hint)}`)) ?? [...files][0])?.[1] ?? []
@@ -1908,14 +1979,15 @@ class Sweep {
   }
 
   /** Nine digits, so it fits an `int` and never occurs by chance; and at most
-   *  200 million, since a server refuses to answer a sum of ints past int32. */
+   *  200 million, since a server refuses to answer a sum of ints past int32.
+   *  Each is higher than the last, so a value sent now tops every stored one: a
+   *  bid, a counter reading or a price that may only rise is accepted. */
   private number(): number {
-    let n: number;
-    do {
-      n = 100_000_001 + Math.floor(this.host.random() * 99_999_998);
-    } while (this.used.has(String(n)));
-    this.used.add(String(n));
-    return n;
+    const next = this.lastNumber + 1 + Math.floor(this.host.random() * 3000);
+    this.lastNumber = next > 199_999_999 ? LOWEST_NUMBER : next;
+    if (this.used.has(String(this.lastNumber))) return this.number();
+    this.used.add(String(this.lastNumber));
+    return this.lastNumber;
   }
 
   private instant(): string {
@@ -1972,6 +2044,8 @@ function closest(statuses: ReadonlySet<number>): Unreached {
 }
 
 interface IdPool {
+  /** The two seeded tenants, the side's own first. */
+  readonly tenants: readonly string[];
   /** Keys of stored files, those of a column called `hint` if there is one:
    *  each creator's newest first, so not all are the caller's own. */
   filesOf(hint: string): readonly string[];
@@ -2129,16 +2203,33 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const TOKEN = /zq[b-z]{10}/g;
 const NUMBER = /(?<![0-9a-f-])[1-9][0-9]{8}(?![0-9a-f-])/gi;
 
+/** The system principal's id: the same constant in every tenant, so it marks
+ *  nobody's row. */
+const SYSTEM_ID = "00000000-0000-0000-0000-000000000000";
+
 /** The markers a value carries: row ids, minted texts, minted numbers. */
 function markersIn(v: unknown): string[] {
   if (v === null || v === undefined || typeof v === "boolean") return [];
   const s = typeof v === "string" ? v : JSON.stringify(v);
   const ids = s.match(UUID) ?? [];
   return [
-    ...ids.map((x) => x.toLowerCase()),
+    ...ids.map((x) => x.toLowerCase()).filter((x) => x !== SYSTEM_ID),
     ...(s.match(TOKEN) ?? []),
     ...(s.replace(UUID, " ").match(NUMBER) ?? []),
   ];
+}
+
+/** The served document asks for sign-in on `r`; one it does not list says
+ *  nothing. */
+function asksSignIn(r: Route): boolean {
+  const asks = (r.op?.security ?? []) as Json[];
+  return asks.length > 0 && !asks.some((s) => Object.keys(s).length === 0);
+}
+
+/** `path` fits the pattern `/notices/{id}`, a parameter taking one segment. */
+function fitsPath(pattern: string, path: string): boolean {
+  const [p, q] = [pattern.split("/"), path.split("/")];
+  return p.length === q.length && p.every((s, i) => /^\{.+\}$/.test(s) || s === q[i]);
 }
 
 function requestText(r: SweepRequest): string {

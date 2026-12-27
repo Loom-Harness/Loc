@@ -1,0 +1,67 @@
+// Two routes one path fits, with different gates: the path that is written out,
+// and the pattern of the other.  Each is once the closed one and once the open
+// one, and declared in both orders.  A server that holds a request to the rule
+// of the other route answers the anonymous caller, or one with the wrong role.
+system LeakRoutePairs {
+  roles { clerk guest }
+  user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Town {
+    context Board has handlers {
+      aggregate Memo is optimisticallyConcurrent has crud { title: string }
+      aggregate Ledger is optimisticallyConcurrent has crud { total: string }
+      policy { read Ledger requires currentUser.role == clerk }
+      response Line { text: string }
+
+      queryHandler AWritten(): Line { return Line { text: "signed in" } }
+      queryHandler APattern(name: string): Line requires true { return Line { text: "open" } }
+      queryHandler BWritten(): Line { return Line { text: "signed in" } }
+      queryHandler BPattern(name: string): Line requires true { return Line { text: "open" } }
+      queryHandler CWritten(): LedgerResponse paged requires currentUser.role == clerk { let r = Ledgers.all()  return r }
+      queryHandler CPattern(name: string): Line requires true { return Line { text: "open" } }
+      queryHandler DWritten(): LedgerResponse paged requires currentUser.role == clerk { let r = Ledgers.all()  return r }
+      queryHandler DPattern(name: string): Line requires true { return Line { text: "open" } }
+      queryHandler EWritten(): Line requires true { return Line { text: "open" } }
+      queryHandler EPattern(name: string): Line { return Line { text: "signed in" } }
+      queryHandler FWritten(): Line requires true { return Line { text: "open" } }
+      queryHandler FPattern(name: string): Line { return Line { text: "signed in" } }
+      queryHandler GWritten(): Line requires true { return Line { text: "open" } }
+      queryHandler GPattern(name: string): LedgerResponse paged requires currentUser.role == clerk { let r = Ledgers.all()  return r }
+      queryHandler HWritten(): Line requires true { return Line { text: "open" } }
+      queryHandler HPattern(name: string): LedgerResponse paged requires currentUser.role == clerk { let r = Ledgers.all()  return r }
+    }
+  }
+  api BoardApi has routes(of: Town) {
+    // The written path is the closed one: for anyone signed in, then for a clerk.
+    route GET "/a/closed" -> Board.AWritten
+    route GET "/a/{name}" -> Board.APattern
+    route GET "/b/{name}" -> Board.BPattern
+    route GET "/b/closed" -> Board.BWritten
+    route GET "/c/closed" -> Board.CWritten
+    route GET "/c/{name}" -> Board.CPattern
+    route GET "/d/{name}" -> Board.DPattern
+    route GET "/d/closed" -> Board.DWritten
+    // The pattern is the closed one.
+    route GET "/e/open" -> Board.EWritten
+    route GET "/e/{name}" -> Board.EPattern
+    route GET "/f/{name}" -> Board.FPattern
+    route GET "/f/open" -> Board.FWritten
+    route GET "/g/open" -> Board.GWritten
+    route GET "/g/{name}" -> Board.GPattern
+    route GET "/h/{name}" -> Board.HPattern
+    route GET "/h/open" -> Board.HWritten
+  }
+  storage pg { type: postgres }
+  resource state { for: Board, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Board]
+    dataSources: [state]
+    serves: BoardApi
+    port: 4000
+    auth: required
+  }
+}
+
+language Domain { term Memo { plural: Memos }  term Ledger { plural: Ledgers } }
