@@ -43,6 +43,7 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { BUILTIN_AGGREGATES } from "../../util/builtin-aggregates.js";
 import { nearestName } from "../../util/edit-distance.js";
 import { plural, repositoryName } from "../../util/naming.js";
 import {
@@ -64,6 +65,7 @@ import {
   isDomainService,
   isEntityPart,
   isLetStmt,
+  isLValue,
   isMemberSuffix,
   isNameRef,
   isPostfixChain,
@@ -73,10 +75,12 @@ import {
   isUi,
   isValueObject,
   isWorkflow,
+  type LValue,
   type MemberSuffix,
   type Model,
   type PostfixChain,
 } from "../generated/ast.js";
+import { localDeclarations } from "../local-decl.js";
 import { classifyRepoArg, queryNamesOf, queryRefOf } from "../repo-query-arg.js";
 import { envForNode } from "../type-system.js";
 import { typingFor } from "../typing/shared.js";
@@ -146,6 +150,41 @@ function reportNotARepository(
     node: chain,
     code: "loom.repository-unknown",
   });
+}
+
+/** The names a built-in aggregate is not read by, each with the aggregate: its
+ *  plural, which an author may declare, and its repository's own name. */
+const BUILTIN_STORE_NAMES: ReadonlyMap<string, string> = new Map(
+  BUILTIN_AGGREGATES.flatMap((b) => [
+    [plural(b.name), b.name],
+    [b.repository, b.name],
+  ]),
+);
+
+/** `DeadLetters.all()`, where nothing is declared by that name: a built-in is
+ *  read through its own name, as every aggregate is.  A read written that way is
+ *  respelled to the repository by the macro layer and keeps its written name.
+ *  Returns true when it refused. */
+function refuseStoreName(
+  node: PostfixChain | LValue,
+  receiver: string,
+  member: string,
+  accept: ValidationAcceptor,
+): boolean {
+  const agg = BUILTIN_STORE_NAMES.get(receiver);
+  const head = isLValue(node) ? node : node.head;
+  if (!agg || (head as { $sourceName?: string }).$sourceName !== undefined) return false;
+  if (!CONTRACT_VERBS.has(member) && !isRepoWriteName(member)) return false;
+  const ctx = AstUtils.getContainerOfType(node, isBoundedContext);
+  const declared = ctx?.members.some((m) => "name" in m && m.name === receiver);
+  if (declared || foreignAggregate(node, receiver)) return false;
+  if (localDeclarations(node, receiver).length > 0) return false;
+  if (envForNode(node).resolve(receiver)) return false;
+  accept("error", diagMessage("loom.repository-unknown#builtin", { receiver, member, agg }), {
+    node,
+    code: "loom.repository-unknown",
+  });
+  return true;
 }
 
 /** The shape rules over one `<Repo>.<verb>(…)` member call. */
@@ -348,7 +387,13 @@ export function checkRepoVerbs(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (isAssignOrCallStmt(node)) {
       const lv = node.target;
-      if (!node.op && lv.call && !lv.thisRef && lv.tail.length === 1)
+      if (
+        !node.op &&
+        lv.call &&
+        !lv.thisRef &&
+        lv.tail.length === 1 &&
+        !refuseStoreName(lv, lv.head, lv.tail[0]!, accept)
+      )
         checkStaticCall(lv, lv.head, lv.tail[0]!, undefined, accept);
     } else if (isPostfixChain(node)) {
       const s = node.suffixes[0];
@@ -364,6 +409,7 @@ export function checkRepoVerbs(model: Model, accept: ValidationAcceptor): void {
         continue;
       }
       const receiver = node.head.name;
+      if (refuseStoreName(node, receiver, s.member, accept)) continue;
       checkStaticCall(node, receiver, s.member, node, accept);
       const ctx = isRepoReceiver(receiver, node);
       if (!ctx) {

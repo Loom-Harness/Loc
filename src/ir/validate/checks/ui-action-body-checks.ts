@@ -11,7 +11,7 @@ import { sessionEffect } from "../../util/session-effects.js";
 import { walkExprChildren, walkStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { refuseEffectArgs, refuseEffectPosition } from "./session-effect-diagnostics.js";
-import { namedArg, VIEW_EFFECT_BUILTINS } from "./ui-checks-shared.js";
+import { ACTION_HANDLER_SLOTS, namedArg, VIEW_EFFECT_BUILTINS } from "./ui-checks-shared.js";
 
 /** Form primitives that introduce a mutation shell-local into their
  *  `onSubmit:` lambda.  The walker binds these names so the body may
@@ -522,13 +522,6 @@ function checkActionPayload(
     }
   }
 }
-
-/** The named-arg slots that bind a page/component action handler — a bare
- *  reference here is an `action-ref` when it resolves, or an unresolved ref
- *  when it names nothing (`src/generator/_walker/shared/args.ts:actionRefArg`,
- *  enumerated from the primitives' `actionRefArg(call, …)` slots). */
-
-const ACTION_HANDLER_SLOTS = ["onClick", "onRowClick", "onSubmit"] as const;
 
 /** Fix 3 (handler position) — a bare reference in an action-handler slot that
  *  lowered to an unresolved `unknown` ref names no sibling action (it would

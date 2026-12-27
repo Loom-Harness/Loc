@@ -25,6 +25,8 @@ const ALLOWED = new Set([
   // The table of project file names, for the kit file the shell copies.
   "src/generator/typescript/layout.ts",
   "src/ir/plan/referenced-delete.ts",
+  // Orders the contract's own operations; it reads their method and path alone.
+  "src/ir/plan/route-order.ts",
   "src/ir/types/loom-ir.ts",
   "src/ir/util/wire-policy.ts",
   "src/util/code-builder.ts",

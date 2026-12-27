@@ -222,11 +222,12 @@ function scopeCovers(outer: readonly EffectScopeIR[], inner: readonly EffectScop
 
 /** `loom.workflow-mutation-unsaved` — every aggregate mutation of a local the
  *  body bound to an aggregate (a load, a create, a loop, `if let` or `match`
- *  arm variable)
- *  is covered by a save of that local in its scope or an enclosing one.  A
- *  mutation of any other name is the symptom of an error reported elsewhere
- *  (`loom.workflow-unknown-binding`, `loom.workflow-cross-context-repository`),
- *  not a second defect. */
+ *  arm variable) is covered by a save of that local in its scope or an enclosing
+ *  one.  The body saves before it evaluates its answer, so no save covers a
+ *  mutation in the `return`.  A call statement on any other name is the symptom
+ *  of an error reported elsewhere (`loom.workflow-unknown-binding`,
+ *  `loom.workflow-cross-context-repository`), not a second defect; inside an
+ *  expression it is a change to a row with no name, which nothing saves. */
 function checkMutationsSaved(
   effects: readonly EffectIR[],
   site: Site,
@@ -245,21 +246,43 @@ function checkMutationsSaved(
     // A guarded call's mutation is saved by the `match` over its result;
     // `checkGuardedCallResults` owns it.
     if (t.result !== undefined) continue;
-    if (!bound.has(t.name)) continue;
-    const covered = persists.some((p) => p.name === t.name && scopeCovers(p.scope, e.scope));
+    if (t.name === undefined || !bound.has(t.name)) {
+      // A call statement on such a name is refused where the name is
+      // (`loom.workflow-unknown-binding`); inside an expression nothing else is.
+      const key = `\u0000${t.aggName}.${t.op}`;
+      if (!t.nested || reported.has(key)) continue;
+      reported.add(key);
+      diags.push({
+        severity: "error",
+        code: "loom.workflow-mutation-unsaved",
+        message: diagMessage("loom.workflow-mutation-unsaved#unnamed", {
+          owner: site.owner,
+          aggName: t.aggName,
+          op: t.op,
+        }),
+        source: site.source,
+        origin: site.origin,
+      });
+      continue;
+    }
+    const covered =
+      !t.inAnswer && persists.some((p) => p.name === t.name && scopeCovers(p.scope, e.scope));
     if (covered) continue;
-    const call = `${writtenName(t)}.${t.op}`;
+    const written = writtenName({ ...t, name: t.name });
+    const call = `${written}.${t.op}`;
     const key = `${t.name}\u0000${call}`;
     if (reported.has(key)) continue;
     reported.add(key);
     diags.push({
       severity: "error",
       code: "loom.workflow-mutation-unsaved",
-      message: diagMessage("loom.workflow-mutation-unsaved", {
-        owner: site.owner,
-        call,
-        name: writtenName(t),
-      }),
+      message: t.inAnswer
+        ? diagMessage("loom.workflow-mutation-unsaved#returned", { owner: site.owner, call })
+        : diagMessage("loom.workflow-mutation-unsaved", {
+            owner: site.owner,
+            call,
+            name: written,
+          }),
       source: site.source,
       origin: site.origin,
     });

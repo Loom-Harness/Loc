@@ -7,7 +7,7 @@ import type { AnyTypeScope } from "../../ir/util/reachable-types.js";
 import { snake, upperFirst } from "../../util/naming.js";
 import { contractHomes } from "../_walker/walker-model.js";
 import { fillBlock, type SelectStyle } from "./page-objects-builder.js";
-import { instancePageRoute } from "./workflow-landing.js";
+import { type WorkflowLanding, workflowLanding } from "./workflow-landing.js";
 
 /** What a workflow's page object renders from: the start form's params, the
  *  type scope they resolve in, and the identifier base of its request type.
@@ -19,8 +19,8 @@ export interface WorkflowPageObjectInput {
   readonly params: readonly { readonly name: string; readonly type: TypeIR }[];
   readonly scope: AnyTypeScope;
   readonly requestBase: string;
-  /** The instance page a submit lands on; absent, it lands on the index. */
-  readonly instanceRoute?: string;
+  /** The page a submit lands on. */
+  readonly landing: WorkflowLanding;
 }
 
 /** The input of workflow `name`, looked up first in `context`. */
@@ -45,9 +45,8 @@ export function workflowPageObjectsOfContract(
       served.find((w) => w.name === name);
     const scope = wf && homes.get(wf.context);
     if (!wf || !scope) return undefined;
-    const instanceRoute = instancePageRoute(wf, pageRoutes);
     return {
-      ...(instanceRoute ? { instanceRoute } : {}),
+      landing: workflowLanding(wf, pageRoutes),
       name: wf.name,
       params: wf.params ?? [],
       scope,
@@ -103,11 +102,20 @@ export function buildWorkflowPageObject(
   lines.push(`  }`);
   lines.push("");
   lines.push(`  async submit(): Promise<void> {`);
-  lines.push(`    await this.page.getByTestId("workflow-${slug}-submit").click();`);
-  const landed = wf.instanceRoute
-    ? wf.instanceRoute.replaceAll("/", "\\/").replace(":id", "[^\\/]+")
-    : "\\/workflows";
-  lines.push(`    await this.page.waitForURL(/${landed}$/);`);
+  const click = `    await this.page.getByTestId("workflow-${slug}-submit").click();`;
+  const path = landingPath(wf.landing);
+  if (path === undefined) {
+    // The form stays on its page, so the run's answer is what there is to wait for.
+    lines.push(
+      `    const answered = this.page.waitForResponse((r) => r.request().method() === "POST");`,
+    );
+    lines.push(click);
+    lines.push(`    await answered;`);
+  } else {
+    const landed = path.replaceAll("/", "\\/").replace(":id", "[^\\/]+");
+    lines.push(click);
+    lines.push(`    await this.page.waitForURL(/${landed}$/);`);
+  }
   lines.push(`  }`);
   lines.push("");
   lines.push(`  async run(input: ${requestType}): Promise<void> {`);
@@ -117,4 +125,17 @@ export function buildWorkflowPageObject(
   lines.push(`  }`);
   lines.push(`}`);
   return lines.join("\n") + "\n";
+}
+
+function landingPath(landing: WorkflowLanding): string | undefined {
+  switch (landing.kind) {
+    case "instance":
+      return landing.route;
+    case "record":
+      return `/${landing.segment}/:id`;
+    case "index":
+      return "/workflows";
+    case "stay":
+      return undefined;
+  }
 }

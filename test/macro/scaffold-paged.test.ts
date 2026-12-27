@@ -116,7 +116,7 @@ describe("pagedHandler — paged criterion read over run(criterion)", () => {
     expect(printed).toContain(
       "queryHandler ListOrderByInRegion(query: ListOrderByInRegion): Order paged",
     );
-    expect(printed).toContain("let result = Orders.all(InRegion(query.rgn))");
+    expect(printed).toContain("let result = Order.all(InRegion(query.rgn))");
     expect(printed).toContain("return r");
   });
 
@@ -246,7 +246,7 @@ describe("pagedHandler — over a retrieval, gated by `requires:`", () => {
       .filter(isBoundedContext)
       .find((c) => c.name === "Sales") as BoundedContext;
     expect(printStructural(ctx)).toMatch(
-      /queryHandler ListOrderByTopInRegion\(query: ListOrderByTopInRegion\): Order paged requires Staff\(\) \{\s*let result = Orders\.all\(TopInRegion\(query\.rgn\)\)\s*return result/,
+      /queryHandler ListOrderByTopInRegion\(query: ListOrderByTopInRegion\): Order paged requires Staff\(\) \{\s*let result = Order\.all\(TopInRegion\(query\.rgn\)\)\s*return result/,
     );
   });
 
