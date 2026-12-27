@@ -12,9 +12,10 @@ const errors = async (ui: string): Promise<string[]> => {
     bindUiApis(`system S {
   subdomain D { context C has handlers {
     aggregate H has crud { f: string  operation ship(c: string) when f != "z" { f := c } }
-    queryHandler ByPath(k: string): string { return k }
+    query ByPath { k: string }
+    queryHandler ByPath(q: ByPath): string { return q.k }
   } }
-  api A has routes(of: D) { route GET "/by-path/{k}" -> C.ByPath }
+  api A has routes(of: D) { route GET "/by-path/{k}" send C.ByPath }
   ui W { ${ui} }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }

@@ -548,8 +548,8 @@ export function pageCells(): Cell[] {
      page L { route: "/l" body: QueryView { of: A.listHs(), data: rows => Stack { For { each: rows, r => Quote { h: r.id, k: r.f } } } } }`,
     'f: string operation ship(c: string) when f != "z" { f := c }',
     {
-      body: "queryHandler ByPath(k: string): int { return 1 }",
-      routes: 'route GET "/by-path/{k}" -> C.ByPath',
+      body: "query ByPath { k: string } queryHandler ByPath(q: ByPath): int { return 1 }",
+      routes: 'route GET "/by-path/{k}" send C.ByPath',
     },
   );
   return [...slots, ...actions, ...props, setters, ...routed, rowCalls];
