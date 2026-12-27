@@ -204,9 +204,20 @@ export function buildWorkflowsFile(
   /** A delivery may leave a write that survives its rollback
    *  (`platform/settled-writes.ts`): each one runs as a unit of work. */
   settles = false,
+  /** The events the broker consumer queues as listener rows
+   *  (`channelPlan(...).queuedFromBroker`). */
+  queued: ReadonlySet<string> = new Set(),
 ): string {
   if (ctx.workflows.length === 0)
-    return buildProducerOutboxFile(ctx, tables, usingMikro, carriesOrigin, delivery, durable);
+    return buildProducerOutboxFile(
+      ctx,
+      tables,
+      usingMikro,
+      carriesOrigin,
+      delivery,
+      durable,
+      queued,
+    );
   const body: string[] = [];
 
   // The request schema of every declared record a workflow parameter names.  A
@@ -550,6 +561,7 @@ export function buildWorkflowsFile(
         databaseOf,
         noticed,
         settles,
+        queued,
       ),
     );
   } else if (durable.size > 0) {
@@ -573,7 +585,17 @@ export function buildWorkflowsFile(
     body.push(...emitDispatcherFactory(new Map(), new Map(), usingMikro));
     body.push("");
     body.push(
-      ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx], sys),
+      ...emitOutboxMachinery(
+        tables,
+        durable,
+        usingMikro,
+        carriesOrigin,
+        delivery,
+        [ctx],
+        sys,
+        false,
+        queued,
+      ),
     );
   }
   // Every name another module declares is a reference: the finalizer writes each
@@ -639,6 +661,7 @@ function emitSubscriptionHandlers(
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
   noticed: ReadonlySet<string> = new Set(),
   settles = false,
+  queued: ReadonlySet<string> = new Set(),
 ): string[] {
   const subs = ctx.eventSubscriptions;
   const out: string[] = [];
@@ -759,6 +782,7 @@ function emitSubscriptionHandlers(
         [ctx],
         sys,
         settles,
+        queued,
       ),
     );
   }
@@ -783,6 +807,7 @@ function buildProducerOutboxFile(
   carriesOrigin = false,
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
   durable: ReadonlySet<string> = durableEventTypes(ctx),
+  queued: ReadonlySet<string> = new Set(),
 ): string {
   if (durable.size === 0) return "";
   return `${[
@@ -792,7 +817,17 @@ function buildProducerOutboxFile(
     "",
     ...emitDispatcherFactory(new Map(), new Map(), usingMikro),
     "",
-    ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx]),
+    ...emitOutboxMachinery(
+      tables,
+      durable,
+      usingMikro,
+      carriesOrigin,
+      delivery,
+      [ctx],
+      undefined,
+      false,
+      queued,
+    ),
   ].join("\n")}\n`;
 }
 
