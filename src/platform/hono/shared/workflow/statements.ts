@@ -351,7 +351,7 @@ export function honoWorkflowStmtTarget(
       // delivery and dispatch that run after the block has closed.
       const mw = (name: string) => ref(tsNamed(authModule("middleware"), name));
       return [
-        `${indent}if (!(await ${WORK}.run((db) => ${mw("crossOrgAllowed")}(db, ${JSON.stringify(st.eventName)})))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to a tenant that is not a partner of the sending tenant`)});`,
+        `${indent}if (!(await ${mw("crossOrgAllowed")}(${WORK}, ${JSON.stringify(st.eventName)}))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to a tenant that is not a partner of the sending tenant`)});`,
         ...raise(`${mw("raiseInFrame")}<${TT.Events}.DomainEvent>({ ${fieldList} })`),
       ];
     },

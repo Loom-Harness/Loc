@@ -331,6 +331,22 @@ export const LogEvents = {
     level: "warn",
     fields: ["event_type", "tenant_context", "reason"],
   },
+  /** A tenant event's envelope names no sending tenant (`sentfrom`): its
+   *  `causedby` is not taken on trust.  Logged once for each source; the metric
+   *  `domain_faults_total{kind}` counts every one. */
+  envelopeSenderUnknown: {
+    event: "envelope_sender_unknown",
+    level: "warn",
+    fields: ["tenant_context", "source", "type", "id"],
+  },
+  /** A delivery parked because its reaction was refused entry to a tenant
+   *  (closed, or no registry row).  A person's erasure owed there is one: the
+   *  operator reads this before answering them.  No payload is in it. */
+  deliveryTenantBlocked: {
+    event: "delivery_tenant_blocked",
+    level: "warn",
+    fields: ["tenant_context", "delivery_id", "event_type"],
+  },
   /** The tenant purge job ran without `--confirm`: what it would delete from one
    *  database.  Fields as on `tenantPurged`. */
   tenantPurgePlanned: {
