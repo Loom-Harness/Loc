@@ -83,6 +83,13 @@ describe("a write whose part may have left asks for it when it runs", () => {
     ["after one that calls such an operation", "tidy()  l.qty := 1", 1],
     ["a part inside it", "let m = l.marks.get(mark)  prune()  m.label := name", 1],
     ["in one branch", "if n > 0 { prune() }  l.qty := 1", 1],
+    [
+      "after the part was taken out through another reference",
+      "let y = lines.get(line)  lines -= y  l.qty := 1",
+      1,
+    ],
+    ["after a selected part was taken out", "lines -= lines.first  l.qty := 1", 1],
+    ["not after an item left another list", "l.marks -= l.marks.first  l.qty := 1", 0],
     ["not before it", "l.qty := 1  prune()", 0],
     ["not after an operation that removes none", "rename()  l.qty := 1", 0],
     ["not after a function", "if big(n) { name := name }  l.qty := 1", 0],

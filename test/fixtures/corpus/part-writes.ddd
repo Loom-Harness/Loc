@@ -63,6 +63,11 @@ system PartWrites {
           lines := lines.where(x => x.qty > min)
           l.qty := l.qty + 1
         }
+        operation takeFirst(line: RelLine id) {
+          let l = lines.get(line)
+          lines -= lines.first
+          l.qty := 9
+        }
         operation markAfter(line: RelLine id, mark: RelMark id) {
           let l = lines.get(line)
           let m = l.marks.get(mark)
@@ -141,6 +146,11 @@ system PartWrites {
           lines := lines.where(x => x.qty > min)
           l.qty := l.qty + 1
         }
+        operation takeFirst(line: EmbLine id) {
+          let l = lines.get(line)
+          lines -= lines.first
+          l.qty := 9
+        }
         operation markAfter(line: EmbLine id, mark: EmbMark id) {
           let l = lines.get(line)
           let m = l.marks.get(mark)
@@ -218,6 +228,11 @@ system PartWrites {
           let l = lines.get(line)
           lines := lines.where(x => x.qty > min)
           l.qty := l.qty + 1
+        }
+        operation takeFirst(line: DocLine id) {
+          let l = lines.get(line)
+          lines -= lines.first
+          l.qty := 9
         }
         operation markAfter(line: DocLine id, mark: DocMark id) {
           let l = lines.get(line)
@@ -413,6 +428,7 @@ system PartWrites {
     // The write lands while the line is held, and fails the request once it has left.
     A.keepOverRel(id: e.id, line: line.id, min: 1)
     expect(A.keepOverRel(id: e.id, line: line.id, min: 100)).toThrow(500)
+    expect(A.takeFirstRel(id: e.id, line: line.id)).toThrow(500)
     expect(A.markAfterRel(id: e.id, line: line.id, mark: mark.id)).toThrow(500)
     expect(A.getRelById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("41|2|4")
     A.dropRel(id: e.id, line: line.id)
@@ -473,6 +489,7 @@ system PartWrites {
     // The write lands while the line is held, and fails the request once it has left.
     A.keepOverEmb(id: e.id, line: line.id, min: 1)
     expect(A.keepOverEmb(id: e.id, line: line.id, min: 100)).toThrow(500)
+    expect(A.takeFirstEmb(id: e.id, line: line.id)).toThrow(500)
     expect(A.markAfterEmb(id: e.id, line: line.id, mark: mark.id)).toThrow(500)
     expect(A.getEmbById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("41|2|4")
     A.dropEmb(id: e.id, line: line.id)
@@ -533,6 +550,7 @@ system PartWrites {
     // The write lands while the line is held, and fails the request once it has left.
     A.keepOverDoc(id: e.id, line: line.id, min: 1)
     expect(A.keepOverDoc(id: e.id, line: line.id, min: 100)).toThrow(500)
+    expect(A.takeFirstDoc(id: e.id, line: line.id)).toThrow(500)
     expect(A.markAfterDoc(id: e.id, line: line.id, mark: mark.id)).toThrow(500)
     expect(A.getDocById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("41|2|4")
     A.dropDoc(id: e.id, line: line.id)

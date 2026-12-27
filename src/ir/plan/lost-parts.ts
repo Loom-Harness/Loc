@@ -156,7 +156,11 @@ function inBody(stmts: readonly StmtIR[], scope: Scope, found: Found): void {
         isLost(s);
         break;
       case "remove": {
-        const taken = isLost(s) ? undefined : letOf(s.value, scope.lets);
+        if (isLost(s)) break;
+        // Another reference may name the part taken out.
+        const place = writtenPlace(s.target);
+        leave(scope, scope.doubted, (_, get) => placesOf(get).includes(place));
+        const taken = letOf(s.value, scope.lets);
         if (taken !== undefined) leave(scope, scope.gone, (name) => name === taken);
         break;
       }

@@ -668,6 +668,23 @@
     {
       "seq": 22,
       "method": "POST",
+      "path": "/api/rel/{id}/take_first",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/rel/{id}/take_first",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
       "path": "/api/rel/{id}/mark_after",
       "status": 500,
       "body": {
@@ -683,7 +700,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 24,
       "method": "GET",
       "path": "/api/rel/{id}",
       "status": 200,
@@ -769,14 +786,14 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 25,
       "method": "POST",
       "path": "/api/rel/{id}/drop",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 25,
+      "seq": 26,
       "method": "GET",
       "path": "/api/rel/{id}",
       "status": 200,
@@ -834,7 +851,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 27,
       "method": "POST",
       "path": "/api/rel/{id}/change_qty",
       "status": 404,
@@ -851,7 +868,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 28,
       "method": "POST",
       "path": "/api/emb",
       "status": 201,
@@ -860,14 +877,14 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 29,
       "method": "POST",
       "path": "/api/emb/{id}/fill",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 29,
+      "seq": 30,
       "method": "GET",
       "path": "/api/emb/{id}",
       "status": 200,
@@ -917,28 +934,28 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 31,
       "method": "POST",
       "path": "/api/emb/{id}/change_qty",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 31,
+      "seq": 32,
       "method": "POST",
       "path": "/api/emb/{id}/relabel",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 32,
+      "seq": 33,
       "method": "POST",
       "path": "/api/emb/{id}/move_to",
       "status": 200,
       "body": "Oslo"
     },
     {
-      "seq": 33,
+      "seq": 34,
       "method": "GET",
       "path": "/api/emb/{id}",
       "status": 200,
@@ -993,14 +1010,14 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 35,
       "method": "POST",
       "path": "/api/emb/{id}/boxed",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 35,
+      "seq": 36,
       "method": "GET",
       "path": "/api/emb/{id}",
       "status": 200,
@@ -1058,69 +1075,11 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 37,
       "method": "POST",
       "path": "/api/emb/{id}/boxed",
       "status": 204,
       "body": ""
-    },
-    {
-      "seq": 37,
-      "method": "GET",
-      "path": "/api/emb/{id}",
-      "status": 200,
-      "body": {
-        "bill": {
-          "city": "Oslo",
-          "id": "<volatile:key>",
-          "zip": null
-        },
-        "id": "<volatile:key>",
-        "lines": [
-          {
-            "box": {
-              "id": "<volatile:key>",
-              "width": "7.0000"
-            },
-            "id": "<volatile:key>",
-            "marks": [
-              {
-                "id": "<volatile:key>",
-                "label": "z",
-                "tags": [
-                  "z"
-                ]
-              },
-              {
-                "id": "<volatile:key>",
-                "label": "y",
-                "tags": []
-              },
-              {
-                "id": "<volatile:key>",
-                "label": "new",
-                "tags": []
-              }
-            ],
-            "qty": 9,
-            "sku": "a"
-          },
-          {
-            "box": null,
-            "id": "<volatile:key>",
-            "marks": [],
-            "qty": 2,
-            "sku": "b"
-          }
-        ],
-        "name": "N",
-        "notes": [
-          {
-            "id": "<volatile:key>",
-            "text": "n"
-          }
-        ]
-      }
     },
     {
       "seq": 38,
@@ -1182,13 +1141,71 @@
     },
     {
       "seq": 39,
+      "method": "GET",
+      "path": "/api/emb/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "width": "7.0000"
+            },
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 9,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 40,
       "method": "POST",
       "path": "/api/emb/{id}/reset_qty",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 40,
+      "seq": 41,
       "method": "GET",
       "path": "/api/emb/{id}",
       "status": 200,
@@ -1246,7 +1263,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 42,
       "method": "POST",
       "path": "/api/emb/{id}/change_qty",
       "status": 500,
@@ -1263,7 +1280,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 43,
       "method": "GET",
       "path": "/api/emb/{id}",
       "status": 200,
@@ -1321,7 +1338,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 44,
       "method": "POST",
       "path": "/api/emb/{id}/try_qty",
       "status": 422,
@@ -1339,7 +1356,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 45,
       "method": "GET",
       "path": "/api/emb/{id}",
       "status": 200,
@@ -1397,14 +1414,14 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 46,
       "method": "POST",
       "path": "/api/emb/{id}/again",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 46,
+      "seq": 47,
       "method": "GET",
       "path": "/api/emb/{id}",
       "status": 200,
@@ -1490,14 +1507,14 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 48,
       "method": "POST",
       "path": "/api/emb/{id}/keep_over",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 48,
+      "seq": 49,
       "method": "POST",
       "path": "/api/emb/{id}/keep_over",
       "status": 500,
@@ -1514,7 +1531,24 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 50,
+      "method": "POST",
+      "path": "/api/emb/{id}/take_first",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/emb/{id}/take_first",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 51,
       "method": "POST",
       "path": "/api/emb/{id}/mark_after",
       "status": 500,
@@ -1531,7 +1565,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 52,
       "method": "GET",
       "path": "/api/emb/{id}",
       "status": 200,
@@ -1617,14 +1651,14 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 53,
       "method": "POST",
       "path": "/api/emb/{id}/drop",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 52,
+      "seq": 54,
       "method": "GET",
       "path": "/api/emb/{id}",
       "status": 200,
@@ -1682,7 +1716,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 55,
       "method": "POST",
       "path": "/api/emb/{id}/change_qty",
       "status": 404,
@@ -1699,7 +1733,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 56,
       "method": "POST",
       "path": "/api/doc",
       "status": 201,
@@ -1708,14 +1742,14 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 57,
       "method": "POST",
       "path": "/api/doc/{id}/fill",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 56,
+      "seq": 58,
       "method": "GET",
       "path": "/api/doc/{id}",
       "status": 200,
@@ -1765,87 +1799,25 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 59,
       "method": "POST",
       "path": "/api/doc/{id}/change_qty",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 58,
+      "seq": 60,
       "method": "POST",
       "path": "/api/doc/{id}/relabel",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 59,
+      "seq": 61,
       "method": "POST",
       "path": "/api/doc/{id}/move_to",
       "status": 200,
       "body": "Oslo"
-    },
-    {
-      "seq": 60,
-      "method": "GET",
-      "path": "/api/doc/{id}",
-      "status": 200,
-      "body": {
-        "bill": {
-          "city": "Oslo",
-          "id": "<volatile:key>",
-          "zip": null
-        },
-        "id": "<volatile:key>",
-        "lines": [
-          {
-            "box": null,
-            "id": "<volatile:key>",
-            "marks": [
-              {
-                "id": "<volatile:key>",
-                "label": "z",
-                "tags": [
-                  "z"
-                ]
-              },
-              {
-                "id": "<volatile:key>",
-                "label": "y",
-                "tags": []
-              },
-              {
-                "id": "<volatile:key>",
-                "label": "new",
-                "tags": []
-              }
-            ],
-            "qty": 9,
-            "sku": "a"
-          },
-          {
-            "box": null,
-            "id": "<volatile:key>",
-            "marks": [],
-            "qty": 2,
-            "sku": "b"
-          }
-        ],
-        "name": "N",
-        "notes": [
-          {
-            "id": "<volatile:key>",
-            "text": "n"
-          }
-        ]
-      }
-    },
-    {
-      "seq": 61,
-      "method": "POST",
-      "path": "/api/doc/{id}/boxed",
-      "status": 204,
-      "body": ""
     },
     {
       "seq": 62,
@@ -1861,10 +1833,7 @@
         "id": "<volatile:key>",
         "lines": [
           {
-            "box": {
-              "id": "<volatile:key>",
-              "width": "1.0000"
-            },
+            "box": null,
             "id": "<volatile:key>",
             "marks": [
               {
@@ -1928,7 +1897,7 @@
           {
             "box": {
               "id": "<volatile:key>",
-              "width": "7.0000"
+              "width": "1.0000"
             },
             "id": "<volatile:key>",
             "marks": [
@@ -1972,6 +1941,13 @@
     },
     {
       "seq": 65,
+      "method": "POST",
+      "path": "/api/doc/{id}/boxed",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 66,
       "method": "GET",
       "path": "/api/doc/{id}",
       "status": 200,
@@ -2029,13 +2005,6 @@
       }
     },
     {
-      "seq": 66,
-      "method": "POST",
-      "path": "/api/doc/{id}/reset_qty",
-      "status": 204,
-      "body": ""
-    },
-    {
       "seq": 67,
       "method": "GET",
       "path": "/api/doc/{id}",
@@ -2073,7 +2042,7 @@
                 "tags": []
               }
             ],
-            "qty": 4,
+            "qty": 9,
             "sku": "a"
           },
           {
@@ -2096,19 +2065,9 @@
     {
       "seq": 68,
       "method": "POST",
-      "path": "/api/doc/{id}/change_qty",
-      "status": 500,
-      "body": {
-        "code": "problem.internal",
-        "detail": "internal",
-        "instance": "/api/doc/{id}/change_qty",
-        "params": {
-          "requestId": "<volatile:key>"
-        },
-        "status": 500,
-        "title": "Internal Server Error",
-        "type": "about:blank"
-      }
+      "path": "/api/doc/{id}/reset_qty",
+      "status": 204,
+      "body": ""
     },
     {
       "seq": 69,
@@ -2171,19 +2130,18 @@
     {
       "seq": 70,
       "method": "POST",
-      "path": "/api/doc/{id}/try_qty",
-      "status": 422,
+      "path": "/api/doc/{id}/change_qty",
+      "status": 500,
       "body": {
-        "code": "C.TooFew.message",
-        "detail": "Too Few",
-        "instance": "/api/doc/{id}/try_qty",
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/doc/{id}/change_qty",
         "params": {
-          "qty": 0
+          "requestId": "<volatile:key>"
         },
-        "qty": 0,
-        "status": 422,
-        "title": "Too Few",
-        "type": "/errors/too-few"
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
       }
     },
     {
@@ -2247,12 +2205,88 @@
     {
       "seq": 72,
       "method": "POST",
+      "path": "/api/doc/{id}/try_qty",
+      "status": 422,
+      "body": {
+        "code": "C.TooFew.message",
+        "detail": "Too Few",
+        "instance": "/api/doc/{id}/try_qty",
+        "params": {
+          "qty": 0
+        },
+        "qty": 0,
+        "status": 422,
+        "title": "Too Few",
+        "type": "/errors/too-few"
+      }
+    },
+    {
+      "seq": 73,
+      "method": "GET",
+      "path": "/api/doc/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "width": "7.0000"
+            },
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 4,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "N",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 74,
+      "method": "POST",
       "path": "/api/doc/{id}/again",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 73,
+      "seq": 75,
       "method": "GET",
       "path": "/api/doc/{id}",
       "status": 200,
@@ -2338,14 +2372,14 @@
       }
     },
     {
-      "seq": 74,
+      "seq": 76,
       "method": "POST",
       "path": "/api/doc/{id}/keep_over",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 75,
+      "seq": 77,
       "method": "POST",
       "path": "/api/doc/{id}/keep_over",
       "status": 500,
@@ -2362,7 +2396,24 @@
       }
     },
     {
-      "seq": 76,
+      "seq": 78,
+      "method": "POST",
+      "path": "/api/doc/{id}/take_first",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/doc/{id}/take_first",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 79,
       "method": "POST",
       "path": "/api/doc/{id}/mark_after",
       "status": 500,
@@ -2379,7 +2430,7 @@
       }
     },
     {
-      "seq": 77,
+      "seq": 80,
       "method": "GET",
       "path": "/api/doc/{id}",
       "status": 200,
@@ -2465,14 +2516,14 @@
       }
     },
     {
-      "seq": 78,
+      "seq": 81,
       "method": "POST",
       "path": "/api/doc/{id}/drop",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 79,
+      "seq": 82,
       "method": "GET",
       "path": "/api/doc/{id}",
       "status": 200,
@@ -2530,14 +2581,14 @@
       }
     },
     {
-      "seq": 80,
+      "seq": 83,
       "method": "POST",
       "path": "/api/doc/meddle",
       "status": 200,
       "body": "unchanged"
     },
     {
-      "seq": 81,
+      "seq": 84,
       "method": "POST",
       "path": "/api/doc/{id}/change_qty",
       "status": 404,
@@ -2554,7 +2605,7 @@
       }
     },
     {
-      "seq": 82,
+      "seq": 85,
       "method": "POST",
       "path": "/api/log",
       "status": 201,
@@ -2563,14 +2614,14 @@
       }
     },
     {
-      "seq": 83,
+      "seq": 86,
       "method": "POST",
       "path": "/api/log/{id}/fill",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 84,
+      "seq": 87,
       "method": "GET",
       "path": "/api/log/{id}",
       "status": 200,
@@ -2620,167 +2671,25 @@
       }
     },
     {
-      "seq": 85,
+      "seq": 88,
       "method": "POST",
       "path": "/api/log/{id}/change_qty",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 86,
+      "seq": 89,
       "method": "POST",
       "path": "/api/log/{id}/relabel",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 87,
+      "seq": 90,
       "method": "POST",
       "path": "/api/log/{id}/move_to",
       "status": 204,
       "body": ""
-    },
-    {
-      "seq": 88,
-      "method": "GET",
-      "path": "/api/log/{id}",
-      "status": 200,
-      "body": {
-        "bill": {
-          "city": "Oslo",
-          "id": "<volatile:key>",
-          "zip": null
-        },
-        "id": "<volatile:key>",
-        "lines": [
-          {
-            "box": null,
-            "id": "<volatile:key>",
-            "marks": [
-              {
-                "id": "<volatile:key>",
-                "label": "z",
-                "tags": [
-                  "z"
-                ]
-              },
-              {
-                "id": "<volatile:key>",
-                "label": "y",
-                "tags": []
-              },
-              {
-                "id": "<volatile:key>",
-                "label": "new",
-                "tags": []
-              }
-            ],
-            "qty": 9,
-            "sku": "a"
-          },
-          {
-            "box": null,
-            "id": "<volatile:key>",
-            "marks": [],
-            "qty": 2,
-            "sku": "b"
-          }
-        ],
-        "name": "x",
-        "notes": [
-          {
-            "id": "<volatile:key>",
-            "text": "n"
-          }
-        ]
-      }
-    },
-    {
-      "seq": 89,
-      "method": "POST",
-      "path": "/api/log/{id}/again",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 90,
-      "method": "GET",
-      "path": "/api/log/{id}",
-      "status": 200,
-      "body": {
-        "bill": {
-          "city": "Oslo",
-          "id": "<volatile:key>",
-          "zip": null
-        },
-        "id": "<volatile:key>",
-        "lines": [
-          {
-            "box": null,
-            "id": "<volatile:key>",
-            "marks": [
-              {
-                "id": "<volatile:key>",
-                "label": "z",
-                "tags": [
-                  "z"
-                ]
-              },
-              {
-                "id": "<volatile:key>",
-                "label": "y",
-                "tags": []
-              },
-              {
-                "id": "<volatile:key>",
-                "label": "new",
-                "tags": []
-              }
-            ],
-            "qty": 40,
-            "sku": "a"
-          },
-          {
-            "box": null,
-            "id": "<volatile:key>",
-            "marks": [],
-            "qty": 2,
-            "sku": "b"
-          },
-          {
-            "box": null,
-            "id": "<volatile:key>",
-            "marks": [
-              {
-                "id": "<volatile:key>",
-                "label": "z",
-                "tags": [
-                  "z"
-                ]
-              },
-              {
-                "id": "<volatile:key>",
-                "label": "y",
-                "tags": []
-              },
-              {
-                "id": "<volatile:key>",
-                "label": "new",
-                "tags": []
-              }
-            ],
-            "qty": 9,
-            "sku": "a"
-          }
-        ],
-        "name": "x",
-        "notes": [
-          {
-            "id": "<volatile:key>",
-            "text": "n"
-          }
-        ]
-      }
     },
     {
       "seq": 91,
@@ -2817,6 +2726,68 @@
                 "tags": []
               }
             ],
+            "qty": 9,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          }
+        ],
+        "name": "x",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 92,
+      "method": "POST",
+      "path": "/api/log/{id}/again",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 93,
+      "method": "GET",
+      "path": "/api/log/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
             "qty": 40,
             "sku": "a"
           },
@@ -2863,14 +2834,94 @@
       }
     },
     {
-      "seq": 92,
+      "seq": 94,
+      "method": "GET",
+      "path": "/api/log/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "Oslo",
+          "id": "<volatile:key>",
+          "zip": null
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 40,
+            "sku": "a"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [],
+            "qty": 2,
+            "sku": "b"
+          },
+          {
+            "box": null,
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "z",
+                "tags": [
+                  "z"
+                ]
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "y",
+                "tags": []
+              },
+              {
+                "id": "<volatile:key>",
+                "label": "new",
+                "tags": []
+              }
+            ],
+            "qty": 9,
+            "sku": "a"
+          }
+        ],
+        "name": "x",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "n"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 95,
       "method": "POST",
       "path": "/api/log/{id}/keep_over",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 93,
+      "seq": 96,
       "method": "POST",
       "path": "/api/log/{id}/keep_over",
       "status": 500,
@@ -2887,7 +2938,7 @@
       }
     },
     {
-      "seq": 94,
+      "seq": 97,
       "method": "GET",
       "path": "/api/log/{id}",
       "status": 200,
@@ -2967,7 +3018,7 @@
       }
     },
     {
-      "seq": 95,
+      "seq": 98,
       "method": "GET",
       "path": "/api/log/{id}/events",
       "status": 200,
@@ -3032,7 +3083,7 @@
       }
     },
     {
-      "seq": 96,
+      "seq": 99,
       "method": "POST",
       "path": "/api/log/{id}/change_qty",
       "status": 404,
@@ -3049,7 +3100,7 @@
       }
     },
     {
-      "seq": 97,
+      "seq": 100,
       "method": "POST",
       "path": "/api/swap",
       "status": 201,
@@ -3058,21 +3109,21 @@
       }
     },
     {
-      "seq": 98,
+      "seq": 101,
       "method": "POST",
       "path": "/api/swap/{id}/fill",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 99,
+      "seq": 102,
       "method": "POST",
       "path": "/api/swap/{id}/promote",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 100,
+      "seq": 103,
       "method": "GET",
       "path": "/api/swap/{id}",
       "status": 200,
@@ -3111,14 +3162,14 @@
       }
     },
     {
-      "seq": 101,
+      "seq": 104,
       "method": "POST",
       "path": "/api/swap/{id}/take",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 102,
+      "seq": 105,
       "method": "GET",
       "path": "/api/swap/{id}",
       "status": 200,
@@ -3163,7 +3214,7 @@
       }
     },
     {
-      "seq": 103,
+      "seq": 106,
       "method": "PATCH",
       "path": "/api/rel",
       "status": 405,
@@ -3177,7 +3228,7 @@
       }
     },
     {
-      "seq": 104,
+      "seq": 107,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -3191,7 +3242,7 @@
       }
     },
     {
-      "seq": 105,
+      "seq": 108,
       "method": "POST",
       "path": "/api/rel",
       "status": 400,
@@ -3205,58 +3256,58 @@
       }
     },
     {
-      "seq": 106,
-      "method": "POST",
-      "path": "/api/rel/{id}/fill",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Rel {id} not found",
-        "instance": "/api/rel/{id}/fill",
-        "params": {
-          "type": "C.Rel"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 107,
-      "method": "POST",
-      "path": "/api/rel/{id}/fill",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Rel {id} not found",
-        "instance": "/api/rel/{id}/fill",
-        "params": {
-          "type": "C.Rel"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 108,
-      "method": "POST",
-      "path": "/api/rel/{id}/fill",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Rel {id} not found",
-        "instance": "/api/rel/{id}/fill",
-        "params": {
-          "type": "C.Rel"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 109,
+      "method": "POST",
+      "path": "/api/rel/{id}/fill",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rel {id} not found",
+        "instance": "/api/rel/{id}/fill",
+        "params": {
+          "type": "C.Rel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 110,
+      "method": "POST",
+      "path": "/api/rel/{id}/fill",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rel {id} not found",
+        "instance": "/api/rel/{id}/fill",
+        "params": {
+          "type": "C.Rel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 111,
+      "method": "POST",
+      "path": "/api/rel/{id}/fill",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rel {id} not found",
+        "instance": "/api/rel/{id}/fill",
+        "params": {
+          "type": "C.Rel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 112,
       "method": "POST",
       "path": "/api/rel/{id}/move_to",
       "status": 422,
