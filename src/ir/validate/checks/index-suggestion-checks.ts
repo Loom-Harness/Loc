@@ -28,7 +28,6 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { snake } from "../../../util/naming.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -37,6 +36,7 @@ import type {
   TypeIR,
 } from "../../types/loom-ir.js";
 import { loweredAggregate, loweredUniqueKey } from "../../types/lowered.js";
+import { columnNamed, columnOf } from "../../util/column-name.js";
 import { manualIndexObstacle } from "../../util/index-column.js";
 import { resolveDataSourceForAggregate } from "../../util/resolve-datasource.js";
 import { hasTenantOwned } from "../../util/tenant-stance.js";
@@ -65,18 +65,20 @@ function coveredColumns(
   const covered = new Set<string>();
   // FK columns — every `X id` field is auto-indexed by the migrations builder.
   for (const f of agg.fields) {
-    if (baseType(f.type).kind === "id") covered.add(snake(f.name));
+    if (baseType(f.type).kind === "id") covered.add(columnOf(f));
   }
   // `tenant_id` — derived on every tenantOwned aggregate (multi-tenancy 1b-tail).
   if (hasTenantOwned(agg)) covered.add("tenant_id");
   // `unique (...)` leading columns (§4) + manual `resource index:` leading
   // columns targeting this aggregate (§3.2).
   for (const uk of agg.uniqueKeys ?? []) {
-    if (loweredUniqueKey(uk).columns[0]) covered.add(snake(loweredUniqueKey(uk).columns[0]));
+    const first = loweredUniqueKey(uk).columns[0];
+    if (first) covered.add(columnNamed(agg.fields, first));
   }
   const ds = resolveDataSourceForAggregate(agg, ctx, sys);
   for (const mi of ds?.manualIndexes ?? []) {
-    if (mi.entity === agg.name && mi.columns[0]) covered.add(snake(mi.columns[0]));
+    if (mi.entity === agg.name && mi.columns[0])
+      covered.add(columnNamed(agg.fields, mi.columns[0]));
   }
   return covered;
 }
@@ -143,7 +145,7 @@ export function validateIndexSuggestions(sys: EnrichedSystemIR, diags: LoomDiagn
         for (const f of agg.fields) {
           if (!filterColumns.has(f.name)) continue;
           if (isBooleanField(f.type)) continue;
-          if (covered.has(snake(f.name))) continue;
+          if (covered.has(columnOf(f))) continue;
           // Never suggest an `index:` entry the validator would refuse.
           if (manualIndexObstacle(agg, agg.name, f, voNames, ctx.aggregates)) continue;
           diags.push({

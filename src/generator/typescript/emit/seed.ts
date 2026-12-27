@@ -23,9 +23,11 @@ import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type {
   EnrichedBoundedContextIR,
   ExprIR,
+  FieldIR,
   SeedRowIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
+import { columnNamed } from "../../../ir/util/column-name.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
@@ -199,6 +201,7 @@ function emitSeeds(
         ds.ident,
         entries,
         typesByAgg,
+        new Map(ctx.aggregates.map((a) => [a.name, a.fields])),
         backend.rawInsert,
         schemaFor,
         createFn,
@@ -269,6 +272,8 @@ function renderDatasetFn(
   ident: string,
   entries: Entry[],
   typesByAgg: Map<string, Map<string, TypeIR>>,
+  /** The stored fields of each aggregate a row names. */
+  fieldsOf: ReadonlyMap<string, readonly FieldIR[]>,
   rawInsert: (sql: string) => string,
   schemaFor: SchemaFor,
   createFn: ReadonlyMap<string, string>,
@@ -284,7 +289,11 @@ function renderDatasetFn(
     e.raw
       ? // raw path (D-SEED-XREF): direct INSERT with explicit id + FK columns,
         // qualified with the aggregate's dataSource schema (see `SchemaFor`).
-        rawInsert(renderSeedRowInsert(e.table, e.row.fields, schemaFor(e.row.aggregate)))
+        rawInsert(
+          renderSeedRowInsert(e.table, e.row.fields, schemaFor(e.row.aggregate), (field) =>
+            columnNamed(fieldsOf.get(e.row.aggregate) ?? [], field),
+          ),
+        )
       : `  await atRow(${JSON.stringify(marker)}, ${i + 1}, ${JSON.stringify(e.row.aggregate)}, async () => ${repoVar(e.row.aggregate)}.insert(await ${createFn.get(e.row.aggregate)}(work, ${renderInput(e.row, typesByAgg.get(e.row.aggregate))})));`,
   );
   const rows = [...repoDecls, ...saveLines];

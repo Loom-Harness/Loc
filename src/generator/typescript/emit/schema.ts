@@ -29,6 +29,13 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
 import type { ColumnType } from "../../../ir/types/migrations-ir.js";
+import {
+  columnNamed,
+  columnOf,
+  ownerKeyColumn,
+  referenceColumn,
+  valueColumn,
+} from "../../../ir/util/column-name.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import { fkIndexedFields } from "../../../ir/util/fk-index-fields.js";
 import { onStoringEntities } from "../../../ir/util/index-column.js";
@@ -464,11 +471,11 @@ function emitProjectionTable(
   for (const f of proj.stateFields) {
     if (f.name === proj.correlationField) {
       const pk = tenancy ? ".notNull()" : ".primaryKey()";
-      lines.push(`  ${f.name}: ${drizzleIdColumn(snake(f.name))}${pk},`);
+      lines.push(`  ${f.name}: ${drizzleIdColumn(columnOf(f))}${pk},`);
     } else if (isRefCollectionType(f.type)) {
       // A reference collection on a state row is one jsonb id-array column
       // (the shared migration's `JSONB NULL`) — there is no join table.
-      lines.push(`  ${f.name}: ${T.jsonb}("${snake(f.name)}").$type<string[]>(),`);
+      lines.push(`  ${f.name}: ${T.jsonb}("${columnOf(f)}").$type<string[]>(),`);
     } else {
       // Non-key columns NULLABLE — a fold upserts only the fields its event
       // carries, so a row is partial until every contributing event arrives.
@@ -707,11 +714,12 @@ function extraIndexEntries(args: {
   /** The aggregate whose table this is, when its reads compare the tenant
    *  column (`tableReadsByTenant`): it carries the tenant read index. */
   tenantReadsOf?: AggregateIR;
-  /** Whether a manual index's column names a column of this table: a
+  /** The fields stored as columns of this table, which a manual index names: a
    *  relational reference collection lives in a join table, not a column. */
-  isColumn: (name: string) => boolean;
+  fields: readonly FieldIR[];
 }): string[] {
-  const { entity, tableName, declared, manual, tenantReadsOf, isColumn } = args;
+  const { entity, tableName, declared, manual, tenantReadsOf, fields } = args;
+  const isColumn = (name: string) => name === "id" || fields.some((f) => f.name === name);
   const out: string[] = [];
   const push = (cols: readonly string[], keys: readonly string[]): void => {
     const name = `${tableName}_${cols.join("_")}_idx`;
@@ -730,7 +738,7 @@ function extraIndexEntries(args: {
   for (const m of manual ?? []) {
     if (m.entity !== entity || !m.columns.every(isColumn)) continue;
     push(
-      m.columns.map((c) => snake(c)),
+      m.columns.map((c) => columnNamed(fields, c)),
       m.columns,
     );
   }
@@ -763,12 +771,12 @@ function emitEmbeddedTable(
   for (const f of agg.fields) {
     if (isValueCollectionType(f.type)) {
       const not = f.optional ? "" : ".notNull()";
-      lines.push(`  ${f.name}: ${T.jsonb}("${snake(f.name)}").array()${not},`);
+      lines.push(`  ${f.name}: ${T.jsonb}("${columnOf(f)}").array()${not},`);
       continue;
     }
     if (isRefCollectionType(f.type)) {
       const not = f.optional ? "" : ".notNull()";
-      lines.push(`  ${f.name}: ${T.jsonb}("${snake(f.name)}")${not},`);
+      lines.push(`  ${f.name}: ${T.jsonb}("${columnOf(f)}")${not},`);
       continue;
     }
     lines.push(...drizzleColumnLines(f, ctx, enums).map((s) => `  ${s}`));
@@ -779,20 +787,20 @@ function emitEmbeddedTable(
     // may be unset at runtime → the jsonb cell is NULL, so its column must be
     // nullable, matching the shared migration DDL (`JSONB NULL`).
     const not = c.optional && !c.collection ? "" : ".notNull()";
-    lines.push(`  ${c.name}: ${T.jsonb}("${snake(c.name)}")${not},`);
+    lines.push(`  ${c.name}: ${T.jsonb}("${valueColumn(c.name)}")${not},`);
   }
   const indexEntries = [...indexedColumns].map(
     (col) =>
-      `    ${lowerFirst(agg.name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${snake(col)}_idx").on(table.${col}),`,
+      `    ${lowerFirst(agg.name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${referenceColumn(col)}_idx").on(table.${col}),`,
   );
   indexEntries.push(
     ...extraIndexEntries({
       entity: agg.name,
       tableName,
-      declared: new Set([...indexedColumns].map((c) => `${tableName}_${snake(c)}_idx`)),
+      declared: new Set([...indexedColumns].map((c) => `${tableName}_${referenceColumn(c)}_idx`)),
       manual: options.manual,
       tenantReadsOf: tableReadsByTenant(agg, ctx.aggregates) ? agg : undefined,
-      isColumn: (c) => c === "id" || agg.fields.some((f) => f.name === c),
+      fields: agg.fields,
     }),
   );
   if (indexEntries.length === 0) {
@@ -825,12 +833,12 @@ function emitWorkflowStateTable(
   for (const f of wf.stateFields ?? []) {
     if (f.name === wf.correlationField) {
       const key = scope ? ".notNull()" : ".primaryKey()";
-      lines.push(`  ${f.name}: ${drizzleIdColumn(snake(f.name))}${key},`);
+      lines.push(`  ${f.name}: ${drizzleIdColumn(columnOf(f))}${key},`);
     } else if (isRefCollectionType(f.type)) {
       // A reference collection on a saga row is one jsonb id-array column
       // (the shared migration's `JSONB`) — there is no join table.
       const not = f.optional ? "" : ".notNull()";
-      lines.push(`  ${f.name}: ${T.jsonb}("${snake(f.name)}").$type<string[]>()${not},`);
+      lines.push(`  ${f.name}: ${T.jsonb}("${columnOf(f)}").$type<string[]>()${not},`);
     } else {
       lines.push(...drizzleColumnLines(f, ctx, enums).map((s) => `  ${s}`));
     }
@@ -957,17 +965,17 @@ function emitTphTable(
   const idColumns = [...idColumnKeys(shared, ctx)];
   const entries = idColumns.map(
     (col) =>
-      `    ${lowerFirst(base.name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${snake(col)}_idx").on(table.${col}),`,
+      `    ${lowerFirst(base.name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${referenceColumn(col)}_idx").on(table.${col}),`,
   );
   entries.push(...uniqueIndexEntries(base, tableName));
   entries.push(
     ...extraIndexEntries({
       entity: base.name,
       tableName,
-      declared: new Set(idColumns.map((c) => `${tableName}_${snake(c)}_idx`)),
+      declared: new Set(idColumns.map((c) => `${tableName}_${referenceColumn(c)}_idx`)),
       manual: options.manual,
       tenantReadsOf: tableReadsByTenant(base, ctx.aggregates) ? base : undefined,
-      isColumn: (c) => c === "id" || seen.has(c),
+      fields: shared,
     }),
   );
   if (entries.length === 0) {
@@ -1061,7 +1069,7 @@ function emitTable(
     // the DDL Loom emits.
     const parentTableConst = tsTableConst(parentName);
     lines.push(
-      `  parentId: ${drizzleIdColumn(`${snake(parentName)}_id`)}.notNull().references(() => ${parentTableConst}.id, { onDelete: "cascade" }),`,
+      `  parentId: ${drizzleIdColumn(ownerKeyColumn(parentName))}.notNull().references(() => ${parentTableConst}.id, { onDelete: "cascade" }),`,
     );
   }
   for (const f of fields) {
@@ -1073,7 +1081,7 @@ function emitTable(
   for (const f of fields) {
     if (!f.provenanced) continue;
     lines.push(
-      `  ${tsProvSibling(f.name)}: ${T.jsonb}("${snake(f.name)}_provenance").$type<import("${NODE_MODULES.provenance}").ProvLineage>(),`,
+      `  ${tsProvSibling(f.name)}: ${T.jsonb}("${columnOf(f)}_provenance").$type<import("${NODE_MODULES.provenance}").ProvLineage>(),`,
     );
   }
   // Index callback — Drizzle's pgTable accepts a second arg
@@ -1085,16 +1093,16 @@ function emitTable(
   if (parentName) {
     // Index name keys off the real FK column (`<parent>_id`), matching the
     // migration's `CREATE INDEX <table>_<parent>_id_idx`.
-    const parentSnake = snake(parentName);
-    declared.add(`${tableName}_${parentSnake}_id_idx`);
+    const parentKey = ownerKeyColumn(parentName);
+    declared.add(`${tableName}_${parentKey}_idx`);
     indexEntries.push(
-      `    ${lowerFirst(name)}${pascalize(parentSnake)}IdIdx: ${T.index}("${tableName}_${parentSnake}_id_idx").on(table.parentId),`,
+      `    ${lowerFirst(name)}${pascalize(snake(parentName))}IdIdx: ${T.index}("${tableName}_${parentKey}_idx").on(table.parentId),`,
     );
   }
   for (const col of indexedColumns) {
-    declared.add(`${tableName}_${snake(col)}_idx`);
+    declared.add(`${tableName}_${referenceColumn(col)}_idx`);
     indexEntries.push(
-      `    ${lowerFirst(name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${snake(col)}_idx").on(table.${col}),`,
+      `    ${lowerFirst(name)}${pascalize(col)}Idx: ${T.index}("${tableName}_${referenceColumn(col)}_idx").on(table.${col}),`,
     );
   }
   if (options.uniqueOf) indexEntries.push(...uniqueIndexEntries(options.uniqueOf, tableName));
@@ -1108,8 +1116,7 @@ function emitTable(
         options.uniqueOf && tableReadsByTenant(options.uniqueOf, ctx.aggregates)
           ? options.uniqueOf
           : undefined,
-      isColumn: (c) =>
-        c === "id" || fields.some((f) => f.name === c && !isRefCollectionType(f.type)),
+      fields: fields.filter((f) => !isRefCollectionType(f.type)),
     }),
   );
   if (indexEntries.length === 0) {
@@ -1137,7 +1144,7 @@ function pascalize(s: string): string {
 function uniqueIndexEntries(agg: AggregateIR, tableName: string): string[] {
   const softDeletable = agg.capabilities?.includes("softDeletable") ?? false;
   const entry = (fields: readonly string[], predicate: string | undefined): string => {
-    const cols = fields.map((c) => snake(c));
+    const cols = fields.map((c) => columnNamed(agg.fields, c));
     const key = `${lowerFirst(agg.name)}${fields.map(pascalize).join("")}Uq`;
     const on = fields.map((c) => `table.${c}`).join(", ");
     const where = predicate ? `.where(${T.sql}\`${predicate}\`)` : "";
@@ -1188,7 +1195,7 @@ function drizzleColumnLinesForName(
   ctx: BoundedContextIR,
   enums: EnumValues,
 ): string[] {
-  const colName = snake(fieldName);
+  const colName = columnOf({ name: fieldName, type: t });
   const inner = t.kind === "optional" ? t.inner : t;
   const opt = optional || t.kind === "optional";
   const not = opt ? "" : ".notNull()";

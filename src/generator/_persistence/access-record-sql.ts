@@ -20,9 +20,9 @@
 import { aggregateTableName } from "../../ir/enrich/storage-names.js";
 import { accessRecord } from "../../ir/plan/access-record.js";
 import type { SystemIR } from "../../ir/types/loom-ir.js";
+import { columnNamed } from "../../ir/util/column-name.js";
 import { resolveContextSchema } from "../../ir/util/resolve-datasource.js";
 import { TENANT_OWNED_TENANT_ID_FIELD } from "../../ir/util/tenant-stance.js";
-import { snake } from "../../util/naming.js";
 import { ACCESS_RECORD_FIELDS as F } from "../../util/principal.js";
 
 export type AccessRecordParam = "org" | "actor" | "reason";
@@ -43,12 +43,15 @@ export function accessRecordTableSql(sys: SystemIR): string | undefined {
   return schema ? `"${schema}".${table}` : table;
 }
 
-const q = (field: string): string => `"${snake(field)}"`;
-
 const UTC_TODAY = `(clock_timestamp() AT TIME ZONE 'UTC')::date`;
 
-/** The three statements over `table` (an {@link accessRecordTableSql} result). */
-export function accessRecordStatements(table: string): AccessRecordStatements {
+/** The three statements over the access-record table, or `undefined` when the
+ *  system declares none. */
+export function accessRecordStatements(sys: SystemIR): AccessRecordStatements | undefined {
+  const table = accessRecordTableSql(sys);
+  const record = accessRecord(sys)?.aggregate;
+  if (!table || !record) return undefined;
+  const q = (field: string): string => `"${columnNamed(record.fields, field)}"`;
   const tenant = q(TENANT_OWNED_TENANT_ID_FIELD);
   const [actor, reason, firstSeen, lastSeen, count] = [
     q(F.actor),

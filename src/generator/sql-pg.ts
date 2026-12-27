@@ -485,10 +485,13 @@ export function renderSeedRowInsert(
   table: string,
   fields: { name: string; value: ExprIR }[],
   schema?: string,
+  /** The column a field of the row is stored in.  A frozen backend's tables keep
+   *  a column named after the field alone. */
+  columnFor: (field: string) => string = snake,
 ): string {
   const bare = qIdent(table);
   const target = schema ? `${qIdent(schema)}.${bare}` : bare;
-  const cols = fields.map((f) => qIdent(snake(f.name))).join(", ");
+  const cols = fields.map((f) => qIdent(columnFor(f.name))).join(", ");
   const vals = fields.map((f) => seedSqlLiteral(f.value)).join(", ");
   return `INSERT INTO ${target} (${cols}) VALUES (${vals})`;
 }

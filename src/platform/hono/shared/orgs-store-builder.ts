@@ -18,7 +18,6 @@ import { tsNamed } from "../../../generator/_imports/ts.js";
 import {
   accessRecordParams,
   accessRecordStatements,
-  accessRecordTableSql,
 } from "../../../generator/_persistence/access-record-sql.js";
 import { registryTableSql } from "../../../generator/_persistence/registry-table.js";
 import { tsTableConst } from "../../../generator/_symbols/plan.js";
@@ -30,8 +29,8 @@ import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { AskedRegistry } from "../../../ir/plan/closed-org.js";
 import type { OrgAdmission } from "../../../ir/plan/org-admission.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
+import { columnNamed } from "../../../ir/util/column-name.js";
 import { lines } from "../../../util/code-builder.js";
-import { snake } from "../../../util/naming.js";
 
 export interface OrgsStoreOptions {
   readonly sys: SystemIR;
@@ -78,7 +77,7 @@ function closedSql(plan: AskedRegistry): string {
   if (plan.closedField === undefined) return "false";
   return plan.aggregate.savingShape === "document"
     ? `("data"->>'${plan.closedField}')::boolean`
-    : `"${snake(plan.closedField)}"`;
+    : `"${columnNamed(plan.aggregate.fields, plan.closedField)}"`;
 }
 
 /** `platform/every-tenant.ts`: the tenants of `for o in Org.all()`
@@ -158,9 +157,8 @@ function stateOf(sys: SystemIR, plan: AskedRegistry, usingMikro: boolean): strin
 /** One transaction holding an advisory lock on the (tenant, actor, reason, UTC day)
  *  key, so two concurrent first entries of a day make one row. */
 function recordEntry(sys: SystemIR, usingMikro: boolean): string[] {
-  const table = accessRecordTableSql(sys);
-  if (!table) return [];
-  const st = accessRecordStatements(table);
+  const st = accessRecordStatements(sys);
+  if (!st) return [];
   const text = (t: string, param: string): string => t.replace(/\{(org|actor|reason)\}/g, param);
   const run = (t: string, mode: string): string =>
     usingMikro

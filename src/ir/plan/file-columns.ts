@@ -6,7 +6,6 @@
 // (`migrations-builder.ts`).  An index on a column the lookup does not ask, or
 // asked in another form, is a cost with no use, and Postgres reports neither.
 
-import { snake } from "../../util/naming.js";
 import {
   aggregateTableName,
   partTableName,
@@ -23,6 +22,7 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import { isMaterializedProjection } from "../types/projection.js";
+import { columnOf, ownerKeyColumn, valueColumn } from "../util/column-name.js";
 import { directParentName } from "../util/containment-parent.js";
 import { type FileHolderContext, holdsFiles, typeIsFile } from "../util/file-field.js";
 import { tableOwnerName } from "../util/inheritance.js";
@@ -233,7 +233,7 @@ export function fileTables(
       const members =
         leaves.length > 0
           ? leaves.map((l) => ({ column: l.column, type: l.type }))
-          : [{ column: snake(f.name), type: f.type }];
+          : [{ column: columnOf(f), type: f.type }];
       return members.flatMap(({ column, type }) =>
         filesInType(type, ctx).map((file) => ({ column, ...file, as: "row-member" as const })),
       );
@@ -241,7 +241,7 @@ export function fileTables(
     // Each containment is one JSON column.
     const parts = filesInParts(agg, agg, ctx).map(
       ([step, ...below]): StoredFile => ({
-        column: snake(step!.name),
+        column: valueColumn(step!.name),
         many: step!.many,
         below,
         as: "json",
@@ -277,7 +277,7 @@ export function fileTables(
       ),
     ),
     ...valueCollectionsFor(agg).flatMap((vc) =>
-      child(vc.childTable, owner, `${snake(owner)}_id`, element(agg.fields, vc.fieldName)),
+      child(vc.childTable, owner, ownerKeyColumn(owner), element(agg.fields, vc.fieldName)),
     ),
     ...agg.parts.flatMap((part) =>
       valueCollectionsFor(part).flatMap((vc) =>
@@ -295,7 +295,7 @@ export function partParentKey(
   partName: string,
   ctx: EnrichedBoundedContextIR,
 ): string {
-  return `${snake(directParentName(agg, partName, tableOwnerName(agg, ctx.aggregates)))}_id`;
+  return ownerKeyColumn(directParentName(agg, partName, tableOwnerName(agg, ctx.aggregates)));
 }
 
 /** The `File`s of `fields` stored as columns of their own.  A value object is
@@ -315,7 +315,7 @@ function columnsOf(
     const leaves = voLeaves(f.name, f.type, ctx);
     return leaves.length > 0
       ? leaves.flatMap((l) => at(l.column, l.type))
-      : at(snake(f.name), f.type);
+      : at(columnOf(f), f.type);
   });
 }
 

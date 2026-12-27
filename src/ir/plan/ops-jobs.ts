@@ -17,7 +17,6 @@
 
 import { AUDIT_RECORDS_PK, AUDIT_RECORDS_TABLE } from "../../util/audit-records-table.js";
 import { ACCESS_RECORD_AGGREGATE, AUDIT_STORE } from "../../util/builtin-aggregates.js";
-import { snake } from "../../util/naming.js";
 import { ACCESS_RECORD_FIELDS } from "../../util/principal.js";
 import { foldTenancyFor } from "../enrich/fold-tenancy.js";
 import {
@@ -29,6 +28,7 @@ import {
 import { eventLogCarriesTenant } from "../enrich/stream-tenancy.js";
 import type { BoundedContextIR, DeployableIR, SystemIR } from "../types/loom-ir.js";
 import type { TableShape } from "../types/migrations-ir.js";
+import { valueColumn } from "../util/column-name.js";
 import { databaseOf } from "../util/databases.js";
 import { classifyTenantStance, TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
 import { eventLogTable } from "./event-log.js";
@@ -87,7 +87,7 @@ function agedColumn(t: TableShape): string | undefined {
   if (t.name === AUDIT_RECORDS_TABLE && t.primaryKey[0] === AUDIT_RECORDS_PK) return "at";
   for (const [builtin, column] of [
     [AUDIT_STORE.name, "at"],
-    [ACCESS_RECORD_AGGREGATE.name, snake(ACCESS_RECORD_FIELDS.lastSeen)],
+    [ACCESS_RECORD_AGGREGATE.name, valueColumn(ACCESS_RECORD_FIELDS.lastSeen)],
   ] as const) {
     const named = t.declaration === undefined || t.declaration === builtin;
     if (named && t.name === tableNameFor(builtin)) return column;
