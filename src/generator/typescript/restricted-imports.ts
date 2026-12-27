@@ -76,8 +76,8 @@ function insideContext(module: string): boolean {
   return !ENTRY_POINT.test(file) && !isRoutesFile(module);
 }
 
-/** What only a workflow's body reaches (the tables have a rule of their own): the repositories, commands and services of a context, and
- *  the stored run of an instance. */
+/** What only a workflow's body reaches: the repositories, commands and services of a
+ *  context.  The tables have a rule of their own. */
 function inAWorkflowBody(module: string): boolean {
   const [unit, ...rest] = module.split("/");
   const file = rest.join("/");
@@ -93,12 +93,6 @@ const KINDS = {
   filesStore: (path) => path === NODE_FILES.filesStore,
   /** `*.wire.ts`, `record-wires.ts`: turns a row into an answer. */
   serializer: isSerializerFile,
-  /** Anything but `*.repository.ts`. */
-  notARepository: (path) => !path.endsWith(".repository.ts"),
-  /** Anything but an api unit's `routes.ts` and `*.routes.ts`. */
-  notARoute: (path) => !isRoutesFile(path),
-  /** Anything but `host/workflows.ts`. */
-  notTheWorkflowRoutes: (path) => path !== NODE_FILES.workflows,
   /** `*.gates.ts`: acts on an aggregate's row. */
   gates: isGatesFile,
   /** The tables, their barrels, and the row scopes stores filter by. */
@@ -172,31 +166,6 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["release"],
     only: ["filesStore"],
     why: "only the files store (`host/files.store.ts`) releases a stored object",
-  },
-  {
-    // Whoever answers a row serializes it, and so has to name the caller its mask asks
-    // for.  A repository method that did it could hand out the row unmasked.
-    from: (module) => /(^|\/)[^/.]+\.wire$/.test(module),
-    names: "*",
-    only: ["notARepository"],
-    why: "a repository answers rows; the module that shows one to a caller serializes it",
-  },
-  {
-    // A route that opened a repository would read past the gates and masks its context's
-    // entry applies.
-    from: insideContext,
-    names: "*",
-    only: ["notARoute"],
-    handedOnBy: ["notARoute"],
-    why: "a route reaches a context through its entries (`dispatch.ts`, `*.query.ts`, `*.workflow.ts`), never its repositories or classes",
-  },
-  {
-    // A body written beside its route would need no name and no typed record.
-    from: inAWorkflowBody,
-    names: "*",
-    only: ["notTheWorkflowRoutes"],
-    handedOnBy: ["notTheWorkflowRoutes"],
-    why: "a workflow's body lives in its context (`<workflow>.workflow.ts`); `host/workflows.ts` parses, calls and answers",
   },
   // The answers that take a raw string: a route that could import one could
   // write `JSON.stringify(row)` past the door.
@@ -358,6 +327,39 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
 ];
 
+/** A module of one kind, and what it may not import. */
+export interface ModuleBound {
+  readonly binds: (path: string) => boolean;
+  /** Whether a project path (no extension) is out of its reach. */
+  readonly from: (module: string) => boolean;
+  readonly why: string;
+}
+
+/** What one kind of module leaves to others.  Any other module may import it, a
+ *  hand-written one included. */
+export const MODULE_BOUNDS: readonly ModuleBound[] = [
+  {
+    // Whoever answers a row serializes it, and so has to name the caller its mask asks
+    // for.  A repository method that did it could hand out the row unmasked.
+    binds: (path) => path.endsWith(".repository.ts"),
+    from: (module) => /(^|\/)[^/.]+\.wire$/.test(module),
+    why: "a repository answers rows; the module that shows one to a caller serializes it",
+  },
+  {
+    // A route that opened a repository would read past the gates and masks its context's
+    // entry applies.
+    binds: isRoutesFile,
+    from: insideContext,
+    why: "a route reaches a context through its entries (`dispatch.ts`, `*.query.ts`, `*.workflow.ts`), never its repositories or classes",
+  },
+  {
+    // A body written beside its route would need no name and no typed record.
+    binds: (path) => path === NODE_FILES.workflows,
+    from: inAWorkflowBody,
+    why: "a workflow's body lives in its context (`<workflow>.workflow.ts`); `host/workflows.ts` parses, calls and answers",
+  },
+];
+
 /** A module specifier in any quotes; a computed one cannot be read. */
 const SPECIFIER = `["'\`]([^"'\`]+)["'\`]`;
 
@@ -491,6 +493,8 @@ export function assertAllowedImports(path: string, source: string): void {
   let exported: Set<string> | undefined;
   for (const reach of reachesOf(path, text)) {
     const { verb, target } = reach;
+    const bound = MODULE_BOUNDS.find((b) => b.binds(path) && b.from(target));
+    if (bound) throw new Error(`internal: ${path} imports '${target}': ${bound.why}`);
     for (const rule of RESTRICTED_IMPORTS) {
       const taken = takenBy(rule, reach);
       if (taken.length === 0) continue;

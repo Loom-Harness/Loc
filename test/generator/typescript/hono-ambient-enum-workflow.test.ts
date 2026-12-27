@@ -13,6 +13,7 @@
 // resolves to `Priority.Normal` and the enum is imported.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { workflowText } from "../../_helpers/node-layout.js";
 
 const SRC = `
   enum Priority { Low, Normal, High }
@@ -49,10 +50,7 @@ const SRC = `
 `;
 
 async function workflowsFile(): Promise<string> {
-  const files = await generateSystemFiles(SRC);
-  const path = [...files.keys()].find((k) => k.endsWith("/host/workflows.ts"));
-  expect(path, "workflows.ts not emitted").toBeDefined();
-  return files.get(path!)!;
+  return workflowText(await generateSystemFiles(SRC));
 }
 
 describe("Hono workflow — ambient root-enum value resolves qualified", () => {

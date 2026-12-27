@@ -15,6 +15,7 @@
 // `credit -= …` on the reloaded row, read back at "7.0000", node and mikroorm).
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { workflowText } from "../../_helpers/node-layout.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = (persistence: string) => `
@@ -47,7 +48,7 @@ const workflows = async (persistence: string): Promise<{ wf: string; store: stri
   const files = await generateSystemFiles(withPlurals(SRC(persistence)));
   const at = (suffix: string): string =>
     [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
-  return { wf: at("/host/workflows.ts"), store: at("/host/workflows.store.ts") };
+  return { wf: workflowText(files), store: at("/host/workflows.store.ts") };
 };
 
 describe("Hono workflow own-state — numeric state crosses the persistence boundary typed", () => {

@@ -228,7 +228,6 @@ system/membership-role-frozen.test.ts
 system/migration-chain.test.ts
 system/migration-naming-fixes.test.ts
 system/money-column-bounds.test.ts
-system/node-api-unit-import-census.test.ts
 system/null-comparison-cross-backend.test.ts
 system/readme.test.ts
 system/ref-admission-census.test.ts

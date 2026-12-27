@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { workflowText } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 async function emit(src: string) {
@@ -251,10 +252,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     }
   `);
   const nodeWorkflows = async (src: string) => {
-    const files = await emit(src);
-    const key = [...files.keys()].find((k) => k.endsWith("host/workflows.ts"));
-    expect(key, "host/workflows.ts emitted").toBeDefined();
-    return files.get(key!)!;
+    return workflowText(await emit(src));
   };
 
   it("node (drizzle) transactional workflow picks up the dataSource's isolationLevel", async () => {

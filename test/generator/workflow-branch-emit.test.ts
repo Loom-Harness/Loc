@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { workflowText } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -64,17 +65,17 @@ function slice(src: string, start: string, end: string): string {
 }
 
 describe("workflow emit inside a branch (D4)", () => {
-  it("node: each branch-emitting route declares, pushes and raises its events", async () => {
-    const wf = (await build("node")).get("api/host/workflows.ts")!;
+  it("node: each branch-emitting start declares, pushes and raises its events", async () => {
+    const wf = workflowText(await build("node"));
     for (const [name, event] of [
       ["ThenEmit", "Hit"],
       ["ElseEmit", "Missed"],
       ["LoopEmit", "Looped"],
     ] as const) {
-      const route = slice(wf, `workflow: "${name}" });`, "serve(app,");
-      const decl = route.indexOf("const workflowEvents: Events.DomainEvent[] = [];");
-      const push = route.indexOf(`workflowEvents.push({ type: "${event}"`);
-      const drain = route.indexOf("await work.raise(raisedBy(work.caller, workflowEvents));");
+      const start = slice(wf, `export async function start${name}(`, "\n}\n");
+      const decl = start.indexOf("const workflowEvents: Events.DomainEvent[] = [];");
+      const push = start.indexOf(`workflowEvents.push({ type: "${event}"`);
+      const drain = start.indexOf("await work.raise(raisedBy(work.caller, workflowEvents));");
       expect(decl, `${name}: workflowEvents declared`).toBeGreaterThanOrEqual(0);
       expect(push, `${name}: push`).toBeGreaterThan(decl);
       expect(drain, `${name}: raised after the body`).toBeGreaterThan(push);
@@ -83,17 +84,17 @@ describe("workflow emit inside a branch (D4)", () => {
 
   it("node: a transactional workflow raises its branch event in its transaction", async () => {
     // That a `work` sends it out only after the commit is the kit's (`test/kit`).
-    const wf = (await build("node")).get("api/host/workflows.ts")!;
-    const route = slice(wf, `workflow: "ThenEmit" });`, "serve(app,");
-    const open = route.indexOf("await work.transaction(async (work) => {");
-    const raise = route.indexOf("await work.raise(");
-    expect(route.indexOf('workflowEvents.push({ type: "Hit"')).toBeGreaterThan(open);
+    const wf = workflowText(await build("node"));
+    const start = slice(wf, "export async function startThenEmit(", "\n}\n");
+    const open = start.indexOf("await work.transaction(async (work) => {");
+    const raise = start.indexOf("await work.raise(");
+    expect(start.indexOf('workflowEvents.push({ type: "Hit"')).toBeGreaterThan(open);
     expect(raise).toBeGreaterThan(open);
-    expect(raise).toBeLessThan(route.indexOf("\n      });\n", open));
+    expect(raise).toBeLessThan(start.indexOf("\n  });\n", open));
   });
 
   it("node: a subscription handler with an `if let` emit declares + raises", async () => {
-    const wf = (await build("node")).get("api/host/workflows.ts")!;
+    const wf = workflowText(await build("node"));
     const fn = slice(wf, "async function reactStartKickApply(", "\n}\n");
     expect(fn).toContain("const workflowEvents: Events.DomainEvent[] = [];");
     expect(fn).toContain('workflowEvents.push({ type: "Reacted"');

@@ -6,6 +6,7 @@
 // both.  A create with no paired `on` on the same event stays byte-identical.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { workflowText } from "../../_helpers/node-layout.js";
 
 // create + on on DIFFERENT events — no pairing, so the starter must NOT guard.
 const UNPAIRED = `system S { subdomain O { context O has handlers {
@@ -40,7 +41,7 @@ const fn = (src: string, name: string): string => {
 
 describe("hono event-sourced saga starter guard (S5b)", () => {
   it("a create with no paired on stays byte-identical (no exists-guard)", async () => {
-    const src = file(await gen(UNPAIRED), "host/workflows.ts");
+    const src = workflowText(await gen(UNPAIRED));
     const starter = fn(src, "tallyStartOrderPlaced");
     // The starter is read from the emitted module, so its absence check means something.
     expect(src).toContain("function tallyStartOrderPlaced");

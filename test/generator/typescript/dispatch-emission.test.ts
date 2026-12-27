@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFromFile } from "../../_helpers/generate.js";
-import { nodeFile } from "../../_helpers/node-layout.js";
+import { nodeFile, workflowText } from "../../_helpers/node-layout.js";
 
 async function generate(file: string): Promise<Map<string, string>> {
   return generateBackendFromFile(file, "node");
@@ -16,7 +16,7 @@ async function generate(file: string): Promise<Map<string, string>> {
 describe("in-process event dispatch emission", () => {
   it("emits create + on handlers and a dispatcher in host/workflows.ts", async () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
-    const wf = files.get("host/workflows.ts") ?? "";
+    const wf = workflowText(files);
 
     // create(OrderPlaced) starter + on(ShipmentRequested) continuation.
     expect(wf).toContain("export async function orderFulfillmentStartOrderPlaced(");
@@ -55,7 +55,7 @@ describe("in-process event dispatch emission", () => {
 
   it("emits no dispatch wiring for a channel-less project (byte-identical / Noop)", async () => {
     const files = await generate("examples/sales.ddd");
-    const wf = files.get("host/workflows.ts") ?? "";
+    const wf = workflowText(files);
     const idx = files.get("host/app.ts") ?? "";
     expect(wf).not.toContain("createInProcessDispatcher");
     expect(idx).toContain("NoopDomainEventDispatcher");
@@ -76,7 +76,7 @@ describe("in-process event dispatch emission", () => {
 
   it("create starter allocates once per key (typed defaults), on continuation routes-or-drops+logs", async () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
-    const wf = files.get("host/workflows.ts") ?? "";
+    const wf = workflowText(files);
     // The instances' store: load/save + the row type.
     const store = files.get("host/workflows.store.ts") ?? "";
     expect(store).toContain(

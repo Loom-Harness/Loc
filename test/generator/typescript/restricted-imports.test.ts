@@ -4,7 +4,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { RESTRICTED_IMPORTS } from "../../../src/generator/typescript/restricted-imports.js";
+import {
+  MODULE_BOUNDS,
+  RESTRICTED_IMPORTS,
+} from "../../../src/generator/typescript/restricted-imports.js";
 import { TsOutputMap } from "../../../src/generator/typescript/ts-output.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
@@ -16,24 +19,7 @@ const corpus = (name: string): string =>
 
 describe("the table", () => {
   // What each rule guards, and a module of every kind it admits.
-  const cases: Readonly<
-    Record<string, { line: string; admits: readonly string[]; refuses?: string }>
-  > = {
-    "a route reaches a context": {
-      line: 'import { OrderRepository } from "../sales/order.repository";',
-      admits: ["sales/dispatch.ts", "sales/order.query.ts", "host/files.store.ts"],
-      refuses: "sales-api/routes.ts",
-    },
-    "a workflow's body lives in its context": {
-      line: 'import { dispatchPlaceOrder } from "../sales/dispatch";',
-      admits: ["sales/restock.workflow.ts", "sales-api/routes.ts"],
-      refuses: "host/workflows.ts",
-    },
-    "a repository answers rows": {
-      line: 'import { orderWire } from "./order.wire";',
-      admits: ["host/files.store.ts", "sales/dispatch.ts", "sales-api/routes.ts"],
-      refuses: "sales/order.repository.ts",
-    },
+  const cases: Readonly<Record<string, { line: string; admits: readonly string[] }>> = {
     "only a serializer module": {
       line: 'import { wire } from "../platform/wire";',
       admits: ["sales/order.wire.ts", "sales/record-wires.ts"],
@@ -144,14 +130,38 @@ describe("the table", () => {
   const caseOf = (why: string) => Object.entries(cases).find(([start]) => why.startsWith(start));
 
   it.each(RESTRICTED_IMPORTS.map((r) => [r.why, r] as const))("%s", (why, rule) => {
-    const [, { line, admits, refuses = "sales/bus.ts" }] = caseOf(why) ?? [
-      "",
-      { line: "", admits: [] },
-    ];
+    const [, { line, admits }] = caseOf(why) ?? ["", { line: "", admits: [] }];
     expect(line, "a rule without a case here").not.toBe("");
-    expect(write(refuses, line)).toThrow(why);
+    expect(write("sales/bus.ts", line)).toThrow(why);
     for (const file of admits) expect(write(file, line), file).not.toThrow();
     expect(admits.length).toBeGreaterThanOrEqual(rule.only.length > 1 ? rule.only.length : 1);
+  });
+});
+
+describe("the bounds of a module", () => {
+  const cases: Readonly<Record<string, { line: string; bound: string; free: string }>> = {
+    "a repository answers rows": {
+      line: 'import { orderWire } from "./order.wire";',
+      bound: "sales/order.repository.ts",
+      free: "sales/dispatch.ts",
+    },
+    "a route reaches a context": {
+      line: 'import { OrderRepository } from "../sales/order.repository";',
+      bound: "sales-api/routes.ts",
+      free: "sales/dispatch.ts",
+    },
+    "a workflow's body lives in its context": {
+      line: 'import { dispatchPlaceOrder } from "../sales/dispatch";',
+      bound: "host/workflows.ts",
+      free: "sales/restock.workflow.ts",
+    },
+  };
+
+  it.each(MODULE_BOUNDS.map((b) => b.why))("%s", (why) => {
+    const found = Object.entries(cases).find(([start]) => why.startsWith(start))?.[1];
+    expect(found, "a bound without a case here").toBeDefined();
+    expect(write(found!.bound, found!.line)).toThrow(why);
+    expect(write(found!.free, found!.line)).not.toThrow();
   });
 });
 
@@ -186,7 +196,6 @@ describe("an api unit", () => {
     'import { dispatchPlaceOrder, pageListOrders } from "../sales/dispatch";',
     'import { readVehiclePage } from "../sales/vehicle.query";',
     'import { readOrderHistory } from "../sales/order.history.query";',
-    'import { dispatchStartRestock } from "../sales/restock.workflow";',
     'import { orderWire } from "../sales/order.wire";',
     'import { OrderId } from "../sales/public";',
     'import { readTotalsPage } from "../host/projections";',
@@ -194,23 +203,6 @@ describe("an api unit", () => {
     'import { AggregateNotFoundError } from "../kernel/errors";',
   ])("enters it where the context lets it: %s", (line) => {
     expect(write("sales-api/routes.ts", line)).not.toThrow();
-  });
-});
-
-describe("host/workflows.ts", () => {
-  it.each([
-    'import { startRestock } from "../sales/restock.workflow";',
-    'import type * as Events from "../sales/events";',
-    'import * as Ids from "../sales/ids";',
-    'import { Money } from "../sales/value-objects";',
-  ])("calls a body, and names what its record carries: %s", (line) => {
-    expect(write("host/workflows.ts", line)).not.toThrow();
-  });
-
-  it.each(["order.repository", "dispatch", "services", "order"])("reaches no %s", (module) => {
-    expect(write("host/workflows.ts", `import { x } from "../sales/${module}";`)).toThrow(
-      /a workflow's body lives in its context/,
-    );
   });
 });
 

@@ -6,6 +6,7 @@
 // helpers, and the fold-load / append-own-events dispatch seam.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { workflowText } from "../../_helpers/node-layout.js";
 import { uncheckedInt } from "../../_helpers/unchecked-int.js";
 
 const SRC = `system S { subdomain O { context O has handlers {
@@ -71,7 +72,7 @@ describe("hono event-sourced workflows", () => {
   });
 
   it("the create starter folds the stream, emits, and appends its own events", async () => {
-    const wf = file(await gen(), "host/workflows.ts");
+    const wf = workflowText(await gen());
     expect(wf).toContain("export async function tallyStartOrderPlaced(");
     expect(wf).toContain("const key = p.order;");
     expect(wf).toContain("const run = openTallyRun(work);");
@@ -89,7 +90,7 @@ describe("hono event-sourced workflows", () => {
   });
 
   it("the on-reactor drops + logs when the saga stream is empty", async () => {
-    const wf = file(await gen(), "host/workflows.ts");
+    const wf = workflowText(await gen());
     expect(wf).toContain("export async function tallyOnPaymentReceived(");
     expect(wf).toContain("if (!stored.started) {");
     expect(wf).toContain('event: "event_unrouted"');
@@ -98,7 +99,7 @@ describe("hono event-sourced workflows", () => {
   });
 
   it("wires both handlers into the in-process dispatcher", async () => {
-    const wf = file(await gen(), "host/workflows.ts");
+    const wf = workflowText(await gen());
     expect(wf).toContain("export function createInProcessDispatcher(");
     expect(wf).toContain("(work) => tallyStartOrderPlaced(work, event)));");
     expect(wf).toContain("(work) => tallyOnPaymentReceived(work, event)));");

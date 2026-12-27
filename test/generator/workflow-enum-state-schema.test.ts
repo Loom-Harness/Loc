@@ -38,6 +38,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { workflowText } from "../_helpers/node-layout.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 /** `ownedByAggregate` decides whether any AGGREGATE also carries the enum.
@@ -139,7 +140,7 @@ describe("a workflow whose state field is an enum binds the schema it names", ()
 
   it("node seeds a fresh saga row with a real enum member, not an empty string", async () => {
     const files = await generateSystemFiles(system(null, false));
-    const src = files.get("api/host/workflows.ts")!;
+    const src = workflowText(files);
     expect(src).toContain('?? { doc: key, claimState: "Filed" }');
     expect(src, "no empty-string default for an enum column").not.toContain('claimState: ""');
   });

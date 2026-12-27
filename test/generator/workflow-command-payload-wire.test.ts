@@ -106,7 +106,7 @@ describe("a command-typed workflow create param carries a wire type (#2864 D7/T2
     // Without this the body's `Claim.create({ cargo: c.cargo })` is TS2322 —
     // `string` is not assignable to the branded `CargoId`.
     expect(await allFiles("node")).toContain(
-      `const c = { cargo: Ids.CargoId(body.cargo), description: body.description, amount: body.amount, note: (body.note == null ? null : body.note) };`,
+      `await startClaimHandling(requestWork(c), { cargo: Ids.CargoId(body.cargo), description: body.description, amount: body.amount, note: (body.note == null ? null : body.note) });`,
     );
   });
 
@@ -196,7 +196,7 @@ describe("a value object reached only through a payload param still resolves", (
     expect(workflows).toContain(`const Money2Schema = z.object({`);
     expect(workflows).toContain(`  total: Money2Schema,`);
     expect(workflows).toContain(
-      `const c = { total: new Money2(body.total.amount, body.total.currency) };`,
+      `await startClaimHandling(requestWork(c), { total: new Money2(body.total.amount, body.total.currency) });`,
     );
   });
 
