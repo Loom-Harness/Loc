@@ -154,8 +154,8 @@ describe("pagedHandler — paged criterion read over run(criterion)", () => {
     const routes = nodeFile(files, "api/http/salesApi-routes.ts");
     expect(routes).toBeDefined();
     expect(routes!).toContain('path: "/orders/projections/in_region"');
-    // The paged infra supplies page/pageSize/sort/dir as route query params.
-    expect(routes!).toContain("pageInRegion(query.rgn, queryParams.page, queryParams.pageSize");
+    // The route hands its parsed query, and page/pageSize/sort/dir, to the context.
+    expect(routes!).toContain("pageListOrderByInRegion(work, query, queryParams)");
   });
 });
 
