@@ -464,10 +464,7 @@ function renderEntity(
   // emitted only where domain logic actually writes a provenanced field.
   const provFields = emitProvenance ? e.fields.filter((f) => f.provenanced) : [];
   const hasOwnProvWrite =
-    emitProvenance &&
-    [...e.operations.map((op) => op.statements), e.createBody].some((statements) =>
-      opHasProvSite({ statements }),
-    );
+    emitProvenance && [...e.operations, { statements: e.createBody }].some(opHasProvSite);
 
   // A NESTED part (contained by a sibling, not the root) has no parent id at
   // construction — its FK is stamped from tree position on save — so `parentId`
