@@ -50,13 +50,13 @@ system Shop {
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable api { platform: node contexts: [Orders] serves: SalesApi dataSources: [st] port: 8080 }
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
     area Ops {
       page Dashboard { route: "/ops/dashboard" body: Heading { "Ops" } }
     }
     page Secret { route: "/secret" body: Heading { "Secret" } }
   }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { SalesApi: api } port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp { SalesApi: api } port: 3001 }
 }
 
 language Domain { term Order { plural: Orders } }

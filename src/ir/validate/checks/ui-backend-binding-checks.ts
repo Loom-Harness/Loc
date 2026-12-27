@@ -40,7 +40,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // frontend's `contextNames` to its `targets:` backend's, and every frontend
 // emitter builds its api modules and hooks from that narrowed set.  A page
 // that reads an aggregate from any OTHER context — most often because
-// `has scaffold(subdomains: [A, B])` selected a subdomain the target does
+// `has pages(of: [AApi, BApi])` selected a subdomain the target does
 // not serve — therefore reached the walker with nothing to bind to:
 //
 //   - with no api handle, `Task.all` fell through the api-hook detector and

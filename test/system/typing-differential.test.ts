@@ -165,6 +165,7 @@ function rekeyFrom(ref: string): void {
       .flatMap((k) => /^(.+\.ts)#/.exec(k)?.[1] ?? []),
   );
   for (const file of files) {
+    if (!fs.existsSync(file)) continue; // its entries go with it
     let before: string;
     try {
       before = execFileSync("git", ["show", `${ref}:${file}`], { encoding: "utf8" });
@@ -220,7 +221,7 @@ const ALLOWANCE: Record<string, AllowanceEntry> = {
   ...ALLOWANCE_IN_SIDECARS,
 };
 /** The legacy file's key count: it may only fall. */
-const LEGACY_MAX_KEYS = 1149;
+const LEGACY_MAX_KEYS = 159;
 
 /** `{"n": 3, "why": "…"}` — one entry on one line, spaced like the files. */
 function entryText(v: unknown): string {
@@ -391,6 +392,15 @@ function allowanceProblems(
   return out;
 }
 
+/** An inline document with the plurals its test gives it.  A test that generates
+ *  its model without them calls the list read by the singular (`listOrder`), so
+ *  an aggregate read that way keeps no plural here either. */
+function asItsTestReadsIt(text: string): string {
+  return withPlurals(text).replace(/term (\w+) \{ plural: \w+ \} ?/g, (term, name: string) =>
+    !text.includes(term.trim()) && new RegExp(`\\.list${name}\\b`).test(text) ? "" : term,
+  );
+}
+
 /** What is typed and lowered together: one document, or a multi-file project
  *  loaded through its imports. */
 interface Unit {
@@ -466,11 +476,10 @@ async function differential(): Promise<Tally> {
           : [
               {
                 key: unit.files[0]!,
-                // A tracked model declares the plurals it means to have, and its
-                // tests call the operations by the names they give.
+                // A tracked model declares the plurals it means to have.
                 model: (
                   await parseString(
-                    unit.files[0]!.endsWith(".ddd") ? unit.text! : withPlurals(unit.text!),
+                    unit.files[0]!.endsWith(".ddd") ? unit.text! : asItsTestReadsIt(unit.text!),
                     { validate: false },
                   )
                 ).model,

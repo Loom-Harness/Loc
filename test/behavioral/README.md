@@ -186,35 +186,26 @@ the runner's RSS.
   `i18n-ui/i18n-ui.ddd` with its `fr` translator tree beside it). The fixture's
   chrome claims (a page-`requires` Forbidden view, a `money` ICU hole, a titled
   page's nav link, a menu section, `ProvenanceInfo` labels, an `Action { x.op }`
-  label) are generated for each of react/vue/svelte/angular
-  (`platform: web` is retargeted), built with the frontend's own toolchain and
+  label) are generated on React; its static pages also on vue/svelte/angular
+  (`platform: web` is retargeted). Each is built with the frontend's own toolchain and
   opened in headless Chromium with `locale: "fr-FR"` over the one-origin stack
   (a signed token picks the principal); the TRANSLATED text
   is read off the DOM, with an `en-US` control. Gates in `behavioral-ui-e2e.yml`
-  after `paged-ui`; run: `node i18n-ui.mjs [static|vue|svelte|angular]`.
+  after `paged-ui`; run: `node i18n-ui.mjs [react|vue|svelte|angular]`.
   `LOOM_UI_MUTATE=<module.mjs>` is the mutation-proof seam (as in `run-ui.mjs`).
-- **heex-ui** — the **rendered LiveView**, per PR (`run-heex-ui.mjs`, fixture
-  `heex-ui.ddd`, extra spec `heex-ui-roundtrip.pw.ts`). Deliberately NOT the
-  `run-ui.mjs` topology: that one serves a `vite build` bundle with `/api`
-  delegated in-process to Hono-on-PGlite, and LiveView has neither half — it
-  IS the server, rendering over a websocket against a real Postgres. So this
-  leg boots the generated Phoenix app for real (`mix deps.get` → `ecto.create`
-  → `ecto.migrate` → `phx.server`, host `mix` when present, otherwise the
-  pinned `hexpm/elixir` image) and points headless Chromium at it. It runs the
-  **emitted** `HeexUiSystem.ui.spec.ts` — what `src/system/ui-e2e-render.ts`
-  lowers from the fixture's `test e2e` block, over the page objects
-  `src/generator/elixir/page-objects-emit.ts` emits — plus a hand-written
-  create → **list** → detail round-trip (the DSL has no "assert the row is in
-  the list" verb; see `renderAggregateCall`). Every assertion is on **rendered
-  text**, which is the point: `generated-elixir-vanilla-build` only proves the
-  Elixir compiles, `behavioral-e2e-elixir` drives the *api* half over HTTP and
-  never opens a browser, and `phoenix-ui-e2e` (post-merge / `run-e2e` label)
-  runs the emitted `smoke.spec.ts`, which navigates each route and asserts its
-  URL — it passes on an empty shell, and measurably on a **500**. Needs docker
-  (postgres sidecar unless `LOOM_HEEX_UI_PG_URL` is set) and, behind a
-  TLS-fingerprint egress proxy, `LOOM_HEX_MIRROR=1` (`pkill -f hex-mirror.py`
-  after a killed run). Gates in `behavioral-heex-ui-e2e.yml`; run:
-  `npm run test:behavioral-heex-ui`.
+- **heex-ui** — the **rendered LiveView** (`run-heex-ui.mjs`, fixture
+  `heex-ui.ddd`, extra specs `heex-ui-shell.pw.ts` and `heex-ui-auth.pw.ts`).
+  Not the `run-ui.mjs` topology: LiveView is the server, rendering over a
+  websocket against a real Postgres. The leg boots the generated Phoenix app
+  (`mix deps.get` → `ecto.create` → `ecto.migrate` → `phx.server`, host `mix`
+  when present, otherwise the pinned `hexpm/elixir` image) and points headless
+  Chromium at it. LiveView renders no api call, so the pages are static: the
+  emitted smoke spec mounts every route, `heex-ui-shell.pw.ts` reads the
+  breadcrumb layout and the theme's web font, and `heex-ui-auth.pw.ts` opens a
+  gated page as two roles. Needs docker (postgres sidecar unless
+  `LOOM_HEEX_UI_PG_URL` is set) and, behind a TLS-fingerprint egress proxy,
+  `LOOM_HEX_MIRROR=1` (`pkill -f hex-mirror.py` after a killed run). Gates in
+  `behavioral-heex-ui-e2e.yml`; run: `npm run test:behavioral-heex-ui`.
 
 ## Why
 
@@ -466,7 +457,8 @@ state check, or does not prove PKCE possession, fails that step by name.
 handshakes with each of those defects seeded.
 
 The UI tier signs in the same way a user does. A `corpus.json` case with
-`oidcLogin` (`oidc-login-ui.ddd`, one case per SPA frontend) boots the
+`oidcLogin` (`oidc-login-ui.ddd` on React, `oidc-login-shell-ui.ddd` on each
+other SPA frontend) boots the
 backend's OIDC verifier and handshake against the emulated provider with no
 auto-login (`startLoginIssuer`, user `demo`), and runs the frontend's emitted
 Playwright suite unchanged: its global setup fills the provider's login page,
@@ -654,7 +646,11 @@ node run-ui.mjs            # every corpus case with `"ui": true`
 node run-ui.mjs sales-system
 ```
 
-Per case: `generate system` → `vite build` the generated React frontend
+A Vue, Svelte, Angular or Feliz case is marked `"smoke": true`: those
+frontends render no api call, so the emitted smoke spec mounts their static
+pages.
+
+Per case: `generate system` → `vite build` the generated frontend
 → boot **one** in-process node HTTP server that serves the built `dist/`
 **and** the generated Hono backend on PGlite (`/api`, `/health`, `/ready`
 delegated straight to `app.fetch`) → run the emitted `*.ui.spec.ts` with
@@ -674,18 +670,17 @@ first):
 
 It sidesteps the playground's in-browser npm bundle entirely (and so
 issue #1242). Heavier than the api/unit tiers (a real `npm install` of
-the React/Mantine tree + `vite build` + a Chromium download), so it's
+the React tree + `vite build` + a Chromium download), so it's
 opt-in — its own `behavioral:ui` script and `behavioral-ui-e2e.yml`
 workflow, never part of the fast `npm test`. Corpus cases without a
 `test e2e … against <react>` block carry `"ui": false`.
 
 ## Flutter UI tier (`run-ui-flutter.mjs`)
 
-Flutter was the **one** frontend with no full-stack runtime tier at all:
 `generated-flutter-build.yml` is compile-only (`flutter analyze` +
-`flutter build web`), which is precisely how the non-parsing-Dart
-`FileRef??` emitter defect survived. This runner closes that hole with
-`run-ui.mjs`'s exact topology and two substitutions.
+`flutter build web`). This runner boots the built bundle, with `run-ui.mjs`'s
+topology and two substitutions. Flutter renders no api call, so its pages are
+static.
 
 ```bash
 cd test/behavioral
@@ -698,9 +693,8 @@ FLUTTER=/path/to/flutter node run-ui-flutter.mjs   # SDK not on PATH
 
 Per case: `generate system` → `flutter pub get` + `flutter build web
 --release --no-web-resources-cdn` → boot the SAME one-origin server
-(`ui-stack.mjs`, shared with `run-ui.mjs`) over `build/web` → seed rows
-over `/api` → deep-link each list route and assert the app's own read
-reached the backend, was answered 2xx, decoded, and rendered.
+(`ui-stack.mjs`, shared with `run-ui.mjs`) over `build/web` → deep-link each
+route and assert what it rendered.
 
 Four things about it are load-bearing and each one was a dead end first:
 
@@ -720,61 +714,12 @@ Four things about it are load-bearing and each one was a dead end first:
   page objects have nothing to select — the flutter emitter ships none
   (it maps `testid:` onto a widget `Key` for `flutter_test`). Clicking
   the engine's `flt-semantics-placeholder` makes Flutter build a real DOM
-  mirror of the widget tree, and the probes read the seeded values out of
-  it. The seeding is done over `/api`, not through a form: Flutter
-  exposes a text field to the DOM only while it is focused, so a
-  form-driven write is a flake source, and the READ half is where the
-  wire contract lives.
+  mirror of the widget tree, and the probes read the pages' text out of it.
 
 A flutter case carries `"uiFlutter": true` **and** `"ui": false` in
 `corpus.json`, so `run-ui.mjs` skips it instead of erroring on the
 missing `e2e/playwright.config.ts`. Nightly: the `flutter` cell of
 `frontend-fullstack-e2e.yml`.
-
-### The numeric contract both self-hosting frontends assert (M-T9.38)
-
-The two SDK/toolchain-built frontends — Flutter here and Feliz through
-`run-ui.mjs` — are the pair whose compile gates are blindest to a WIRE
-mistake: Dart's `(x as num)` over a money STRING and F#'s
-`Decode.decimal` over a JSON number both typecheck, and the audit finding
-this leg exists for (**F1**) was exactly that. So both legs carry one
-numeric row on `Product` — `money` (a fixed-scale-4 STRING, RS-12),
-`decimal` (a JSON number, RS-24), `int` and `long` — and both assert the
-RENDERED value, not merely that the row appeared:
-
-| host | wire | seeded | Flutter renders | Feliz renders |
-|---|---|---|---|---|
-| `money` | `"98.7600"` (string) | `98.7600` | `98.76` | `98.7600` |
-| `decimal` | `1.25` (number) | `1.25` | `1.25` | `1.25` |
-| `int` | `4242` | `4242` | `4242` | `4242` |
-| `long` | `1234567890123456` | same | same | same |
-
-Three things are deliberate:
-
-- **One table, two legs.** The seed and the expectation are two halves of
-  one claim, so they live together in
-  [`numeric-ui-contract.mjs`](numeric-ui-contract.mjs) and both legs read
-  them from there. Held apart they drift, and a drifted pair does not go
-  red — it goes **vacuous**.
-- **The values discriminate.** `stock: 7` would render a bare `7`, which
-  the flutter probe's substring match finds inside any UUID on the page.
-  `4242` and the 16-digit barcode cannot. The ≥ 4-character floor is
-  asserted, not just intended.
-- **`long` stays under 2^53.** Past that the semantics are undecided
-  (M-T5.23 is `blocked(D-LONG-AVG-DEFAULTS)`), and a runtime leg must not
-  encode an open ruling as a pass.
-
-`money` rendering **diverges between the two frontends** — Flutter formats
-through `NumberFormat.decimalPattern()` and drops the scale, Feliz renders
-`string (decimal)` and keeps it. That is recorded in the table rather than
-smoothed over; whichever way it is later unified, the table is what changes.
-
-The fast-suite ratchet over all of this is
-[`numeric-ui-legs.test.ts`](numeric-ui-legs.test.ts): both fixtures still
-declare the four host types (read off the enriched IR), the flutter leg
-still derives both halves from the contract, and the feliz fixture still
-reads every field back. Without it, deleting a field from a fixture would
-leave two nightly legs green and pointless.
 
 ## External services
 

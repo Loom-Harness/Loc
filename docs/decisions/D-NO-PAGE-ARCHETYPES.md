@@ -49,7 +49,7 @@ this removal.
 (`src/ir/lower/walker-primitive-expander.ts`) — have now been **removed
 entirely**: they were "scaffolds that aren't scaffolds" — opaque,
 permanently-in-source indirections with no `unfold`. The only scaffold surface
-is the `has scaffold(...)` **page macro**, which emits full unfoldable AST
+is the **page macros** `has pages(of: …)` and `has home`, which emit full unfoldable AST
 trees (`src/macros/stdlib/scaffold/_body-builders.ts`). The sentinels are no
 longer `admissibleInSource` — a hand-written `body: scaffoldList { of: X }`
 now fails validation with "Unknown builder type". Embedding a list/detail in a

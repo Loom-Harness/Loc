@@ -25,7 +25,7 @@ system Demo {
     }
   }
   api TasksApi has routes(of: Core), pagedRoute(of: TasksInProject) { }
-  ui WebApp has scaffold(subdomains: [Core], api: [TasksApi]) { }
+  ui WebApp has pages(of: [TasksApi]), home { }
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
   deployable api {
@@ -35,5 +35,5 @@ system Demo {
     serves: TasksApi,
     port: 3000
   }
-  deployable webApp { platform: web, targets: api, ui: WebApp { TasksApi: api }, port: 3001, design: mantine }
+  deployable webApp { platform: web, targets: api, ui: WebApp { TasksApi: api }, port: 3001, design: shadcn }
 }`;

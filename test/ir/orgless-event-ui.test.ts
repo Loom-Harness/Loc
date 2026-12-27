@@ -28,7 +28,7 @@ system Shop {
   resource st { for: Directory, kind: state, use: primary }
   resource st2 { for: Catalog, kind: state, use: primary }
   api ShopApi has routes(of: Core)
-  ui Web has scaffold(subdomains: [Core], api: [ShopApi]) {
+  ui Web has pages(of: [ShopApi]), home {
     on Catalog.ProductNotice(e) { toast("notice") }
   }
   deployable api {

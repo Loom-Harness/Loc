@@ -1,3 +1,0 @@
-{
-  "test/generator/elixir/heex-table-controls.test.ts#c4a9265514 :: ir-differs": {"n": 3, "why": "a page element written with braces lowers to a record rec:<Element> where the pass types it a slot, the page-body IR representation"}
-}

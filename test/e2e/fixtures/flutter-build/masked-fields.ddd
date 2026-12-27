@@ -1,11 +1,5 @@
-// Masked fields on the Flutter frontend.  A `mask unless` field reaches a
-// caller who fails the predicate as `null`, so the Dart model types it
-// nullable and every scaffolded read of it is null-safe: a masked scalar
-// (`amount`), a masked bool (`flagged`, rendered "—" when absent, not "No"),
-// a masked provenanced carrier (`score`: the `.value` hop and the lineage
-// disclosure), and a derived the mask taints (`total`).  `flutter analyze`
-// is the gate: a plain read of a nullable field is
-// `unchecked_use_of_nullable_value`.
+// A Flutter app beside a context with masked fields (`mask unless`): the backend
+// serves them, and the app's page is static, because Flutter renders no api call.
 system Ledgers {
   roles { auditor }
   user { id: string  role: string }
@@ -25,9 +19,11 @@ system Ledgers {
   api LedgerApi has routes(of: Books)
   storage db { type: postgres }
   resource ledgerState { for: Accounts, kind: state, use: db }
-  ui App has scaffold(subdomains: [Books], api: [LedgerApi]) { }
+  ui App {
+    page Home { route: "/" body: Heading { "App", level: 1 } }
+  }
   deployable api { platform: node, contexts: [Accounts], dataSources: [ledgerState], serves: LedgerApi, port: 3000, auth: required }
-  deployable app { platform: flutter, targets: api, ui: App { LedgerApi: api }, port: 3006 }
+  deployable app { platform: flutter, targets: api, ui: App, port: 3006 }
 }
 
 language Domain {

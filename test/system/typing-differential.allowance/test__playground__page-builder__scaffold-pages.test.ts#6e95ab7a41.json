@@ -1,3 +1,0 @@
-{
-  "test/playground/page-builder/scaffold-pages.test.ts#6e95ab7a41 :: ir-differs": {"n": 2, "why": "a page element written with braces lowers to a record rec:<Element> where the pass types it a slot, the page-body IR representation"}
-}

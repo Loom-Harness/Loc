@@ -20,7 +20,7 @@ const SRC = (policyDecl: string) => `
       }
     }
     api A has routes(of: S)
-    ui W has scaffold(subdomains: [S], api: [A]) { }
+    ui W has pages(of: [A]), home { }
   }
 `;
 

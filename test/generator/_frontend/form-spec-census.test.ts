@@ -8,15 +8,15 @@
 //     (a cast or a spread cannot hide a hole) and that every frontend is
 //     registered here.
 //  2. Rendered stubs — `test/behavioral/form-spec-ui.ddd` carries one field of
-//     every kind; it is generated on every frontend, and each input the target
-//     renders as a placeholder stub (the disabled "arrays not yet supported"
-//     input, Flutter's dropped-field TODO) is matched to its field's kind.  The
-//     set of (frontend, kind) stubs must equal `STUBS` exactly: a new stub
-//     fails, and a fixed one fails until its entry is deleted.
+//     every kind; it is generated on React, the frontend whose pages hold forms,
+//     and each input rendered as a placeholder stub (the disabled "arrays not
+//     yet supported" input) is matched to its field's kind.  The set of stubbed
+//     kinds must equal `STUBS` exactly: a new stub fails, and a fixed one fails
+//     until its entry is deleted.
 //
 // What this asserts is the ABSENCE of a working input (a stub in emitted
 // source), which no compile or booted tier observes — the booted behaviour of
-// the forms runs in the behavioural UI legs over the same fixture.
+// the forms runs in the behavioural UI leg over the same fixture.
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -30,6 +30,7 @@ import { JSX_FORM_FIELD_ARMS } from "../../../src/generator/_walker/form-fields-
 import { ANGULAR_FORM_FIELD_ARMS } from "../../../src/generator/angular/form-fields.js";
 import { FELIZ_FORM_FIELD_ARMS } from "../../../src/generator/feliz/form-fields.js";
 import { FLUTTER_FORM_FIELD_ARMS } from "../../../src/generator/flutter/forms-emit.js";
+import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 import { applyFrontend } from "../../behavioral/frontend-fixture.mjs";
@@ -46,18 +47,18 @@ const ARMS: Record<Frontend, Record<string, unknown>> = {
   flutter: FLUTTER_FORM_FIELD_ARMS,
 };
 
-/** Known stubs, each a tracked gap.  Keyed `<frontend>:<kind>`. */
+/** Known stubs, each a tracked gap.  Keyed by field kind. */
 const STUBS: Record<string, string> = {};
 
-const FIXTURE = readFileSync("test/behavioral/form-spec-ui.ddd", "utf8");
-
-/** The fixture on `fe`, filled the way the UI runners fill it. */
-const fixtureFor = (fe: string): string => applyFrontend(FIXTURE, fe);
+/** The fixture on React and shadcn, its pages naming the api's operations. */
+const FIXTURE = forReferencePair(
+  applyFrontend(readFileSync("test/behavioral/form-spec-ui.ddd", "utf8"), "react", "shadcn"),
+);
 
 /** The field each placeholder stub in `content` belongs to. */
 function stubbedFields(content: string): string[] {
   const out: string[] = [];
-  // JSX packs and Angular: a disabled input carrying the `arrayUnsupported`
+  // A disabled input carrying the `arrayUnsupported`
   // chrome (a catalog key or the literal text) and the field's `-input-<name>`
   // test id.  Split on tags so the test id and the marker are read off one
   // element.
@@ -65,10 +66,6 @@ function stubbedFields(content: string): string[] {
     if (!/arrayUnsupported|arrays not yet supported in forms/.test(tag)) continue;
     const id = /-input-([A-Za-z0-9_]+)/.exec(tag);
     if (id) out.push(id[1]);
-  }
-  // Flutter: a dropped field leaves `// TODO(flutter form-field): <name> — …`.
-  for (const m of content.matchAll(/TODO\(flutter form-field\): ([A-Za-z0-9_]+)/g)) {
-    out.push(m[1]);
   }
   return out;
 }
@@ -91,7 +88,7 @@ describe("form-spec census", () => {
   });
 
   it("the fixture carries every field kind", async () => {
-    const loom = await buildLoomModel(fixtureFor("react"));
+    const loom = await buildLoomModel(FIXTURE);
     const bc = coverContext(loom);
     const policy = bc.aggregates.find((a) => a.name === "Policy")!;
     const env = formSpecEnvOf(bc, (n) => !!bc.aggregates.find((a) => a.name === n)?.displayDerived);
@@ -99,8 +96,8 @@ describe("form-spec census", () => {
     expect([...FORM_FIELD_KINDS].filter((k) => !kinds.has(k))).toEqual([]);
   });
 
-  it("the stubbed (frontend, kind) cells are exactly the tracked ones", async () => {
-    const loom = await buildLoomModel(fixtureFor("react"));
+  it("the stubbed kinds are exactly the tracked ones", async () => {
+    const loom = await buildLoomModel(FIXTURE);
     const bc = coverContext(loom);
     const env = formSpecEnvOf(bc, (n) => !!bc.aggregates.find((a) => a.name === n)?.displayDerived);
     const kindOf = new Map<string, FormFieldKind>();
@@ -113,17 +110,18 @@ describe("form-spec census", () => {
       }
     }
     const seen = new Set<string>();
-    for (const fe of FRONTENDS) {
-      const files = await generateSystemFiles(fixtureFor(fe));
-      for (const [path, content] of files) {
-        if (!path.startsWith("web_app/") && !path.startsWith("webApp/")) continue;
-        for (const field of stubbedFields(content)) {
-          const kind = kindOf.get(field);
-          expect(kind, `${fe}: stub for unknown field '${field}' in ${path}`).toBeDefined();
-          seen.add(`${fe}:${kind}`);
-        }
+    // Non-vacuity: the forms rendered, one input per plain field at least.
+    let inputs = 0;
+    for (const [path, content] of await generateSystemFiles(FIXTURE)) {
+      if (!path.startsWith("web_app/src/pages/")) continue;
+      inputs += content.match(/-new-input-/g)?.length ?? 0;
+      for (const field of stubbedFields(content)) {
+        const kind = kindOf.get(field);
+        expect(kind, `stub for unknown field '${field}' in ${path}`).toBeDefined();
+        seen.add(String(kind));
       }
     }
+    expect(inputs).toBeGreaterThan(FORM_FIELD_KINDS.length);
     expect([...seen].sort()).toEqual(Object.keys(STUBS).sort());
   }, 120_000);
 });

@@ -85,12 +85,12 @@ system Shop {
     auth: required
     port: 8080
   }
-  ui WebApp has scaffold(subdomains: [Warehouse], api: [StockApi]) {
+  ui WebApp has pages(of: [StockApi]), home {
     ${page}
   }
   deployable webApp {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     auth: ui
     ui: WebApp

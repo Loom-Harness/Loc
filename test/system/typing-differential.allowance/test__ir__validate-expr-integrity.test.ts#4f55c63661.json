@@ -1,3 +1,0 @@
-{
-  "test/ir/validate-expr-integrity.test.ts#4f55c63661 :: ir-differs": {"n": 1, "why": "a page element written with braces lowers to a record rec:<Element> where the pass types it a slot, the page-body IR representation"}
-}
