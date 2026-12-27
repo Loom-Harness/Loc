@@ -93,6 +93,16 @@ system ReactCompileUi {
         WorkflowForm { SalesApi.startBumpTwice, testid: "writes-twice" }
       }
     }
+    // One operation on two records: each action writes to the one it names.
+    page Pair(a: Task id, b: Task id) {
+      route: "/pair/:a/:b"
+      action first() { match await SalesApi.bumpTask(id: a) { Ok => { toast("first") } else => { toast("refused") } } }
+      action second() { match await SalesApi.bumpTask(id: b) { Ok => { toast("second") } else => { toast("refused") } } }
+      body: Toolbar {
+        Button { "First", onClick: first, testid: "pair-first" },
+        Button { "Second", onClick: second, testid: "pair-second" }
+      }
+    }
     // Names the generated shell binds too: the page gives way.
     component Fragment(x: string) { body: Text { x, testid: "name-fragment" } }
     component RouterLink(x: string) { body: Text { x, testid: "name-link" } }

@@ -82,6 +82,7 @@ import { escapeHtmlAttr } from "./a11y-emit.js";
 import {
   type ActionMutationState,
   bindAccess,
+  boundToOther,
   detectDataAccess,
   noteAccessErrorType,
   type OpGateState,
@@ -2629,8 +2630,13 @@ function emitVariantMatch(
         if (e.kind === "ref" && ctx.lambdaParams.has(e.name)) perCall = true;
       });
     }
+    // The hoisted hook is bound to one record, so a write to another one hands
+    // the record over too.
+    const hoistedId = `${routeId} ?? ""`;
+    if (ctx.target.framework === "react" && boundToOther(detected, [hoistedId], ctx))
+      perCall = true;
     const binding = bindAccess(detected, ctx, (e) => emitExpr(e, ctx), {
-      ...(perCall ? { perCall } : { bindingArgs: [`${routeId} ?? ""`] }),
+      ...(perCall ? { perCall } : { bindingArgs: [hoistedId] }),
     });
     mutationVar = binding.varName;
     const params = op?.params ?? [];

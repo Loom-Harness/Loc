@@ -54,6 +54,18 @@ function recordBinding(binding: DataBinding, ctx: WalkContext): void {
   if (!ctx.dataBindings.has(binding.varName)) ctx.dataBindings.set(binding.varName, binding);
 }
 
+/** Whether this body has already bound the hook of `access` with other
+ *  arguments than `args`. */
+export function boundToOther(
+  access: DataAccess,
+  args: readonly string[],
+  ctx: WalkContext,
+): boolean {
+  const { varName } = ctx.target.bindDataAccess(access, () => "", ctx);
+  const bound = ctx.dataBindings.get(varName);
+  return bound !== undefined && bound.argsRendered.join() !== args.join();
+}
+
 /** How `bindAccess` shapes the binding's arguments. */
 export interface BindOptions {
   /** Collapse a user find's positional args into its query bag (the default).
