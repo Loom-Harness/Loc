@@ -155,7 +155,7 @@ describe("IR warnings are visible, not discarded", () => {
     // The warning code reaches the user…
     expect(out).toContain("loom.resource-unused");
     // …labelled as a warning, not passed off as an error…
-    expect(out).toMatch(/loom\.datasource-unused \S+ warning: /);
+    expect(out).toMatch(/loom\.resource-unused \S+ warning: /);
     // …and the run still succeeds.
     expect(out).toContain("OK:");
     // …and are counted in the command's footer.  That footer used to be the
