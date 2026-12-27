@@ -1,9 +1,13 @@
 // Auto-generated.
-import { Routes, Route, Link as RouterLink, useLocation, Outlet } from "react-router";
-import { AppShell, Burger, Group, Title, NavLink, Anchor, Alert, Button, Loader, Stack } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
+import { Routes, Route, Link as RouterLink, Outlet } from "react-router";
+import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { CORRELATION_ID } from "./api/client";
 import React from "react";
 import { t } from "./i18n";
+import { LocaleSwitcher } from "./lib/locale-switcher";
+import { Frame, NavLink, NavSection } from "@/components/ui/frame";
 const Home = React.lazy(() => import("./pages/home"));
 const ProductList = React.lazy(() => import("./pages/products/list"));
 const ProductNew = React.lazy(() => import("./pages/products/new"));
@@ -21,8 +25,7 @@ const PlaceOrderWorkflowPage = React.lazy(() => import("./pages/workflows/place-
 // page component.  Without it, an unhandled exception inside
 // e.g. a detail page would blank the entire shell and leave the
 // user with no path back.  Reset on click navigates back to the
-// home route, matching the expectation that "the dashboard
-// keeps working when one page is broken".
+// home route.
 class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
   { error: Error | null }
@@ -33,18 +36,27 @@ class AppErrorBoundary extends React.Component<
   }
   override componentDidCatch(error: Error, info: React.ErrorInfo) {
     // eslint-disable-next-line no-console
-    console.error("App error boundary caught:", error, info.componentStack);
+    console.error(`App error boundary caught (correlation id ${CORRELATION_ID}):`, error, info.componentStack);
   }
   override render() {
     if (this.state.error) {
+      // The crash panel: the frame stays standing; the panel names this page
+      // load's correlation id, which every request it made carried, and offers
+      // a reload.  The error's own text goes to the console, not the page.
       return (
-        <Stack data-testid="app-error" p="md">
-          <Alert color="red" title={t("chrome.somethingWentWrong", "Something went wrong")}>
-            {this.state.error.message}
+        <div data-testid="app-error" className="p-4 flex flex-col gap-4">
+          <Alert variant="destructive">
+            <AlertTitle>{t("chrome.somethingWentWrong", "Something went wrong")}</AlertTitle>
+            <AlertDescription>
+              {t("chrome.crashReference", "Reference")}: <code data-testid="app-error-correlation-id">{CORRELATION_ID}</code>
+            </AlertDescription>
           </Alert>
-          <Group>
+          <div className="flex gap-2">
+            <Button data-testid="app-error-reload" onClick={() => window.location.reload()}>
+              {t("chrome.reload", "Reload")}
+            </Button>
             <Button
-              variant="default"
+              variant="outline"
               onClick={() => {
                 this.setState({ error: null });
                 window.location.assign("/");
@@ -52,8 +64,8 @@ class AppErrorBoundary extends React.Component<
             >
               {t("chrome.backToHome", "Back to home")}
             </Button>
-          </Group>
-        </Stack>
+          </div>
+        </div>
       );
     }
     return this.props.children;
@@ -61,109 +73,58 @@ class AppErrorBoundary extends React.Component<
 }
 
 // Route-level Suspense fallback: every routed page is a lazy chunk, so a
-// first visit renders the pack's loader in the content slot while the
+// first visit renders the loader in the content slot while the
 // chunk downloads, and the shell around it stays mounted.
 function RouteLoading() {
   return (
-    <Group justify="center" p="xl" role="status" aria-label={t("chrome.routeLoading", "Loading")} data-testid="route-loading">
-      <Loader />
-    </Group>
+    <div className="flex justify-center p-8" role="status" aria-label={t("chrome.routeLoading", "Loading")} data-testid="route-loading">
+      <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
+    </div>
   );
 }
 
 function NotFound() {
   return (
-    <Stack data-testid="not-found" p="md">
-      <Title order={2}>{t("chrome.notFound", "Not found")}</Title>
-      <Anchor component={RouterLink} to="/">← {t("chrome.backToHome", "Back to home")}</Anchor>
-    </Stack>
+    <div data-testid="not-found" className="p-4 flex flex-col gap-4">
+      <h2 className="text-2xl font-semibold tracking-tight">{t("chrome.notFound", "Not found")}</h2>
+      <RouterLink to="/" className="text-primary hover:underline">← {t("chrome.backToHome", "Back to home")}</RouterLink>
+    </div>
   );
 }
-
-// Active-route helper — drives NavLink's `active` prop.  Defaults
-// to a prefix match so /orders/<id> + /orders/new + /orders all
-// keep the "Orders" link highlighted; the `exact` opt-in narrows
-// to literal equality (used by /workflows + /views index links so
-// they don't shadow their per-item children).
-function useIsActive() {
-  const location = useLocation();
-  return (path: string, opts?: { exact?: boolean }) => {
-    if (opts?.exact) return location.pathname === path;
-    return (
-      location.pathname === path || location.pathname.startsWith(path + "/")
-    );
-  };
-}
-
-// Default app chrome — header + sidebar + main with an Outlet that
-// React Router fills with the active in-shell child route.  Pages
-// declared with `layout: none` mount as sibling routes outside this
-// wrapper (see `App()` below) so they get no header / sidebar /
-// padding.
+// The ui's frame: the routed page fills its main region.
 function AppShellLayout() {
-  const isActive = useIsActive();
-  const [opened, { toggle, close }] = useDisclosure();
-  // Mobile UX: auto-close the navbar drawer after a route change.
-  // Tapping a NavLink on a phone otherwise leaves the menu covering
-  // the destination page, which is contrary to how every other
-  // mobile app behaves.  Desktop is unaffected — the navbar isn't
-  // collapsible above the `sm` breakpoint, so close() is a no-op there.
-  const location = useLocation();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: close() from useDisclosure is reference-stable; intentionally omitted to avoid re-firing on unrelated re-renders.
-  React.useEffect(() => {
-    close();
-  }, [location.pathname]);
   return (
-    <>
-      {/* Skip link (WCAG 2.4.1 Bypass Blocks) — first focusable element,
-          visually hidden until focused, jumps to the <main> landmark. */}
-      <a href="#main-content" className="app-skip-link">{t("chrome.skipToContent", "Skip to content")}</a>
-      <style>{`.app-skip-link{position:absolute;left:-9999px;top:0;z-index:1000;padding:8px 16px;background:var(--mantine-color-body);color:var(--mantine-color-text);border:1px solid var(--mantine-color-default-border);border-radius:4px}.app-skip-link:focus{left:8px;top:8px}.app-nav-section{font-size:0.75rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--mantine-color-dimmed);margin:8px 0 4px}.app-breadcrumbs>*:not(:last-child)::after{content:"/";margin-inline-start:8px;opacity:.5}`}</style>
-    <AppShell
-      header={{ height: 56 }}
-      navbar={{ width: 240, breakpoint: "sm", collapsed: { mobile: !opened } }}
-      padding={{ base: "md", lg: "lg" }}
-    >
-      <AppShell.Header>
-        <Group h="100%" px="md" justify="space-between">
-          <Group gap="sm">
-            <Burger
-              opened={opened}
-              onClick={toggle}
-              hiddenFrom="sm"
-              size="sm"
-              data-testid="nav-burger"
-            />
-            <Anchor component={RouterLink} to="/" underline="never" c="inherit">
-              <Group gap={8} align="center">
-                <div style={{ width: 28, height: 28, borderRadius: 6, background: "var(--mantine-color-brand-6)" }} aria-hidden="true" />
-                <Title order={4} style={{ letterSpacing: "-0.01em" }}>Acme</Title>
-              </Group>
-            </Anchor>
-          </Group>
-        </Group>
-      </AppShell.Header>
-      <AppShell.Navbar p="md" aria-label={t("chrome.primaryNav", "Primary navigation")}>
-        <Stack gap={4} data-testid="nav-sidebar">
-          <div className="app-nav-section">{t("Products.Product.name.other", "Products")}</div>
-          <NavLink component={RouterLink} to="/products" label={t("Products.Product.name.other", "Products")} active={isActive("/products")} data-testid="nav-products" />
-          <div className="app-nav-section">{t("Orders.Order.name.other", "Orders")}</div>
-          <NavLink component={RouterLink} to="/orders" label={t("Orders.Order.name.other", "Orders")} active={isActive("/orders")} data-testid="nav-orders" />
-          <NavLink component={RouterLink} to="/workflows" label={t("WebApp.page.WorkflowsIndex.menu.label.5d4hpa", "All workflows")} active={isActive("/workflows", { exact: true })} data-testid="nav-workflows" />
-          <NavLink component={RouterLink} to="/workflows/place_order" label={t("Orders.placeOrder.name.one", "Place Order")} active={isActive("/workflows/place_order")} data-testid="nav-workflow-place_order" />
-          <div className="app-nav-section">{t("Customers.Customer.name.other", "Customers")}</div>
-          <NavLink component={RouterLink} to="/customers" label={t("Customers.Customer.name.other", "Customers")} active={isActive("/customers")} data-testid="nav-customers" />
-        </Stack>
-      </AppShell.Navbar>
-      <AppShell.Main id="main-content" style={{ minWidth: 0 }}>
-        <AppErrorBoundary>
-          <React.Suspense fallback={<RouteLoading />}>
-            <Outlet />
-          </React.Suspense>
-        </AppErrorBoundary>
-      </AppShell.Main>
-    </AppShell>
-    </>
+    <Frame
+  hasBanner={ true }
+  bannerStart={<><RouterLink to="/" className="text-primary hover:underline">{t("WebApp.frame.anchor.ize8jz", "Acme")}</RouterLink>
+</>}
+  bannerEnd={<><div className="flex flex-row items-center gap-2">
+    <LocaleSwitcher />
+  </div></>}
+  nav={<><nav aria-label={ t("chrome.primaryNav", "Primary navigation") } data-testid="nav-sidebar">
+    <div className="flex flex-col gap-1">
+      <NavSection label={<>{t("Products.Product.name.other", "Products")}</>}>
+      <NavLink to="/products" data-testid="nav-products">{ t("Products.Product.name.other", "Products") }</NavLink>
+    </NavSection>
+    <NavSection label={<>{t("Orders.Order.name.other", "Orders")}</>}>
+      <NavLink to="/orders" data-testid="nav-orders">{ t("Orders.Order.name.other", "Orders") }</NavLink>
+      <NavLink to="/workflows" exact data-testid="nav-workflows">{ t("WebApp.frame.navLink.5d4hpa", "All workflows") }</NavLink>
+      <NavLink to="/workflows/place_order" data-testid="nav-workflow-place_order">{ t("Orders.placeOrder.name.one", "Place Order") }</NavLink>
+    </NavSection>
+    <NavSection label={<>{t("Customers.Customer.name.other", "Customers")}</>}>
+      <NavLink to="/customers" data-testid="nav-customers">{ t("Customers.Customer.name.other", "Customers") }</NavLink>
+    </NavSection>
+    </div>
+  </nav></>}
+  skipLabel={ t("chrome.skipToContent", "Skip to content") }
+  toggleNavLabel={ t("chrome.toggleNavigation", "Toggle navigation") }
+>
+  <AppErrorBoundary>
+    <React.Suspense fallback={ <RouteLoading /> }>
+      <Outlet />
+    </React.Suspense>
+  </AppErrorBoundary>
+</Frame>
   );
 }
 
@@ -184,7 +145,7 @@ export default function App() {
         <Route path="/customers/:id" element={<CustomerDetail />} />
         <Route path="/workflows" element={<WorkflowsIndex />} />
         <Route path="/workflows/place_order" element={<PlaceOrderWorkflowPage />} />
-        <Route path="*" element={<NotFound />} />
+        <Route path="*" element={ <NotFound /> } />
       </Route>
     </Routes>
     </React.Suspense>

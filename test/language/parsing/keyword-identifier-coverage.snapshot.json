@@ -617,20 +617,6 @@
     "paramName",
     "stateField"
   ],
-  "dataSources": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
   "date": [
     "callArg",
     "enumValue",
@@ -2212,6 +2198,20 @@
     "memberAccess"
   ],
   "resource": [
+    "callArg",
+    "enumValue",
+    "fieldName",
+    "fieldNameAfterField",
+    "functionName",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "operationName",
+    "paramName",
+    "stateField"
+  ],
+  "resources": [
     "callArg",
     "enumValue",
     "fieldName",

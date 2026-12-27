@@ -8,7 +8,9 @@
         }
       }
     }
-    ui Web has scaffold(subdomains: [Ordering]) { }
+    ui Web {
+      page Home { route: "/" body: Heading { "Web", level: 1 } }
+    }
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
     api OrderingApi has routes(of: Ordering)

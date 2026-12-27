@@ -165,7 +165,7 @@ describe("gateway — the clause's shape (AST)", () => {
 
   it.each([
     ["contexts", "contexts: [Orders]"],
-    ["dataSources", "dataSources: [st]"],
+    ["resources", "resources: [st]"],
     ["serves", "serves: OrdersApi"],
     ["ui", "ui: Back"],
     ["hosts", "hosts: [Back]"],

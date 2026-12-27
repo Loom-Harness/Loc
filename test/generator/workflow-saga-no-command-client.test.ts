@@ -1,25 +1,21 @@
-// Regression for the claims D12 follow-up: an event-only saga
+// An event-only saga
 // (`create(e: Event) by …`) has no `POST /workflows/<wf>` route on any backend
 // (the shared `emitsCommandRoute` rule), so no frontend may emit a request
 // schema / call helper / service method that POSTs to it — dead code that 404s
 // if called.  The saga's read-only instance hooks stay.
 
 import { describe, expect, it } from "vitest";
+import { validate } from "../../src/api/index.js";
 import type { WorkflowIR } from "../../src/ir/types/loom-ir.js";
 import { frontendRequestNames } from "../../src/ir/util/request-names.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { designClauseFor } from "../fixtures/corpus/backends.js";
-
-// A `web` deployable renders the framework its ui names; feliz, flutter and
-// elixir are their own platforms.
-const WEB_FRAMEWORKS = new Set(["react", "vue", "svelte", "angular"]);
 
 const SYS = (opts: {
   withCommand: boolean;
   target: string;
-  design?: string;
-  /** Add a hand-written page hosting `WorkflowForm(runs: replicatePolicies)`. */
+  design: string;
+  /** Add a hand-written page with a form for the saga's (absent) start. */
   page?: boolean;
 }) =>
   bindUiApis(`
@@ -38,25 +34,22 @@ const SYS = (opts: {
 
     workflow replicatePolicies { p: P id  create(e: Went) by e.p { send AddR2 { p: e.p } } }
   } }
-    ui W has scaffold(subdomains: [S]) {
-      ${WEB_FRAMEWORKS.has(opts.target) ? `framework: ${opts.target}` : ""}
-      ${opts.page ? 'page Rp { route: "/rp" body: Card(WorkflowForm(runs: replicatePolicies)) }' : ""}
+    ui W ${opts.target === "react" ? "has pages(of: [SApi]), home " : ""}{
+      framework: ${opts.target}
+      ${opts.target === "react" ? "" : 'page Home { route: "/" body: Text { "Policies" } }'}
+      ${opts.page ? 'page Rp { route: "/rp" body: Card { WorkflowForm { SApi.startReplicatePolicies } } }' : ""}
     }
     storage primary { type: postgres }
     resource a { for: A, kind: state, use: primary }
     api SApi has routes(of: S)
-    ${
-      opts.target === "elixir"
-        ? "deployable api { platform: elixir design: coreComponents, contexts: [A], dataSources: [a], port: 3000, ui: W, serves: SApi }"
-        : `deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000, serves: SApi }
-    deployable web { platform: ${WEB_FRAMEWORKS.has(opts.target) ? "web" : opts.target}, targets: api, ui: W, port: 3001${opts.design ? `, design: ${opts.design}` : designClauseFor(WEB_FRAMEWORKS.has(opts.target) ? "web" : opts.target)} }`
-    }
+    deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000, serves: SApi }
+    deployable web { platform: web, targets: api, ui: W, port: 3001, design: ${opts.design} }
   }
 `);
 
 /** The four static-bundle frontends emit a `workflows.ts` API module. */
 const MODULE_FRONTENDS = [
-  { target: "react", design: "mantine", path: "web/src/api/workflows.ts" },
+  { target: "react", design: "shadcn", path: "web/src/api/workflows.ts" },
   { target: "vue", design: "vuetify", path: "web/src/api/workflows.ts" },
   { target: "svelte", design: "shadcnSvelte", path: "web/src/lib/api/workflows.ts" },
   { target: "angular", design: "angularMaterial", path: "web/src/api/workflows.ts" },
@@ -111,31 +104,13 @@ describe("an event-only saga gets no frontend command call helper", () => {
   });
 });
 
-// A hand-written `WorkflowForm(runs: <saga>)` has nothing to submit to: every
-// frontend's walker (the shared one, HEEx's form override included) gives
-// up with `loom.page-ref-unreachable` instead of wiring a call to the
-// non-existent route (or, on Phoenix, a `run/2` the backend never emits).
-describe("WorkflowForm(runs: <event-only saga>) gives up on every frontend", () => {
-  const GIVE_UP =
-    /codegen:unrendered \[page-ref-unreachable\] WorkflowForm\(runs: replicatePolicies\)/;
-  const TARGETS = [
-    { target: "react", design: "mantine" },
-    { target: "vue", design: "vuetify" },
-    { target: "svelte", design: "shadcnSvelte" },
-    { target: "angular", design: "angularMaterial" },
-    { target: "feliz" },
-    { target: "flutter" },
-    { target: "elixir" },
-  ];
-  for (const fe of TARGETS) {
-    it(fe.target, async () => {
-      const files = await generateSystemFiles(SYS({ withCommand: true, page: true, ...fe }));
-      const all = [...files.values()].join("\n");
-      expect(all).toMatch(GIVE_UP);
-      expect(all).not.toMatch(SAGA_POST);
-      expect(all).not.toMatch(
-        /useReplicatePoliciesWorkflow|runReplicatePolicies|ReplicatePoliciesWorkflowForm|run_replicate_policies/,
-      );
-    });
-  }
+// A hand-written form for the saga's start has nothing to submit to, and the
+// validator says so.
+describe("WorkflowForm over an event-only saga", () => {
+  it("is refused", async () => {
+    const report = await validate(
+      SYS({ withCommand: true, page: true, target: "react", design: "shadcn" }),
+    );
+    expect(report.diagnostics.map((d) => d.code)).toContain("loom.api-call-unknown-operation");
+  });
 });

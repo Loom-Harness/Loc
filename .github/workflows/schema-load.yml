@@ -39,11 +39,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # In the merge queue: did the PR already pass this workflow on the very same tree?
+  # docs/ci-gating.md, "The same tree is not tested twice".
+  same-tree:
+    name: same-tree (schema-load)
+    if: github.event_name == 'merge_group'
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      issues: read
+      pull-requests: read
+    uses: ./.github/workflows/queue-same-tree.yml
+    with:
+      workflow: schema-load.yml
+      job: 'schema-load'
+
   schema-load:
     # Draft PRs run only the fast lane (test.yml, langium-generated, workflow-lint,
     # pr-gate); this and the rest of the fan-out fire when the PR is marked ready
     # for review -- see docs/ci-gating.md, "Draft PRs and the runner queue".
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: same-tree
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.same-tree.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:

@@ -57,14 +57,14 @@ const SOURCE = `
       }
     }
     api TrackingApi has routes(of: Work)
-    ui Console has scaffold(subdomains: [Work], api: [TrackingApi]) {
+    ui Console has pages(of: [TrackingApi]), home {
     }
     storage db { type: postgres }
     resource st { for: Tracking, kind: state, use: db }
     deployable nodeApi { platform: node contexts: [Tracking] dataSources: [st] serves: TrackingApi port: 8080 }
     deployable webApp {
       platform: web
-      design: mantine
+      design: shadcn
       targets: nodeApi
       ui: Console { TrackingApi: nodeApi }
       port: 3000

@@ -33,7 +33,7 @@ system Acme {
     }
   }
   api OrdersApi has routes(of: Core)
-  ui Console has scaffold(aggregates: [Order], api: [OrdersApi]) {
+  ui Console has pages(of: [OrdersApi]), home {
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
@@ -46,7 +46,7 @@ system Acme {
   }
   deployable web {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     ui: Console { OrdersApi: api }
     port: 5173

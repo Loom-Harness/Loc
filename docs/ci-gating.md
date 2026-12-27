@@ -373,6 +373,12 @@ and only when waiting is cheap:
   Cost is bounded by the SHA-keyed concurrency group (one watcher per SHA) and
   by the budget; median observed tail is ~1 minute.
 
+**Green check runs are not yet a green SHA.** GitHub creates a job's check run only once
+its `needs` have finished, so between a small first job and the real ones behind it a
+workflow shows nothing pending. Before the answer may be success, `pr-gate` therefore
+waits until every other workflow run on the SHA has finished, and then reads the check
+runs once more (`readSnapshot` in `scripts/pr-gate.mjs`).
+
 ### Why the gate parked, measured once (2026-09-10)
 
 Seven PRs in ten days offered contradictory explanations for one symptom — a
@@ -923,6 +929,32 @@ that "out of the queue" is not "out of the PR": the four `generated-*-e2e`
 smokes, `elixir-vanilla-vo-e2e` and `phoenix-ui-e2e` run per-PR path-scoped
 and are binding through `pr-gate` — they simply have no `merge_group:`
 trigger, so they cannot be required names. Pulling one in is the recipe below.
+
+### The same tree is not tested twice
+
+When a PR's head already contains the `main` it is merged onto, the queue would test
+the tree the PR's own checks just passed. Each of the nine queue gates that also run on
+PRs therefore asks first: job `same-tree` calls `queue-same-tree.yml`, which runs
+`scripts/queue-same-tree.mjs`. The answer is "skip" only when all of this is proven:
+
+1. the group commit merges its base and the PR's current head;
+2. the head contains that base, and the two trees are the same;
+3. the PR was only ever a PR against `main`, and its head belongs to no other PR;
+4. `pr-gate` on the head passed and is not being evaluated again;
+5. this very workflow ran on that head, and the job that tests the tree succeeded.
+
+A missing fact, an API error or a crash means the gate runs. The gates whose only full
+run is the queue (tenancy, channels, api-call, the OIDC compose leg) never ask.
+
+GitHub skips the jobs behind a failed or skipped one, and the `-passed` rollups count a
+skip as a pass, so the wiring matters as much as the decision: a waiting job's `if:`
+starts with `!cancelled()` and compares the answer with `'true'`, and each rollup fails a
+queue run that was skipped without the proof.
+`test/system/queue-same-tree-wiring.test.ts` pins both.
+
+A train gets this from the one merge of `main` its coordinator makes before queueing
+(`docs/agent-runbook.md`, "Trains"), as long as `main` has not moved since. It is no
+reason to sync a PR that would not otherwise need it.
 
 ### The activation runbook (repo settings — the only remaining step)
 
