@@ -21,7 +21,7 @@ const { e2ePrincipals, principalClaimObject, testPrincipal, testPrincipalShape }
 const { deployableView } = await OUT("ir/util/tenancy-view.js");
 
 /** The claims the runner's principal sets, where a model's `user { … }` block
- *  declares them as text or a list of text.  A tenancy fixture's own rows are
+ *  declares them as text, a list of text or an id.  A tenancy fixture's own rows are
  *  `acme`'s; `orgId` is the same claim under the name `tenancy-claim-name`
  *  gives it.  `ops.manage` is the permission `lifecycle-guard` asks for. */
 export const RUNNER_CLAIMS = { tenantId: "00000000-0000-4000-8000-0000000000a1", orgId: "00000000-0000-4000-8000-0000000000a1", role: "agent", permissions: ["ops.manage"] };
@@ -37,6 +37,7 @@ const isText = (t) => t.kind === "primitive" && t.name === "string";
 /** Whether `field` takes the value a tier principal sets. */
 function takes(field, value) {
   const t = field.type.kind === "optional" ? field.type.inner : field.type;
+  if (t.kind === "id") return !Array.isArray(value);
   return Array.isArray(value) ? t.kind === "array" && isText(t.element) : isText(t);
 }
 

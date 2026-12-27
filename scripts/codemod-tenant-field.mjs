@@ -12,7 +12,8 @@
 //           own field, a parameter);
 //   open    the model does not say.  Printed, never edited.
 //
-// A claim keeps its name; only its VALUE moves to a registry id.  Values come
+// A claim the tenancy reads keeps its name; its type moves from `string` to
+// `<Registry> id` and its VALUE to a registry id.  Values come
 // from `TENANT_IDS` alone: a text tenant missing from the table is reported,
 // so two tenants can never collapse into one id.
 //
@@ -22,21 +23,25 @@
 //
 // Usage:  node scripts/codemod-tenant-field.mjs [options] <file>…
 //   .ddd                  the full rewrite (needs `npm run build`)
-//   .json / .mjs / .ts    the value of `tenantId:` / `orgId:` keys; every
+//   .ts / .tsx            the full rewrite of each model written as a plain
+//                         template literal, then as .mjs
+//   .json / .mjs          the value of `tenantId:` / `orgId:` keys; every
 //                         other mention of a tenant is listed
 //   .md, wire goldens     listed only
 // Options:
 //   --dry-run             write nothing
 //   --verbose             print the verdict on every `tenantId`
 //   --seed=always         a row for every tenant a tenancy model names
-//   --retype-claim        also type the `user { }` claim `<Registry> id`
+//   --no-retype-claim     leave the `user { }` claim's type as written
 //
 // Exit code 2 when something is left open.  Comments are never edited: their
 // lines are listed.
 
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { AstUtils, CstUtils } from "langium";
+import ts from "typescript";
 
 const OUT = (p) => import(new URL(`../out/${p}`, import.meta.url).href);
 const { loadDocuments } = await OUT("cli/project.js");
@@ -61,10 +66,16 @@ export const TENANT_IDS = {
   root: "00000000-0000-4000-8000-000000000129",
   support: "00000000-0000-4000-8000-00000000013a",
   none: "00000000-0000-4000-8000-00000000014b",
+  "org-a": "00000000-0000-4000-8000-00000000015c",
+  "org-b": "00000000-0000-4000-8000-00000000016d",
+  shared: "00000000-0000-4000-8000-00000000017e",
+  "stranger-tenant": "00000000-0000-4000-8000-00000000018f",
+  "t-1": "00000000-0000-4000-8000-000000000190",
+  nobody: "00000000-0000-4000-8000-0000000001a1",
 };
 
 /** Tenants a test names precisely because no registry row is theirs. */
-const NO_ROW = new Set(["none", "root", "support", "other"]);
+const NO_ROW = new Set(["none", "root", "support", "other", "nobody", "stranger-tenant"]);
 
 const uuidLike = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -200,6 +211,20 @@ function readsTenant(e, claims) {
   return names.some((n) => text === n || text.endsWith(`.${n}`));
 }
 
+/** The two sides of every `==` / `!=` the author wrote.  A chain is flat, so
+ *  only the neighbours of the operator are compared. */
+function comparisons(root) {
+  const out = [];
+  for (const n of AstUtils.streamAst(root)) {
+    if (!n.$cstNode || !ast.isBinaryChain(n)) continue;
+    const parts = [n.head, ...n.rest];
+    n.ops.forEach((op, i) => {
+      if (op === "==" || op === "!=") out.push([parts[i], parts[i + 1]]);
+    });
+  }
+  return out;
+}
+
 /** The string literals of the document that stand for a tenant. */
 function tenantLiterals(root, claims) {
   const hits = new Set();
@@ -209,13 +234,19 @@ function tenantLiterals(root, claims) {
   };
   const keys = new Set([OLD, ...claims]);
   // A field the model compares with a tenant (a share's `grantee`) holds one.
-  for (const n of AstUtils.streamAst(root)) {
-    if (!n.$cstNode || !ast.isBinaryChain(n)) continue;
-    const parts = [n.head, ...n.rest];
-    if (!n.ops.every((o) => o === "==") || !parts.some((p) => readsTenant(p, claims))) continue;
-    for (const p of parts) {
-      const last = p.$type === "PostfixChain" ? p.suffixes.at(-1)?.member : undefined;
-      if (last) keys.add(last);
+  for (const [l, r] of comparisons(root)) {
+    for (const [side, other] of [
+      [l, r],
+      [r, l],
+    ]) {
+      const last = side.$type === "PostfixChain" ? side.suffixes.at(-1)?.member : undefined;
+      if (last && readsTenant(other, claims)) keys.add(last);
+    }
+  }
+  for (const [l, r] of comparisons(root)) {
+    if (readsTenant(l, claims) || readsTenant(r, claims)) {
+      lit(l);
+      lit(r);
     }
   }
   const named = (e) => {
@@ -228,10 +259,7 @@ function tenantLiterals(root, claims) {
     else if (n.$type === "ObjectFieldInit" && keys.has(n.name)) lit(n.value);
     else if (n.$type === "CallArg" && keys.has(n.name)) lit(n.value);
     else if (n.$type === "MemberCallArg" && keys.has(n.name)) lit(n.value);
-    else if (ast.isBinaryChain(n)) {
-      const parts = [n.head, ...n.rest];
-      if (parts.some((p) => readsTenant(p, claims))) parts.forEach(lit);
-    } else if (ast.isExpectStmt(n) && ast.isPostfixChain(n.expr)) {
+    else if (ast.isExpectStmt(n) && ast.isPostfixChain(n.expr)) {
       // `expect(<tenant>).toBe("acme")`
       const actual = n.expr.head?.$type === "ParenExpr" ? n.expr.head.inner : undefined;
       const matcher = n.expr.suffixes.at(-1);
@@ -325,14 +353,61 @@ function seedEdit(root, text, tenants, notes) {
   return [{ start: at, end: at, text: `\n\n${pad}seed default raw {\n${body}${pad}}` }];
 }
 
-/** `user { tenantId: string }` → `user { tenantId: Org id }`. */
-function retypeClaim(doc, claims, registry) {
+/** The claim the tenancy reads moves from `string` to `<Registry> id`, and a
+ *  comparison of it with `""` goes with it. */
+function retypeClaim(all, doc, claims, at, notes) {
+  const nodes = all.flatMap((d) => [...AstUtils.streamAst(d.parseResult.value)]);
+  const registries = new Set(
+    nodes.filter((n) => n.$type === "TenancyBlock").map((n) => n.registry?.$refText),
+  );
+  const fields = nodes.filter((n) => n.$type === "UserField" && claims.has(n.name));
+  if (registries.size === 0 || fields.length === 0) return [];
+  if (registries.size > 1) {
+    notes.push(`claim: ${[...registries].join(" and ")} share one claim, so its type is by hand`);
+    return [];
+  }
+  const [registry] = registries;
+  const root = doc.parseResult.value;
   const edits = [];
-  for (const n of AstUtils.streamAst(doc.parseResult.value)) {
-    if (n.$type === "UserField" && claims.has(n.name)) {
-      const t = n.type.$cstNode;
-      const to = `${registry.name} id${n.type.optional ? "?" : ""}`;
-      if (t.text !== to) edits.push({ start: t.offset, end: t.end, text: to });
+  for (const f of fields) {
+    const t = f.type.$cstNode;
+    if (AstUtils.findRootNode(f) !== root) continue;
+    const written = t.text.replace(/\s/g, "");
+    const to = `${registry} id${written.endsWith("?") ? "?" : ""}`;
+    if (written === "string" || written === "string?") {
+      edits.push({ start: t.offset, end: t.end, text: to });
+    } else if (t.text !== to) {
+      notes.push(`claim: \`${f.name}: ${t.text}\` is not a string; its type is by hand`);
+    }
+  }
+  const optional = new Map(fields.map((f) => [f.name, f.type.optional]));
+  const claimOf = (e) => {
+    if (e.$type !== "PostfixChain" || e.head?.name !== "currentUser") return undefined;
+    const m = e.suffixes.length === 1 ? e.suffixes[0].member : undefined;
+    return claims.has(m) ? m : undefined;
+  };
+  for (const [l, r] of comparisons(root)) {
+    for (const [side, other] of [
+      [l, r],
+      [r, l],
+    ]) {
+      const claim = claimOf(side);
+      if (!claim && side.$cstNode?.text.trim() !== "currentTenant") continue;
+      const line = at((other.$cstNode ?? side.$cstNode).offset);
+      const literal = other.$type === "PostfixChain" && !other.suffixes.length ? other.head : other;
+      if (literal.$type === "StringLit") {
+        if (literal.value !== "") continue;
+        if (claim && optional.get(claim)) {
+          const c = literal.$cstNode;
+          edits.push({ start: c.offset, end: c.end, text: "null" });
+        } else notes.push(`${line}: claim: a required tenant compared with "" (drop by hand)`);
+      } else if (!claimOf(other)) {
+        const ty = typeOf(other, undefined);
+        const inner = ty?.kind === "optional" ? ty.inner : ty;
+        if (inner?.kind === "primitive" && inner.name === "string") {
+          notes.push(`${line}: claim: compared with the string \`${other.$cstNode.text.trim()}\``);
+        }
+      }
     }
   }
   return edits;
@@ -361,7 +436,9 @@ async function rewriteModel(file) {
       if (n.$type === "TenantSource" && n.claim) claims.add(n.claim.$refText);
     }
   }
-  if (claims.size === 0) claims.add(OLD);
+  // With a header or path source no claim carries the tenant.
+  const sourced = claims.size > 0;
+  if (!sourced) claims.add(OLD);
 
   const at = (offset) => doc.textDocument.positionAt(offset).line + 1;
   const literals = tenantLiterals(root, claims);
@@ -417,7 +494,9 @@ async function rewriteModel(file) {
     if (rows.length) notes.push("row added to the registry's seed");
     edits.push(...rows);
   }
-  if (registry && options.retypeClaim) edits.push(...retypeClaim(doc, claims, registry));
+  if (options.retypeClaim && sourced) {
+    edits.push(...retypeClaim(all, doc, claims, at, notes));
+  }
 
   // A `tenant` the author already declares on a tenant-owned aggregate would
   // collide with the renamed field.
@@ -432,7 +511,8 @@ async function rewriteModel(file) {
   for (const leaf of CstUtils.flattenCst(root.$cstNode)) {
     if (leaf.hidden && leaf.text.includes(OLD)) notes.push(`${at(leaf.offset)}: comment (hand)`);
   }
-  return { text, out: apply(text, edits), notes, verdicts };
+  const broken = doc.parseResult.parserErrors.length > 0;
+  return { text, out: apply(text, edits), notes, verdicts, broken };
 }
 
 const apply = (text, edits) =>
@@ -465,9 +545,85 @@ function handList(text) {
   return notes;
 }
 
-function rewriteClaimValues(file) {
+/** A test writes a model as a template literal.  Each is rewritten as a file
+ *  of its own, with every `${…}` held aside as a name; one with escapes, or that
+ *  does not parse that way, is listed. */
+async function rewriteInline(file, notes) {
   const text = fs.readFileSync(file, "utf8");
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const found = [];
+  const visit = (n) => {
+    if (ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateExpression(n)) {
+      const body = text.slice(n.getStart() + 1, n.end - 1);
+      if (/\b(system|context)\s+\w/.test(body) && TENANT_MODEL.test(body)) found.push({ n, body });
+      return;
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(source);
+  const edits = [];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tenant-codemod-"));
+  for (const [i, { n, body }] of found.entries()) {
+    const start = n.getStart() + 1;
+    const line = source.getLineAndCharacterOfPosition(start).line;
+    const held = [];
+    let plain = body;
+    if (ts.isTemplateExpression(n)) {
+      for (const span of [...n.templateSpans].reverse()) {
+        // `${` sits two characters before the expression, `}` opens the tail.
+        const from = text.lastIndexOf("${", span.expression.getStart()) - start;
+        const to = span.literal.getStart() + 1 - start;
+        // Every stand-in carries its own comment, so it restores only itself.
+        // A whole line of members, or a tail glued to a name, is the comment
+        // alone; a port is a number, a platform `node`, anything else a name.
+        const i = held.length;
+        const before = plain.slice(0, from);
+        const alone = /(^|\n)[ \t]*$/.test(before) && /^[ \t]*(\n|$)/.test(plain.slice(to));
+        const glued = /\w$/.test(before);
+        const word = /\bport:\s*$/.test(before)
+          ? `${64000 + i}`
+          : /\bplatform:\s*$/.test(before)
+            ? "node"
+            : `__S${i}__`;
+        const name = `${alone || glued ? "" : word}/*__S${i}__*/`;
+        held.push([name, body.slice(from, to)]);
+        plain = plain.slice(0, from) + name + plain.slice(to);
+      }
+    }
+    if (plain.includes("\\")) {
+      notes.push(`${line + 1}: hand model with escapes`);
+      continue;
+    }
+    const model = path.join(dir, `${i}.ddd`);
+    fs.writeFileSync(model, plain);
+    const r = await rewriteModel(model);
+    if (r.broken) {
+      notes.push(`${line + 1}: hand model that does not parse alone`);
+      continue;
+    }
+    for (const note of r.notes) {
+      notes.push(note.replace(/^(\d+):/, (_, at) => `${line + Number(at)}:`));
+    }
+    if (r.out === plain) continue;
+    // An edit that lands on a stand-in would drop its `${…}`.
+    if (!held.every(([name]) => r.out.split(name).length === 2)) {
+      notes.push(`${line + 1}: hand model whose \${…} an edit would drop`);
+      continue;
+    }
+    const out = held.reduce((s, [name, was]) => s.replace(name, () => was), r.out);
+    edits.push({ start, end: n.end - 1, text: out });
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+  return apply(text, edits);
+}
+
+const TENANT_MODEL = /tenantId|tenancy|tenantOwned|orgId/;
+
+async function rewriteClaimValues(file) {
+  const original = fs.readFileSync(file, "utf8");
   const notes = [];
+  const inline = /\.tsx?$/.test(file) && !listOnly(file);
+  const text = inline ? await rewriteInline(file, notes) : original;
   const out = listOnly(file)
     ? text
     : text.replace(
@@ -483,7 +639,7 @@ function rewriteClaimValues(file) {
         },
       );
   notes.push(...handList(out));
-  return { text, out, notes, verdicts: [] };
+  return { text: original, out, notes, verdicts: [] };
 }
 
 // ---------------------------------------------------------------------------
@@ -493,11 +649,11 @@ const dryRun = args.includes("--dry-run");
 const verbose = args.includes("--verbose");
 const options = {
   seed: args.includes("--seed=always") ? "always" : "needed",
-  retypeClaim: args.includes("--retype-claim"),
+  retypeClaim: !args.includes("--no-retype-claim"),
 };
 let open = false;
 for (const file of args.filter((a) => !a.startsWith("--"))) {
-  const r = file.endsWith(".ddd") ? await rewriteModel(file) : rewriteClaimValues(file);
+  const r = file.endsWith(".ddd") ? await rewriteModel(file) : await rewriteClaimValues(file);
   const changed = r.out !== r.text;
   console.log(`${changed ? "write" : "same "} ${file}`);
   if (verbose) for (const v of r.verdicts) console.log(`    ${v.line}: ${v.v} — ${v.why}`);
