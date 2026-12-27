@@ -562,6 +562,33 @@ function surfaceLine(platform: StarterPlatform, port: number): string {
   return `The full surface is in \`contracts/api.openapi.json\` once generated, and\nserved at ${served}.`;
 }
 
+/** Running the API outside Docker: with the two roles compose gives it, since an app
+ *  with append-only tables refuses to start as their owner. */
+const NODE_FROM_SOURCE_SECTION = `### Run the API from source
+
+Give the database a port on your machine, in \`docker-compose.override.yml\`:
+
+\`\`\`yaml
+services:
+  db:
+    ports: ["5432:5432"]
+\`\`\`
+
+\`\`\`bash
+docker compose up -d db db-bootstrap
+cd api && npm install
+DATABASE_URL=postgres://api_runtime:api_runtime@localhost:5432/api \\
+MIGRATOR_DATABASE_URL=postgres://postgres:postgres@localhost:5432/api \\
+npm run dev
+\`\`\`
+
+The app works as \`api_runtime\`, which owns no table, and only the migrations run
+as the owner.  An app with rows that nobody may change (\`is changeAudited\`,
+\`is appendOnly\`, the records of who entered another tenant) refuses to start with
+the owner in \`DATABASE_URL\`.  Set the other variables of the \`api\` service in \`docker-compose.yml\` the same way.
+
+`;
+
 /** The project README — platform-aware run instructions. */
 export function renderReadme(opts: {
   name: string;
@@ -615,7 +642,7 @@ snake_cased plural — \`curl localhost:${backendPort}/api/<aggregates>\`, e.g. 
 \`Project\` aggregate serves \`GET /api/projects\` and \`GET /api/projects/{id}\`.
 ${surfaceLine(opts.platform, backendPort)}
 
-## Edit the model
+${opts.platform === "node" ? NODE_FROM_SOURCE_SECTION : ""}## Edit the model
 
 Change \`main.ddd\` and re-run \`${opts.invocation} generate system main.ddd -o .\`.
 Generation overwrites its own output every run; pin any file you hand-edit

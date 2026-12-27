@@ -1,5 +1,5 @@
 d: concurrency on DELETE /api/orgs/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
-d: concurrency on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
+d: concurrency on GET /api/audit_entries/people/{id} :: no create operation for AuditEntry, so the gate cannot seed one
 d: concurrency on GET /api/docs/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: concurrency on GET /api/members/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: concurrency on GET /api/orgs/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
@@ -14,8 +14,8 @@ d: merge-patch on POST /api/orgs/{id}/update :: the model exposes no invite rout
 d: reference on POST /api/doc_shares :: a gate is outside what the generator evaluates: currentUser.role == "admin" ; <exists> ; currentUser.role == "admin" ; <exists>
 d: requires on DELETE /api/orgs/{id} :: no member of any role satisfies currentUser.tenantId == "root"
 d: requires on GET /api/audit/trail :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
-d: requires on GET /api/audit_entries :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
-d: requires on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
+d: requires on GET /api/audit_entries/people :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: requires on GET /api/audit_entries/people/{id} :: no create operation for AuditEntry, so the gate cannot seed one
 d: requires on GET /api/me/memberships :: no claim values satisfy not !currentUser.isSystem
 d: requires on GET /api/member_erasures :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on GET /api/member_erasures/{id} :: a gate is outside what the generator evaluates: user == currentUser.id
@@ -38,8 +38,8 @@ d: requires on POST /api/members/{id}/revoke :: the model exposes no invite rout
 d: requires on POST /api/orgs/{id}/update :: no member of any role satisfies currentUser.tenantId == "root"
 d: tenancy-floor on DELETE /api/docs/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on DELETE /api/orgs/{id} :: no member of any role satisfies currentUser.tenantId == "root"
-d: tenancy-floor on GET /api/audit_entries :: no create operation for AuditEntry, so the gate cannot seed one
-d: tenancy-floor on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
+d: tenancy-floor on GET /api/audit_entries/people :: no create operation for AuditEntry, so the gate cannot seed one
+d: tenancy-floor on GET /api/audit_entries/people/{id} :: no create operation for AuditEntry, so the gate cannot seed one
 d: tenancy-floor on GET /api/doc_shares :: a gate is outside what the generator evaluates: currentUser.role == "admin" ; <exists>
 d: tenancy-floor on GET /api/doc_shares/{id} :: a gate is outside what the generator evaluates: currentUser.role == "admin" ; <exists>
 d: tenancy-floor on GET /api/docs :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
