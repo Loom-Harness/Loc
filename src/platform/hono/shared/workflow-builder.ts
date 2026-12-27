@@ -21,7 +21,6 @@ import {
   obsModule,
   workflowModule,
 } from "../../../generator/typescript/layout.js";
-import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
