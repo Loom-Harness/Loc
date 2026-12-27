@@ -29,6 +29,7 @@ import {
   declaredProjectionReadGates,
 } from "../ir/util/declared-read-gates.js";
 import { hasObservers } from "../ir/util/has-observers.js";
+import { collectIdTargets } from "../ir/util/id-targets.js";
 import { fieldMask } from "../ir/util/mask-of.js";
 import { declaredRoleGrants } from "../ir/util/role-names.js";
 import { aggregatesAskedByScopes } from "../ir/util/scope-asks.js";
@@ -175,6 +176,9 @@ export interface SweepFacts {
    *  by a caller of another one, stored in the tenant he entered. */
   readonly accessRecords?: string;
   readonly tables: readonly TableFacts[];
+  /** By field name, the table a reference named like another aggregate points
+   *  at (`partner: Org id` beside `aggregate Partner`). */
+  readonly misleading?: Readonly<Record<string, string>>;
   /** The rows a predicate asks about across a read gate. */
   readonly asks: readonly AskedRow[];
   /** Every gate and mask the model writes, for choosing the callers. */
@@ -303,10 +307,36 @@ export function sweepFacts(
       : {}),
     ...(entries ? { accessRecords: tableOf(entries, pool) } : {}),
     tables,
+    misleading: misleadingReferences(pool),
     asks: contexts.flatMap((c) => asksOf(c, contexts)),
     predicates,
     notJudged,
   };
+}
+
+/** The references named like an aggregate they do not point at (`partner: Org id`
+ *  beside `aggregate Partner`), by field, with the table their ids are rows of.
+ *  A name that points at two tables is left out: it says nothing. */
+function misleadingReferences(pool: readonly AggregateIR[]): Record<string, string> {
+  const named = new Map(pool.map((a) => [snake(a.name), a]));
+  const byName = new Map(pool.map((a) => [a.name, a]));
+  const targets = new Map<string, Set<string>>();
+  for (const f of pool.flatMap((a) => [...a.fields, ...a.parts.flatMap((p) => p.fields)])) {
+    const like = named.get(snake(f.name).replace(/_id$/, ""));
+    if (!like) continue;
+    const key = snake(like.name);
+    const ids = new Set<string>();
+    collectIdTargets(f.type, ids);
+    for (const target of [...ids].map((id) => byName.get(id))) {
+      if (target) targets.set(key, (targets.get(key) ?? new Set()).add(tableOf(target, pool)));
+    }
+  }
+  return Object.fromEntries(
+    [...targets].flatMap(([field, tables]) => {
+      const [table, other] = tables;
+      return table && !other && table !== tableOf(named.get(field)!, pool) ? [[field, table]] : [];
+    }),
+  );
 }
 
 /** What the criteria and retrievals of `ctx` ask about read-gated rows.  One

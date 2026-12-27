@@ -714,7 +714,7 @@ class Sweep {
       // On the rows an attack asks for, so a flag is judged on a row of its own;
       // the first of them stays without a share, for a delete to succeed on.
       const shared = this.idPool("A")
-        .named(t.table)
+        .rowsOf(t.table)
         .slice(1, 1 + variants.length);
       for (const [i, id] of shared.entries()) {
         const set = { ...names, ...flags, ...variants[i] };
@@ -1628,7 +1628,7 @@ class Sweep {
           name === "id" || name === "key"
             ? before.find((x) => x && !x.startsWith("{") && ids.has(x))
             : undefined;
-        if (table) return encodeURIComponent(pick(ids.named(table)));
+        if (table) return encodeURIComponent(pick(ids.rowsOf(table)));
         if (!s || s.format === "uuid") return pick(ids.named(name));
         if (Array.isArray(s.enum)) return String(s.enum[0]);
         if (isNumeric(s)) return "1";
@@ -1878,8 +1878,10 @@ class Sweep {
           ([...files].find(([at]) => at.endsWith(`.${snake(hint)}`)) ?? [...files][0])?.[1] ?? []
         ).slice(0, MAX_FILES),
       has: (hint) => exactly(hint) !== undefined,
+      rowsOf: (hint) => exactly(hint) ?? everyFirst,
       named: (hint) => {
-        const exact = exactly(hint);
+        const elsewhere = this.facts.misleading?.[snake(hint).replace(/_id$/, "")];
+        const exact = elsewhere ? byTable.get(elsewhere) : exactly(hint);
         if (exact) return exact;
         if (PERSON.test(hint)) return this.people[side];
         const h = snake(hint.replace(/_?id$/i, ""));
@@ -1980,6 +1982,8 @@ interface IdPool {
   filesOf(hint: string): readonly string[];
   /** A table is called `hint`. */
   has(hint: string): boolean;
+  /** The row ids of the table called `hint`; every table's when none is. */
+  rowsOf(hint: string): readonly string[];
   /** Row ids for a parameter called `hint`; every table's when no table
    *  matches the name. */
   named(hint: string): readonly string[];

@@ -777,6 +777,15 @@ describe("the attack sweep", () => {
     });
   });
 
+  // The share's `partner: Org id?` is not a row of `aggregate Partner`.
+  it("fills a reference named like another aggregate with a row of the one it points at", async () => {
+    const source = join(__dirname, "../fixtures/corpus/tenant-links-sharing.ddd");
+    const f = await facts(readFileSync(source, "utf8").replace("__PLATFORM__", "node"));
+    expect(f.misleading).toEqual({
+      partner: f.tables.find((t) => t.owner === "Org")!.table,
+    });
+  });
+
   it("says which answer came closest on a route nobody got into", async () => {
     const f = await facts();
     const app = fakeApp();
