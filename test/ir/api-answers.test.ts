@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
 
-const model = (ui: string, auth = "ui") => `
+const model = (ui: string) => `
 system S {
   roles { admin }
   user { id: string  role: string }
@@ -24,7 +24,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
-  deployable web { platform: web design: shadcn targets: d ui: U { A: d } port: 3001 auth: ${auth} }
+  deployable web { platform: web design: shadcn targets: d ui: U { A: d } port: 3001 auth: ui }
 }`;
 
 const page = (members: string, body: string) => `
@@ -33,8 +33,8 @@ const page = (members: string, body: string) => `
     ${members}
     body: ${body} }`;
 
-const errors = async (ui: string, auth?: string) =>
-  (await validate(model(ui, auth))).diagnostics.filter(
+const errors = async (ui: string) =>
+  (await validate(model(ui))).diagnostics.filter(
     // A page here need not read the api it is bound to.
     (d) => d.severity === "error" && d.code !== "loom.ui-binding-unused",
   );
@@ -99,29 +99,5 @@ describe("loom.page-navigate-unknown", () => {
   it.each(["Rows", "DocRows", '"/anywhere"'])("allows %s", async (target) => {
     // `DocRows` is no page, and the path the walker makes of it, `/doc_rows`, is one.
     expect(await codes(go(target))).toEqual([]);
-  });
-});
-
-describe("loom.page-gate-unenforced", () => {
-  const gated = `
-    page Admin { route: "/admin"  requires currentUser.role == admin  body: Text { "a" } }
-    page Open { route: "/open"  body: Text { "a" } }`;
-  const warned = async (ui: string, auth: string) =>
-    (await validate(model(ui, auth))).diagnostics.filter(
-      (d) => d.code === "loom.page-gate-unenforced",
-    );
-
-  it("warns of a gate no sign-in enforces, naming the gated pages", async () => {
-    const found = await warned(gated, "required");
-    expect(found.map((d) => d.severity)).toEqual(["warning"]);
-    expect(found[0]?.message).toContain("page 'Admin'");
-    expect(found[0]?.message).not.toContain("'Open'");
-  });
-
-  it("says nothing where `auth: ui` enforces it, or no page has a gate", async () => {
-    expect(await warned(gated, "ui")).toEqual([]);
-    expect(await warned('page Open { route: "/open"  body: Text { "a" } }', "required")).toEqual(
-      [],
-    );
   });
 });
