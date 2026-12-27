@@ -20,6 +20,7 @@
 // clears AA — not every component-state combination.
 // ---------------------------------------------------------------------------
 
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { prepareThemeVM } from "../../../src/generator/_frontend/theme-preparer.js";
 import { BUILTIN_PACK_FORMATS } from "../../../src/util/builtin-formats.js";
@@ -115,4 +116,39 @@ describe("per-pack token contrast", () => {
       expect(failures, `${pack} tokens below AA:\n${failures.join("\n")}`).toEqual([]);
     });
   }
+});
+
+// The live pack states its own surface and error colours beside the projected
+// palette, so its stylesheet is read as it ships.
+describe("shadcn's own tokens", () => {
+  const css = readFileSync("designs/shadcn/v4/globals-css.hbs", "utf8");
+  /** `--token: h s% l%` as a hex colour, over white at `alpha`. */
+  const token = (name: string, alpha = 1): string => {
+    const m = css.match(new RegExp(`--${name}: ([\\d.]+) ([\\d.]+)% ([\\d.]+)%;`));
+    if (!m) throw new Error(`no --${name} in the stylesheet`);
+    const [h, s, l] = [Number(m[1]), Number(m[2]) / 100, Number(m[3]) / 100] as const;
+    const channel = (n: number): string => {
+      const k = (n + h / 30) % 12;
+      const v = l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+      return Math.round((v * alpha + 1 - alpha) * 255)
+        .toString(16)
+        .padStart(2, "0");
+    };
+    return `#${channel(0)}${channel(8)}${channel(4)}`;
+  };
+
+  it("error text is readable on every surface it stands on", () => {
+    for (const surface of ["background", "card", "popover", "muted"])
+      expect(contrastRatio(token("destructive"), token(surface)), surface).toBeGreaterThanOrEqual(
+        AA_NORMAL,
+      );
+  });
+
+  it("the text of a destructive button and badge is readable, hovered too", () => {
+    for (const alpha of [1, 0.9, 0.8])
+      expect(
+        contrastRatio(token("destructive-foreground"), token("destructive", alpha)),
+        `at ${alpha}`,
+      ).toBeGreaterThanOrEqual(AA_NORMAL);
+  });
 });
