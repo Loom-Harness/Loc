@@ -17,7 +17,7 @@ import {
   type Model,
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
-import { isServedOperation } from "../../../language/served-operation.js";
+import { takesCommand } from "../../../language/served-operation.js";
 import { plural, upperFirst } from "../../../util/naming.js";
 import { BUILTIN_MULTI_WORD_OPERATIONS } from "../builtin-operation-names.js";
 
@@ -63,7 +63,7 @@ function isFree(name: string, opName: string, agg: Aggregate): boolean {
         }
         for (const m of member.members ?? []) {
           if (isCreate(m) && m.name && name === `${upperFirst(m.name)}${member.name}`) return false;
-          if (!isOperation(m) || !isServedOperation(m)) continue;
+          if (!isOperation(m) || !takesCommand(m)) continue;
           const same = member.name === agg.name && m.name === opName;
           if (same) continue;
           // Another operation of this name, or one whose qualified name is it.

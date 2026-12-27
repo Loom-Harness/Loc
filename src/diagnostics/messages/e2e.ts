@@ -160,6 +160,9 @@ export const messages = {
   }) =>
     `e2e: '${p.call}(…)' names no operation of '${p.api}'.${didYouMean(p.suggestion)} An operation is a ` +
     `route the api writes, named by the handler it reaches. '${p.api}' answers: ${p.known}.`,
+  "loom.e2e-unknown-operation#internal": (p: { call: unknown; internal: unknown }) =>
+    `e2e: '${p.call}(…)' names '${p.internal}', an internal operation: workflows, listeners and ` +
+    `handlers call it, and no api serves it. Test it through the call that runs it.`,
   "loom.e2e-call-argument#positional": (p: { call: unknown; params: unknown }) =>
     `e2e: '${p.call}(…)' passes an argument with no name. Every argument names the value it ` +
     `sends ('id: o.id'). The operation takes: ${p.params}.`,

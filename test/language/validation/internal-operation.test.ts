@@ -16,9 +16,16 @@ interface Parts {
   route?: string;
   page?: string;
   platform?: string;
+  test?: string;
 }
 
-const shop = ({ operation, route = "", page, platform = "node" }: Parts = {}) => `system Shop {
+const shop = ({
+  operation,
+  route = "",
+  page,
+  platform = "node",
+  test = "",
+}: Parts = {}) => `system Shop {
   user { id: guid  role: string }
   subdomain Sales { context Orders has handlers {
     aggregate Order is optimisticallyConcurrent has crud {
@@ -32,6 +39,7 @@ const shop = ({ operation, route = "", page, platform = "node" }: Parts = {}) =>
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [st] serves: SalesApi port: 3000 auth: required }
+  ${test}
   ${
     page === undefined
       ? ""
@@ -56,8 +64,16 @@ describe("an internal operation", () => {
 
   const refused: Record<string, [Parts, code: string]> = {
     "a hand-written route": [
+      { route: 'route POST "/pay" send Orders.MarkPaid' },
+      "loom.route-send-record",
+    ],
+    "a hand-written route that spells the name out": [
       { route: 'route POST "/pay" send Orders.MarkPaidOrder' },
       "loom.route-send-record",
+    ],
+    "an api test": [
+      { test: 'test e2e "t" against api { SalesApi.markPaidOrder(id: "x", at: "y") }' },
+      "loom.e2e-unknown-operation",
     ],
     "a page's form": [
       { page: 'page X { route: "/x" body: OperationForm { SalesApi.markPaid } }' },
@@ -68,7 +84,7 @@ describe("an internal operation", () => {
     it(`cannot be reached by ${what}, which is told why`, async () => {
       const found = await errors(shop(parts));
       expect(found.map((e) => e.code)).toEqual([code]);
-      expect(found[0]!.message).toContain("'Order.markPaid' is an internal operation");
+      expect(found[0]!.message).toMatch(/'Order\.markPaid'(,| is) an internal operation/);
     });
   }
 
@@ -95,6 +111,8 @@ describe("an internal operation", () => {
       .map(([p]) => p)
       .sort();
     expect(naming).toEqual([
+      "api/orders/bus.ts",
+      "api/orders/dispatch.ts",
       "api/orders/order.gates.ts",
       "api/orders/order.ts",
       "docs/diagrams/domain.mmd",

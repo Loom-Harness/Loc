@@ -4,8 +4,9 @@
 //   internal           every body, never a request
 //   private            the bodies of its own aggregate
 //
-// The scaffolds, the page checks and the route checks ask `isServedOperation`;
-// lowering stamps `operationVisibility` on the IR, where the served ones are
+// `has handlers` writes a command and its handler for every one of the first two
+// (`takesCommand`), so a listener can send it.  `has routes`, the scaffolded
+// pages and the page checks ask `isServedOperation`; lowering stamps `operationVisibility` on the IR, where the served ones are
 // `visibility === "public"`.  `test/system/served-operation-census.test.ts`
 // keeps a reader from deciding it again.
 
@@ -23,4 +24,9 @@ export function operationVisibility(
 /** Whether the api may serve `op`: a route, a page or a client can reach it. */
 export function isServedOperation(op: Pick<Operation, "private" | "internal">): boolean {
   return operationVisibility(op) === "public";
+}
+
+/** Whether `has handlers` writes a command for `op`: any body may send it. */
+export function takesCommand(op: Pick<Operation, "private" | "internal">): boolean {
+  return operationVisibility(op) !== "private";
 }

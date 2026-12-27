@@ -15,6 +15,7 @@ import { lowerFirst } from "../../../util/naming.js";
 import { RESERVED_WIRE_HEADERS } from "../../../util/runtime-wire-names.js";
 import { handlersOf, sentRecord } from "../../plan/command-bus.js";
 import { entrySurface, httpEntries } from "../../plan/entry-surface.js";
+import { internalCommandOf, internalOperationNamed } from "../../plan/internal-command.js";
 import {
   routeContext,
   routeHandler,
@@ -37,7 +38,6 @@ import type {
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
-import { internalOperationNamed } from "../../util/internal-operation.js";
 import { wholeRecordName } from "../../util/request-record.js";
 import { routePathTokens } from "../../util/route-path.js";
 import {
@@ -572,8 +572,8 @@ function validateSendRoute(
   const send = sendBinding(route);
   const record = send.record;
   const decl = sentRecord(ctx, record);
-  if (!decl) {
-    const internal = internalOperationNamed([ctx], record);
+  const internal = decl ? internalCommandOf(ctx, record) : internalOperationNamed([ctx], record);
+  if (!decl || internal) {
     diags.push({
       severity: "error",
       code: "loom.route-send-record",

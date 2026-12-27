@@ -1,6 +1,6 @@
-// An `internal` operation: a handler calls it for a listener and for a user, its
-// gate is judged for each of them, and the api has no route, no permission query and no
-// contract entry for it.
+// An `internal` operation: a listener sends its command and a handler calls it.
+// Its gate is judged for each of them, and the api has no route, no permission
+// query and no contract entry for it.
 system InternalOperation {
   user { id: string  role: string }
 
@@ -26,15 +26,9 @@ system InternalOperation {
       }
 
       workflow settling {
-        on(e: Settled) { send Pay { order: e.order, at: e.at } }
+        on(e: Settled) { send MarkPaid { id: e.order, at: e.at } }
       }
-      // Written by hand: `has handlers` writes no command for the operation.
-      command Pay { order: Order id  at: string }
-      commandHandler Pay(cmd: Pay) {
-        let o = Order.get(cmd.order)
-        o.markPaid(cmd.at)
-      }
-
+      // The author's own handlers, routed on purpose.
       command PayNow { order: Order id }
       response PaidNow { status: Status }
       commandHandler PayNow(cmd: PayNow): PaidNow {
