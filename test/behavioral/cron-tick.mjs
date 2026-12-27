@@ -36,6 +36,10 @@ export async function run() {
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
   const stops = [];
+  // Named, never called: no request is made.
+  process.env.OIDC_ISSUER ??= "http://127.0.0.1:9/realms/none";
+  process.env.OIDC_CLIENT_ID ??= "none";
+  process.env.OIDC_AUDIENCE ??= "none";
   try {
     const db = drizzle(pglite, { schema });
     ${applyMigrationsStmt(deplDir)}
@@ -43,7 +47,7 @@ export async function run() {
     const table = async (name) =>
       (await q("select table_schema s from information_schema.tables where table_name = '" + name + "'"))
         .map((r) => '"' + r.s + '".' + name)[0];
-    const booted = await bootApp(db, { verifier: "dev-stub" });
+    const booted = await bootApp(db);
     stops.push(booted.stop);
     const marks = await table("__timer_runs");
     const outbox = await table("__outbox");

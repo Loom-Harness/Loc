@@ -1,4 +1,3 @@
-audience
 clientId
 clientSecret
 issuer

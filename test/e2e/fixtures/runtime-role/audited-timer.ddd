@@ -2,6 +2,7 @@
 // role may not change, and the timer writes its mark as that role.
 system Role {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { admin }
   subdomain D { context C has handlers {
     event Tick { at: datetime }

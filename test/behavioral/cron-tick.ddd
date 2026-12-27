@@ -1,6 +1,7 @@
 // Runtime fixture for cron-tick.mjs: a `cron:` tick on a durable channel.
 system CronTick {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Chores {
     context Chores has handlers {
       aggregate Run has crud { scheduled: datetime }

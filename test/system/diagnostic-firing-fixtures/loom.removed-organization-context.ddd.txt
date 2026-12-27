@@ -1,6 +1,7 @@
 // The removed spelling is the point of this fixture, so keep it as written.
 system Ctx {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Books has handlers {

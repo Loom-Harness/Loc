@@ -147,7 +147,6 @@ export function renderBootTs(): string {
     'import { createApp } from "./http/index";',
     "",
     "export interface BootOptions {",
-    '  verifier?: "configured" | "dev-stub";',
     '  infra?: "external" | "in-process";',
     "}",
     "",

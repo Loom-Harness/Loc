@@ -27,7 +27,8 @@ import { OutputStreamLink } from "./OutputStreamLink";
 import { TsTransformClient, type EsbuildBuild } from "../testing/transform-client";
 import { discoverSuites } from "../testing/discover";
 import { formatSuiteLoadFailures, nearestPackageDeps } from "../testing/suite-deps";
-import { apiSuiteRefusal, findApiTestFile, loadApiTests } from "../testing/run-api-tests";
+import { apiSuiteRefusal, findApiTestFile, loadApiTests, type SuiteSignIn } from "../testing/run-api-tests";
+import type { TokenSet } from "../runtime/infra/oidc";
 import { findUiTestFile, loadUiSuite, uiSuiteFiles } from "../testing/run-ui-tests";
 import {
   findUnitTestFiles,
@@ -85,6 +86,22 @@ interface UnitSuite {
 //     straight after Generate, no Boot.
 //   - api (`against <backend>`): hit the runtime dispatch — need Boot.
 //   - ui  (`against <react>`):  drive the preview iframe — need Boot.
+/** Signs the API suite's callers in at the booted system's identity provider. */
+function suiteSignIn(ctx: LayoutCtx): SuiteSignIn | null {
+  const { engine } = ctx;
+  const callers = ctx.generateSuccess?.callers;
+  const persona = ctx.oidc.setup?.personas[0];
+  if (!callers || !persona || !engine?.infraService) return null;
+  const infra = engine.infraService.bind(engine);
+  // The provider mints for a persona: the caller's claims replace all of its.
+  const none = Object.fromEntries(Object.keys(persona.claims).map((k) => [k, undefined]));
+  return {
+    callers,
+    mint: async (claims) =>
+      (await infra<TokenSet>("oidc", "mint", { persona: persona.username, claims: { ...none, ...claims } })).access_token,
+  };
+}
+
 function TestsBodyView({
   ctx,
   active = true,
@@ -247,6 +264,7 @@ function TestsBodyView({
                         source: apiFile.content,
                         compile: (ts) => c.compile(ts),
                         dispatch: (req) => engine.dispatch(req),
+                        signIn: suiteSignIn(ctx),
                       }),
                   }
                 : null,

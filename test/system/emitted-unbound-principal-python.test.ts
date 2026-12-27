@@ -41,6 +41,7 @@ import { pyFile } from "../_helpers/python-layout.js";
 function system(body: string): string {
   return `system Acme {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     context Ops has handlers {
       aggregate WorkOrder has crud {

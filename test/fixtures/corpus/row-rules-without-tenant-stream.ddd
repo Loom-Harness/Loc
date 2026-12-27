@@ -6,6 +6,7 @@
 system RowRulesWithoutTenantStream {
   roles { buyer  admin }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Shop {
     context Journal has handlers {

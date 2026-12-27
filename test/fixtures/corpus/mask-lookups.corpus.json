@@ -50,7 +50,7 @@
           "guess": 71
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 204
         }
@@ -63,7 +63,7 @@
           "why": "twins"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 204
         }
@@ -76,7 +76,7 @@
           "guess": 72
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
@@ -89,7 +89,7 @@
           "to": "nobody"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
@@ -103,7 +103,7 @@
           "key": 71
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 201
         }
@@ -120,12 +120,11 @@
           }
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 204
         }
       }
-    ],
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    ]
   }
 }

@@ -4,6 +4,7 @@
 system AuditTwoContexts {
   roles { seller, keeper }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Shop {
     context Sales has handlers {
       aggregate Lead is optimisticallyConcurrent, changeAudited has crud { title: string }

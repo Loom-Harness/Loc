@@ -137,6 +137,7 @@ function tupleWitness(tuple: FeatureTuple, platform: Platform): string {
   return `
 system W {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     ${tenancy ? "tenancy using Org" : ""}
     context Main has handlers {
