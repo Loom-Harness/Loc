@@ -29,7 +29,7 @@ const TESTS_A_REFUSAL =
   /loom\.(deployable-clause-misplaced|page-metadata-misplaced|design-pack-ignored)|resource-knob-kind-mismatch#isolation/;
 const REFUSAL_FIXTURE =
   /diagnostic-(firing|advice)[^/]*\/loom\.(deployable-clause-misplaced|page-metadata-misplaced|design-pack-ignored|resource-knob)/;
-const BACKEND = /^(node|dotnet|java|python|elixir)\b/;
+const FRONTEND = /^(web|feliz|flutter)\b/;
 const UNBOUND_RENDERS_NOTHING = /^(node|dotnet|java|python)\b/;
 
 /** Comments and strings blanked, so a brace or a word inside one is not read. */
@@ -125,9 +125,9 @@ export function rewrite(text, { frozenInput = false } = {}) {
   for (const b of blocks(out, String.raw`\bdeployable\s+[\w$]+`)) {
     const seen = own(out.slice(b.from, b.to));
     const platform = /\bplatform\s*:\s*([^\s,}]+)/.exec(seen)?.[1];
-    // A substituted platform says nothing; only a frontend writes `targets:`.
-    const readable = !!platform && !/[$_]/.test(platform);
-    const frontend = readable ? !BACKEND.test(platform) : /\btargets\s*:/.test(seen);
+    // A substituted or misspelled platform says nothing; only a frontend writes `targets:`.
+    const readable = !!platform && !/[$_"]/.test(platform);
+    const frontend = readable ? FRONTEND.test(platform) : /\btargets\s*:/.test(seen);
     if (frontend) {
       if (/\bauth\s*:\s*required\b/.test(seen)) {
         const at = `${line(b.start)}:`;

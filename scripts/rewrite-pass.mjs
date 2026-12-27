@@ -63,6 +63,8 @@ export const STEPS = [
   },
   {
     id: "removed-settings",
+    // Lands on its own, ahead of the pass; a lane runs it when it rebases.
+    alone: true,
     script: "scripts/codemod-removed-settings.mjs",
     files: () =>
       mentions(
