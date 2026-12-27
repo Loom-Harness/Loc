@@ -86,12 +86,12 @@ export function columnNamed(fields: readonly ColumnField[], name: string): strin
 }
 
 /** The column of a field whose type the caller has already found to be an
- *  `X id`.  A trailing `Id` of the name is not said twice: `customerId:
- *  Customer id` is `customer_id`, as `customer: Customer id` is, never
- *  `customer_id_id`. */
+ *  `X id`.  A trailing `Id`, `ID` or `_id` of the name is not said twice:
+ *  `customerId: Customer id` is `customer_id`, as `customer: Customer id` is,
+ *  never `customer_id_id`. */
 export function referenceColumn(name: string): string {
   if (currentNaming() === "field-name" || name === "id") return snake(name);
-  return `${snake(name.replace(/(?<=.)Id$/, ""))}_id`;
+  return `${snake(name).replace(/(?<=.)_id$/, "")}_id`;
 }
 
 /** The column of a member that never refers to another row: a containment or a

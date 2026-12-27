@@ -372,7 +372,9 @@ function renderValueCollectionRowEntities(
         fieldName: vc.parentFk,
       },
       { prop: "ordinal", mikroType: "integer", tsType: "number", nullable: false, primary: true },
-      ...elementColumns(vc.voName, ctx).map((c) => mikroColumn(c, ctx)),
+      // The row is written, and read only by the owner's formula: no value object
+      // is hydrated from it, so its enums need no literal type.
+      ...elementColumns(vc.voName, ctx).map((c) => mikroColumn({ ...c, path: [] }, ctx)),
     ];
     return {
       schemaName,

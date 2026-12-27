@@ -53,6 +53,15 @@ describe("loom.column-name-collision", () => {
     ]);
   });
 
+  it("refuses two names that Postgres cuts to one", async () => {
+    const long = "theAddressWeSendTheYearlyStatementOfTheAccountToUnlessToldOtherwise";
+    expect(
+      await clashes(`aggregate Order { ${long}First: string  ${long}Second: string }`),
+    ).toEqual([
+      `aggregate 'Order': '${long}First' and '${long}Second' are both stored in column 'the_address_we_send_the_yearly_statement_of_the_account_to_unle' of 'order'`,
+    ]);
+  });
+
   it("refuses a value object's member on another field", async () => {
     expect(
       await clashes(`aggregate Country { name: string }

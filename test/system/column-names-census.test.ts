@@ -37,6 +37,9 @@ const HOME = "src/ir/util/column-name.ts";
  *  A use passed on as a function is written as `snake` itself. */
 const NOT_A_COLUMN: Record<string, Record<string, string>> = {
   "src/conformance/sweep-facts.ts": {
+    "a.name": "a declaration's name, compared with a field's",
+    "f.name": "a field's name, compared with a declaration's",
+    "like.name": "a declaration's name, compared with a field's",
     "wf.name": "route segment",
     "p.name": "route segment",
   },

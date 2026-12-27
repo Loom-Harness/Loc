@@ -413,6 +413,16 @@ export const messages = {
     `${p.owner}: ${p.first} and ${p.second} are both stored in column '${p.column}' of ` +
     `'${p.table}' — a field that holds an id is stored as '<name>_id' (a trailing 'Id' in its ` +
     `name is dropped), any other as its name in snake case. Rename the field.`,
+  "loom.column-name-collision#cut": (p: {
+    owner: unknown;
+    first: unknown;
+    second: unknown;
+    column: unknown;
+    table: unknown;
+  }) =>
+    `${p.owner}: ${p.first} and ${p.second} are both stored in column '${p.column}' of ` +
+    `'${p.table}' — Postgres keeps the first 63 bytes of a column's name, and the two differ ` +
+    `only after them. Shorten a field.`,
   "loom.persisted-table-collision": (p: {
     ctx: unknown;
     first: unknown;

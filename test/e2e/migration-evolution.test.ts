@@ -358,6 +358,18 @@ describe.skipIf(!ENABLED)("migration-chain gate — a model's changes over store
           holds: [["SELECT count(*) FROM pg_index WHERE NOT indisvalid", "0"]],
         },
         {
+          name: "reference-to-text",
+          edit: [["owner: Shopper id?", "owner: string?"]],
+          refused: { message: /"owner_id"::text, 'TEXT'/, answer: "--allow-destructive" },
+          holds: [["SELECT owner FROM shop.baskets", ID(1)]],
+        },
+        {
+          name: "text-to-reference",
+          edit: [["owner: string?", "owner: Shopper id?"]],
+          refused: { message: /"owner"::text, 'UUID'/, answer: "--allow-destructive" },
+          holds: [["SELECT owner_id FROM shop.baskets", ID(1)]],
+        },
+        {
           name: "aggregate-rename-and-drop",
           edit: [
             ["Shopper", "Client"],
@@ -372,6 +384,6 @@ describe.skipIf(!ENABLED)("migration-chain gate — a model's changes over store
         },
       ],
     );
-    expect(held).toBe(11);
+    expect(held).toBe(13);
   }, 240_000);
 });
