@@ -9,10 +9,10 @@
 // body and the aggregate hook's body cannot drift.
 // ---------------------------------------------------------------------------
 
-import { sizeOf } from "../../ir/util/codec.js";
 import { PAGE_WINDOW } from "../../ir/plan/grid-read.js";
 import { PAGED_MAX_PAGE_SIZE } from "../../ir/stdlib/generics.js";
 import type { TypeIR } from "../../ir/types/loom-ir.js";
+import { sizeOf } from "../../ir/util/codec.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { upperFirst } from "../../util/naming.js";

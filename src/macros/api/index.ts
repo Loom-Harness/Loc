@@ -30,10 +30,10 @@ export type {
 // the structural-typing aid without resorting to `as-unknown-as`
 // casts.
 export {
+  mkDecimalSize,
   mkIdType,
   mkNamedType,
   mkParameter,
-  mkDecimalSize,
   mkPrimitiveType,
   mkProperty,
   mkStateBlock,

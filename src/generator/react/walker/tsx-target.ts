@@ -21,9 +21,9 @@
 //   defaultInitFor    — walker/page-shell.ts:705-725 (zeroValueForType)
 // ---------------------------------------------------------------------------
 
-import { sizeOf } from "../../../ir/util/codec.js";
 import { numericOpPlan } from "../../../ir/plan/numeric-op.js";
 import type { BinOp, ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
+import { sizeOf } from "../../../ir/util/codec.js";
 import { exactOperandText } from "../../../util/exact-decimal.js";
 import { requireFrontendAxes } from "../../../util/frontend-axes.js";
 import { optionalChainedMemberRead } from "../../_frontend/optional-member.js";

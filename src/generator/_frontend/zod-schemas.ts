@@ -8,7 +8,6 @@
 // src/generator/react/api-builder.ts.
 // ---------------------------------------------------------------------------
 
-import { isNumberSized, ownSizeOf } from "../../ir/util/codec.js";
 import type { FormTextKind } from "../../ir/plan/form-text.js";
 import { unionInstanceName } from "../../ir/stdlib/unions.js";
 import type { InvariantIR, OperationIR, TypeIR } from "../../ir/types/loom-ir.js";
@@ -24,6 +23,7 @@ import {
   auditEntryWireShape,
   auditFieldChangeWireShape,
 } from "../../ir/util/audit-wire.js";
+import { isNumberSized, ownSizeOf } from "../../ir/util/codec.js";
 import type { ClassifyContext, SingleFieldPattern } from "../../ir/util/invariant-classify.js";
 import { FROZEN_FILE_REF_ZOD } from "../../util/file-ref.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../util/uuid-wire.js";
