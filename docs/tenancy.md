@@ -130,7 +130,8 @@ system Billder {
   operating tenant at create.
 
   The field is always called `tenant`; the claim has the name the deployable's
-  `tenant: user.<claim>` gives it.
+  `tenant: user.<claim>` gives it. An aggregate that declares a member called `tenant`
+  of its own is refused (`loom.tenant-field-collision`).
 
   **What makes a row tenant data is the capability, not the name.** A field you
   write by hand, `tenant: Organization id` with a filter of your own, is an
@@ -457,6 +458,7 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.tenancy-tenant-missing` | a backend deployable serves tenant data (a `tenantOwned` aggregate or the registry) but declares no `tenant:`. A deployable that serves no api and no ui needs none: its listeners take the tenant from the event. A frozen one still needs another deployable to read its tenant from a claim | error |
 | `loom.removed-tenancy-by` | the system-level line `tenancy by user.<claim> of <Registry>` — write the `tenancy using` block and `tenant: user.<claim>` | error |
 | `loom.tenancy-claim-shared` | two tenancies read their tenant from one claim (see [Several tenancies](#several-tenancies)) | error |
+| `loom.tenant-field-collision` | a `tenantOwned` aggregate declares a member called `tenant` of its own | error |
 | `loom.tenant-owned-without-tenancy` | `is tenantOwned` but no `tenancy using` block | error |
 | `loom.tenancy-registry-marked` | the registry carries `tenantOwned` — written on it, or applied by a `has multitenancy` context; move it to a context of its own | error |
 | `loom.removed-cross-tenant` | an aggregate or event header, or a policy rule, carries the word `crossTenant`; drop it — data outside a `has multitenancy` context is shared, and a policy rule widens across tenants only through a share record or the registry rung | error |

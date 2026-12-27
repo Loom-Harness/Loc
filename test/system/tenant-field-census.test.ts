@@ -26,6 +26,7 @@ const CONSTANT_READERS: Record<string, string> = {
   "src/ir/util/tenant-field.ts": "the lookup",
   "src/language/builtin-dead-letters.ts": "writes the field into a built-in aggregate",
   "src/language/repo-key-tuples.ts": "reads the parsed model, before there is a lowered aggregate",
+  "src/language/validators/inheritance.ts": "finds an author's member of the same name",
   "src/macros/expander.ts": "types the field the prelude declares",
   "src/macros/prelude.ts": "declares the field",
   "src/macros/stdlib/sharing/sharing.ts": "writes model source that names the field",

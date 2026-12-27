@@ -1283,6 +1283,23 @@ function expandCapability(
         continue;
       }
     }
+    // `mergeScopedMembers` keeps the author's member over the spliced one, so a
+    // `tenant` of their own would be the row's tenant without `internal`: a client
+    // would read it and could send it.
+    if (cap.name === "tenantOwned") {
+      const declared = agg.members.find((m) => "name" in m && m.name === TENANT_FIELD);
+      if (declared) {
+        recordDiagnostic(doc, {
+          severity: "error",
+          code: "loom.tenant-field-collision",
+          message: diagMessage("loom.tenant-field-collision", { name: agg.name }),
+          node: declared,
+          property: "name",
+        });
+        tagCapability(agg, cap.name);
+        continue;
+      }
+    }
     const cloned: unknown[] = (cap.members ?? [])
       .filter((m) => !onContext(m))
       .map((m) => AstUtils.copyAstNode(m, buildRef));

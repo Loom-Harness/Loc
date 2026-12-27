@@ -21,6 +21,9 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.tenant-field-collision": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is tenant data, so 'tenantOwned' gives it a field 'tenant': the tenant a row belongs to. ` +
+    `Rename this member, or delete it if it means the row's own tenant.`,
   "loom.tenancy-test-tenant-key-unknown": (p: { key: unknown }) =>
     `an \`in { … }\` line takes \`tenant: <seeded tenant label>\` and \`reason: "…"\`, each once; \`${p.key}\` is not one of them.`,
   "loom.tenancy-test-tenant-context-placement": (p: { test: unknown }) =>
