@@ -1,0 +1,4 @@
+foldSharedEvents — absent on every fold without shared events
+foldTenantClaim
+query
+wireShape

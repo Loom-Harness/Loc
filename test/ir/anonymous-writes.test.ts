@@ -13,6 +13,7 @@ const model = (body: string, opts: { routes?: string; tenancy?: boolean } = {}) 
   return `
 system Desks {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     ${tenancy ? "tenancy using Org" : ""}
     context Desk has handlers {

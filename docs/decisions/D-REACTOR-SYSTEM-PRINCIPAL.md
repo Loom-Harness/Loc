@@ -18,7 +18,7 @@ are **evaluated against it** — never skipped.
 
 - **The principal.** `{ isSystem: true, tenant: the triggering event's tenant,
   causedBy: the originating user's id }`. Every declared claim is EMPTY (the
-  zero of its type — never the dev stub's `"admin"`), so no claims gate passes
+  zero of its type), so no claims gate passes
   by accident. `causedBy` is for audit and logs only: it is not a language
   member and no gate can read it.
 - **Language surface.** `currentUser.isSystem` (bool). A gate that admits a

@@ -5,10 +5,10 @@
 //     founding listener, the one way in the model to seat a member of a tenant
 //     the gate itself created.
 //   - `auth { oidc … }`: the gate's mock issuer is its only credential.
-//     `enforcement: opt` keeps the reads as open as under the fixture's
-//     dev-stub.
+//     `enforcement: opt` keeps the reads as open as the fixture's.
 //   - no `test e2e` blocks: the gate generates the server, never runs them.
 
+import { AUTH_BLOCK } from "../../scripts/codemod-auth-block.mjs";
 import { withPlurals } from "../_helpers/plurals.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
@@ -26,16 +26,14 @@ const AUTH = `
 export function memberGateSource(): string {
   const base = corpusSourceFor("tenant-membership", "node");
   const readers = "profileReaders: MemberProfileReader) }";
-  const user =
-    "  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }\n";
   const tests = base.indexOf("  test e2e ");
-  if (!base.includes(readers) || !base.includes(user) || tests < 0) {
+  if (!base.includes(readers) || !base.includes(AUTH_BLOCK) || tests < 0) {
     throw new Error("tenant-membership changed shape: update test/conformance/member-model.ts");
   }
   // the dictionary sits after the tests the slice drops
   return withPlurals(
     `${base.slice(0, tests).trimEnd()}\n}\n`
       .replace(readers, "profileReaders: MemberProfileReader, founderRole: admin) }")
-      .replace(user, user + AUTH),
+      .replace(AUTH_BLOCK, AUTH.trim()),
   );
 }

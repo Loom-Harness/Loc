@@ -70,8 +70,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.tenant-context-gate-unmet": "02-systems-and-topology.md#currenttenant--the-operating-scope",
 
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
-  "loom.tenancy-folded-projection-mixed":
-    "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.tenancy-tenantless-gate": "02-systems-and-topology.md#tenancy-using-registry",
   "loom.tenancy-tenantless-ref": "02-systems-and-topology.md#tenancy-using-registry",
   "loom.tenancy-workflow-mixed-hosts": "10-repositories-and-queries.md#folded--keyed-by--one-event",

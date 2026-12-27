@@ -5,6 +5,7 @@
 system ReadAuditCache {
   roles { clerk auditor }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Shop {
     context Sales has handlers {
       policy { read AuditEntry requires currentUser.role == auditor }

@@ -65,7 +65,9 @@ describe("a column that chooses", () => {
         `Table { rows: rows, Column { "Q", o => match { o.qty > 1 => "many", else => "one" } } }`,
       ),
     );
-    expect(tsx).toContain(`<TableCell>{((row.qty > 1) ? "many" : "one")}</TableCell>`);
+    expect(tsx).toMatch(
+      /<TableCell>\{\(\(row\.qty > 1\) \? t\("[^"]+", "many"\) : t\("[^"]+", "one"\)\)\}<\/TableCell>/,
+    );
   });
 });
 

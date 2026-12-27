@@ -12,6 +12,7 @@
 // request context) and booted by the behavioural tier (the bound claim).
 system PagedPrincipal {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Hr {
     context Leave has handlers, pagedHandler(of: MyInbox), pagedHandler(of: MyOpen) {
       aggregate Request is optimisticallyConcurrent, has crud {

@@ -19,6 +19,7 @@ system Todo {
     tenantId: string
     permissions: string[]
   }
+  auth { provider: keycloak  enforcement: opt }
 
   // One line turns the app multi-tenant: the tenant id rides `user.tenantId`,
   // and `Organization` is the tenant registry (self-scoped, claim-less signup).

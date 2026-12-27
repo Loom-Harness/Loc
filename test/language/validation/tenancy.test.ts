@@ -31,6 +31,7 @@ describe("tenancy — AST validation", () => {
     const { errors } = await parseString(`
       system Billder {
         user { id: guid  email: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Billing {
           tenancy using Organization
           context Accounts has handlers {
@@ -84,6 +85,7 @@ describe("tenancy — AST validation", () => {
     const { errors } = await parseString(`
       system Billder {
         user { id: guid  email: string  tenantId: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Billing {
           tenancy using Organization
           context Accounts has handlers {

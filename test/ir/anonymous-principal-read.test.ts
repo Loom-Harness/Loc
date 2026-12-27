@@ -22,6 +22,7 @@ function sys(members: string, aggregate = ""): string {
   );
   return `system M {
   user { id: guid  dept: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { janitor }
   user Janitor { role: janitor }
   capability byDept { filter this.name == currentUser.dept }

@@ -1,0 +1,11 @@
+derivedSurface
+derivedSurface.writtenRoutes
+errorStatusOverrides
+explicitRouteSlots
+joinsTenancy
+joinsTenancy.registry
+readObservers
+readsBeforeWrites
+siblingEnums
+siblingValueObjects
+structuralErrorStatuses

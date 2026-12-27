@@ -42,6 +42,7 @@ import { type CSSProperties, type ReactNode, createContext, useContext, useEffec
 import { useQueryClient } from "@tanstack/react-query";
 import { matchRoutes, useLocation } from "${opts.routerPackage}";
 import { onSessionEnd } from "../api/client";
+import { ReadFailure, isServerFailure } from "../lib/read-failure";
 import { type SessionUser, fetchSession, signIn, signOut } from "./session";
 ${opts.i18n ? 'import { t } from "../i18n";\n' : ""}${opts.tenantSwitch ? 'import { keepTenantFor } from "../lib/tenant";\n' : ""}
 interface Session {
@@ -80,6 +81,7 @@ function isOpen(pathname: string): boolean {
 type State =
   | { kind: "loading" }
   | { kind: "anon" }
+  | { kind: "failed"; error: unknown }
   | { kind: "authed"; user: SessionUser };
 
 /** Did the last sign-in fail?  The backend says so in the query of the page it
@@ -96,9 +98,12 @@ const signInFailed = takeSignInFailure();
 
 /** Asks for sign-in before a page that needs it, in place of the page and its
  *  frame, on the page's own address: signing in comes back to it.  A public page
- *  shows either way, once it is known whether somebody is signed in. */
+ *  shows either way, once it is known whether somebody is signed in: when the
+ *  server cannot say, it shows as for a visitor, and a closed page says what went
+ *  wrong. */
 export function AuthGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [probe, setProbe] = useState(0);
   const { pathname } = useLocation();
   const queryClient = useQueryClient();
 
@@ -115,13 +120,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
       }
         if (active) setState(user ? { kind: "authed", user } : { kind: "anon" });
       })
-      .catch(() => {
-        if (active) setState({ kind: "anon" });
+      .catch((error: unknown) => {
+        if (active) setState(isServerFailure(error) ? { kind: "failed", error } : { kind: "anon" });
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [probe]);
 
   // A public page outlives the session: what was read for the user who had it is
   // dropped, and what is on screen is read again for a visitor.
@@ -133,6 +138,17 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (state.kind === "loading") {
     return <div style={centered}>${text.loading}</div>;
+  }
+  if (state.kind === "failed" && !isOpen(pathname)) {
+    const askAgain = () => {
+      setState({ kind: "loading" });
+      setProbe((n) => n + 1);
+    };
+    return (
+      <div style={centered}>
+        <ReadFailure error={state.error} onRetry={askAgain} testid="session-failure" />
+      </div>
+    );
   }
   if (state.kind === "anon" && !isOpen(pathname)) {
     return (

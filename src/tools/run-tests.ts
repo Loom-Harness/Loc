@@ -19,7 +19,7 @@ export function runTestsTool(runner: TestRunner): ToolDef {
         claims: {
           type: "object",
           description:
-            "Claims of the signed-in development user the `test e2e` requests carry, by `user` field name (e.g. { role: 'agent' }).",
+            "Claims of the caller a `test e2e` without an `as` clause runs as, by `user` field name (e.g. { role: 'agent' }).",
           additionalProperties: true,
         },
         implementations: {

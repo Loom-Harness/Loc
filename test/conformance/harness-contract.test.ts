@@ -33,6 +33,7 @@ const PINNED_DIGESTS: Record<number, string> = {
   2: "2b68213a",
   3: "100a83b8",
   4: "c3a19af8",
+  5: "4a85b31b",
 };
 
 describe("harness contract", () => {
@@ -86,7 +87,7 @@ describe("checkHarnessConfig", () => {
   it("accepts a server the gate starts, with any issuer port", () => {
     expect(
       checkHarnessConfig({
-        harnessContract: 1,
+        harnessContract: HARNESS_CONTRACT_VERSION,
         baseUrl: "http://127.0.0.1:4000",
         server: { command: "./serve", env: { OIDC_ISSUER: "{issuer}" } },
       }),
@@ -95,16 +96,18 @@ describe("checkHarnessConfig", () => {
 
   it("refuses a server that cannot know the issuer", () => {
     expect(
-      checkHarnessConfig({ harnessContract: 1, baseUrl: "http://127.0.0.1:4000" }).map(
-        (p) => p.key,
-      ),
+      checkHarnessConfig({
+        harnessContract: HARNESS_CONTRACT_VERSION,
+        baseUrl: "http://127.0.0.1:4000",
+      }).map((p) => p.key),
     ).toEqual(["issuer.port"]);
   });
 
   it("refuses another contract version, a relative URL and unknown keys", () => {
-    expect(checkHarnessConfig({ ...ok, harnessContract: 5 }).map((p) => p.key)).toEqual([
-      "harnessContract",
-    ]);
+    for (const harnessContract of [HARNESS_CONTRACT_VERSION - 1, HARNESS_CONTRACT_VERSION + 1])
+      expect(checkHarnessConfig({ ...ok, harnessContract }).map((p) => p.key)).toEqual([
+        "harnessContract",
+      ]);
     expect(checkHarnessConfig({ ...ok, baseUrl: "/api" }).map((p) => p.key)).toEqual(["baseUrl"]);
     expect(checkHarnessConfig({ ...ok, devClaims: true }).map((p) => p.key)).toEqual(["devClaims"]);
   });

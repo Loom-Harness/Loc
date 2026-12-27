@@ -3,11 +3,8 @@
 // Sweeps 1–4 of this mission censused the 4xx/5xx *domain* arms (422, 404, 409,
 // the override ladder).  They all deferred the two AUTHENTICATION/AUTHORIZATION
 // rungs — 401 (no credentials) and 403 (authenticated but unauthorized) —
-// because a RUNTIME probe of the 403 arm needs an authenticated-but-unauthorized
-// principal the behavioural harness could not express (one `DEV_CLAIMS` identity
-// authenticates as authorized).  That harness gap closed with M-T9.28 slice 1
-// (#2515), which unblocks the runtime goldens; but the SOURCE-LEVEL emission
-// census this file is does not need runtime at all — it reads the two arms out
+// their runtime half is the behavioural tier's authorization pass.  The
+// SOURCE-LEVEL emission census this file is does not need runtime at all — it reads the two arms out
 // of generated output and asserts the five backends agree, the same shape as the
 // sibling suites.
 //
@@ -56,6 +53,7 @@ import { gateSites, type VariantId } from "../ir/authz-emitted-census.js";
 const SOURCE = (platform: string) => `
 system Census {
   user { id: string  level: int }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context S has handlers {
       aggregate Item has crud {
@@ -390,6 +388,7 @@ describe("M-T9.25 round 2, probe 2 — the read-gate 403 detail agrees five-way"
 const HISTORY_SOURCE = (platform: string) => `
 system Census {
   user { id: string  level: int }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context S has handlers {
       aggregate Item is changeAudited has crud {

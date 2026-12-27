@@ -131,37 +131,28 @@ migration files live under `src/main/resources/db/migration/` as
 
 ---
 
-## 4. LiveView dev-auth: 302→/login and dead-render 500 (#1459)
+## 4. LiveView: 302 to the login handshake, and a dead-render 500
 
-**Symptom.** A generated Phoenix LiveView UI doesn't render in dev:
-- every page **302-redirects to `/login`** even though the JSON API works, and
-- the first **dead render raises a 500**.
+**Symptom.** A generated Phoenix LiveView UI doesn't render: every page
+**302-redirects to `/api/auth/login`** although the JSON API answers with a
+bearer token, or the first **dead render raises a 500**.
 
-`mix compile` is green — it can't execute mount hooks or discover
+`mix compile` is green: it can't execute mount hooks or discover
 config-driven failures.
 
-**Root cause (two gaps).**
-1. The dev stub authenticated only the `:api` JSON pipeline (the Auth plug
-   accepts every request as a built-in admin). LiveViews authenticate from the
-   **browser session** via `LiveAuth.verify_session`, which nothing seeds in dev
-   → they redirect to `/login`.
-2. The generated `config/config.exs` omitted `live_view: [signing_salt:
-   …]`, which LiveView needs to sign the dead-render session token. Without it the
-   first static render raises.
+**What each means.**
+1. LiveViews authenticate from the **browser session**: the `BrowserAuth` plug
+   seeds it from the `session` cookie the sign-in sets. A `curl` with only an
+   `Authorization` header has no such cookie, so the redirect is right. Sign in
+   first (`demo` / `demo` at the bundled Keycloak) or send the cookie
+   (`-b "session=$TOKEN"`).
+2. LiveView signs the dead-render session token with
+   `live_view: [signing_salt: …]` from `config.exs`
+   (`src/generator/elixir/shell/config.ts`). Without it the first render raises.
 
-**Fix (the healthy shape).**
-1. `LiveAuth`'s dev-stub path falls back to the same built-in admin
-   (`Auth.dev_user/0`), symmetric with the `:api` plug
-   (`src/generator/elixir/auth-emit.ts`). OIDC mode is unchanged — a missing
-   session still redirects to `/login` for the real handshake.
-2. The generated `config.exs` now emits `live_view: [signing_salt: "loom-generated"]`
-   (`src/generator/elixir/shell/config.ts`).
-
-**How to catch it locally.** Generate an Elixir UI deployable, boot it, and
-`curl -i http://localhost:4000/public` (or any public page). A `302` to `/login`
-or a `500` on the first GET is this landmine. The runtime gate is
-`test/e2e/auth-gate-ui-e2e.test.ts` (the `behavioral-ui-e2e.yml` /
-`*-oidc-e2e.yml` legs) — booting locally pre-empts it.
+**How to catch it locally.** Boot an Elixir UI deployable and
+`curl -i -b "session=$TOKEN" http://localhost:4000/public` (or any page). The
+runtime gate is `test/e2e/auth-gate-ui-e2e.test.ts`.
 
 ---
 
