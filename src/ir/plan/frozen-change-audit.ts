@@ -11,8 +11,9 @@
 import { AUDIT_KIND } from "../../util/builtin-type-names.js";
 import { withBuiltinsWhereLive } from "../enrich/builtin-hosting.js";
 import type { AggregateIR, BoundedContextIR, ObserverIR, OperationIR } from "../types/loom-ir.js";
-import type { LoweredOperationIR } from "../types/lowered.js";
+import { type LoweredOperationIR, loweredAggregate } from "../types/lowered.js";
 import { isChangeAudited, recordsChangeOf } from "./change-audit.js";
+import { observersOf } from "./observers.js";
 
 const recordsOnlyChanges = (agg: AggregateIR, o: ObserverIR): boolean =>
   o.body.length > 0 && o.body.every((st) => st.kind === "append" && recordsChangeOf(agg, st));
@@ -24,15 +25,17 @@ function auditedOp(op: OperationIR): OperationIR {
 
 function asAudited<A extends AggregateIR>(agg: A): A {
   if (agg.builtin || !isChangeAudited(agg)) return agg;
-  const kept = (agg.observers ?? []).filter((o) => !recordsOnlyChanges(agg, o));
-  const { observers: _lowered, ...rest } = agg;
-  return {
-    ...rest,
-    ...(kept.length > 0 ? { observers: kept } : {}),
+  const kept = observersOf(agg).filter((o) => !recordsOnlyChanges(agg, o));
+  const out: A = {
+    ...agg,
     operations: agg.operations.map((op) => (op.visibility === "public" ? auditedOp(op) : op)),
     creates: agg.creates?.map(auditedOp),
     destroys: agg.destroys?.map(auditedOp),
-  } as A;
+  };
+  const lowered = loweredAggregate(out);
+  if (kept.length > 0) lowered.observers = kept;
+  else delete lowered.observers;
+  return out;
 }
 
 /** `ctx` with each change-audited aggregate read as `audited`, and without the

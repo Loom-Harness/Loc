@@ -1,6 +1,7 @@
 {
   "AuditEntry": [
-    "lValue"
+    "lValue",
+    "nameRef"
   ],
   "DELETE": [],
   "File": [],

@@ -19,6 +19,11 @@ export type StmtIR = (
        *  is not the operation's own exposure gate (`validateDefaultDeny`) and
        *  not a client-evaluable action gate. */
       maskWriteOf?: string;
+      /** Set on the gate enrichment prepends where a `requires` or `when` looks
+       *  a row up by a `mask unless` field (`withLookupGates`, the same file).
+       *  It answers who may ask, not who may act, so it is no exposure gate
+       *  either. */
+      maskLookup?: true;
     }
   | { kind: "let"; name: string; expr: ExprIR; type: TypeIR }
   | ({

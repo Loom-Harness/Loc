@@ -10,12 +10,12 @@
 import { claimsHeader } from "./frame-ui.mjs";
 
 const NOBODY = "00000000-0000-4000-8000-00000000dead";
-const CLAIMS = claimsHeader({ id: "u-1", role: "clerk" });
+const CLERK = { id: "u-1", role: "clerk" };
 
 async function post(origin, path, body) {
   const r = await fetch(`${origin}/api${path}`, {
     method: "POST",
-    headers: { "content-type": "application/json", ...CLAIMS },
+    headers: { "content-type": "application/json", ...claimsHeader(CLERK) },
     body: JSON.stringify(body),
   });
   if (!r.ok) throw new Error(`POST ${path} → ${r.status} ${await r.text()}`);
@@ -28,7 +28,7 @@ export async function visitorProbe(browser, origin) {
   const owner = await post(origin, "/people", { name: "Ada" });
   const task = await post(origin, "/tasks", { title: "Glaze", level: "High", owner: owner.id });
 
-  const context = await browser.newContext({ locale: "de-DE", extraHTTPHeaders: CLAIMS });
+  const context = await browser.newContext({ locale: "de-DE", extraHTTPHeaders: claimsHeader(CLERK) });
   const page = await context.newPage();
   page.on("pageerror", (e) => why.push(`pageerror: ${e.message}`));
   page.on("dialog", (d) => d.accept());

@@ -9,6 +9,7 @@
 // wire golden it is diffed against moves.  This module is the one place that
 // knows the arrangement; dependency-free (fs only) like `registers.mjs`.
 
+import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
 import { cpSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -28,9 +29,10 @@ export function copyLocales(locales, destDir) {
 }
 
 /** Write `source` to `srcPath` and its translator tree beside it — what every
- *  runner does with a case before `ddd generate system <srcPath>`. */
+ *  runner does with a case before `ddd generate system <srcPath>`.  A model
+ *  that signs callers in without an `auth { … }` block gets the one-line one. */
 export function writeCaseSource(srcPath, source, locales) {
-  writeFileSync(srcPath, source);
+  writeFileSync(srcPath, withAuthBlock(source));
   copyLocales(locales, dirname(srcPath));
 }
 

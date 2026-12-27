@@ -64,12 +64,26 @@ export type SystemScope = { readonly kind: "system"; readonly why: string } & Mi
 /** Whoever a body runs for.  The entry point makes it and hands it to the body. */
 export type Caller<User> = PrincipalScope<User> | ReactionScope<User> | AnonymousScope;
 
+const settled = new WeakSet<object>();
+
+/** `value` as nobody can change it any more, the objects and lists in it included.  A
+ *  caller is who the entry said, for as long as its work lasts.  An instance of a class
+ *  (a `Decimal`, a `Date`) is left as it is. */
+function frozen<T>(value: T): T {
+  if (typeof value !== "object" || value === null || settled.has(value)) return value;
+  const made: unknown = Object.getPrototypeOf(value);
+  if (!Array.isArray(value) && made !== Object.prototype && made !== null) return value;
+  settled.add(value);
+  Object.values(value).forEach(frozen);
+  return Object.freeze(value);
+}
+
 export function principalScope<User extends object>(
   user: User,
   tenant: string | null,
   enteredFrom?: string | null,
 ): PrincipalScope<User> {
-  return { kind: "principal", user, tenant, enteredFrom } as PrincipalScope<User>;
+  return Object.freeze({ kind: "principal", user: frozen(user), tenant, enteredFrom }) as PrincipalScope<User>;
 }
 
 export function reactionScope<User extends object>(
@@ -78,17 +92,17 @@ export function reactionScope<User extends object>(
   why: string,
   enteredFrom?: string | null,
 ): ReactionScope<User> {
-  return { kind: "reaction", user, tenant, why, enteredFrom } as ReactionScope<User>;
+  return Object.freeze({ kind: "reaction", user: frozen(user), tenant, why, enteredFrom }) as ReactionScope<User>;
 }
 
 export function anonymousScope(): AnonymousScope {
-  return { kind: "anonymous" } as AnonymousScope;
+  return Object.freeze({ kind: "anonymous" }) as AnonymousScope;
 }
 
 export function tenantScope(tenant: string, why: string): TenantScope {
-  return { kind: "tenant", tenant, why } as TenantScope;
+  return Object.freeze({ kind: "tenant", tenant, why }) as TenantScope;
 }
 
 export function systemScope(why: string): SystemScope {
-  return { kind: "system", why } as SystemScope;
+  return Object.freeze({ kind: "system", why }) as SystemScope;
 }

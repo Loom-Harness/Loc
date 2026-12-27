@@ -1,18 +1,9 @@
 // Hand-written body the corpus ships for the node behavioural leg: it returns
 // domain objects, as a user's implementation would; the generated wrapper owns
 // their wire projection and the field masks.
-import { Employee } from "./employee";
-import type { User } from "../platform/auth/user-types";
-import type { EmployeeRepository } from "./employee.repository";
+import type { XFirstCtx, XFirstRequest, XFirstResult } from "./x-first-handler-contract";
 
-/** What the hand-written body reaches: this context's repositories (inside the
- *  handler's unit of work), the caller. */
-export interface XFirstCtx {
-  repositories: { employees: EmployeeRepository };
-  currentUser?: User;
-}
-
-export async function xFirstImpl(request: { n: string }, ctx: XFirstCtx): Promise<Employee | null> {
+export async function xFirstImpl(request: XFirstRequest, ctx: XFirstCtx): Promise<XFirstResult> {
   const found = await named(request.n, ctx);
   return found[0] ?? null;
 }

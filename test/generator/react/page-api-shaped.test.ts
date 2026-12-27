@@ -33,7 +33,7 @@ system Shop {
   resource orderState { for: Sales, kind: state, use: primary }
   deployable svc { platform: node, contexts: [Sales], dataSources: [orderState], serves: [SalesApi], port: 3000 }
   ui Web {
-    page P {
+    page P(id: Order id) {
       route: "/orders/:id"
       ${page}
     }

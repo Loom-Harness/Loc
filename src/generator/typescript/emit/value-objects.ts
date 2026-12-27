@@ -2,6 +2,7 @@ import type {
   BoundedContextIR,
   EnumIR,
   ExprIR,
+  FieldIR,
   TypeIR,
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
@@ -12,7 +13,14 @@ import { ruleCode, ruleText } from "../../_i18n/rule-text.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { barrel, NODE_MODULES } from "../layout.js";
-import { renderTsExpr, type TsRenderContext } from "../render-expr.js";
+import {
+  holdsDates,
+  ownValue,
+  ownValueOf,
+  readOnlyListType,
+  renderTsExpr,
+  type TsRenderContext,
+} from "../render-expr.js";
 import { type DomainTypeHome, domainTypesFrom, renderModuleType } from "../render-module-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
 import { T } from "../ts-symbols.js";
@@ -67,6 +75,7 @@ function renderValueObject(
   const exprCtx: TsRenderContext = { thisName: "this", ...domainTypesFrom(home) };
   const expr = (e: ExprIR): string => renderTsExpr(e, exprCtx);
   const type = (t: TypeIR): string => renderModuleType(t, home);
+  const fieldType = (t: TypeIR): string => readOnlyListType(type(t), t);
   // Explicit field declarations + constructor assignments, not TypeScript
   // parameter properties — the latter is non-erasable sugar the type
   // checker must desugar, which Node's `--experimental-strip-types` /
@@ -74,7 +83,8 @@ function renderValueObject(
   // (`ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX`); see docs/debugging.md
   // (the generated TypeScript must stay erasable). Semantically identical output otherwise.
   const fieldDecls = v.fields.map(
-    (f) => `  readonly ${DOMAIN_NAMES.ts.field(f.name)}: ${type(f.type)};`,
+    (f) =>
+      `  readonly ${DOMAIN_NAMES.ts.field(f.name)}${holdsDates(f.type) ? "!" : ""}: ${fieldType(f.type)};`,
   );
   // A constructor PARAMETER is a binding, so a field named after a reserved
   // word (`yield`, a strict-mode reserved word in every ES module) binds under
@@ -82,11 +92,24 @@ function renderValueObject(
   // a legal TS property (eval item 6, ruling D2).
   const ctorParams = v.fields.map(
     (f, i) =>
-      `    ${DOMAIN_NAMES.ts.binding(f.name)}: ${type(f.type)}${i < v.fields.length - 1 ? "," : ""}`,
+      `    ${DOMAIN_NAMES.ts.binding(f.name)}: ${fieldType(f.type)}${i < v.fields.length - 1 ? "," : ""}`,
   );
-  const ctorAssignments = v.fields.map(
-    (f) => `    this.${DOMAIN_NAMES.ts.field(f.name)} = ${DOMAIN_NAMES.ts.binding(f.name)};`,
-  );
+  // A date can be changed in place, so each read of one gives a new date.  An own
+  // property rather than a getter of the class: a copy, a comparison and
+  // `JSON.stringify` see it like any other field.
+  const dated = v.fields.filter((f) => holdsDates(f.type));
+  const dateProperty = (f: FieldIR): string =>
+    `{ enumerable: true, get: () => ${ownValue(DOMAIN_NAMES.ts.binding(f.name), f.type)} }`;
+  const ctorAssignments = v.fields.flatMap((f) => {
+    const [field, given] = [DOMAIN_NAMES.ts.field(f.name), DOMAIN_NAMES.ts.binding(f.name)];
+    const own = ownValue(given, f.type);
+    return holdsDates(f.type)
+      ? [
+          `    ${given} = ${own};`,
+          `    Object.defineProperty(this, ${JSON.stringify(field)}, ${dateProperty(f)});`,
+        ]
+      : [`    this.${field} = ${own};`];
+  });
   // Invariant violations throw DomainError, not a bare Error (S9): a VO
   // tripping on request input must surface through the ProblemDetails
   // taxonomy (400), never as an unclassified 500.
@@ -103,7 +126,8 @@ function renderValueObject(
     return `    ${check} throw new ${T.ValueObjectInvariantError}(${JSON.stringify(v.name)}, ${JSON.stringify(text)}${tail});`;
   });
   const derived = v.derived.map(
-    (d) => `  get ${DOMAIN_NAMES.ts.field(d.name)}(): ${type(d.type)} { return ${expr(d.expr)}; }`,
+    (d) =>
+      `  get ${DOMAIN_NAMES.ts.field(d.name)}(): ${type(d.type)} { return ${holdsDates(d.type) ? ownValueOf(expr(d.expr), d.expr, d.type) : expr(d.expr)}; }`,
   );
   const fns = v.functions.flatMap((fn) => {
     const params = fn.params
@@ -114,7 +138,11 @@ function renderValueObject(
     // from an aggregate's derived field), so they cannot be `private`.
     const head = `  ${lowerFirst(fn.name)}(${params}): ${type(fn.returnType)}`;
     if ("expr" in fn.body) {
-      return [`${head} { return ${expr(fn.body.expr)}; }`];
+      const { expr: value } = fn.body;
+      const text = expr(value);
+      return [
+        `${head} { return ${holdsDates(fn.returnType) ? ownValueOf(text, value, fn.returnType) : text}; }`,
+      ];
     }
     return [`${head} {`, renderTsStatements(fn.body.stmts, false, undefined, exprCtx), `  }`];
   });
@@ -138,24 +166,31 @@ function renderValueObject(
           "  static _fromStored(",
           ...ctorParams,
           `  ): ${v.name} {`,
-          `    return Object.assign(Object.create(${v.name}.prototype) as ${v.name}, {`,
+          `    ${dated.length > 0 ? "const stored =" : "return"} Object.assign(Object.create(${v.name}.prototype) as ${v.name}, {`,
           ...v.fields.map(
             (f) => `      ${DOMAIN_NAMES.ts.field(f.name)}: ${DOMAIN_NAMES.ts.binding(f.name)},`,
           ),
           "    });",
+          ...dated.map(
+            (f) =>
+              `    Object.defineProperty(stored, ${JSON.stringify(DOMAIN_NAMES.ts.field(f.name))}, ${dateProperty(f)});`,
+          ),
+          ...(dated.length > 0 ? ["    return stored;"] : []),
           "  }",
           "",
         ];
   // A serialized value object leaves its `internal` / `secret` fields out, so a
   // body that answers the instance itself discloses what the wire projection
   // does.  Persistence encodes field by field and is not affected.
+  // It also writes the model's name for a field the class spells another way.
   const readable = forApiRead(v.fields);
   const toJson =
-    readable.length === v.fields.length
+    readable.length === v.fields.length &&
+    v.fields.every((f) => DOMAIN_NAMES.ts.field(f.name) === f.name)
       ? []
       : [
           "  toJSON(): Record<string, unknown> {",
-          `    return { ${readable.map((f) => `${DOMAIN_NAMES.ts.field(f.name)}: this.${DOMAIN_NAMES.ts.field(f.name)}`).join(", ")} };`,
+          `    return { ${readable.map((f) => `${f.name}: this.${DOMAIN_NAMES.ts.field(f.name)}`).join(", ")} };`,
           "  }",
           "",
         ];
@@ -212,8 +247,11 @@ function fieldEquals(a: string, b: string, t: TypeIR): string {
         `${b}[__i]!`,
         t.element,
       )}))`;
-    case "optional":
-      return `(${a} === null || ${b} === null ? ${a} === ${b} : ${fieldEquals(a, b, t.inner)})`;
+    case "optional": {
+      // `tsc` forgets in the callback of a list's `every` that `b` is there.
+      const there = t.inner.kind === "array" ? `${b}!` : b;
+      return `(${a} === null || ${b} === null ? ${a} === ${b} : ${fieldEquals(a, there, t.inner)})`;
+    }
     default:
       return `${a} === ${b}`;
   }

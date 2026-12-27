@@ -13,6 +13,8 @@ history instead of on the model.
 **Decision.** `generate system` is a function of its inputs: the model, the
 `migrations/` chain and `locales/` beside it, and the output's `.loomignore`
 (the user's own pin file). It reads nothing it wrote on an earlier run.
+`generate system` also reads the hand-written files, only to refuse a forbidden
+import or cast; nothing it writes depends on them.
 
 - **Generated files** are written when their content differs from what is on
   disk.
@@ -42,8 +44,8 @@ explicit act. A missing hatch means the generated code that calls it cannot
 build, so the run refuses instead of producing a tree that fails later.
 
 **Affects.** `src/cli/commands/generate.ts` (the write plan, the summary,
-`--prune`, `ddd scaffold`); `src/util/hatch.ts`; every backend's extern
+`--prune`, `ddd scaffold`); `src/cli/hand-written.ts`; `src/util/hatch.ts`; every backend's extern
 emitters; `src/system/index.ts` (`SystemEmission.hatches`); `docs/tools.md`
 § Regeneration; `docs/extern.md`.
 
-**Enforced by:** `test/cli/hatch-preserve.test.ts`, `test/cli/regen-prune.test.ts`, `test/cli/regen-replay/node.test.ts`, `test/cli/regen-replay/dotnet.test.ts`, `test/cli/regen-replay/java.test.ts`, `test/cli/regen-replay/python.test.ts`, `test/cli/regen-replay/elixir.test.ts`
+**Enforced by:** `test/cli/hatch-preserve.test.ts`, `test/cli/hand-written-refusal.test.ts`, `test/cli/regen-prune.test.ts`, `test/cli/regen-replay/node.test.ts`, `test/cli/regen-replay/dotnet.test.ts`, `test/cli/regen-replay/java.test.ts`, `test/cli/regen-replay/python.test.ts`, `test/cli/regen-replay/elixir.test.ts`

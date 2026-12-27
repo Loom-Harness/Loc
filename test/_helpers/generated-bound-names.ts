@@ -377,8 +377,12 @@ export function deriveBoundNames(): Record<BoundTarget, BoundNames> {
           addTo(out.node, local, `${modulePath(m[2]!)}#${s.split(/\s+as\s+/)[0]}`);
         }
       }
-      for (const m of text.matchAll(/\btsNamed\(\s*"([^"]+)",\s*"(\w+)"(?:,\s*"(\w+)")?/g)) {
-        addTo(out.node, m[3] ?? m[2]!, `${m[1]}#${m[2]}`);
+      // The module is a string literal, a layout constant
+      // (`NODE_MODULES.provenance`) or a layout call (`authModule("oidc")`).
+      for (const m of text.matchAll(
+        /\btsNamed\(\s*(?:"([^"]+)"|([^\s",][^,\n]*?)),\s*"(\w+)"(?:,\s*"(\w+)")?/g,
+      )) {
+        addTo(out.node, m[4] ?? m[3]!, `${m[1] ?? m[2]}#${m[3]}`);
       }
       // Default imports, hand-written and as typed symbols (`tsDefault`).
       for (const m of text.matchAll(

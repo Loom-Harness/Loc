@@ -35,7 +35,7 @@
           "to": 20
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 204
         }
@@ -48,7 +48,7 @@
           "to": 30
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 204
         }
@@ -58,7 +58,7 @@
         "method": "GET",
         "path": "/api/any-over?over=5",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
@@ -68,13 +68,12 @@
         "method": "GET",
         "path": "/api/desks-over?over=5",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
       }
-    ],
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    ]
   },
   "behavioural": {
     "xfail": {

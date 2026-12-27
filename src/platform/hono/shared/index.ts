@@ -1,3 +1,4 @@
+import { judgeHandWritten } from "../../../generator/typescript/hand-written.js";
 import { NODE_FILES } from "../../../generator/typescript/layout.js";
 import { databaseEnvs, databaseOf, databasesOf } from "../../../ir/util/databases.js";
 // ---------------------------------------------------------------------------
@@ -54,6 +55,7 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
     capabilities: TARGET_CAPABILITIES.node,
     facts: TARGET_FACTS.node,
     skeletonShell: (input) => renderNodeShell(input, pins),
+    judgeHandWritten,
     emitProject({
       contexts,
       deployable,

@@ -17,8 +17,9 @@ import { describe, expect, it } from "vitest";
 import { translateBreakpoint } from "../../src/dap/breakpoints.js";
 import { resolveFrame, type SourceMap } from "../../src/trace/resolve.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { asRoot } from "../_helpers/versioned.js";
 
-const SOURCE = `
+const SOURCE = asRoot(`
 system Field {
   subdomain Ops {
     context Work has handlers {
@@ -44,7 +45,7 @@ system Field {
 
   deployable api { platform: node contexts: [Work] dataSources: [workState] serves: WorkApi port: 3000 }
 }
-`;
+`);
 
 const lineOf = (needle: string): number =>
   SOURCE.split("\n").findIndex((l) => l.includes(needle)) + 1;

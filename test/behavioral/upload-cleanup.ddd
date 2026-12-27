@@ -5,6 +5,7 @@
 // state and the workflow's stream are each the one holder of theirs.
 system UploadCleanup {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     context Work has handlers {
       valueObject Attach { note: string  file: File }

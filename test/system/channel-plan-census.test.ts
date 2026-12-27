@@ -117,9 +117,6 @@ const LEDGER: Record<string, Record<string, Row>> = {
     },
     "durable-gate": { count: 1, waiver: OUTBOX_CAPTURE },
   },
-  "src/generator/typescript/emit/schema.ts": {
-    "durable-gate": { count: 1, waiver: OUTBOX_CAPTURE },
-  },
   "src/platform/hono/shared/emit.ts": { "durable-gate": { count: 1, waiver: OUTBOX_CAPTURE } },
   "src/platform/hono/shared/workflow-builder.ts": {
     "durable-set": { count: 3, waiver: OUTBOX_CAPTURE },

@@ -36,6 +36,7 @@
     "test:hono-openapi": "LOOM_HONO_OPENAPI=1 vitest run test/e2e/hono-openapi-document.test.ts",
     "test:conformance-gate": "LOOM_CONFORMANCE_GATE=1 vitest run test/conformance/exit-proof.test.ts",
     "test:leaks": "cd test/behavioral && node run-leaks.mjs",
+    "test:ambient-caller": "cd test/behavioral && node run-ambient-caller.mjs",
     "test:leaks-mikroorm": "cd test/behavioral && LOOM_SWEEP_PERSISTENCE=mikroorm node run-leaks.mjs",
     "test:conform-corpus": "cd test/behavioral && node run-conform.mjs",
     "test:skeleton-form-c": "LOOM_SKELETON_FORM_C=1 vitest run test/conformance/skeleton-form-c.test.ts",

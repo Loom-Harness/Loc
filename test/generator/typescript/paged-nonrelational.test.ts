@@ -61,7 +61,7 @@ system P {
 
 /** The paged signature tail + return type every caller assumes. */
 const sig = (name: string, param: string, agg: string) =>
-  `async ${name}(${param}, page: number, pageSize: number, sort: string, dir: string): Promise<{ items: Stored${agg}[]; page: number; pageSize: number; total: number; totalPages: number }>`;
+  `async ${name}(${param}, page: number, pageSize: number, sort: string, dir: string): Promise<{ items: Loaded${agg}[]; page: number; pageSize: number; total: number; totalPages: number }>`;
 
 for (const [label, persistence] of [
   ["drizzle (default)", ""],

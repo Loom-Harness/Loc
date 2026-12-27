@@ -73,11 +73,13 @@ import {
   readPolicy,
   seedCoverage,
   seedFormSpec,
+  signedIn,
   withThemeFont,
 } from "./form-spec-ui.mjs";
 import { claimsHeader, frameProbe, navGateProbe } from "./frame-ui.mjs";
 import { historyProbe } from "./history-ui.mjs";
 import { instanceViewProbe } from "./instance-view-ui.mjs";
+import { reactCompileProbe } from "./react-compile-ui.mjs";
 import { stateTypesProbe } from "./state-types-ui.mjs";
 import { orgSwitchProbe } from "./org-switch-ui.mjs";
 import { scaffoldFrameProbe } from "./scaffold-frame-ui.mjs";
@@ -88,7 +90,7 @@ import { judgeMoneyCompare, MONEY_COMPARE_ROUTE } from "./money-compare-ui.mjs";
 import { judgeSortOrder, SORT_ORDER_ROUTE } from "./sort-order-ui.mjs";
 import { judgeStringUnits, STRING_UNITS_ROUTE } from "./string-units-ui.mjs";
 import { NUMERIC_FIELDS, numericSeedBody } from "./numeric-ui-contract.mjs";
-import { startLoginIssuer } from "./oidc-mock.mjs";
+import { startLoginIssuer, startMockIssuer } from "./oidc-mock.mjs";
 import {
   buildFrontend,
   buildServerModule,
@@ -380,6 +382,26 @@ async function frameUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "react-compile"` — the pages of `react-compile-ui/main.ddd` on
+ *  the built app (`react-compile-ui.mjs`). */
+async function reactCompileUiProbe(origin) {
+  const name = "react compile probe: the pages compute what the model says";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    why.push(...(await reactCompileProbe(page, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 /** `textProbe: "instance-view"` — a started workflow's `InstanceView` page on
  *  the built app (`instance-view-ui.mjs`). */
 async function instanceViewUiProbe(origin) {
@@ -605,7 +627,7 @@ async function formSpecProbe(origin, themeFont) {
   const why = [];
   try {
     const before = await seedFormSpec(origin);
-    const page = await browser.newPage();
+    const page = await browser.newPage({ extraHTTPHeaders: signedIn() });
     const errors = [];
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     why.push(...(await judgeCreatePrefill(browser, origin)));
@@ -747,6 +769,7 @@ async function runCase(c) {
     let port = 0;
     // The `localDisk` store of the upload case writes under the case's own dir.
     if (c.textProbe === "upload-time") process.env.UPLOADS_DIR = join(workDir, "uploads");
+    if (c.textProbe === "react-compile") process.env.TASK_FILES_DIR = join(workDir, "uploads");
     if (c.oidcLogin) {
       issuer = await startLoginIssuer();
       port = await freePort();
@@ -757,12 +780,10 @@ async function runCase(c) {
         SECURE_TRANSPORT: "off",
       });
     }
-    // A `devStub` case boots its `auth: required` backend on the generated dev
-    // stub, so the browser's `x-dev-claims` picks the session principal.
-    const { startServer } = await buildServerModule(deplDir, workDir, {
-      oidc: !!c.oidcLogin,
-      devStub: !!c.devStub,
-    });
+    // A `signedIn` case has no login page: the browser sends a signed token
+    // with every request, which picks the session principal.
+    if (c.signedIn) issuer = await startMockIssuer();
+    const { startServer } = await buildServerModule(deplDir, workDir);
     server = await startServer({ distDir, port });
     process.stdout.write(`    stack on :${server.port}\n`);
 
@@ -803,6 +824,16 @@ async function runCase(c) {
           await stateTypesUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "state types probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "react-compile") {
+        results.push(
+          await reactCompileUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "react compile probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),

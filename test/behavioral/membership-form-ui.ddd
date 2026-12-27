@@ -9,6 +9,7 @@ system MembershipForm {
     clerk
   }
   user { id: string  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org { membership using Member(manage: membersManage, founderRole: owner) }

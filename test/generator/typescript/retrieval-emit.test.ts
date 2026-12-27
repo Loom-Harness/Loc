@@ -4,9 +4,9 @@
 // `.limit()/.offset()`, returning the hydrated aggregate array.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import { generateBackendFiles, generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 import { withPlurals } from "../../_helpers/plurals.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const SRC = `
   context Sales {
@@ -29,7 +29,7 @@ describe("typescript generator — retrieval", () => {
 
     // Method signature: retrieval params + optional page arg, returns array.
     expect(repo).toMatch(
-      /async findActiveInRegion\(region: string, page\?: \{ offset\?: number; limit\?: number \}\): Promise<StoredCustomer\[\]>/,
+      /async findActiveInRegion\(region: string, page\?: \{ offset\?: number; limit\?: number \}\): Promise<LoadedCustomer\[\]>/,
     );
     // where → the composed criteria, same Drizzle shape as a find filter.
     expect(repo).toMatch(

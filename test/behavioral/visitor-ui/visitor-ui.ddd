@@ -16,6 +16,7 @@
 // React with the `shadcn` pack only: a frozen target keeps what it rendered.
 system VisitorUi {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Work {
     context Tasks has handlers {

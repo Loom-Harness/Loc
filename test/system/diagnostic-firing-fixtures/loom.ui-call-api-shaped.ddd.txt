@@ -8,7 +8,7 @@ system S {
   deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
   ui Web {
     framework: react
-    page Board { route: "/board/:id" action go() { match await Order.confirm() { } } body: Stack { Button { "Go", onClick: go } } }
+    page Board(id: Order id) { route: "/board/:id" action go() { match await Order.confirm() { } } body: Stack { Button { "Go", onClick: go } } }
   }
   deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
 }

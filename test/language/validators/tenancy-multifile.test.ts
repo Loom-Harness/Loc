@@ -11,9 +11,10 @@ import { NodeFileSystem } from "langium/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { loadProject } from "../../../src/language/project-loader.js";
+import { asRoots } from "../../_helpers/versioned.js";
 
 function writeProject(rootDir: string, files: Record<string, string>): void {
-  for (const [rel, content] of Object.entries(files)) {
+  for (const [rel, content] of Object.entries(asRoots(files))) {
     const full = path.join(rootDir, rel);
     fs.mkdirSync(path.dirname(full), { recursive: true });
     fs.writeFileSync(full, content, "utf8");

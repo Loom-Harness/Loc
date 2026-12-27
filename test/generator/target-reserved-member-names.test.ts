@@ -26,7 +26,6 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import {
   escapePythonIdent,
   pythonIdent,
@@ -38,6 +37,7 @@ import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/g
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { uncheckedInt } from "../_helpers/unchecked-int.js";
+import { validate } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -504,7 +504,7 @@ describe("node + react: JS/TS reserved words as field / parameter names", async 
       "const inClassCriterion = (class_: string) => eq(schema.things.class, class_);",
     );
     expect(repo).toContain(
-      "  async findByClass(class_: string, new_: number, page?: { offset?: number; limit?: number }): Promise<StoredThing[]> {",
+      "  async findByClass(class_: string, new_: number, page?: { offset?: number; limit?: number }): Promise<LoadedThing[]> {",
     );
     expect(repo).toContain("eq(schema.things.class, class_), gte(schema.things.new, new_)");
     expect(repo).toContain(".where(inClassCriterion(class_))");
@@ -554,7 +554,7 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
     expect(find("c/note.ts")).toContain("  public retitle(next: string): void {");
     expect(find("c/note.ts")).toContain("    const t = next;");
     expect(find("c/note.repository.ts")).toContain(
-      "  async findByTitle(title: string, page?: { offset?: number; limit?: number }): Promise<StoredNote[]> {",
+      "  async findByTitle(title: string, page?: { offset?: number; limit?: number }): Promise<LoadedNote[]> {",
     );
   });
 });

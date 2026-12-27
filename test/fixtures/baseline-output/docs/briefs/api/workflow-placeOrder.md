@@ -16,8 +16,8 @@ Each check runs only when the ones before it pass; the first refusal answers.
 
 ### Order (insert, update)
 
-- Invariant `lines.count > 0` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Orders.Order.rule.confirmedOrderMustHaveLines`.
-- Invariant `customerId check customerId.trim().length > 0` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Orders.Order.rule.customerIdIsRequired`.
+- Invariant `lines.count > 0` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Orders.Order.rule.confirmedOrderMustHaveLines` when the request's own values break it — a body that breaks it is a bug: 500, and the response does not name the rule.
+- Invariant `customerId check customerId.trim().length > 0` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Orders.Order.rule.customerIdIsRequired` when the request's own values break it — a body that breaks it is a bug: 500, and the response does not name the rule.
 - `OrderLine.productId` must name an existing `Product` row — 422 `problem.dangling-reference` otherwise.
 
 The whole body commits in one transaction: a refusal part-way leaves none of its writes.

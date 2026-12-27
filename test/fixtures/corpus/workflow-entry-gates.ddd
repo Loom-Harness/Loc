@@ -12,7 +12,8 @@
 // The `test e2e` principal is the role `agent` (`id` `u1`).
 system WorkflowEntryGates {
   roles { agent manager visitor }
-  user { id: string  role: string }
+  // `grade` is an enum of the domain, which the token verifier names.
+  user { id: string  role: string  grade: Grade? }
   auth {
     enforcement: opt
     oidc {
@@ -24,6 +25,8 @@ system WorkflowEntryGates {
 
   subdomain Ops {
     context Desk has handlers {
+      enum Grade { junior senior }
+
       // Only a manager deletes.
       aggregate Ledger is optimisticallyConcurrent {
         label: string
