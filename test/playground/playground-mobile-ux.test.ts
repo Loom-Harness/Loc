@@ -44,14 +44,14 @@ describe("mobile menu auto-close — App.tsx app-shell", () => {
     );
   });
 
-  it("shadcn: useEffect on location.pathname calls setOpened(false)", async () => {
+  it("shadcn: a change of the path calls setOpened(false)", async () => {
     // The shadcn pack ships in the storybook example; its scaffolded ui renders
     // the pack's `Frame`, which owns the collapsed menu.
     const files = await buildFiles("web/src/examples/storybook-shadcn.ddd");
     const key = [...files.keys()].find((k) => k.endsWith("/src/components/ui/frame.tsx"));
     expect(key, "a scaffolded shadcn ui emits the Frame component").toBeDefined();
     expect(files.get(key!)!).toMatch(
-      /React\.useEffect\(\(\) => \{\s*setOpened\(false\);\s*\}, \[location\.pathname\]\)/,
+      /if \(shownAt !== pathname\) \{\s*setShownAt\(pathname\);\s*setOpened\(false\);/,
     );
   });
 });
