@@ -43,6 +43,7 @@ export async function run() {
     const inner = createInProcessTransport();
     const sent = [];
     const broker = { ...inner, publish: async (address, envelope) => { sent.push({ address, envelope }); await inner.publish(address, envelope); } };
+    process.env.SCRAPE_TOKEN = "scrape";
     const booted = await bootApp(drizzle(pglite, { schema }), { verifier: "dev-stub", channelTransport: () => broker });
     stop = booted.stop;
     const q = async (sql) => (await pglite.query(sql)).rows;
@@ -76,7 +77,10 @@ export async function run() {
     };
     check("an envelope that names no sender gives no user", (await replay(1, { sentfrom: undefined })) !== "ann", await notes());
     check("one sent from another tenant gives no user", (await replay(2, { sentfrom: "${OTHER}" })) !== "ann", await notes());
-    check("every reaction ran", (await notes()).length === 3, await notes());
+    await replay(3, { sentfrom: undefined });
+    check("every reaction ran", (await notes()).length === 4, await notes());
+    const metrics = await (await booted.app.fetch(new Request("http://x/metrics", { headers: { authorization: "Bearer scrape" } }))).text();
+    check("each envelope with no sender is counted", /domain_faults_total\\{kind="envelope_sender_unknown"\\} 2/.test(metrics), metrics.split("\\n").filter((l) => l.startsWith("domain_faults")));
   } finally {
     await stop();
     await pglite.close();
