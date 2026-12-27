@@ -5,6 +5,7 @@
 // body-walker.ts; it consumes the FormOfState records the form
 // primitives push onto the walk sink.
 
+import { testedInActions } from "../../../ir/plan/api-answers.js";
 import type {
   ActionIR,
   DerivedIR,
@@ -429,6 +430,7 @@ function renderPageModule(
   let usesNavigateForActions = false;
   if (actions.length > 0 && usedActions && usedActions.size > 0) {
     const actx: WalkContext = {
+      actionTests: testedInActions(actions),
       target: tsxTarget,
       storeReserved,
       ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
@@ -758,7 +760,7 @@ function renderPageModule(
   // import can be decided by scanning it — see `decimalImportFor`.
   // An action reads the loaded record too, so it is declared below the guard
   // that narrows it.
-  const pending = pendingReadGuard(dataBindings, `${tsx}${actionLines}`);
+  const pending = pendingReadGuard(dataBindings);
   const tail = pending
     ? `${titleEffect}${route.guard}${gate.guard}${pending}${actionLines}`
     : `${actionLines}${titleEffect}${route.guard}${gate.guard}`;
@@ -1287,6 +1289,7 @@ function renderComponentModule(
   let usesNavigateForActions = false;
   if (actions.length > 0 && usedActions && usedActions.size > 0) {
     const actx: WalkContext = {
+      actionTests: testedInActions(actions),
       target: tsxTarget,
       storeReserved,
       ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
@@ -1556,7 +1559,7 @@ function renderComponentModule(
   // the page shell's `belowImports` contract, applied here for the same reason
   // (a `Decimal` can come from a cast or an intrinsic, not just a money state
   // field, and only the rendered text knows).
-  const pending = pendingReadGuard(dataBindings, `${tsx}${actionLines}`);
+  const pending = pendingReadGuard(dataBindings);
   const belowImports = `${propsType}${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${name}(${propDestructure}) {
 ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${stateLines}${derivedLines}${apiHookDecls}${pending}${actionLines}  return (
@@ -1716,24 +1719,19 @@ function collectExprRefs(expr: ExprIR, out: Set<string>): void {
   });
 }
 
-/** A read the body dereferences (`task.data.title`, the handle of a `use`)
- *  has no record until it answers: the page shows nothing until then, and the
- *  read's own message if it fails.  A read the body already tests is left to
- *  the body. */
-function pendingReadGuard(bindings: Map<string, DataBinding>, source: string): string {
+/** What the page does about the reads its elements do not answer for
+ *  (`DataBinding.waits`): an action needs the answer, so the page is shown once it
+ *  is there; and a failed read that nothing on the page tests shows its message. */
+function pendingReadGuard(bindings: ReadonlyMap<string, DataBinding>): string {
   return [...bindings.values()]
-    .map((b) => b.varName)
-    .filter((v) => {
-      const data = `(?<![\\w.])${v}\\.data`;
-      return (
-        new RegExp(`${data}\\.`).test(source) &&
-        !new RegExp(`${data}(\\?| &&| != null)`).test(source)
-      );
+    .map(({ varName: v, waits, testsFailure }) => {
+      const message = `<p role="alert">{${v}.error.message}</p>`;
+      if (waits === "answer")
+        return `  if (${v}.data === undefined) return ${v}.error ? ${message} : null;\n`;
+      return waits === "failure" && !testsFailure
+        ? `  if (${v}.data === undefined && ${v}.error) return ${message};\n`
+        : "";
     })
-    .map(
-      (v) =>
-        `  if (!${v}.data) return ${v}.error ? <p role="alert">{${v}.error.message}</p> : null;\n`,
-    )
     .join("");
 }
 

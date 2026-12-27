@@ -92,9 +92,10 @@ import {
 import { giveUp, giveUpText, wrapLoneRootComment } from "./give-up.js";
 import { localizedModelText } from "./i18n-emit.js";
 import { storeMemberLocal } from "./js-target-helpers.js";
-import { emitUserComponent } from "./primitives/controls.js";
+import { emitUserComponent, renderQueryView } from "./primitives/controls.js";
 import { WALKER_PRIMITIVES } from "./registry.js";
 import { wirePackChromeImport } from "./render-primitive.js";
+import { readPartValue, viewOverAnswer } from "./shared/api-answer.js";
 import { describeReceiver, positionalArgs } from "./shared/args.js";
 import { wholeListFact } from "./shared/whole-list.js";
 import type {
@@ -638,6 +639,10 @@ export interface WalkEnv {
   /** Page name → route path, so an `Action`'s `then: navigate(<Page>,
    *  …)` effect targets the page's real declared route. */
   pageRoutes?: ReadonlyMap<string, string>;
+  /** Set where an action's statements render: the reads whose state the actions
+   *  test themselves (`testedInActions`).  The answer of any other read is there
+   *  when the action runs, because the page waits for it. */
+  actionTests?: ReadonlySet<string>;
   /** Page route → the gate a menu link to it evaluates (`navLinkGates`).  A
    *  `NavLink` whose route is here renders behind it and sets `usesCurrentUser`. */
   navGates?: ReadonlyMap<string, ExprIR>;
@@ -1103,6 +1108,8 @@ export function walk(
   // expressions (`WalkerTarget.renderTextContentOverride`).
   const text = ctx.target.renderTextContentOverride?.(expr, ctx);
   if (text !== undefined) return text;
+  const answer = viewOverAnswer(expr, ctx);
+  if (answer) return renderQueryView(answer.view, ctx, depth, answer);
   // A data read in child position renders as its access site, interpolated.
   const access = detectDataAccess(expr, ctx);
   if (access) {
@@ -1891,6 +1898,8 @@ export function emitHref(arg: ExprIR, ctx: WalkContext): string {
 export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
   const overridden = ctx.target.renderExprOverride?.(expr, ctx);
   if (overridden !== undefined) return overridden;
+  const readState = readPartValue(expr, ctx, (e) => emitExpr(e, ctx));
+  if (readState !== undefined) return readState;
   // A data read in expression position renders as its access site.
   const access = detectDataAccess(expr, ctx);
   if (access) {
