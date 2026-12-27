@@ -41,6 +41,8 @@ describe("runtime kit census", () => {
       if (f.startsWith("platform/outbox/")) continue;
       // The batch helpers ship with a drizzle project; checked below.
       if (f === "platform/batch.ts") continue;
+      // The comparison of a save with the stored rows ships with every project; checked below.
+      if (f === "platform/changes.ts") continue;
       // The test clock ships with a model whose tests move time; its
       // verbatim-copy check is in test/ir/test-clock.test.ts.
       if (f === "platform/test-clock.ts") continue;
@@ -126,6 +128,9 @@ describe("runtime kit census", () => {
         "~/platform/",
         "./",
       ),
+    );
+    expect(files.get("d/platform/changes.ts")).toBe(
+      readFileSync(join(root, "platform/changes.ts"), "utf8"),
     );
     expect(files.get("d/platform/batch.ts")).toBe(
       readFileSync(join(root, "platform/batch.ts"), "utf8"),

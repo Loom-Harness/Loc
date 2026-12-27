@@ -461,8 +461,7 @@ function containRowDeclLines(agg: EnrichedAggregateIR, rowVar: string, indent: s
   );
 }
 
-/** The statements of the tables below the root on MikroORM (`child-rows.ts`).  The stored rows are
- *  read outside the identity map: `upsertMany` sends nothing for a row the `em` manages. */
+/** The statements of the tables below the root on MikroORM (`child-rows.ts`). */
 function mikroChildWrites(ctx: EnrichedBoundedContextIR): ChildTableWrites {
   const rowOf = (table: ChildTable): string =>
     table.kind === "part"
@@ -478,8 +477,8 @@ function mikroChildWrites(ctx: EnrichedBoundedContextIR): ChildTableWrites {
     partRow: (part, varExpr, parentId) => partProjection(part, varExpr, ctx, parentId),
     stored: (table, owners) => {
       const owner = owners ? `{ $in: ${owners} }` : "aggregate.id as string";
-      const order = table.kind === "values" ? `, orderBy: { ordinal: "asc" }` : "";
-      return `await em.find(${rowOf(table)}, { ${ownerColumn(table)}: ${owner} }, { disableIdentityMap: true${order} })`;
+      const order = table.kind === "values" ? `, { orderBy: { ordinal: "asc" } }` : "";
+      return `await em.find(${rowOf(table)}, { ${ownerColumn(table)}: ${owner} }${order})`;
     },
     remove: (table, ids) => {
       const where =

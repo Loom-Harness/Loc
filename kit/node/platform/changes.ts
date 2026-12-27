@@ -8,11 +8,6 @@ export interface Changes<Stored, Row> {
   readonly removed: Stored[];
 }
 
-const isBytes = (value: unknown): value is Uint8Array => value instanceof Uint8Array;
-
-const sameBytes = (a: Uint8Array, b: Uint8Array): boolean =>
-  a.length === b.length && a.every((byte, at) => byte === b[at]);
-
 /** `value` as `JSON.stringify` reads it: a date or a decimal is its text. */
 const written = (value: unknown): unknown => {
   if (value === null || typeof value !== "object") return value ?? null;
@@ -26,7 +21,6 @@ const held = (value: object): [string, unknown][] =>
 /** Whether two column values are stored alike.  A value the driver spells another way than
  *  the aggregate counts as different, which costs a write and never loses one. */
 function same(a: unknown, b: unknown): boolean {
-  if (isBytes(a) || isBytes(b)) return isBytes(a) && isBytes(b) && sameBytes(a, b);
   const [one, other] = [written(a), written(b)];
   if (one === other) return true;
   if (one === null || other === null || typeof one !== "object" || typeof other !== "object") {
