@@ -1,3 +1,0 @@
-{
-  "test/generator/react/walker-field-toggle.test.ts#814d1d84f9 :: ir-differs": {"n": 3, "why": "re-keyed after the window-1A merge"}
-}

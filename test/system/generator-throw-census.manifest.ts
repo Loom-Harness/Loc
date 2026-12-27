@@ -1792,7 +1792,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "The name comes off a create, call, delete or save of the body, which lowering resolved in the body's own context; a cross-context one is refused before generation.",
   },
-  "src/platform/hono/shared/body-acts.ts#save": {
+  "src/platform/hono/shared/body-acts.ts#changedRow": {
     invariant:
       "The caller renders only a save with a write behind it, and a write is the row's create or an operation on it: the create is found among the save's writes, and an operation leaves a result here.",
   },
@@ -1835,7 +1835,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "a handler's result names an aggregate, a part of one or a projection; a workflow's rows go out through `answersRaw`",
   },
-  "src/platform/hono/shared/handler-history.ts#saveLines": {
+  "src/platform/hono/shared/handler-history.ts#savesLines": {
     invariant:
       "`parentFirstSaves` saves a row that a statement of the list created or changed since its last save, which `announcementPlan` records as a write of that save, or a created row a domain service was handed since, which `handedOnly` names and this function leaves out.",
   },

@@ -65,7 +65,7 @@ system RouteSys {
     page Beta { route: "${beta}" body: Stack { Heading { "Beta", level: 1 } } }
   }
   deployable api { platform: node, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 8080 }
-  deployable web { platform: web design: mantine, targets: api, ui: Console, port: 3001 }
+  deployable web { platform: web design: shadcn, targets: api, ui: Console, port: 3001 }
 }`);
 
 describe("loom.ui-page-route-collision", () => {
@@ -103,12 +103,12 @@ system ScaffoldRoute {
   api OpsApi has routes(of: Work)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
-  ui Console has scaffold(aggregates: [Job], api: [OpsApi]) {
+  ui Console has pages(of: [OpsApi]), home {
     page Dashboard { route: "${customRoute}" body: Stack { Heading { "D", level: 1 } } }
 ${extra}
   }
   deployable api { platform: node, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 8080 }
-  deployable web { platform: web design: mantine, targets: api, ui: Console, port: 3001 }
+  deployable web { platform: web design: shadcn, targets: api, ui: Console, port: 3001 }
 }`);
 
   it("exempts a scaffold `Home` yielding `/` to a user page", async () => {
@@ -137,7 +137,7 @@ system ThreeAtRoot {
     page Landing { route: "/" body: Stack { Heading { "L", level: 1 } } }
   }
   deployable api { platform: node, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 8080 }
-  deployable web { platform: web design: mantine, targets: api, ui: Console, port: 3001 }
+  deployable web { platform: web design: shadcn, targets: api, ui: Console, port: 3001 }
 }`);
     expect(found).toContain("loom.ui-page-route-collision");
   });

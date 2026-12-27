@@ -87,7 +87,7 @@ test("palette adds a primitive and writes it back to source", async ({ page }) =
   await page.getByTestId("doc-tab-builder").click();
   await expect(page.getByTestId("c4builder-canvas")).toBeVisible({ timeout: 15_000 });
 
-  // Click the Button chip → a default Button("Button") is added to the body's
+  // Click the Button chip → a default Button { "Button" } is added to the body's
   // top container.  Storybook's own buttons render their own labels, so a node
   // reading exactly "Button" is the newly added one.
   const newButton = page.getByTestId("c4node-Button").filter({ hasText: "Button" });
@@ -220,8 +220,8 @@ const MATCH_SOURCE = `system S {
   ui U {
     page P {
       body: match {
-        1 == 1 => Text("zero")
-        2 == 2 => Text("one")
+        1 == 1 => Text { "zero" }
+        2 == 2 => Text { "one" }
       }
     }
   }
@@ -258,9 +258,9 @@ test("adds a match arm from the canvas and writes it back to source", async ({ p
 const BUTTON_HANDLER_SOURCE = `system S {
   ui U {
     page P {
-      body: Button("Save", onClick: e => {
+      body: Button { "Save", onClick: e => {
         save(e)
-      })
+      } }
     }
   }
 }`;
@@ -289,9 +289,9 @@ test("a Button's onClick handler is an editable nested lambda", async ({ page })
 const HANDLER_SOURCE = `system S {
   ui U {
     page P {
-      body: Table(rows: orders, onRowClick: r => {
+      body: Table { rows: orders, onRowClick: r => {
         select(r.id)
-      }, Column("ID", o => Text(o.id)))
+      }, Column { "ID", o => Text { o.id } } }
     }
   }
 }`;
@@ -397,7 +397,7 @@ const OP_SOURCE = `system S {
       operation deposit(n: decimal) { }
       operation withdraw(n: decimal) { } }
   }
-  ui U { page P { body: OperationForm(of: Account) } }
+  ui U { page P { body: OperationForm { of: Account } } }
 }`;
 
 test("OperationForm: offers the bound aggregate's operations as a dropdown", async ({ page }) => {
@@ -420,7 +420,7 @@ test("OperationForm: offers the bound aggregate's operations as a dropdown", asy
   await expect(page.getByText("Source has syntax errors")).toHaveCount(0);
 });
 
-const DRAG_SOURCE = `system S { ui U { page P { body: Stack(Text("a")) } } }`;
+const DRAG_SOURCE = `system S { ui U { page P { body: Stack { Text { "a" } } } } }`;
 
 test("drags a palette primitive onto the canvas", async ({ page }) => {
   await page.goto("/");
@@ -458,7 +458,7 @@ test("refuses a drop beside the page's root container", async ({ page }) => {
   await expect(page.getByTestId("c4node-Button")).toHaveCount(0);
 });
 
-const REORDER_SOURCE = `system S { ui U { page P { body: Stack(Text("first"), Text("second")) } } }`;
+const REORDER_SOURCE = `system S { ui U { page P { body: Stack { Text { "first" }, Text { "second" } } } } }`;
 
 test("drag-reorders sibling nodes and writes the new order back", async ({ page }) => {
   await page.goto("/");
@@ -484,7 +484,7 @@ const STATE_SOURCE = `system S {
   ui U {
     page P {
       state { step: int = 0 }
-      body: CreateForm(of: Order)
+      body: CreateForm { of: Order }
     }
   }
 }`;
@@ -519,9 +519,9 @@ test("edits a page's state fields from the State panel", async ({ page }) => {
 const LET_SOURCE = `system S {
   ui U {
     page P {
-      body: Button("Go", onClick: e => {
+      body: Button { "Go", onClick: e => {
         let total = 1 + 2
-      })
+      } }
     }
   }
 }`;
@@ -555,7 +555,7 @@ const ENUM_STATE_SOURCE = `system S {
   ui U {
     page P {
       state { status: OrderStatus }
-      body: Text("hi")
+      body: Text { "hi" }
     }
   }
 }`;
@@ -586,9 +586,9 @@ const ENUM_ASSIGN_SOURCE = `system S {
   ui U {
     page P {
       state { status: OrderStatus = New }
-      body: Button("Confirm", onClick: e => {
+      body: Button { "Confirm", onClick: e => {
         status := New
-      })
+      } }
     }
   }
 }`;
@@ -620,12 +620,12 @@ test("offers enum cases for an assignment whose target is an enum state field", 
 
 const NAV_SOURCE = `system S {
   ui U {
-    page Home { body: Text("home") }
-    page Console { body: Text("console") }
+    page Home { body: Text { "home" } }
+    page Console { body: Text { "console" } }
     page Orders {
-      body: Button("Go", onClick: e => {
+      body: Button { "Go", onClick: e => {
         navigate(Home)
-      })
+      } }
     }
   }
 }`;

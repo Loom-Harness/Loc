@@ -1,3 +1,3 @@
 {
-  "test/behavioral/history-ui.ddd :: ir-differs": {"n": 12, "why": "the Trail page's body (QueryView, two Text, Timeline): a UI builder call lowers to a component record rec:<Primitive> where the pass types a slot; and the `forbidden: null` arm of the scaffolded History section: the pass types a bare `null` never?, the IR's untyped null literal carries the string placeholder; plus the frame the scaffold writes: its Frame / Nav / NavSection / NavLink / Anchor / Group builder calls lower to a component record rec:<Primitive> where the pass types a slot"}
+  "test/behavioral/history-ui.ddd :: ir-differs": {"n": 1, "why": "`null` literals (the pass types them never?): the IR, which has no type for \"no value\", carries its string placeholder"}
 }

@@ -239,7 +239,7 @@ function owesOf(sys: SystemIR, ctx: BoundedContextIR, body: Stated): Owed[] {
     body.statements,
     ctx,
   ).guarded.values())
-    for (const row of written) {
+    for (const { name: row } of written) {
       tenantFields.set(row, tenantField);
       if (!namesOwnTenant(org, row, tenantField)) rows.set(row, (rows.get(row) ?? 0) + 1);
     }

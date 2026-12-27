@@ -35,20 +35,9 @@ system Shop {
         Button { "cm", onClick: Cart.fixed }
       }
     }
-    page Detail(id: Order id) {
-      route: "/o/:id"
-      state { message: string = "" }
-      action go() {
-        match await ShopApi.Order.confirm() {
-          Order begin => { message := begin.code }
-          Rejected member => { message := member.reason }
-        }
-      }
-      body: Stack { Text { message }, Button { "go", onClick: go } }
-    }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: App { ShopApi: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: App port: 3005 }
 }
 
 language Domain {

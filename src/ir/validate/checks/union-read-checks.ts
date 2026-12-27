@@ -47,6 +47,7 @@ import type {
 import { eachContextBody, entryName } from "../../util/bodies.js";
 import { forEachModelExpr } from "../../util/model-exprs.js";
 import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 function variantsOf(t: TypeIR): string {
@@ -69,7 +70,7 @@ function errorArmsOf(t: TypeIR): string {
 }
 
 function receiverLabel(e: ExprIR): string {
-  return e.kind === "ref" ? e.name : "the value";
+  return e.kind === "ref" ? writtenName(e) : "the value";
 }
 
 export function validateUnionReads(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
@@ -174,7 +175,7 @@ export function validateUnionReads(loom: EnrichedLoomModel, diags: LoomDiagnosti
               severity: "error",
               code: "loom.union-read-undiscriminated",
               message: diagMessage("loom.union-read-undiscriminated#op-call", {
-                receiver: st.target,
+                receiver: writtenName(st),
                 op: st.op,
                 variants: variantsOf(t),
               }),

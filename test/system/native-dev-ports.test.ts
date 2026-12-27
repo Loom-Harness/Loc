@@ -14,7 +14,6 @@ import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { livePages } from "../_helpers/live-pages.js";
 import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
 
 const API_PORT = 4105;
@@ -23,11 +22,7 @@ const WEB_PORT = 4106;
 function model(backend: string, frontend?: { framework: string; design?: string }): string {
   // Feliz is its own deployable platform; every other framework renders on `web`.
   const felizHost = frontend?.framework === "feliz";
-  // Every scaffolded ui needs its aggregate's routes served; only the reference
-  // pair also names the api its scaffold reads through.
-  const referencePair = frontend?.framework === "react" && frontend.design === "shadcn";
-  return livePages(
-    bindUiApis(`
+  return bindUiApis(`
   system Clinic {
     subdomain Care {
       context Scheduling has handlers {
@@ -41,7 +36,7 @@ function model(backend: string, frontend?: { framework: string; design?: string 
     ${
       frontend
         ? `api CareApi has routes(of: Care)
-    ui Front has scaffold(subdomains: [Care]${referencePair ? ", api: [CareApi]" : ""}) {${felizHost ? "" : ` framework: ${frontend.framework}`} }`
+    ui Front {${felizHost ? "" : ` framework: ${frontend.framework}`} page Home { route: "/" body: Text { "Clinic" } } }`
         : ""
     }
     deployable api {
@@ -57,8 +52,7 @@ function model(backend: string, frontend?: { framework: string; design?: string 
         : ""
     }
   }
-`),
-  );
+`);
 }
 
 /** The `PORT ?? <n>` / `PORT || "<n>"` default a native run falls back to. */

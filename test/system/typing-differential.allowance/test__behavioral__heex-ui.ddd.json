@@ -1,3 +1,0 @@
-{
-  "test/behavioral/heex-ui.ddd :: ir-differs": {"n": 32, "why": "UI page-body builder calls (Heading / Text / Stack / QueryView) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation; plus the `Action { x.bump }` operation references and the `DestroyForm { of: Lock }` aggregate reference and the scaffold-synthesised page member chains (no source text), which lowering keeps as the string placeholder and the pass types never"}
-}
