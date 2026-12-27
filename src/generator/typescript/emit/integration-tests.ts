@@ -39,7 +39,7 @@ import { escapeTsIdent, lowerFirst } from "../../../util/naming.js";
 import { repoVerbMethod, repoVerbOpAt } from "../../../util/repository-contract.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import { ref } from "../../_imports/symbol.js";
-import { tsNamed } from "../../_imports/ts.js";
+import { refType, tsNamed } from "../../_imports/ts.js";
 import { coerceTestArgs, testRepoReadParams } from "../../_test/arg-coercion.js";
 import { renderTestPrincipal } from "../../_test/principal-target.js";
 import { gateNames } from "../gates-builder.js";
@@ -50,8 +50,8 @@ import {
   NODE_MODULES,
   repositoryModule,
 } from "../layout.js";
-import { openOnWork } from "../open-repository.js";
-import { renderTsExpr } from "../render-expr.js";
+import { openOnWork, repositoryRef } from "../open-repository.js";
+import { renderModuleExpr } from "../render-module-expr.js";
 import { T } from "../ts-symbols.js";
 import {
   collectTestHelperUses,
@@ -60,10 +60,11 @@ import {
   renderExplicitMatcher,
   renderRejection,
   renderTestExpr,
+  TEST_BODY_SLOTS,
   TEST_PRINCIPAL_CALL,
   TS_PRINCIPAL,
   TS_TEST_LITERAL,
-  testBodyValueImports,
+  testBodyCtx,
 } from "./tests.js";
 
 /** A repository find on `agg` named `name`, or undefined. */
@@ -269,7 +270,7 @@ function renderStmt(
           : coerceTestArgs(
               testRepoReadParams(find.member, find.aggName, ctx),
               find.args,
-              (a) => renderTsExpr(a),
+              (a) => renderModuleExpr(a, testBodyCtx(ctx)),
               TS_TEST_LITERAL,
             ).join(", ");
         const read = `await ${repoHandle(find.aggName)}.${find.method}(${args})`;
@@ -281,7 +282,10 @@ function renderStmt(
         return [`const { result: ${escapeTsIdent(s.name)} } = ${call.act};`];
       }
       const { before, expr } = actsAhead(s.expr, acting);
-      return [...before, `const ${escapeTsIdent(s.name)} = ${renderTsExpr(expr)};`];
+      return [
+        ...before,
+        `const ${escapeTsIdent(s.name)} = ${renderModuleExpr(expr, testBodyCtx(ctx))};`,
+      ];
     }
     case "expression": {
       // A mutating operation on a let-bound aggregate instance → RELOAD fresh,
@@ -301,7 +305,7 @@ function renderStmt(
         ];
       }
       const { before, expr } = actsAhead(s.expr, acting);
-      return [...before, `${renderTsExpr(expr)};`];
+      return [...before, `${renderModuleExpr(expr, testBodyCtx(ctx))};`];
     }
     case "expect": {
       const { before, expr } = actsAhead(s.expr, acting);
@@ -426,9 +430,6 @@ export function renderContextIntegrationTest(
       ctx.repositories.some((r) => r.aggregateName === a.name) &&
       bodyStr.includes(`${repoHandle(a.name)}.`),
   );
-  // Value objects, enums, `Ids` and `Decimal` the body constructs or names —
-  // the same body-derived set the aggregate-level unit tests import.
-  const value = testBodyValueImports(bodyStr, ctx);
   // A context that runs workflows wires the SYNCHRONOUS in-process dispatcher
   // so a `save`'s emitted event fires its reactors inline (a placed order
   // reserves stock before the next read) — when the deployable emits one;
@@ -436,26 +437,14 @@ export function renderContextIntegrationTest(
   // `createInProcessDispatcher` does not exist, so the no-op stands in.
   const cascade = ctx.workflows.length > 0 && opts.inProcessDispatcher;
 
-  const lines: string[] = [];
-  lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import { describe, it, expect, beforeAll } from "vitest";`);
-  lines.push(...value.decimal);
-  lines.push(`import { Pool } from "pg";`);
-  lines.push(`import { TransactionRollbackError } from "drizzle-orm";`);
-  lines.push(`import { drizzle } from "drizzle-orm/node-postgres";`);
-  lines.push(
-    `import { migrate } from ${JSON.stringify(opts.migrator ?? "drizzle-orm/node-postgres/migrator")};`,
-  );
-  lines.push(`import * as schema from "${barrel("schema")}";`);
-  if (cascade) {
-    lines.push(`import { createInProcessDispatcher } from "${NODE_MODULES.workflows}";`);
-  } else {
-    lines.push(`import { NoopDomainEventDispatcher } from "${barrel("events")}";`);
-  }
-  for (const a of usedAggs) {
-    lines.push(`import { ${a.name}Repository } from "${repositoryModule(a.name)}";`);
-  }
-  lines.push(...value.domain);
+  const migrate = ref(tsNamed(opts.migrator ?? "drizzle-orm/node-postgres/migrator", "migrate"));
+  const Pool = tsNamed("pg", "Pool");
+  const lines: string[] = [
+    "// Auto-generated.  Do not edit by hand.",
+    'import { describe, it, expect, beforeAll } from "vitest";',
+    `import * as schema from "${barrel("schema")}";`,
+    ...TEST_BODY_SLOTS,
+  ];
   if (uses.rejection || uses.gate || uses.value) lines.push(...domainRejectionPrelude(uses, true));
   if (bodyStr.includes(TEST_PRINCIPAL_CALL)) {
     // The principal a currentUser-reading operation takes: the one the test
@@ -469,7 +458,7 @@ export function renderContextIntegrationTest(
   }
   lines.push("");
   lines.push(
-    `let repos: { ${usedAggs.map((a) => `${lowerFirst(a.name)}: ${a.name}Repository`).join("; ")} };`,
+    `let repos: { ${usedAggs.map((a) => `${lowerFirst(a.name)}: ${refType(tsNamed(repositoryModule(a.name), `${a.name}Repository`))}`).join("; ")} };`,
   );
   // The work of the running test, for whoever it runs as.
   const acts = new RegExp(`\\(${work}, `).test(bodyStr);
@@ -478,14 +467,14 @@ export function renderContextIntegrationTest(
   // Rollback per test is the one isolation the plan answers; a new answer
   // fails this line at compile time until the emitter renders it.
   integrationIsolation(ctx).kind satisfies "rollback-per-test";
-  lines.push("let pool: Pool;");
+  lines.push(`let pool: ${refType(Pool)};`);
   lines.push("");
   lines.push(`beforeAll(async () => {`);
   lines.push(
-    `  pool = new Pool({ connectionString: process.env.${RUNTIME_ENV.testDatabaseUrl} ?? "postgres://postgres:postgres@localhost:5432/${opts.database}" });`,
+    `  pool = new ${ref(Pool)}({ connectionString: process.env.${RUNTIME_ENV.testDatabaseUrl} ?? "postgres://postgres:postgres@localhost:5432/${opts.database}" });`,
   );
   lines.push(
-    `  await migrate(drizzle(pool, { schema }), { migrationsFolder: "./${NODE_FILES.migrations}" });`,
+    `  await ${migrate}(${T.drizzle}(pool, { schema }), { migrationsFolder: "./${NODE_FILES.migrations}" });`,
   );
   lines.push(`});`);
   lines.push("");
@@ -494,22 +483,22 @@ export function renderContextIntegrationTest(
     " *  from the database the migrations left.  The repositories' own transactions",
     " *  become savepoints inside it. */",
     "async function isolated(body: () => Promise<void>): Promise<void> {",
-    "  const db = drizzle(pool, { schema });",
+    `  const db = ${T.drizzle}(pool, { schema });`,
     "  await db",
     "    .transaction(async (tx) => {",
     "      const scoped = tx as unknown as typeof db;",
     cascade
-      ? "      const events = createInProcessDispatcher(scoped);"
-      : "      const events = NoopDomainEventDispatcher;",
+      ? `      const events = ${ref(tsNamed(NODE_MODULES.workflows, "createInProcessDispatcher"))}(scoped);`
+      : `      const events = ${T.NoopDomainEventDispatcher};`,
     `      ${acts ? "" : "const "}${work} = ${T.ambientWork}(scoped, events);`,
     `      repos = { ${usedAggs
-      .map((a) => `${lowerFirst(a.name)}: ${openOnWork(`${a.name}Repository`, work)}`)
+      .map((a) => `${lowerFirst(a.name)}: ${openOnWork(repositoryRef(a.name), work)}`)
       .join(", ")} };`,
     "      await body();",
     "      tx.rollback();",
     "    })",
     "    .catch((err: unknown) => {",
-    "      if (!(err instanceof TransactionRollbackError)) throw err;",
+    `      if (!(err instanceof ${ref(tsNamed("drizzle-orm", "TransactionRollbackError"))})) throw err;`,
     "    });",
     "}",
   );

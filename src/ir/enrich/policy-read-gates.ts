@@ -29,6 +29,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { type LoweredFindIR, loweredProjectionQuery, loweredWorkflow } from "../types/lowered.js";
 import { type HandlerActionContext, handlerAction } from "../util/handler-action.js";
 import { BY_ID_FIND_NAME, DEFAULT_DENY_GATE } from "../util/read-gates.js";
 import {
@@ -53,7 +54,9 @@ export function applyPolicyReadGates(
     return {
       ...r,
       finds: r.finds.map((f) =>
-        f.synthesized ? f : { ...f, requires: structuredClone(rule.gate) },
+        f.synthesized
+          ? f
+          : ({ ...f, requires: structuredClone(rule.gate) } satisfies Partial<LoweredFindIR>),
       ),
     };
   });
@@ -360,7 +363,11 @@ export function applyHandlerInstanceReadGates<H extends QueryHandlerIR | Command
 ): H[] {
   return prependReadGates(
     handlers,
-    new Map(workflows.filter((w) => w.instanceReadGate).map((w) => [w.name, w.instanceReadGate!])),
+    new Map(
+      workflows
+        .map(loweredWorkflow)
+        .flatMap((w) => (w.instanceReadGate ? [[w.name, w.instanceReadGate]] : [])),
+    ),
     (n) => (n.kind === "instance-let" ? n.workflowName : undefined),
     (wf) => `workflow ${wf} instances`,
   );
@@ -375,7 +382,12 @@ export function applyHandlerProjectionReadGates<H extends QueryHandlerIR | Comma
 ): H[] {
   return prependReadGates(
     handlers,
-    new Map(projections.filter((p) => p.query?.requires).map((p) => [p.name, p.query!.requires!])),
+    new Map(
+      projections.flatMap((p) => {
+        const gate = p.query && loweredProjectionQuery(p.query).requires;
+        return gate ? [[p.name, gate]] : [];
+      }),
+    ),
     (n) => (n.kind === "projection-let" ? n.projectionName : undefined),
     (p) => `projection ${p}`,
   );

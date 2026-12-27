@@ -23,7 +23,7 @@ import {
   servedStateLines,
 } from "../../../generator/typescript/read-record.js";
 import type { TsRenderContext } from "../../../generator/typescript/render-expr.js";
-import { renderModuleExpr as renderTsExpr } from "../../../generator/typescript/render-module-expr.js";
+import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import { hydrateValueObjectColumns } from "../../../generator/typescript/repository-find-hydrate.js";
 import { T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
@@ -243,7 +243,7 @@ function emitFoldHandler(
   const orderKey = projectionOrderKey(p, h);
   const keyExpr =
     orderKey?.kind === "expr"
-      ? renderTsExpr(orderKey.expr, { thisName: "state" })
+      ? renderModuleExpr(orderKey.expr, { thisName: "state" })
       : `${N.binding(h.param)}.${p.correlationField}`;
   // A tenant-scoped fold (`fold-tenancy.ts`) folds into the row of the tenant its
   // reaction works in, the one the event was raised in.  An event with none (raised
@@ -255,7 +255,7 @@ function emitFoldHandler(
     if (sd.kind === "default" && isFlattenedValueObject(sd.field.type, ctxDecls)) {
       const tmp = `__seed_${sd.field.name}`;
       return {
-        pre: [`  const ${tmp} = ${renderTsExpr(sd.expr, { thisName: "state" })};`],
+        pre: [`  const ${tmp} = ${renderModuleExpr(sd.expr, { thisName: "state" })};`],
         entries: voLeafValues(sd.field.name, sd.field.type, ctxDecls, tmp).map(
           (l) => `${l.prop}: ${l.value}`,
         ),
@@ -300,7 +300,7 @@ function emitFoldHandler(
  *  representation (decimal and money columns hold strings). */
 function tsRowSeed(sd: FoldRowSeed): string {
   if (sd.kind === "default") {
-    return toColumn(sd.field.type, renderTsExpr(sd.expr, { thisName: "state" }));
+    return toColumn(sd.field.type, renderModuleExpr(sd.expr, { thisName: "state" }));
   }
   switch (sd.zero) {
     case "int":
@@ -323,7 +323,10 @@ function tsRowSeed(sd: FoldRowSeed): string {
 
 /** One fold step (`foldSteps`) as TypeScript against the loaded row `state`. */
 /** The fold's render context: a state field read in an expression is the
- *  domain value, decoded from the column representation `toColumn` stores. */
+ *  domain value, decoded from the column representation `toColumn` stores.  An
+ *  optional one is decoded again at every read, so `tsc` cannot carry the model's null
+ *  test (`home != null && home.street …`) from one read to the next: the validator has
+ *  checked it, and `!` says so. */
 function foldContext(p: ProjectionIR, decls?: EnrichedBoundedContextIR): TsRenderContext {
   const types = new Map(p.stateFields.map((f) => [f.name, f.type] as const));
   return {
@@ -332,7 +335,7 @@ function foldContext(p: ProjectionIR, decls?: EnrichedBoundedContextIR): TsRende
       const t = types.get(name);
       // A value object is its leaf columns: the row has no prop of its name.
       if (t && decls && isFlattenedValueObject(t, decls))
-        return hydrateValueObjectColumns(name, t, "state", decls);
+        return `${hydrateValueObjectColumns(name, t, "state", decls)}${t.kind === "optional" ? "!" : ""}`;
       const prim = unwrapOptional(t);
       if (
         prim?.kind === "array" &&
@@ -346,7 +349,7 @@ function foldContext(p: ProjectionIR, decls?: EnrichedBoundedContextIR): TsRende
         return undefined;
       const column = `state.${name}`;
       const value = numericEncode(TS_NUMERIC, prim.name, "repo-read", `${column} ?? 0`);
-      return t?.kind === "optional" ? `(${column} == null ? null : ${value})` : value;
+      return t?.kind === "optional" ? `(${column} == null ? null : ${value})!` : value;
     },
   };
 }
@@ -361,7 +364,7 @@ function renderFoldStep(
   switch (step.kind) {
     case "set": {
       const field = step.field;
-      const rendered = renderTsExpr(step.value, ctx);
+      const rendered = renderModuleExpr(step.value, ctx);
       // A VALUE-OBJECT field is not one column — the row holds one prop per leaf
       // (`stAtTime` / `stWho`, see `ir/plan/value-object-columns.ts`), so the write fans out over
       // the leaves the same derivation the read route nests back.  The domain
@@ -391,13 +394,13 @@ function renderFoldStep(
     case "let":
       // `let`-names may collide with a JS reserved word; escape consistently
       // with the matching `refKind: "let"` use sites in `renderRef`.
-      return `  const ${N.binding(step.name)} = ${renderTsExpr(step.expr, ctx)};`;
+      return `  const ${N.binding(step.name)} = ${renderModuleExpr(step.expr, ctx)};`;
     case "accumulate":
-      return `  state.${step.field} = ${accumulate(step.type, step.field, step.op, renderTsExpr(step.value, ctx))};`;
+      return `  state.${step.field} = ${accumulate(step.type, step.field, step.op, renderModuleExpr(step.value, ctx))};`;
     case "append":
-      return `  state.${step.field} = [...(state.${step.field} ?? []), ${toColumn(step.elementType, renderTsExpr(step.value, ctx))}];`;
+      return `  state.${step.field} = [...(state.${step.field} ?? []), ${toColumn(step.elementType, renderModuleExpr(step.value, ctx))}];`;
     case "remove-all":
-      return `  state.${step.field} = (state.${step.field} ?? []).filter((__e) => __e !== ${toColumn(step.elementType, renderTsExpr(step.value, ctx))});`;
+      return `  state.${step.field} = (state.${step.field} ?? []).filter((__e) => __e !== ${toColumn(step.elementType, renderModuleExpr(step.value, ctx))});`;
     default: {
       const _exhaustive: never = step;
       return _exhaustive;
@@ -610,7 +613,7 @@ function gateLines(p: ProjectionIR, pad: string): string[] {
     out.push(`${pad}const currentUser = ${WORK}.caller.user;`);
   }
   out.push(
-    `${pad}if (!(${renderTsExpr(gate)})) throw new ${TS.ForbiddenError}(${JSON.stringify(
+    `${pad}if (!(${renderModuleExpr(gate)})) throw new ${TS.ForbiddenError}(${JSON.stringify(
       `Forbidden: projection ${p.name}`,
     )});`,
   );
@@ -683,7 +686,7 @@ function rowSerializer(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[]
   const masks = new Map(projectionRowMasks(p).map((m) => [m.name, m.pred] as const));
   const passes = (field: string): string | undefined => {
     const mask = masks.get(field);
-    return mask && renderTsExpr(mask, { thisName: "this", principalExpr: "currentUser" });
+    return mask && renderModuleExpr(mask, { thisName: "this", principalExpr: "currentUser" });
   };
   const shape = p.wireShape ?? [];
   const fields = shape.map((f) => {

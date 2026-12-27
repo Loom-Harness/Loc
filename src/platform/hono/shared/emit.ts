@@ -110,7 +110,6 @@ import { renderHistoryQuery } from "../../../generator/typescript/emit/history-q
 import { renderHistoryStore } from "../../../generator/typescript/emit/history-store.js";
 import { emitTypescriptMigrations } from "../../../generator/typescript/emit/migrations.js";
 import {
-  MIKRO_INDEX_IMPORTS,
   MIKRO_ORM_VERSION,
   mikroConnectionSetup,
   renderMikroConfig,
@@ -184,7 +183,7 @@ import {
   renderReadScopesFile,
   wantsReadScope,
 } from "../../../generator/typescript/read-scopes-builder.js";
-import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import { buildRepositoryFile } from "../../../generator/typescript/repository-builder.js";
 import { buildDocumentRepositoryFile } from "../../../generator/typescript/repository-document-builder.js";
 import { buildEmbeddedRepositoryFile } from "../../../generator/typescript/repository-embedded-builder.js";
@@ -559,9 +558,9 @@ export function withoutParams(err: unknown): unknown {
 function domainFloorProblemTs(valueObjectInvariants: boolean, domainFloorCodes: boolean): string {
   const guard = domainFloorCodes
     ? valueObjectInvariants
-      ? "if (!(err instanceof DomainError) || (!(err instanceof ValueObjectInvariantError) && err.code === undefined)) return undefined;"
-      : "if (!(err instanceof DomainError) || err.code === undefined) return undefined;"
-    : "if (!(err instanceof ValueObjectInvariantError)) return undefined;";
+      ? `if (!(err instanceof ${T.DomainError}) || (!(err instanceof ${T.ValueObjectInvariantError}) && err.code === undefined)) return undefined;`
+      : `if (!(err instanceof ${T.DomainError}) || err.code === undefined) return undefined;`
+    : `if (!(err instanceof ${T.ValueObjectInvariantError})) return undefined;`;
   const pointer = domainFloorCodes ? 'err.pointer ?? ""' : '""';
   return `
 /** Answer a refusal the domain raised with one \`errors[]\` entry, in the shape a
@@ -729,16 +728,12 @@ export function problemDetailsTs(
   const typedCodes = WIRE_REJECTION_CLASSES.filter((cls) => wireParams(cls).includes("type")).map(
     (cls) => JSON.stringify(wireCode(cls)),
   );
-  const errorImports = [
-    domainFloorCodes ? "DomainError" : null,
-    valueObjectInvariants ? "ValueObjectInvariantError" : null,
-  ].filter((n): n is string => n !== null);
   return `// Auto-generated.  Do not edit by hand.
 import { z } from "zod";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
-${errorImports.length > 0 ? `import { ${errorImports.join(", ")} } from "${NODE_MODULES.errors}";\n` : ""}${valueObjectInvariants || domainFloorCodes ? domainFloorProblemTs(valueObjectInvariants, domainFloorCodes) : ""}
+${valueObjectInvariants || domainFloorCodes ? domainFloorProblemTs(valueObjectInvariants, domainFloorCodes) : ""}
 /** An id on the wire: 32 hex digits in the dashed uuid layout, checked here so
  *  that a malformed id never reaches the database driver.
  *
@@ -1677,7 +1672,7 @@ export function generateTypeScriptForContexts(
             ...resultRevival(answer.type, answerContexts),
           }
         : answer.kind === "instance-id"
-          ? { resultTs: renderTsType(answer.type) }
+          ? { resultTs: renderModuleType(answer.type) }
           : {}),
     });
   }
@@ -3142,10 +3137,7 @@ export function generateTypeScriptForContexts(
   // re-exports them all.
   const portsOf = contexts.flatMap((c) => {
     const names = new Set(c.aggregates.map((a) => a.name));
-    const file = renderRepositoryPortsFile(
-      portSpecs.filter((p) => names.has(p.aggName)),
-      c,
-    );
+    const file = renderRepositoryPortsFile(portSpecs.filter((p) => names.has(p.aggName)));
     return file ? [{ c, file }] : [];
   });
   const scopesOf = contexts.flatMap((c) => {
@@ -4190,7 +4182,7 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
           `if (!process.env.${env}) {`,
           `  throw new Error("${env} is required: the connection of database '${dbase.name}'.");`,
           "}",
-          `const orm${i + 1} = await MikroORM.init(mikroConfigFor(process.env.${env}, ${JSON.stringify(dbase.name)}));`,
+          `const orm${i + 1} = await ${T.MikroORM}.init(${ref(tsNamed(NODE_MODULES.mikroConfig, "mikroConfigFor"))}(process.env.${env}, ${JSON.stringify(dbase.name)}));`,
           `const db${i + 1} = orm${i + 1}.em;`,
         );
       return lines(
@@ -4206,7 +4198,7 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
         "    reason: err instanceof Error ? err.message : String(err),",
         "  });",
         "});",
-        `const db${i + 1} = drizzle(pool${i + 1}, { schema });`,
+        `const db${i + 1} = ${T.drizzle}(pool${i + 1}, { ${T.schema} });`,
       );
     })
     .join("");
@@ -4223,25 +4215,14 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
   ].join("\n  ");
   // Persistence wiring (D-REALIZATION-AXES `persistence:`) — drizzle (pg pool +
   // boot-time migrate) vs mikroorm (MikroORM.init + the same boot-time migrate).
-  const importHeader = usingMikro
-    ? `import { serve } from "@hono/node-server";
-import { bootApp } from "${NODE_MODULES.hostBoot}";
-${MIKRO_INDEX_IMPORTS.join("\n")}${extra.length > 0 ? `\nimport { mikroConfigFor } from "${NODE_MODULES.mikroConfig}";` : ""}
-${migImport}import { baseLogger } from "${obsModule("log")}";
-import { shutdownTracing } from "${obsModule("tracing")}";`
-    : `import { drizzle } from "drizzle-orm/node-postgres";
-import pg from "pg";
-import { serve } from "@hono/node-server";
-import * as schema from "${NODE_MODULES.hostSchema}";
-import { bootApp } from "${NODE_MODULES.hostBoot}";
-${migImport}import { watchDatabase } from "${obsModule("database")}";
-import { baseLogger } from "${obsModule("log")}";
-import { shutdownTracing } from "${obsModule("tracing")}";`;
   const connectionBlock = usingMikro
     ? `// Persistence connection — owned by the mikroorm PersistenceAdapter\n// (MikroORM.init → EntityManager as \`db\`).\n${mikroConnectionSetup().join("\n")}`
     : `// Persistence connection — owned by the drizzle PersistenceAdapter\n// (DATABASE_URL guard → pg pool → pool-error logging → drizzle db).\n${DRIZZLE_CONNECTION_SETUP.join("\n")}`;
   return `// Auto-generated.
-${importHeader}
+import { serve } from "@hono/node-server";
+import { bootApp } from "${NODE_MODULES.hostBoot}";
+${migImport}import { baseLogger } from "${obsModule("log")}";
+import { shutdownTracing } from "${obsModule("tracing")}";
 ${resourceImportBlock}
 ${connectionBlock}${extraConnections}
 ${renderBootLock(usingMikro)}

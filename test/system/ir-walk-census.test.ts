@@ -802,8 +802,6 @@ const WAIVERS: Record<string, Waiver> = {
   "src/generator/typescript/render-expr.ts#renderUnionVariantTs": TYPE_POSITION,
   "src/generator/typescript/repository-document-builder.ts#deserializeField": TYPE_POSITION,
   "src/generator/typescript/repository-document-builder.ts#serializeField": TYPE_POSITION,
-  "src/generator/typescript/repository-imports-builder.ts#visit": TYPE_IMPORT_COLLECTOR,
-  "src/generator/typescript/repository-imports-builder.ts#visit$2": TYPE_IMPORT_COLLECTOR,
   "src/generator/typescript/repository-save-builder.ts#projectValueEntries": TYPE_POSITION,
   "src/generator/typescript/filter-operand.ts#mayBeNull": SHAPE_PREDICATE,
   "src/generator/typescript/instance-wire.ts#storedValue": TYPE_POSITION,

@@ -13,7 +13,7 @@
 // compare equal across backends.  Keeping the token arrays here — rather
 // than hand-built per backend — is what stops the three specs from
 // drifting on operationId naming (the divergence the parity series
-// flagged: `all` vs `list`, `…Workflow` vs `run_…`, `…View` vs `query_…`).
+// flagged: `all` vs `list`, `…View` vs `query_…`).
 //
 // Canonical token sequences (chosen to match Hono's pre-existing scheme,
 // which the playground Backend console keys on as a stable picker id):
@@ -22,10 +22,10 @@
 //   list     → [all, <Agg>]            (canonical stem is `all`, not `list`)
 //   operation→ [<op>, <Agg>]
 //   find     → [<find>, <Agg>]
-//   workflow → [<wf>, workflow]
 //   update   → [update, <Agg>]
 //   projection read → [projection, <P>]; folded list / by-key → [list, <P>] / [get, <P>]
-//   handler  → [<handler>]
+//   handler  → [<handler>]; a workflow start is the record its create catches
+//              (`workflowStartOperation`, src/ir/plan/command-bus.ts)
 
 import { lowerFirst, plural, snake, upperFirst } from "./naming.js";
 
@@ -81,11 +81,6 @@ export function opOperation(aggName: string, opName: string): OpIdTokens {
 /** `GET /<aggs>/<find>` — a repository finder. */
 export function opFind(aggName: string, findName: string): OpIdTokens {
   return [findName, aggName];
-}
-
-/** `POST /workflows/<wf>` — run a workflow. */
-export function opWorkflow(wfName: string, createName?: string): OpIdTokens {
-  return createName ? [createName, wfName, "workflow"] : [wfName, "workflow"];
 }
 
 /** `GET /workflows/<wf>/instances` — list a workflow's running instances. */

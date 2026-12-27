@@ -13,6 +13,7 @@
 import ts from "typescript";
 import { DOMAIN_NAMES } from "../../src/generator/_symbols/plan.js";
 import { hostedAskedRegistry } from "../../src/ir/plan/closed-org.js";
+import { workflowStartOperation } from "../../src/ir/plan/command-bus.js";
 import { aggregateCrossOrgEmits, crossOrgEmits } from "../../src/ir/plan/cross-org-emit.js";
 import { crossTenantWrites } from "../../src/ir/plan/cross-tenant-writes.js";
 import { readLadder, readLadderGates } from "../../src/ir/plan/gate-ladder.js";
@@ -24,10 +25,12 @@ import type {
   SystemIR,
   WorkflowStmtIR,
 } from "../../src/ir/types/loom-ir.js";
+import { loweredFind } from "../../src/ir/types/lowered.js";
 import { requestRecordFor } from "../../src/ir/util/handler-contracts.js";
 import { tenancyViews } from "../../src/ir/util/tenancy-view.js";
 import { walkWorkflowStmtsDeep } from "../../src/ir/util/walk.js";
 import { lowerFirst } from "../../src/util/naming.js";
+import { camelId } from "../../src/util/openapi-ids.js";
 import type { Body, NodeCalls } from "./node-calls.js";
 import { type Guard, guardsOf } from "./node-gate-sites.js";
 
@@ -90,7 +93,11 @@ function bodiesOf(ctx: BoundedContextIR): Stated[] {
           : {
               name: `${ctx.name}.${wf.name}.${c.name ?? "create"}`,
               statements: c.statements,
-              emittedAs: (b) => b.label.toLowerCase().includes(wf.name.toLowerCase()),
+              // Its own route is named by the record it catches, a route at
+              // another path by the workflow.
+              emittedAs: (b) =>
+                b.label === camelId(workflowStartOperation(wf)) ||
+                b.label.toLowerCase().includes(wf.name.toLowerCase()),
             },
       );
     }
@@ -184,9 +191,10 @@ function baseReads(ctx: BoundedContextIR): Owing[] {
   return ctx.aggregates
     .filter((a) => a.isAbstract)
     .flatMap((base) => {
-      const gates = readLadderGates(readLadder(base, ctx)).filter(
-        (g) => !literalTrue(g.find.requires),
-      );
+      const gates = readLadderGates(readLadder(base, ctx)).filter((g) => {
+        const gate = loweredFind(g.find).requires;
+        return !gate || !literalTrue(gate);
+      });
       const owes = [...new Set(gates.map((g) => g.find.name))].map((find): Owed => {
         const times = gates.filter((g) => g.find.name === find).length;
         return {

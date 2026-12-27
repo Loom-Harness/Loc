@@ -10,15 +10,7 @@
 
 import type { FormTextKind } from "../../ir/plan/form-text.js";
 import { unionInstanceName } from "../../ir/stdlib/unions.js";
-import type {
-  AggregateIR,
-  BoundedContextIR,
-  EnumIR,
-  InvariantIR,
-  OperationIR,
-  TypeIR,
-  ValueObjectIR,
-} from "../../ir/types/loom-ir.js";
+import type { InvariantIR, OperationIR, TypeIR } from "../../ir/types/loom-ir.js";
 import {
   peelCollection,
   peelNullable,
@@ -32,12 +24,6 @@ import {
   auditFieldChangeWireShape,
 } from "../../ir/util/audit-wire.js";
 import type { ClassifyContext, SingleFieldPattern } from "../../ir/util/invariant-classify.js";
-import {
-  collectReachableTypes,
-  enumPool,
-  orderValueObjectsByDependency,
-  valueObjectPool,
-} from "../../ir/util/reachable-types.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../util/uuid-wire.js";
 import { ref } from "../_imports/symbol.js";
 import { tsLocal } from "../_imports/ts.js";
@@ -410,53 +396,4 @@ export function zodForResponseInner(t: TypeIR): string {
     case "provenanced":
       return provenancedZod(zodForResponseInner(info.carried!));
   }
-}
-
-// Collect every value object and enum whose schema this aggregate's api
-// module must declare.  Traversal is TRANSITIVE through value-object
-// fields: an emitted `<VO>Schema = z.object({...})` references the schema
-// of each field's type (`country: CountrySchema`), so a VO reached only
-// through another VO — e.g. `Address.country` pulling in the `Country`
-// enum — must be emitted too.  Without the closure those references
-// resolve to undeclared variables at bundle time ("Can't find variable:
-// CountrySchema").
-export function collectUsedTypes(
-  agg: AggregateIR,
-  repo: { readonly finds: readonly { readonly params: readonly { type: TypeIR }[] }[] } | undefined,
-  ctx: BoundedContextIR,
-): { valueObjects: ValueObjectIR[]; enums: EnumIR[] } {
-  const seeds = function* (): Generator<TypeIR> {
-    for (const f of agg.fields) yield f.type;
-    for (const d of agg.derived) yield d.type;
-    for (const op of agg.operations) for (const p of op.params) yield p.type;
-    for (const f of repo?.finds ?? []) for (const p of f.params) yield p.type;
-    for (const part of agg.parts) {
-      for (const f of part.fields) yield f.type;
-      for (const d of part.derived) yield d.type;
-    }
-  };
-  // POOL, not emission list: a `valueobject` declared in a SIBLING context and
-  // referenced from this one is legal, and the per-aggregate module that
-  // references it imports nothing from the declaring context's module — so the
-  // schema has to be declared HERE or the bundle carries an undefined
-  // `<Vo>Schema`.  The reachability filter below still keeps only what the
-  // aggregate's own surface names.
-  const pool = valueObjectPool(ctx);
-  const { valueObjects, enums } = collectReachableTypes(seeds(), pool);
-  return {
-    // DEPENDENCY order, not pool order: these become `const <Vo>Schema = …`
-    // bindings in one module, and a VO nested inside another VO must be
-    // declared first or the reference is a temporal dead zone (TS2448 /
-    // TS2454, and the react / vue / svelte builds fail).  Pool order put
-    // CONTEXT-LOCAL value objects ahead of root-level (shared-kernel) ones,
-    // which inverts exactly the shared-kernel-inside-a-local-VO case.
-    valueObjects: orderValueObjectsByDependency(pool.filter((v) => valueObjects.has(v.name))),
-    // `enumPool`, not `ctx.enums` — the same sibling-aware resolution the
-    // value objects above get.  This list MINTS the module's
-    // `const <E>Schema = z.enum([...])`, so filtering the context-local list
-    // dropped the declaration of a cross-context enum while the schemas below
-    // kept referencing it.  (The backend twin of this landed in #3033; the
-    // pool it needs only exists on `main` as of that merge.)
-    enums: enumPool(ctx).filter((e) => enums.has(e.name)),
-  };
 }

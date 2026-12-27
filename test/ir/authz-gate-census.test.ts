@@ -102,7 +102,12 @@ import {
   type SystemIR,
   type WorkflowIR,
 } from "../../src/ir/types/loom-ir.js";
-import { loweredAggregate } from "../../src/ir/types/lowered.js";
+import {
+  loweredAggregate,
+  loweredFind,
+  loweredProjectionQuery,
+  loweredWorkflow,
+} from "../../src/ir/types/lowered.js";
 import { aggregateSegment } from "../../src/ir/util/api-surface.js";
 import { canonicalCreate, canonicalDestroy } from "../../src/ir/util/canonical-lifecycle.js";
 import { fieldMask } from "../../src/ir/util/mask-of.js";
@@ -361,12 +366,12 @@ function surfacesOf(model: LoomModel): Surfaces {
         const gates: GateKind[] = [...aggregateSeamGates(agg, op.kind)];
         const hasRequires =
           (op.operation !== undefined && operationGates(op.operation).length > 0) ||
-          op.find?.requires !== undefined ||
+          loweredFind(op.find)?.requires !== undefined ||
           (op.kind === "create" && lifecycleGates(canonicalCreate(agg)).length > 0) ||
           (op.kind === "destroy" && lifecycleGates(canonicalDestroy(agg)).length > 0);
         if (hasRequires) gates.push("requires");
         const denied =
-          isAlwaysDenyGate(op.find?.requires) ||
+          isAlwaysDenyGate(loweredFind(op.find)?.requires) ||
           (op.operation !== undefined &&
             operationGates(op.operation).some((g) => isAlwaysDenyGate(g.expr)));
         add(op.kind, op.method.toUpperCase(), op.path, gates, !!agg?.builtin && denied);
@@ -377,12 +382,12 @@ function surfacesOf(model: LoomModel): Surfaces {
         if (!repo.historyFind) continue;
         const r = historyRoute(repo);
         const gates: GateKind[] = [...aggregateSeamGates(aggs.get(repo.aggregateName), "history")];
-        if (repo.historyFind.requires) gates.push("requires");
+        if (loweredFind(repo.historyFind).requires) gates.push("requires");
         add("history", r.method, r.path, gates);
       }
       for (const proj of ctx.projections) {
         const gates: GateKind[] = [];
-        if (proj.query?.requires) gates.push("requires");
+        if (proj.query && loweredProjectionQuery(proj.query).requires) gates.push("requires");
         if (exprUsesCurrentUser(proj.query?.filter)) gates.push("tenancy");
         for (const r of projectionRoutes(proj)) add("projectionQuery", r.method, r.path, gates);
       }
@@ -391,7 +396,12 @@ function surfacesOf(model: LoomModel): Surfaces {
         add("workflow", r.method, r.path, workflowCommandGated(wf) ? ["requires"] : []);
         if (wf.instanceWireShape) {
           for (const ir of workflowInstanceRoutes(wf)) {
-            add("workflowInstances", ir.method, ir.path, wf.instanceReadGate ? ["requires"] : []);
+            add(
+              "workflowInstances",
+              ir.method,
+              ir.path,
+              loweredWorkflow(wf).instanceReadGate ? ["requires"] : [],
+            );
           }
         }
       }

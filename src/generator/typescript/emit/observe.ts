@@ -38,9 +38,11 @@ import {
   repositoryModule,
 } from "../layout.js";
 import { openOnWork, STORE_WORK } from "../open-repository.js";
-import { MODULE_BODY, renderModuleExpr } from "../render-module-expr.js";
+import { renderModuleExpr } from "../render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "../render-stmt.js";
 import { TT } from "../ts-symbols.js";
+
+const principalCopy = ref(tsNamed(authModule("principal-copy"), "principalCopy"));
 
 const EVENTS: readonly ObserveEventIR[] = ["create", "update", "delete"];
 
@@ -113,13 +115,7 @@ export function observerMethodLines(
       const targets = observerAppendTargets(agg, event);
       const rowType = appendedRowType(targets, tenanted);
       const bodies = observersAt(agg, event).flatMap((o) => {
-        const stmts = renderTsStatements(
-          o.body,
-          emitProvenance,
-          undefined,
-          MODULE_BODY,
-          auditOwner,
-        );
+        const stmts = renderTsStatements(o.body, emitProvenance, undefined, undefined, auditOwner);
         if (!o.guard) return stmts.length > 0 ? [stmts] : [];
         return [
           `    if (${renderModuleExpr(o.guard)}) {`,
@@ -268,7 +264,6 @@ export function renderCommandModule(
     'import { AsyncLocalStorage } from "node:async_hooks";',
     'import { randomUUID } from "node:crypto";',
     'import type { MiddlewareHandler } from "hono";',
-    ...(slots ? [`import { principalCopy } from "${authModule("principal-copy")}";`] : []),
     `import { requestContext } from "${obsModule("als")}";`,
     "",
     "/** The invocation an observer runs in (`command` in an `observe` body). */",
@@ -317,7 +312,7 @@ export function renderCommandModule(
     ...(slots
       ? [
           "  const user = requestContext()?.currentUser as Record<string, unknown> | null | undefined;",
-          "  return user == null ? null : principalCopy(user);",
+          `  return user == null ? null : ${principalCopy}(user);`,
         ]
       : ["  return null;"]),
     "}",
@@ -346,9 +341,9 @@ function recordOfReadLines(slots: SystemSlots | undefined): string[] {
           "  if (user == null) return null;",
           "  if (user.isSystem) return undefined;",
           "  // Only a frame entered on someone's behalf keeps a cause.",
-          '  if (!("causedBy" in user)) return principalCopy(user);',
+          `  if (!("causedBy" in user)) return ${principalCopy}(user);`,
           "  if (user.causedBy == null) return undefined;",
-          "  const copy = principalCopy(user);",
+          `  const copy = ${principalCopy}(user);`,
           `  return String(copy.id) === user.causedBy ? copy : (user.${slots.causeCopy} ?? { ...copy, id: user.causedBy });`,
           "}",
           "",

@@ -1,17 +1,12 @@
 import type { ContractWorkflow, FrontendContract } from "../../ir/contract/frontend-contract.js";
-import {
-  type BoundedContextIR,
-  contextUsesMoney,
-  type TypeIR,
-  type WorkflowIR,
-} from "../../ir/types/loom-ir.js";
+import type { TypeIR } from "../../ir/types/loom-ir.js";
 import {
   enumPool,
   findValueObjectInScope,
   type ScopeEnum,
   type TypeScope,
 } from "../../ir/util/reachable-types.js";
-import { type FrontendRequestNames, requestNamesForContexts } from "../../ir/util/request-names.js";
+import type { FrontendRequestNames } from "../../ir/util/request-names.js";
 import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../util/uuid-wire.js";
 import { declareLocals } from "../_imports/ts.js";
@@ -27,13 +22,7 @@ import { clientAggregates, clientFinds } from "./contract.js";
 import { payloadTypeName, typeBlankBlocks, typeFormText } from "./form-spec.js";
 import { withFormTextImports } from "./form-text-runtime.js";
 import { contractUsesMoney } from "./usage-flags.js";
-import {
-  collectUsedTypes,
-  emitEnumSchema,
-  emitValueObjectSchema,
-  formTextZod,
-  schemaRef,
-} from "./zod-schemas.js";
+import { emitEnumSchema, emitValueObjectSchema, formTextZod, schemaRef } from "./zod-schemas.js";
 
 // ---------------------------------------------------------------------------
 // Workflow API module + Playwright page object emission.
@@ -46,8 +35,6 @@ import {
 //                              hooks for every workflow
 //   buildWorkflowPageObject  — Playwright page object per workflow
 //
-// Plus the `allWorkflows` / `hasAnyWorkflow` iterators that the
-// orchestrator and the templating preparers share.
 // ---------------------------------------------------------------------------
 
 /** What a workflows API module resolves its workflows' types against, beside
@@ -70,13 +57,6 @@ export interface WorkflowsModuleScope {
   payloadFields: (context: string, name: string) => readonly FrontendField[] | undefined;
 }
 
-/** {@link WorkflowsModuleScope} over bounded contexts, which also hands out
- *  each context itself. */
-export interface ContextWorkflowsModuleScope extends WorkflowsModuleScope {
-  contextOf: (name: string) => BoundedContextIR;
-}
-
-/** The scope of a deployable serving `contexts`. */
 /** The `<Wf>FormState` / `<Wf>Payload` aliases of a command workflow's
  *  request, or none.  Same gate as the aggregate create/operation schemas
  *  (`dualTypeAliases`): only a request with a field that parses form text has
@@ -89,28 +69,6 @@ export function workflowFormStateAliases(
 ): string[] {
   if (!wf.params?.some((p) => formStateDiffers(p.type, scope.typeScope(wf.context)))) return [];
   return dualTypeAliases(scope.names.workflow(wf.name));
-}
-
-export function workflowsModuleScope(
-  contexts: readonly BoundedContextIR[],
-): ContextWorkflowsModuleScope {
-  const byName = new Map(contexts.map((c) => [c.name, c]));
-  const contextOf = (name: string): BoundedContextIR => {
-    const ctx = byName.get(name);
-    if (!ctx) throw new Error(`internal: workflow context '${name}' is not served`);
-    return ctx;
-  };
-  return {
-    names: requestNamesForContexts(contexts),
-    usesMoney: contexts.some(contextUsesMoney),
-    contextOf,
-    typeScope: contextOf,
-    exporterOf: (context, kind, name) => findAggregateExporting(contextOf(context), kind, name),
-    payloadFields: (context, name) => {
-      const p = contextOf(context).payloads.find((x) => x.name === name);
-      return p && p.kind === "payload" && !p.variants ? p.fields : undefined;
-    },
-  };
 }
 
 /** The scope read off the Frontend Contract, for a deployable serving
@@ -145,19 +103,6 @@ export function workflowsModuleScopeOfContract(
         return (kind === "enum" ? m.enums : m.valueObjects).some((t) => t.name === name);
       })?.name,
   };
-}
-
-/** Gather every workflow with its owning context, sorted by name for
- *  stable emission. */
-export function allWorkflows(
-  contexts: BoundedContextIR[],
-): Array<{ wf: WorkflowIR; ctx: BoundedContextIR }> {
-  const out: Array<{ wf: WorkflowIR; ctx: BoundedContextIR }> = [];
-  for (const ctx of contexts) {
-    for (const wf of ctx.workflows) out.push({ wf, ctx });
-  }
-  out.sort((a, b) => a.wf.name.localeCompare(b.wf.name));
-  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -293,32 +238,6 @@ function emitInstanceHooks(wf: ContractWorkflow): string[] {
  *  schema may name enum / value-object schemas that must be in scope). */
 export function apiSurfaceTypes(wf: ContractWorkflow): TypeIR[] {
   return [...(wf.params ?? []), ...(wf.instance ?? [])].map((f) => f.type);
-}
-
-/** The aggregate module that actually EXPORTS `<name>Schema`, or `undefined`
- *  when none does.
- *
- *  A per-aggregate module (`api/<agg>.ts`) emits a schema for exactly the types
- *  `collectUsedTypes` reaches from that aggregate's own surface, so asking the
- *  same collector is the only resolution that cannot disagree with what was
- *  emitted.  This replaces a `ctx.aggregates[0]` fallback that aimed the import
- *  at an arbitrary unrelated module whenever NO aggregate used the type — which
- *  is precisely the case an enum reachable only from a workflow's persisted
- *  state hits, so `claimState: ClaimState` emitted
- *  `import { ClaimStateSchema } from "./agency";` against a module that exports
- *  no such name (#2864 T3). */
-function findAggregateExporting(
-  ctx: BoundedContextIR,
-  kind: "enum" | "valueobject",
-  name: string,
-): string | undefined {
-  for (const a of ctx.aggregates) {
-    const repo = ctx.repositories.find((r) => r.aggregateName === a.name);
-    const used = collectUsedTypes(a, repo, ctx);
-    const pool = kind === "enum" ? used.enums : used.valueObjects;
-    if (pool.some((t) => t.name === name)) return a.name;
-  }
-  return undefined;
 }
 
 /** Every enum / value-object schema this module's own schemas name, split into
