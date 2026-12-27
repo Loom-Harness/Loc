@@ -51,7 +51,13 @@ export type CallTargetIR =
 export type MutateTargetIR =
   | ({
       kind: "aggregate";
-      name: string;
+      /** The local that holds it; undefined for a call on a row with no name of
+       *  its own (`rows.first.close()`). */
+      name: string | undefined;
+      /** The call sits inside a larger expression. */
+      nested?: true;
+      /** The call stands in the body's `return`, which runs after the saves. */
+      inAnswer?: true;
       aggName: string;
       op: string;
       /** The local a call's error-carrying result is bound to

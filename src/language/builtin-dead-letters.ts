@@ -10,7 +10,7 @@
 //     operation retry()
 //     operation discard()
 //   }
-//   repository DeadLetters for DeadLetter
+//   repository DeadLetterRepository for DeadLetter
 //   response DeadLetterResponse { …the same fields… }
 //
 // Under a system with a tenancy the aggregate is tenant-owned, exactly as

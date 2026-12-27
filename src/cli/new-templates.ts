@@ -352,6 +352,7 @@ system ${sys} {
 
       aggregate Organization has crud(requires: Manager) {
         name: string
+        invariant name.length > 0
         derived display: string = name
       }
       policy { read Organization requires currentUser.id != "" }

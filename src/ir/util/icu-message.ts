@@ -15,6 +15,7 @@
 // ---------------------------------------------------------------------------
 
 import type { ExprIR } from "../types/loom-ir.js";
+import { asWritten } from "./stand-in.js";
 
 /** The plain-string value of an expression, or undefined when it is not a
  *  bare string literal (a dynamic ref/expr, or an interpolated `+` chain). */
@@ -70,10 +71,11 @@ function peelHole(expr: ExprIR): { value: ExprIR; name: string | undefined } {
     else break;
   }
   let name: string | undefined;
-  if (e.kind === "member") name = e.member;
-  else if (e.kind === "ref") name = e.name;
-  else if (e.kind === "id") name = "id";
-  else if (e.kind === "method-call") name = e.member;
+  const w = asWritten(e);
+  if (w.kind === "member") name = w.member;
+  else if (w.kind === "ref") name = w.name;
+  else if (w.kind === "id") name = "id";
+  else if (w.kind === "method-call") name = w.member;
   return { value: e, name };
 }
 
@@ -200,7 +202,7 @@ function addRichChild(builder: MessageBuilder, child: ExprIR): boolean {
   }
   // A literal segment, or a lone interpolation hole (`` `{name}` `` lowers to the
   // bare value, with no `+` to chain it).
-  if (literalString(child) !== undefined || HOLE_KINDS.has(child.kind)) {
+  if (literalString(child) !== undefined || HOLE_KINDS.has(asWritten(child).kind)) {
     builder.piece(child);
     return true;
   }

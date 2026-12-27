@@ -15,6 +15,7 @@ import {
   queryHandler,
   requiresStmt,
   returnStmt,
+  rowsOf,
 } from "../../api/index.js";
 import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
 import { criterionAggName, type PagedReadSource, pagedHandlerName } from "./_paged-shared.js";
@@ -105,7 +106,7 @@ export default defineMacro({
       // page-is-call-only decision.
       letStmt(
         "result",
-        memberAccess(nameRef(repo.name), repoOpVerb("select-many"), {
+        memberAccess(rowsOf(aggName, repo.name), repoOpVerb("select-many"), {
           call: true,
           args: [
             callExpr(

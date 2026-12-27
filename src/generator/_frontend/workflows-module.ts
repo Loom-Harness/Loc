@@ -18,7 +18,7 @@ import {
   type FrontendField,
   type SchemaValueObject,
 } from "./aggregate-model.js";
-import { dualTypeAliases, formStateDiffers, zodForResponse } from "./api-module.js";
+import { dualTypeAliases, formStateDiffers, REFRESH_ALL, zodForResponse } from "./api-module.js";
 import { clientAggregates, clientFinds } from "./contract.js";
 import { payloadTypeName, typeBlankBlocks, typeFormText } from "./form-spec.js";
 import { withFormTextImports } from "./form-text-runtime.js";
@@ -114,7 +114,8 @@ export function workflowsModuleScopeOfContract(
 export function buildWorkflowsApiModule(
   workflows: readonly ContractWorkflow[],
   scope: WorkflowsModuleScope,
-  options: { queryPackage?: string } = {},
+  /** `refreshesAll`: a run refreshes every cached read (`ApiModuleOptions`). */
+  options: { queryPackage?: string; refreshesAll?: boolean } = {},
 ): string {
   const queryPackage = options.queryPackage ?? "@tanstack/react-query";
   // Identifier bases, minted against the deployable's WHOLE universe so a
@@ -129,7 +130,11 @@ export function buildWorkflowsApiModule(
   // Only a command-startable workflow gets a request schema + mutation hook —
   // an event-only saga has no `POST /workflows/<wf>` route on any backend.
   const anyCommands = workflows.some((wf) => wf.params);
-  const hooks = [anyCommands ? "useMutation" : "", anyInstances ? "useQuery" : ""].filter(Boolean);
+  const hooks = [
+    anyCommands ? "useMutation" : "",
+    anyInstances ? "useQuery" : "",
+    anyCommands && options.refreshesAll ? "useQueryClient" : "",
+  ].filter(Boolean);
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { z } from "zod";`);
@@ -162,6 +167,7 @@ export function buildWorkflowsApiModule(
     lines.push(...workflowFormStateAliases(wf, scope));
     lines.push("");
     lines.push(`export function use${base}Workflow() {`);
+    if (options.refreshesAll) lines.push(`  const queryClient = useQueryClient();`);
     lines.push(`  return useMutation({`);
     lines.push(`    mutationFn: async (input: ${base}Request) => {`);
     // A start route that answers the created record's id hands it back, so
@@ -172,6 +178,7 @@ export function buildWorkflowsApiModule(
         : `      await api.post(\`${wf.runPath ?? `/workflows/${snake(wf.name)}`}\`, input);`,
     );
     lines.push(`    },`);
+    if (options.refreshesAll) lines.push(REFRESH_ALL);
     lines.push(`  });`);
     lines.push(`}`);
     lines.push("");

@@ -48,7 +48,6 @@ import type { AggregateMember, ContextMember, Expression } from "../../api/index
 import {
   binaryExpr,
   callExpr,
-  callStmt,
   command,
   commandHandler,
   create,
@@ -67,8 +66,10 @@ import {
   nameRef,
   objectLit,
   param,
+  removeRow,
   repositoryDecl,
   requiresStmt,
+  rowsOf,
   selfId,
   withStmt,
 } from "../../api/index.js";
@@ -128,7 +129,7 @@ function partnershipMembers(
     inOrg(org, [
       letStmt(
         as,
-        memberAccess(nameRef(n.repository), "all", {
+        memberAccess(rowsOf(n.aggregate, n.repository), "all", {
           call: true,
           args: [callExpr(n.criterion, [{ value: cmd(other) }])],
           namedArgs: [
@@ -143,7 +144,7 @@ function partnershipMembers(
         }),
       ),
       forStmt("l", nameRef(as), [
-        callStmt([n.repository, "remove"], [nameRef("l")]),
+        removeRow(n.aggregate, n.repository, "l"),
         emitStmt(n.unlinked, [
           { name: "partner", value: memberAccess(nameRef("l"), "id") },
           { name: n.field, value: memberAccess(nameRef("l"), n.field) },

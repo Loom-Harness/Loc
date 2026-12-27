@@ -845,6 +845,43 @@ page OrderDetail(id: Order id) {
 }
 ```
 
+An element that uses an answer renders once the read has answered, and shows nothing before that. The call itself stands for its answer too, so `Text { SalesApi.orderCount() }` needs no
+handle:
+
+```tsx
+const order = useOrderById(id);
+// …
+<>{ order.data !== undefined && (
+  <p className="text-sm leading-relaxed">{order.data.status}</p>
+) }</>
+```
+
+When the read behind a handle fails and nothing on the page tests for it, the page shows the failure's
+message in its place. An `action` that uses a handle's answer needs it when it runs, so the whole page waits
+for that read:
+
+```ddd
+use task = SalesApi.getTaskById(id: id)
+action say() { toast("about " + task.data.title) }
+```
+
+```tsx
+const task = useTaskById(id);
+if (task.data === undefined) return task.error ? <p role="alert">{task.error.message}</p> : null;
+const say = () => { toast(("about " + task.data.title)); };
+```
+
+An element that tests the read itself (`order.isLoading`, `order.error`, `order.data == null`) decides on
+its own what to show meanwhile, and reads the rest null-safely:
+`Text { match { order.isLoading => "…", else => order.data.status } }`. `QueryView` has an arm for each case.
+
+A list read's `data` is the page of rows it answers, with `total`, `page`, `pageSize` and `totalPages`
+beside them (`orders.data.total`); a `DataGrid` over it reads every page.
+
+A `derived`, a page title and a `state` default are computed before the page has any read, and a bare call in
+an `action` (`count := SalesApi.orderCount()`) has not answered when the next statement runs. These are
+`loom.api-answer-out-of-place`.
+
 The call resolves against the operations the api routes, so it carries the operation's method, path,
 parameters and response type. A path or query parameter is an argument of its own name; a body
 parameter is its request record's fields, one argument each.
@@ -1053,10 +1090,12 @@ would announce as the meaningless default), and `loom.a11y-theme-contrast` (a
 `src/util/walker-primitive-args.ts` and is tabulated in
 [`language-reference/16`](language-reference/16-ui-walker-primitives.md).
 
-A bare name in a rendered slot must resolve to a route parameter, a `state`
-field, a `derived` binding, an enclosing lambda's parameter, or a store field.
-An unresolved one (`Text { nosuchthing }`) has nothing to read, so it is
-rejected as `loom.unresolved-page-ref`, the ref-spelling twin of
+A bare name anywhere in a page, component, frame or store must resolve to a
+route parameter, a `state` field, a `derived` binding, an enclosing lambda's
+parameter, a `let`, a store field or an enum value.  An unresolved one
+(`Text { nosuchthing }`, `Column { "Name", o => nosuchthing }`,
+`count := nosuchthing`) has nothing to read, so it is rejected as
+`loom.unresolved-page-ref`, the ref-spelling twin of
 `loom.unknown-page-element`.
 
 `List` / `Detail` / `MasterDetail` were also retired: they were legacy
