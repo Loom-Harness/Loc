@@ -12,8 +12,8 @@ import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 
 /** Empty placeholder for null / undefined / "" values. */
-export function EmptyValue() {
-  return <span className="text-muted-foreground">—</span>;
+export function EmptyValue({ "data-testid": testid }: { "data-testid"?: string } = {}) {
+  return <span className="text-muted-foreground" data-testid={testid}>—</span>;
 }
 
 /** True when the value should render as EmptyValue. */
@@ -38,8 +38,8 @@ export function IdValue({ id }: { id: string | null | undefined }) {
 }
 
 /** Locale-formatted datetime; raw ISO surfaced in tooltip. */
-export function DateTimeValue({ iso }: { iso: string | null | undefined }) {
-  if (isEmpty(iso)) return <EmptyValue />;
+export function DateTimeValue({ iso, "data-testid": testid }: { iso: string | null | undefined; "data-testid"?: string }) {
+  if (isEmpty(iso)) return <EmptyValue data-testid={testid} />;
   const text = String(iso);
   let pretty = text;
   try {
@@ -60,7 +60,7 @@ export function DateTimeValue({ iso }: { iso: string | null | undefined }) {
     <TooltipProvider delayDuration={200}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <span>{pretty}</span>
+          <span data-testid={testid}>{pretty}</span>
         </TooltipTrigger>
         <TooltipContent>{text}</TooltipContent>
       </Tooltip>
@@ -94,9 +94,9 @@ export function NumberValue({ value, decimals = 0 }: { value: number | string | 
  *  page source declared (`Money(x, currency: "EUR")`); `decimals`
  *  re-scales the digit string.  Neither is invented here — money
  *  has no currency dimension.  Semantics live in `moneyText` below. */
-export function MoneyValue({ value, currency, decimals, localized }: { value: number | string | { toString(): string } | null | undefined; currency?: string; decimals?: number; localized?: boolean }) {
-  if (isEmpty(value)) return <EmptyValue />;
-  return <span className="tabular-nums">{moneyText(value as number | string | { toString(): string }, currency, decimals, localized, localized ? getLocale() : undefined)}</span>;
+export function MoneyValue({ value, currency, decimals, localized, "data-testid": testid }: { value: number | string | { toString(): string } | null | undefined; currency?: string; decimals?: number; localized?: boolean; "data-testid"?: string }) {
+  if (isEmpty(value)) return <EmptyValue data-testid={testid} />;
+  return <span className="tabular-nums" data-testid={testid}>{moneyText(value as number | string | { toString(): string }, currency, decimals, localized, localized ? getLocale() : undefined)}</span>;
 }
 
 /** Generic value display with empty-state handling. */

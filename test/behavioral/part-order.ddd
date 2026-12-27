@@ -1,0 +1,54 @@
+// A part list reads back in the order its parts were added.
+//
+// A part list has no position of its own: it is read ordered by the parts' ids,
+// and an id is a UUIDv7, which one process makes in increasing order also within
+// a millisecond.  `fill` adds five parts in one request, in an order no field of
+// theirs has, each with nested parts of its own; `add` adds one more later.  The
+// single read, the list and the read by id all answer them in the order written.
+//
+// `part-order.mjs` runs `fill` a few hundred times on both node
+// adapters, and moves rows about in the table between the write and the read.
+system PartListOrder {
+  subdomain Shop {
+    context Carts has handlers {
+      aggregate Cart has crud {
+        name: string
+        contains lines: Line[]
+        entity Line {
+          sku: string
+          rank: int
+          contains notes: Note[]
+        }
+        entity Note { text: string }
+
+        operation fill() {
+          lines += Line { sku: "d", rank: 2, notes: [Note { text: "z" }, Note { text: "a" }, Note { text: "m" }] }
+          lines += Line { sku: "a", rank: 5, notes: [] }
+          lines += Line { sku: "e", rank: 1, notes: [Note { text: "q" }, Note { text: "b" }] }
+          lines += Line { sku: "b", rank: 4, notes: [] }
+          lines += Line { sku: "c", rank: 3, notes: [] }
+        }
+        operation add(sku: string) { lines += Line { sku: sku, rank: 0, notes: [] } }
+      }
+    }
+  }
+
+  api CartsApi has routes(of: Shop)
+  storage pg { type: postgres }
+  resource cartsState { for: Carts, kind: state, use: pg }
+
+  deployable d {
+    platform: node
+    contexts: [Carts]
+    dataSources: [cartsState]
+    serves: CartsApi
+    port: 4000
+  }
+
+}
+
+language Domain {
+  term Cart { plural: Carts }
+  term Line { plural: Lines }
+  term Note { plural: Notes }
+}

@@ -167,6 +167,11 @@ system ReactCompileUi {
       route: "/done/:what/:seats"
       body: Stack { Text { `{seats} seats in {what}`, testid: "done-text" }, Text { seats + 1, testid: "done-next" } }
     }
+    // A component's forms act on the record whose `id` it is given.
+    component TaskTools(id: Task id) {
+      body: Stack { OperationForm { SalesApi.attachTask }, DestroyForm { SalesApi.destroyTask } }
+    }
+    page Tools(id: Task id) { route: "/tools/:id"  body: QueryView { of: SalesApi.getTaskById(id: id), single: true, data: t => TaskTools { id: t.id } } }
     component Total(price: money, count: int) {
       state { extra: money = 1.5  off: money? = null }
       body: Stack {

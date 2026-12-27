@@ -461,7 +461,7 @@ export function checkFiredAction(
 
 /** What `name` is, when `name(…)` calls something that holds a value or names a
  *  type: the call would be emitted as one of a function nothing declares. */
-function notCallable(
+export function notCallable(
   at: AstNode,
   name: string,
   bound: AstNode | undefined,
