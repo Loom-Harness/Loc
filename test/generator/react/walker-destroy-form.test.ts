@@ -34,7 +34,12 @@ const sys = (body: string, aggExtras = ""): string =>
 
 describe("DestroyForm — canonical destroy confirmation", () => {
   it("hoists useDelete<Agg>, confirms, deletes the route id, navigates to the list", async () => {
-    const files = await generateSystemFiles(withPlurals(sys(`DestroyForm { A.destroyOrder }`)));
+    const files = await generateSystemFiles(
+      withPlurals(sys(`DestroyForm { A.destroyOrder }`)).replace(
+        "page OrderAdmin",
+        'page OrderList { route: "/orders" body: Stack { } }  page OrderAdmin',
+      ),
+    );
     const page = files.get("web/src/pages/order-admin.tsx")!;
     expect(page).toContain('import { useDeleteOrder } from "../api/order";');
     // DestroyForm reads the route id, so the shell imports + types useParams.

@@ -69,7 +69,13 @@ import { misfit, notBool } from "./branch-values.js";
 import { resolveRecordDecl } from "./builder-call.js";
 import { modelContents } from "./model-contents.js";
 import { checkPatch, checkRowPatch } from "./patch-calls.js";
-import { type ArgAdmit, admitTestLiteral, checkCallArgs, checkFiredAction } from "./value-sites.js";
+import {
+  type ArgAdmit,
+  admitTestLiteral,
+  checkCallArgs,
+  checkFiredAction,
+  isNumber,
+} from "./value-sites.js";
 
 /** An aggregate action whose body reuses operation-body statement
  * rules: today's `operation`, plus the lifecycle `create` / `destroy`
@@ -326,13 +332,21 @@ export function checkAssignOrCall(
     return;
   }
   // The value's type is `checkValueSites`'.
-  if (stmt.op !== ":=" && targetType.kind !== "array") {
+  if (stmt.op !== ":=" && targetType.kind !== "array" && !isNumber(targetType)) {
+    const absent = targetType.kind === "optional" && isNumber(targetType.inner);
+    const op = stmt.op;
+    const target = pathString(stmt.target);
+    const actual = typeToString(targetType);
     accept(
       "error",
-      diagMessage("loom.collection-mutation-non-collection", {
-        op: stmt.op,
-        actual: typeToString(targetType),
-      }),
+      absent
+        ? diagMessage("loom.collection-mutation-non-collection#optional", {
+            op,
+            target,
+            actual,
+            sign: op === "+=" ? "+" : "-",
+          })
+        : diagMessage("loom.collection-mutation-non-collection", { op, target, actual }),
       { node: stmt, property: "target", code: "loom.collection-mutation-non-collection" },
     );
   }

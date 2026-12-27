@@ -22,6 +22,8 @@ const DIR = "src/platform/hono/shared/skeleton-shell";
 const ALLOWED = new Set([
   "src/generator/_auth/claim-decode.ts",
   "src/ir/plan/referenced-delete.ts",
+  // Orders the contract's own operations; it reads their method and path alone.
+  "src/ir/plan/route-order.ts",
   "src/ir/types/loom-ir.ts",
   "src/ir/util/wire-policy.ts",
   "src/util/code-builder.ts",

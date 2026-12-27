@@ -22,12 +22,24 @@ import { useCustomerById } from "../../api/customer";
 import { useDeleteCustomer } from "../../api/customer";
 function UpdateCustomerDialog({ mutation, record }: { mutation: ReturnType<typeof useUpdateCustomer>; record: CustomerResponse }) {
   const [open, setOpen] = useState(false);
+  // The version the form was filled from.  The page may load a newer one while
+  // the dialog is open.
+  const [filledFrom, setFilledFrom] = useState(record.rowVersion);
   const form = useForm<UpdateCustomerFormState, unknown, UpdateCustomerRequest>({
     resolver: zodResolver(UpdateCustomerRequest),
     defaultValues: { username: record.username, email: record.email, age: record.age },
   });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(opening) => {
+        if (opening) {
+          form.reset({ username: record.username, email: record.email, age: record.age });
+          setFilledFrom(record.rowVersion);
+        }
+        setOpen(opening);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="default" data-testid="customers-op-update">{t("Customers.Customer.op.update", "Update")}</Button>
       </DialogTrigger>
@@ -39,6 +51,7 @@ function UpdateCustomerDialog({ mutation, record }: { mutation: ReturnType<typeo
           <form
             onSubmit={form.handleSubmit(async (values) => {
               try {
+                if (record.rowVersion !== filledFrom) throw new ApiError(409, "Conflict");
                 await mutation.mutateAsync(values);
                 sonnerToast.success(t("chrome.operationDone", "Done"));
                 setOpen(false);

@@ -37,6 +37,7 @@ import {
 import { classifyPage } from "../../../src/ir/util/page-kind.js";
 import { contextsHaveProvenancedField } from "../../../src/ir/util/prov-id.js";
 import { enumPool, findValueObjectInScope } from "../../../src/ir/util/reachable-types.js";
+import { inLanguageOf } from "../../../src/util/naming.js";
 import { expectReach } from "../../_helpers/census-reach.js";
 import { pageNamesOf, workflowPageObjectsOf } from "../../_helpers/enriched-frontend-builders.js";
 import { contractFrontendCells } from "../../_helpers/frontend-models.js";
@@ -54,6 +55,7 @@ function pageObjectFacts(input: WorkflowPageObjectInput | undefined) {
   return {
     name: input.name,
     requestBase: input.requestBase,
+    landing: input.landing,
     params: input.params.map((p) => ({ name: p.name, type: p.type })),
     scope: names.map((n) => ({
       n,
@@ -111,7 +113,10 @@ describe("contract-built frontend scope", () => {
           workflowForms++;
           check(
             `page ${page.name} workflow page object`,
-            pageObjectFacts(enrichedWf(kind.workflowName, kind.contextName)),
+            // Named by the model's own dictionary, as the emitters are.
+            inLanguageOf(c.sys, () =>
+              pageObjectFacts(enrichedWf(kind.workflowName, kind.contextName)),
+            ),
             pageObjectFacts(contractWf(kind.workflowName, kind.contextName)),
           );
         }
