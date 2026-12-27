@@ -14,7 +14,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { isGrammarKeyword } from "../../../language/soft-keywords.js";
-import { frozenUiTarget } from "../../../platform/frozen-ui.js";
+import { frozenUiTarget, frozenUiTargets } from "../../../platform/frozen-ui.js";
 import { backendPlatformNames, factsFor } from "../../../platform/metadata.js";
 import {
   frameworkFacts,
@@ -1707,6 +1707,30 @@ function warnPublicOnlyAudit(
 
 /** Refuse every use of a post-freeze construct on a frozen target.  `rows`
  *  defaults to the shipped list; a test passes its own. */
+/** One warning per deployable that generates for a frozen target, naming each. */
+export function warnExperimentalTargets(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+  const backends = new Set(backendPlatformNames());
+  for (const d of sys.deployables) {
+    const frozenBackend = backends.has(d.platform) && factsFor(d.platform)?.frozen === true;
+    const targets = new Set([
+      ...(frozenBackend ? [`platform ${d.platform}`] : []),
+      ...mountedUis(sys, d).flatMap(({ fw }) => frozenUiTargets(fw, d)),
+    ]);
+    if (targets.size === 0) continue;
+    diags.push({
+      severity: "warning",
+      code: "loom.target-experimental",
+      message: diagMessage("loom.target-experimental", {
+        dName: d.name,
+        targets: [...targets].join(", "),
+        backends: liveBackends(),
+        uis: liveUiTargets(),
+      }),
+      source: `${sys.name}/${d.name}`,
+    });
+  }
+}
+
 export function validateFrozenTargets(
   sys: SystemIR,
   diags: LoomDiagnostic[],
