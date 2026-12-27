@@ -1237,8 +1237,7 @@ function emitFormOfOperation(
     addImport(ctx, `../api/${lowerFirst(agg.name)}`, `${agg.name}Response`);
   }
   // The dialog refuses a save of values an older version filled in.
-  if (wantsRecord && op.ifMatch && isReferencePair(ctx))
-    addImport(ctx, "../api/client", "ApiError");
+  if (wantsRecord && op.ifMatch) addImportsForPrimitive(ctx, "form-op-module");
   ctx.collectedTestids.add(testidNamespace);
   ctx.collectedTestids.add(`${testidNamespace}-form`);
   ctx.collectedTestids.add(`${testidNamespace}-submit`);
