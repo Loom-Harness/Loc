@@ -275,9 +275,9 @@ test("editor → generate → bundle → boot → dispatch", async ({ page }) =>
     await expect(page.getByTestId("preview-region")).toBeVisible();
 
     const iframe = page.frameLocator('[data-testid="preview-iframe"]');
-    // Mantine renders into the iframe — wait for any visible heading
-    // or the home-page link list the React generator emits.
-    await expect(iframe.getByText(/Products|Orders|Home/i).first()).toBeVisible({
+    // The landing page itself: the nav links are in the DOM too, but the
+    // narrow preview folds the sidebar away.
+    await expect(iframe.getByTestId("home")).toBeVisible({
       timeout: 60_000,
     });
   });
