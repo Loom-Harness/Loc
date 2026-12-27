@@ -1,7 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 import { Link as RouterLink } from "react-router";
 import { t } from "../../i18n";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 
 export default function WorkflowsIndex() {
   return (

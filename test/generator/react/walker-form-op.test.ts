@@ -195,7 +195,7 @@ describe("bare op-form (no enclosing Modal) in a hand-written page", () => {
     expect(tsx!).toMatch(
       /import \{ Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger \} from "@\/components\/ui\/dialog"/,
     );
-    expect(tsx!).toMatch(/import \{ Form, [^}]*\} from "@\/components\/ui\/form"/);
+    expect(tsx!).toMatch(/import \{ Form \} from "@\/components\/ui\/form"/);
     expect(tsx!).toMatch(/import \{ Button \} from "@\/components\/ui\/button"/);
     expect(tsx!).toMatch(/import \{ useForm \} from "react-hook-form"/);
     expect(tsx!).toMatch(/import \{ toast as sonnerToast \} from "sonner"/);
