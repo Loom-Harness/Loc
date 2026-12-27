@@ -5,14 +5,15 @@
 system ResourceCallFails {
   subdomain Sales {
     context Orders has handlers {
-      commandHandler Peek(key: string): int {
-        orderFiles.get(key)
+      command Peek { key: string }
+      commandHandler Peek(cmd: Peek): int {
+        orderFiles.get(cmd.key)
         return 1
       }
     }
   }
   api OrdersApi has routes(of: Sales) {
-    route POST "/peek/{key}" -> Orders.Peek
+    route POST "/peek/{key}" send Orders.Peek
   }
   storage disk { type: localDisk }
   resource orderFiles { for: Orders, kind: objectStore, use: disk }

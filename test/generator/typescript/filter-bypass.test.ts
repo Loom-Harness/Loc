@@ -19,14 +19,17 @@ const SRC = `
       criterion OrdersRecent of Order = this.total > 0
       criterion OrdersNormal of Order = this.total > 0
       criterion OrdersAny of Order = this.total > 0
-      queryHandler ListAny(): Order[] {
+      query ListAny { }
+      queryHandler ListAny(q: ListAny): Order[] {
         let xs = Order.all(OrdersAny()) ignoring softDeletable
         return xs
       }
-      queryHandler GetRecent(): Order {
+      query GetRecent { }
+      queryHandler GetRecent(q: GetRecent): Order {
         if let x = Order.find(OrdersRecent()) ignoring softDeletable { return x } else { notFound "not_found" }
       }
-      queryHandler GetNormal(): Order {
+      query GetNormal { }
+      queryHandler GetNormal(q: GetNormal): Order {
         if let x = Order.find(OrdersNormal()) { return x } else { notFound "not_found" }
       }
       domainService Probe {

@@ -32,8 +32,10 @@ describe("validator: extern handler ↔ body pairing", () => {
   it("accepts a bodyless extern commandHandler / queryHandler", async () => {
     const { errors } = await parseString(
       wrap(`
-        commandHandler PlaceOrder(code: string): Order id extern;
-        queryHandler   GetQuote(orderId: Order id): string extern;
+        command PlaceOrder { code: string }
+        commandHandler PlaceOrder(cmd: PlaceOrder): Order id extern;
+        query GetQuote { orderId: Order id }
+        queryHandler   GetQuote(q: GetQuote): string extern;
       `),
     );
     expect(errors, errors.join("\n")).toEqual([]);
@@ -42,8 +44,10 @@ describe("validator: extern handler ↔ body pairing", () => {
   it("accepts a normal (bodied) commandHandler / queryHandler", async () => {
     const { errors } = await parseString(
       wrap(`
-        commandHandler Touch(orderId: Order id) { let o = Order.get(orderId) }
-        queryHandler   Get(orderId: Order id): Order { let o = Order.get(orderId)  return o }
+        command Touch { orderId: Order id }
+        commandHandler Touch(cmd: Touch) { let o = Order.get(cmd.orderId) }
+        query Get { orderId: Order id }
+        queryHandler   Get(q: Get): Order { let o = Order.get(q.orderId)  return o }
       `),
     );
     expect(errors, errors.join("\n")).toEqual([]);
@@ -52,8 +56,10 @@ describe("validator: extern handler ↔ body pairing", () => {
   it("accepts an extern handler whose gates are in its header", async () => {
     const { errors } = await parseString(
       wrap(`
-        commandHandler PlaceOrder(code: string): Order id extern requires code != "";
-        queryHandler   GetQuote(orderId: Order id): string extern requires true requires true;
+        command PlaceOrder { code: string }
+        commandHandler PlaceOrder(cmd: PlaceOrder): Order id extern requires cmd.code != "";
+        query GetQuote { orderId: Order id }
+        queryHandler   GetQuote(q: GetQuote): string extern requires true requires true;
       `),
     );
     expect(errors, errors.join("\n")).toEqual([]);
@@ -63,8 +69,10 @@ describe("validator: extern handler ↔ body pairing", () => {
     const { errors } = await parseString(
       wrap(`
         error OutOfStock { code: string }
-        commandHandler Reserve(code: string): Order id or OutOfStock extern;
-        queryHandler   Peek(code: string): string or OutOfStock extern requires true;
+        command Reserve { code: string }
+        commandHandler Reserve(cmd: Reserve): Order id or OutOfStock extern;
+        query Peek { code: string }
+        queryHandler   Peek(q: Peek): string or OutOfStock extern requires true;
       `),
     );
     expect(errors, errors.join("\n")).toEqual([]);
@@ -73,19 +81,25 @@ describe("validator: extern handler ↔ body pairing", () => {
   it("rejects any other statement in an extern handler's body (loom.extern-handler-has-body)", async () => {
     const found = await codes(
       wrap(
-        `commandHandler PlaceOrder(code: string): Order id extern requires true { let o = Order.get(code) }`,
+        `command PlaceOrder { code: string }  commandHandler PlaceOrder(cmd: PlaceOrder): Order id extern requires true { let o = Order.get(cmd.code) }`,
       ),
     );
     expect(found.filter((c) => c === "loom.extern-handler-has-body")).toHaveLength(1);
   });
 
   it("rejects a non-extern handler that is bodyless (loom.handler-missing-body)", async () => {
-    const found = await codes(wrap(`commandHandler PlaceOrder(code: string): Order id;`));
+    const found = await codes(
+      wrap(
+        `command PlaceOrder { code: string }  commandHandler PlaceOrder(cmd: PlaceOrder): Order id;`,
+      ),
+    );
     expect(found).toContain("loom.handler-missing-body");
   });
 
   it("rejects a bodyless non-extern queryHandler (loom.handler-missing-body)", async () => {
-    const found = await codes(wrap(`queryHandler GetQuote(orderId: Order id): string;`));
+    const found = await codes(
+      wrap(`query GetQuote { orderId: Order id }  queryHandler GetQuote(q: GetQuote): string;`),
+    );
     expect(found).toContain("loom.handler-missing-body");
   });
 });

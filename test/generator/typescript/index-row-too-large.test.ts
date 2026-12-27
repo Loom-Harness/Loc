@@ -13,7 +13,7 @@ system S {
     command Open { name: string }
     commandHandler Open(cmd: Open): string { let f = Flow.create(name: cmd.name)  return f.name }
   } }
-  api A has routes(of: M) { route POST "/open" -> C.Open }
+  api A has routes(of: M) { route POST "/open" send C.Open }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }

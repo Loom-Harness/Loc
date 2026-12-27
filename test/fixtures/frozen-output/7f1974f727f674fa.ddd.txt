@@ -25,17 +25,21 @@ system Pg {
       criterion DocLabelled(l: string) of Doc = this.label == l
       criterion EmbLabelled(l: string) of Emb = this.label == l
       criterion EvtLabelled(l: string) of Evt = this.label == l
-      queryHandler RelsByLabel(l: string): Rel paged { let r = Rel.all(RelLabelled(l))  return r }
-      queryHandler DocsByLabel(l: string): Doc paged { let r = Doc.all(DocLabelled(l))  return r }
-      queryHandler EmbsByLabel(l: string): Emb paged { let r = Emb.all(EmbLabelled(l))  return r }
-      queryHandler EvtsByLabel(l: string): Evt paged { let r = Evt.all(EvtLabelled(l))  return r }
+      query RelsByLabel { l: string }
+      queryHandler RelsByLabel(q: RelsByLabel): Rel paged { let r = Rel.all(RelLabelled(q.l))  return r }
+      query DocsByLabel { l: string }
+      queryHandler DocsByLabel(q: DocsByLabel): Doc paged { let r = Doc.all(DocLabelled(q.l))  return r }
+      query EmbsByLabel { l: string }
+      queryHandler EmbsByLabel(q: EmbsByLabel): Emb paged { let r = Emb.all(EmbLabelled(q.l))  return r }
+      query EvtsByLabel { l: string }
+      queryHandler EvtsByLabel(q: EvtsByLabel): Evt paged { let r = Evt.all(EvtLabelled(q.l))  return r }
     }
   }
   api MainApi has routes(of: Core) {
-    route GET "/rels/by_label/{l}" -> Main.RelsByLabel
-    route GET "/docs/by_label/{l}" -> Main.DocsByLabel
-    route GET "/embs/by_label/{l}" -> Main.EmbsByLabel
-    route GET "/evts/by_label/{l}" -> Main.EvtsByLabel
+    route GET "/rels/by_label/{l}" send Main.RelsByLabel
+    route GET "/docs/by_label/{l}" send Main.DocsByLabel
+    route GET "/embs/by_label/{l}" send Main.EmbsByLabel
+    route GET "/evts/by_label/{l}" send Main.EvtsByLabel
   }
   storage primary { type: postgres }
   resource mainState { for: Main, kind: state, use: primary, shape: { Doc: document, Emb: embedded } }

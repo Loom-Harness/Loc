@@ -7,8 +7,12 @@ export interface NamedCase {
   readonly name: string;
 }
 
-/** Parse `i/N` (0-based i < N).  Absent or empty: the whole list as one shard. */
-export declare function parseShard(spec: string | null | undefined): {
+/** Parse `i/N` (0-based i < N).  Absent or empty: the whole list as one shard.
+ *  `variable` names the environment variable in the error. */
+export declare function parseShard(
+  spec: string | null | undefined,
+  variable?: string,
+): {
   index: number;
   count: number;
 };

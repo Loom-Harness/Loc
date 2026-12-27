@@ -24,19 +24,21 @@ const SRC = `
           operation abandon() { status := "cancelled" }
         }
 
-        commandHandler CancelOrder(id: Order id) {
-          let o = Order.get(id)
+        command CancelOrder { id: Order id }
+        commandHandler CancelOrder(cmd: CancelOrder) {
+          let o = Order.get(cmd.id)
           o.abandon()
         }
-        queryHandler GetOrder(id: Order id): Order {
-          let o = Order.get(id)
+        query GetOrder { id: Order id }
+        queryHandler GetOrder(q: GetOrder): Order {
+          let o = Order.get(q.id)
           return o
         }
       }
     }
     api SalesApi has routes(of: Sales) {
-      route POST   "/orders/{id}/cancellations" -> Ordering.CancelOrder
-      route GET    "/orders/{id}"               -> Ordering.GetOrder
+      route POST   "/orders/{id}/cancellations" send Ordering.CancelOrder
+      route GET    "/orders/{id}"               send Ordering.GetOrder
     }
     storage pg { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: pg }
@@ -66,17 +68,17 @@ describe("explicit api handlers + routes — grammar surface", () => {
     expect(qry.returnType).toBeDefined();
   });
 
-  it("attaches routes to the Api with a HandlerRef target", async () => {
+  it("attaches routes to the Api with the record they send", async () => {
     const { model } = await parseString(SRC, { validate: false });
     const api = [...AstUtils.streamAllContents(model)].find(isApi)!;
     // The authored routes come first; the scaffold appends its own after them.
     expect(
       api.routes
         .slice(0, 2)
-        .map((r) => `${r.method} ${r.path} -> ${r.target?.context.$refText}.${r.target?.handler}`),
+        .map((r) => `${r.method} ${r.path} send ${r.sends.context.$refText}.${r.sends.record}`),
     ).toEqual([
-      "POST /orders/{id}/cancellations -> Ordering.CancelOrder",
-      "GET /orders/{id} -> Ordering.GetOrder",
+      "POST /orders/{id}/cancellations send Ordering.CancelOrder",
+      "GET /orders/{id} send Ordering.GetOrder",
     ]);
   });
 });
@@ -89,13 +91,15 @@ const EXTERN_SRC = `
       context Ordering has handlers {
         aggregate Order is optimisticallyConcurrent { code: string }
 
-        commandHandler PlaceOrder(code: string): Order id extern;
-        queryHandler   GetQuote(orderId: Order id): string extern;
+        command PlaceOrder { code: string }
+        commandHandler PlaceOrder(cmd: PlaceOrder): Order id extern;
+        query GetQuote { orderId: Order id }
+        queryHandler   GetQuote(q: GetQuote): string extern;
       }
     }
     api SalesApi has routes(of: Sales) {
-      route POST "/orders"                  -> Ordering.PlaceOrder
-      route GET  "/orders/{orderId}/quote"  -> Ordering.GetQuote
+      route POST "/orders"                  send Ordering.PlaceOrder
+      route GET  "/orders/{orderId}/quote"  send Ordering.GetQuote
     }
     storage pg { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: pg }
@@ -151,16 +155,30 @@ describe("`extern` after the whole signature is the only spelling", () => {
 
   it("parses the handler under test in its one spelling (the refusals below are not vacuous)", () => {
     expect(
-      parseErrorsOf(withHandler("commandHandler PlaceOrder(code: string): Order id extern;")),
+      parseErrorsOf(
+        withHandler(
+          "command PlaceOrder { code: string }  commandHandler PlaceOrder(cmd: PlaceOrder): Order id extern;",
+        ),
+      ),
     ).toEqual([]);
     expect(
-      parseErrorsOf(withHandler("commandHandler PlaceOrder(code: string): Order id;")),
+      parseErrorsOf(
+        withHandler(
+          "command PlaceOrder { code: string }  commandHandler PlaceOrder(cmd: PlaceOrder): Order id;",
+        ),
+      ),
     ).toEqual([]);
   });
 
   it.each([
-    ["the handler prefix", "extern commandHandler PlaceOrder(code: string): Order id;"],
-    ["before a handler's return type", "commandHandler PlaceOrder(code: string) extern: Order id;"],
+    [
+      "the handler prefix",
+      "extern command PlaceOrder { code: string }  commandHandler PlaceOrder(cmd: PlaceOrder): Order id;",
+    ],
+    [
+      "before a handler's return type",
+      "command PlaceOrder { code: string }  commandHandler PlaceOrder(cmd: PlaceOrder) extern: Order id;",
+    ],
   ])("does not parse %s", (_label, decl) => {
     const src = withHandler(decl);
     expect(src).toContain(decl);

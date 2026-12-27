@@ -96,9 +96,10 @@ system Shop {
   subdomain Sales { context Orders has handlers {
     aggregate Order has crud { code: string  total: int }
     projection Cheap { from Order as o where o.total < 100 }
-    queryHandler Cheaps(): Cheap paged { let r = Cheap.all()  return r }
+    query Cheaps { }
+    queryHandler Cheaps(q: Cheaps): Cheap paged { let r = Cheap.all()  return r }
   } }
-  api SalesApi has routes(of: Sales) { route GET "/cheaps" -> Orders.Cheaps }
+  api SalesApi has routes(of: Sales) { route GET "/cheaps" send Orders.Cheaps }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }

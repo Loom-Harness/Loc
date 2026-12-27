@@ -199,8 +199,8 @@ describe("exists quantifier", () => {
   deployable d { platform: ${platform}  contexts: [C]  dataSources: [state]  port: 4000  serves: none }`,
     ).replace(
       "    }\n    context Other {",
-      `      commandHandler Touch(d: Doc id) {
-        let doc = Doc.get(d)
+      `      command Touch { d: Doc id }  commandHandler Touch(cmd: Touch) {
+        let doc = Doc.get(cmd.d)
         doc.touch()
       }
     }
@@ -265,12 +265,12 @@ describe("exists quantifier", () => {
       criterion Friendly(who: string) of Doc = exists Share as s where s.grantee == who && this.friends.contains(s.id)
       ${handler}`,
       );
-    const listRead = read(`queryHandler Read(who: string): Doc[] {
-        let r = Doc.all(Friendly(who))
+    const listRead = read(`query Read { who: string }  queryHandler Read(q: Read): Doc[] {
+        let r = Doc.all(Friendly(q.who))
         return r
       }`);
-    const pagedRead = read(`queryHandler Read(who: string): Doc paged {
-        return Doc.all(Friendly(who), page: { offset: 0, limit: 20 })
+    const pagedRead = read(`query Read { who: string }  queryHandler Read(q: Read): Doc paged {
+        return Doc.all(Friendly(q.who), page: { offset: 0, limit: 20 })
       }`);
     const plainFilter = sys(
       `friends: Share id[]

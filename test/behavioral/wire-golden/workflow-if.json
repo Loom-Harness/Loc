@@ -658,12 +658,12 @@
     {
       "seq": 53,
       "method": "POST",
-      "path": "/api/provs/{id}/follow",
+      "path": "/api/provs/{id}/promote",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Prov {id} not found",
-        "instance": "/api/provs/{id}/follow",
+        "instance": "/api/provs/{id}/promote",
         "params": {
           "type": "Ranks.Prov"
         },
@@ -675,12 +675,12 @@
     {
       "seq": 54,
       "method": "POST",
-      "path": "/api/provs/{id}/follow",
+      "path": "/api/provs/{id}/promote",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Prov {id} not found",
-        "instance": "/api/provs/{id}/follow",
+        "instance": "/api/provs/{id}/promote",
         "params": {
           "type": "Ranks.Prov"
         },
@@ -692,12 +692,12 @@
     {
       "seq": 55,
       "method": "POST",
-      "path": "/api/provs/{id}/follow",
+      "path": "/api/provs/{id}/promote",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Prov {id} not found",
-        "instance": "/api/provs/{id}/follow",
+        "instance": "/api/provs/{id}/promote",
         "params": {
           "type": "Ranks.Prov"
         },

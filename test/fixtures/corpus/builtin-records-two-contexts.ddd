@@ -17,7 +17,8 @@ system BuiltinRecordsTwoContexts {
         let parsed = cmd.text.toInt()
         match parsed { int v => { return v }  ParseError e => { fail e } }
       }
-      queryHandler SalesQueue(): QueueStats {
+      query SalesQueue { }
+      queryHandler SalesQueue(q: SalesQueue): QueueStats {
         let s = salesJobs.stats()
         return s
       }
@@ -35,7 +36,8 @@ system BuiltinRecordsTwoContexts {
         let parsed = cmd.text.toInt()
         match parsed { int v => { return v }  ParseError e => { fail e } }
       }
-      queryHandler StockQueue(): QueueStats {
+      query StockQueue { }
+      queryHandler StockQueue(q: StockQueue): QueueStats {
         let s = stockJobs.stats()
         return s
       }
@@ -44,8 +46,8 @@ system BuiltinRecordsTwoContexts {
   api ShopApi has routes(of: Shop) {
     route POST "/count-lead" send Sales.CountLead
     route POST "/count-item" send Stock.CountItem
-    route GET "/sales-queue" -> Sales.SalesQueue
-    route GET "/stock-queue" -> Stock.StockQueue
+    route GET "/sales-queue" send Sales.SalesQueue
+    route GET "/stock-queue" send Stock.StockQueue
   }
   storage primary { type: postgres }
   storage mq { type: rabbitmq }

@@ -67,7 +67,8 @@ describe("a field no read answers", () => {
       "a `secret` state field answered off an instance",
       `workflow Watch { noteId: Note id  heard: string secret
         create(r: Rung) by r.note { heard := r.tone } }
-      queryHandler Q(note: Note id): string { let w = Watch.instance(note)  return w.heard }`,
+      query Q { note: Note id }
+      queryHandler Q(q: Q): string { let w = Watch.instance(q.note)  return w.heard }`,
       "loom.mask-flow Work/Q",
     ],
   ])("cannot be %s", async (_, context, at) => {
@@ -82,9 +83,10 @@ describe("a field no read answers", () => {
         create(r: Rung) by r.note { heard := r.tone  loud := 1 } }
       response NoteResponse { text: string }
       response WatchInstance { noteId: Note id  heard: string  loud: int }
-      queryHandler Q(note: Note id): WatchInstance { let w = Watch.instance(note)  return w }`;
+      query Q { note: Note id }
+      queryHandler Q(q: Q): WatchInstance { let w = Watch.instance(q.note)  return w }`;
     const { model: ast, errors } = await parseString(
-      model(context, "", "", '{ route GET "/q/{note}" -> Work.Q }')
+      model(context, "", "", '{ route GET "/q/{note}" send Work.Q }')
         .replace("Work has handlers", "Work")
         .replace(" has crud", "")
         .replace("has routes(of: Core) ", ""),
@@ -104,14 +106,16 @@ describe("a field no read answers", () => {
       "an aggregate",
       `response NoteResponse { text: string  pin: string }
       response LineResponse { size: int }
-      queryHandler Q(note: Note id): NoteResponse { let n = Note.get(note)  return n }`,
+      query Q { note: Note id }
+      queryHandler Q(q: Q): NoteResponse { let n = Note.get(q.note)  return n }`,
       ["loom.payload-response-field Work/NoteResponse"],
     ],
     [
       "a part",
       `response LineResponse { size: int  maker: string }
       response NoteResponse { text: string }
-      queryHandler Q(note: Note id): LineResponse[] { let n = Note.get(note)  return n.lines }`,
+      query Q { note: Note id }
+      queryHandler Q(q: Q): LineResponse[] { let n = Note.get(q.note)  return n.lines }`,
       ["loom.payload-response-field Work/LineResponse"],
     ],
     [
@@ -120,7 +124,8 @@ describe("a field no read answers", () => {
       response NoteResponse { text: string }
       response LineResponse { size: int }
       response Tone { tone: string }
-      queryHandler Q(note: Note id): Tone { let r = P.get(note)  return Tone { tone: r.tone } }`,
+      query Q { note: Note id }
+      queryHandler Q(q: Q): Tone { let r = P.get(q.note)  return Tone { tone: r.tone } }`,
       ["loom.mask-flow Work/Q"],
     ],
   ])("cannot be named by a record %s is answered as", async (_, context, at) => {
@@ -132,7 +137,7 @@ describe("a field no read answers", () => {
           `aggregate Note { text: string  pin: string secret
             contains lines: Line[]  entity Line { size: int  maker: string secret }`,
         )
-        .replace(/api WorkApi.*/, 'api WorkApi { route GET "/q/{note}" -> Work.Q }'),
+        .replace(/api WorkApi.*/, 'api WorkApi { route GET "/q/{note}" send Work.Q }'),
     );
     expect(errors).toEqual([]);
     const hits = validateLoomModel(await toLoomModel(ast)).filter((d) => d.severity === "error");
@@ -147,7 +152,7 @@ describe("a field no read answers", () => {
     ],
     [
       "an `internal` state field, read off an instance",
-      `${WATCH} queryHandler Q(note: Note id): int { let w = Watch.instance(note)  return w.weight }`,
+      `${WATCH} query Q { note: Note id }  queryHandler Q(q: Q): int { let w = Watch.instance(q.note)  return w.weight }`,
     ],
   ])("may be %s", async (_, context) => {
     expect(await refused(context)).toEqual([]);
@@ -221,23 +226,28 @@ describe("a field no read answers", () => {
       workflow Ship { boxId: Box id  n: int  create(s: Sealed) by s.box { n := 1 } }
       response Slip { body: json }
       response Tries { n: int }
-      queryHandler Stuck(): DeadLetter paged { let r = DeadLetter.all()  return r }
-      queryHandler Raw(id: DeadLetter id): json { let r = DeadLetter.get(id)  return r.payload }
-      queryHandler Copied(id: DeadLetter id): Slip {
-        let r = DeadLetter.get(id)
+      query Stuck { }
+      queryHandler Stuck(q: Stuck): DeadLetter paged { let r = DeadLetter.all()  return r }
+      query Raw { id: DeadLetter id }
+      queryHandler Raw(q: Raw): json { let r = DeadLetter.get(q.id)  return r.payload }
+      query Copied { id: DeadLetter id }
+      queryHandler Copied(q: Copied): Slip {
+        let r = DeadLetter.get(q.id)
         return Slip { body: r.payload } }
-      queryHandler Counted(id: DeadLetter id): Tries {
-        let r = DeadLetter.get(id)
+      query Counted { id: DeadLetter id }
+      queryHandler Counted(q: Counted): Tries {
+        let r = DeadLetter.get(q.id)
         return Tries { n: r.attempts } }
-      commandHandler Redrive(id: DeadLetter id) {
-        let r = DeadLetter.get(id)
+      command Redrive { id: DeadLetter id }
+      commandHandler Redrive(cmd: Redrive) {
+        let r = DeadLetter.get(cmd.id)
         let p = r.payload
         r.retry() }`,
       "resource log { for: Work, kind: eventLog, use: pg }",
       "",
-      `{ route GET "/stuck" -> Work.Stuck  route GET "/raw/{id}" -> Work.Raw
-         route GET "/copied/{id}" -> Work.Copied  route GET "/counted/{id}" -> Work.Counted
-         route POST "/redrive/{id}" -> Work.Redrive }`,
+      `{ route GET "/stuck" send Work.Stuck  route GET "/raw/{id}" send Work.Raw
+         route GET "/copied/{id}" send Work.Copied  route GET "/counted/{id}" send Work.Counted
+         route POST "/redrive/{id}" send Work.Redrive }`,
       ", log",
     );
     const sys = theSystem(loom);
