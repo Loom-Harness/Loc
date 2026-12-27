@@ -49,8 +49,24 @@ describe("Table key", () => {
     expect(d?.message).toContain(got);
   });
 
-  it("refuses a field the row does not have", async () => {
-    expect((await errors("key: r => r.titel")).length).toBeGreaterThan(0);
+  // The key's type check stands down on a body that did not type, so the
+  // mistake has to be reported where it is written: once by the checker.  The
+  // IR's `loom.member-unresolved` repeats any misspelled member of a page.
+  it("reports a field the row does not have once, by its name", async () => {
+    const found = (await errors("key: r => r.titel")).filter(
+      (d) => d.code !== "loom.member-unresolved",
+    );
+    expect(found.map((d) => d.code)).toEqual(["loom.unknown-member"]);
+    expect(found[0]?.message).toContain("titel");
+  });
+
+  it.each([
+    "r => titel",
+    "r => titel + 1",
+  ])("reports a name that is nowhere in scope once (`key: %s`)", async (key) => {
+    const found = await errors(`key: ${key}`);
+    expect(found.map((d) => d.code)).toEqual(["loom.unresolved-page-ref"]);
+    expect(found[0]?.message).toContain("titel");
   });
 
   it("refuses `keyExpr:` and shows the lambda it is now", async () => {
