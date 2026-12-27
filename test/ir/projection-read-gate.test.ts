@@ -174,7 +174,8 @@ describe("a folded projection over events of a read-gated aggregate", () => {
     [
       "something without a gate raises the event too",
       `policy { read Desk requires ${GATE} } ${fold()}
-       commandHandler Tell(desk: Desk id) { emit Opened { desk: desk, name: "x" } }`,
+       command Tell { desk: Desk id }
+       commandHandler Tell(cmd: Tell) { emit Opened { desk: cmd.desk, name: "x" } }`,
     ],
   ])("is silent when %s", async (_, body) => {
     expect(await warned(`${raises} ${body}`)).toEqual([]);

@@ -28,10 +28,10 @@ describe("loom_hatches / loom_render_file", () => {
     expect(report.ok).toBe(true);
     expect(report.hatches.map((h) => h.path)).toEqual([...emission.hatches.keys()].sort());
     const byOwner = Object.fromEntries(report.hatches.map((h) => [h.owner, h]));
-    expect(byOwner["Sales.GetQuote"]!.signatures).toEqual(["GetQuote(sku: string): string"]);
+    expect(byOwner["Sales.GetQuote"]!.signatures).toEqual(["GetQuote(q: GetQuote): string"]);
     expect(byOwner["Sales.GetQuote"]!.kind).toBe("extern-query-handler");
     expect(byOwner["Sales.PlaceOrder"]!.signatures).toEqual([
-      "PlaceOrder(customerId: string): Order id",
+      "PlaceOrder(cmd: PlaceOrder): Order id",
     ]);
     // `existing` decides the state; nothing on disk is consulted.
     for (const h of report.hatches) {

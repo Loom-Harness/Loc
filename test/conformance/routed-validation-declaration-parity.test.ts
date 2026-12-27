@@ -51,29 +51,33 @@ system RoutedDecl {
       criterion WalletsByOwner(owner: Customer id) of Wallet = this.ownerId == owner
       criterion WalletsByLabel(wanted: string) of Wallet = this.label == wanted
       criterion AnyWallet of Wallet = this.label != ""
-      queryHandler ListWalletsByOwner(owner: Customer id): Wallet[] {
-        let r = Wallet.all(WalletsByOwner(owner))
+      query ListWalletsByOwner { owner: Customer id }
+      queryHandler ListWalletsByOwner(q: ListWalletsByOwner): Wallet[] {
+        let r = Wallet.all(WalletsByOwner(q.owner))
         return r
       }
-      queryHandler ListWalletsByLabel(wanted: string): Wallet[] {
-        let r = Wallet.all(WalletsByLabel(wanted))
+      query ListWalletsByLabel { wanted: string }
+      queryHandler ListWalletsByLabel(q: ListWalletsByLabel): Wallet[] {
+        let r = Wallet.all(WalletsByLabel(q.wanted))
         return r
       }
-      queryHandler ListAnyWallets(): Wallet[] {
+      query ListAnyWallets { }
+      queryHandler ListAnyWallets(q: ListAnyWallets): Wallet[] {
         let r = Wallet.all(AnyWallet())
         return r
       }
-      commandHandler RenameWalletLabel(walletId: Wallet id, next: string) {
-        let w = Wallet.get(walletId)
-        w.relabel(next)
+      command RenameWalletLabel { walletId: Wallet id  next: string }
+      commandHandler RenameWalletLabel(cmd: RenameWalletLabel) {
+        let w = Wallet.get(cmd.walletId)
+        w.relabel(cmd.next)
       }
     }
   }
   api RApi has routes(of: RS) {
-    route GET "/wallets/by_owner/{owner}" -> R.ListWalletsByOwner
-    route GET "/wallets/by_label" -> R.ListWalletsByLabel
-    route GET "/wallets/any" -> R.ListAnyWallets
-    route POST "/wallets/{walletId}/relabel" -> R.RenameWalletLabel
+    route GET "/wallets/by_owner/{owner}" send R.ListWalletsByOwner
+    route GET "/wallets/by_label" send R.ListWalletsByLabel
+    route GET "/wallets/any" send R.ListAnyWallets
+    route POST "/wallets/{walletId}/relabel" send R.RenameWalletLabel
   }
   storage pg { type: postgres }
   resource st { for: R, kind: state, use: pg }

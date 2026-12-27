@@ -198,6 +198,7 @@ loom.gateway-path-invalid
 loom.gateway-targets-mixed
 loom.guard-principal-without-auth
 loom.handler-duplicate
+loom.handler-one-record
 loom.handler-return-not-last
 loom.handler-return-untyped
 loom.handler-starts-workflow
@@ -383,6 +384,7 @@ loom.removed-repository
 loom.removed-resource-kind
 loom.removed-resource-knob
 loom.removed-retrieval-where-colon
+loom.removed-route-arrow
 loom.removed-scaffold
 loom.removed-string-permission
 loom.removed-string-role

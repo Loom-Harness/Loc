@@ -14,12 +14,14 @@ system S {
     aggregate Item is optimisticallyConcurrent, has crud { sku: string  qty: int  cap: decimal }
     criterion CapAbove(min: decimal?) of Item = this.cap > min
     criterion QtyAbove(n: int?) of Item = this.qty > n
-    queryHandler ListCap(min: decimal?): Item[] { let r = Item.all(CapAbove(min))  return r }
-    queryHandler ListQty(n: int?): Item[] { let r = Item.all(QtyAbove(n))  return r }
+    query ListCap { min: decimal? }
+    queryHandler ListCap(q: ListCap): Item[] { let r = Item.all(CapAbove(q.min))  return r }
+    query ListQty { n: int? }
+    queryHandler ListQty(q: ListQty): Item[] { let r = Item.all(QtyAbove(q.n))  return r }
   }}
   api A has routes(of: D) {
-    route GET "/cap" -> Shop.ListCap
-    route GET "/qty" -> Shop.ListQty
+    route GET "/cap" send Shop.ListCap
+    route GET "/qty" send Shop.ListQty
   }
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
@@ -28,8 +30,11 @@ system S {
 `;
 
 let routes: string;
+let dispatch: string;
 beforeAll(async () => {
-  routes = (await generateSystemFiles(withPlurals(SRC))).get("api/a/routes.ts") ?? "";
+  const files = await generateSystemFiles(withPlurals(SRC));
+  routes = files.get("api/a/routes.ts") ?? "";
+  dispatch = files.get("api/shop/dispatch.ts") ?? "";
 }, 120_000);
 
 describe("node: an optional query param decodes like the required one", () => {
@@ -47,8 +52,8 @@ describe("node: an optional query param decodes like the required one", () => {
   });
 
   it("binds the parsed value (or null) and hands it to the criterion read", () => {
-    expect(routes).toContain("const min = (queryParams.min == null ? null : queryParams.min);");
-    expect(routes).toContain("await items.findCapAbove(min);");
+    expect(routes).toContain("min: (queryParams.min == null ? null : queryParams.min)");
+    expect(dispatch).toContain("await items.findCapAbove(q.min);");
     expect(routes).not.toContain("min: z.string()");
   });
 });

@@ -22,22 +22,27 @@ system Market {
     criterion BigAmt(min: decimal) of Order = this.amt >= min
     criterion CapAbove(min: decimal?) of Order = this.cap > min
     criterion AmtOverLiteral of Order = this.amt > 2.5
-    queryHandler ListBig(min: money): Order paged { let r = Order.all(BigOrder(min))  return r }
-    queryHandler ListBigAmt(min: decimal): Order[] { let r = Order.all(BigAmt(min))  return r }
-    queryHandler ListCap(min: decimal?): Order[] { let r = Order.all(CapAbove(min))  return r }
-    queryHandler ListLit(): Order[] { let r = Order.all(AmtOverLiteral)  return r }
+    query ListBig { min: money }
+    queryHandler ListBig(q: ListBig): Order paged { let r = Order.all(BigOrder(q.min))  return r }
+    query ListBigAmt { min: decimal }
+    queryHandler ListBigAmt(q: ListBigAmt): Order[] { let r = Order.all(BigAmt(q.min))  return r }
+    query ListCap { min: decimal? }
+    queryHandler ListCap(q: ListCap): Order[] { let r = Order.all(CapAbove(q.min))  return r }
+    query ListLit { }
+    queryHandler ListLit(q: ListLit): Order[] { let r = Order.all(AmtOverLiteral)  return r }
 
     abstract aggregate Account is optimisticallyConcurrent { owner: string }
     aggregate Savings extends Account is optimisticallyConcurrent { balance: money  rate: decimal }
     criterion RichSavings(floor: money, minRate: decimal) of Savings = this.balance >= floor && this.rate >= minRate
-    queryHandler ListRich(floor: money, minRate: decimal): Savings paged { let r = Savings.all(RichSavings(floor, minRate))  return r }
+    query ListRich { floor: money  minRate: decimal }
+    queryHandler ListRich(q: ListRich): Savings paged { let r = Savings.all(RichSavings(q.floor, q.minRate))  return r }
   }}
   api StoreApi has routes(of: Commerce) {
-    route GET "/big" -> Store.ListBig
-    route GET "/big-amt" -> Store.ListBigAmt
-    route GET "/cap" -> Store.ListCap
-    route GET "/lit" -> Store.ListLit
-    route GET "/rich" -> Store.ListRich
+    route GET "/big" send Store.ListBig
+    route GET "/big-amt" send Store.ListBigAmt
+    route GET "/cap" send Store.ListCap
+    route GET "/lit" send Store.ListLit
+    route GET "/rich" send Store.ListRich
   }
   storage primary { type: postgres }
   resource storeState { for: Store, kind: state, use: primary }

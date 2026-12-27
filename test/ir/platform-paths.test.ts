@@ -51,7 +51,8 @@ const model = (o: { platform?: string; body?: string; routes?: string; plural?: 
 system S {
   subdomain D { context C has handlers {
     aggregate Entry has crud { note: string }
-    queryHandler History(): int { return 1 }
+    query History { }
+    queryHandler History(q: History): int { return 1 }
     ${o.body ?? ""}
   } }
   api A has routes(of: D) { ${o.routes ?? ""} }
@@ -77,7 +78,7 @@ describe(CODE, () => {
     "elixir design: coreComponents",
   ])("refuses a route under the sign-in address on %s", async (platform) => {
     const found = await refusals(
-      model({ platform, routes: 'route GET "/auth/login-history" -> C.History' }),
+      model({ platform, routes: 'route GET "/auth/login-history" send C.History' }),
     );
     expect(found).toHaveLength(1);
     expect(found[0]).toContain("served at '/api/auth/login-history'");
@@ -94,14 +95,14 @@ describe(CODE, () => {
     expect(await refusals(model({ body: AUDIT }))).toEqual([]);
     const changes = "aggregate Note is changeAudited, optimisticallyConcurrent has crud { n: int }";
     expect(await refusals(model({ platform: "java", body: changes }))).toEqual([]);
-    const written = `route GET "/audit_entries/c" -> C.ListCAuditEntries
-      route GET "/audit_entries/c/{id}" -> C.GetCAuditEntryById`;
+    const written = `route GET "/audit_entries/c" send C.ListCAuditEntries
+      route GET "/audit_entries/c/{id}" send C.GetCAuditEntryById`;
     expect(await refusals(model({ body: AUDIT, routes: written }))).toEqual([]);
   });
 
   it("refuses anything else under a built-in's address, a built-in's own read included", async () => {
     const at = (path: string, handler: string) =>
-      refusals(model({ body: AUDIT, routes: `route GET "${path}" -> C.${handler}` }));
+      refusals(model({ body: AUDIT, routes: `route GET "${path}" send C.${handler}` }));
     expect(await at("/audit_entries/c/export", "History")).toHaveLength(1);
     expect(await at("/audit_entries", "ListCAuditEntries")).toHaveLength(1);
     expect(await at("/audit_entries/other", "ListCAuditEntries")).toHaveLength(1);

@@ -232,9 +232,10 @@ describe("validation — A6 interpolation format suffix", () => {
 system S {
   subdomain Core { context C {
     aggregate Order has crud { quantity: int  note: string }
-    commandHandler Tag(o: Order id, n: int) {
-      let x = Order.get(o)
-      let t = \`{n, number, ::integer-width/000000}\`
+    command Tag { o: Order id  n: int }
+    commandHandler Tag(cmd: Tag) {
+      let x = Order.get(cmd.o)
+      let t = \`{cmd.n, number, ::integer-width/000000}\`
     }
     workflow Label {
       create(o: Order id, n: int) {

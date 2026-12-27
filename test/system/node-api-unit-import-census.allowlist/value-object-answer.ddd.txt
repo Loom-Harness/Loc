@@ -1,2 +1,1 @@
-value-object-answer.ddd d/offers-api/routes.ts host-repository-ports host/repository-ports
 value-object-answer.ddd d/offers-api/routes.ts repository offers/offer.repository

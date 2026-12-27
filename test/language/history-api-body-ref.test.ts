@@ -148,7 +148,7 @@ describe("the unknown-operation list names only what the aggregate has", () => {
   const paged = (source: string) =>
     source.replace(
       "aggregate Product",
-      "criterion Named(c: string) of Product = code == c\n      queryHandler FindNamed(c: string): Product paged { let r = Product.all(Named(c))  return r }\n      aggregate Product",
+      "criterion Named(c: string) of Product = code == c\n      query FindNamed { c: string }  queryHandler FindNamed(q: FindNamed): Product paged { let r = Product.all(Named(q.c))  return r }\n      aggregate Product",
     );
   const inAction = (source: string) =>
     source.replace(
