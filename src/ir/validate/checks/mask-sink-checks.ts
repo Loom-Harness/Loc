@@ -143,23 +143,30 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
   }
   for (const leak of maskedStores(ctx)) diags.push(storeRefused(leak, `${ctx.name}/${leak.unit}`));
   for (const leak of maskedStateLoggedInClear(ctx).leaks) {
+    const { owner, field, event, eventField } = leak;
+    const at = { field, event, eventField };
+    const source = `${ctx.name}/${owner}`;
+    if (leak.projection) {
+      const hidden = leak.secret ? "secret" : "mask unless";
+      diags.push({
+        severity: "error",
+        code: "loom.mask-flow",
+        message: diagMessage("loom.mask-flow#logged-projection", {
+          ...at,
+          projection: owner,
+          hidden,
+        }),
+        source,
+      });
+      continue;
+    }
     diags.push({
       severity: "error",
       code: "loom.mask-flow",
       message: leak.secret
-        ? diagMessage("loom.mask-flow#secret-logged", {
-            aggregate: leak.aggregate,
-            field: leak.field,
-            event: leak.event,
-            eventField: leak.eventField,
-          })
-        : diagMessage("loom.mask-flow#logged", {
-            aggregate: leak.aggregate,
-            field: leak.field,
-            event: leak.event,
-            eventField: leak.eventField,
-          }),
-      source: `${ctx.name}/${leak.aggregate}`,
+        ? diagMessage("loom.mask-flow#secret-logged", { ...at, aggregate: owner })
+        : diagMessage("loom.mask-flow#logged", { ...at, aggregate: owner }),
+      source,
     });
   }
   for (const agg of ctx.aggregates) {

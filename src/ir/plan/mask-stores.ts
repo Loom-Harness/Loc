@@ -20,7 +20,7 @@ import {
 } from "../enrich/mask-flow.js";
 import { existsReadGates, exposedLookups, readGatesOf } from "../enrich/mask-gates.js";
 import type {
-  AggregateIR,
+  ApplyIR,
   BoundedContextIR,
   ExprIR,
   FieldIR,
@@ -29,8 +29,10 @@ import type {
   SystemIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { loweredProjectionOn } from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
 import { type Body, type BodyKind, eachContextBody } from "../util/bodies.js";
+import { durableEventTypes, realtimeEventTypes } from "../util/channels.js";
 import { fieldMask } from "../util/mask-of.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
 import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
@@ -373,9 +375,11 @@ const isExposed = (e: ExprIR): e is ExprIR & { kind: "paren" } =>
 
 // ── The event log ────────────────────────────────────────────────────────────
 
-/** One hidden field a fold fills from a value the event stream answers. */
+/** One hidden field a fold fills from an event field somebody is answered. */
 export interface LoggedInClear {
-  aggregate: string;
+  /** The event-sourced aggregate, or the folded projection, that holds it. */
+  owner: string;
+  projection?: true;
   /** The field written: `<field>`, or `<Part>.<field>`. */
   field: string;
   event: string;
@@ -384,17 +388,54 @@ export interface LoggedInClear {
   secret: boolean;
 }
 
-/** The label of an event field the stream answers to somebody.  A `secret` one
+/** The label of an event field that a reader is answered.  A `secret` one
  *  has none. */
 const STREAM = "stream:";
 
 const isStreamKey = (key: string): boolean => key.startsWith(STREAM);
 
-/** What the folds of `agg` write into hidden fields from what the stream
- *  answers, and each `exposed(…)` that drops such a value.  A state field holds
+/** The events whose fields a route answers to a reader: an event-sourced
+ *  aggregate's stream those it folds, the browser stream those a broadcast
+ *  channel carries, the dead letters those a durable one does.  History routes
+ *  answer audit records, not events. */
+function answeredEvents(ctx: BoundedContextIR): ReadonlySet<string> {
+  return new Set([
+    ...ctx.aggregates
+      .filter((a) => a.persistedAs === "eventLog")
+      .flatMap((a) => a.appliers.map((x) => x.event)),
+    ...realtimeEventTypes(ctx),
+    ...durableEventTypes(ctx),
+  ]);
+}
+
+/** Something whose fields only folds of events write. */
+interface Folded {
+  name: string;
+  projection?: true;
+  folds: readonly (Pick<ApplyIR, "param" | "statements"> & { event: string })[];
+}
+
+/** The event-sourced aggregates and folded projections of `ctx`.  A fold of an
+ *  event nobody is answered brings no label. */
+function foldedHolders(ctx: BoundedContextIR): Folded[] {
+  const answered = answeredEvents(ctx);
+  return [
+    ...ctx.aggregates
+      .filter((a) => a.persistedAs === "eventLog")
+      .map((a) => ({ name: a.name, folds: a.appliers })),
+    ...ctx.projections.map((p) => ({
+      name: p.name,
+      projection: true as const,
+      folds: p.handlers.map(loweredProjectionOn).filter((h) => answered.has(h.event)),
+    })),
+  ].filter((h) => h.folds.length > 0);
+}
+
+/** What the folds of `holder` write into hidden fields from what a reader is
+ *  answered, and each `exposed(…)` that drops such a value.  A field holds
  *  what any fold writes into it, so the folds are followed until no field gains
  *  a label.  `unwaived` reads through `exposed(…)`. */
-function foldsInto(ctx: BoundedContextIR, agg: AggregateIR, unwaived?: true) {
+function foldsInto(ctx: BoundedContextIR, holder: Folded, unwaived?: true) {
   const state = new Map<string, Label>();
   const leaks = new Map<string, LoggedInClear>();
   const dropped = new Map<ExprIR, Label>();
@@ -404,7 +445,10 @@ function foldsInto(ctx: BoundedContextIR, agg: AggregateIR, unwaived?: true) {
     const scope = maskScope(ctx, unwaived ? { unwaived } : {});
     const declared = scope.memberLabel;
     scope.memberLabel = (owner, member) =>
-      new Map([...declared(owner, member), ...(state.get(`${owner ?? agg.name}.${member}`) ?? [])]);
+      new Map([
+        ...declared(owner, member),
+        ...(state.get(`${owner ?? holder.name}.${member}`) ?? []),
+      ]);
     const written = (owner: string, field: string, carried: Label): void => {
       const from = [...carried].filter(([key]) => isStreamKey(key));
       if (from.length === 0) return;
@@ -423,15 +467,21 @@ function foldsInto(ctx: BoundedContextIR, agg: AggregateIR, unwaived?: true) {
         const source = ctx.events
           .find((e) => e.name === event)
           ?.fields.find((f) => f.name === eventField);
-        // The stream answers whoever the event field's mask admits, so it must
+        // A route answers whoever the event field's mask admits, so it must
         // carry every mask of the field it fills.  Nobody may read a `secret`.
         if (!secret && hides && carries(source, hides)) continue;
-        const name = owner === agg.name ? field : at;
-        const leak = { aggregate: agg.name, field: name, event, eventField, secret };
+        const leak: LoggedInClear = {
+          owner: holder.name,
+          ...(holder.projection ? { projection: true as const } : {}),
+          field: owner === holder.name ? field : at,
+          event,
+          eventField,
+          secret,
+        };
         leaks.set(JSON.stringify(leak), leak);
       }
     };
-    for (const fold of agg.appliers) {
+    for (const fold of holder.folds) {
       const event = ctx.events.find((e) => e.name === fold.event);
       const arrives = new Map<string, Label>(
         (event?.fields ?? []).map((f) => {
@@ -439,7 +489,7 @@ function foldsInto(ctx: BoundedContextIR, agg: AggregateIR, unwaived?: true) {
           return [f.name, new Map(f.access === "secret" ? [] : [[key, NOBODY]])] as const;
         }),
       );
-      followFold(fold, agg.name, arrives, scope, {
+      followFold(fold, holder.name, arrives, scope, {
         store: (s) => {
           if (s.field !== undefined) written(s.owner, s.field, s.carried);
         },
@@ -451,23 +501,22 @@ function foldsInto(ctx: BoundedContextIR, agg: AggregateIR, unwaived?: true) {
 }
 
 /** The folds of `ctx` that fill a masked or `secret` field from an event field
- *  that does not carry its masks, however the value gets there.  An event-sourced row is
- *  stored as its events, and the event stream answers each field as declared,
- *  so the value is readable there whatever the field says.  The `exposed(…)`s
- *  that accept one are returned beside them. */
+ *  that does not carry its masks, however the value gets there.  A route that
+ *  answers the event answers the value whatever the field says: an
+ *  event-sourced row is stored as its events, and a projection's column is a
+ *  copy of one.  The `exposed(…)`s that accept one are returned beside them. */
 export function maskedStateLoggedInClear(ctx: BoundedContextIR): {
   leaks: LoggedInClear[];
   accepted: ReadonlySet<ExprIR>;
 } {
   const leaks: LoggedInClear[] = [];
   const accepted = new Set<ExprIR>();
-  for (const agg of ctx.aggregates) {
-    if (agg.persistedAs !== "eventLog") continue;
-    const found = foldsInto(ctx, agg);
+  for (const holder of foldedHolders(ctx)) {
+    const found = foldsInto(ctx, holder);
     leaks.push(...found.leaks);
     if (found.dropped.size === 0) continue;
     const through = new Set(
-      foldsInto(ctx, agg, true).leaks.map((l) => `${STREAM}${l.event}.${l.eventField}`),
+      foldsInto(ctx, holder, true).leaks.map((l) => `${STREAM}${l.event}.${l.eventField}`),
     );
     for (const [e, waived] of found.dropped) {
       const keys = [...waived.keys()].filter(isStreamKey);

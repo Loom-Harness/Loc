@@ -433,3 +433,52 @@ describe("masked state from event fields", () => {
     expect(found).toEqual(expected);
   });
 });
+
+describe("masked projection columns from event fields", () => {
+  const view = (source: string, body: string) => `event Moved { who: Acct id, pay: int }
+    ${source}
+    projection View keyed by who {
+      who: Acct id
+      pay: int ${MASK}
+      code: int secret
+      other: int
+      on(e: Moved) by e.who { ${body} }
+    }`;
+  const LOG = `aggregate Acct persistedAs: eventLog {
+      n: int
+      create open() { emit Moved { who: id, pay: 1 } }
+      apply(e: Moved) { n := 1 }
+    }`;
+  const PLAIN = `aggregate Acct { n: int  operation go() { emit Moved { who: id, pay: 1 } } }`;
+  const channel = (delivery: string, retention: string) =>
+    `${PLAIN}\n    channel Moves { carries: Moved  delivery: ${delivery}  retention: ${retention} }`;
+
+  const filled = async (source: string, body: string) =>
+    (await diagnostics(view(source, body)))
+      .flatMap((d) => {
+        const m = d.message.match(/^'View\.(\S+)' is .*?filled from '(\S+)',/);
+        return m ? [`${m[1]} <- ${m[2]}`] : [];
+      })
+      .sort();
+
+  it.each([
+    ["an event log", LOG],
+    ["the browser stream", channel("broadcast", "ephemeral")],
+    ["the dead letters", channel("queue", "work")],
+  ])("is refused where %s answers the event", async (_, source) => {
+    expect(await filled(source, "pay := e.pay")).toEqual(["pay <- Moved.pay"]);
+  });
+
+  it.each([
+    ["through another column", "other := e.pay  pay := other", "pay <- Moved.pay"],
+    ["by a branch", "if e.pay > 3 { pay := 1 }", "pay <- Moved.pay"],
+    ["into a secret column", "code := e.pay", "code <- Moved.pay"],
+  ])("is refused %s", async (_, body, expected) => {
+    expect(await filled(LOG, body)).toEqual([expected]);
+  });
+
+  it("is admitted where no route answers the event, or with `exposed(…)`", async () => {
+    expect(await filled(PLAIN, "pay := e.pay")).toEqual([]);
+    expect(await filled(LOG, "pay := exposed(e.pay)")).toEqual([]);
+  });
+});
