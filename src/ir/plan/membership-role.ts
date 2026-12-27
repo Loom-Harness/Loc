@@ -40,7 +40,7 @@ import type {
 } from "../types/loom-ir.js";
 import { tenantContextPlan } from "../util/current-tenant.js";
 import { membershipAggregateOf } from "../util/membership-aggregate.js";
-import { TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
+import { tenantFieldName } from "../util/tenant-field.js";
 import type { EntrySurface } from "./entry-surface.js";
 
 /** The membership aggregate and the fields its role lookup reads. */
@@ -95,7 +95,7 @@ export function membershipRole(sys: SystemIR): MembershipRolePlan | undefined {
     roleField: PRINCIPAL_ROLE,
     statusField: "status",
     activeValue: "active",
-    tenantField: TENANT_OWNED_TENANT_ID_FIELD,
+    tenantField: tenantFieldName(aggregate),
     bind: {
       invitedValue: "invited",
       emailField: "email",

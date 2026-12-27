@@ -363,6 +363,42 @@ properties of that gate are deliberate:
   read to rows the caller's own tenant already owns and stays silent, as does
   `ignoring *` on an aggregate with no tenancy filter in scope.
 
+**Read first, then write.** Such a read sees committed rows only, so in a command
+handler or a workflow it comes before the body's first write: a create, an operation
+call, a `remove`, or a `send` whose handler does one of these. After a write it is
+refused, through the services and handlers the body calls and in the second round of a
+loop too:
+
+```ddd
+commandHandler AddCounted(cmd: AddCounted): int {
+  let j = Job.create(code: cmd.c)
+  let js = Job.all(ByCode(cmd.c), page: { offset: 0, limit: 100 }) ignoring tenantOwned
+  return js.count                                  // loom.ignoring-read-after-write
+}
+```
+
+Read first, and it passes:
+
+```ddd
+commandHandler AddCounted(cmd: AddCounted): int {
+  let js = Job.all(ByCode(cmd.c), page: { offset: 0, limit: 100 }) ignoring tenantOwned
+  let j = Job.create(code: cmd.c)
+  return js.count                                        // without the row just created
+}
+```
+
+```ts
+const js = await jobs.findByCodeIgnoringTenantOwned(cmd.c, { offset: 0, limit: 100 });
+const j = await newJob(work, { code: cmd.c });
+await jobs.insert(j);
+return js.length;
+```
+
+An `emit` is no write. Whatever reacts to an event (a workflow, a timer's listener, a
+projection) runs in a transaction of its own, after the one that raised it has
+committed, so its reads see committed rows. The rule reads the model: in a
+[hand-written handler](extern.md) nothing checks the order, so keep it there yourself.
+
 If the cross-tenant read is deliberate, gate it behind an explicit
 platform-admin `requires` and keep it off tenant-facing APIs; the warning
 stays, as the standing record that this read crosses the boundary.
@@ -424,6 +460,7 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.tenancy-claim-type-mismatch` | the claim's type can't bind against the registry's `ids` type (see the id-vs-claim rule above) | error |
 | `loom.tenant-owned-claim-type` | a `tenantOwned` aggregate exists but the claim isn't `string` (the capability's field is `tenantId: string`; a `guid` claim mis-compiles typed backends — declare the claim `string`, guid values round-trip as text) | error |
 | `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `<Agg>.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
+| `loom.ignoring-read-after-write` | a read with `ignoring tenantOwned` / `*` after the body's transaction has written — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter) | error |
 | `loom.projection-shared-field` | a folded projection over shared and tenant events where both write one field, or a handler reads a field the other side fills — see [Folded projections](#folded-projections--rows-carry-the-events-tenant) | error |
 | `loom.tenancy-tenantless-gate` | a gate on tenant-less rows (a shared aggregate's policy gates, row rules and `requires`; a tenant-less workflow's instance read gate; the dead letters once some can have no tenant; the registry's create) reading `currentUser.role` or `currentTenant` — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
 | `loom.tenancy-tenantless-ref` | a shared aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
@@ -897,6 +934,21 @@ event PlanNoted is tenantOwned { plan: Plan id }   // a tenant event: the raiser
 ```json
 { "openapi": "3.1.0", "info": { … }, "x-shared-contexts": ["Catalog"], "paths": { … } }
 ```
+
+### A tenant that cannot be entered
+
+Two rules decide what becomes of an event's delivery when a tenant is closed:
+
+- **An event raised in a closed tenant is dropped.** It is logged (`delivery_dropped`) and no listener gets it.
+- **A delivery that is refused entry to a tenant parks.** A reaction's `with currentTenant = x` block refuses a tenant that is closed or has no registry row. After its retries the delivery parks and is logged (`delivery_tenant_blocked`: tenant id, delivery id, event name).
+
+A parked delivery that had a tenant keeps it. One that had none (its event is shared) becomes a tenant's dead letter only when `x` is **closed** and the reaction is that tenant's alone: its whole body is one `with currentTenant = <field of the event> { … }` block, and the tenant refused is the one that field names (not one a block or a command inside it entered). Otherwise it stays without a tenant, so a payload reaches only a tenant it was meant for.
+
+### Erasing a person across tenants
+
+`membership using` erases a person tenant by tenant: one shared event for each of the person's tenants, so each tenant's part succeeds or parks on its own. The request answers as soon as it is stored, so it says the erasure was accepted, not done: the erasure is complete only when no delivery of it is parked.
+
+A closed tenant keeps its part parked as its dead letter, which nobody can see while it is closed. The part of a tenant with no registry row parks without a tenant and is listed to nobody in the app: it shows only in the log line, so that is where an operator looks. When the tenant is reopened its admins see the parked erasure in their dead-letter list and retry it; when it is purged, the purge job removes the person's rows with the rest. Plan the purge when you close a tenant, and before answering the person look for `delivery_tenant_blocked` with the erasure's event name (`<Member>EraseDue`).
 
 ## Reactors and timers — the system principal's tenant
 

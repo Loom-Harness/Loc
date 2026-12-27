@@ -1,3 +1,2 @@
 d: requires on POST /api/orders/sweep-as-caller :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/orders/sweep-as-caller looks for
 d: requires on POST /api/orders/sweep-as-cause :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/orders/sweep-as-cause looks for
-d: requires on POST /api/orders/sweep-as-janitor :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/orders/sweep-as-janitor looks for

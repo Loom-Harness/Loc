@@ -1100,7 +1100,7 @@ language Domain { term Customer { plural: Customers } }
     // four occurrences across the file (one per leveled workflow).
     expect(wf.match(/\}, "(serializable|re[^"]*)"\);/g)?.length).toBe(4);
     // The `plain` route still has the transaction wrapper, just without the option.
-    expect(wf).toMatch(/operationId: "plainWorkflow"/);
+    expect(wf).toMatch(/operationId: "startPlain"/);
     expect(wf).toMatch(/await work\.transaction\(async \(work\) =>/);
   });
 

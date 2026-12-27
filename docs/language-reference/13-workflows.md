@@ -277,7 +277,7 @@ return Ok(result.Value);
 == python
 ```python
 # app/host/workflow_routes.py
-@router.post("/open_account", status_code=200, operation_id="openAccountWorkflow", …)
+@router.post("/open_account", status_code=200, operation_id="startOpenAccount", …)
 async def open_account_workflow(body: OpenAccountRequest, session: SessionDep) -> str:
     …
     account = await send_banking(session, CreateAccount(owner=owner, number=number, balance=0))
@@ -987,7 +987,7 @@ A reaction reads the event's declared fields and nothing else about the delivery
 
 On a durable channel (`retention: work` / `log`) the event is written to the outbox with the change that raised it, and the HTTP reply does not wait for its listeners (a projection fold, a workflow `on`, an event-started `create`). A failing delivery is retried with backoff under one retry policy, which the model does not write, and then its row parks as a dead letter. Delivery is ordered per listener and per `by` key, and a parked row holds back the later rows of that key. Keyless listeners, and different listeners, have no order between them.
 
-A parked delivery is a row of the built-in [`DeadLetter`](10-repositories-and-queries.md#the-built-in-deadletter) aggregate, gated by `policy { read DeadLetter … }` / `write DeadLetter …`. `d.retry()` gives it a fresh attempt budget and the relay delivers it as its original origin; `d.discard()` drops it, and the rows it held back are delivered. A tenant sees only its own dead letters; the delivery of an event with no tenant belongs to none.
+A parked delivery is a row of the built-in [`DeadLetter`](10-repositories-and-queries.md#the-built-in-deadletter) aggregate, gated by `policy { read DeadLetter … }` / `write DeadLetter …`. `d.retry()` gives it a fresh attempt budget and the relay delivers it as its original origin; `d.discard()` drops it, and the rows it held back are delivered. A tenant sees only its own dead letters; the delivery of an event with no tenant belongs to none. A delivery with no tenant that a closed tenant refuses can park as that tenant's ([tenancy](../tenancy.md#a-tenant-that-cannot-be-entered)).
 
 ## Stateless reactions
 

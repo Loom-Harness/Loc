@@ -29,7 +29,7 @@ import { storedValueObject } from "./emit/value-objects.js";
 import { markLoaded } from "./marked-rows.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { tsProvSibling } from "./prov-names.js";
-import { renderTsType } from "./render-expr.js";
+import { domainClass, domainTypeRef, renderModuleType } from "./render-module-expr.js";
 import { T } from "./ts-symbols.js";
 
 /** The names a repository's read binds or imports itself, on either adapter. */
@@ -82,7 +82,7 @@ export function hydrateRootExpr(
   for (const c of agg.contains) {
     fields.push(storedEntry(c.name));
   }
-  return markLoaded(agg, ctx, `${agg.name}._rehydrate({ ${fields.join(", ")} })`);
+  return markLoaded(agg, ctx, `${domainClass(agg)}._rehydrate({ ${fields.join(", ")} })`);
 }
 
 /** Construct one value object from a child-collection row.  Each VO field
@@ -99,7 +99,7 @@ export function valueCollectionElementExpr(
   const args = (vo?.fields ?? [])
     .map((vf) => hydrateValueExpr(vf.name, vf.type, rowVar, ctx, vf.optional))
     .join(", ");
-  return storedValueObject(vo, vc.voName, args);
+  return storedValueObject(vo, domainTypeRef(vc.voName), args);
 }
 
 /** Hydrate a TPH concrete directly from a shared-table row — used by the
@@ -127,7 +127,7 @@ export function hydrateConcreteFromSharedRow(
   for (const c of agg.contains) {
     fields.push(`${c.name}: ${c.collection ? "[]" : "null"}`);
   }
-  return markLoaded(agg, ctx, `${agg.name}._rehydrate({ ${fields.join(", ")} })`);
+  return markLoaded(agg, ctx, `${domainClass(agg)}._rehydrate({ ${fields.join(", ")} })`);
 }
 
 function provHydrateEntries(fields: FieldIR[], rowVar: string): string[] {
@@ -176,7 +176,7 @@ export function hydrateEntityExpr(
       `${nc.name}: ${storedLocal(nc.name)}ByParent.get(${rowVar}.id) ?? ${nc.collection ? "[]" : "null"}`,
     );
   }
-  return `${part.name}._rehydrate({ ${fields.join(", ")} })`;
+  return `${domainClass(agg, part)}._rehydrate({ ${fields.join(", ")} })`;
 }
 
 /** The local `Map<partRowId, Vo[]>` a part's value-object collection field is
@@ -201,10 +201,8 @@ export function hydrateFieldExpr(
   rowVar: string,
   ctx: BoundedContextIR,
   forceNonNull = false,
-  /** How a value object's class, or an enum, is written where the read lands. */
-  typeName: (name: string) => string = (name) => name,
 ): string {
-  return hydrateValueExpr(f.name, f.type, rowVar, ctx, f.optional, forceNonNull, false, typeName);
+  return hydrateValueExpr(f.name, f.type, rowVar, ctx, f.optional, forceNonNull);
 }
 
 /** A value-object field rebuilt from the leaf columns `row` holds for it, for a
@@ -228,7 +226,6 @@ interface ColumnRead {
   optional: boolean;
   forceNonNull: boolean;
   voSubfield: boolean;
-  typeName: (name: string) => string;
 }
 
 function hydrateValueExpr(
@@ -239,7 +236,6 @@ function hydrateValueExpr(
   optional: boolean,
   forceNonNull = false,
   voSubfield = false,
-  typeName: (name: string) => string = (name) => name,
 ): string {
   // For a TPH concrete's required column (nullable in the shared table, but
   // guaranteed present by the `kind` filter), assert non-null on read.
@@ -254,7 +250,6 @@ function hydrateValueExpr(
     optional,
     forceNonNull,
     voSubfield,
-    typeName,
   });
 }
 
@@ -282,12 +277,12 @@ const COLUMN_READ: PositionTable<"columnRead", ColumnRead, string, ((v: string) 
       decimal: (_t, cx) => numericEncode(TS_NUMERIC, "decimal", "repo-read", cx.col),
       money: (_t, cx) => numericEncode(TS_NUMERIC, "money", "repo-read", cx.col),
       // A JSONB column, which drizzle types `unknown`.
-      File: (t, cx) => `(${cx.col} as ${renderTsType(t)})`,
+      File: (t, cx) => `(${cx.col} as ${renderModuleType(t)})`,
       id: (t, cx) => `${T.Ids}.${t.targetName}Id(${cx.col})`,
       // A VO subfield's pgEnum column already carries the literal-union type,
       // and repositories don't import enum names for VO subfields — casting
       // would reference an unimported type name (tsc TS2304).
-      enum: (t, cx) => (cx.voSubfield ? cx.col : `${cx.col} as ${cx.typeName(t.name)}`),
+      enum: (t, cx) => (cx.voSubfield ? cx.col : `${cx.col} as ${renderModuleType(t)}`),
       valueobject: (t, cx) => hydrateValueObject(t.name, cx),
     },
     element: {
@@ -302,7 +297,7 @@ const COLUMN_READ: PositionTable<"columnRead", ColumnRead, string, ((v: string) 
       decimal: () => (v) => numericEncode(TS_NUMERIC, "decimal", "repo-read", v),
       money: () => (v) => numericEncode(TS_NUMERIC, "money", "repo-read", v),
       // `jsonb().array()`: each item is `unknown`, as the plain column is.
-      File: (t) => (v) => `${v} as ${renderTsType(t)}`,
+      File: (t) => (v) => `${v} as ${renderModuleType(t)}`,
       // A list column of ids is `text().array()`: its items are plain strings.
       id: (t) => (v) => `${T.Ids}.${t.targetName}Id(${v})`,
       enum: sameElement,
@@ -321,9 +316,8 @@ const COLUMN_READ: PositionTable<"columnRead", ColumnRead, string, ((v: string) 
             true,
             cx.forceNonNull,
             cx.voSubfield,
-            cx.typeName,
           )
-        : `(${cx.rowVar}.${cx.fieldName} == null ? null : ${hydrateValueExpr(cx.fieldName, inner, cx.rowVar, cx.ctx, true, cx.forceNonNull, cx.voSubfield, cx.typeName)})`,
+        : `(${cx.rowVar}.${cx.fieldName} == null ? null : ${hydrateValueExpr(cx.fieldName, inner, cx.rowVar, cx.ctx, true, cx.forceNonNull, cx.voSubfield)})`,
     list: (element, cx) => {
       const convert = renderElementAt("columnRead", COLUMN_READ, element, cx);
       return convert ? `(${cx.col} ?? []).map((__v) => ${convert("__v")})` : cx.col;
@@ -356,7 +350,6 @@ function hydrateValueObject(name: string, cx: ColumnRead): string {
         false,
         cx.forceNonNull || optional,
         true,
-        cx.typeName,
       ),
     )
     .join(", ");
@@ -366,9 +359,9 @@ function hydrateValueObject(name: string, cx: ColumnRead): string {
       probe.length === 0
         ? `${rowVar}.${fieldName} == null`
         : probe.map((l) => `${rowVar}.${l.prop} == null`).join(" && ");
-    return `(${absent} ? null : ${storedValueObject(vo, cx.typeName(name), args)})`;
+    return `(${absent} ? null : ${storedValueObject(vo, domainTypeRef(name), args)})`;
   }
-  return storedValueObject(vo, cx.typeName(name), args);
+  return storedValueObject(vo, domainTypeRef(name), args);
 }
 
 /** Variant of `hydrateRootExpr` where ALL containments
@@ -403,5 +396,5 @@ export function hydrateRootForFindAllExpr(
       fields.push(`${c.name}: ${storedLocal(c.name)}ByParent.get(${rowVar}.id) ?? null`);
     }
   }
-  return markLoaded(agg, ctx, `${agg.name}._rehydrate({ ${fields.join(", ")} })`);
+  return markLoaded(agg, ctx, `${domainClass(agg)}._rehydrate({ ${fields.join(", ")} })`);
 }

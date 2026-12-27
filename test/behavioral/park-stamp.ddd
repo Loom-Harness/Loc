@@ -1,0 +1,76 @@
+// Runtime fixture for park-stamp.mjs: which parked deliveries a tenant is
+// handed.  `deliver` works in the one tenant its event names; `spread` also
+// works in another; `nest` enters a second tenant inside the first.
+system ParkStamp {
+  user { id: string  tenantId: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Core {
+    tenancy using Org
+    permissions { operate }
+    context Directory has handlers {
+      aggregate Org is softDeletable, optimisticallyConcurrent has crud { name: string }
+      policy { write Org requires currentUser.permissions.contains(operate) }
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme", isDeleted: false }
+        Org { id: "00000000-0000-4000-8000-0000000000c3", name: "Initech", isDeleted: false }
+      }
+      aggregate Wall is optimisticallyConcurrent has crud {
+        label: string
+        operation post(to: string, home: string) { emit Posted { wall: id, to: to, home: home } }
+        operation hail(hub: string, next: string) { emit Hailed { wall: id, hub: hub, next: next } }
+      }
+      published event Posted { wall: Wall id, to: string, home: string }
+      published event Hailed { wall: Wall id, hub: string, next: string }
+    }
+    context Inbox has handlers, multitenancy {
+      aggregate Note is optimisticallyConcurrent has crud { text: string }
+      command Jot { text: string }
+      commandHandler JotHandler(cmd: Jot): Note id {
+        let n = Note.create(text: cmd.text)
+        return n.id
+      }
+      workflow deliver {
+        on(e: Directory.Posted) {
+          with currentTenant = e.to { send Jot { text: "one" } }
+        }
+      }
+      workflow nest {
+        on(e: Directory.Hailed) {
+          with currentTenant = e.hub {
+            send Jot { text: "hub" }
+            with currentTenant = e.next { send Jot { text: "next" } }
+          }
+        }
+      }
+      workflow spread {
+        on(e: Directory.Posted) {
+          with currentTenant = e.to { send Jot { text: "first" } }
+          with currentTenant = e.home { send Jot { text: "second" } }
+        }
+      }
+    }
+  }
+  api CoreApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource inboxState { for: Inbox, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Directory, Inbox]
+    dataSources: [directoryState, inboxState]
+    serves: CoreApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Wall { plural: Walls }
+  term Note { plural: Notes }
+  term deliver { plural: delivers }
+  term spread { plural: spreads }
+  term nest { plural: nests }
+}

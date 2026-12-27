@@ -87,7 +87,7 @@ api OrdersApi has routes(of: Sales) {
 }
 ```
 
-Routes emit only on a deployable that **`serves:` that api**: a deployable that hosts a context and serves no api over it answers none of its routes, and that includes history (`/{id}/history`), projection (`/projections/…`) and workflow (`/workflows/…`) routes. A hand-written route on a path `routes(of:)` would print takes that slot, and the macro leaves it out. A `{brace}` path segment binds the record's field of that name. On a `GET` / `DELETE` route every other field is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" send C.GetOrderByCode` with a `code: string` field answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`getHandler`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body. A literal path is matched ahead of a `/{id}` route on every backend.
+Routes emit only on a deployable that **`serves:` that api**: a deployable that hosts a context and serves no api over it answers none of its routes, and that includes history (`/{id}/history`), projection (`/projections/…`) and workflow (`/workflows/…`) routes. A hand-written route on a path `routes(of:)` would print takes that slot, and the macro leaves it out. A `{brace}` path segment binds the record's field of that name. On a `GET` / `DELETE` route every other field is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" send C.GetOrderByCode` with a `code: string` field answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`getHandler`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body. The order of the routes in the model does not matter: a fixed path answers before a pattern that also fits it, read segment by segment, so `/signs/summary` is reached whether it is declared before or after `/signs/{name}`. The generator's own routes count too: `/{area}/{name}` never takes `/audit_entries/{id}`, `/files/{key}` or `/auth/me`. Node, .NET and Java match this way; Python and Elixir take the first route declared, so there a fixed path is written first.
 
 ::: tabs backend
 == node
@@ -152,7 +152,7 @@ get "/quotes/:sku", DElixirWeb.OrdersApi.OrdersApiRoutesController, :get_quote
 ```
 ::: end
 
-Handler gates (all `src/ir/validate/checks/api-checks.ts` unless noted): a `queryHandler` may not mutate (`loom.query-handler-saves`); a `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`); an optional read bound in a handler body is `T?`, dereferenced only after a null test or an `if let` (`loom.nullable-receiver`); a non-`extern` handler needs a body and an `extern` one is bodyless or holds only `requires` gates (`loom.handler-missing-body` / `loom.extern-handler-has-body`); and a handler name may not collide with another handler in the same context (`loom.duplicate-handler`, `src/language/validators/duplicates.ts`) — a `test e2e` or a page calls the operation by that name.
+Handler gates (all `src/ir/validate/checks/api-checks.ts` unless noted): a `queryHandler` may not mutate (`loom.query-handler-saves`); a `commandHandler` reads any aggregate of its context and changes one (`loom.command-handler-multi-aggregate`); an optional read bound in a handler body is `T?`, dereferenced only after a null test or an `if let` (`loom.nullable-receiver`); a non-`extern` handler needs a body and an `extern` one is bodyless or holds only `requires` gates (`loom.handler-missing-body` / `loom.extern-handler-has-body`); and a handler name may not collide with another handler in the same context (`loom.duplicate-handler`, `src/language/validators/duplicates.ts`) — a `test e2e` or a page calls the operation by that name.
 
 A routed handler returning a single-row `T?` over an aggregate (`query ByCode { c: string }  queryHandler ByCode(q: ByCode): Order?`) answers a miss as the find-absence 404 (`not_found` ProblemDetails) on all five backends, the status a `getBy` miss and a remote api call's `T?` read treat as absence ([D-ABSENCE-MODEL](../decisions/D-ABSENCE-MODEL.md)); a hit is the `<Agg>Response` at 200. A scalar `T?` return and an `extern` handler keep their value as-is. `src/ir/util/handler-contracts.ts` (`routedAbsenceAnswers404`) is the one predicate every backend's routed route reads.
 
@@ -163,6 +163,15 @@ A routed handler returning a single-row `T?` over an aggregate (`query ByCode { 
 A record's fields are scalars, ids, enums, value objects and lists of them. A value object, or a list of them, rides the JSON body. A workflow `create` may also take a whole `payload`, a named union (read off its tagged `type` wire) or a list of records; a route that starts it refuses (`loom.route-param-undecodable`) an event, which a caller could otherwise forge, a union arm that no body can rebuild, a response projection, a record bound to the path, the query string or a header, and a list bound to a path placeholder.
 
 A `GET` or `DELETE` route reads a list field of its record from one repeated query key: `ids: Order id[]` is `?ids=<a>&ids=<b>`, and a single `?ids=<a>` is a list of one. A required list that is left out answers 422, so an empty list needs an optional field (`Order id[]?`) or a method with a body.
+
+### Reserved route addresses
+
+Every route is served under `/api`, and the generated runtime keeps some addresses there for its own routes: `/api/auth`, `/api/files`, `/api/realtime` and the built-in aggregates' (`/api/audit_entries`, `/api/dead_letters`, `/api/access_records`). A route whose first segment is one of them, in any letter case, is refused on every target, and so is one whose leading placeholder can spell one of the addresses there (`/{a}/{b}`, `/{x}/me`, `/{scope}/events`) → `loom.route-path-reserved`. The names of the routes it answers beside `/api` (`GET /health`, `/ready`, `/metrics`, `/info`, `/openapi.json`) are refused too, and only as written: `/healthz` is free. The same holds for an aggregate whose plural gives it such an address. The routes Loom writes for a built-in aggregate stay legal when written out.
+
+```ddd
+route GET "/auth/login-history" send People.LoginHistory   // refused
+route GET "/people/login-history" send People.LoginHistory // served at /api/people/login-history
+```
 
 ### `send` — a route carries a request record
 
@@ -382,7 +391,7 @@ api B has routes(of: Sales)
 deployable ordersSvc { platform: node  contexts: [Ordering]  serves: [A, B]  … }  // loom.serves-route-duplicate
 ```
 
-The served document names an operation by the handler its route reaches, so two routes of one deployable at different paths cannot reach the same handler: that is refused with **`loom.route-operation-duplicate`**. A workflow start is exempt. Give the second route its own handler, or keep one of the two:
+The served document names an operation by the handler its route reaches, so two routes of one deployable at different paths cannot reach the same handler: that is refused with **`loom.route-operation-duplicate`**. A workflow's own route is named by the record its `create` catches (`startTwice`), so a routed handler called `StartTwice` is refused with the same code. The same start may still be sent from a route of its own at another path, where it is named by the workflow, so a workflow called like its own command cannot have both routes. Give the second route its own handler, or keep one of the two:
 
 ```ddd
 api OrdersApi has routes(of: Sales) {

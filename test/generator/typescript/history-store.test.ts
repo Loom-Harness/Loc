@@ -48,6 +48,7 @@ describe("the history store", () => {
         "trailPage(row: LoadedAccount",
       ],
       TariffHistory: ["trail(row: LoadedTariff", "trailPage(row: LoadedTariff"],
+      RatingHistory: ["lineage(row: LoadedRating"],
     });
   });
 
@@ -55,7 +56,8 @@ describe("the history store", () => {
     const records = `
       response OrgResponse { name: string }
       response AccountResponse { label: string  phone: string? }
-      response TariffResponse { code: string }`;
+      response TariffResponse { code: string }
+      response RatingResponse { title: string  score: int }`;
     const unread = await context(
       FIXTURE.replace("context People has handlers {", `context People {${records}`),
     );

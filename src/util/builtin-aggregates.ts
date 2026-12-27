@@ -17,15 +17,15 @@
 
 import {
   ACCESS_RECORD,
+  ACCESS_RECORD_REPOSITORY,
   ACCESS_RECORD_RESPONSE,
-  ACCESS_RECORDS,
-  AUDIT_ENTRIES,
   AUDIT_ENTRY_AGGREGATE,
+  AUDIT_ENTRY_REPOSITORY,
   AUDIT_ENTRY_RESPONSE,
   AUDIT_KIND,
   DEAD_LETTER,
+  DEAD_LETTER_REPOSITORY,
   DEAD_LETTER_RESPONSE,
-  DEAD_LETTERS,
 } from "./builtin-type-names.js";
 
 /** A field's type: a scalar, as the `.ddd` type keyword, or `enum` — a
@@ -97,7 +97,8 @@ export type BuiltinStore =
  *  until a `write <Name> requires …`. */
 export interface BuiltinAggregate {
   readonly name: string;
-  /** The ambient repository a handler reads it through. */
+  /** The repository its reads lower to.  No source spells it: a read is written
+   *  `DeadLetter.all()`. */
   readonly repository: string;
   /** Its read record, `<Name>Response`. */
   readonly response: string;
@@ -123,7 +124,7 @@ export interface BuiltinAggregate {
  *  policy was spent (or written before the row had a destination). */
 export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
   name: DEAD_LETTER,
-  repository: DEAD_LETTERS,
+  repository: DEAD_LETTER_REPOSITORY,
   response: DEAD_LETTER_RESPONSE,
   seenBy: "a context that declares a durable channel (`retention: log` or `work`)",
   store: {
@@ -210,9 +211,9 @@ export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
  *  changed field names. */
 export const AUDIT_STORE: BuiltinAggregate = {
   name: AUDIT_ENTRY_AGGREGATE,
-  repository: AUDIT_ENTRIES,
+  repository: AUDIT_ENTRY_REPOSITORY,
   response: AUDIT_ENTRY_RESPONSE,
-  seenBy: "a context that names `AuditEntry` or `AuditEntries`",
+  seenBy: "a context that names `AuditEntry`",
   store: {
     kind: "context",
     indexes: [
@@ -333,7 +334,7 @@ export const AUDIT_STORE: BuiltinAggregate = {
  *  repeat. */
 export const ACCESS_RECORD_AGGREGATE: BuiltinAggregate = {
   name: ACCESS_RECORD,
-  repository: ACCESS_RECORDS,
+  repository: ACCESS_RECORD_REPOSITORY,
   response: ACCESS_RECORD_RESPONSE,
   seenBy:
     "the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign tenant",

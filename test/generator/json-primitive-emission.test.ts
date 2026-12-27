@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { spellMarkers } from "../../src/generator/_imports/symbol.js";
 import { renderCsType } from "../../src/generator/dotnet/render-expr.js";
 import { mapTypeToEcto } from "../../src/generator/elixir/vanilla/schema-emit.js";
-import { renderTsType } from "../../src/generator/typescript/render-expr.js";
+import { renderModuleType } from "../../src/generator/typescript/render-module-expr.js";
 import type { EnrichedBoundedContextIR } from "../../src/ir/types/loom-ir.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/index.js";
 
@@ -30,8 +30,8 @@ async function webhooksCtx(): Promise<EnrichedBoundedContextIR> {
 }
 
 describe("json emission — type mappings per backend", () => {
-  it("TS renderTsType('json') → 'unknown'", () => {
-    expect(renderTsType({ kind: "primitive", name: "json" })).toBe("unknown");
+  it("TS renderModuleType('json') → 'unknown'", () => {
+    expect(renderModuleType({ kind: "primitive", name: "json" })).toBe("unknown");
   });
 
   it(".NET renderCsType('json') → 'System.Text.Json.JsonElement'", () => {

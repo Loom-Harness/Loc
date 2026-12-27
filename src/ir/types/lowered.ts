@@ -1,7 +1,8 @@
 // The members a node carries that only `src/ir/` may read.
 //
 // `FieldIR`, `WireField`, `AggregateIR`, `UniqueKeyIR`,
-// `OperationIR`, `EventIR`, `EnumIR`, `ValueObjectIR`, `PayloadIR`,
+// `OperationIR`, `FindIR`, `ProjectionQueryIR`, `WorkflowIR`, `EventIR`,
+// `EnumIR`, `ValueObjectIR`, `PayloadIR`,
 // `DataSourceIR`, `ProjectionIR`,
 // `ProjectionOnIR` and `DeclaredSystemIR` are the types everything outside
 // `src/ir/` holds.  They do not name the members declared here, so a generator
@@ -15,13 +16,14 @@
 // naming the full type is enough to read it.
 
 import type { AggregateIR, ObserverIR, SavePreconditionIR } from "./aggregate.js";
-import type { EnumIR, EventIR, PayloadIR, ValueObjectIR } from "./context.js";
+import type { EnumIR, EventIR, FindIR, PayloadIR, ReadGated, ValueObjectIR } from "./context.js";
 import type { DataSourceIR } from "./deployment.js";
 import type { ExprIR } from "./expr.js";
 import type { FieldIR, OperationIR, ParamIR, UniqueKeyIR, WireField } from "./members.js";
-import type { ProjectionIR, ProjectionOnIR } from "./projection.js";
+import type { ProjectionIR, ProjectionOnIR, ProjectionQueryIR } from "./projection.js";
 import type { StmtIR } from "./stmt.js";
 import type { DeclaredSystemIR, RoleDeclIR } from "./system.js";
+import type { WorkflowIR } from "./workflow.js";
 
 /** A `mask unless <expr>` read-mask predicate (authorization.md §5) — a
  *  `currentUser`-only bool (+ constants, never the row, like a `requires`
@@ -193,3 +195,40 @@ export interface LoweredSystemIR extends DeclaredSystemIR {
 }
 
 export const loweredSystem = (s: DeclaredSystemIR): LoweredSystemIR => s;
+
+// The read gates.  A target renders `findLadder` / `projectionLadder` /
+// `instanceLadder` (`src/ir/plan/gate-ladder.ts`).
+
+/** A find as lowering builds it.  Its `requires` is the aggregate's
+ *  `policy { read X requires <expr> }` gate, put there by enrichment
+ *  (`applyPolicyReadGates`); a find declares no gate of its own. */
+export interface LoweredFindIR extends FindIR, ReadGated {}
+
+export function loweredFind(f: FindIR): LoweredFindIR;
+export function loweredFind(f: FindIR | undefined): LoweredFindIR | undefined;
+export function loweredFind(f: FindIR | undefined): LoweredFindIR | undefined {
+  return f;
+}
+
+/** A query-time projection's clauses as lowering builds them. */
+export interface LoweredProjectionQueryIR extends ProjectionQueryIR, ReadGated {}
+
+export const loweredProjectionQuery = (q: ProjectionQueryIR): LoweredProjectionQueryIR => q;
+
+/** A workflow as lowering builds it. */
+export interface LoweredWorkflowIR extends WorkflowIR {
+  /** The instance-READ authorization gate — the header `workflow X requires
+   *  <expr> { … }` clause.  Evaluated before `GET /workflows/<wf>/instances`
+   *  and `.../instances/{id}` run; failure → 403.
+   *
+   *  Distinct from the command entries' own `requires`, which gate the POSTs:
+   *  "who may start this workflow" and "who may read its state" are separate
+   *  questions, and conflating them is why the reads had no gate at all.
+   *
+   *  `currentUser`-only, like the projection and find read gates — the gate
+   *  runs before the query, so no instance row is bound yet
+   *  (`loom.workflow-gate-not-current-user`). */
+  instanceReadGate?: ExprIR;
+}
+
+export const loweredWorkflow = (w: WorkflowIR): LoweredWorkflowIR => w;

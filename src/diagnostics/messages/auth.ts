@@ -167,7 +167,7 @@ export const messages = {
   // `.ddd` that had just validated `0 error(s), 0 warning(s)`.
   // ----------------------------------------------------------------------
   "loom.current-user-needs-auth-ui": (p: { what: unknown; uiName: unknown; dName: unknown }) =>
-    `${p.what} on ui '${p.uiName}' reads 'currentUser', but deployable '${p.dName}' binds no verified session user, so the read emits a dangling reference (react 'undefined.<claim>', invalid Dart on flutter, an unbound match on feliz). Add the auth guard: 'auth: ui' on a frontend deployable, or 'auth: required' on a fullstack deployable that mounts the ui itself.`,
+    `${p.what} on ui '${p.uiName}' reads 'currentUser', but deployable '${p.dName}' binds no verified session user, so the read emits a dangling reference (react 'undefined.<claim>', invalid Dart on flutter, an unbound match on feliz). Add the auth guard: 'auth: ui' on a frontend deployable (instead of 'auth: required'), or serve the ui as Phoenix LiveView from an 'auth: required' deployable. A ui embedded in a backend binds no session: host it on a frontend deployable with 'auth: ui'.`,
   "loom.auth-ui-unsupported-framework": (p: {
     name: unknown;
     uiFramework: unknown;
@@ -257,7 +257,7 @@ export const messages = {
     method: unknown;
     path: unknown;
   }) =>
-    `denyByDefault: ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` to its header (use \`requires true\` to allow anonymous access).`,
+    `denyByDefault: ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` to its header. For anonymous access write \`requires true\`, and run what its caller may not do themselves as a service principal: \`user Booker { role: booker }\` in the system, \`with currentUser = Booker { … }\` in the body. A gate in the block is checked for \`Booker\`, so the operations it calls stay closed to everyone else.`,
   "loom.default-deny-ungated#denybydefault-handler-extern": (p: {
     kind: unknown;
     ctx: unknown;

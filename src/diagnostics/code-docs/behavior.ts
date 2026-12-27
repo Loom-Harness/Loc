@@ -55,6 +55,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.ignoring-clause-placement":
     "10-repositories-and-queries.md#ignoring--capability-filter-bypass",
   "loom.statement-receiver": "06-behavior-and-statements.md#call-statements",
+  "loom.ignoring-read-after-write": "../tenancy.md#ignoring-and-the-tenant-filter",
   "loom.ignoring-create-missing-field":
     "../capabilities.md#ignoring-on-a-create--keep-imported-values",
   "loom.ignoring-create-tenant": "../capabilities.md#ignoring-on-a-create--keep-imported-values",
