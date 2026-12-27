@@ -49,6 +49,7 @@ import {
 } from "../../../../ir/plan/workflow-request.js";
 import type { SendIR } from "../../../../ir/plan/workflow-sends.js";
 import type { WorkflowStart } from "../../../../ir/plan/workflow-start.js";
+import { WORKFLOW_STARTED } from "../../../../ir/plan/workflow-start.js";
 import type {
   EnrichedBoundedContextIR,
   ExprIR,
@@ -469,7 +470,7 @@ function answerInWrite({ wf, ctx, result, er, home, writePoint }: RouteFacts) {
 /** A command start of a key that has an instance changes nothing: it is
  *  refused, naming the workflow and the key. */
 const refuseStarted = (wf: WorkflowIR, key: string): string =>
-  `throw new ${T.DisallowedError}(\`workflow ${wf.name} already has an instance for \${${key}}\`);`;
+  `throw new ${T.DisallowedError}(\`workflow ${wf.name} already has an instance for \${${key}}\`, ${JSON.stringify(WORKFLOW_STARTED.code)});`;
 
 /** The body's statements and its one write, in the plan's order.  The
  *  transaction callback closes at the commit; only the spelling of each step is

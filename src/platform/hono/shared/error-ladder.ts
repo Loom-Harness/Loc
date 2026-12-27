@@ -162,7 +162,7 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   );
   lines.push(`      ${T.recordDomainFault}("disallowed");`);
   lines.push(
-    `      return problem(${disallowedStatus}, ${JSON.stringify(wireTitle("state-gate"))}, err.message, ${JSON.stringify(wireCode("state-gate"))});`,
+    `      return problem(${disallowedStatus}, ${JSON.stringify(wireTitle("state-gate"))}, err.message, err.problemCode);`,
   );
   lines.push(`    }`);
   lines.push(`    if (err instanceof ${T.DomainError}) {`);
