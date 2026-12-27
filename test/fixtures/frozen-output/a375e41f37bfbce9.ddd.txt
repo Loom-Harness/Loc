@@ -17,38 +17,45 @@ system Shop {
         derived amountLo: money = amount.min(amount)
       }
       criterion ProductsByRoundedRate(q: decimal) of Product = this.rate.round(2) == q
-      queryHandler ListProductsByRoundedRate(q: decimal): Product[] {
-        let r = Product.all(ProductsByRoundedRate(q))
+      query ListProductsByRoundedRate { q: decimal }
+      queryHandler ListProductsByRoundedRate(request: ListProductsByRoundedRate): Product[] {
+        let r = Product.all(ProductsByRoundedRate(request.q))
         return r
       }
       criterion ProductsByWholeRate(q: decimal) of Product = this.rate.round() == q
-      queryHandler ListProductsByWholeRate(q: decimal): Product[] {
-        let r = Product.all(ProductsByWholeRate(q))
+      query ListProductsByWholeRate { q: decimal }
+      queryHandler ListProductsByWholeRate(request: ListProductsByWholeRate): Product[] {
+        let r = Product.all(ProductsByWholeRate(request.q))
         return r
       }
       criterion ProductsByAbsQty(q: int) of Product = this.qty.abs() == q
-      queryHandler ListProductsByAbsQty(q: int): Product[] {
-        let r = Product.all(ProductsByAbsQty(q))
+      query ListProductsByAbsQty { q: int }
+      queryHandler ListProductsByAbsQty(request: ListProductsByAbsQty): Product[] {
+        let r = Product.all(ProductsByAbsQty(request.q))
         return r
       }
       criterion ProductsByMinCap(cap: money) of Product = this.amount.min(cap) == cap
-      queryHandler ListProductsByMinCap(cap: money): Product[] {
-        let r = Product.all(ProductsByMinCap(cap))
+      query ListProductsByMinCap { cap: money }
+      queryHandler ListProductsByMinCap(q: ListProductsByMinCap): Product[] {
+        let r = Product.all(ProductsByMinCap(q.cap))
         return r
       }
       criterion ProductsByMaxQty(q: int) of Product = this.qty.max(q) == q
-      queryHandler ListProductsByMaxQty(q: int): Product[] {
-        let r = Product.all(ProductsByMaxQty(q))
+      query ListProductsByMaxQty { q: int }
+      queryHandler ListProductsByMaxQty(request: ListProductsByMaxQty): Product[] {
+        let r = Product.all(ProductsByMaxQty(request.q))
         return r
       }
       criterion ProductsByFloorAmount(q: money) of Product = this.amount.floor() == q
-      queryHandler ListProductsByFloorAmount(q: money): Product[] {
-        let r = Product.all(ProductsByFloorAmount(q))
+      query ListProductsByFloorAmount { q: money }
+      queryHandler ListProductsByFloorAmount(request: ListProductsByFloorAmount): Product[] {
+        let r = Product.all(ProductsByFloorAmount(request.q))
         return r
       }
       criterion ProductsByCeilRate(q: decimal) of Product = this.rate.ceil() == q
-      queryHandler ListProductsByCeilRate(q: decimal): Product[] {
-        let r = Product.all(ProductsByCeilRate(q))
+      query ListProductsByCeilRate { q: decimal }
+      queryHandler ListProductsByCeilRate(request: ListProductsByCeilRate): Product[] {
+        let r = Product.all(ProductsByCeilRate(request.q))
         return r
       }
     }

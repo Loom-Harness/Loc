@@ -19,10 +19,11 @@ system O {
     context C has handlers {
       error Nope { why: string }
       aggregate Req is optimisticallyConcurrent, has crud { note: string  operation touch(n: string) { note := n } }
-      commandHandler Touch(rid: Req id, n: string): Req or Nope { let a = Req.get(rid)  a.touch(n)  return a }
+      command Touch { rid: Req id  n: string }
+      commandHandler Touch(cmd: Touch): Req or Nope { let a = Req.get(cmd.rid)  a.touch(cmd.n)  return a }
     }
   }
-  api A has routes(of: S) { route POST "/touch/{rid}" -> C.Touch }
+  api A has routes(of: S) { route POST "/touch/{rid}" send C.Touch }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg${shape ? `, shape: { Req: ${shape} }` : ""} }
   deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 4000 }

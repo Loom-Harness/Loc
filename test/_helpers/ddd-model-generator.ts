@@ -164,8 +164,9 @@ function genShallowModel(seed: number): string {
       const crit = `${agg}sBy${f.name[0].toUpperCase()}${f.name.slice(1)}`;
       reads =
         `\n      criterion ${crit}(v: ${f.type}) of ${agg} = this.${f.name} == v` +
-        `\n      queryHandler Get${crit}(v: ${f.type}): ${agg} {` +
-        `\n        if let x = ${agg}.find(${crit}(v)) { return x } else { notFound "not_found" }` +
+        `\n      query Get${crit} { v: ${f.type} }` +
+        `\n      queryHandler Get${crit}(q: Get${crit}): ${agg} {` +
+        `\n        if let x = ${agg}.find(${crit}(q.v)) { return x } else { notFound "not_found" }` +
         `\n      }`;
     }
 
@@ -409,16 +410,18 @@ function emitAgg(agg: AggSpec): string {
       if (f.shape === "single") {
         return (
           head +
-          `\n      queryHandler Get${crit}(v: ${f.fieldType}): ${agg.name} {` +
-          `\n        if let x = ${agg.name}.find(${crit}(v)) { return x } else { notFound "not_found" }` +
+          `\n      query Get${crit} { v: ${f.fieldType} }` +
+          `\n      queryHandler Get${crit}(q: Get${crit}): ${agg.name} {` +
+          `\n        if let x = ${agg.name}.find(${crit}(q.v)) { return x } else { notFound "not_found" }` +
           `\n      }`
         );
       }
       const ret = f.shape === "paged" ? `${agg.name} paged` : `${agg.name}[]`;
       return (
         head +
-        `\n      queryHandler List${crit}(v: ${f.fieldType}): ${ret} {` +
-        `\n        let r = ${agg.name}.all(${crit}(v))\n        return r\n      }`
+        `\n      query List${crit} { v: ${f.fieldType} }` +
+        `\n      queryHandler List${crit}(q: List${crit}): ${ret} {` +
+        `\n        let r = ${agg.name}.all(${crit}(q.v))\n        return r\n      }`
       );
     })
     .join("");

@@ -187,9 +187,10 @@ export function dispatchFunction(
   const text = body.join("\n");
   const works = readsLocalName(text, WORK) || readsLocalName(text, "currentUser");
   const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${DOMAIN_NAMES.ts.field(f.field)}${f.patched ? "?" : ""}: ${renderModuleType(f.type)}${f.patched ? " | undefined" : ""}`).join("; ")} };`;
+  const recordName = DOMAIN_NAMES.ts.binding(param.name);
   const params = [
     `${works ? WORK : "_work"}: ${STORE_WORK}`,
-    `${DOMAIN_NAMES.ts.binding(param.name)}: ${record}`,
+    `${readsLocalName(text, recordName) ? recordName : `_${recordName}`}: ${record}`,
     ...(isCounted(h, ctx) ? ["__entry = false"] : []),
     ...(handlerConcurrency(ctx, h) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
   ];

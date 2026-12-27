@@ -18,8 +18,9 @@ system DocFilter {
       }
       criterion ArticlesByTitle(t: string) of Article = this.title == t
       criterion ArticlesFirst(t: string) of Article = this.title == t
-      queryHandler FirstByTitle(t: string): Article? {
-        let a = Article.find(ArticlesByTitle(t))
+      query FirstByTitle { t: string }
+      queryHandler FirstByTitle(q: FirstByTitle): Article? {
+        let a = Article.find(ArticlesByTitle(q.t))
         return a
       }
     }

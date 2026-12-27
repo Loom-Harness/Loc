@@ -407,8 +407,9 @@ system M2 {
       aggregate Tag is optimisticallyConcurrent, has crud { label: string }
       aggregate Order is optimisticallyConcurrent, has crud { owner: string  tags: Tag id[] }
       criterion OrdersTagged(t: Tag id) of Order = this.tags.contains(t)
-      queryHandler ListOrdersTagged(t: Tag id): Order[] {
-        let r = Order.all(OrdersTagged(t))
+      query ListOrdersTagged { t: Tag id }
+      queryHandler ListOrdersTagged(q: ListOrdersTagged): Order[] {
+        let r = Order.all(OrdersTagged(q.t))
         return r
       }
     }

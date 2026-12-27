@@ -35,7 +35,7 @@ system PublicPages {
   }
   storage primary { type: postgres }
   resource boardState { for: Board, kind: state, use: primary }
-  api BoardApi has routes(of: Town) { route GET "/hello" -> Board.SayHello }
+  api BoardApi has routes(of: Town) { route GET "/hello" send Board.Hello }
   deployable api {
     platform: node
     contexts: [Board]

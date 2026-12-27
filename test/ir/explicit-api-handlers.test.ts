@@ -4,7 +4,7 @@
 //     QueryHandlerIR on BoundedContextIR.
 //   - `route <METHOD> <PATH> -> <Ctx>.<Handler>` lowers to RouteIR on ApiIR.
 //   - three layering gates: loom.query-handler-saves,
-//     loom.command-handler-multi-aggregate, loom.route-handler-unresolved.
+//     loom.command-handler-multi-aggregate, loom.route-send-record.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
@@ -50,17 +50,19 @@ async function codesFor(handlers: string, routes: string): Promise<string[]> {
 }
 
 const OK_CMD = `
-  commandHandler CancelOrder(orderId: Order id) {
-    let o = Order.get(orderId)
+  command CancelOrder { orderId: Order id }
+  commandHandler CancelOrder(cmd: CancelOrder) {
+    let o = Order.get(cmd.orderId)
     o.cancel()
   }`;
 const OK_QRY = `
-  queryHandler GetOrder(orderId: Order id): Order {
-    let o = Order.get(orderId)
+  query GetOrder { orderId: Order id }
+  queryHandler GetOrder(q: GetOrder): Order {
+    let o = Order.get(q.orderId)
   }`;
 const OK_ROUTES = `
-  route POST "/orders/{orderId}/cancellations" -> Ordering.CancelOrder
-  route GET  "/orders/{orderId}"          -> Ordering.GetOrder`;
+  route POST "/orders/{orderId}/cancellations" send Ordering.CancelOrder
+  route GET  "/orders/{orderId}"          send Ordering.GetOrder`;
 
 describe("explicit api handlers — lowering", () => {
   it("lowers commandHandler + queryHandler onto the BoundedContextIR", async () => {
@@ -80,7 +82,7 @@ describe("explicit api handlers — lowering", () => {
     ]);
     // commandHandler binds its param and derives its exit-save (the touched Order).
     const cmd = ctx.commandHandlers!.find((h) => h.name === "CancelOrder")!;
-    expect(cmd.params.map((p) => p.name)).toEqual(["orderId"]);
+    expect(cmd.params.map((p) => p.name)).toEqual(["cmd"]);
     expect(cmd.returnType).toBeUndefined();
     expect(cmd.savesAtExit.map((s) => s.aggName)).toEqual(["Order"]);
     // queryHandler carries its required return type and saves nothing.
@@ -90,8 +92,8 @@ describe("explicit api handlers — lowering", () => {
   });
 
   it("lowers an extern handler bodyless: extern flag set, statements/saves empty, returnType kept", async () => {
-    const cmd = `commandHandler PlaceOrder(code: string): Order id extern;`;
-    const qry = `queryHandler GetQuote(orderId: Order id): string extern;`;
+    const cmd = `command PlaceOrder { code: string }  commandHandler PlaceOrder(cmd: PlaceOrder): Order id extern;`;
+    const qry = `query GetQuote { orderId: Order id }  queryHandler GetQuote(q: GetQuote): string extern;`;
     const { model } = await parseString(SYS(`${cmd}\n${qry}`, ""), { validate: false });
     const ctx = allContexts(lowerModel(model)).find((c) => c.name === "Ordering")!;
     const ch = ctx.commandHandlers!.find((h) => h.name === "PlaceOrder")!;
@@ -101,7 +103,7 @@ describe("explicit api handlers — lowering", () => {
     expect(ch.savesAtExit).toEqual([]);
     expect(ch.returnValue).toBeUndefined();
     expect(ch.returnType).toBeDefined(); // `Order id` return kept as the impl contract
-    expect(ch.params.map((p) => p.name)).toEqual(["code"]);
+    expect(ch.params.map((p) => p.name)).toEqual(["cmd"]);
     expect(qh.extern).toBe(true);
     expect(qh.statements).toEqual([]);
     expect(qh.returnType).toBeDefined();
@@ -112,8 +114,10 @@ describe("explicit api handlers — lowering", () => {
     // read-only gate nor the single-aggregate gate may fire on it.
     const found = await codesFor(
       `
-        queryHandler GetQuote(orderId: Order id): string extern;
-        commandHandler PlaceOrder(code: string): Order id extern;
+        query GetQuote { orderId: Order id }
+        queryHandler GetQuote(q: GetQuote): string extern;
+        command PlaceOrder { code: string }
+        commandHandler PlaceOrder(cmd: PlaceOrder): Order id extern;
       `,
       "",
     );
@@ -123,9 +127,9 @@ describe("explicit api handlers — lowering", () => {
 
   it("reports a loop over plain values as such, not as a second aggregate", async () => {
     const found = await codesFor(
-      `commandHandler Pile(orderId: Order id, amounts: int[]) {
-         let o = Order.get(orderId)
-         for a in amounts { o.cancel() }
+      `command Pile { orderId: Order id  amounts: int[] }  commandHandler Pile(cmd: Pile) {
+         let o = Order.get(cmd.orderId)
+         for a in cmd.amounts { o.cancel() }
        }`,
       "",
     );
@@ -135,9 +139,9 @@ describe("explicit api handlers — lowering", () => {
 
   it("a loop over no row list is that mistake, not a second aggregate", async () => {
     const found = await codesFor(
-      `commandHandler Check(orderId: Order id, notes: string[]) {
-         let o = Order.get(orderId)
-         for n in notes { precondition n != "" }
+      `command Check { orderId: Order id  notes: string[] }  commandHandler Check(cmd: Check) {
+         let o = Order.get(cmd.orderId)
+         for n in cmd.notes { precondition n != "" }
          o.cancel()
        }`,
       "",
@@ -153,14 +157,16 @@ describe("explicit api handlers — lowering", () => {
     // sentinel and the return value was silently dropped.  It must now surface
     // as a resolved `returnValue` ExprIR, with no sentinel in the body.
     const cmd = `
-      commandHandler CancelOrder(orderId: Order id): Order id {
-        let o = Order.get(orderId)
+      command CancelOrder { orderId: Order id }
+      commandHandler CancelOrder(cmd: CancelOrder): Order id {
+        let o = Order.get(cmd.orderId)
         o.cancel()
         return o.id
       }`;
     const qry = `
-      queryHandler GetStatus(orderId: Order id): string {
-        let o = Order.get(orderId)
+      query GetStatus { orderId: Order id }
+      queryHandler GetStatus(q: GetStatus): string {
+        let o = Order.get(q.orderId)
         return o.status
       }`;
     const { model } = await parseString(SYS(`${cmd}\n${qry}`, ""), { validate: false });
@@ -181,12 +187,13 @@ describe("explicit api handlers — lowering", () => {
     // must lower to a `repo-delete` WorkflowStmtIR (not an op-call on `o`, which
     // would stamp aggName:"Unknown" and re-save the just-removed row at exit).
     const cmd = `
-      commandHandler DestroyOrder(orderId: Order id) {
-        let o = Order.get(orderId)
+      command DestroyOrder { orderId: Order id }
+      commandHandler DestroyOrder(cmd: DestroyOrder) {
+        let o = Order.get(cmd.orderId)
         Order.remove(o)
       }`;
     const { model } = await parseString(
-      SYS(cmd, `route DELETE "/orders/{id}" -> Ordering.DestroyOrder`),
+      SYS(cmd, `route DELETE "/orders/{id}" send Ordering.DestroyOrder`),
       {
         validate: false,
       },
@@ -210,12 +217,12 @@ describe("explicit api handlers — lowering", () => {
       {
         method: "POST",
         path: "/orders/{orderId}/cancellations",
-        binding: { kind: "handler", context: "Ordering", handler: "CancelOrder" },
+        binding: { kind: "send", context: "Ordering", record: "CancelOrder", binds: [], reply: [] },
       },
       {
         method: "GET",
         path: "/orders/{orderId}",
-        binding: { kind: "handler", context: "Ordering", handler: "GetOrder" },
+        binding: { kind: "send", context: "Ordering", record: "GetOrder", binds: [], reply: [] },
       },
     ]);
   });
@@ -228,11 +235,12 @@ describe("explicit api handlers — layering gates", () => {
 
   it("loom.query-handler-saves — a queryHandler that mutates", async () => {
     const bad = `
-      queryHandler BadQuery(orderId: Order id): Order {
-        let o = Order.get(orderId)
+      query BadQuery { orderId: Order id }
+      queryHandler BadQuery(q: BadQuery): Order {
+        let o = Order.get(q.orderId)
         o.cancel()
       }`;
-    const codes = await codesFor(bad, `route GET "/orders/{id}" -> Ordering.BadQuery`);
+    const codes = await codesFor(bad, `route GET "/orders/{id}" send Ordering.BadQuery`);
     expect(codes).toContain("loom.query-handler-saves");
   });
 
@@ -240,38 +248,42 @@ describe("explicit api handlers — layering gates", () => {
     // A repo-delete mutates, so it is forbidden in a read-only queryHandler
     // (permitted in a commandHandler, which has no no-mutation gate).
     const bad = `
-      queryHandler BadDelete(orderId: Order id): Order {
-        let o = Order.get(orderId)
+      query BadDelete { orderId: Order id }
+      queryHandler BadDelete(q: BadDelete): Order {
+        let o = Order.get(q.orderId)
         Order.remove(o)
       }`;
-    const codes = await codesFor(bad, `route DELETE "/orders/{id}" -> Ordering.BadDelete`);
+    const codes = await codesFor(bad, `route DELETE "/orders/{id}" send Ordering.BadDelete`);
     expect(codes).toContain("loom.query-handler-saves");
     // The same body in a commandHandler is accepted (delete is a legal command mutation).
     const ok = `
-      commandHandler OkDelete(orderId: Order id) {
-        let o = Order.get(orderId)
+      command OkDelete { orderId: Order id }
+      commandHandler OkDelete(cmd: OkDelete) {
+        let o = Order.get(cmd.orderId)
         Order.remove(o)
       }`;
-    expect(await codesFor(ok, `route DELETE "/orders/{id}" -> Ordering.OkDelete`)).not.toContain(
+    expect(await codesFor(ok, `route DELETE "/orders/{id}" send Ordering.OkDelete`)).not.toContain(
       "loom.query-handler-saves",
     );
   });
 
-  it("a handler parameter named `id` shadows the implicit entity id", async () => {
-    // A route `{id}` binds to the handler parameter of the same name, so a body
-    // `Orders.get(id)` must read that parameter, never the implicit receiver id
+  it("a record field named `id` is read off the record, not the implicit entity id", async () => {
+    // A route `{id}` binds the record field of the same name, so a body
+    // `Order.get(cmd.id)` must read that field, never the implicit receiver id
     // (which a handler has no receiver for).
     const handlers = `
-      commandHandler CancelIt(id: Order id) {
-        let o = Order.get(id)
+      command CancelIt { id: Order id }
+      commandHandler CancelIt(cmd: CancelIt) {
+        let o = Order.get(cmd.id)
         o.cancel()
       }
-      queryHandler LookIt(id: Order id): Order {
-        let o = Order.get(id)
+      query LookIt { id: Order id }
+      queryHandler LookIt(q: LookIt): Order {
+        let o = Order.get(q.id)
         return o
       }`;
-    const routes = `route POST "/orders/{id}/cancel" -> Ordering.CancelIt
-      route GET "/orders/{id}" -> Ordering.LookIt`;
+    const routes = `route POST "/orders/{id}/cancel" send Ordering.CancelIt
+      route GET "/orders/{id}" send Ordering.LookIt`;
     expect(await codesFor(handlers, routes)).toEqual([]);
     const { model } = await parseString(SYS(handlers, routes), { validate: false });
     const ordering = allContexts(lowerModel(model)).find((c) => c.name === "Ordering")!;
@@ -282,40 +294,44 @@ describe("explicit api handlers — layering gates", () => {
     for (const h of authored) {
       const body = JSON.stringify(h.statements);
       expect(body, h.name).not.toContain('{"kind":"id"}');
-      expect(body, h.name).toMatch(/"name":"id","refKind":"param"|"refKind":"param","name":"id"/);
+      expect(body, h.name).toContain('"member":"id"');
     }
   });
 
   it("loom.command-handler-multi-aggregate — a commandHandler touching two aggregates", async () => {
     const bad = `
-      commandHandler TransferThing(oid: Order id, cid: Customer id) {
-        let o = Order.get(oid)
-        let c = Customer.get(cid)
+      command TransferThing { oid: Order id  cid: Customer id }
+      commandHandler TransferThing(cmd: TransferThing) {
+        let o = Order.get(cmd.oid)
+        let c = Customer.get(cmd.cid)
         o.cancel()
         c.deactivate()
       }`;
-    const codes = await codesFor(bad, `route POST "/transfer" -> Ordering.TransferThing`);
+    const codes = await codesFor(bad, `route POST "/transfer" send Ordering.TransferThing`);
     expect(codes).toContain("loom.command-handler-multi-aggregate");
   });
 
-  it("loom.route-handler-unresolved — a route to a non-existent handler", async () => {
-    const codes = await codesFor(OK_CMD, `route GET "/nope" -> Ordering.NoSuchHandler`);
-    expect(codes).toContain("loom.route-handler-unresolved");
+  it("loom.route-send-record — a route sending a record nothing declares", async () => {
+    const codes = await codesFor(OK_CMD, `route GET "/nope" send Ordering.NoSuchHandler`);
+    expect(codes).toContain("loom.route-send-record");
   });
 
   it("loom.read-context-repo-write — a GET route bound to a mutating commandHandler", async () => {
     // A read-method route (GET/HEAD) may reach the repository's read-only face
     // only.  Binding it to a writing commandHandler is the transport twin of the
     // `reading`-tier read-only setting — a read must not save.
-    const codes = await codesFor(OK_CMD, `route GET "/orders/{id}/cancel" -> Ordering.CancelOrder`);
+    const codes = await codesFor(
+      OK_CMD,
+      `route GET "/orders/{id}/cancel" send Ordering.CancelOrder`,
+    );
     expect(codes).toContain("loom.read-context-repo-write");
     // The same handler reached by a WRITE method (POST) is fine — a write route
     // may reach the write face.
     expect(
-      await codesFor(OK_CMD, `route POST "/orders/{id}/cancellations" -> Ordering.CancelOrder`),
+      await codesFor(OK_CMD, `route POST "/orders/{id}/cancellations" send Ordering.CancelOrder`),
     ).not.toContain("loom.read-context-repo-write");
     // A GET route to a read-only queryHandler is fine (the legal read binding).
-    expect(await codesFor(OK_QRY, `route GET "/orders/{id}" -> Ordering.GetOrder`)).not.toContain(
+    expect(await codesFor(OK_QRY, `route GET "/orders/{id}" send Ordering.GetOrder`)).not.toContain(
       "loom.read-context-repo-write",
     );
   });
@@ -325,15 +341,16 @@ describe("handler lowering — the trailing single-row guard", () => {
   it("lowers `if let x = … { return x } else { notFound }` to a guard + returnValue", async () => {
     const guard = `
       criterion ByCode(code: string) of Order = this.code == code
-      queryHandler GetOrderByCode(code: string): Order {
-        if let x = Order.find(ByCode(code)) {
+      query GetOrderByCode { code: string }
+      queryHandler GetOrderByCode(q: GetOrderByCode): Order {
+        if let x = Order.find(ByCode(q.code)) {
           return x
         } else {
           notFound
         }
       }`;
     const { model } = await parseString(
-      SYS(guard, `route GET "/orders/by_code" -> Ordering.GetOrderByCode`),
+      SYS(guard, `route GET "/orders/by_code" send Ordering.GetOrderByCode`),
       { validate: false },
     );
     const ctx = allContexts(lowerModel(model)).find((c) => c.name === "Ordering")!;

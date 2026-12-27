@@ -83,12 +83,12 @@ system PublicRoutes {
     }
   }
   api TownApi has routes(of: Core) {
-    route GET "/hello" -> Town.SayHello
+    route GET "/hello" send Town.Hello
     route POST "/hook" send Town.Hook { payload: raw body, source: header "X-Source" }
     route GET "/traced" send Town.Traced { trace: header "X-Trace" }
-    route GET "/limited" -> Town.TakeLimited
-    route GET "/notices/private" -> Town.GetPrivate
-    route GET "/me/{part}" -> Town.GetPart
+    route GET "/limited" send Town.Limited
+    route GET "/notices/private" send Town.Private
+    route GET "/me/{part}" send Town.Part
   }
   storage primary { type: postgres }
   resource state { for: Town, kind: state, use: primary }

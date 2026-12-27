@@ -1,2 +1,1 @@
-handler-built-record.ddd d/desk-api/routes.ts host-repository-ports host/repository-ports
 handler-built-record.ddd d/desk-api/routes.ts repository support/ticket.repository

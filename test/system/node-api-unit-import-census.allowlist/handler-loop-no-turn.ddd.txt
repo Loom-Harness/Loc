@@ -1,3 +1,1 @@
-handler-loop-no-turn.ddd d/stock-api/routes.ts host-repository-ports host/repository-ports
-handler-loop-no-turn.ddd d/stock-api/routes.ts other stock/bin.gates
 handler-loop-no-turn.ddd d/stock-api/routes.ts repository stock/bin.repository

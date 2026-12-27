@@ -18,16 +18,19 @@ system EsTenantBypass {
       }
       criterion ByCode(c: string) of Order = this.code == c
 
-      queryHandler MyOrders(c: string): Order[] {
-        let xs = Order.all(ByCode(c))
+      query MyOrders { c: string }
+      queryHandler MyOrders(q: MyOrders): Order[] {
+        let xs = Order.all(ByCode(q.c))
         return xs
       }
-      queryHandler AllTenantsOrders(c: string): Order[] {
-        let xs = Order.all(ByCode(c)) ignoring tenantOwned
+      query AllTenantsOrders { c: string }
+      queryHandler AllTenantsOrders(q: AllTenantsOrders): Order[] {
+        let xs = Order.all(ByCode(q.c)) ignoring tenantOwned
         return xs
       }
-      queryHandler FirstOfAnyTenant(c: string): Order {
-        if let x = Order.find(ByCode(c)) ignoring tenantOwned {
+      query FirstOfAnyTenant { c: string }
+      queryHandler FirstOfAnyTenant(q: FirstOfAnyTenant): Order {
+        if let x = Order.find(ByCode(q.c)) ignoring tenantOwned {
           return x
         } else {
           notFound "not_found"
@@ -42,9 +45,9 @@ system EsTenantBypass {
   }
 
   api OrdersApi has routes(of: Sales) {
-    route GET "/orders/mine" -> Orders.MyOrders
-    route GET "/orders/all_tenants" -> Orders.AllTenantsOrders
-    route GET "/orders/first_of_any" -> Orders.FirstOfAnyTenant
+    route GET "/orders/mine" send Orders.MyOrders
+    route GET "/orders/all_tenants" send Orders.AllTenantsOrders
+    route GET "/orders/first_of_any" send Orders.FirstOfAnyTenant
   }
 
   storage pg { type: postgres }
