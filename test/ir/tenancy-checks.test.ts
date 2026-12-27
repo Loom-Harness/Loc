@@ -196,6 +196,7 @@ describe("loom.tenant-owned-claim-type (1b-tail)", () => {
   const sys = (claimType: string, agg: string) => `
     system Billder {
       user { id: guid  tenantId: ${claimType} }
+      auth { provider: keycloak  enforcement: opt }
       subdomain Billing {
         tenancy using Organization
         context Invoicing {

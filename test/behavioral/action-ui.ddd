@@ -4,6 +4,7 @@
 // message, and an action that awaits is not started twice.  Page `Writes` awaits
 // every other write an api routes: the success arm binds what the route answers.
 // Page `Shared` awaits in the actions of a store.
+// Some locals are named `t`, as the app's translation function is.
 system ActionUi {
   subdomain Core {
     context Desk has handlers {
@@ -65,7 +66,7 @@ system ActionUi {
       state { word: string = "ok", said: string = "nothing", runs: int = 0 }
       action take(id: Seat id) {
         match await DeskApi.claimSeat(id: id, mode: word) {
-          Seat s => { said := `seat {s.name}` }
+          Seat t => { said := `seat {t.name}` }
           Gone g => { said := `gone {g.why}` }
           else => { said := "something else" }
         }
@@ -76,8 +77,8 @@ system ActionUi {
           int n => { said := `count {string(n)}`  Log.note(n) }
         }
       }
-      action settle(id: Seat id) {
-        match await DeskApi.settleSeat(id: id) { Ok => { said := "settled" } }
+      action settle(t: Seat id) {
+        match await DeskApi.settleSeat(id: t) { Ok => { said := "settled" } }
       }
       action spell(w: string) { word := w }
     }
@@ -205,10 +206,10 @@ system ActionUi {
         QueryView {
           of: DeskApi.getSeatById(id: id),
           single: true,
-          data: s => Stack {
-            Button { "Take", onClick: Till.take(s.id), testid: "take" },
-            Button { "Settle", onClick: Till.settle(s.id), testid: "settle" },
-            Text { string(s.claims), testid: "claims" }
+          data: t => Stack {
+            Button { "Take", onClick: Till.take(t.id), testid: "take" },
+            Button { "Settle", onClick: Till.settle(t.id), testid: "settle" },
+            Text { string(t.claims), testid: "claims" }
           }
         },
         Button { "Count", onClick: Till.count, testid: "store-count" },
@@ -224,7 +225,8 @@ system ActionUi {
       use seat = DeskApi.getSeatById(id: id)
       state { said: string = "nothing" }
       action take() {
-        match await DeskApi.claimSeat(id: seat.data.id, mode: "ok") {
+        let t = seat.data.id
+        match await DeskApi.claimSeat(id: t, mode: "ok") {
           Seat s => { said := `took {s.name}` }
           else => { said := "refused" }
         }

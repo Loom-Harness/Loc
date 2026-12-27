@@ -105,6 +105,11 @@ export function classifySubmitFailure(error: unknown): SubmitFailure {
     errors?: unknown;
   };
   if (failure.status === 422 && Array.isArray(problem.errors) && problem.errors.length > 0) return { kind: "fields" };
+  // A proxy answers these for a server it cannot reach; a server that answers
+  // one itself names its problem.
+  if ([502,504].includes(failure.status) && !problem.code) {
+    return { kind: "form", message: t("chrome.unreachable", "Could not reach the server. Try again.") };
+  }
   const code = typeof problem.code === "string" && problem.code ? problem.code : (STATUS_PROBLEM_CODE[failure.status] ?? FALLBACK_PROBLEM_CODE);
   const english =
     (typeof problem.detail === "string" && problem.detail) ||

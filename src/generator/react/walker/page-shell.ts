@@ -29,7 +29,7 @@ import {
   upperFirst,
 } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { coerceMoneyStateInit, usesDecimalBinding } from "../../_expr/js-intrinsics.js";
+import { usesDecimalBinding } from "../../_expr/js-intrinsics.js";
 import { forbiddenTexts } from "../../_frontend/auth-ui.js";
 import {
   type AggregateNames,
@@ -64,7 +64,11 @@ import {
   needsPackChromeT,
   takeDecimalImport,
 } from "../../_walker/render-primitive.js";
-import { collectStoreReads, storeReservedNames } from "../../_walker/shared/store-reads.js";
+import {
+  collectStoreReads,
+  innerNames,
+  storeReservedNames,
+} from "../../_walker/shared/store-reads.js";
 import type { DataBinding } from "../../_walker/target.js";
 import {
   awaitingActions,
@@ -103,6 +107,7 @@ import {
   unshadowShell,
 } from "./shadowing.js";
 import { indentJsx } from "./shared/args.js";
+import { reactStateSetter } from "./state-setter.js";
 import { asExpression, CLOCK_READ_JS, tsxTarget } from "./tsx-target.js";
 
 /** Map each aggregate-typed param to its aggregate name, so the
@@ -163,7 +168,7 @@ function renderActionMutations(
 /** A page module, with the names the model shares with the shell kept apart
  *  (`./shadowing.ts`). */
 export function renderCustomLayoutPage(...args: Parameters<typeof renderPageModule>): string {
-  const [name, body, , params = [], state = [], , userComponents = new Map()] = args;
+  const [name, body, pack, params = [], state = [], , userComponents = new Map()] = args;
   const [derived = [], actions = [], externComponents = new Set<string>()] = [
     args[14],
     args[17],
@@ -178,12 +183,12 @@ export function renderCustomLayoutPage(...args: Parameters<typeof renderPageModu
     next[19] = aliasedExterns(externComponents, aliases);
     out = importAliased(renderPageModule(...next), aliases);
   }
-  return unshadowShell(out, name, modelNames(params, state, derived, actions));
+  return unshadowShell(out, name, modelNames(params, state, derived, actions, body, pack));
 }
 
 /** The component twin of `renderCustomLayoutPage`. */
 export function renderUserComponentFile(...args: Parameters<typeof renderComponentModule>): string {
-  const [name, params, state, body, , userComponents] = args;
+  const [name, params, state, body, pack, userComponents] = args;
   const [derived = [], actions = [], externComponents = new Set<string>()] = [
     args[12],
     args[14],
@@ -198,7 +203,7 @@ export function renderUserComponentFile(...args: Parameters<typeof renderCompone
     next[16] = aliasedExterns(externComponents, aliases);
     out = importAliased(renderComponentModule(...next), aliases);
   }
-  return unshadowShell(out, name, modelNames(params, state, derived, actions));
+  return unshadowShell(out, name, modelNames(params, state, derived, actions, body, pack));
 }
 
 function modelNames(
@@ -206,9 +211,14 @@ function modelNames(
   state: readonly StateFieldIR[],
   derived: readonly DerivedIR[],
   actions: readonly ActionIR[],
+  body: ExprIR,
+  pack: LoadedPack,
 ): ModelNames {
+  const inner = isBuiltinFrozenPack(pack.manifest.name)
+    ? []
+    : innerNames([body, ...derived.map((d) => d.expr)], actions);
   return {
-    values: new Set([...params, ...state, ...derived].map((n) => n.name)),
+    values: new Set([...[...params, ...state, ...derived].map((n) => n.name), ...inner]),
     actions: new Set(actions.map((a) => a.name)),
   };
 }
@@ -396,6 +406,7 @@ function renderPageModule(
       derivedNames: new Set(seenDerived),
       storeReserved,
       usedStores: storeUses,
+      ...(cells ? { i18nPrefix } : {}),
       authUi: false,
       usesState: false,
       usesCurrentUser: false,
@@ -428,6 +439,7 @@ function renderPageModule(
       // Store selector locals — a Zustand selector returns a new value when the
       // store cell changes, so the memo must depend on it or it goes stale.
       ...storeReads.map((r) => storeMemberLocal(r.store, r.member, storeReserved)),
+      ...localeDep(d.expr, cells ? i18nPrefix : undefined, imports),
     ].sort();
     derivedLines += `  const ${d.name} = useMemo(() => ${exprStr}, [${[...new Set(deps)].join(", ")}]);\n`;
     seenDerived.add(d.name);
@@ -450,6 +462,7 @@ function renderPageModule(
       ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
       imports,
       pack,
+      ...(cells ? { i18nPrefix } : {}),
       paramNames,
       usedParams,
       usesNavigate,
@@ -585,6 +598,9 @@ function renderPageModule(
   // block is serialized on the next line.  Which is why the form wiring runs
   // here rather than further down with the rest of the page assembly.
   if (needsPackChromeT(form.moduleScope)) addImportToMap(imports, I18N_MODULE, "t");
+  if (cells && i18nPrefix && state.some((f) => holdsText(f.init))) {
+    addImportToMap(imports, I18N_MODULE, "t");
+  }
   // The forbidden view reads its text through `t` under i18n.
   if (requires && i18nPrefix) addImportToMap(imports, I18N_MODULE, "t");
   // Drain the walked body's react-hook imports (a hoisted DataGrid child needs
@@ -709,7 +725,14 @@ function renderPageModule(
   const reactImport =
     reactSpecifiers.length > 0 ? `import { ${reactSpecifiers.join(", ")} } from "react";\n` : "";
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
-  const scope = { paramNames, usedParams, usedStores: storeUses, storeReserved, model };
+  const scope = {
+    paramNames,
+    usedParams,
+    usedStores: storeUses,
+    storeReserved,
+    model,
+    ...(cells && i18nPrefix !== undefined ? { i18nPrefix } : {}),
+  };
   const stateLines = effectiveUsesState
     ? state.map((f) => `  ${renderUseState(f, pack, session, cells, scope)}\n`).join("")
     : "";
@@ -1281,6 +1304,7 @@ function renderComponentModule(
       derivedNames: new Set(seenDerived),
       storeReserved,
       usedStores: storeUses,
+      ...(cells ? { i18nPrefix } : {}),
       authUi: false,
       usesState: false,
       usesCurrentUser: false,
@@ -1313,6 +1337,7 @@ function renderComponentModule(
       // Store selector locals — a Zustand selector returns a new value when the
       // store cell changes, so the memo must depend on it or it goes stale.
       ...storeReads.map((r) => storeMemberLocal(r.store, r.member, storeReserved)),
+      ...localeDep(d.expr, cells ? i18nPrefix : undefined, imports),
     ].sort();
     derivedLines += `  const ${d.name} = useMemo(() => ${exprStr}, [${[...new Set(deps)].join(", ")}]);\n`;
     seenDerived.add(d.name);
@@ -1331,6 +1356,7 @@ function renderComponentModule(
       ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
       imports,
       pack,
+      ...(cells ? { i18nPrefix } : {}),
       paramNames,
       usedParams,
       usesNavigate,
@@ -1429,6 +1455,9 @@ function renderComponentModule(
   // See the page renderer above: a pack fragment's chrome binds `t` in this
   // file, and the import block is rendered on the next line.
   if (needsPackChromeT(form.moduleScope)) addImportToMap(imports, I18N_MODULE, "t");
+  if (cells && i18nPrefix && state.some((f) => holdsText(f.init))) {
+    addImportToMap(imports, I18N_MODULE, "t");
+  }
   const bodyReactSpecifiers = takeReactSpecifiers(imports);
   const packDeclaresDecimal = takeDecimalImport(imports);
   // An action reads the loaded record too, so it is declared below the guard
@@ -1554,7 +1583,14 @@ function renderComponentModule(
   });
   if (usesChildren) propLines.push(`  children?: ReactNode;`);
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
-  const scope = { paramNames, usedParams, usedStores: storeUses, storeReserved, model };
+  const scope = {
+    paramNames,
+    usedParams,
+    usedStores: storeUses,
+    storeReserved,
+    model,
+    ...(cells && i18nPrefix !== undefined ? { i18nPrefix } : {}),
+  };
   const stateLines = compUsesState
     ? state.map((f) => `  ${renderUseState(f, pack, session, cells, scope)}\n`).join("")
     : "";
@@ -1837,24 +1873,43 @@ function renderUseState(
   cells: StateTypes | undefined,
   scope: InitScope,
 ): string {
-  const setter = "set" + field.name[0]!.toUpperCase() + field.name.slice(1);
+  const setter = reactStateSetter(field.name);
   const tsType = cells ? cells.cell(field) : stateTypeAsTsString(field.type);
-  const init = coerceMoneyStateInit(
-    field.type,
+  const init =
     field.init !== undefined
       ? renderInitExpr(field.init, pack, session, scope)
-      : zeroValueForType(field.type),
-  );
+      : zeroValueForType(field.type);
   return `const [${field.name}, ${setter}] = useState<${tsType}>(${init});`;
+}
+
+/** A memo that holds a translated text reads it again after a locale switch. */
+function localeDep(
+  expr: ExprIR,
+  i18nPrefix: string | undefined,
+  imports: Map<string, Set<string>>,
+): readonly string[] {
+  if (i18nPrefix === undefined || !holdsText(expr)) return [];
+  addImportToMap(imports, I18N_MODULE, "getLocale");
+  return ["getLocale()"];
+}
+
+/** Whether an expression reads the translation runtime. */
+function holdsText(expr: ExprIR | undefined): boolean {
+  let found = false;
+  walkExprDeep(expr, (e) => {
+    if (e.kind === "modelText") found = true;
+  });
+  return found;
 }
 
 /** What a state initializer can read from the page around it: a route
  *  parameter and a store field.  A read of either records onto the shell's own
  *  sets, so the shell declares what the initializer names.  `model` tells a value
- *  object's construction from a component's. */
+ *  object's construction from a component's; `i18nPrefix` is set where a text is
+ *  translated. */
 type InitScope = Pick<
   WalkContext,
-  "paramNames" | "usedParams" | "usedStores" | "storeReserved" | "model"
+  "paramNames" | "usedParams" | "usedStores" | "storeReserved" | "model" | "i18nPrefix"
 >;
 
 /** Render a state-field initializer ExprIR as a JS expression string.  Reuses
@@ -1870,6 +1925,7 @@ function renderInitExpr(
     target: tsxTarget,
     imports: new Map(),
     pack,
+    ...(scope.i18nPrefix !== undefined ? { i18nPrefix: scope.i18nPrefix } : {}),
     paramNames: scope.paramNames,
     usedParams: scope.usedParams,
     usedStores: scope.usedStores,

@@ -57,37 +57,12 @@ import type { TestResult } from "../testing/harness";
 import type { OutputStream } from "./OutputPanel";
 import type { LogLine } from "../util/log-line";
 import type { ViewFlags } from "../util/share";
-import { RUNTIME_HEADERS } from "../../../src/util/runtime-wire-names.js";
 
 export type ReactBundleStatus =
   | { kind: "pending" }
   | { kind: "absent" }
   | { kind: "fail"; result: BundleFail }
   | { kind: "ok"; result: BundleOk };
-
-/** The Auth panel's config, persisted per browser.
- *
- *  For a system with `auth { oidc }` the preview boots the generated OIDC
- *  verifier against the infra worker's fake identity provider (`verifier:
- *  "oidc"`, the default): the panel mints a real token for a persona of the
- *  generated dev realm, and every dispatched request carries it as
- *  `Authorization: Bearer …`.  `verifier: "stub"` — and every system without
- *  `auth { oidc }` — boots the dev-stub verifier instead, which trusts the
- *  configured claims sent as the `x-dev-claims` header (base64 JSON). */
-export interface AuthStubConfig {
-  enabled: boolean;
-  /** A JSON object literal of claims, edited in the Auth panel. */
-  claimsJson: string;
-  /** Which verifier an `auth { oidc }` system boots with.  Default `"oidc"`. */
-  verifier?: AuthVerifierChoice;
-}
-
-export type AuthVerifierChoice = "oidc" | "stub";
-
-export const DEFAULT_AUTH_STUB: AuthStubConfig = {
-  enabled: false,
-  claimsJson: '{\n  "role": "admin"\n}',
-};
 
 /** A token the fake identity provider minted for the Auth panel. */
 export interface OidcToken {
@@ -102,41 +77,17 @@ export interface OidcToken {
 /** The fake identity provider as the last boot set it up. */
 export interface OidcState {
   /** Realms and personas, or null when the booted system has no
-   *  `auth { oidc }`. */
+   *  `auth` block. */
   setup: OidcSetup | null;
-  /** Whether the booted backends run the generated OIDC verifier. */
-  active: boolean;
   token: OidcToken | null;
 }
 
-export const NO_OIDC: OidcState = { setup: null, active: false, token: null };
+export const NO_OIDC: OidcState = { setup: null, token: null };
 
-/** The auth headers a dispatched request carries: the minted bearer token when
- *  the booted backends verify OIDC tokens, otherwise the dev-stub claims
- *  header (when the stub override is on). */
-export function authHeaders(cfg: AuthStubConfig, oidc: OidcState): Record<string, string> {
-  if (oidc.active) return oidc.token ? { authorization: `Bearer ${oidc.token.accessToken}` } : {};
-  const claims = devClaimsHeader(cfg);
-  return claims ? { [RUNTIME_HEADERS.devClaims]: claims } : {};
-}
-
-/** Encode the configured claims as the `x-dev-claims` header value
- *  (base64 of UTF-8 JSON) — or null when disabled / empty / invalid, in
- *  which case no header is injected and the dev-stub's built-in identity
- *  stands. */
-export function devClaimsHeader(cfg: AuthStubConfig): string | null {
-  if (!cfg.enabled) return null;
-  let obj: unknown;
-  try {
-    obj = JSON.parse(cfg.claimsJson);
-  } catch {
-    return null;
-  }
-  if (obj === null || typeof obj !== "object" || Array.isArray(obj)) return null;
-  const bytes = new TextEncoder().encode(JSON.stringify(obj));
-  let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin);
+/** The auth headers a dispatched request carries: the token minted under Auth,
+ *  or none before sign-in. */
+export function authHeaders(oidc: OidcState): Record<string, string> {
+  return oidc.token ? { authorization: `Bearer ${oidc.token.accessToken}` } : {};
 }
 
 /** Platforms whose generated output the playground cannot bundle or
@@ -528,16 +479,14 @@ export interface LayoutCtx {
   selectResult: SelectResult | null;
   dismissSelectResult: () => void;
 
-  // The identity dispatched requests carry (see `authHeaders`).  The config
-  // is persisted by App.tsx; the token lives as long as the page.
-  authStub: AuthStubConfig;
-  setAuthStub: (v: AuthStubConfig | ((prev: AuthStubConfig) => AuthStubConfig)) => void;
+  // The identity dispatched requests carry (see `authHeaders`).  The token
+  // lives as long as the page.
   oidc: OidcState;
   /** The booted system's declared `storage`s (empty before the first boot) —
    *  the Infrastructure panel shows each tab's empty state against them. */
   infraResources: DeclaredResource[];
   /** Mint a token for `persona` (its realm claims, `claims` merged over) and
-   *  send it from now on.  Rejects when no system with `auth { oidc }` is
+   *  send it from now on.  Rejects when no system with `auth` block is
    *  booted. */
   mintOidcToken: (persona: string, claims: Record<string, unknown>) => Promise<void>;
   clearOidcToken: () => void;

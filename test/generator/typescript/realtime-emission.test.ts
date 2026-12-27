@@ -83,6 +83,7 @@ const TENANT_REALTIME_SYSTEM = `
 system TenantRealtime {
   roles { doctor }
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Organization
   context Fulfillment has handlers {
@@ -339,6 +340,7 @@ describe("realtime SSE wire — redacted event fields", () => {
 system Clin {
   roles { doctor }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Care {
   sensitivity { phi }
   context Clinic has handlers {

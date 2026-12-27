@@ -75,7 +75,6 @@ import { apiReadMemberType } from "../_frontend/optional-member.js";
 import { sentThroughRoutes } from "../_frontend/routes-module.js";
 import { isValueObjectEquality } from "../_frontend/value-equals.js";
 import type { LoadedPack } from "../_packs/loader.js";
-import { isBuiltinFrozenPack } from "../_packs/pack-defects.js";
 import {
   PROVENANCE_LINEAGE_FIELD,
   PROVENANCE_VALUE_FIELD,
@@ -94,9 +93,10 @@ import {
   renderRouteLink,
 } from "./data-access.js";
 import { giveUp, giveUpText, wrapLoneRootComment } from "./give-up.js";
-import { localizedModelText } from "./i18n-emit.js";
+import { localizedModelTextNode } from "./i18n-emit.js";
 import { storeAwaitingMember, storeMemberLocal } from "./js-target-helpers.js";
 import { emitUserComponent, renderQueryView } from "./primitives/controls.js";
+import { isReferencePair } from "./reference-pair.js";
 import { WALKER_PRIMITIVES } from "./registry.js";
 import { wirePackChromeImport } from "./render-primitive.js";
 import { readPartValue, viewOverAnswer } from "./shared/api-answer.js";
@@ -1130,7 +1130,7 @@ export function walk(
       return emitComponent(expr, ctx, depth, slot);
     case "modelText":
       // `label(…)` / `plural(…)` as a markup child — its translated text.
-      return ctx.target.renderInterpolation(localizedModelText(ctx, expr.key, expr.defaultText), {
+      return ctx.target.renderInterpolation(localizedModelTextNode(ctx, expr), {
         kind: "primitive",
         name: "string",
       });
@@ -1620,13 +1620,6 @@ export function renderActionHandlers(
     );
   }
   return out.join("\n");
-}
-
-/** Whether the walk renders React on a live pack. */
-export function isReferencePair(ctx: WalkContext): boolean {
-  // A store module is rendered without a pack.
-  const pack = ctx.pack.manifest?.name;
-  return ctx.target.framework === "react" && pack !== undefined && !isBuiltinFrozenPack(pack);
 }
 
 /** action → the awaiting actions a run of it starts, itself or through a
@@ -2412,7 +2405,7 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
     case "modelText":
       // `label(…)` / `plural(…)` — the identity-keyed translation call, or the
       // English default when the UI has no translation runtime.
-      return localizedModelText(ctx, expr.key, expr.defaultText);
+      return localizedModelTextNode(ctx, expr);
     case "i18nFormat":
       // Transparent i18n wrapper (M-T1.11).  When a body opts into i18n the
       // format is spliced into the ICU message by `icuFromConcat`/`localizedRaw`
@@ -2812,12 +2805,14 @@ function emitVariantMatch(
     // definite `string`.  Coerce with the same `id ?? ""` idiom the
     // delete-button confirm handler uses — on a detail page the id is
     // always present at runtime, so the fallback never fires.
-    // An instance named by something only the action sees (its parameter) cannot be read where
+    // An instance named by something only the action sees (its parameter, a `let`) cannot be read where
     // the hook is hoisted, so the call binds the per-call hook and hands it the record.
     let perCall = false;
     if (detected.instanceId) {
       walkExprDeep(detected.instanceId, (e) => {
-        if (e.kind === "ref" && ctx.lambdaParams.has(e.name)) perCall = true;
+        if (e.kind !== "ref") return;
+        if (ctx.lambdaParams.has(e.name)) perCall = true;
+        if (e.refKind === "let" && isReferencePair(ctx)) perCall = true;
       });
     }
     // A draft names its record when the button is pressed, so one hook serves

@@ -1,6 +1,7 @@
 system S {
   roles { clerk }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org
     context Dir has handlers { aggregate Org has crud { name: string } policy { write Org requires currentUser.role == clerk } }

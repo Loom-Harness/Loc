@@ -1,1 +1,1 @@
-sonnerToast({{{message}}});
+{{#if refusal}}sonnerToast.error({{{message}}}, { id: "refusal", duration: 6000 });{{else}}sonnerToast({{{message}}});{{/if}}

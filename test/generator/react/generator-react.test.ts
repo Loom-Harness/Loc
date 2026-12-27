@@ -650,9 +650,7 @@ describe("react generator", () => {
       expect(page).toMatch(/import \{ useProductOptions \} from "\.\.\/\.\.\/api\/product"/);
       // Submit button + success/error toast.
       expect(page).toMatch(/data-testid="workflow-place_order-submit"/);
-      expect(page).toMatch(
-        /sonnerToast\.success\(t\("chrome\.completed\.placeOrder", "Place Order completed"\)\)/,
-      );
+      expect(page).toContain('sonnerToast.success(t("chrome.operationDone", "Done"))');
       // After success navigate back to the index.
       expect(page).toMatch(/navigate\("\/workflows"\)/);
     });

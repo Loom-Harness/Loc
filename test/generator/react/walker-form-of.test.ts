@@ -280,6 +280,7 @@ describe("CreateForm renders the create-input contract, not raw fields", () => {
       bindUiApis(`
       system S {
         user { id: guid  role: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain M {
           context C has handlers {
             aggregate Order is optimisticallyConcurrent, has crud {

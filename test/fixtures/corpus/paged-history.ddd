@@ -17,6 +17,7 @@
 system PagedHistory {
   roles { agent }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     permissions { manage }
     context Ordering has handlers {

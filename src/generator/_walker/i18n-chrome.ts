@@ -109,6 +109,10 @@ export const CHROME_MESSAGES: Record<string, string> = {
   [chromeKey("selectPlaceholder")]: "Select…",
   // What a form shows when its submit got no answer from the server.
   [chromeKey("unreachable")]: "Could not reach the server. Try again.",
+  // The button beside a failed read (`READ_FAILURE_CHROME`).
+  [chromeKey("tryAgain")]: "Try again",
+  // A `FileLink` to a file without a name (`FILE_LINK_CHROME`).
+  [chromeKey("download")]: "Download",
   // Emitter-built chrome — user-visible English constructed in the WALKER (not
   // in a pack template), so neither the extraction pass nor the pack-chrome
   // `.hbs` slice ever saw it.
@@ -441,6 +445,9 @@ export interface FormSentenceScope {
    *  correlation id and a reload action), so {@link CRASH_PANEL_CHROME} belongs
    *  in the catalog. */
   readonly crashPanel?: boolean;
+  /** The rendering frontend offers to repeat a failed session probe or picker
+   *  read, so {@link READ_FAILURE_CHROME} belongs in the catalog. */
+  readonly readFailures?: boolean;
   /** The rendering frontend words the codes only live targets know, so
    *  {@link LIVE_WIRE_ERROR_MESSAGES} belongs in the catalog. */
   readonly liveProblems?: boolean;
@@ -516,6 +523,13 @@ export function operationToastName(sentences: readonly string[] | undefined, op:
   return sentences?.includes("operationDone")
     ? "operationDone"
     : sentenceChromeName("operationSucceeded", op);
+}
+
+/** The chrome name of the toast after a workflow form, by the same rule. */
+export function workflowToastName(sentences: readonly string[] | undefined, wf: string): string {
+  return sentences?.includes("operationDone")
+    ? "operationDone"
+    : sentenceChromeName("completed", wf);
 }
 
 /** The chrome name of the reason on a disabled `when`-gated trigger. */
@@ -622,8 +636,11 @@ export function sentenceChromeNamesForUi(ui: UiIR, scope?: FormSentenceScope): s
         const runs = ofName(e, "runs");
         const wf = workflows.get(runs ?? "");
         if (wf) collectFormLeaves(wf.params, vos, leaves);
-        if (runs && wants("completed") && !hasCustomSubmit(e))
-          names.add(sentenceChromeName("completed", runs));
+        if (runs && !hasCustomSubmit(e)) {
+          // Both, when a system renders the ui through packs that differ.
+          if (wants("completed")) names.add(sentenceChromeName("completed", runs));
+          if (wants("operationDone")) names.add("operationDone");
+        }
       }
     });
   const visitStmt = (stmt: StmtIR) =>
@@ -773,6 +790,12 @@ export const EARLIER_SAVE_CHROME: Record<string, string> = {
   [chromeKey("earlierOpen")]: "Open",
 };
 
+/** What a failed read adds to the `unreachable` sentence: the button that asks
+ *  again. */
+const READ_FAILURE_CHROME: Record<string, string> = {
+  [chromeKey("tryAgain")]: "Try again",
+};
+
 /** Chrome a FORM renders — currently the id/enum picker's "Select…".
  *
  *  Not in `CHROME_BY_PRIMITIVE`, and the distinction is the whole design.  A
@@ -889,7 +912,7 @@ export const TABLE_CONTROLS_CHROME: Record<string, string> = {
  *  are model data (`path = value`) and carry no chrome.
  *
  *  Merged-when-already-enabled and only for a UI that calls `ProvenanceInfo`
- *  (`uiUsesProvenanceInfo`) — the call is the exact condition under which the
+ *  (`uiCalls`) — the call is the exact condition under which the
  *  disclosure renders, and, like the form chrome, it must not be the reason a
  *  UI turns translatable. */
 export const PROVENANCE_CHROME: Record<string, string> = {
@@ -898,12 +921,20 @@ export const PROVENANCE_CHROME: Record<string, string> = {
   [chromeKey("provenanceValue")]: "Value",
 };
 
-/** True when a page or component body of `ui` calls `ProvenanceInfo`. */
-function uiUsesProvenanceInfo(ui: UiIR): boolean {
+/** What a `FileLink` without a `label:` reads for a file without a name.  Merged
+ *  for a ui whose frontend labels the link by name
+ *  (`FormSentenceScope.readFailures`) and that can draw one: `InstanceView`
+ *  draws it for a `File` field. */
+const FILE_LINK_CHROME: Record<string, string> = {
+  [chromeKey("download")]: "Download",
+};
+
+/** True when a page or component body of `ui` holds a call `matches` accepts. */
+function uiCalls(ui: UiIR, matches: (call: ExprIR & { kind: "call" }) => boolean): boolean {
   let found = false;
   const visit = (body: ExprIR | undefined) =>
     walkExprDeep(body, (e) => {
-      if (e.kind === "call" && e.name === "ProvenanceInfo") found = true;
+      if (e.kind === "call" && matches(e)) found = true;
     });
   for (const page of ui.pages) visit(page.body);
   for (const component of ui.components) visit(component.body);
@@ -951,9 +982,13 @@ export function chromeMergedWhenEnabled(
   if (scope?.sessionView) Object.assign(out, SESSION_VIEW_CHROME);
   if (scope?.signInNotice) Object.assign(out, SIGN_IN_NOTICE_CHROME);
   if (scope?.crashPanel) Object.assign(out, CRASH_PANEL_CHROME);
+  if (scope?.readFailures) Object.assign(out, READ_FAILURE_CHROME);
   if (scope?.liveProblems) Object.assign(out, LIVE_WIRE_ERROR_MESSAGES);
   if (scope?.drafts) Object.assign(out, EARLIER_SAVE_CHROME);
-  if (ui && uiUsesProvenanceInfo(ui)) Object.assign(out, PROVENANCE_CHROME);
+  if (ui && uiCalls(ui, (c) => c.name === "ProvenanceInfo")) Object.assign(out, PROVENANCE_CHROME);
+  const namesFiles = (c: ExprIR & { kind: "call" }): boolean =>
+    c.name === "InstanceView" || (c.name === "FileLink" && !c.argNames?.includes("label"));
+  if (ui && scope?.readFailures && uiCalls(ui, namesFiles)) Object.assign(out, FILE_LINK_CHROME);
   if (ui) {
     for (const name of sentenceChromeNamesForUi(ui, scope)) {
       out[chromeKey(name)] = chromeMessage(name);

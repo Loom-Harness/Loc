@@ -26,13 +26,13 @@ describe("ddd conform", () => {
   };
 
   it("refuses a bypass key the contract does not have", () => {
-    const r = run({ harnessContract: 1, baseUrl: "http://127.0.0.1:1", devClaims: true });
+    const r = run({ harnessContract: 5, baseUrl: "http://127.0.0.1:1", devClaims: true });
     expect(r.status).toBe(2);
     expect(r.stderr).toContain("devClaims: unknown key");
   });
 
   it("refuses a config whose server cannot know the gate's issuer", () => {
-    const r = run({ harnessContract: 1, baseUrl: "http://127.0.0.1:1" });
+    const r = run({ harnessContract: 5, baseUrl: "http://127.0.0.1:1" });
     expect(r.status).toBe(2);
     expect(r.stderr).toContain(
       "issuer.port: a server the gate does not start must already trust the gate's issuer",

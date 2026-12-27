@@ -37,6 +37,7 @@ import type {
   TypeIR,
   UiApiParamIR,
 } from "../../ir/types/loom-ir.js";
+import { walkStmtExprsDeep } from "../../ir/util/walk.js";
 import { lines } from "../../util/code-builder.js";
 import { upperFirst } from "../../util/naming.js";
 import { storeStorageKey } from "../../util/system-namespace.js";
@@ -49,6 +50,7 @@ import {
   storeMemberLocal,
 } from "../_walker/js-target-helpers.js";
 import { addImportToMap } from "../_walker/render-primitive.js";
+import { innerNames } from "../_walker/shared/store-reads.js";
 import type { LiveWalkerTarget, StateRef } from "../_walker/target.js";
 import {
   awaitingActions,
@@ -60,6 +62,7 @@ import {
 import { emptyWalkerModel, type WalkerModel, walkerAggregatesOf } from "../_walker/walker-model.js";
 import { type StateTypes, stateType } from "./state-type.js";
 import { renderStoreWiring } from "./walker/page-shell.js";
+import { unshadowShell } from "./walker/shadowing.js";
 import { tsxTarget } from "./walker/tsx-target.js";
 
 export { storeHookName };
@@ -191,6 +194,7 @@ function storeHooks(
   store: StoreIR,
   scope: StoreHookScope,
   cells: StateTypes,
+  i18nPrefix: string | undefined,
 ): { imports: string[]; hooks: string[] } {
   const waiting = store.actions.filter((a) => scope.awaiting.has(`${store.name}.${a.name}`));
   if (waiting.length === 0) return { imports: [], hooks: [] };
@@ -210,6 +214,7 @@ function storeHooks(
       imports,
       payloadType: (t) => cells.value(t),
       storeReserved: reserved,
+      ...(i18nPrefix === undefined ? {} : { i18nPrefix }),
     };
     const handler = renderActionHandlers([action], new Set([action.name]), ctx);
     const bindings = tsxTarget.renderDataBindings(
@@ -264,9 +269,14 @@ function storeHooks(
 /** Render one store action as a Zustand action property:
  *  `add: (l) => set((s) => ({ lines: [...s.lines, l] }))`.  A single-statement
  *  body renders inline; a multi-statement body uses a block + `set` per write. */
-function renderStoreAction(action: ActionIR, fieldNames: ReadonlySet<string>): string {
+function renderStoreAction(
+  action: ActionIR,
+  fieldNames: ReadonlySet<string>,
+  i18nPrefix: string | undefined,
+): string {
   const paramNames = new Set(action.params.map((p) => p.name));
   const ctx = storeActionCtx(fieldNames, paramNames);
+  if (i18nPrefix !== undefined) ctx.i18nPrefix = i18nPrefix;
   const param = action.params[0]?.name ?? "";
   const stmts = action.body.map((s) => emitStmt(s, ctx));
   if (stmts.length === 1) {
@@ -275,6 +285,19 @@ function renderStoreAction(action: ActionIR, fieldNames: ReadonlySet<string>): s
     return `${action.name}: (${param}) => ${single}`;
   }
   return `${action.name}: (${param}) => { ${stmts.join(" ")} }`;
+}
+
+/** Whether a store action writes or shows a translated text. */
+function storeHoldsText(store: StoreIR): boolean {
+  let found = false;
+  for (const a of store.actions) {
+    for (const s of a.body) {
+      walkStmtExprsDeep(s, (e) => {
+        if (e.kind === "modelText") found = true;
+      });
+    }
+  }
+  return found;
 }
 
 /** The set of money-typed **top-level** field names — the keys a persisted or
@@ -369,11 +392,14 @@ export function renderZustandStoreModule(
   /** The cell types of a live design pack; a frozen one spells its own. */
   cells?: StateTypes,
   scope?: StoreHookScope,
+  /** The key prefix of the store's texts in an app with a translation runtime
+   *  on a live design pack. */
+  i18nPrefix?: string,
   /** The store is opened once the user is known (`src/auth/own-stores.ts`). */
   opensLater = false,
 ): string {
   const { imports, hooks } =
-    scope && cells ? storeHooks(declared, scope, cells) : { imports: [], hooks: [] };
+    scope && cells ? storeHooks(declared, scope, cells, i18nPrefix) : { imports: [], hooks: [] };
   // An action that awaits is a hook beside the store and no member of it.
   const store = scope
     ? {
@@ -381,23 +407,29 @@ export function renderZustandStoreModule(
         actions: declared.actions.filter((a) => !scope.awaiting.has(`${declared.name}.${a.name}`)),
       }
     : declared;
-  const module = renderStoreMembers(store, namespace, cells, opensLater);
-  if (hooks.length === 0) return module;
+  const module = renderStoreMembers(store, namespace, cells, i18nPrefix, opensLater);
+  if (!cells) return module;
   const [first, ...rest] = module.split("\n");
   const decimal = hooks.some((h) => /\bDecimal\b/.test(h)) && !module.includes('from "decimal.js"');
-  return [
+  const file = [
     first,
     ...(decimal ? [`import Decimal from "decimal.js";`] : []),
-    ...imports,
+    // The members may import the texts' `t` already.
+    ...imports.filter((i) => !rest.includes(i)),
     ...rest,
     ...hooks.flatMap((h, i) => (i === 0 ? [h] : ["", h])),
   ].join("\n");
+  return unshadowShell(file, "", {
+    values: innerNames([], declared.actions),
+    actions: new Set(declared.actions.map((a) => a.name)),
+  });
 }
 
 function renderStoreMembers(
   store: StoreIR,
   namespace: string,
   cells: StateTypes | undefined,
+  i18nPrefix: string | undefined,
   opensLater: boolean,
 ): string {
   const fieldNames = new Set(store.state.map((f) => f.name));
@@ -417,8 +449,14 @@ function renderStoreMembers(
   ];
   const revivesMoney = moneyKeys.length > 0;
   const needsDecimal = revivesMoney || cells?.decimal === true;
-  const recordImports = cells?.imports("../").trimEnd() || undefined;
-  const actionEntries = store.actions.map((a) => `  ${renderStoreAction(a, fieldNames)},`);
+  const actionEntries = store.actions.map(
+    (a) => `  ${renderStoreAction(a, fieldNames, i18nPrefix)},`,
+  );
+  const translates = i18nPrefix !== undefined && storeHoldsText(store);
+  const recordImports =
+    [cells?.imports("../").trimEnd(), translates ? 'import { t } from "../i18n";' : undefined]
+      .filter(Boolean)
+      .join("\n") || undefined;
 
   if (store.lifetime === "url") {
     return renderUrlStoreModule(

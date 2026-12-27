@@ -6,6 +6,7 @@
 system SnapshotChanges {
   roles { doctor }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Care {
     sensitivity { health }

@@ -70,6 +70,7 @@ system ScopeVo {
 const USER_ID_CLAIM = `
 system ScopeClaim {
   user { id: string  role: string  memberId: Member id? }
+  auth { provider: keycloak  enforcement: opt }
   context V has handlers {
     aggregate Member is optimisticallyConcurrent { name: string  derived display: string = name }
   }

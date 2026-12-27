@@ -9,6 +9,7 @@ system AbsentClaim {
     customerId: string?
     regions: string[]?
   }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Quoting has handlers {
       aggregate Quote is optimisticallyConcurrent, has crud {

@@ -8,9 +8,7 @@
 // Svelte).  Each is pack-agnostic — inline styles, no design-system imports —
 // so a single file works under every design pack.  The guard probes the
 // backend's
-// `/auth/me` session route (which works for both the OIDC verifier and
-// the in-browser playground dev stub) and gates the app on a verified
-// session; "Sign in" redirects to the backend's `/auth/login` (→ IdP).
+// `/auth/me` session route and gates the app on a verified session; "Sign in" redirects to the backend's `/auth/login` (→ IdP).
 //
 // The guard renders NO "Sign out" control of its own: an overlay floating
 // over the page would sit on top of table rows and form buttons.  Sign out is
@@ -128,13 +126,15 @@ const FOLLOW_OTHER_TABS = `
   }, [state]);
 `;
 
-/** `src/auth/AuthGate.tsx` — the route guard + session context. */
+/** `src/auth/AuthGate.tsx` — the route guard + session context.  With `live` a
+ *  probe the server did not answer says so and can be repeated
+ *  (`lib/read-failure.tsx`), and a tab starts over once another tab of the
+ *  browser is signed in as someone else; without it the gate falls back to the
+ *  sign-in screen, as the frozen packs do. */
 export function authGateTsx(
   i18n = false,
   tenantSwitch = false,
-  /** A tab reloads once another tab of the browser is signed in as someone else.
-   *  A frozen pack keeps the guard it was frozen with. */
-  followsOtherTabs = false,
+  live = false,
   /** The app keeps stores in the browser: open the user's own copies of them. */
   ownStores = false,
 ): string {
@@ -144,7 +144,7 @@ export function authGateTsx(
 import { type CSSProperties, type ReactNode, createContext, useContext, useEffect, useState } from "react";
 import { onSessionEnd${ownStores ? ", pageUser" : ""} } from "../api/client";
 import { type SessionUser, fetchSession, signIn, signOut } from "./session";
-${i18n ? 'import { t } from "../i18n";\n' : ""}${tenantSwitch ? 'import { keepTenantFor } from "../lib/tenant";\n' : ""}${ownStores ? 'import { openOwnStores } from "./own-stores";\n' : ""}
+${i18n ? 'import { t } from "../i18n";\n' : ""}${live ? 'import { ReadFailure, isServerFailure } from "../lib/read-failure";\n' : ""}${tenantSwitch ? 'import { keepTenantFor } from "../lib/tenant";\n' : ""}${ownStores ? 'import { openOwnStores } from "./own-stores";\n' : ""}
 interface Session {
   user: SessionUser;
   signOut: () => void;
@@ -161,7 +161,12 @@ export function useSession(): Session {
 
 type State =
   | { kind: "loading" }
-  | { kind: "anon" }
+  | { kind: "anon" }${
+    live
+      ? `
+  | { kind: "failed"; error: unknown }`
+      : ""
+  }
   | { kind: "authed"; user: SessionUser };
 
 /** Did the last sign-in fail?  The backend says so in the query of the page it
@@ -178,10 +183,15 @@ const signInFailed = takeSignInFailure();
 
 /** Gates the app on a verified session.  Probes /auth/me on mount: shows a
  *  spinner while loading, a Sign in screen (redirecting to the IdP) when
- *  unauthenticated or once the session is over, and the app while
+ *  unauthenticated or once the session is over,${live ? " what went wrong when the\n *  server did not answer," : ""} and the app while
  *  authenticated. */
 export function AuthGate({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<State>({ kind: "loading" });
+  const [state, setState] = useState<State>({ kind: "loading" });${
+    live
+      ? `
+  const [probe, setProbe] = useState(0);`
+      : ""
+  }
 
   useEffect(() => onSessionEnd(() => setState({ kind: "anon" })), []);
 
@@ -201,18 +211,33 @@ export function AuthGate({ children }: { children: ReactNode }) {
       }
         if (active) setState(user ? { kind: "authed", user } : { kind: "anon" });
       })
-      .catch(() => {
-        if (active) setState({ kind: "anon" });
+      .catch((${live ? "error: unknown" : ""}) => {
+        if (active) setState(${live ? `isServerFailure(error) ? { kind: "failed", error } : ` : ""}{ kind: "anon" });
       });
     return () => {
       active = false;
     };
-  }, []);
-${followsOtherTabs ? FOLLOW_OTHER_TABS : ""}
+  }, [${live ? "probe" : ""}]);
+${live ? FOLLOW_OTHER_TABS : ""}
   if (state.kind === "loading") {
     return <div style={centered}>${text.loading}</div>;
   }
-  if (state.kind === "anon") {
+${
+  live
+    ? `  if (state.kind === "failed") {
+    const askAgain = () => {
+      setState({ kind: "loading" });
+      setProbe((n) => n + 1);
+    };
+    return (
+      <div style={centered}>
+        <ReadFailure error={state.error} onRetry={askAgain} testid="session-failure" />
+      </div>
+    );
+  }
+`
+    : ""
+}  if (state.kind === "anon") {
     return (
       <div style={centered}>
         <div style={{ textAlign: "center" }}>

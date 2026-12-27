@@ -33,6 +33,7 @@ system Shop {
     id: string${sep}
     role: string
   }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Sales {
     context Orders has handlers {
@@ -89,6 +90,7 @@ describe("G4 — comma separators between block members", () => {
     const src = `
 system S {
   user { id: string, role: string, }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D { context C has handlers {
     valueObject Money2 { amount: int, currency: string, }
     aggregate Thing is optimisticallyConcurrent {

@@ -3,7 +3,7 @@
 // catches a split that drops or repeats a case.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
+import { checkDealer, coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
 const named = (...names: string[]) => names.map((name) => ({ name }));
 const CASES = named(
@@ -51,6 +51,26 @@ describe("behavioral shard split", () => {
   it("refuses a repeated case name, and gives an unknown name to shard 0", () => {
     expect(() => partition(named("a", "b", "a"), 2)).toThrow(/a appears twice/);
     expect(shardOf("gone", ["a", "b", "c"], 3)).toBe(0);
+  });
+
+  it.each([1, 4, 6])("%i shards run every run-level check exactly once", (count) => {
+    const checks = Array.from({ length: 38 }, (_, k) => k);
+    const shares = Array.from({ length: count }, (_, index) => {
+      const runs = checkDealer({ index, count });
+      return checks.filter(() => runs());
+    });
+    expect(shares.flat().sort((a, b) => a - b)).toEqual(checks);
+    const sizes = shares.map((s) => s.length);
+    expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
+  });
+
+  it("run.mjs asks about each run-level check once, at top level, on every shard", () => {
+    const src = readFileSync("test/behavioral/run.mjs", "utf8");
+    const names = [...src.matchAll(/^if \(runsCheck\("([\w-]+)"\)\) \{$/gm)].map((m) => m[1]);
+    expect(names.length).toBeGreaterThan(30);
+    expect(new Set(names).size).toBe(names.length);
+    // A question behind a condition would shift the later owners on some shards.
+    expect(src.match(/runsCheck\(/g)).toHaveLength(names.length);
   });
 
   it("the workflow's matrix and run.mjs agree on the shard count", () => {
