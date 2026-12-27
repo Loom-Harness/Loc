@@ -187,8 +187,14 @@ export const NUMBER_POSITIONS: readonly NumberPosition[] = [
     page: 'action go() { Cart.put(N) } body: Button { "b", onClick: go }',
   },
   {
+    what: "what a component fires",
+    admittedBy: "checkFiredAction",
+    ui: 'component Pick(done: action(T)) { action go() { done(N) } body: Button { "p", onClick: go } }',
+    page: "state { m: T = 1 } action put(v: T) { m := v } body: Pick { done: put }",
+  },
+  {
     what: "a page action's argument",
-    unjudged: "#8793",
+    admittedBy: "checkFiredAction",
     page: 'state { m: T = 1 } action put(v: T) { m := v } action go() { put(N) } body: Button { "b", onClick: go }',
   },
   {

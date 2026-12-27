@@ -152,6 +152,8 @@ function argumentType(arg: CallArg): Ty | undefined {
   }
   const key = isMemberSuffix(call) ? keyType(call, arg) : undefined;
   if (key) return key;
+  const fired = firedType(call);
+  if (fired) return fired;
   const params = isLValue(call)
     ? statementParams(call)
     : isCallSuffix(call) || isMemberSuffix(call)
@@ -165,6 +167,18 @@ function argumentType(arg: CallArg): Ty | undefined {
   );
   const param = params[byParam.indexOf(args.indexOf(arg))];
   return param && resolveTypeRef(param.type);
+}
+
+/** What `done(5)` fires, for a component's parameter `done: action(money)`. */
+function firedType(call: CallArg["$container"]): Ty | undefined {
+  const at = isLValue(call) ? call : call.$container;
+  const name = isLValue(at)
+    ? at.tail.length === 0 && at.head
+    : isCallSuffix(call) && isPostfixChain(at) && isNameRef(at.head) && at.head.name;
+  if (!name) return undefined;
+  const bound = envForNode(at).resolve(name)?.type;
+  const action = bound?.kind === "optional" ? bound.inner : bound;
+  return action?.kind === "action" ? action.arg : undefined;
 }
 
 /** The field that `Order.getBy(code: 5)` names. */
