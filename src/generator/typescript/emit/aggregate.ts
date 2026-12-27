@@ -42,7 +42,7 @@ import {
   operationBody,
   operationBodyUsesCurrentUser,
 } from "../../../ir/util/op-gates.js";
-import { stmtHasProv } from "../../../ir/util/prov-id.js";
+import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import { serverInitSeed } from "../../../ir/util/server-init-seed.js";
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
@@ -453,8 +453,7 @@ function renderEntity(
   // (the append-only history buffer drained by the route handler) is
   // emitted only where domain logic actually writes a provenanced field.
   const provFields = emitProvenance ? e.fields.filter((f) => f.provenanced) : [];
-  const hasOwnProvWrite =
-    emitProvenance && e.operations.some((op) => op.statements.some(stmtHasProv));
+  const hasOwnProvWrite = emitProvenance && e.operations.some(opHasProvSite);
 
   // A NESTED part (contained by a sibling, not the root) has no parent id at
   // construction — its FK is stamped from tree position on save — so `parentId`
