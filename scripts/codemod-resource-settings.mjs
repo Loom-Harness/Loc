@@ -7,7 +7,7 @@
 //   - two state resources with one `schema:` and different `tablePrefix:`;
 //   - a `schema:` on an event log whose context has no state resource here.
 //
-// Only `.ddd` is rewritten.  Anything else that writes a removed setting is
+// Only `.ddd` and `.ddd.txt` are rewritten.  Anything else that writes a removed setting is
 // listed: those tests and docs are about the setting itself.
 //
 // Usage:  node scripts/codemod-resource-settings.mjs [--dry-run] <file>…
@@ -93,7 +93,7 @@ const dryRun = args.includes("--dry-run");
 let open = false;
 for (const file of args.filter((a) => !a.startsWith("--"))) {
   const text = fs.readFileSync(file, "utf8");
-  const model = file.endsWith(".ddd");
+  const model = /\.ddd(\.txt)?$/.test(file);
   const r = model ? rewriteSettings(text) : { out: text, notes: [] };
   if (!model) {
     text.split("\n").forEach((l, i) => {

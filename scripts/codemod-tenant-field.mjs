@@ -22,7 +22,7 @@
 // the registry's own reads answer.
 //
 // Usage:  node scripts/codemod-tenant-field.mjs [options] <file>…
-//   .ddd                  the full rewrite (needs `npm run build`)
+//   .ddd / .ddd.txt       the full rewrite (needs `npm run build`)
 //   .ts / .tsx            the full rewrite of each model written as a plain
 //                         template literal, then as .mjs
 //   .json / .mjs          the value of `tenantId:` / `orgId:` keys; every
@@ -532,7 +532,7 @@ const apply = (text, edits) =>
 const PROPER = /\b(acme|globex|initech|umbrella|oscorp|pym)\b/g;
 const COMMON = /(["'`])(beta|other|root|support|none)\1/g;
 
-const listOnly = (file) => file.endsWith(".md") || /wire-golden|frozen-output/.test(file);
+const listOnly = (file) => file.endsWith(".md") || /wire-golden|system\/frozen-output/.test(file);
 
 /** Every line a person has to look at: a tenant name, or the old spelling. */
 function handList(text) {
@@ -635,6 +635,18 @@ async function rewriteInline(file, notes) {
 
 const TENANT_MODEL = /tenantId|tenancy|tenantOwned|orgId/;
 
+/** A model committed as `.ddd.txt` is parsed from a `.ddd` copy. */
+async function rewriteCopy(file) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tenant-codemod-"));
+  const copy = path.join(dir, "model.ddd");
+  fs.copyFileSync(file, copy);
+  try {
+    return await rewriteModel(copy);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function rewriteClaimValues(file) {
   const original = fs.readFileSync(file, "utf8");
   const notes = [];
@@ -669,7 +681,11 @@ const options = {
 };
 let open = false;
 for (const file of args.filter((a) => !a.startsWith("--"))) {
-  const r = file.endsWith(".ddd") ? await rewriteModel(file) : await rewriteClaimValues(file);
+  const r = file.endsWith(".ddd")
+    ? await rewriteModel(file)
+    : file.endsWith(".ddd.txt")
+      ? await rewriteCopy(file)
+      : await rewriteClaimValues(file);
   const changed = r.out !== r.text;
   console.log(`${changed ? "write" : "same "} ${file}`);
   if (verbose) for (const v of r.verdicts) console.log(`    ${v.line}: ${v.v} — ${v.why}`);

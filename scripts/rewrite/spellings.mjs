@@ -6,8 +6,7 @@
 // to the file's own text.
 
 import * as fs from "node:fs";
-
-const RENAMES = [{ from: "dataSources", to: "resources", suffix: "(?=\\s*:)" }];
+import { HEADER_FORMS } from "../codemod-header-settings.mjs";
 
 const grammar = fs.readFileSync(
   new URL("../../out/language/generated/grammar.js", import.meta.url),
@@ -15,31 +14,47 @@ const grammar = fs.readFileSync(
 );
 const reads = (word) => new RegExp(`"value":\\s*"${word}"`).test(grammar);
 
+/** `{ re, to }`: what follows the first group of a match becomes `to(match)`. */
+const resources = reads("resources")
+  ? { re: /()\bdataSources(?=\s*:)/g, to: () => "resources" }
+  : { re: /()\bresources(?=\s*:)/g, to: () => "dataSources" };
 /** Settings the pass removes: blanked, at the same length, for a grammar that
  *  no longer reads them. */
-const REMOVED = ["tablePrefix"];
+const removed = ["tablePrefix"]
+  .filter((key) => !reads(key))
+  .map((key) => ({
+    re: new RegExp(`(),?[ \\t]*\\b${key}\\s*:\\s*"[^"\\n]*"`, "g"),
+    to: (m) => " ".repeat(m[0].length),
+  }));
+
+const PASSES = [
+  ...removed,
+  resources,
+  ...(reads("keyed") ? HEADER_FORMS.back : HEADER_FORMS.forth),
+];
 
 export function parseView(text) {
   let view = text;
-  for (const key of REMOVED) {
-    if (reads(key)) continue;
-    const clause = new RegExp(`,?[ \\t]*\\b${key}\\s*:\\s*"[^"\\n]*"`, "g");
-    view = view.replace(clause, (m) => " ".repeat(m.length));
-  }
-  /** Offsets of `view` where a replacement moved everything after it. */
-  const shifts = [];
-  for (const r of RENAMES) {
-    const [have, want] = reads(r.to) ? [r.from, r.to] : [r.to, r.from];
-    const re = new RegExp(`\\b${have}${r.suffix}`, "g");
+  /** Per pass, the offsets of its result where a replacement moved what follows. */
+  const passes = [];
+  for (const { re, to } of PASSES) {
+    const shifts = [];
     let out = "";
     let last = 0;
     for (const m of view.matchAll(re)) {
-      out += view.slice(last, m.index) + want;
-      shifts.push({ at: out.length, by: have.length - want.length });
-      last = m.index + have.length;
+      const start = m.index + m[1].length;
+      const want = to(m);
+      out += view.slice(last, start) + want;
+      last = m.index + m[0].length;
+      shifts.push({ at: out.length, by: last - start - want.length });
     }
     view = out + view.slice(last);
+    passes.unshift(shifts);
   }
-  const back = (offset) => offset + shifts.reduce((n, s) => (offset >= s.at ? n + s.by : n), 0);
+  const back = (offset) =>
+    passes.reduce(
+      (at, shifts) => at + shifts.reduce((n, s) => (at >= s.at ? n + s.by : n), 0),
+      offset,
+    );
   return { view, back };
 }

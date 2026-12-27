@@ -20,9 +20,11 @@ const ROOT = path.resolve(new URL("..", import.meta.url).pathname);
 const git = (args, cwd = ROOT) =>
   execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1 << 28 });
 
-/** Tracked files that are rewritten by hand or by a re-record, never by a step. */
+/** Tracked files that are rewritten by hand or by a re-record, never by a step.
+ *  A model is also committed as `.ddd.txt` (the frozen-output inputs, the
+ *  diagnostic fixtures): a step reads those as models. */
 const NEVER =
-  /frozen-output|baseline-output|typing-differential|wire-golden|^src\/|^web\/src\/(?!examples)|^scripts\/(codemod-|rewrite)|^experience_gathered/;
+  /^test\/system\/frozen-output|baseline-output|typing-differential|wire-golden|^src\/|^web\/src\/(?!examples)|^scripts\/(codemod-|rewrite)|^experience_gathered/;
 const tracked = (re) =>
   git(["ls-files"])
     .split("\n")
@@ -35,7 +37,7 @@ export const STEPS = [
     id: "tenant",
     script: "scripts/codemod-tenant-field.mjs",
     files: () => [
-      ...tracked(/\.ddd$/),
+      ...tracked(/\.ddd(\.txt)?$/),
       ...mentions(
         tracked(/\.(json|mjs|tsx?|md)$/),
         /tenantId|orgId|\b(acme|globex|initech|umbrella|oscorp|pym)\b/,
@@ -45,15 +47,26 @@ export const STEPS = [
   {
     id: "resources",
     script: "scripts/codemod-resources-clause.mjs",
-    files: () => mentions(tracked(/\.(ddd|md|mjs|tsx?)$/), /\bdataSources\s*:/),
+    files: () => mentions(tracked(/\.(ddd|ddd\.txt|md|mjs|tsx?)$/), /\bdataSources\s*:/),
   },
-  { id: "header-settings", waits: "TC4's codemod (#5826)" },
+  {
+    id: "header-settings",
+    script: "scripts/codemod-header-settings.mjs",
+    files: () =>
+      mentions(
+        tracked(/\.(ddd|ddd\.txt|md|mjs|tsx?)$/),
+        /transactional|keyed by|keyed-by|\bisolation\s*\(/,
+      ),
+  },
   // Changes schema names, so it lands with the tenant step's re-mint.
   {
     id: "schema",
     script: "scripts/codemod-resource-settings.mjs",
     files: () =>
-      mentions(tracked(/\.(ddd|md|mjs|tsx?)$/), /\btablePrefix\b|kind:\s*eventLog\b.*\bschema:/),
+      mentions(
+        tracked(/\.(ddd|ddd\.txt|md|mjs|tsx?)$/),
+        /\btablePrefix\b|kind:\s*eventLog\b.*\bschema:/,
+      ),
   },
 ];
 
