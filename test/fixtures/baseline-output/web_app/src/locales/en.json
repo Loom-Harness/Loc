@@ -286,6 +286,7 @@
   "pack.mantine.removeItem.9c35st": "Remove",
   "pack.mantine.signOut.2niv00": "Sign out",
   "problem.arithmetic-overflow": "This value is out of range.",
+  "problem.concurrent-write": "Someone else was saving at the same time, so your change was not saved.",
   "problem.currency-mismatch": "These amounts are in different currencies.",
   "problem.dangling-reference": "Something this refers to does not exist.",
   "problem.domain-floor": "Business rule violated",
