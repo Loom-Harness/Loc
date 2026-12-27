@@ -106,11 +106,12 @@ is stable across formatting and across two ways of writing the same thing.
 | Moves the id | Does not |
 |---|---|
 | another operand, or the operands in another order | spacing, line breaks, comments |
-| another operator, `:=` / `+=` / `-=` included | parentheses that group what is grouped anyway, `exposed(…)` |
+| another operator, `+=` / `-=` included | parentheses that group what is grouped anyway, `exposed(…)` |
 | another literal, `1.0` for `1.00` included | how the language spells an operator |
 | another name: of a field, a parameter (a lambda's too), a `let`, a function | `price` or `this.price`, `open` or `Status.open`, `Big` or `Big()` |
 | any change of a formula the rule reaches | an argument given by place or by name, the order of a value object's fields |
 | | `= e` or a block that returns `e` |
+| | a sum written out: `n += e` and `n := n + e`, for a number |
 | | a formula the rule does not reach, the condition of an `if` around the write |
 
 What stands behind a `port` is not part of a rule. An operation calls no port: what

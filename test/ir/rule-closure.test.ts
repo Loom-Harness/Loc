@@ -280,6 +280,24 @@ describe("what a provenanced rule covers", () => {
     expect(entries.filter((e) => e.target.field === "tags").map((e) => e.op)).toEqual(["+=", "-="]);
   });
 
+  it("`n += v` is the rule `n := n + v`", async () => {
+    const source = model({
+      before: "score += twice(q)  score := score + twice(q)  score -= twice(q)  score += q",
+      rule: "1",
+      member: "function twice(q: int): int = q * 2",
+    });
+    const [file] = captureSnapshots(await buildLoomModel(source)).values();
+    const { snapshots } = JSON.parse(file!) as LoomSnapDoc;
+    const entries = Object.values(snapshots).filter((e) => e.expression.text !== "1");
+    // The written-out sum is no rule of its own.
+    expect(entries.map((e) => `${e.op} ${e.expression.text}`).sort()).toEqual([
+      ":= score + q",
+      ":= score + twice(q)",
+      ":= score - twice(q)",
+    ]);
+    expect(entries.find((e) => e.expression.text === "score + twice(q)")?.uses).toHaveLength(1);
+  });
+
   it("a name bound again means the binding in scope", async () => {
     const source = model({
       before: "let x = q * 2  let price = x + 1",
