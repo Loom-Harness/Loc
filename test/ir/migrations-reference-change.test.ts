@@ -30,10 +30,11 @@ async function change(from: string, to: string): Promise<string[]> {
 }
 
 const renames = (sql: readonly string[]) => sql.filter((l) => / RENAME COLUMN /.test(l));
-const losses = (sql: readonly string[]) => sql.filter((l) => /DROP COLUMN|ADD COLUMN/.test(l));
+const losses = (sql: readonly string[]) =>
+  sql.filter((l) => /DROP COLUMN|ADD COLUMN/.test(l)).map((l) => l.split(" ALTER TABLE")[0]);
 
 describe("a field that becomes a reference keeps its data", () => {
-  const cases: Record<string, [string, string, string[]]> = {
+  const cases: Record<string, [from: string, to: string, renamed: string[], added?: string[]]> = {
     "text to a reference": [
       model("cust: string"),
       model("cust: Cust id"),
@@ -74,6 +75,31 @@ describe("a field that becomes a reference keeps its data", () => {
       model("buyer: string", { step: 'migration "buyer" { Order.cust -> buyer }' }),
       ['ALTER TABLE "c"."orders" RENAME COLUMN "cust_id" TO "buyer";'],
     ],
+    "with a new name, the old one taken by a text": [
+      model("cust: Cust id"),
+      model("cust: string?  buyer: Cust id?", {
+        step: 'migration "buyer" { Order.cust -> buyer }',
+      }),
+      ['ALTER TABLE "c"."orders" RENAME COLUMN "cust_id" TO "buyer_id";'],
+      ['ALTER TABLE "c"."orders" ADD COLUMN "cust" TEXT NULL;'],
+    ],
+    "a text with a new name, the old one taken by a reference": [
+      model("cust: string"),
+      model("cust: Cust id?  buyer: string?", {
+        step: 'migration "buyer" { Order.cust -> buyer }',
+      }),
+      ['ALTER TABLE "c"."orders" RENAME COLUMN "cust" TO "buyer";'],
+      ['ALTER TABLE "c"."orders" ADD COLUMN "cust_id" UUID NULL;'],
+    ],
+    // The old column is still the model's, so nothing moves and nothing is lost.
+    "a step whose old column a field of the model still has": [
+      model("cust: Cust id"),
+      model("cust: Cust id?  buyer: string?", {
+        step: 'migration "buyer" { Order.cust -> buyer }',
+      }),
+      [],
+      ['ALTER TABLE "c"."orders" ADD COLUMN "buyer" TEXT NULL;'],
+    ],
     "python to node": [
       model("cust: Cust id  payer: Cust id", { platform: "python" }),
       model("cust: Cust id  payer: Cust id"),
@@ -91,11 +117,11 @@ describe("a field that becomes a reference keeps its data", () => {
       ],
     ],
   };
-  for (const [name, [from, to, expected]] of Object.entries(cases)) {
+  for (const [name, [from, to, renamed, added = []]] of Object.entries(cases)) {
     it(name, async () => {
       const sql = await change(from, to);
-      expect(losses(sql)).toEqual([]);
-      expect(renames(sql)).toEqual(expected);
+      expect(losses(sql)).toEqual(added);
+      expect(renames(sql)).toEqual(renamed);
     });
   }
 

@@ -5013,9 +5013,11 @@ function resolveRenames(
     if (!ctx) continue; // aggregate's context is in another module
     const agg = ctx.aggregates.find((a) => a.name === ri.aggregate);
     if (!agg) continue;
-    // Either name is a field of the model: the new one, or, in a step a later one
-    // has undone, the old.  Of a field that is gone only its name is left.
-    const field = agg.fields.find((f) => f.name === ri.to || f.name === ri.from);
+    // The field is the one of the new name; the old name may be another field's by
+    // now.  In a step a later one has undone, only the old name is a field.  What
+    // the old column is called follows from the baseline (`withReferenceRenames`).
+    const field =
+      agg.fields.find((f) => f.name === ri.to) ?? agg.fields.find((f) => f.name === ri.from);
     const column = (name: string) =>
       field ? columnOf({ name, type: field.type }) : valueColumn(name);
     out.push({
