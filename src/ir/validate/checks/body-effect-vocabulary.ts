@@ -244,7 +244,25 @@ function checkMutationsSaved(
     // A guarded call's mutation is saved by the `match` over its result;
     // `checkGuardedCallResults` owns it.
     if (t.result !== undefined) continue;
-    if (!bound.has(t.name)) continue;
+    if (t.name === undefined || !bound.has(t.name)) {
+      // A call statement on such a name is refused where the name is
+      // (`loom.workflow-unknown-binding`); inside an expression nothing else is.
+      const key = `\u0000${t.aggName}.${t.op}`;
+      if (!t.nested || reported.has(key)) continue;
+      reported.add(key);
+      diags.push({
+        severity: "error",
+        code: "loom.workflow-mutation-unsaved",
+        message: diagMessage("loom.workflow-mutation-unsaved#unnamed", {
+          owner: site.owner,
+          aggName: t.aggName,
+          op: t.op,
+        }),
+        source: site.source,
+        origin: site.origin,
+      });
+      continue;
+    }
     const covered = persists.some((p) => p.name === t.name && scopeCovers(p.scope, e.scope));
     if (covered) continue;
     const call = `${t.name}.${t.op}`;

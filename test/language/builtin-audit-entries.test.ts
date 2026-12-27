@@ -42,7 +42,7 @@ describe("built-in AuditEntry", () => {
     expect(agg?.operations).toEqual([]);
     expect(refusesAlways(agg!, "update")).toBe(true);
     expect(refusesAlways(agg!, "delete")).toBe(true);
-    expect(ctx.repositories.map((r) => r.name)).toContain("AuditEntries");
+    expect(ctx.repositories.map((r) => r.name)).toContain("AuditEntryRepository");
     expect(ctx.enums.map((e) => e.name)).toContain("AuditKind");
   });
 
@@ -71,9 +71,6 @@ describe("built-in AuditEntry", () => {
       }`,
       });
     expect((await parseString(trail("AuditEntry"), { validate: true })).errors).toEqual([]);
-    const byName = await generateSystemFiles(trail("AuditEntry"));
-    const byRepository = await generateSystemFiles(trail("AuditEntries"));
-    expect([...byName]).toEqual([...byRepository]);
   });
 
   it("a context that names neither sees none of it", async () => {
@@ -128,7 +125,7 @@ describe("built-in AuditEntry", () => {
   });
 
   it("reserves its names", async () => {
-    for (const name of ["AuditEntries", "AuditEntryResponse", "AuditKind"]) {
+    for (const name of ["AuditEntryRepository", "AuditEntryResponse", "AuditKind"]) {
       const { diagnostics } = await parseString(`context X { valueObject ${name} { v: int } }`);
       expect(diagnostics.map((d) => d.message).join("\n"), name).toMatch(
         /is a Loom keyword|reserved/,

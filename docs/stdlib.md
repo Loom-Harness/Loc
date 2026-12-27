@@ -208,7 +208,7 @@ language: an authored declaration with one of them is refused with
 - Built-in declarations: `ParseTarget`, `ParseFailure`, `TextParser` (the text parse service, seen by a
   context that parses text) and `ShareGranteeKind` (`enum { Org, User }`,
   a share's grantee kind, seen by a context holding an aggregate `has sharing`).
-- Built-in aggregates: `DeadLetter`, `DeadLetters`, `DeadLetterResponse`, `AuditEntry`, `AuditEntries`, `AuditEntryResponse`, `AuditKind`, `AccessRecord`, `AccessRecords`, `AccessRecordResponse` (each aggregate, its
+- Built-in aggregates: `DeadLetter`, `DeadLetterRepository`, `DeadLetterResponse`, `AuditEntry`, `AuditEntryRepository`, `AuditEntryResponse`, `AuditKind`, `AccessRecord`, `AccessRecordRepository`, `AccessRecordResponse` (each aggregate, its
   repository and its response record; see below).
 - Money: `Money`, `Currency` (see below).
 
@@ -268,7 +268,7 @@ It is gated like any aggregate, and it is refused (403) until it is: `policy
 { read X requires … }` opens its list and by-id reads, `policy { write X requires
 … }` its operations, whatever the system's `enforcement:`.  Under a tenancy it is
 tenant-owned: a caller sees the rows of the tenant it operates in.  It is served
-when its context is, read in a handler through its repository, and rendered on
+when its context is, read in a handler through its name, and rendered on
 `platform: node`; a frozen backend refuses a model that names it
 (`loom.target-frozen-unsupported`).
 
@@ -293,7 +293,7 @@ Seen by a context that declares a durable channel (`retention: log` or `work`); 
 
 ### `AuditEntry`
 
-Seen by a context that names `AuditEntry` or `AuditEntries`; read through `AuditEntries`, answered as `AuditEntryResponse`.
+Seen by a context that names `AuditEntry`; read through `AuditEntry`, answered as `AuditEntryResponse`.
 
 | Field | Type | |
 |---|---|---|
@@ -316,7 +316,7 @@ Its rows live in a table of the context's own (`audit_entries`), written once: e
 
 ### `AccessRecord`
 
-Seen by the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign tenant; read through `AccessRecords`, answered as `AccessRecordResponse`.
+Seen by the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign tenant; read through `AccessRecord`, answered as `AccessRecordResponse`.
 
 | Field | Type | |
 |---|---|---|

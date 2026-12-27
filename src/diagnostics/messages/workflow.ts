@@ -279,6 +279,15 @@ export const messages = {
     `to the call itself ('let r = ${p.call}(…)'); a call nested inside a larger expression ` +
     `is not saved. Write the call as its own statement or 'let', and load '${p.name}' with a ` +
     `repository read if it is not one.`,
+  "loom.workflow-mutation-unsaved#unnamed": (p: {
+    owner: unknown;
+    aggName: unknown;
+    op: unknown;
+  }) =>
+    `${p.owner}: '${p.op}' changes a '${p.aggName}' that has no name here, so nothing saves it ` +
+    `and the change would be lost. Name the row first, then call it: ` +
+    `\`if let row = ${p.aggName}.find(…) { row.${p.op}(…) }\`, or ` +
+    `\`for row in rows { row.${p.op}(…) }\` over a list.`,
   // `let r = a.withdraw(x)` whose result can be an `error` variant: the change
   // to `a` commits only where `r` is not the error, i.e. in the non-error arms
   // of a statement `match` over `r` (D-FAILURE-MODEL).

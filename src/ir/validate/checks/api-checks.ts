@@ -29,7 +29,6 @@ import type {
   CommandHandlerIR,
   DeclaredSystemIR,
   EnrichedLoomModel,
-  ExprIR,
   QueryHandlerIR,
   RouteIR,
   SystemIR,
@@ -48,7 +47,7 @@ import {
   routedParamSource,
   routeFormBody,
 } from "../../util/routed-handler.js";
-import { walkExprDeep, walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { handlerWrites, validateHandlerEffectVocabulary } from "./body-effect-vocabulary.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { isBadIfLetSource } from "./optional-binding-checks.js";
@@ -73,15 +72,6 @@ function aggregatesChanged(h: CommandHandlerIR, resolveAggOp: AggregateOpResolve
     if (e.kind === "create" || e.kind === "delete" || e.kind === "persist") aggs.add(e.aggName);
     if (e.kind === "mutate" && e.target.kind === "aggregate") aggs.add(e.target.aggName);
   }
-  // The effect list names the changed local; an operation called on a row with no
-  // name of its own (`rows.first.close()`) changes its aggregate all the same.
-  const visit = (e: ExprIR): void => {
-    if (e.kind !== "method-call") return;
-    const t = e.receiverType.kind === "optional" ? e.receiverType.inner : e.receiverType;
-    if (t.kind === "entity" && resolveAggOp(t.name, e.member)) aggs.add(t.name);
-  };
-  for (const s of h.statements) walkWorkflowStmtExprsDeep(s, visit);
-  if (h.returnValue) walkExprDeep(h.returnValue, visit);
   // A call on a name that is no aggregate lowers with a placeholder name; its own
   // check reports it.
   aggs.delete("");

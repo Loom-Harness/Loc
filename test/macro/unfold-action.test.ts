@@ -417,7 +417,7 @@ language Domain { term Order { plural: Orders } }
     const unfolded = await unfold(source, "pagedHandler");
     expect(unfolded).not.toContain("pagedHandler");
     expect(unfolded).toMatch(
-      /queryHandler ListOrderByTopInRegion\(query: ListOrderByTopInRegion\): Order paged requires Staff\(\) \{\s*let result = Orders\.all\(TopInRegion\(query\.rgn\)\)\s*return result\s*\}/,
+      /queryHandler ListOrderByTopInRegion\(query: ListOrderByTopInRegion\): Order paged requires Staff\(\) \{\s*let result = Order\.all\(TopInRegion\(query\.rgn\)\)\s*return result\s*\}/,
     );
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
@@ -436,7 +436,7 @@ language Domain { term Order { plural: Orders } }
     const unfolded = await unfold(source, "getHandler");
     expect(unfolded).not.toContain("getHandler");
     expect(unfolded).toMatch(
-      /query GetOrderByCode \{\s*code: string\s*\}\s*queryHandler GetOrderByCode\(query: GetOrderByCode\): Order requires Staff\(\) \{\s*if let order = Orders\.find\(ByCode\(query\.code\)\) \{\s*return order\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
+      /query GetOrderByCode \{\s*code: string\s*\}\s*queryHandler GetOrderByCode\(query: GetOrderByCode\): Order requires Staff\(\) \{\s*if let order = Order\.find\(ByCode\(query\.code\)\) \{\s*return order\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
     );
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
@@ -456,7 +456,7 @@ language Domain { term Item { plural: Items } }
     const unfolded = await unfold(source, "getHandler");
     expect(unfolded).not.toContain("getHandler");
     expect(unfolded).toMatch(
-      /query GetItemBySku \{\s*sku: string\s*\}\s*queryHandler GetItemBySku\(query: GetItemBySku\): Item \{\s*let item = Items\.getBy\(sku: query\.sku\)\s*return item\s*\}/,
+      /query GetItemBySku \{\s*sku: string\s*\}\s*queryHandler GetItemBySku\(query: GetItemBySku\): Item \{\s*let item = Item\.getBy\(sku: query\.sku\)\s*return item\s*\}/,
     );
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
