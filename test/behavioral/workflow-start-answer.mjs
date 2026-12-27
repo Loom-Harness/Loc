@@ -49,6 +49,10 @@ export async function run() {
     check("a repeat under the same Idempotency-Key gets the stored answer", first.status === 204 && repeat.status === 204, { first, repeat });
     const refused = await post("/workflows/fulfil", { order, label: "" });
     check("a start its own gate refuses says nothing about the instance", refused.status !== 409 && refused.body.code !== "problem.workflow-already-started", refused);
+    const inBlock = await post("/workflows/fulfil", { order, label: "secret" });
+    check("a gate inside a block runs before the refusal too", inBlock.status !== 409, inBlock);
+    const sent = await post("/workflows/kickoff", { order });
+    check("a refused send names no key", sent.status === 409 && sent.body.code === "problem.workflow-already-started" && !sent.body.detail.includes(order), sent);
     const second = await post("/workflows/fulfil", { order, label: "x" });
     check("a second start has its own problem code", second.status === 409 && second.body.code === "problem.workflow-already-started" && second.body.detail.includes("Fulfil") && second.body.detail.includes(order), second);
   } finally {

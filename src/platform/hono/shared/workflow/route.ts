@@ -59,7 +59,7 @@ import type {
   WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
 import { commandBodyOptional } from "../../../../ir/util/command-body.js";
-import { workflowEmits } from "../../../../ir/util/walk.js";
+import { walkWorkflowStmtsDeep, workflowEmits } from "../../../../ir/util/walk.js";
 import { reasonPhrase } from "../../../../ir/util/wire-policy.js";
 import {
   commandCreateEntryResult,
@@ -467,11 +467,13 @@ function answerInWrite({ wf, ctx, result, er, home, writePoint }: RouteFacts) {
     : undefined;
 }
 
-/** The statements that only read or refuse. */
-const READS_AND_GATES: ReadonlySet<WorkflowStmtIR["kind"]> = new Set([
+/** The statements that only read or refuse, and the blocks, which are what
+ *  they hold. */
+const EFFECT_FREE: ReadonlySet<WorkflowStmtIR["kind"]> = new Set([
   "precondition",
   "requires",
   "not-found",
+  "fail",
   "expr-let",
   "repo-let",
   "repo-run",
@@ -479,12 +481,29 @@ const READS_AND_GATES: ReadonlySet<WorkflowStmtIR["kind"]> = new Set([
   "event-stream-let",
   "instance-let",
   "projection-let",
+  "if",
+  "if-let",
+  "variant-match",
+  "for-each",
+  "with-tenant",
+  "with-user",
 ] as const);
 
+/** True when `st`, or a statement anywhere inside it, does more than read and
+ *  refuse. */
+function hasEffect(st: WorkflowStmtIR): boolean {
+  let effect = false;
+  walkWorkflowStmtsDeep(st, (inner) => {
+    if (!EFFECT_FREE.has(inner.kind)) effect = true;
+  });
+  return effect;
+}
+
 /** A command start of a key that has an instance changes nothing: it is
- *  refused, naming the workflow and the key. */
-const refuseStarted = (wf: WorkflowIR, key: string): string =>
-  `throw new ${T.DisallowedError}(\`workflow ${wf.name} already has an instance for \${${key}}\`, ${JSON.stringify(WORKFLOW_STARTED.code)});`;
+ *  refused.  The answer names the key only on the start's own route, where the
+ *  caller sent it; a `send` may hold one the caller never saw. */
+const refuseStarted = (wf: WorkflowIR, key: string | undefined): string =>
+  `throw new ${T.DisallowedError}(\`workflow ${wf.name} already has an instance${key === undefined ? " for this key" : ` for \${${key}}`}\`, ${JSON.stringify(WORKFLOW_STARTED.code)});`;
 
 /** The body's statements and its one write, in the plan's order.  The
  *  transaction callback closes at the commit; only the spelling of each step is
@@ -596,12 +615,12 @@ function routeWrites(r: RouteFacts): string[] {
   const mid = Math.max(from, reads.length);
   // The refusal of a start whose key has an instance: after the gates, so a
   // caller who may not start learns nothing about it, and before any effect.
-  const effectAt = wf.statements.findIndex((st, i) => i >= from && !READS_AND_GATES.has(st.kind));
+  const effectAt = wf.statements.findIndex((st, i) => i >= from && hasEffect(st));
   const refuseAt = Math.max(mid, effectAt < 0 ? wf.statements.length : effectAt);
   const refusal =
     corrParam || streamParam
       ? [
-          `${ind}if (${corrParam ? "__started" : "started"}) ${refuseStarted(wf, corrParam ? corrParam.name : streamKey)}`,
+          `${ind}if (${corrParam ? "__started" : "started"}) ${refuseStarted(wf, dispatch ? undefined : corrParam ? corrParam.name : streamKey)}`,
         ]
       : [];
   pushRouteFragment(r, chunks.slice(from, mid), wf.statements.slice(from, mid));

@@ -49,7 +49,7 @@
       "status": 409,
       "body": {
         "code": "problem.workflow-already-started",
-        "detail": "workflow Fulfil already has an instance for {id}",
+        "detail": "workflow Fulfil already has an instance for this key",
         "instance": "/api/workflows/kickoff",
         "status": 409,
         "title": "Disallowed",
