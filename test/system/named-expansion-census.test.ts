@@ -24,11 +24,9 @@ import {
   isRepository,
   isSubdomain,
   type Model,
-  type PayloadDecl,
 } from "../../src/language/generated/ast.js";
 import { macroCallSiteOf } from "../../src/language/macro-origin.js";
 import { builtinCapabilities } from "../../src/macros/prelude.js";
-import { QUEUE_STATS_TYPE } from "../../src/util/queue-stats.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { parseString } from "../_helpers/parse.js";
@@ -59,10 +57,7 @@ const LIBRARY: Record<string, (node: AstNode) => boolean> = {
   // `Account.events(id)` or the type `AccountEvent` names the built-in union.
   "the event union a stream read names": (n) =>
     isPayloadDecl(n) && n.variants.length > 0 && n.name.endsWith("Event"),
-  // `<queue>.stats()` names the built-in record.
   "the registry a `tenancy using` block names": fromTenancyBlock,
-  "the record of a queue's `stats()`": (n) =>
-    isPayloadDecl(n) && (n as PayloadDecl).name === QUEUE_STATS_TYPE,
 };
 
 /** The topmost nodes of `model` that stand in no source text. */

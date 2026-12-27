@@ -626,12 +626,12 @@
     {
       "seq": 46,
       "method": "GET",
-      "path": "/api/dead_letters",
+      "path": "/api/dead_letters/orders",
       "status": 401,
       "body": {
         "code": "problem.unauthenticated",
-        "detail": "no valid credentials for GET /api/dead_letters",
-        "instance": "/api/dead_letters",
+        "detail": "no valid credentials for GET /api/dead_letters/orders",
+        "instance": "/api/dead_letters/orders",
         "status": 401,
         "title": "Unauthorized",
         "type": "about:blank"
@@ -640,12 +640,12 @@
     {
       "seq": 47,
       "method": "GET",
-      "path": "/api/dead_letters",
+      "path": "/api/dead_letters/orders",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters",
+        "instance": "/api/dead_letters/orders",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -654,12 +654,12 @@
     {
       "seq": 48,
       "method": "GET",
-      "path": "/api/dead_letters",
+      "path": "/api/dead_letters/orders",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters",
+        "instance": "/api/dead_letters/orders",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -668,12 +668,12 @@
     {
       "seq": 49,
       "method": "GET",
-      "path": "/api/dead_letters/{id}",
+      "path": "/api/dead_letters/orders/{id}",
       "status": 401,
       "body": {
         "code": "problem.unauthenticated",
-        "detail": "no valid credentials for GET /api/dead_letters/{id}",
-        "instance": "/api/dead_letters/{id}",
+        "detail": "no valid credentials for GET /api/dead_letters/orders/{id}",
+        "instance": "/api/dead_letters/orders/{id}",
         "status": 401,
         "title": "Unauthorized",
         "type": "about:blank"
@@ -682,12 +682,12 @@
     {
       "seq": 50,
       "method": "GET",
-      "path": "/api/dead_letters/{id}",
+      "path": "/api/dead_letters/orders/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}",
+        "instance": "/api/dead_letters/orders/{id}",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -696,12 +696,12 @@
     {
       "seq": 51,
       "method": "GET",
-      "path": "/api/dead_letters/{id}",
+      "path": "/api/dead_letters/orders/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}",
+        "instance": "/api/dead_letters/orders/{id}",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"

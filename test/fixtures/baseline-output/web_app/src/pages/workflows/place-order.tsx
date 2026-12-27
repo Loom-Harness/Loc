@@ -5,6 +5,7 @@ import { PlaceOrderRequest, type PlaceOrderFormState, usePlaceOrderWorkflow } fr
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
 import { FormFailure } from "../../lib/form-failure";
+import { ReadFailure } from "../../lib/read-failure";
 import { zodResolver } from "../../lib/zod-resolver";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -23,7 +24,7 @@ export default function PlaceOrderWorkflow() {
     defaultValues: { customerId: "", productId: "", quantity: 0 },
   });
   return (
-    <div className="flex flex-col gap-4" data-testid="workflow-place_order-page">
+    <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="workflow-place_order-page">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
         <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.PlaceOrderWorkflow.anchor.n0mxf2", "Home")}</RouterLink>
     
@@ -33,11 +34,11 @@ export default function PlaceOrderWorkflow() {
       </nav>
       <h2 className="text-2xl font-semibold tracking-tight">{t("Orders.placeOrder.name.one", "Place Order")}</h2>
       <Card>
-        <CardContent><Form {...form}>
+        <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><Form {...form}>
           <form onSubmit={form.handleSubmit(async (values) => {
                   try {
                     await run.mutateAsync(values);
-                    sonnerToast.success(t("chrome.completed.placeOrder", "Place Order completed"));
+                    sonnerToast.success(t("chrome.operationDone", "Done"));
                     navigate("/workflows");
                   } catch (e) {
                     applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
@@ -79,6 +80,7 @@ export default function PlaceOrderWorkflow() {
                     </SelectContent>
                   </Select>
                   <FormMessage />
+                  { products.isError && (<ReadFailure error={products.error} onRetry={() => { void products.refetch(); }} className="text-sm text-destructive" testid="workflow-place_order-input-productId-failure" />) }
                 </FormItem>
               )}
             />
@@ -108,7 +110,7 @@ export default function PlaceOrderWorkflow() {
     
               <FormFailure error={form.formState.errors.root?.submit} testid="workflow-place_order-error" />
               <div className="mt-4 flex justify-end gap-2">
-                <Button type="submit" disabled={ run.isPending } data-testid="workflow-place_order-submit">{t("Orders.placeOrder.op.run", "Run")}</Button>
+                <Button type="submit" disabled={ run.isPending } data-testid="workflow-place_order-submit">{t("Orders.placeOrder.op.run", "Place Order")}</Button>
               </div>
             </div>
           </form>

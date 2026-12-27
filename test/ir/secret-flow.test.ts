@@ -11,6 +11,7 @@ import { parseString } from "../_helpers/parse.js";
 const model = (context: string, members = "", beside = "") => `system S {
   roles { hr staff }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core { context Work has handlers {
     valueObject Key { label: string  raw: string secret }
     aggregate Acct has crud {

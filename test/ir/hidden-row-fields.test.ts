@@ -18,6 +18,7 @@ import { theSystem } from "../_helpers/system-view.js";
 
 const model = (context: string, system = "", sources = "", routes = "", stores = "") => `system S {
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core { context Work has handlers {
     published event Rung { note: Note id  text: string  tone: string secret  volume: int internal }
     aggregate Note has crud { text: string
@@ -277,8 +278,8 @@ describe("a field no read answers", () => {
     // does not deliver.
     expect(Object.fromEntries(served)).toEqual({
       "deadLetter Copied Sealed": ["box", "label"],
-      "deadLetter GetDeadLetterById Sealed": ["box", "label"],
-      "deadLetter ListDeadLetters Sealed": ["box", "label"],
+      "deadLetter GetWorkDeadLetterById Sealed": ["box", "label"],
+      "deadLetter ListWorkDeadLetters Sealed": ["box", "label"],
       "deadLetter Raw Sealed": ["box", "label"],
       "deadLetter Stuck Sealed": ["box", "label"],
       "eventStream BoxEvents Sealed": ["box", "label"],

@@ -18,6 +18,7 @@
 system MergePatchGateScaffolded {
   roles { auditor }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Books {
     context Ledger has handlers {
       aggregate Budget is optimisticallyConcurrent {

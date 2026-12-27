@@ -13,6 +13,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 const AUTH = `
 system Secure {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     context Cat has handlers {

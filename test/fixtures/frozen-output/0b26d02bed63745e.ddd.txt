@@ -23,6 +23,7 @@
 // tell two values apart fails them.
 system TestAssertions {
   user { id: string  role: string  permissions: string[]  email: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Selling {
     permissions { refund }
     context Selling has handlers {

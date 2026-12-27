@@ -1,0 +1,8 @@
+`Masked.maskUnless`: absent on every field that declares no `mask unless`.
+An event's `capabilities` is absent when it carries none, and the
+`declaredPublished` mark on an event, enum, value object and record when
+the declaration is internal to its context.  A resource binding's
+`keyPrefix` and `ttl` are absent when not declared.  A system's `roles`
+is absent when it declares no catalogue.  An aggregate's
+`writeScopeFilter` is absent where nothing narrows its writes beyond its
+reads, and its `observers` when it declares no `observe` member.

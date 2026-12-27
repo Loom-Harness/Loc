@@ -25,6 +25,7 @@ import { CHROME_T_CALL } from "../../_walker/i18n-emit.js";
 import { addImport, addImportsForPrimitive } from "../../_walker/render-primitive.js";
 import type { DataGridChild, DataGridSpec } from "../../_walker/target.js";
 import type { WalkContext } from "../../_walker/walker-core.js";
+import { reactStateSetter } from "./state-setter.js";
 
 export function renderReactDataGridChild(spec: DataGridSpec, ctx: WalkContext): DataGridChild {
   const { anyFilterable, columnVisibility } = spec;
@@ -78,16 +79,9 @@ export function renderReactDataGridChild(spec: DataGridSpec, ctx: WalkContext): 
     // The call site is a single element — the grid's own layout lives inside
     // the hoisted component, so no depth-based indentation is needed here.
     callSite: spec.selection
-      ? `<${spec.componentName} rows={${spec.rowsExpr}} onSelectionChange={${setterFor(spec.selection)}} />`
+      ? `<${spec.componentName} rows={${spec.rowsExpr}} onSelectionChange={${reactStateSetter(spec.selection)}} />`
       : `<${spec.componentName} rows={${spec.rowsExpr}} />`,
   };
-}
-
-/** React's `useState` setter name for a page-state field (`picked` →
- *  `setPicked`) — the page shell's own naming, mirrored here so the child's
- *  `onSelectionChange` prop binds straight to it. */
-function setterFor(field: string): string {
-  return `set${field[0]!.toUpperCase()}${field.slice(1)}`;
 }
 
 /** Render the hoisted child component: column defs, view state, the

@@ -1,7 +1,7 @@
 // The fold-tenancy fact (`src/ir/enrich/fold-tenancy.ts`): which folded
-// projections are tenant-scoped, the read scope of their rows, and the two
-// refusals around them (a fold mixing `crossTenant` and tenant-scoped
-// producers; a query-time projection over a scoped fold).
+// projections are tenant-scoped, the read scope of their rows, the refusal of a
+// query-time projection over a scoped fold, and how a fold that also takes shared
+// events is stored (`src/ir/plan/fold-parts.ts`).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -14,6 +14,7 @@ import {
   foldTenancyVerdict,
 } from "../../src/ir/enrich/fold-tenancy.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
+import { foldParts, foldSplitProblems } from "../../src/ir/plan/fold-parts.js";
 import type { ProjectionIR } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
@@ -35,6 +36,78 @@ async function load(src: string) {
       .find((p) => p.name === name)!;
   return { loom, sys, proj };
 }
+
+/** `Bookings` folds the shared `Booked` and the tenant event `Paid`. */
+const mixed = (paid: string, booked = "seats := e.seats"): string =>
+  FIXTURE.replace(
+    "on(e: Booked) { seats := e.seats }",
+    `taken: int\n        on(e: Booked) { ${booked} }\n        on(e: Paid) by e.plan { ${paid} }`,
+  )
+    .replace(
+      "event Paid is tenantOwned { acct: Acct id, amount: int }",
+      "event Paid is tenantOwned { acct: Acct id, plan: Plan id, amount: int }",
+    )
+    .replace(
+      "emit Paid { acct: id, amount: amount }",
+      "emit Paid { acct: id, plan: plan, amount: amount }",
+    )
+    .replace("operation pay(amount: int)", "operation pay(plan: Plan id, amount: int)");
+const MIXED = mixed("taken += e.amount");
+
+describe("a fold over tenant and shared events", () => {
+  const problems = async (src: string) =>
+    foldSplitProblems((await load(src)).proj("Bookings")).map((p) =>
+      p.kind === "read" ? `${p.handler.event} reads ${p.field}` : `${p.kind} ${p.field}`,
+    );
+
+  it("is scoped, and keeps what the shared events write in a part with no tenant", async () => {
+    const { sys, proj, loom } = await load(MIXED);
+    const p = proj("Bookings");
+    expect(foldTenancyVerdict(p, sys)).toBe("scoped");
+    const { own, shared } = foldParts(p);
+    const shape = (x: ProjectionIR) => [
+      x.name,
+      x.stateFields.map((f) => f.name),
+      x.handlers.map((h) => h.event),
+      foldTenancyFor(x) !== undefined,
+    ];
+    expect(shape(own)).toEqual(["Bookings", ["plan", "taken"], ["Paid"], true]);
+    expect(shape(shared!)).toEqual(["BookingsShared", ["plan", "seats"], ["Booked"], false]);
+    expect(validateLoomModel(loom).filter((d) => d.severity === "error")).toEqual([]);
+  });
+
+  it("leaves a fold over one kind of event in one table", async () => {
+    const { proj } = await load(FIXTURE);
+    for (const name of ["Totals", "Bookings"]) {
+      expect(foldParts(proj(name))).toEqual({ own: proj(name) });
+    }
+  });
+
+  it("refuses a field both kinds write", async () => {
+    expect(await problems(mixed("seats := e.amount"))).toEqual(["both seats"]);
+  });
+
+  it("refuses a handler that reads the other side's field, either way", async () => {
+    expect(await problems(mixed("taken := e.amount * seats"))).toEqual(["Paid reads seats"]);
+    expect(await problems(mixed("taken += e.amount", "seats := e.seats + taken"))).toEqual([
+      "Booked reads taken",
+    ]);
+  });
+
+  it("refuses a shared field whose default another read would answer differently", async () => {
+    const src = MIXED.replace("taken: int\n", "taken: int\n        at: datetime = now()\n").replace(
+      "{ seats := e.seats }",
+      "{ seats := e.seats  at := now() }",
+    );
+    expect(await problems(src)).toEqual(["start at"]);
+  });
+
+  it("is refused on a frozen backend", async () => {
+    const { loom } = await load(MIXED.replace("platform: node", "platform: python"));
+    const said = validateLoomModel(loom).filter((d) => d.code === "loom.target-frozen-unsupported");
+    expect(said.map((d) => d.message).join()).toContain("Main.Bookings");
+  });
+});
 
 describe("fold tenancy — verdicts", async () => {
   const { sys, proj } = await load(FIXTURE);
@@ -87,22 +160,12 @@ describe("fold tenancy — refusals", () => {
     expect(await codes(FIXTURE)).toEqual([]);
   });
 
-  it("refuses a fold mixing crossTenant and tenant events", async () => {
-    const mixed = FIXTURE.replace(
-      "on(e: Booked) { seats := e.seats }",
-      "on(e: Booked) { seats := e.seats }\n        on(e: Paid) { seats := e.amount }",
-    )
-      .replace(
-        "event Paid is tenantOwned { acct: Acct id, amount: int }",
-        "event Paid is tenantOwned { acct: Acct id, plan: Plan id, amount: int }",
-      )
-      .replace(
-        "emit Paid { acct: id, amount: amount }",
-        "emit Paid { acct: id, plan: plan, amount: amount }",
-      )
-      .replace("operation pay(amount: int)", "operation pay(plan: Plan id, amount: int)")
-      .replace("on(e: Paid) { seats := e.amount }", "on(e: Paid) by e.plan { seats := e.amount }");
-    expect(await codes(mixed)).toEqual(["loom.tenancy-folded-projection-mixed"]);
+  it("refuses a query-time projection over a fold that also takes shared events", async () => {
+    const over = MIXED.replace(
+      "      projection Bookings keyed by plan {",
+      "      projection Q { n: int  from Bookings as t  select n = count() }\n      projection Bookings keyed by plan {",
+    );
+    expect(await codes(over)).toEqual(["loom.tenancy-projection-over-scoped-fold"]);
   });
 
   it("refuses a query-time projection over a scoped fold, not over an exempt one", async () => {
