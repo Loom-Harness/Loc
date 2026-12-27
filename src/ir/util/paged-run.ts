@@ -16,7 +16,6 @@
  *  enrich, validate and generator consumers all read it. */
 
 import {
-  controlForWireKey,
   PAGING_CONTROLS,
   PAGING_WIRE,
   type PagingControl,
@@ -304,12 +303,12 @@ export function pagedListIsSingleTable(agg: {
 export function writtenPageControls(
   h: CommandHandlerIR | QueryHandlerIR,
   ctx: BoundedContextIR,
-): readonly ParamIR[] {
+): readonly (ParamIR & { readonly name: PagingControl })[] {
   if (!h.extern || !h.returnType || !pagedReturn(h.returnType)) return [];
   const declared = new Set(
     h.params.flatMap((p) => (requestRecordFor(p.type, ctx)?.fields ?? [p]).map((f) => f.name)),
   );
-  return PAGE_CONTROLS.filter((c) => !declared.has(controlForWireKey(c.name) ?? c.name));
+  return PAGE_CONTROLS.filter((c) => !declared.has(c.name));
 }
 
 /** The query key of the slot `name` a routed handler declares: a hand-written
@@ -322,9 +321,9 @@ export function writtenControlWire(
   return control ? PAGING_WIRE[control] : undefined;
 }
 
-const PAGE_CONTROLS: readonly ParamIR[] = [
+const PAGE_CONTROLS: readonly (ParamIR & { readonly name: PagingControl })[] = [
   { name: "page", type: { kind: "primitive", name: "int" } },
   { name: "pageSize", type: { kind: "primitive", name: "int" } },
-  { name: "sort", type: { kind: "primitive", name: "string" } },
-  { name: "dir", type: { kind: "primitive", name: "string" } },
+  { name: "sortKey", type: { kind: "primitive", name: "string" } },
+  { name: "sortDir", type: { kind: "primitive", name: "string" } },
 ];

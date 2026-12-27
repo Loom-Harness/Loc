@@ -149,9 +149,7 @@ function pagingParams(
 ): readonly E2eParam[] {
   const written = new Set(writtenPageControls(h, ctx).map((c) => c.name));
   const read = (name: PagingControl): boolean =>
-    routedPagedRun(h)
-      ? PAGING_WIRE[name] === name || !pagesInReadOrder(h)
-      : written.has(PAGING_WIRE[name]);
+    routedPagedRun(h) ? PAGING_WIRE[name] === name || !pagesInReadOrder(h) : written.has(name);
   return PAGING_CONTROLS.filter(read).map(
     (name): E2eParam => ({
       name,

@@ -64,7 +64,7 @@ function pageControls(
   const written = new Set(writtenPageControls(h, ctx).map((c) => c.name));
   const controls = routedPagedRun(h)
     ? pagingControls(h as QueryHandlerIR)
-    : PAGING_CONTROLS.filter((c) => written.has(PAGING_WIRE[c]));
+    : PAGING_CONTROLS.filter((c) => written.has(c));
   return controls.map((name) => ({
     name,
     type: {
