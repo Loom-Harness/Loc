@@ -965,17 +965,17 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (action) {
         const agg = action.aggregate;
         const ref = actionRef(action, ctx);
-        // A permission probe's body evaluates the read gate enrichment put in
-        // front of it, so a `requires true` operation alone does not open it.
+        // A permission probe's body passes the read gate enrichment put in front
+        // of it before it loads the row, so a `requires true` operation alone does
+        // not open it.  It refuses with 403, unlike the operation's own gates,
+        // which fold into the answer.
         const probeReadGates =
           action.kind === "gateProbe"
-            ? handler.statements.flatMap((s) =>
-                s.kind === "requires" && s.readGateOf ? [s.expr] : [],
-              )
+            ? handler.statements.flatMap((s) => (s.kind === "requires" && s.readGateOf ? [s] : []))
             : [];
         http(action.kind, method, path, {
           tenancy: tenancyOn ? classifyTenantStance(agg, sys) : "none",
-          gates: [...probeReadGates, ...operationEntryGates(ref, agg, ctx)],
+          gates: [...probeReadGates.map((g) => g.expr), ...operationEntryGates(ref, agg, ctx)],
           owner: {
             context: ctx.name,
             aggregate: agg.name,
@@ -984,7 +984,10 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
             handler: handler.name,
           },
           rowScopes: aggregateRouteTargets(ctx.name, agg.name, routeShape(action.kind)),
-          checks: operationEntryLadder(ref, agg, ctx),
+          checks: [
+            ...probeReadGates.map((gate): LadderCheck => ({ step: "read", gate })),
+            ...operationEntryLadder(ref, agg, ctx),
+          ],
           maskPoints:
             action.kind === "create"
               ? []
