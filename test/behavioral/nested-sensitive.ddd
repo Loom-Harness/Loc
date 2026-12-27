@@ -5,6 +5,7 @@
 system NestedSensitive {
   roles { admin  clerk }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org

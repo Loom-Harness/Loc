@@ -211,14 +211,28 @@
       "seq": 15,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 16,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 17,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -227,7 +241,21 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/orders",
+        "instance": "/api/orders",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
       "method": "GET",
       "path": "/api/orders",
       "status": 403,
@@ -241,7 +269,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 20,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -265,7 +293,21 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/orders/{id}",
+        "instance": "/api/orders/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 403,
@@ -279,7 +321,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 23,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -290,7 +332,21 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/orders",
+        "instance": "/api/orders",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
       "method": "POST",
       "path": "/api/orders",
       "status": 403,
@@ -304,7 +360,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 26,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -313,7 +369,21 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/orders/{id}/update",
+        "instance": "/api/orders/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 403,
@@ -327,14 +397,28 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 29,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 25,
+      "seq": 30,
+      "method": "DELETE",
+      "path": "/api/orders/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/orders/{id}",
+        "instance": "/api/orders/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
       "method": "DELETE",
       "path": "/api/orders/{id}",
       "status": 403,
@@ -348,7 +432,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 32,
       "method": "DELETE",
       "path": "/api/orders/{id}",
       "status": 204,

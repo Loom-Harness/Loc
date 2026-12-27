@@ -59,6 +59,10 @@ system WorkflowCreateGate {
         operation label(labels: string[]) requires currentUser.role == hr && Tags.few(this.labels) {
           this.labels := labels
         }
+        extras: string[]?
+        operation keep(extras: string[]?) requires currentUser.role == hr && this.extras == null {
+          this.extras := extras
+        }
         operation assign(to: string) requires currentUser.role == hr { owner := to }
         operation take(by: int): int requires currentUser.role == hr {
           amount := amount - by
@@ -90,12 +94,14 @@ system WorkflowCreateGate {
       }
       // A list read off a row goes to an operation, a service and an answer.
       command CopyLabels { id: Budget id  source: Budget id }
-      response LabelsAnswer { labels: string[]  few: bool }
+      response LabelsAnswer { labels: string[]  few: bool  extras: string[]? }
       commandHandler CopyLabelsHandler(cmd: CopyLabels): LabelsAnswer {
         let b = Budget.get(cmd.id)
         let other = Budget.get(cmd.source)
         b.label(other.labels)
-        return LabelsAnswer { labels: Tags.labelsOf(other), few: Tags.few(other.labels) }
+        b.keep(other.extras)
+        if other.extras != null { b.label(other.extras) }
+        return LabelsAnswer { labels: Tags.labelsOf(other), few: Tags.few(other.labels), extras: other.extras }
       }
       // Locals named as the generated code would name its own.
       command TakeTwice { id: Budget id }
@@ -211,14 +217,20 @@ system WorkflowCreateGate {
     let b = DeskApi.createBudget(amount: 10, labels: [])
     as { id: "carl", tenantId: "umbrella", role: "clerk" }
     expect(DeskApi.assignSponsorHandler(id: b.id)).toThrow(403)
+    expect(DeskApi.keepBudget(id: b.id, extras: ["x"])).toThrow(403)
     as { id: "hanna", tenantId: "umbrella", role: "hr" }
     expect(DeskApi.assignSponsorHandler(id: b.id)).toThrow(422)
     DeskApi.updateBudget(id: b.id, sponsor: "ann")
     DeskApi.assignSponsorHandler(id: b.id)
     expect(DeskApi.getBudgetById(id: b.id).owner).toBe("ann")
-    let other = DeskApi.createBudget(amount: 1, labels: ["a", "b"])
-    expect(DeskApi.copyLabelsHandler(id: b.id, source: other.id).labels.length).toBe(2)
+    let other = DeskApi.createBudget(amount: 1, labels: ["a", "b"], extras: ["c"])
+    let bare = DeskApi.createBudget(amount: 1, labels: ["a", "b"])
+    expect(DeskApi.copyLabelsHandler(id: b.id, source: bare.id).labels.length).toBe(2)
     expect(DeskApi.getBudgetById(id: b.id).labels.length).toBe(2)
+    expect(DeskApi.getBudgetById(id: b.id).extras).toBe(null)
+    expect(DeskApi.copyLabelsHandler(id: b.id, source: other.id).extras.length).toBe(1)
+    expect(DeskApi.getBudgetById(id: b.id).labels.length).toBe(1)
+    expect(DeskApi.getBudgetById(id: b.id).extras.length).toBe(1)
     expect(DeskApi.takeTwiceHandler(id: b.id)).toBe(2)
     expect(DeskApi.getBudgetById(id: b.id).amount).toBe(7)
   }

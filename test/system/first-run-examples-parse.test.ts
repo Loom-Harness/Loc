@@ -74,7 +74,11 @@ function blocksOf(md: string): Block[] {
     // braces say the same thing without saying it.
     if (/…|\.\.\./.test(text)) continue;
     if ((text.match(/{/g) ?? []).length !== (text.match(/}/g) ?? []).length) continue;
-    const first = text.split("\n").find((l) => l.trim() && !l.trim().startsWith("//")) ?? "";
+    const first =
+      text
+        .replace(/^version \d+$/m, "")
+        .split("\n")
+        .find((l) => l.trim() && !l.trim().startsWith("//")) ?? "";
     const whole = /^\s*system\b/.test(first);
     if (!whole && !/^\s*(subdomain|context)\b/.test(first)) continue;
     out.push({ text, line: md.slice(0, m.index).split("\n").length, whole });
@@ -181,7 +185,7 @@ describe("the examples a new user copies actually parse", () => {
         // The doc names a diagnostic.  Failing for some OTHER reason (a parse
         // error, say) means the example no longer demonstrates what the prose
         // says it does — which is how this entry came to exist.
-        const { validate } = await import("../../src/api/index.js");
+        const { validate } = await import("../_helpers/versioned.js");
         const codes = (await validate(asSystem(b))).diagnostics.map((d) => d.code);
         expect(codes, `${key} must raise the code its prose documents`).toContain(expectedCode);
       });

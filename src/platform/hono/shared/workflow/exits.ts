@@ -1,12 +1,10 @@
 // How a workflow route answers its result: the success value, an expected failure, a union arm.
 
 import { groupOperand } from "../../../../generator/_expr/grouping.js";
-import { refType, tsNamed } from "../../../../generator/_imports/ts.js";
 import { tsRepoHandle } from "../../../../generator/_symbols/plan.js";
-import { aggregateModule } from "../../../../generator/typescript/layout.js";
 import { recordMembers } from "../../../../generator/typescript/record-wire.js";
-import { renderModuleType } from "../../../../generator/typescript/render-module-expr.js";
-import { T, T as TS } from "../../../../generator/typescript/ts-symbols.js";
+import { renderBodyType } from "../../../../generator/typescript/render-module-expr.js";
+import { T as TS } from "../../../../generator/typescript/ts-symbols.js";
 import { isWorkflowSelfType } from "../../../../ir/plan/index.js";
 import { isScalarVariant, variantTag } from "../../../../ir/stdlib/unions.js";
 import type {
@@ -23,6 +21,7 @@ import {
   entryErrorTags,
 } from "../../../../ir/util/entry-result.js";
 import { repositoryName } from "../../../../util/naming.js";
+import { WORK } from "../body-frame.js";
 import {
   answered,
   answeredInTransaction,
@@ -52,7 +51,7 @@ export function taggedRecord(tag: string, rendered: string): string {
  *  wire projection, whose id is a plain string. */
 export function savedRow(aggregate: string, value: ExprIR, rendered: string, repo: string): string {
   const row = groupOperand(rendered, value, { parent: "postfix" });
-  return `await ${repo}.getById(${T.Ids}.${aggregate}Id(String(${row}.id)))`;
+  return `await ${repo}.getById(${TS.Ids}.${aggregate}Id(String(${row}.id)))`;
 }
 
 /** One answered value, tagged with the declared variant it produces: a payload /
@@ -87,7 +86,7 @@ export function workflowResultTs(
   ctx: BoundedContextIR,
 ): string {
   const self = workflowStateType(wf);
-  if (!er) return isWorkflowSelfType(wf, t) ? self : renderModuleType(t);
+  if (!er) return isWorkflowSelfType(wf, t) ? self : renderBodyType(t, ctx);
   const variants = t.kind === "union" ? t.variants : [];
   const successes = er.arms.flatMap((arm) => {
     const type = `type: ${JSON.stringify(arm.tag)}`;
@@ -100,12 +99,7 @@ export function workflowResultTs(
       case "aggregate":
       case "workflow": {
         const v = variants.find((x) => variantTag(x) === arm.tag)!;
-        const value =
-          arm.kind === "workflow"
-            ? self
-            : arm.kind === "aggregate"
-              ? refType(tsNamed(aggregateModule(arm.name), arm.name))
-              : renderModuleType(v);
+        const value = arm.kind === "workflow" ? self : renderBodyType(v, ctx);
         return [`{ ${type}; value: ${value} }`];
       }
       default:
@@ -115,6 +109,8 @@ export function workflowResultTs(
   });
   return [...successes, refusalType(er, ctx)].join(" | ");
 }
+
+const MASK_USER_LINE = `const ${MASK_USER} = ${WORK}.caller.user ?? null;`;
 
 /** The serialized answer of `workflowResult`, its refusals answered already, and
  *  the lines it needs ahead of it. */
@@ -127,8 +123,8 @@ export function serializedResult(
 ): { pre: string[]; value: string } {
   const masked = answersMasked(t, ctx);
   return {
-    pre: masked ? [`    const ${MASK_USER} = ${TS.requireCurrentUser}();`] : [],
-    value: answered(t, "workflowResult", ctx, { name, on: "request" }, home).value,
+    pre: masked ? [`    ${MASK_USER_LINE}`] : [],
+    value: answered(t, "workflowResult", ctx, name, home).value,
   };
 }
 
@@ -150,7 +146,7 @@ export function serializedInTransaction(
     home,
   );
   if (!own) return undefined;
-  const mask = answersMasked(t, ctx) ? [`const ${MASK_USER} = ${TS.requireCurrentUser}();`] : [];
+  const mask = answersMasked(t, ctx) ? [MASK_USER_LINE] : [];
   return { ...own, before: [...mask, ...own.before] };
 }
 

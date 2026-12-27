@@ -29,13 +29,12 @@
         "path": "/api/orders/{id}/close",
         "body": {},
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
       }
-    ],
-    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
+    ]
   },
   "apiCaller": {
     "//": "The fixture's subject is the token role's grants on `close`; the crud reads and writes the scenarios do not need are driven elsewhere.",

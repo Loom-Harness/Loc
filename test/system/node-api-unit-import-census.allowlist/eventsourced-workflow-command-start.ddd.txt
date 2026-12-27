@@ -1,3 +1,1 @@
-eventsourced-workflow-command-start.ddd d/shop-api/item.routes.ts repository sales/item.repository
-eventsourced-workflow-command-start.ddd d/shop-api/routes.ts host-schema host/schema
 eventsourced-workflow-command-start.ddd d/shop-api/routes.ts repository sales/item.repository

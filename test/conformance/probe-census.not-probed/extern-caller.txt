@@ -1,0 +1,4 @@
+d: requires on POST /api/orgs :: no claim values satisfy false
+d: requires on POST /api/put :: no claim values satisfy not currentUser.id != ""
+d: tenancy-floor on GET /api/orgs :: no claim values satisfy false
+d: tenancy-floor on GET /api/orgs/{id} :: no claim values satisfy false

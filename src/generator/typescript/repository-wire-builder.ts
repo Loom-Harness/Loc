@@ -23,6 +23,7 @@ import {
   aggregateWireRef,
 } from "./aggregate-wire-names.js";
 import { tsInstantWire } from "./codec-spelling.js";
+import { readOnlyRow } from "./gates-builder.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { tsProvSibling } from "./prov-names.js";
 import { recordsRow } from "./read-record.js";
@@ -38,7 +39,7 @@ const N = DOMAIN_NAMES.ts;
 export function toWireMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
   const project = aggregateWireMasked(agg) ? aggregateSnapshotRef(agg.name) : shownRef(agg, ctx);
   return lines(
-    `  toWire(aggregate: ${agg.name}): unknown {`,
+    `  toWire(aggregate: ${readOnlyRow(agg, ctx)}): unknown {`,
     `    return ${project}(aggregate);`,
     `  }`,
   );
@@ -53,7 +54,7 @@ const shownRef = (agg: AggregateIR, ctx: BoundedContextIR): string =>
  *  with `mask unless` fields.  A null `currentUser` reads every mask as refused. */
 export function toWireMaskedMethod(agg: AggregateIR, ctx: BoundedContextIR): string {
   return lines(
-    `  toWireMasked(aggregate: ${agg.name}, currentUser: ${TT.User} | null): unknown {`,
+    `  toWireMasked(aggregate: ${readOnlyRow(agg, ctx)}, currentUser: ${TT.User} | null): unknown {`,
     `    return ${shownRef(agg, ctx)}(aggregate, currentUser);`,
     `  }`,
   );

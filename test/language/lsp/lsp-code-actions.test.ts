@@ -1,8 +1,8 @@
 import { NodeFileSystem } from "langium/node";
-import { validationHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import type { CodeAction, TextEdit } from "vscode-languageserver";
 import { createDddServices } from "../../../src/language/ddd-module.js";
+import { validationHelper } from "../../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // Code-action (quick-fix) tests.  Parse + validate, feed the resulting

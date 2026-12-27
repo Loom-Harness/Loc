@@ -156,7 +156,7 @@ describe("React i18n runtime", () => {
       .replace(' state { status: string = "" }', "")
       .replace(
         'page Home { route: "/"',
-        'page Home(count: int, status: string) { route: "/:count"',
+        'page Home(count: int, status: string) { route: "/:count/:status"',
       );
     const files = await generateSystemFiles(withParam);
     const home = [...files].find(([p]) => p.endsWith("home.tsx"))![1];

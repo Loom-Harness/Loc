@@ -310,9 +310,9 @@ system ${sys} {
   user { id: string  tenantId: string  permissions: string[] }
 
   // Deny by default: every write and read below needs a \`requires\` gate.
-  auth {
-    oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") audience: env("OIDC_AUDIENCE") }
-  }
+  // Your provider's address, client and audience come from OIDC_ISSUER,
+  // OIDC_CLIENT_ID and OIDC_AUDIENCE; docker compose sets them.
+  auth { provider: keycloak }
 
   subdomain Core {
     // The dev Keycloak's \`demo-admin\` holds it; \`demo\` does not.
@@ -443,12 +443,14 @@ user {
   role: string
   permissions: string[]
 }
-auth {
-  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") audience: env("OIDC_AUDIENCE") }
-}
+auth { provider: keycloak }
 \`\`\`
 
-\`docker compose up\` then brings a dev Keycloak with a \`demo\`/\`demo\` user, at
+The service reads its provider's address, client and audience from
+\`OIDC_ISSUER\`, \`OIDC_CLIENT_ID\` and \`OIDC_AUDIENCE\`, and does not start
+without them; \`docker compose\` sets all three.  Any OIDC provider works.
+
+\`docker compose up\` brings a dev Keycloak with a \`demo\`/\`demo\` user, at
 \`http://keycloak.localhost:8081\` on a node backend; if your browser does not
 resolve that name (Safari), add \`127.0.0.1 keycloak.localhost\` to \`/etc/hosts\`.
 
@@ -480,10 +482,7 @@ For the opt-in posture instead — only the members that declare a
 say so explicitly:
 
 \`\`\`ddd
-auth {
-  enforcement: opt
-  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") audience: env("OIDC_AUDIENCE") }
-}
+auth { provider: keycloak  enforcement: opt }
 \`\`\`
 
 See https://github.com/Loom-Harness/loc/blob/main/docs/auth.md for the full

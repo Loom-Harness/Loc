@@ -1,3 +1,1 @@
-date-calendar.ddd d/terms-api/routes.ts host-schema host/schema
 date-calendar.ddd d/terms-api/routes.ts repository terms/term.repository
-date-calendar.ddd d/terms-api/term.routes.ts repository terms/term.repository

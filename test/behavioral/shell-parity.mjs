@@ -117,11 +117,10 @@ export function judgeShell(target, actual, golden, today, waivers = WAIVERS) {
 export const SHOWCASE = "oidc-login-ui.ddd";
 
 /** The LiveView form of the showcase: `platform: elixir` is fullstack, so the ui
- *  rides the Phoenix deployable and authenticates through the dev stub (no OIDC
- *  provider, no test block). */
+ *  rides the Phoenix deployable (and has no test block). */
 export function heexShowcase(source) {
-  const noAuth = source.slice(source.indexOf("system ")).replace(/  auth \{[\s\S]*?\n  \}\n/, "");
-  const noTest = noAuth.slice(0, noAuth.indexOf("  test e2e")).trimEnd();
+  const system = source.slice(source.indexOf("system "));
+  const noTest = system.slice(0, system.indexOf("  test e2e")).trimEnd();
   const ui = noTest
     .replace("{ __FRAMEWORK__ }", "{ }")
     .replace(/  deployable api \{[\s\S]*$/, "");

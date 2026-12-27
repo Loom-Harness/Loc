@@ -1,0 +1,95 @@
+// The caller a hand-written body holds is who the entry said, for the whole request:
+// the gates and the tenant of a row it writes read that caller.  The body (under
+// `hatches/extern-caller/node/`) makes a row as itself, and then tries each way of
+// reaching the caller's members.
+system ExternCaller {
+  roles { admin }
+  user { id: string  tenantId: string  role: string  permissions: string[] }
+  subdomain Core {
+    tenancy using Org
+    permissions { ship }
+    context Directory has handlers {
+      aggregate Org { name: string  create(name: string) requires false { name := name } }
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+    }
+    context Post has handlers, multitenancy {
+      aggregate Parcel {
+        item: string
+        shipped: bool = false
+        create(item: string) { item := item }
+        operation ship() requires currentUser.role == admin || currentUser.permissions.contains(ship) {
+          shipped := true
+        }
+      }
+      // One request that works in two tenants: a row is changed in its own.
+      command HoldParcel { parcel: Parcel id, how: string }
+      commandHandler Hold(cmd: HoldParcel): Parcel id extern;
+      command ShipFrom { parcel: Parcel id, org: string }
+      workflow shipFrom {
+        create(cmd: ShipFrom) {
+          send HoldParcel { parcel: cmd.parcel, how: "load" }
+          with currentTenant = cmd.org { send HoldParcel { parcel: cmd.parcel, how: "ship" } }
+        }
+      }
+      commandHandler Put(item: string, how: string): Parcel id extern requires currentUser.id != "";
+    }
+  }
+  api PostApi has routes(of: Core) {
+    route POST "/put" -> Post.Put
+    route POST "/ship-from" send Post.ShipFrom
+  }
+  storage pg { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: pg }
+  resource postState { for: Post, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Post]
+    dataSources: [directoryState, postState]
+    serves: PostApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a hand-written body stores a row for its caller" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: [] }
+    let p = PostApi.put(item: "plain", how: "make")
+    expect(PostApi.listParcels().items.where(x => x.item == "plain" && !x.shipped).count).toBe(1)
+    expect(PostApi.put(item: "refused", how: "ship")).toThrow(403)
+    let r = PostApi.createParcel(item: "routed")
+    expect(PostApi.getParcelById(id: r.id).item).toBe("routed")
+    expect(PostApi.shipParcel(id: r.id)).toThrow(403)
+    as { id: "rob", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin", permissions: [] }
+    let q = PostApi.put(item: "sent", how: "ship")
+    expect(PostApi.listParcels().items.where(x => x.shipped).count).toBe(1)
+  }
+
+  test e2e "a hand-written body ships a parcel in the parcel's own tenant" against d {
+    as { id: "rob", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin", permissions: [] }
+    let p = PostApi.createParcel(item: "crossing")
+    expect(PostApi.shipFrom(parcel: p.id, org: "00000000-0000-4000-8000-0000000000b2")).toThrow(500)
+    expect(PostApi.getParcelById(id: p.id).shipped).toBe(false)
+    PostApi.shipFrom(parcel: p.id, org: "00000000-0000-4000-8000-0000000000a1")
+    expect(PostApi.getParcelById(id: p.id).shipped).toBe(true)
+  }
+
+  test e2e "who the caller is stays as the entry said" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: ["read"] }
+    expect(PostApi.put(item: "role", how: "role")).toThrow(500)
+    expect(PostApi.put(item: "work", how: "work")).toThrow(500)
+    expect(PostApi.put(item: "permissions", how: "permissions")).toThrow(500)
+    expect(PostApi.put(item: "tenant", how: "tenant")).toThrow(500)
+    expect(PostApi.put(item: "scope", how: "scope")).toThrow(500)
+    expect(PostApi.put(item: "caller", how: "caller")).toThrow(500)
+    expect(PostApi.listParcels().items.where(x => x.item == "role" || x.item == "work" || x.item == "permissions" || x.item == "tenant" || x.item == "scope" || x.item == "caller").count).toBe(0)
+    as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk", permissions: [] }
+    expect(PostApi.listParcels().total).toBe(0)
+  }
+}
+language Domain {
+  term Org { plural: Orgs }
+  term Parcel { plural: Parcels }
+}

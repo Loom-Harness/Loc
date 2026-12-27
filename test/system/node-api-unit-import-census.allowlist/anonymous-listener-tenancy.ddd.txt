@@ -1,0 +1,4 @@
+anonymous-listener-tenancy.ddd d/desk-api/routes.ts repository bookings/booking.repository
+anonymous-listener-tenancy.ddd d/desk-api/routes.ts repository directory/entry.repository
+anonymous-listener-tenancy.ddd d/desk-api/routes.ts repository directory/org.repository
+anonymous-listener-tenancy.ddd d/desk-api/routes.ts repository directory/request.repository

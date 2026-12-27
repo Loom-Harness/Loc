@@ -173,6 +173,10 @@ compute the value in an aggregate `derived` or a
 | `max` | `(λ): U?` |
 | `avg` | `(λ?): decimal?` |
 
+`list + item` is no op of this table: it is the one operator on a list, a new
+list with the item at its end.  See
+[Adding an item](language-reference/05-expressions.md#adding-an-item--list--item).
+
 ## Value-object equality
 
 Every value object answers one member it does not declare:

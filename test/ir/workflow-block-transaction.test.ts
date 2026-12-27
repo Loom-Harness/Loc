@@ -131,6 +131,17 @@ describe("isolation(<level>) on a command handler", () => {
     expect(other[0]).toContain("'repeatableRead'");
   });
 
+  it("is a warning where the handler only has it from its data source", async () => {
+    const own = ", isolationLevel: repeatableRead";
+    const said = async (workflow: string) =>
+      validateLoomModel(await lowered(sending("", workflow, own)))
+        .filter((d) => d.code === "loom.workflow-send-isolation")
+        .map((d) => d.severity);
+    expect(await said("")).toEqual(["warning", "warning"]);
+    // A `transactional` workflow has the data source's level too.
+    expect(await said(" transactional")).toEqual([]);
+  });
+
   it("is accepted where the transaction has that level", async () => {
     expect(
       await refusals(sending(" isolation(serializable)", " transactional(serializable)")),

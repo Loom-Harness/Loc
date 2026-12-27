@@ -9,6 +9,7 @@ import type {
   VfsEntry,
 } from "../../web/src/build/protocol.js";
 import { MemoryVfs } from "../../web/src/vfs/memory-vfs.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 // The playground's Migrations dock against a committed `migrations/` chain:
 // the chain's heads are the schema baseline, the model's `migration { … }`
@@ -17,7 +18,7 @@ import { MemoryVfs } from "../../web/src/vfs/memory-vfs.js";
 
 const ENTRY = "/workspace/main.ddd";
 
-const V1 = `subdomain Sales {
+const V1 = asRoot(`subdomain Sales {
   context Sales has handlers {
     aggregate Customer is optimisticallyConcurrent, has crud { name: string email: string }
   }
@@ -27,7 +28,7 @@ system Shop {
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] dataSources: [salesState] port: 3000   serves: none
 }
-}`;
+}`);
 
 // Two columns of one table renamed at once — a pair the rename heuristic
 // cannot collapse, so only the declared intents turn it into renames.

@@ -205,6 +205,8 @@ export function emitNumberField(
   const error = inputErrorExpr(call, ctx);
   return renderPrimitive(ctx, "primitive-number-field", {
     ...inputChangeHandler(bind, "number", ctx),
+    money:
+      bind === undefined ? undefined : ctx.target.moneyInput?.(namedArgValue(call, "bind")!, ctx),
     labelAttr,
     labelText,
     labelValue,

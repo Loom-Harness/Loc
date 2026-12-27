@@ -59,6 +59,7 @@ describe("x-rules on the exit fixture", () => {
           aggregate: "Invoice",
           rule: "amountDue >= 0",
           code: "Billing.Invoice.rule.amountNotNegative",
+          brokenByBody: 500,
         },
       ],
       concurrency: { ifMatch: "optional" },

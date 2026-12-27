@@ -18,7 +18,14 @@ import { expectReach } from "../_helpers/census-reach.js";
 const ROOT = path.resolve(__dirname, "../..");
 
 const DECLARED_BY_USE = [
+  "src/generator/typescript/emit/aggregate.ts",
+  "src/generator/typescript/emit/channels.ts",
+  "src/generator/typescript/emit/domain-service.ts",
+  "src/generator/typescript/emit/events.ts",
+  "src/generator/typescript/emit/schema.ts",
   "src/generator/typescript/emit/value-objects.ts",
+  "src/generator/typescript/extern-builder.ts",
+  "src/generator/typescript/gates-builder.ts",
   "src/platform/hono/shared/explicit-handlers-builder.ts",
   "src/platform/hono/shared/explicit-handlers/dispatch-files.ts",
   "src/platform/hono/shared/explicit-handlers/extern-files.ts",
@@ -26,16 +33,23 @@ const DECLARED_BY_USE = [
   "src/platform/hono/shared/projection-query-routes-builder.ts",
   "src/platform/hono/shared/routes-builder.ts",
   "src/platform/hono/shared/workflow-builder.ts",
+  "src/platform/hono/shared/workflow-store-builder.ts",
   "src/platform/mock/aggregate-routes.ts",
 ];
 
 /** Directories and files that write parts of those modules: text an emitter above
  *  places, so a name they spell bare has no import. */
 const PARTS = [
+  "src/platform/hono/shared/auth-emit.ts",
   "src/platform/hono/shared/body-acts.ts",
   "src/platform/hono/shared/explicit-handlers",
+  "src/platform/hono/shared/files-store-builder.ts",
+  "src/platform/hono/shared/projection-store-builder.ts",
+  "src/platform/hono/shared/realtime-builder.ts",
   "src/platform/hono/shared/workflow",
+  "src/platform/hono/shared/workflow-eventsourced-builder.ts",
   "src/platform/hono/shared/workflow-send-builder.ts",
+  "src/platform/hono/shared/workflow-store-builder.ts",
 ];
 
 /** The renderers that spell a domain type, a service or a resource client as text;

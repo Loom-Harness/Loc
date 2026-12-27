@@ -215,12 +215,13 @@ handler registry, no `register*` call, and no boot-time verify.  S10 is fixed by
 construction: fields are `protected` (writable only inside the aggregate's own
 class hierarchy), so `order.status = …` never type-checks elsewhere in the app.
 
-The route (and any workflow) calls the operation exactly like a non-extern one:
+The route (and any workflow) runs the operation exactly like a non-extern one, through
+its gated function:
 
 ```ts
 const aggregate = await repo.getById(Ids.OrderId(id));
-aggregate.confirm();   // preconditions → hook → invariants, all inside the method
-await repo.save(aggregate);
+// the gate, then the method: preconditions → hook → invariants
+await repo.save(await confirmOrder(work, aggregate));
 ```
 
 ## Elixir/Phoenix (plain Ecto)
@@ -485,10 +486,78 @@ return { type: "Employee", value: e };
 
 The old form does not compile, and neither does a value already spelled for the
 wire (`"2.5000"` for a `money`): `tsc` reports it at the `return`, or at the call
-in the generated route when the body declares its own result type. A second,
-larger change to hand-written handlers follows: a repository answers read-only
-rows, and `ctx` gains `work`, which a body passes on to the functions that act on
-them. Adapt a body to the results only, and leave the rest until then.
+in the generated route when the body declares its own result type.
+
+### Changing a row (node)
+
+`ctx.work` is the value the generated functions take, and a row changes only
+through them ([D-GATED-WRITES](decisions/D-GATED-WRITES.md)). Each aggregate has one
+module, `<context>/<aggregate>.gates.ts`; its functions check the gate of the act, then
+run it:
+
+| Act | In a command's body |
+|---|---|
+| operation | `await orders.save(await shipOrder(ctx.work, order, "DHL"))` |
+| create | `await orders.insert(await newOrder(ctx.work, { code }))` |
+| remove | `await orders.remove(await destroyOrder(ctx.work, order))` |
+
+```ddd
+commandHandler ShipByHand(id: Order id): string extern;
+```
+
+```ts
+// sales/ship-by-hand-handler-impl.ts — yours
+import { shipOrder } from "./order.gates";
+import type { ShipByHandCtx, ShipByHandRequest, ShipByHandResult } from "./ship-by-hand-handler-contract";
+
+export async function shipByHandImpl(request: ShipByHandRequest, ctx: ShipByHandCtx): Promise<ShipByHandResult> {
+  const { orders } = ctx.repositories;
+  const order = await orders.getById(request.id);
+  await orders.save(await shipOrder(ctx.work, order, "DHL"));
+  return order.code;
+}
+```
+
+A caller the gate refuses gets 403, and the transaction rolls back. A loaded row has no
+operations and no field you can assign (`order.ship("DHL")` and `order.code = "x"` do
+not compile), and a repository takes back only what a gated function returned.
+The repository checks that when the body runs, too, so a cast or an `any` fails with a 500
+and stores nothing. The same goes for a row whose operation threw partway: load it again.
+
+The act asks the write row rules (`allow write own on Order`) as well, however the body read
+the row: `findById`, `all` and an `ignoring` find answer rows the caller may only read, and
+`shipOrder` answers 404 for those, as the generated route does.
+
+A `queryHandler` reads: its repositories have their reads alone, and its `ctx` has no
+`work`, so it can neither act on a row nor store one. A body that writes does not compile
+there, and belongs in a `commandHandler`:
+
+```
+get-quote-handler-impl.ts: error TS2339: Property 'work' does not exist on type 'GetQuoteCtx'.
+get-quote-handler-impl.ts: error TS2339: Property 'save' does not exist on type 'OrderRepositoryPort'.
+```
+
+`ctx.repositories` is all a hand-written body reads from. A projection's rows or a
+workflow's instances are read by a handler written in the model.
+
+Who the caller is cannot be changed either: `ctx.currentUser`, and the lists in it, are
+read-only, and an assignment past the compiler fails with a 500.
+
+```
+put-handler-impl.ts: error TS2540: Cannot assign to 'role' because it is a read-only property.
+```
+
+To adapt a body written before this:
+
+```ts
+// before
+const order = Order.create({ code: request.code });
+order.ship("DHL");
+await ctx.repositories.orders.save(order);
+// after
+const order = await newOrder(ctx.work, { code: request.code });
+await ctx.repositories.orders.insert(await shipOrder(ctx.work, order, "DHL"));
+```
 
 An `extern` handler may declare an expected failure, `T or E`, like a bodied
 one. The impl returns one variant, tagged by its `type`; an `error` variant
@@ -506,8 +575,8 @@ export async function reserveImpl(
   request: { sku: string },
   ctx: ReserveCtx,
 ): Promise<{ type: "OrderId"; value: Ids.OrderId } | { type: "OutOfStock"; sku: string }> {
-  const order = Order.create({ customerId: request.sku, status: "reserved" });
-  await ctx.repositories.orders.save(order);
+  const order = await newOrder(ctx.work, { customerId: request.sku, status: "reserved" });
+  await ctx.repositories.orders.insert(order);
   if (!(await inStock(request.sku))) return { type: "OutOfStock", sku: request.sku }; // rolled back
   return { type: "OrderId", value: order.id };
 }
@@ -522,7 +591,7 @@ a user-owned impl instead of a DSL-lowered body:
 
 | Backend | Generated dispatch | User-owned impl (hatch file) |
 |---|---|---|
-| Hono | the route (or the record's `dispatch<Record>` entry) runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.emit` raised — inside a log event and a span | `<context>/<kebab>-handler-impl.ts` — `throw new NotImplementedError(...)`, answered 501 `problem.not-implemented`; its `<Name>Ctx`, `<Name>Request` and `<Name>Result` types are generated beside it in `<kebab>-handler-contract.ts` (records they name in `record-types.ts`) |
+| Hono | the route (or the record's `dispatch<Record>` entry) runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, the events `ctx.emit` raised (a durable one is recorded in the transaction), commit, then their delivery — inside a log event and a span | `<context>/<kebab>-handler-impl.ts` — `throw new NotImplementedError(...)`, answered 501 `problem.not-implemented`; its `<Name>Ctx`, `<Name>Request` and `<Name>Result` types are generated beside it in `<kebab>-handler-contract.ts` (records they name in `record-types.ts`) |
 | .NET | the Mediator handler runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.Emit` raised — inside a log event and an `Activity`; it ctor-injects `I<Name>Handler`, the port whose one method takes the generated `<Name>Request` and `<Name>Ctx` (`Repositories`, `Emit`, `CurrentUser` when the host requires sign-in), declared beside it in `<Context>/Application/Handlers/I<Name>Handler.cs`; Scrutor registers the `[ExternHandler]` impl + a startup verify | `<Context>/Application/Handlers/<Name>ExternHandler.cs` — `Handle(request, ctx, cancellationToken)` throwing `ExternNotImplementedException`, answered 501 `problem.not-implemented` |
 | Java | the `@Service` handler runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.emit` raised — inside a log event and a span; it ctor-injects `<Name>Port` (Spring auto-wires), whose one method takes the request (the dispatched record, else a generated `<Name>Input`) and `<Name>Ctx` (`repositories()`, `emit`, `currentUser()` when the host requires sign-in), generated beside it | `<Name>HandlerImpl.java` — `handle(request, ctx)` throwing `NotImplementedException`, answered 501 `problem.not-implemented` |
 | Python | `app/<context>/service.py` (and the record's `handle_<record>`) runs the generated wrapper — gates, the request's session as the unit of work, the call as `(request, ctx)`, then the events `ctx.emit` raised — inside a log event and a span; the request class and `<Name>Ctx` (`repositories`, `emit`, `current_user` when the host requires sign-in) are generated beside it in `app/<context>/impl/<snake>_ctx.py` | `app/<context>/impl/<snake>_impl.py` — `async def <snake>_impl(request, ctx)` raising `ExternNotImplementedError`, answered 501 `problem.not-implemented` |
@@ -538,11 +607,14 @@ Hono impl for the example above:
 // sales/place-order-handler-contract.ts — generated, rewritten on every build
 import type * as Ids from "./ids";
 import type * as Events from "./events";
-import type { OrderRepository } from "./order.repository";
+import type { HandedOrderRepository } from "./repository-ports";
+import type { StoreCaller } from "../platform/auth/callers";
 import type { User } from "../platform/auth/user-types";
+import type { HandedWork } from "../platform/work";
 
 export interface PlaceOrderCtx {
-  repositories: { orders: OrderRepository };
+  work: HandedWork<StoreCaller>; // what a gated function takes
+  repositories: { orders: HandedOrderRepository };
   emit(event: Events.DomainEvent): void;
   currentUser?: User; // when the deployable requires auth
 }
@@ -572,6 +644,26 @@ context's repositories on the handler's transaction, so tenant scope, row rules
 and audit apply to every write as in a generated body; an error thrown by the
 body rolls the transaction back.
 
+On node the unit of work lasts as long as the body. Three mistakes store nothing, and
+the log names them:
+
+- a save, or any other store call, without its `await`: the transaction waits for
+  the call, then rolls back, and the request answers 500 with `a store call was not
+  awaited, so its transaction was rolled back` in the log;
+- a store used after its request has answered: `a store was used after the work it was
+  opened for ended`. A request that awaits the call, because it uses a store an earlier
+  one kept in a module variable, answers 500 and rolls back. A call nobody awaits, in a
+  timer for example, writes nothing: the server goes on, logs `late_store_call` with the
+  stack that called the store, and counts it in `domain_faults_total`;
+- a row an earlier request loaded or made, kept in a module variable: an act and a save
+  answer 500 with `this row was not loaded or made in this request`. What one caller may
+  read or change says nothing about the next one, so load the row again.
+
+A row that belongs to a tenant is changed and stored by a caller of that tenant only. A
+handler a workflow runs twice, the second time inside `with currentTenant = …`, gets a
+500 with `this row belongs to another tenant than the one the caller works in` for a row
+it kept from its first call.
+
 A query handler that answers `T paged` builds the page itself, so its request also
 carries what the caller asked for: `page` and `pageSize` (bounded and defaulted as on
 a generated paged route), `sort` (any text, `""` by default) and `dir` (`"asc"`,
@@ -592,3 +684,16 @@ export type QuoteListRequest = { most: number; page: number; pageSize: number; s
 Use it when the *whole* handler is an outbound call (a payment gateway, a quote
 service, an external search) rather than a DSL-expressible load→mutate→save. For
 that, write a normal bodied `commandHandler` / `queryHandler`.
+
+### What a hand-written file may not do (node)
+
+`ddd generate system` reads the hand-written files before it writes anything, and refuses, with file and line, when one
+
+- imports what only generated code may use: the database handle and the tables, the makers of a caller or a `work`, the modules that say who a request runs for (`platform/auth/…`, and `platform/obs/als` but for `requestLog`), a repository's class, the serializer's marks;
+- imports an aggregate's class (an `extern` operation's own file may extend its own aggregate);
+- casts a row to `Changed…`, `New…`, `Removed…` or `Loaded…`;
+- imports `hono` or `@hono/…` as a value; `import type` is allowed.
+
+It judges the `extern` implementations and every hand-written file they import, whatever the file is called. `--dry-run` and `--check` refuse as well; `--merge` only warns, because it is what brings a new stub into an old file. Nothing generated depends on what a hand-written file says.
+
+Hand-written code is trusted code: it runs in the app's own process and could build a caller of its own if it set out to, so neither this check nor the ones at run time are a sandbox. The check stops mistakes, not a determined author: `as any`, `as never` and a cast through a type of your own pass. It covers node only; the hand-written files of the other backends are not judged.

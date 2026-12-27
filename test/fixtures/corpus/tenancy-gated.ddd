@@ -85,7 +85,7 @@ system TenantGated {
   }
 
   // The behavioural harness authenticates as the canonical principal
-  // (`tenantId: "acme"`; see cases.mjs DEV_CLAIMS).  Unlike tenancy-filter
+  // (`tenantId: "acme"`; see principals.mjs `RUNNER_CLAIMS`).  Unlike tenancy-filter
   // (explicit user-set `tenantId` field), `tenantOwned` STAMPS the tenant
   // column from the principal on create and AND-s a `tenant == principal`
   // filter into every read.  A single principal can't seed a cross-tenant

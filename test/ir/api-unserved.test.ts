@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 // Eval item #29 — an `api` no backend deployable `serves:` used to validate
 // `0 error(s), 0 warning(s)`, which reads as "served".  `loom.api-unserved`

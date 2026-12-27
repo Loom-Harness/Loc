@@ -65,9 +65,10 @@ export function devStubIdExpr(t: { targetName: string }, lang: DevStubIdLang): s
   const cls = `${t.targetName}Id`;
   switch (lang) {
     // node brands every id as `string & { __brand }`, so the seed is a string
-    // and always goes through the `Ids.<T>Id(...)` factory.
+    // and always goes through the `<T>Id(...)` factory of the ids namespace, which
+    // the caller qualifies it with.
     case "ts":
-      return `Ids.${cls}(${JSON.stringify(DEV_STUB_ID_GUID)})`;
+      return `${cls}(${JSON.stringify(DEV_STUB_ID_GUID)})`;
     // python's ids are `NewType("<T>Id", str)` — same story, same factory.
     case "python":
       return `${cls}("${DEV_STUB_ID_GUID}")`;

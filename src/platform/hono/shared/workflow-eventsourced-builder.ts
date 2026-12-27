@@ -1,9 +1,15 @@
-import { jsGlobal } from "../../../generator/_imports/ts.js";
+import { ref } from "../../../generator/_imports/symbol.js";
+import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
 import { eventRowClassOf } from "../../../generator/typescript/emit/mikroorm.js";
 import { storedValueObject } from "../../../generator/typescript/emit/value-objects.js";
-import { renderTsExpr, renderTsType } from "../../../generator/typescript/render-expr.js";
+import { barrel } from "../../../generator/typescript/layout.js";
+import {
+  domainTypeRef,
+  renderModuleExpr,
+  renderModuleType,
+} from "../../../generator/typescript/render-module-expr.js";
 import {
   eventToDataFn,
   rowToEventFn,
@@ -46,7 +52,7 @@ import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
  *  after the OWNING context so a merged multi-context deployable references the
  *  same const the schema emits (`<owner>Events`). */
 function streamTable(ownerName: string): string {
-  return `schema.${DOMAIN_NAMES.ts.stem(ownerName)}Events`;
+  return `${TS.schema}.${DOMAIN_NAMES.ts.stem(ownerName)}Events`;
 }
 
 /** `<T>State` type name. */
@@ -81,14 +87,14 @@ function initialValueFor(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
     case "array":
       return "[]";
     case "id":
-      return `"" as ${renderTsType(z.type)}`;
+      return `"" as ${renderModuleType(z.type)}`;
     case "valueobject": {
       // Built as a stored one is: a zero need not satisfy its invariants.
       const vo = findValueObjectInScope(ctx, z.name);
       const args = (vo?.fields ?? []).map((f) =>
         f.optional || f.type.kind === "optional" ? "null" : initialValueFor(f.type, ctx),
       );
-      return storedValueObject(vo, z.name, args.join(", "));
+      return storedValueObject(vo, domainTypeRef(z.name), args.join(", "));
     }
     default:
       return `""`;
@@ -110,21 +116,21 @@ function renderApplierStmt(s: StmtIR, indent: string): string {
     stmts.map((b) => `${renderApplierStmt(b, `${indent}  `)}\n`).join("");
   switch (s.kind) {
     case "assign":
-      return `${indent}${target(s.target.segments)} = ${renderTsExpr(s.value, ES)};`;
+      return `${indent}${target(s.target.segments)} = ${renderModuleExpr(s.value, ES)};`;
     case "add":
-      return `${indent}${target(s.target.segments)}.push(${renderTsExpr(s.value, ES)});`;
+      return `${indent}${target(s.target.segments)}.push(${renderModuleExpr(s.value, ES)});`;
     case "remove": {
       const path = target(s.target.segments);
-      const value = renderTsExpr(s.value, ES);
+      const value = renderModuleExpr(s.value, ES);
       return `${indent}{ const __i = ${path}.findIndex((e) => e === (${value})); if (__i >= 0) ${path}.splice(__i, 1); }`;
     }
     case "let":
       // Escaped like every `refKind: "let"` use site (`let new` → `new_`).
-      return `${indent}const ${DOMAIN_NAMES.ts.binding(s.name)} = ${renderTsExpr(s.expr, ES)};`;
+      return `${indent}const ${DOMAIN_NAMES.ts.binding(s.name)} = ${renderModuleExpr(s.expr, ES)};`;
     case "expression":
-      return `${indent}${renderTsExpr(s.expr, ES)};`;
+      return `${indent}${renderModuleExpr(s.expr, ES)};`;
     case "if": {
-      const head = `${indent}if (${renderTsExpr(s.cond, ES)}) {\n${nested(s.thenBody)}${indent}}`;
+      const head = `${indent}if (${renderModuleExpr(s.cond, ES)}) {\n${nested(s.thenBody)}${indent}}`;
       if (!s.elseBody) return head;
       return `${head} else {\n${nested(s.elseBody)}${indent}}`;
     }
@@ -184,8 +190,8 @@ export function emitWorkflowFoldHelpers(
   // generated `<Ctx>EventRow` entity (db/entities.ts) rather than the drizzle
   // table const.  `dbT` types every helper's `db` param accordingly.
   const mikro = opts.usingMikro === true;
-  const eventRow = eventRowClassOf(owner);
-  const dbT = mikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
+  const eventRow = ref(tsNamed(barrel("entities"), eventRowClassOf(owner)));
+  const dbT = mikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TS.schema}>`;
   // The instance rows' scope: the column each stored event carries the
   // starting tenant in, and each instance read filters on.
   const rowScope = workflowInstanceRowScope(wf);
@@ -201,17 +207,17 @@ export function emitWorkflowFoldHelpers(
   for (const f of wf.stateFields ?? []) {
     const opt = f.optional || f.type.kind === "optional";
     out.push(
-      `  ${f.name}${opt ? "?" : ""}: ${renderTsType(f.type.kind === "optional" ? f.type.inner : f.type)};`,
+      `  ${f.name}${opt ? "?" : ""}: ${renderModuleType(f.type.kind === "optional" ? f.type.inner : f.type)};`,
     );
   }
   out.push(`};`);
 
   // apply<T> — fold one event into the state (one arm per applier).
-  out.push(`function apply${T}(state: ${T}State, ev: Events.DomainEvent): void {`);
+  out.push(`function apply${T}(state: ${T}State, ev: ${TT.Events}.DomainEvent): void {`);
   out.push(`  switch (ev.type) {`);
   for (const ap of wf.appliers ?? []) {
     out.push(`    case ${JSON.stringify(ap.event)}: {`);
-    out.push(`      const ${DOMAIN_NAMES.ts.binding(ap.param)} = ev as Events.${ap.event};`);
+    out.push(`      const ${DOMAIN_NAMES.ts.binding(ap.param)} = ev as ${TT.Events}.${ap.event};`);
     out.push(`      void ${DOMAIN_NAMES.ts.binding(ap.param)};`);
     for (const s of ap.statements) out.push(renderApplierStmt(s, "      "));
     out.push(`      break;`);
@@ -226,10 +232,10 @@ export function emitWorkflowFoldHelpers(
     .filter((f) => !(f.optional || f.type.kind === "optional"))
     .map((f) =>
       f.name === corr
-        ? `${f.name}: key as ${renderTsType(f.type)}`
+        ? `${f.name}: key as ${renderModuleType(f.type)}`
         : `${f.name}: ${initialValueFor(f.type, ctx)}`,
     );
-  out.push(`function fold${T}(key: string, events: Events.DomainEvent[]): ${T}State {`);
+  out.push(`function fold${T}(key: string, events: ${TT.Events}.DomainEvent[]): ${T}State {`);
   out.push(`  const state: ${T}State = { ${seeds.join(", ")} };`);
   out.push(`  for (const ev of events) apply${T}(state, ev);`);
   out.push(`  return state;`);
@@ -241,7 +247,7 @@ export function emitWorkflowFoldHelpers(
   out.push(`  key: string,`);
   // A scoped stream is one (tenant, key) pair's.
   if (rowScope) out.push(`  tenant: string,`);
-  out.push(`): Promise<Events.DomainEvent[]> {`);
+  out.push(`): Promise<${TT.Events}.DomainEvent[]> {`);
   if (mikro) {
     out.push(`  const rows = await db.find(`);
     out.push(`    ${eventRow},`);
@@ -254,9 +260,9 @@ export function emitWorkflowFoldHelpers(
     out.push(`  const rows = await db`);
     out.push(`    .select()`);
     out.push(`    .from(${table})`);
-    const scoped = rowScope ? `, eq(${table}.${rowScope.field}, tenant)` : "";
+    const scoped = rowScope ? `, ${TS.eq}(${table}.${rowScope.field}, tenant)` : "";
     out.push(
-      `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, ${streamId})${scoped}))`,
+      `    .where(${TS.and}(${TS.eq}(${table}.streamType, "${streamType}"), ${TS.eq}(${table}.streamId, ${streamId})${scoped}))`,
     );
     out.push(`    .orderBy(${table}.version);`);
   }
@@ -279,7 +285,7 @@ export function emitWorkflowFoldHelpers(
       out.push(`    .select({ version: ${table}.version })`);
       out.push(`    .from(${table})`);
       out.push(
-        `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, key), ${TS.isNull}(${table}.${rowScope.field})))`,
+        `    .where(${TS.and}(${TS.eq}(${table}.streamType, "${streamType}"), ${TS.eq}(${table}.streamId, key), ${TS.isNull}(${table}.${rowScope.field})))`,
       );
       out.push(`    .limit(1);`);
       out.push(`  return rows.length > 0;`);
@@ -308,12 +314,12 @@ export function emitWorkflowFoldHelpers(
     out.push(`    .from(${table})`);
     out.push(
       rowScope
-        ? `    .where(and(eq(${table}.streamType, "${streamType}"), ${TS.inArray}(${table}.${rowScope.field}, tenants)))`
-        : `    .where(eq(${table}.streamType, "${streamType}"))`,
+        ? `    .where(${TS.and}(${TS.eq}(${table}.streamType, "${streamType}"), ${TS.inArray}(${table}.${rowScope.field}, tenants)))`
+        : `    .where(${TS.eq}(${table}.streamType, "${streamType}"))`,
     );
     out.push(`    .orderBy(${table}.streamId, ${table}.version);`);
   }
-  out.push(`  const byStream = new Map<string, Events.DomainEvent[]>();`);
+  out.push(`  const byStream = new Map<string, ${TT.Events}.DomainEvent[]>();`);
   out.push(`  for (const r of rows) {`);
   out.push(`    const list = byStream.get(r.streamId) ?? [];`);
   out.push(`    list.push(rowToEvent({ type: r.type, data: r.data }));`);
@@ -327,7 +333,7 @@ export function emitWorkflowFoldHelpers(
   out.push(`async function append${T}Events(`);
   out.push(`  db: ${dbT},`);
   out.push(`  key: string,`);
-  out.push(`  events: Events.DomainEvent[],`);
+  out.push(`  events: ${TT.Events}.DomainEvent[],`);
   if (rowScope) out.push(`  tenant: string,`);
   out.push(`): Promise<void> {`);
   out.push(`  if (events.length === 0) return;`);
@@ -340,7 +346,7 @@ export function emitWorkflowFoldHelpers(
     out.push(`    .select({ version: ${table}.version })`);
     out.push(`    .from(${table})`);
     out.push(
-      `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, ${streamId})));`,
+      `    .where(${TS.and}(${TS.eq}(${table}.streamType, "${streamType}"), ${TS.eq}(${table}.streamId, ${streamId})));`,
     );
   }
   out.push(`  let version = prior.reduce((m, r) => Math.max(m, r.version), 0);`);
@@ -384,7 +390,7 @@ export function emitWorkflowStreamSerializers(ctx: EnrichedBoundedContextIR): st
     for (const n of foldedEventNames(wf)) folded.add(n);
   if (folded.size === 0) return [];
   const events: EventIR[] = ctx.events.filter((e) => folded.has(e.name));
-  return [eventToDataFn(events, ctx), "", rowToEventFn(events, ctx)];
+  return [eventToDataFn(events, ctx), "", rowToEventFn(events, ctx, domainTypeRef)];
 }
 
 /** Helper names the ES handler emitter (workflow-builder.ts) references. */
