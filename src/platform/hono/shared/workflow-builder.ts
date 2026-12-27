@@ -460,7 +460,7 @@ export function buildWorkflowsFile(
     // from user-authored code.  (Before M-T6.38 the gate was route-only and a
     // workflow-step write landed unrefused; this arm was then unreachable from
     // generated code.)
-    `    if (err instanceof ${T.DisallowedError}) return problem(${wfDisallowedStatus}, ${JSON.stringify(wireTitle("state-gate"))}, err.message, ${JSON.stringify(wireCode("state-gate"))});`,
+    `    if (err instanceof ${T.DisallowedError}) return problem(${wfDisallowedStatus}, ${JSON.stringify(wireTitle("state-gate"))}, err.message, err.problemCode);`,
   );
   body.push(
     `    if (err instanceof ${T.DomainError}) return ${domainFloorAnswer(nodeHasDomainFloorAnswer(ctx), wfDomainStatus, wireTitle("domain-floor", ctx.structuralErrorStatuses), `problem(${wfDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, err.message, err.problemCode)`)};`,

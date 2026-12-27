@@ -176,7 +176,6 @@ loom.effect-in-transaction @ 13-workflows.md#resource-consumption <= Allowed in 
 run time @ 13-workflows.md#resource-consumption <= Inside a reaction, which is a durable listener, the call carries that generated idempotency key, retries with backoff under the one retry policy (network errors, 5xx and 429 are retried with the same key; any other 4xx is final), then the dead letters.
 loom.workflow-step-cross-storage @ 13-workflows.md#transactional--isolation <= A send that cannot join its transaction is refused (`loom.workflow-step-cross-storage`).
 nothing to write @ none <= today
-nothing to write @ none <= coming
 nothing to write @ 13-workflows.md#returning-a-result <= A read inside a workflow body sees the rows as the body has already changed them.
 nothing to write @ none <= In the block's single write a newly created aggregate is written before any row that references it.
 loom.effect-in-transaction @ 13-workflows.md#resource-consumption <= The `loom.effect-in-transaction` hint fires for an outside call that runs before a commit: in a command handler, an `on` body, or a workflow `create` that writes something, `transactional` or not; it is never an error, and reads are never flagged.

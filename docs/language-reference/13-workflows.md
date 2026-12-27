@@ -123,7 +123,7 @@ workflow placeOrder {
 
 The handler logs `workflow_started`, runs the body — reads, then its sends in one transaction — drains workflow-level events after the commit, and logs `workflow_completed` ([Observability](20-observability-provenance.md)).
 
-**The parameter list is the request contract, so an unread parameter is a lie.** Every param becomes a REQUIRED field of the emitted request schema and is destructured into a local; if the body never reads it, the caller is obliged to send data the system discards. `loom.workflow-param-unused` (a warning) names it. Two parameters are exempt because something other than the body consumes them: the event binding of `create(e: Event) by e.field`, which the header routes on, and the command create's correlation parameter (`create(orderId: Order id)` where `orderId` is a workflow state field), which the runtime uses to load-or-allocate the saga row before the first statement runs. A wholly EMPTY body is not flagged either — that is "not wired yet", not "wired wrong".
+**The parameter list is the request contract, so an unread parameter is a lie.** Every param becomes a REQUIRED field of the emitted request schema and is destructured into a local; if the body never reads it, the caller is obliged to send data the system discards. `loom.workflow-param-unused` (a warning) names it. Two parameters are exempt because something other than the body consumes them: the event binding of `create(e: Event) by e.field`, which the header routes on, and the command create's correlation parameter (`create(orderId: Order id)` where `orderId` is a workflow state field), which the runtime uses to look up and allocate the saga row before the first statement runs. A wholly EMPTY body is not flagged either — that is "not wired yet", not "wired wrong".
 
 ::: tabs backend
 == node
@@ -885,9 +885,31 @@ channel b { carries: [OrderPlaced]  retention: work }
 // warning loom.reactor-channel-ambiguous on a workflow that consumes OrderPlaced
 ```
 
-The reactor lowers to a handler that **loads or allocates** the persisted saga-instance row by correlation key, then runs the body; a missing instance on an `on` reactor drops + logs `event_unrouted`. The per-context in-process dispatcher fans each emitted event to every matching reactor / starter.
+The starter lowers to a handler that **allocates** the persisted saga-instance row for its correlation key, then runs the body; a missing instance on an `on` reactor drops + logs `event_unrouted`. The per-context in-process dispatcher fans each emitted event to every matching reactor / starter.
 
 A workflow that declares both `create(e: X)` and `on(e: X)` is **start-or-continue**: `create` runs when the event's key has no instance, `on` when it has one, never both.
+
+**An instance is started once per key**, a finished one included, for a state-based and an event-sourced workflow alike:
+
+- a start event for a key that has an instance is skipped and logged `workflow_start_skipped`, unless an `on` for the same event continues it;
+- a command start for such a key, from its route or a `send StartX`, is refused with **409** `problem.workflow-already-started` (its own code, apart from the state gate's), naming the workflow, and the key on the start's own route (a refused `send` names none: the caller may never have sent it). The refusal comes after the create's gates, those inside a block that only reads and refuses included; a gate that shares a block with a `send` or `emit`, and the gates of a sent command, run after it. The stored instance does not change and nothing the body sends or emits happens. A repeat under the same `Idempotency-Key` gets the stored answer;
+- of two simultaneous first starts, one wins.
+
+`on` takes events only, so a command cannot start or continue. To act on an instance that exists, write a second command and a command handler, or raise an event the workflow hears with `on(e: …) by …`.
+
+The frozen backends differ (a declared difference): they run `create` again for a key that has an instance (a declared difference).
+
+```ddd
+workflow Fulfil {
+  order: Order id
+  create(order: Order id, label: string) { send CreateNote { label: label } }
+}
+```
+
+```ts
+// http/workflows.ts — the start, inside the transaction that holds the instance
+if (await __run.load(order)) throw new DisallowedError(`workflow Fulfil already has an instance for ${order}`);
+```
 
 ```ddd
 workflow Restock {
@@ -957,7 +979,7 @@ export function createInProcessDispatcher(db: NodePgDatabase<typeof schema>): Do
 ```
 ::: end
 
-The other four backends emit the same load-or-allocate shape over a backend-mapped saga-state row (a Mediator notification handler on .NET, a dispatcher-routed coroutine on Python, a dispatch method on Java, a `Workflows.<Wf>.On<Event>` module on Phoenix); only the Node handler is excerpted here for length. Per-backend shapes: [`../workflow.md`](../workflow.md) §"Generated code".
+The other four backends emit a load-or-allocate shape over a backend-mapped saga-state row (a Mediator notification handler on .NET, a dispatcher-routed coroutine on Python, a dispatch method on Java, a `Workflows.<Wf>.On<Event>` module on Phoenix); only the Node handler is excerpted here for length. Per-backend shapes: [`../workflow.md`](../workflow.md) §"Generated code".
 
 A reaction reads the event's declared fields and nothing else about the delivery: there is no `EventMeta`.
 

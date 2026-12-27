@@ -118,3 +118,13 @@ export function startHandler(start: WorkflowStart): CommandHandlerIR {
     ...(create.returnValue ? { returnValue: create.returnValue } : {}),
   };
 }
+
+/** The answer to a command start of a workflow whose key already has an
+ *  instance.  It has its own code, so a page tells "already started" (show the
+ *  instance) from the state gate's "not allowed now". */
+export const WORKFLOW_STARTED = {
+  status: 409,
+  code: "problem.workflow-already-started",
+  /** What a form shows. */
+  text: "This has already been started.",
+} as const;

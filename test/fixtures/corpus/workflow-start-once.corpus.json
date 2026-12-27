@@ -1,0 +1,26 @@
+{
+  "title": "a workflow instance is started once per key: a second command start is 409, a second start event is skipped",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "A declared difference on the frozen backends, which run `create` again for a key that has an instance.",
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/orders/{id}": "getById",
+      "route:POST /api/orders/{id}/update": "crudishUpdate",
+      "route:DELETE /api/orders/{id}": "destroy",
+      "route:GET /api/notes/{id}": "getById",
+      "route:POST /api/notes/{id}/update": "crudishUpdate",
+      "route:DELETE /api/notes/{id}": "destroy",
+      "route:GET /api/orders": "autoFindAll",
+      "route:POST /api/notes": "unwritten",
+      "route:GET /api/workflows/fulfil/instances": "autoFindAll",
+      "route:GET /api/workflows/fulfil/instances/{id}": "getById",
+      "route:GET /api/workflows/watch/instances": "autoFindAll",
+      "route:GET /api/workflows/watch/instances/{id}": "getById",
+      "route:GET /api/workflows/audit/instances": "autoFindAll",
+      "route:GET /api/workflows/audit/instances/{id}": "getById"
+    }
+  }
+}
