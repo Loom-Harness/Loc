@@ -42,6 +42,7 @@ import { inviteGuardLines } from "./invite-guard.js";
 import { saveOpening } from "./marked-rows.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { inWork, raiseLine } from "./open-repository.js";
+import { drizzlePartRows, type PartPlace, partKeyEntries, placesBelow } from "./part-rows.js";
 import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { ownValue } from "./render-expr.js";
@@ -132,22 +133,20 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   const tableName = repoTableName(agg, ctx);
   // Diff-sync one containment level and RECURSE into each part's own nested
   // containments.  `ownerExpr`/`ownerIdExpr` are the domain object holding this
-  // collection and its id — child rows are reconciled against the DB rows whose
-  // direct-parent FK (the Drizzle `.parentId`, mapped to `<direct-parent>_id`)
-  // equals it.  A SINGLE containment is treated as a 0-or-1 list (was dropped
+  // collection and its id — child rows are reconciled against the DB rows of the
+  // same clause and owner (`drizzlePartRows`).  A SINGLE containment is treated as a 0-or-1 list (was dropped
   // entirely before).  The loop variable is named after the
   // part (`orderLine`, `orderLineRow`).
   let syncs = 0;
   const syncContain = (
-    c: (typeof agg.contains)[number],
+    place: PartPlace,
     ownerExpr: string,
     ownerIdExpr: string,
     indent: string,
-    depth: number,
   ): string[] => {
-    const part = agg.parts.find((p) => p.name === c.partName);
-    if (!part) return [];
+    const { part, containment: c } = place;
     const childTable = tsTableConst(part.name);
+    const held = drizzlePartRows(place, `${T.schema}.${childTable}`, { id: ownerIdExpr });
     const cap = N.type(c.name);
     // Two containments may hold the same part, so the names are numbered here
     // and settled by `spellLocals`.
@@ -165,29 +164,29 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     const body = `${indent}  `;
     return [
       "",
-      `${indent}const existing${cap} = await tx.select({ id: ${T.schema}.${childTable}.id }).from(${T.schema}.${childTable}).where(${T.eq}(${T.schema}.${childTable}.parentId, ${ownerIdExpr}));`,
+      `${indent}const existing${cap} = await tx.select({ id: ${T.schema}.${childTable}.id }).from(${T.schema}.${childTable}).where(${held});`,
       `${indent}const ${existingIds} = new ${jsGlobal("Set")}(existing${cap}.map((r) => r.id));`,
       `${indent}const ${currentIds} = new ${jsGlobal("Set")}(${itemsRef}.map((e) => e.id as string));`,
       `${indent}const ${removedIds} = [...${existingIds}].filter((id) => !${currentIds}.has(id));`,
       `${indent}if (${removedIds}.length > 0) {`,
-      `${indent}  await tx.delete(${T.schema}.${childTable}).where(${T.and}(${T.eq}(${T.schema}.${childTable}.parentId, ${ownerIdExpr}), ${T.inArray}(${T.schema}.${childTable}.id, ${removedIds})));`,
+      `${indent}  await tx.delete(${T.schema}.${childTable}).where(${T.and}(${held}, ${T.inArray}(${T.schema}.${childTable}.id, ${removedIds})));`,
       `${indent}}`,
       // Every child in one upsert per batch, then each child's own rows.
-      `${indent}for (const __batch of ${T.batches}(${itemsRef}.map((${loopVar}) => (${entityProjection(part, loopVar, ctx, depth > 0 ? ownerIdExpr : undefined)})))) {`,
+      `${indent}for (const __batch of ${T.batches}(${itemsRef}.map((${loopVar}) => (${entityProjection(part, loopVar, ctx, partKeyEntries(agg, place, loopVar, ownerIdExpr))})))) {`,
       `${body}await tx.insert(${T.schema}.${childTable}).values(__batch).onConflictDoUpdate({ target: ${T.schema}.${childTable}.id, set: ${T.proposed}(${T.schema}.${childTable}, __batch[0]!) });`,
       `${indent}}`,
-      ...perChild(part, { loopVar, existingIds, nth }, itemsRef, indent, depth),
+      ...perChild(place, { loopVar, existingIds, nth }, itemsRef, indent),
     ];
   };
   // What is written child by child after the upsert: the trace line, the
   // child's value collections and its own containments.
   const perChild = (
-    part: (typeof agg.parts)[number],
+    place: PartPlace,
     { loopVar, existingIds, nth }: { loopVar: string; existingIds: string; nth: number },
     itemsRef: string,
     indent: string,
-    depth: number,
   ): string[] => {
+    const { part } = place;
     const body = `${indent}  `;
     const action = `__${N.stem(part.name)}Action__${nth}`;
     const inner = [
@@ -202,16 +201,16 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       // This part's own value-object collections, keyed by this child's id.
       ...valueCollectionSyncLines(part, loopVar, `${loopVar}.id`, body, ctx, true),
       // Recurse: this part's OWN nested containments, keyed by this child's id.
-      ...part.contains.flatMap((nested) =>
-        syncContain(nested, loopVar, `${loopVar}.id`, body, depth + 1),
+      ...placesBelow(agg, ctx, place).flatMap((nested) =>
+        syncContain(nested, loopVar, `${loopVar}.id`, body),
       ),
     ];
     return inner.length === 0
       ? []
       : [`${indent}for (const ${loopVar} of ${itemsRef}) {`, ...inner, `${indent}}`];
   };
-  const containBlocks = agg.contains.flatMap((c) =>
-    syncContain(c, "aggregate", "aggregate.id", "      ", 0),
+  const containBlocks = placesBelow(agg, ctx).flatMap((place) =>
+    syncContain(place, "aggregate", "aggregate.id", "      "),
   );
   // Diff-sync each reference collection's join table: delete pairs the
   // aggregate no longer holds, insert the new ones (idempotent via the
@@ -540,16 +539,12 @@ function entityProjection(
   part: EntityPartIR,
   varExpr: string,
   ctx: BoundedContextIR,
-  /** FK value for the part row.  Defaults to the part's own `parentId` (a
-   *  root-level part carries its correct root parent).  A NESTED part is stamped
-   *  from TREE POSITION instead — the enclosing parent's id in scope — because a
-   *  nested part's construction-time parentId isn't reliable (a `new Label`
-   *  inside `new Shipment` has no shipment id yet). */
-  parentIdExpr?: string,
+  /** What the columns hold that tie the row to its owner (`partKeyEntries`). */
+  keys: readonly { fieldName: string; expr: string }[],
 ): string {
   return projectionObject(varExpr, [
     { fieldName: "id", expr: `${varExpr}.id as string` },
-    { fieldName: "parentId", expr: parentIdExpr ?? `${varExpr}.parentId as string` },
+    ...keys,
     // A value-object collection lives in its own child table, written after
     // the part row (see `valueCollectionSyncLines`).
     ...part.fields

@@ -21,11 +21,9 @@ import { codePointSortFields } from "../../ir/plan/sort-order.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   BoundedContextIR,
-  ContainmentIR,
   CriterionIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
-  EntityPartIR,
   ExprIR,
   FindIR,
   RetrievalIR,
@@ -42,6 +40,7 @@ import { joinColumnName, joinTableConstName } from "./emit.js";
 import { storedRowType } from "./marked-rows.js";
 import { CONN, inWork, OWN_CALLER, onWork, WORK_USER } from "./open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
+import { drizzlePartRows, type PartPlace, placesBelow, rowOwner } from "./part-rows.js";
 import { associationMapLines, associationsOf } from "./repository-associations-builder.js";
 import {
   hydrateEntityExpr,
@@ -180,16 +179,6 @@ export function withKind(filter: string, kindPred: string | null): string {
   return kindPred ? `${T.and}(${filter}, ${kindPred})` : filter;
 }
 
-/** `agg`'s `contains` children paired with their resolved entity part,
- *  dropping any containment whose part can't be found (defensive — the
- *  IR guarantees they exist).  Both array-returning read paths derive
- *  this set identically before bulk-loading. */
-function eagerContainsOf(agg: EnrichedAggregateIR): { c: ContainmentIR; part: EntityPartIR }[] {
-  return agg.contains
-    .map((c) => ({ c, part: agg.parts.find((p) => p.name === c.partName) }))
-    .filter((x): x is { c: ContainmentIR; part: EntityPartIR } => !!x.part);
-}
-
 /** Bulk-load every containment (collection + singular) into a per-parent
  *  `Map` keyed off the already-loaded `rootIds`, emitted at 4-space
  *  indent against its `conn`.  Shared verbatim by the two array-returning
@@ -197,43 +186,53 @@ function eagerContainsOf(agg: EnrichedAggregateIR): { c: ContainmentIR; part: En
  *  collection accumulates into a `T[]` list, a singular is first-row-wins
  *  into a single `T`. */
 function bulkLoadContainmentLines(
-  eagerContains: { c: ContainmentIR; part: EntityPartIR }[],
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
   ids = "rootIds",
 ): string[] {
-  return eagerContains.flatMap(({ c, part }) => {
-    const childTable = tsTableConst(part.name);
-    const head = `    const ${storedLocal(c.name)}Rows = await ${CONN}.select().from(${T.schema}.${childTable}).where(${T.inArray}(${T.schema}.${childTable}.parentId, ${ids}));`;
-    // Load this part's OWN nested containments first (keyed by its row ids) so
-    // the hydrate below can reference their `<name>ByParent` maps.  Empty for a
-    // leaf part → byte-identical single-level output.
-    const nested = nestedContainLoads(part, `${storedLocal(c.name)}Rows`, CONN, "    ", agg, ctx);
-    if (c.collection) {
-      return [
-        head,
-        ...nested,
-        `    const ${storedLocal(c.name)}ByParent = new Map<string, ${domainClassType(agg, part)}[]>();`,
-        `    for (const r of ${storedLocal(c.name)}Rows) {`,
-        `      const list = ${storedLocal(c.name)}ByParent.get(r.parentId) ?? [];`,
-        `      list.push(${hydrateEntityExpr(part, "r", agg, ctx)});`,
-        `      ${storedLocal(c.name)}ByParent.set(r.parentId, list);`,
-        `    }`,
-      ];
-    }
-    // Singular containment: at most one row per parent (DB doesn't
-    // enforce that, but the aggregate boundary does).  First-row-wins
-    // on duplicates.
-    return [
-      head,
-      ...nested,
-      `    const ${storedLocal(c.name)}ByParent = new Map<string, ${domainClassType(agg, part)}>();`,
-      `    for (const r of ${storedLocal(c.name)}Rows) {`,
-      `      if (${storedLocal(c.name)}ByParent.has(r.parentId)) continue;`,
-      `      ${storedLocal(c.name)}ByParent.set(r.parentId, ${hydrateEntityExpr(part, "r", agg, ctx)});`,
-      `    }`,
-    ];
-  });
+  return placesBelow(agg, ctx).flatMap((place) =>
+    partMapLoad(place, ids, CONN, "    ", agg, ctx, domainClassType(agg, place.part)),
+  );
+}
+
+/** Load the rows of one place whose owner is one of `ids`, then what they hold, then
+ *  group them by owner into `<local>ByParent`. */
+function partMapLoad(
+  place: PartPlace,
+  ids: string,
+  dbExpr: string,
+  indent: string,
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  type: string,
+): string[] {
+  const { part, containment, local } = place;
+  const table = `${T.schema}.${tsTableConst(part.name)}`;
+  const owner = rowOwner(place, "r");
+  const value = hydrateEntityExpr(part, "r", agg, ctx, place);
+  return [
+    `${indent}const ${local}Rows = await ${dbExpr}.select().from(${table}).where(${drizzlePartRows(place, table, { ids })});`,
+    // What this part holds comes first, keyed by its row ids: the hydrate below reads
+    // those maps.  A leaf part has none.
+    ...nestedContainLoads(place, `${local}Rows`, dbExpr, indent, agg, ctx),
+    ...(containment.collection
+      ? [
+          `${indent}const ${local}ByParent = new Map<string, ${type}[]>();`,
+          `${indent}for (const r of ${local}Rows) {`,
+          `${indent}  const list = ${local}ByParent.get(${owner}) ?? [];`,
+          `${indent}  list.push(${value});`,
+          `${indent}  ${local}ByParent.set(${owner}, list);`,
+          `${indent}}`,
+        ]
+      : [
+          // At most one row per owner; the first wins.
+          `${indent}const ${local}ByParent = new Map<string, ${type}>();`,
+          `${indent}for (const r of ${local}Rows) {`,
+          `${indent}  if (${local}ByParent.has(${owner})) continue;`,
+          `${indent}  ${local}ByParent.set(${owner}, ${value});`,
+          `${indent}}`,
+        ]),
+  ];
 }
 
 /** Load what a part's hydrate references, emitted BEFORE it: the part's own
@@ -243,46 +242,18 @@ function bulkLoadContainmentLines(
  *  `dbExpr` the db handle (`tx` for findById, `conn` for the array paths).
  *  Empty for a leaf part with no value-object collection. */
 function nestedContainLoads(
-  part: EntityPartIR,
+  place: PartPlace,
   rowsVar: string,
   dbExpr: string,
   indent: string,
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
 ): string[] {
-  const ownValues = partValueCollectionLoads(part, rowsVar, dbExpr, indent, ctx);
   return [
-    ...ownValues,
-    ...part.contains.flatMap((nc) => {
-      const ncPart = agg.parts.find((p) => p.name === nc.partName);
-      if (!ncPart) return [];
-      const ncTable = tsTableConst(ncPart.name);
-      const rowsLocal = `${storedLocal(nc.name)}Rows`;
-      const out = [
-        `${indent}const ${rowsLocal} = await ${dbExpr}.select().from(${T.schema}.${ncTable}).where(${T.inArray}(${T.schema}.${ncTable}.parentId, ${rowsVar}.map((r) => r.id)));`,
-        // Recurse deeper before grouping THIS level.
-        ...nestedContainLoads(ncPart, rowsLocal, dbExpr, indent, agg, ctx),
-      ];
-      if (nc.collection) {
-        out.push(
-          `${indent}const ${storedLocal(nc.name)}ByParent = new Map<string, ${ncPart.name}[]>();`,
-          `${indent}for (const r of ${rowsLocal}) {`,
-          `${indent}  const list = ${storedLocal(nc.name)}ByParent.get(r.parentId) ?? [];`,
-          `${indent}  list.push(${hydrateEntityExpr(ncPart, "r", agg, ctx)});`,
-          `${indent}  ${storedLocal(nc.name)}ByParent.set(r.parentId, list);`,
-          `${indent}}`,
-        );
-      } else {
-        out.push(
-          `${indent}const ${storedLocal(nc.name)}ByParent = new Map<string, ${ncPart.name}>();`,
-          `${indent}for (const r of ${rowsLocal}) {`,
-          `${indent}  if (${storedLocal(nc.name)}ByParent.has(r.parentId)) continue;`,
-          `${indent}  ${storedLocal(nc.name)}ByParent.set(r.parentId, ${hydrateEntityExpr(ncPart, "r", agg, ctx)});`,
-          `${indent}}`,
-        );
-      }
-      return out;
-    }),
+    ...partValueCollectionLoads(place, rowsVar, dbExpr, indent, ctx),
+    ...placesBelow(agg, ctx, place).flatMap((below) =>
+      partMapLoad(below, `${rowsVar}.map((r) => r.id)`, dbExpr, indent, agg, ctx, below.part.name),
+    ),
   ];
 }
 
@@ -290,17 +261,18 @@ function nestedContainLoads(
  *  into per-part-row maps (`partValueCollectionMap`), ordered, keyed by the
  *  part rows in `rowsVar` — emitted before the part hydrate that reads them. */
 function partValueCollectionLoads(
-  part: EntityPartIR,
+  place: PartPlace,
   rowsVar: string,
   dbExpr: string,
   indent: string,
   ctx: BoundedContextIR,
 ): string[] {
+  const { part, suffix } = place;
   return valueCollectionsFor(part).flatMap((vc) => {
     const field = part.fields.find((f) => f.name === vc.fieldName);
     if (!field) return [];
-    const map = partValueCollectionMap(part, field);
-    const rows = `${vc.tableConst}Rows`;
+    const map = partValueCollectionMap(place, field);
+    const rows = `${vc.tableConst}Rows${suffix}`;
     return [
       `${indent}const ${rows} = await ${dbExpr}.select().from(${T.schema}.${vc.tableConst}).where(${T.inArray}(${T.schema}.${vc.tableConst}.parentId, ${rowsVar}.map((r) => r.id))).orderBy(${T.schema}.${vc.tableConst}.ordinal);`,
       `${indent}const ${map} = new Map<string, ${vc.voName}[]>();`,
@@ -361,9 +333,8 @@ export function findManyByIdsMethod(
   const rootWhere = combinePredicate(`${T.inArray}(${T.schema}.${tableName}.id, ids)`, filterPred);
   // Bulk-load every containment (collections + singulars) into per-
   // parent maps; mirrors the array-return path of findQueryMethod.
-  const eagerContains = eagerContainsOf(agg);
   const needsIdsLocal =
-    eagerContains.length > 0 ||
+    agg.contains.length > 0 ||
     associationsOf(agg).length > 0 ||
     valueCollectionsFor(agg).length > 0;
   return onWork(
@@ -373,7 +344,7 @@ export function findManyByIdsMethod(
       `    const rootRows = ${rootRowsOf(`${CONN}.select().from(${T.schema}.${tableName}).where(${rootWhere}).orderBy(${drizzleOrderBy(tableName)})`, CONN, actorTenant)};`,
       `    if (rootRows.length === 0) return [];`,
       needsIdsLocal && `    const rootIds = rootRows.map((r) => r.id);`,
-      ...bulkLoadContainmentLines(eagerContains, agg, ctx),
+      ...bulkLoadContainmentLines(agg, ctx),
       associationMapLines(agg, CONN, "    "),
       ...bulkLoadValueCollectionLines(agg, ctx),
       `    return rootRows.map((root) => ${hydrateRootForFindAllExpr(agg, "root", ctx)});`,
@@ -451,25 +422,23 @@ function txCallbackBody(
   const tableName = repoTableName(agg, ctx);
   const rootWhere = combinePredicate(`${T.eq}(${T.schema}.${tableName}.id, id)`, filterPred);
   // Eager-load each `contains` child (collection or singular).
-  const childLoads = agg.contains.flatMap((c): string[] => {
-    const part = agg.parts.find((p) => p.name === c.partName);
-    if (!part) return [];
-    const childTable = tsTableConst(part.name);
-    // Nested containments of this part, loaded (keyed by its row ids) before
-    // the hydrate references their `<name>ByParent` maps.  Empty for a leaf
-    // part → byte-identical.
-    const nested = nestedContainLoads(part, `${storedLocal(c.name)}Rows`, "tx", "      ", agg, ctx);
-    if (c.collection) {
+  const childLoads = placesBelow(agg, ctx).flatMap((place): string[] => {
+    const { part, containment, local } = place;
+    const table = `${T.schema}.${tsTableConst(part.name)}`;
+    const rows = `      const ${local}Rows = await tx.select().from(${table}).where(${drizzlePartRows(place, table, { id: "id" })})`;
+    // What the part holds, loaded (keyed by its row ids) before the hydrate that reads it.
+    const nested = nestedContainLoads(place, `${local}Rows`, "tx", "      ", agg, ctx);
+    if (containment.collection) {
       return [
-        `      const ${storedLocal(c.name)}Rows = await tx.select().from(${T.schema}.${childTable}).where(${T.eq}(${T.schema}.${childTable}.parentId, id));`,
+        `${rows};`,
         ...nested,
-        `      const ${storedLocal(c.name)} = ${storedLocal(c.name)}Rows.map((r) => ${hydrateEntityExpr(part, "r", agg, ctx)});`,
+        `      const ${local} = ${local}Rows.map((r) => ${hydrateEntityExpr(part, "r", agg, ctx, place)});`,
       ];
     }
     return [
-      `      const ${storedLocal(c.name)}Rows = await tx.select().from(${T.schema}.${childTable}).where(${T.eq}(${T.schema}.${childTable}.parentId, id)).limit(1);`,
+      `${rows}.limit(1);`,
       ...nested,
-      `      const ${storedLocal(c.name)} = ${storedLocal(c.name)}Rows.length > 0 ? ${hydrateEntityExpr(part, `${storedLocal(c.name)}Rows[0]!`, agg, ctx)} : null;`,
+      `      const ${local} = ${local}Rows.length > 0 ? ${hydrateEntityExpr(part, `${local}Rows[0]!`, agg, ctx, place)} : null;`,
     ];
   });
   // Load reference collections (`T id[]`) from their join tables.
@@ -528,9 +497,8 @@ export function findQueryMethod(
   // shape.  1-based page; `items` are domain instances (the route maps them
   // through `toWire`).
   if (pagedReturn(find.returnType)) {
-    const eagerContains = eagerContainsOf(agg);
     const needsIdsLocal =
-      eagerContains.length > 0 ||
+      agg.contains.length > 0 ||
       associationsOf(agg).length > 0 ||
       valueCollectionsFor(agg).length > 0;
     const pagedParams = [
@@ -606,7 +574,7 @@ export function findQueryMethod(
         `      return ${pagedEnvelopeLiteral({ ...L, items: "[]" })};`,
         `    }`,
         needsIdsLocal && `    const ${L.rootIds} = ${L.rootRows}.map((r) => r.id);`,
-        ...bulkLoadContainmentLines(eagerContains, agg, ctx, L.rootIds),
+        ...bulkLoadContainmentLines(agg, ctx, L.rootIds),
         associationMapLines(agg, CONN, "    ", L.rootIds),
         ...bulkLoadValueCollectionLines(agg, ctx, L.rootIds),
         `    const ${L.items} = ${L.rootRows}.map((root) => ${hydrateRootForFindAllExpr(agg, "root", ctx)});`,
@@ -627,9 +595,8 @@ export function findQueryMethod(
     // undefined `shipping` variable.  Now we load each containment
     // into a per-parent Map and use a hydrate helper that reads from
     // those maps.
-    const eagerContains = eagerContainsOf(agg);
     const needsIdsLocal =
-      eagerContains.length > 0 ||
+      agg.contains.length > 0 ||
       associationsOf(agg).length > 0 ||
       valueCollectionsFor(agg).length > 0;
     const L = pagedLocalNames(
@@ -645,7 +612,7 @@ export function findQueryMethod(
         `      return [];`,
         `    }`,
         needsIdsLocal && `    const ${L.rootIds} = ${L.rootRows}.map((r) => r.id);`,
-        ...bulkLoadContainmentLines(eagerContains, agg, ctx, L.rootIds),
+        ...bulkLoadContainmentLines(agg, ctx, L.rootIds),
         associationMapLines(agg, CONN, "    ", L.rootIds),
         ...bulkLoadValueCollectionLines(agg, ctx, L.rootIds),
         `    const ${L.result} = ${L.rootRows}.map((root) => ${hydrateRootForFindAllExpr(agg, "root", ctx)});`,
@@ -668,9 +635,8 @@ export function findQueryMethod(
   // call; hydrating the row in hand drops that query (and closes the tiny race
   // window where the row could vanish between the two selects).
   const optional = find.returnType.kind === "optional" || find.returnType.kind === "union";
-  const eagerContains = eagerContainsOf(agg);
   const needsIdsLocal =
-    eagerContains.length > 0 ||
+    agg.contains.length > 0 ||
     associationsOf(agg).length > 0 ||
     valueCollectionsFor(agg).length > 0;
   const L = pagedLocalNames(
@@ -709,7 +675,7 @@ export function findQueryMethod(
           // gate for THIS class is `find-miss-detail-parity.test.ts`.
           `    if (${L.rootRows}.length === 0) throw new ${T.AggregateNotFoundError}(${JSON.stringify(FIND_ABSENT_DETAIL)});`,
       needsIdsLocal && `    const ${L.rootIds} = ${L.rootRows}.map((r) => r.id);`,
-      ...bulkLoadContainmentLines(eagerContains, agg, ctx, L.rootIds),
+      ...bulkLoadContainmentLines(agg, ctx, L.rootIds),
       associationMapLines(agg, CONN, "    ", L.rootIds),
       ...bulkLoadValueCollectionLines(agg, ctx, L.rootIds),
       `    const ${L.result} = ${hydrateRootForFindAllExpr(agg, `${L.rootRows}[0]!`, ctx)};`,
@@ -730,7 +696,7 @@ export function findQueryMethod(
  *  (`validateRetrievals`) guarantees it lowers cleanly.
  *
  *  The retrieval's `loadPlan` is a deliberate no-op here, like on EF
- *  Core.  `eagerContainsOf` bulk-loads *every* owned containment and the
+ *  Core.  `bulkLoadContainmentLines` loads *every* owned containment and the
  *  hydrate folds them all into the returned aggregate — so `whole(T)` is
  *  satisfied, and an explicit `loads:` can't narrow them out: owned
  *  containments are part of the aggregate's `wireShape`, and the
@@ -799,9 +765,8 @@ export function runMethod(
   // sort paths are a v2 concern, already gated by validateRetrievals.
   const orderByClause = `.orderBy(${drizzleOrderBy(tableName, retrieval.sort, codePointSortFields(agg.fields), agg)})`;
 
-  const eagerContains = eagerContainsOf(agg);
   const needsIdsLocal =
-    eagerContains.length > 0 ||
+    agg.contains.length > 0 ||
     associationsOf(agg).length > 0 ||
     valueCollectionsFor(agg).length > 0;
   // A `where` that names `currentUser` (`this.technicianUserId == currentUser.id`)
@@ -826,7 +791,7 @@ export function runMethod(
         ? [`    const ${L.result} = ${L.rootRows}.map(${mapRow});`]
         : [
             needsIdsLocal && `    const ${L.rootIds} = ${L.rootRows}.map((r) => r.id);`,
-            ...bulkLoadContainmentLines(eagerContains, agg, ctx, L.rootIds),
+            ...bulkLoadContainmentLines(agg, ctx, L.rootIds),
             associationMapLines(agg, CONN, "    ", L.rootIds),
             ...bulkLoadValueCollectionLines(agg, ctx, L.rootIds),
             `    const ${L.result} = ${L.rootRows}.map((root) => ${hydrateRootForFindAllExpr(agg, "root", ctx)});`,

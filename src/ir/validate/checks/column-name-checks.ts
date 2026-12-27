@@ -20,6 +20,7 @@ import { workflowStateTableName } from "../../../util/naming.js";
 import { tableNameFor } from "../../../util/storage-names.js";
 import { foldTenancyFor } from "../../enrich/fold-tenancy.js";
 import { contextHosts } from "../../plan/migration-chains.js";
+import { CLAUSE_COLUMN, partKeys } from "../../plan/part-keys.js";
 import { workflowInstanceRowScope } from "../../plan/route-scope.js";
 import {
   elementColumns,
@@ -36,13 +37,7 @@ import type {
 } from "../../types/loom-ir.js";
 import { isMaterializedProjection } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
-import {
-  columnNamingOf,
-  ownerKeyColumn,
-  valueColumn,
-  withColumnNaming,
-} from "../../util/column-name.js";
-import { directParentName } from "../../util/containment-parent.js";
+import { columnNamingOf, valueColumn, withColumnNaming } from "../../util/column-name.js";
 import { isTphBase, isTphConcrete, tphConcretesOf } from "../../util/inheritance.js";
 import { valueCollectionsFor } from "../../util/value-collections.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -128,14 +123,15 @@ export function tableColumnsOf(ctx: EnrichedBoundedContextIR): TableColumns[] {
       ? (pool.find((b) => isTphBase(b, pool) && tphConcretesOf(b, pool).includes(agg)) ?? agg)
       : agg;
     for (const part of agg.parts) {
-      const parent = directParentName(agg, part.name, root.name);
+      const { owners, clauses } = partKeys(agg, part.name, root.name);
       out.push({
         table: tableNameFor(part.name),
         owner: `entity '${part.name}' of aggregate '${agg.name}'`,
         declaredName: part.name,
         columns: [
           ROW_ID,
-          { column: ownerKeyColumn(parent), member: `the key of its '${parent}'` },
+          ...owners.map((o) => ({ column: o.column, member: `the key of its '${o.references}'` })),
+          ...(clauses ? [{ column: CLAUSE_COLUMN, member: "the name of its containment" }] : []),
           ...fieldColumns(part.fields, "tables"),
         ],
         origin: agg.origin,

@@ -17,7 +17,7 @@ import type { AggregateIR, ExprIR, PathIR, StmtIR, TypeIR } from "../types/loom-
 import { walkStmtExprsDeep } from "../util/walk.js";
 import { heldWrites } from "./lost-parts.js";
 import { letOf, sourceOf, writtenPlace } from "./part-places.js";
-import { partWritesOf, partWritingBodies, selectsPartById } from "./part-writes.js";
+import { partWritingBodies } from "./part-writes.js";
 
 type Host = Pick<AggregateIR, "parts" | "operations" | "creates" | "appliers"> &
   Partial<Pick<AggregateIR, "functions">>;
@@ -29,26 +29,9 @@ function partOf(t: TypeIR | undefined): string | undefined {
   return t?.kind === "entity" && t.declKind === "part" ? t.name : undefined;
 }
 
-/** The parts a shared object would show in both places: the ones that change in
- *  place, or hold one that does, and every part where a body selects one by its id. */
-function changeableParts(agg: Host): ReadonlySet<string> {
-  if (selectsPartById(agg)) return new Set(agg.parts.map((p) => p.name));
-  const out = new Set(partWritesOf(agg).written.keys());
-  for (let grew = out.size > 0; grew; ) {
-    grew = false;
-    for (const p of agg.parts) {
-      if (out.has(p.name) || !p.contains.some((c) => out.has(c.partName))) continue;
-      out.add(p.name);
-      grew = true;
-    }
-  }
-  return out;
-}
-
 /** What a store of a part is judged by. */
 interface Scope {
   agg: Host;
-  changeable: ReadonlySet<string>;
   lets: ReadonlyMap<string, ExprIR>;
   /** The `let`s that hold a part the body built and has not stored yet. */
   fresh: Set<string>;
@@ -59,12 +42,10 @@ interface Scope {
 /** `stmts`, with a copy (`PART_COPY`) of each stored part a statement puts in
  *  another place, and a check (`PART_HELD`) where a write may reach a part that has left. */
 export function withPartCopies(agg: Host, stmts: readonly StmtIR[]): StmtIR[] {
-  const changeable = changeableParts(agg);
-  return changeable.size === 0
+  return agg.parts.length === 0
     ? [...stmts]
     : inBody(stmts, {
         agg,
-        changeable,
         lets: new Map(),
         fresh: new Set(),
         held: heldWrites(agg, stmts),
@@ -256,8 +237,7 @@ function owned(e: ExprIR, place: string, scope: Scope): ExprIR {
       break;
   }
   const type = typeOf(e);
-  const part = partOf(type);
-  if (!type || part === undefined || !scope.changeable.has(part)) return e;
+  if (!type || partOf(type) === undefined) return e;
   if (place !== "" && sourceOf(e, scope.lets) === place) return e;
   if (isBuilt(e, scope)) {
     const held = letOf(e, scope.lets);

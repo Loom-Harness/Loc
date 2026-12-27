@@ -37,7 +37,6 @@ import type {
   BoundedContextIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
-  EntityPartIR,
 } from "../../ir/types/loom-ir.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { hasTenantRegistry } from "../../ir/util/tenant-stance.js";
@@ -56,6 +55,7 @@ import {
 } from "./emit/read-port.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { OWN_CALLER, openOnWork, WORK_USER } from "./open-repository.js";
+import { drizzlePartRows, mikroPartRows, type PartPlace, placesBelow } from "./part-rows.js";
 import { renderModuleExpr } from "./render-module-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import { drizzleScopeCall, drizzleScopeFn, repoTableName } from "./repository-find-predicate.js";
@@ -182,16 +182,15 @@ export function refAdmissionLines(
   return out;
 }
 
-/** The containment chain of a part reference as entity parts, root first. */
-function partChain(r: Omit<ScopedReference, "scope">, agg: AggregateIR): EntityPartIR[] {
-  const out: EntityPartIR[] = [];
-  let contains = agg.contains;
-  for (const step of r.via) {
-    const name = contains.find((c) => c.name === step.contain)!.partName;
-    const part = agg.parts.find((p) => p.name === name)!;
-    out.push(part);
-    contains = part.contains;
-  }
+/** The containment chain of a part reference as places, root first. */
+function partChain(
+  r: Omit<ScopedReference, "scope">,
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+): PartPlace[] {
+  const out: PartPlace[] = [];
+  for (const step of r.via)
+    out.push(placesBelow(agg, ctx, out.at(-1)).find((p) => p.containment.name === step.contain)!);
   return out;
 }
 
@@ -226,18 +225,22 @@ function drizzleHeldLines(
     );
     return out;
   }
-  const chain = partChain(r, agg).map((p) => `${T.schema}.${tsTableConst(p.name)}`);
+  const chain = partChain(r, agg, ctx);
+  const tableOf = (p: PartPlace): string => `${T.schema}.${tsTableConst(p.part.name)}`;
+  const rowsIn = (p: PartPlace, ids: string): string => drizzlePartRows(p, tableOf(p), { ids });
   let parents = "[aggregate.id as string]";
-  chain.slice(0, -1).forEach((table, depth) => {
+  chain.slice(0, -1).forEach((place, depth) => {
     const ids = `__parentIds__${depth}`;
+    const table = tableOf(place);
     out.push(
-      `${pad}const ${ids} = (await ${db}.select({ id: ${table}.id }).from(${table}).where(${T.inArray}(${table}.parentId, ${parents}))).map((row) => row.id as string);`,
+      `${pad}const ${ids} = (await ${db}.select({ id: ${table}.id }).from(${table}).where(${rowsIn(place, parents)})).map((row) => row.id as string);`,
     );
     parents = ids;
   });
-  const leaf = chain[chain.length - 1]!;
+  const last = chain[chain.length - 1]!;
+  const leaf = tableOf(last);
   out.push(
-    `${pad}const ${held} = ${set}((await ${db}.select({ ref: ${leaf}.${r.field} }).from(${leaf}).where(${T.inArray}(${leaf}.parentId, ${parents}))).map((row) => row.ref as string));`,
+    `${pad}const ${held} = ${set}((await ${db}.select({ ref: ${leaf}.${r.field} }).from(${leaf}).where(${rowsIn(last, parents)})).map((row) => row.ref as string));`,
   );
   return out;
 }
@@ -248,6 +251,7 @@ function drizzleHeldLines(
 function mikroHeldLines(
   r: Omit<ScopedReference, "scope">,
   agg: AggregateIR,
+  ctx: BoundedContextIR,
   held: string,
   pad: string,
 ): string[] {
@@ -275,16 +279,16 @@ function mikroHeldLines(
     out.push(`${pad}const ${held} = ${set}(${rows}.map((row) => row.${r.field} as string));`);
     return out;
   }
-  const chain = partChain(r, agg).map((p) => rowRef(partRowClassOf(p.name)));
+  const chain = partChain(r, agg, ctx);
+  const rowsIn = (p: PartPlace, ids: string): string =>
+    read(rowRef(partRowClassOf(p.part.name)), mikroPartRows(p, `{ $in: ${ids} }`));
   let parents = "[aggregate.id as string]";
-  chain.slice(0, -1).forEach((cls, depth) => {
+  chain.slice(0, -1).forEach((place, depth) => {
     const ids = `__parentIds__${depth}`;
-    out.push(
-      `${pad}const ${ids} = ${read(cls, `{ parentId: { $in: ${parents} } }`)}.map((row) => row.id);`,
-    );
+    out.push(`${pad}const ${ids} = ${rowsIn(place, parents)}.map((row) => row.id);`);
     parents = ids;
   });
-  const rows = read(chain[chain.length - 1]!, `{ parentId: { $in: ${parents} } }`);
+  const rows = rowsIn(chain[chain.length - 1]!, parents);
   out.push(`${pad}const ${held} = ${set}(${rows}.map((row) => row.${r.field} as string));`);
   return out;
 }
@@ -321,7 +325,7 @@ export function refPortLines(
             ]
           : [
               `      const ${held} = await this.#query(async (em) => {`,
-              ...mikroHeldLines(ref, agg, held, "        "),
+              ...mikroHeldLines(ref, agg, ctx, held, "        "),
               `        return ${held};`,
               `      });`,
             ]),
@@ -420,14 +424,14 @@ export function mikroRefAdmissionLines(
     const fresh = `__fresh__${i}`;
     const own = ctx.aggregates.find((a) => a.name === r.target)!;
     if (throughRepository(own)) {
-      const stored = { held, fresh, lines: mikroHeldLines(r, agg, held, "      ") };
+      const stored = { held, fresh, lines: mikroHeldLines(r, agg, ctx, held, "      ") };
       out.push(...repositoryProbe(own, values, valuesExpr(r), stored, [], "    "));
       return;
     }
     out.push(
       `    const ${values} = ${valuesExpr(r)};`,
       `    if (${values}.length > 0) {`,
-      ...mikroHeldLines(r, agg, held, "      "),
+      ...mikroHeldLines(r, agg, ctx, held, "      "),
       `      const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `      if (${fresh}.length > 0) {`,
       `        const found = await em.count(${rowRef(rowClassOf(r.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } }${kindOnly ? ", { filters: false }" : ""});`,
@@ -441,7 +445,7 @@ export function mikroRefAdmissionLines(
     const held = `__held__0${i}`;
     const fresh = `__fresh__0${i}`;
     if (throughRepository(target)) {
-      const stored = { held, fresh, lines: mikroHeldLines(ref, agg, held, "      ") };
+      const stored = { held, fresh, lines: mikroHeldLines(ref, agg, ctx, held, "      ") };
       const gate = foreignGateLines(ref, target, "        ", WORK_USER);
       out.push(...repositoryProbe(target, values, valuesExpr(ref), stored, gate, "    "));
       return;
@@ -449,7 +453,7 @@ export function mikroRefAdmissionLines(
     out.push(
       `    const ${values} = ${valuesExpr(ref)};`,
       `    if (${values}.length > 0) {`,
-      ...mikroHeldLines(ref, agg, held, "      "),
+      ...mikroHeldLines(ref, agg, ctx, held, "      "),
       `      const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `      if (${fresh}.length > 0) {`,
       ...foreignGateLines(ref, target, "        ", WORK_USER),

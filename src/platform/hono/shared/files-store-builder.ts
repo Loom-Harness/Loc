@@ -45,10 +45,11 @@ import { partTableName } from "../../../ir/enrich/storage-names.js";
 import {
   derivedFileTables,
   type FilePath,
+  type FileRowKey,
   type FileStep,
   filePaths,
   fileTables,
-  partParentKey,
+  partRowKeys,
   type StoredFile,
 } from "../../../ir/plan/file-columns.js";
 import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
@@ -60,7 +61,6 @@ import type {
   EnrichedBoundedContextIR,
   SystemIR,
 } from "../../../ir/types/loom-ir.js";
-import { directParentName } from "../../../ir/util/containment-parent.js";
 import { tableOwnerName } from "../../../ir/util/inheritance.js";
 import { byIdRouteFind, isAlwaysDenyGate } from "../../../ir/util/read-gates.js";
 import { lines } from "../../../util/code-builder.js";
@@ -145,27 +145,27 @@ function candidateSelects({ agg, ctx }: Holder, sys: SystemIR, key: string): str
   const qualified = (table: string, schema: string | undefined): string =>
     `${schema ? `"${schema}".` : ""}"${table}"`;
   const owner = tableOwnerName(agg, ctx.aggregates);
-  return fileTables(agg, ctx, sys).map(({ name, schema, files, rows }) => {
+  return fileTables(agg, ctx, sys).flatMap(({ name, schema, files, rows }) => {
     const from = `from ${qualified(name, schema)} t`;
     const any = `(${files.map((f) => rowHolds(f, key)).join(" or ")})`;
-    if (rows.of === "root") return `select t.id as id ${from} where ${any}`;
+    if (rows.of === "root") return [`select t.id as id ${from} where ${any}`];
     if (rows.of === "stream")
-      return `select t.stream_id as id ${from} where t.stream_type = '${agg.name}' and ${any}`;
-    // Up through the parts to the column naming the root.
-    const joins: string[] = [];
-    let { parent, fk } = rows;
-    let alias = "t";
-    while (parent !== owner && parent !== agg.name) {
-      const part = agg.parts.find((p) => p.name === parent)!;
-      const next = `p${joins.length}`;
-      joins.push(
-        `join ${qualified(partTableName(part), schema)} ${next} on ${next}.id = ${alias}."${fk}"`,
-      );
-      alias = next;
-      fk = partParentKey(agg, part.name, ctx);
-      parent = directParentName(agg, part.name, owner);
-    }
-    return [`select ${alias}."${fk}" as id ${from}`, ...joins, `where ${any}`].join(" ");
+      return [`select t.stream_id as id ${from} where t.stream_type = '${agg.name}' and ${any}`];
+    // Up through the parts to the column naming the root, one way per owner a row may have.
+    const up = (keys: readonly FileRowKey[], alias: string, joins: readonly string[]): string[] =>
+      keys.flatMap(({ parent, fk }) => {
+        if (parent === owner || parent === agg.name) {
+          const set = keys.length > 1 ? ` and ${alias}."${fk}" is not null` : "";
+          return [
+            [`select ${alias}."${fk}" as id ${from}`, ...joins, `where ${any}${set}`].join(" "),
+          ];
+        }
+        const part = agg.parts.find((p) => p.name === parent)!;
+        const next = `p${joins.length}`;
+        const join = `join ${qualified(partTableName(part), schema)} ${next} on ${next}.id = ${alias}."${fk}"`;
+        return up(partRowKeys(agg, part.name, ctx), next, [...joins, join]);
+      });
+    return up(rows.keys, "t", []);
   });
 }
 

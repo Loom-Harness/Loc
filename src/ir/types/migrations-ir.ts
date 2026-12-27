@@ -172,8 +172,11 @@ export interface IndexShape {
  *  values still sitting in the table.  The check makes the value set part of
  *  the schema, so the ordinary check diff turns any change to it into a real
  *  migration step.  **Every backend carries this kind, Phoenix included** —
- *  it names one real column that exists on all five. */
-export type CheckKind = "voNullConsistent" | "enumValues";
+ *  it names one real column that exists on all five.
+ *
+ *  `partOwner` — exactly one owner key of a part's row is set, on the table of a part
+ *  several entities contain (`src/ir/plan/part-keys.ts`). */
+export type CheckKind = "voNullConsistent" | "enumValues" | "partOwner";
 
 /** A table-level `CHECK` constraint.  See {@link CheckKind} for what is
  *  emitted and which backends carry each kind. */

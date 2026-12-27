@@ -16,6 +16,7 @@ import {
 } from "../../../ir/plan/delivery.js";
 import { foldTables } from "../../../ir/plan/fold-parts.js";
 import { eventLogTable, hasStateRow } from "../../../ir/plan/index.js";
+import { CLAUSE_COLUMN, CLAUSE_PROP, type PartKeys, partKeys } from "../../../ir/plan/part-keys.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
 import {
   elementColumns,
@@ -43,11 +44,9 @@ import type { ColumnType } from "../../../ir/types/migrations-ir.js";
 import {
   columnNamed,
   columnOf,
-  ownerKeyColumn,
   referenceColumn,
   valueColumn,
 } from "../../../ir/util/column-name.js";
-import { directParentName } from "../../../ir/util/containment-parent.js";
 import { fkIndexedFields } from "../../../ir/util/fk-index-fields.js";
 import { onStoringEntities } from "../../../ir/util/index-column.js";
 import {
@@ -219,7 +218,7 @@ export function renderSchema(
           emitTable(
             part.name,
             part.fields,
-            directParentName(agg, part.name, owner),
+            partKeys(agg, part.name, owner),
             ctx,
             enumValues,
             idColumnKeys(part.fields, ctx),
@@ -290,7 +289,7 @@ export function renderSchema(
         emitTable(
           part.name,
           part.fields,
-          directParentName(agg, part.name, agg.name),
+          partKeys(agg, part.name, agg.name),
           ctx,
           enumValues,
           idColumnKeys(part.fields, ctx),
@@ -1026,7 +1025,8 @@ function emitValueCollectionTable(
 function emitTable(
   name: string,
   fields: FieldIR[],
-  parentName: string | undefined,
+  /** The keys of a part's row. */
+  keys: PartKeys | undefined,
   ctx: BoundedContextIR,
   enums: EnumValues,
   indexedColumns: Set<string>,
@@ -1052,15 +1052,15 @@ function emitTable(
     `export const ${options.constant ?? tsTableConst(name)} = ${tableFactory}("${tableName}", {`,
   );
   lines.push(`  id: ${drizzleIdColumn("id")}.primaryKey(),`);
-  if (parentName) {
-    // `.references()` mirrors the migration's `FOREIGN KEY … REFERENCES …
-    // ON DELETE CASCADE` so the Drizzle schema's relational metadata matches
-    // the DDL Loom emits.
-    const parentTableConst = tsTableConst(parentName);
+  // `.references()` mirrors the migration's `FOREIGN KEY … REFERENCES …
+  // ON DELETE CASCADE` so the Drizzle schema's relational metadata matches
+  // the DDL Loom emits.
+  for (const o of keys?.owners ?? []) {
     lines.push(
-      `  parentId: ${drizzleIdColumn(ownerKeyColumn(parentName))}.notNull().references(() => ${parentTableConst}.id, { onDelete: "cascade" }),`,
+      `  ${o.prop}: ${drizzleIdColumn(o.column)}${o.nullable ? "" : ".notNull()"}.references(() => ${tsTableConst(o.references)}.id, { onDelete: "cascade" }),`,
     );
   }
+  if (keys?.clauses) lines.push(`  ${CLAUSE_PROP}: ${T.text}("${CLAUSE_COLUMN}").notNull(),`);
   for (const f of fields) {
     lines.push(...columnLines(storedColumns(f, ctx, "tables"), enums));
   }
@@ -1080,14 +1080,19 @@ function emitTable(
   // root column referenced by a find.
   const indexEntries: string[] = [];
   const declared = new Set<string>();
-  if (parentName) {
-    // Index name keys off the real FK column (`<parent>_id`), matching the
-    // migration's `CREATE INDEX <table>_<parent>_id_idx`.
-    const parentKey = ownerKeyColumn(parentName);
-    declared.add(`${tableName}_${parentKey}_idx`);
+  for (const o of keys?.owners ?? []) {
+    // Named after the real FK column (`<parent>_id`), as the migration names it.
+    declared.add(`${tableName}_${o.column}_idx`);
     indexEntries.push(
-      `    ${lowerFirst(name)}${pascalize(snake(parentName))}IdIdx: ${T.index}("${tableName}_${parentKey}_idx").on(table.parentId),`,
+      `    ${lowerFirst(name)}${pascalize(snake(o.references))}IdIdx: ${T.index}("${tableName}_${o.column}_idx").on(table.${o.prop}),`,
     );
+    if (keys?.clauses && o.single.length > 0) {
+      const single = o.single.map((c) => `'${c}'`).join(", ");
+      declared.add(`${tableName}_${o.column}_single_uq`);
+      indexEntries.push(
+        `    ${lowerFirst(name)}${pascalize(snake(o.references))}IdSingleUq: ${T.uniqueIndex}("${tableName}_${o.column}_single_uq").on(table.${o.prop}, table.${CLAUSE_PROP}).where(${T.sql}\`${CLAUSE_COLUMN} IN (${single})\`),`,
+      );
+    }
   }
   for (const col of indexedColumns) {
     declared.add(`${tableName}_${referenceColumn(col)}_idx`);

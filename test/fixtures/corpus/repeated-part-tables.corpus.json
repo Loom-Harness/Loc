@@ -1,0 +1,6 @@
+{
+  "title": "One part type contained more than once by an aggregate stored as tables, and by the root and another part in every storage shape: each clause stores, changes and drops its own parts",
+  "doc": "language-reference/03-domain-modeling",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"]
+}

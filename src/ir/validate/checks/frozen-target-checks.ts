@@ -87,6 +87,7 @@ import type {
   BoundedContextIR,
   DeclaredSystemIR,
   DeployableIR,
+  EnrichedAggregateIR,
   ExprIR,
   StmtIR,
   SystemIR,
@@ -98,6 +99,7 @@ import { allUiBodies, eachContextBody, entryName } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { realtimeEventTypes } from "../../util/channels.js";
 import { isListPlusItem } from "../../util/collection-op-site.js";
+import { containmentsOfPart } from "../../util/containment-parent.js";
 import { registryContextName } from "../../util/current-tenant.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
@@ -107,6 +109,7 @@ import { hasListMembership } from "../../util/list-membership.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
 import { pagedRowRead, pagingControls, returnedListRead } from "../../util/paged-run.js";
 import { hasParamTerm } from "../../util/param-term.js";
+import { aggregateIsEventSourced, effectiveSavingShape } from "../../util/resolve-datasource.js";
 import { routedPagedRun } from "../../util/routed-handler.js";
 import { tenancySlot } from "../../util/row-scope.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
@@ -193,6 +196,18 @@ function loops(stmts: readonly StmtIR[]): boolean {
       found ||= n.kind === "for-each";
     });
   return found;
+}
+
+/** Whether some part of `agg` has several clauses that only its rows' keys tell apart, or
+ *  one in the root and one in another part. */
+function keysPartsByClause(agg: EnrichedAggregateIR): boolean {
+  if (agg.isAbstract || agg.builtin) return false;
+  const tables = !aggregateIsEventSourced(agg) && effectiveSavingShape(agg) === "relational";
+  return agg.parts.some((part) => {
+    const sites = containmentsOfPart(agg, part.name);
+    const mixed = sites.some((s) => s.nested) && sites.some((s) => !s.nested);
+    return sites.length > 1 && (tables || mixed);
+  });
 }
 
 function keywordNamedMembers(ctx: BoundedContextIR): ConstructUse[] {
@@ -484,6 +499,15 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           what: `commandHandler '${ctx.name}.${h.name}'`,
           source: `${ctx.name}/handler/${h.name}`,
         })),
+  },
+  "contains:repeated@aggregate": {
+    label: "a part type contained more than once",
+    backend: (ctx) =>
+      (ctx.aggregates as EnrichedAggregateIR[]).filter(keysPartsByClause).map((a) => ({
+        what: `aggregate '${a.name}'`,
+        source: `${ctx.name}/${a.name}`,
+        origin: a.origin,
+      })),
   },
   "decl:port@context": {
     label: "a `port`",

@@ -38,6 +38,7 @@ import {
   type MigrationChainUnit,
   migrationChains,
 } from "../ir/plan/migration-chains.js";
+import { CLAUSE_COLUMN, partKeys } from "../ir/plan/part-keys.js";
 import { resolveProjectionFill } from "../ir/plan/projection-fill.js";
 import { type FoldRowSeed, foldRowSeeds } from "../ir/plan/projection-fold.js";
 import {
@@ -118,7 +119,6 @@ import {
   valueColumn,
   withColumnNaming,
 } from "../ir/util/column-name.js";
-import { directParentOf } from "../ir/util/containment-parent.js";
 import { contextDatabase, databasesOf } from "../ir/util/databases.js";
 import { onStoringEntities } from "../ir/util/index-column.js";
 import {
@@ -5979,32 +5979,64 @@ function tableForPart(
   ownerName: string = parent.name,
 ): TableShape {
   const tableName = partTableName(part);
-  // A NESTED part (declared inside a sibling part — `Shipment contains label`)
-  // FKs to that sibling's table, not the aggregate root, so a collection nested
-  // below the root keeps its hierarchy instead of flattening every level onto
-  // the root (lossy: `labels.order_id` can't say which shipment owns a label).
-  // A root-level part resolves to `ownerName` (the root / TPH base), so existing
-  // single-level output is byte-identical.
-  const dp = directParentOf(parent, part.name);
-  const fkOwnerName = dp?.nested ? dp.name : ownerName;
-  const parentTable = tableNameFor(fkOwnerName);
-  const parentFk = ownerKeyColumn(fkOwnerName);
+  const { owners, clauses } = partKeys(parent, part.name, ownerName);
   const columns: ColumnShape[] = [
     { name: "id", type: idColumnType(), nullable: false },
-    { name: parentFk, type: idColumnType(), nullable: false },
+    ...owners.map((o) => ({ name: o.column, type: idColumnType(), nullable: o.nullable })),
+    ...(clauses ? [{ name: CLAUSE_COLUMN, type: { kind: "text" } as const, nullable: false }] : []),
   ];
-  const foreignKeys: FKShape[] = [{ column: parentFk, refTable: parentTable, onDelete: "cascade" }];
+  const foreignKeys: FKShape[] = owners.map((o) => ({
+    column: o.column,
+    refTable: tableNameFor(o.references),
+    onDelete: "cascade",
+  }));
   // A single containment (`contains label: Label`) holds at most one child
   // per parent, so its parent FK is UNIQUE: the database refuses a second
   // child instead of letting a backend that loads one part (has_one /
   // OneToOne / OwnsOne) read an arbitrary row.  A collection's FK is not.
-  const indexes: IndexShape[] = [
+  // Where one owner has several clauses, each single one is unique by itself.
+  const indexes: IndexShape[] = owners.flatMap((o): IndexShape[] => [
     {
-      name: `${tableName}_${parentFk}_idx`,
+      name: `${tableName}_${o.column}_idx`,
       table: tableName,
-      columns: [parentFk],
-      unique: dp?.single === true,
+      columns: [o.column],
+      unique: !clauses && o.single.length > 0,
     },
+    ...(clauses && o.single.length > 0
+      ? [
+          {
+            name: `${tableName}_${o.column}_single_uq`,
+            table: tableName,
+            columns: [o.column, CLAUSE_COLUMN],
+            unique: true,
+            predicate: `${CLAUSE_COLUMN} IN (${o.single.map(sqlStringLiteral).join(", ")})`,
+          },
+        ]
+      : []),
+  ]);
+  const keyChecks: DerivedCheck[] = [
+    ...(owners.length > 1
+      ? [
+          {
+            name: `${tableName}_owner`,
+            table: tableName,
+            columns: owners.map((o) => o.column),
+            kind: "partOwner" as const,
+            expression: `num_nonnulls(${owners.map((o) => `"${o.column}"`).join(", ")}) = 1`,
+          },
+        ]
+      : []),
+    ...(clauses
+      ? [
+          {
+            name: `${tableName}_${CLAUSE_COLUMN}_enum`,
+            table: tableName,
+            columns: [CLAUSE_COLUMN],
+            kind: "enumValues" as const,
+            expression: `"${CLAUSE_COLUMN}" IN (${clauses.map(sqlStringLiteral).join(", ")})`,
+          },
+        ]
+      : []),
   ];
 
   for (const f of part.fields) {
@@ -6034,6 +6066,7 @@ function tableForPart(
     indexes,
     checks: finalizeChecks(
       [
+        ...keyChecks,
         ...checksForFields(tableName, part.fields, types),
         ...enumChecksForFields(tableName, part.fields, types, enumLookup),
       ],
@@ -6446,6 +6479,15 @@ function finalizeChecks(
       continue;
     }
     seen.add(d.name);
+    if (d.kind === "partOwner") {
+      checks.push({
+        name: d.name,
+        table: d.table,
+        expression: d.expression as string,
+        kind: "partOwner",
+      });
+      continue;
+    }
     const nullable = cols.some((c) => c?.nullable === true);
     const column = d.columns[0] as string;
     checks.push({
