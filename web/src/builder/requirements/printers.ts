@@ -68,7 +68,7 @@ export function printSolutionText(spec: SolutionSpec): string {
   const items: string[] = [];
   if (spec.title !== undefined) items.push(`title: ${quote(spec.title)}`);
   if (spec.entitles.length > 0) {
-    items.push(`entitles [${spec.entitles.join(", ")}]`);
+    items.push(`entitles: [${spec.entitles.join(", ")}]`);
   }
   return block(`solution ${spec.name} for ${spec.forRequirement}`, items);
 }
@@ -85,7 +85,7 @@ export function printTestCaseText(spec: TestCaseSpec): string {
   const items: string[] = [];
   if (spec.title !== undefined) items.push(`title: ${quote(spec.title)}`);
   if (spec.covers.length > 0) {
-    items.push(`covers [${spec.covers.join(", ")}]`);
+    items.push(`covers: [${spec.covers.join(", ")}]`);
   }
   return block(`testCase ${spec.name} verifies ${spec.verifies}`, items);
 }

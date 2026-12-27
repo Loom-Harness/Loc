@@ -1044,8 +1044,7 @@ Solution:
     'solution' name=TraceId 'for' requirement=[Requirement:TraceId] '{'
         (
             ('title' ':' title=STRING ','?)
-          | ('entitles' '[' (entitles+=[Targetable:QualifiedName]
-                         (',' entitles+=[Targetable:QualifiedName])* ','?)? ']' ','?)
+          | ('entitles' ':' ('[' (entitles+=[Targetable:QualifiedName] (',' entitles+=[Targetable:QualifiedName])* ','?)? ']' | entitles+=[Targetable:QualifiedName]) ','?)
         )*
     '}';
 
@@ -1053,8 +1052,7 @@ TestCase:
     'testCase' name=TraceId 'verifies' requirement=[Requirement:TraceId] '{'
         (
             ('title' ':' title=STRING ','?)
-          | ('covers' '[' (covers+=[Targetable:QualifiedName]
-                       (',' covers+=[Targetable:QualifiedName])* ','?)? ']' ','?)
+          | ('covers' ':' ('[' (covers+=[Targetable:QualifiedName] (',' covers+=[Targetable:QualifiedName])* ','?)? ']' | covers+=[Targetable:QualifiedName]) ','?)
         )*
     '}';
 

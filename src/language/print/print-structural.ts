@@ -1429,7 +1429,7 @@ function printSolution(node: Solution): string {
   const items: string[] = [];
   if (node.title !== undefined) items.push(`title: ${quote(node.title)}`);
   if (node.entitles.length > 0) {
-    items.push(`entitles [${node.entitles.map((e) => e.$refText).join(", ")}]`);
+    items.push(`entitles: [${node.entitles.map((e) => e.$refText).join(", ")}]`);
   }
   return block(`solution ${node.name} for ${node.requirement.$refText}`, () => items);
 }
@@ -1438,7 +1438,7 @@ function printTestCase(node: TestCase): string {
   const items: string[] = [];
   if (node.title !== undefined) items.push(`title: ${quote(node.title)}`);
   if (node.covers.length > 0) {
-    items.push(`covers [${node.covers.map((c) => c.$refText).join(", ")}]`);
+    items.push(`covers: [${node.covers.map((c) => c.$refText).join(", ")}]`);
   }
   return block(`testCase ${node.name} verifies ${node.requirement.$refText}`, () => items);
 }

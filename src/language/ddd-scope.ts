@@ -525,8 +525,8 @@ export class DddScopeComputation extends DefaultScopeComputation {
       }
       // Traceability code references: every `Targetable` (each named
       // declaration of the model) is exported under its qualified
-      // dotted name so a Solution's `entitles [...]` / TestCase's
-      // `covers [...]` cross-references resolve through Langium's
+      // dotted name so a Solution's `entitles: [...]` / TestCase's
+      // `covers: [...]` cross-references resolve through Langium's
       // standard machinery.  Most of these (operations, fields, pages,
       // …) are not exported by the default computation at all, so there
       // is no duplication; aggregates / value-objects also keep their
