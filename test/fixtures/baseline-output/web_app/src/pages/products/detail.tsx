@@ -30,7 +30,7 @@ function UpdateProductDialog({ mutation, id, record }: { mutation: ReturnType<ty
   });
   const setOpen = (opening: boolean) => {
     if (opening) form.reset({ sku: record.sku, price: { ...record.price } });
-    setDraft(opening ? mutation.begin({ id, version: record.rowVersion }) : undefined);
+    setDraft(opening ? mutation.begin({ id, rowVersion: record.rowVersion }) : undefined);
   };
   return (
     <Dialog open={draft !== undefined} onOpenChange={setOpen}>

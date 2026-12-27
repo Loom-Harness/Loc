@@ -35,7 +35,7 @@ const bare = (status: number): Reply => ({ throws: new ApiError(status, "no", nu
 
 function drafting(
   replies: Reply[],
-  target: { id?: string; version?: number } = {},
+  target: { id?: string; rowVersion?: number } = {},
   repeatsForMs = REPEATS_FOR_MS,
 ) {
   const sent: Sent[] = [];
@@ -87,7 +87,7 @@ describe("a write draft", () => {
   });
 
   it("sends the record and the version it was opened with", async () => {
-    const { draft, sent } = drafting(["ok"], { id: "a", version: 3 });
+    const { draft, sent } = drafting(["ok"], { id: "a", rowVersion: 3 });
     await draft.send("x");
     expect(sent).toMatchObject([{ id: "a", version: '"3"' }]);
   });
@@ -120,7 +120,7 @@ describe("a write draft", () => {
   });
 
   it("says that the first save went through, and does not send the changed values", async () => {
-    const { draft, sent } = drafting([LOST, "first", "second"], { id: "a", version: 1 });
+    const { draft, sent } = drafting([LOST, "first", "second"], { id: "a", rowVersion: 1 });
     await outcome(draft.send("10"));
     expect(await outcome(draft.send("20"))).toBe("earlier: saved");
     expect(draft.earlier).toEqual({ saved: "first" });
@@ -135,7 +135,7 @@ describe("a write draft", () => {
   });
 
   it("sends the changed values once the server refuses the old ones", async () => {
-    const { draft, sent } = drafting([LOST, refusal(422), "ok"], { id: "a", version: 1 });
+    const { draft, sent } = drafting([LOST, refusal(422), "ok"], { id: "a", rowVersion: 1 });
     await outcome(draft.send("10"));
     expect(await draft.send("20")).toBe("ok");
     expect(sent.map((s) => [s.input, s.version])).toEqual([
@@ -176,7 +176,7 @@ describe("a write draft", () => {
   });
 
   it("takes the version from the saved record, when the save answers it", async () => {
-    const { draft, sent } = drafting([LOST, { rowVersion: 7 }, "ok"], { id: "a", version: 1 });
+    const { draft, sent } = drafting([LOST, { rowVersion: 7 }, "ok"], { id: "a", rowVersion: 1 });
     await outcome(draft.send("10"));
     expect(await outcome(draft.send("20"))).toBe("earlier: saved");
     await draft.send("20");

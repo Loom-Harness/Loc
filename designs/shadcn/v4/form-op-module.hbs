@@ -9,7 +9,7 @@ function {{opPascal}}{{aggregateName}}Dialog({ mutation, id{{#if recordVar}}, re
   const { fields: {{this.name}}Fields, append: append{{this.pascal}}, remove: remove{{this.pascal}} } = useFieldArray({ control: form.control, name: "{{this.name}}" });{{/each}}
   const setOpen = (opening: boolean) => {
     if (opening) form.reset({{{defaultValuesTs}}});
-    setDraft(opening ? mutation.begin({ id{{#if versioned}}, version: record.rowVersion{{/if}} }) : undefined);
+    setDraft(opening ? mutation.begin({ id{{#if versioned}}, rowVersion: record.rowVersion{{/if}} }) : undefined);
   };
   return (
     <Dialog open={draft !== undefined} onOpenChange={setOpen}>

@@ -26,7 +26,7 @@ import { REPEATS_FOR_MS, REQUEST_KEY_TAKEN, REQUEST_RUNNING } from "./draft.para
  *  its values come from where the server checks one. */
 export interface WriteTarget {
   readonly id?: string;
-  readonly version?: number;
+  readonly rowVersion?: number;
 }
 
 /** Sends one request about `to`, which has no `id` for a create; `headers` go with
@@ -109,7 +109,7 @@ export function openDraft<I, O>(
   { now = Date.now, repeatsForMs = REPEATS_FOR_MS } = {},
 ): Draft<I, O> {
   const to = target.id === undefined ? {} : { id: target.id };
-  let version = target.version;
+  let rowVersion = target.rowVersion;
   let sentOnce = false;
   let running: Promise<O> | undefined;
   let unanswered: Unanswered<I> | undefined;
@@ -121,7 +121,7 @@ export function openDraft<I, O>(
     try {
       const answer = await send(to, attempt.input, {
         [ATTEMPT_KEY]: attempt.key,
-        ...(version === undefined ? {} : { "If-Match": `"${version}"` }),
+        ...(rowVersion === undefined ? {} : { "If-Match": `"${rowVersion}"` }),
       });
       unanswered = undefined;
       return answer;
@@ -142,7 +142,7 @@ export function openDraft<I, O>(
 
   const submit = async (input: I): Promise<O> => {
     earlier = undefined;
-    if (!sentOnce) version ??= loadedVersion(to, input);
+    if (!sentOnce) rowVersion ??= loadedVersion(to, input);
     sentOnce = true;
     const open = unanswered;
     if (open !== undefined) {
@@ -159,7 +159,7 @@ export function openDraft<I, O>(
       if (!refused) {
         // Whatever anyone else has changed since is still refused: the version is
         // the one this save made, never the one on screen.
-        if (version !== undefined) version = versionMade(saved, version);
+        if (rowVersion !== undefined) rowVersion = versionMade(saved, rowVersion);
         earlier = { saved: saved as O };
         throw new EarlierSave("saved");
       }
