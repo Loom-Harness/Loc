@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Rewrites a model for the typed tenant field: the prelude's row field
 // `tenantId` becomes `tenant`, and a text tenant ("acme") becomes a fixed
-// registry id with a seeded registry row.
+// registry id.
 //
 // Every `tenantId` identifier in a file is classified from the parsed, macro
 // expanded model — never from the text around it:
@@ -16,13 +16,23 @@
 // from `TENANT_IDS` alone: a text tenant missing from the table is reported,
 // so two tenants can never collapse into one id.
 //
-// Usage:  node scripts/codemod-tenant-field.mjs [--dry-run] <file>…
+// A registry row is added only where the model needs one (`rowsNeeded`): no
+// foreign key ties a tenant id to a row, and a row nothing needs changes what
+// the registry's own reads answer.
+//
+// Usage:  node scripts/codemod-tenant-field.mjs [options] <file>…
 //   .ddd                  the full rewrite (needs `npm run build`)
-//   .json / .mjs / .ts    the value of `tenantId:` / `orgId:` keys only
+//   .json / .mjs / .ts    the value of `tenantId:` / `orgId:` keys; every
+//                         other mention of a tenant is listed
+//   .md, wire goldens     listed only
+// Options:
+//   --dry-run             write nothing
+//   --verbose             print the verdict on every `tenantId`
+//   --seed=always         a row for every tenant a tenancy model names
+//   --retype-claim        also type the `user { }` claim `<Registry> id`
 //
-// Exit code 2 when something is left open.
-//
-// Comments are never edited: their lines are listed.
+// Exit code 2 when something is left open.  Comments are never edited: their
+// lines are listed.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -260,6 +270,19 @@ function filler(prop, tenant) {
 const registryOf = (root) =>
   [...AstUtils.streamAst(root)].find((n) => n.$type === "TenancyBlock")?.registry?.ref;
 
+/** Does running this model depend on a tenant having a registry row?  A
+ *  `with currentTenant = …` block refuses a tenant with none, and a registry
+ *  tree (`organizationContext`) walks the rows.  A test that reads the
+ *  registry and expects a row seeds it already: no text tenant ever matched a
+ *  row's id. */
+function rowsNeeded(nodes) {
+  return nodes.some(
+    (n) =>
+      (n.$cstNode && n.$type === "WithStmt" && n.provider === "currentTenant") ||
+      (ast.isNameRef(n) && n.name === "organizationContext"),
+  );
+}
+
 /** The edit that seeds one registry row per used tenant the model has none for. */
 function seedEdit(root, text, tenants, notes) {
   const registry = registryOf(root);
@@ -300,6 +323,19 @@ function seedEdit(root, text, tenants, notes) {
   const at = registry.$cstNode.end;
   const body = lines.map((l) => `${pad}  ${l}\n`).join("");
   return [{ start: at, end: at, text: `\n\n${pad}seed default raw {\n${body}${pad}}` }];
+}
+
+/** `user { tenantId: string }` → `user { tenantId: Org id }`. */
+function retypeClaim(doc, claims, registry) {
+  const edits = [];
+  for (const n of AstUtils.streamAst(doc.parseResult.value)) {
+    if (n.$type === "UserField" && claims.has(n.name)) {
+      const t = n.type.$cstNode;
+      const to = `${registry.name} id${n.type.optional ? "?" : ""}`;
+      if (t.text !== to) edits.push({ start: t.offset, end: t.end, text: to });
+    }
+  }
+  return edits;
 }
 
 // ---------------------------------------------------------------------------
@@ -365,16 +401,23 @@ async function rewriteModel(file) {
       );
     }
   }
-  // A test with no `as { }` clause runs on the shared runner's claims, so the
-  // runner's tenant needs a row, unless the model seeds its own tenants.
   const nodes = [...AstUtils.streamAst(root)];
-  const runsAsRunner =
-    nodes.some((n) => n.$type === "TestE2E") && !nodes.some((n) => n.$type === "TestPrincipal");
-  const seedsTenants = nodes.some(
-    (n) => n.$type === "SeedRow" && n.aggregate?.ref === registryOf(root),
-  );
-  if (runsAsRunner && !seedsTenants) used.add("acme");
-  edits.push(...seedEdit(root, text, [...used].sort(), notes));
+  const registry = registryOf(root);
+  if (registry && (options.seed === "always" || rowsNeeded(nodes))) {
+    const seedsTenants = nodes.some((n) => n.$type === "SeedRow" && n.aggregate?.ref === registry);
+    // A test with no `as { }` clause runs on the shared runner's claims.
+    const runsAsRunner =
+      nodes.some((n) => n.$type === "TestE2E") && !nodes.some((n) => n.$type === "TestPrincipal");
+    if (runsAsRunner && !seedsTenants) used.add("acme");
+    for (const t of used) {
+      if (NO_ROW.has(t))
+        notes.push(`seed: needs rows and names ${JSON.stringify(t)}, which gets none`);
+    }
+    const rows = seedEdit(root, text, [...used].sort(), notes);
+    if (rows.length) notes.push("row added to the registry's seed");
+    edits.push(...rows);
+  }
+  if (registry && options.retypeClaim) edits.push(...retypeClaim(doc, claims, registry));
 
   // A `tenant` the author already declares on a tenant-owned aggregate would
   // collide with the renamed field.
@@ -398,24 +441,48 @@ const apply = (text, edits) =>
     .reduce((s, e) => s.slice(0, e.start) + e.text + s.slice(e.end), text);
 
 // ---------------------------------------------------------------------------
-// Runner claims and seed bodies (.json / .mjs / .ts)
+// Runner claims and seed bodies (.json / .mjs / .ts), and lists (.md, goldens)
 // ---------------------------------------------------------------------------
+
+/** Words that mean a tenant wherever they stand, and words that do only beside
+ *  one of the tenant spellings. */
+const PROPER = /\b(acme|globex|initech|umbrella|oscorp|pym)\b/g;
+const COMMON = /(["'`])(beta|other|root|support|none)\1/g;
+
+const listOnly = (file) => file.endsWith(".md") || /wire-golden|frozen-output/.test(file);
+
+/** Every line a person has to look at: a tenant name, or the old spelling. */
+function handList(text) {
+  const notes = [];
+  text.split("\n").forEach((line, i) => {
+    const names = [...line.matchAll(PROPER)].map((m) => m[1]);
+    if (/tenant|orgId/i.test(line)) names.push(...[...line.matchAll(COMMON)].map((m) => m[2]));
+    const old = /\btenantId\b/.test(line);
+    if (names.length === 0 && !old) return;
+    const what = [...new Set(names)].concat(old ? [OLD] : []);
+    notes.push(`${i + 1}: hand ${what.join(" ")}`);
+  });
+  return notes;
+}
 
 function rewriteClaimValues(file) {
   const text = fs.readFileSync(file, "utf8");
   const notes = [];
-  const out = text.replace(
-    /((?:"(?:tenantId|orgId)"|\b(?:tenantId|orgId))\s*:\s*)(["'])([^"'\n]*)\2/g,
-    (all, key, quote, value) => {
-      if (value === "" || uuidLike.test(value)) return all;
-      const id = TENANT_IDS[value];
-      if (!id) {
-        notes.push(`text tenant ${JSON.stringify(value)} has no id`);
-        return all;
-      }
-      return `${key}${quote}${id}${quote}`;
-    },
-  );
+  const out = listOnly(file)
+    ? text
+    : text.replace(
+        /((?:"(?:tenantId|orgId)"|\b(?:tenantId|orgId))\s*:\s*)(["'])([^"'\n]*)\2/g,
+        (all, key, quote, value) => {
+          if (value === "" || uuidLike.test(value)) return all;
+          const id = TENANT_IDS[value];
+          if (!id) {
+            notes.push(`text tenant ${JSON.stringify(value)} has no id`);
+            return all;
+          }
+          return `${key}${quote}${id}${quote}`;
+        },
+      );
+  notes.push(...handList(out));
   return { text, out, notes, verdicts: [] };
 }
 
@@ -424,6 +491,10 @@ function rewriteClaimValues(file) {
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
 const verbose = args.includes("--verbose");
+const options = {
+  seed: args.includes("--seed=always") ? "always" : "needed",
+  retypeClaim: args.includes("--retype-claim"),
+};
 let open = false;
 for (const file of args.filter((a) => !a.startsWith("--"))) {
   const r = file.endsWith(".ddd") ? await rewriteModel(file) : rewriteClaimValues(file);
@@ -431,7 +502,7 @@ for (const file of args.filter((a) => !a.startsWith("--"))) {
   console.log(`${changed ? "write" : "same "} ${file}`);
   if (verbose) for (const v of r.verdicts) console.log(`    ${v.line}: ${v.v} — ${v.why}`);
   for (const n of r.notes) console.log(`    ${n}`);
-  if (r.notes.some((n) => !/comment|kept/.test(n))) open = true;
+  if (r.notes.some((n) => !/comment|kept|: hand |^row added/.test(n))) open = true;
   if (changed && !dryRun) fs.writeFileSync(file, r.out);
 }
 process.exitCode = open ? 2 : 0;

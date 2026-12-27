@@ -59,10 +59,6 @@ system TenantOwned {
       aggregate Organization is optimisticallyConcurrent, has crud {
         name: string
       }
-
-      seed default raw {
-        Organization acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
-      }
       // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Organization requires currentUser.role == admin || currentUser.role == agent }
     }
