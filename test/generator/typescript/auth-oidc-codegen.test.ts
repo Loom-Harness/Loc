@@ -328,8 +328,9 @@ describe("hono OIDC turnkey auth — codegen", () => {
     expect(httpIndex).toContain('app.route("/api/auth", authRoutes());');
     const mw = findFile(files, /auth\/middleware\.ts$/);
     // Only the redirect endpoints bypass auth; /api/auth/me stays protected.
-    expect(mw).toContain('"GET /api/auth/login"');
-    expect(mw).not.toContain('"GET /api/auth/me"');
+    const anonymous = mw.split("\n").find((l) => l.includes("const ANONYMOUS_ROUTES"));
+    expect(anonymous).toContain('"GET /api/auth/login"');
+    expect(anonymous).not.toContain('"GET /api/auth/me"');
   });
 
   it("without an auth{} block keeps the dev stub and emits /auth/me but no OIDC", async () => {

@@ -7,7 +7,6 @@
 // the api answers that the session is now another's.
 
 import type { StoreIR } from "../../ir/types/loom-ir.js";
-import { snake, upperFirst } from "../../util/naming.js";
 import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 import { storeStorageKey } from "../../util/system-namespace.js";
 import { storeHookName } from "./store-builder.js";
