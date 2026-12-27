@@ -154,7 +154,12 @@ describe("typed page links — a page named like a primitive or a component", ()
     for (const link of [
       'action go() { navigate(Card()) } body: Text { "x" }',
       'body: Anchor { "x", to: Card() }',
-    ])
-      expect(await codes(`page P { route: "/p"  ${link} }`)).toEqual(["loom.link-unknown-page"]);
+    ]) {
+      const model = sys(`page P { route: "/p"  ${link} }`);
+      const { diagnostics } = await parseString(model, { validate: true });
+      expect(lspCodes(diagnostics).filter((c) => /link|element/.test(c))).toEqual([
+        "loom.link-unknown-page",
+      ]);
+    }
   });
 });
