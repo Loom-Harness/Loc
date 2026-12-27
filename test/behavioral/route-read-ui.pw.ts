@@ -72,6 +72,26 @@ test("each submit attempt names itself with its own Idempotency-Key", async ({ p
   expect(keys[0]).not.toBe(keys[1]);
 });
 
+test("pressing Create again after a lost answer saves the record once", async ({ page }) => {
+  const title = `Lost ${Date.now()}`;
+  let lost = 0;
+  await page.route("**/api/tickets", async (route) => {
+    if (route.request().method() !== "POST" || lost > 0) return route.continue();
+    // The server saves it, and the connection breaks before the answer arrives.
+    lost = (await route.fetch()).status();
+    await route.abort("connectionreset");
+  });
+  await page.goto("/tickets/new");
+  await page.getByTestId("tickets-new-input-title").fill(title);
+  await page.getByTestId("tickets-new-submit").click();
+  await expect(page.getByTestId("tickets-new-error")).toBeVisible();
+  expect(lost).toBe(201);
+  await page.getByTestId("tickets-new-submit").click();
+  await expect(page).not.toHaveURL(/\/tickets\/new$/);
+  const { items } = await (await page.request.get("/api/tickets?pageSize=100")).json();
+  expect(items.filter((t: { title: string }) => t.title === title)).toHaveLength(1);
+});
+
 test("an unwritten hand-written component renders a placeholder listing its props", async ({
   page,
 }) => {
