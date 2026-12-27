@@ -72,6 +72,22 @@ system ActionUi {
         Text { string(runs), testid: "runs" }
       }
     }
+    page Loaded(id: Seat id) {
+      route: "/loaded/:id"
+      use seat = DeskApi.getSeatById(id: id)
+      state { said: string = "nothing" }
+      action take() {
+        match await DeskApi.claimSeat(id: seat.data.id, mode: "ok") {
+          Seat s => { said := `took {s.name}` }
+          else => { said := "refused" }
+        }
+      }
+      body: Stack {
+        Text { seat.data.name, testid: "name" },
+        Button { "Take", onClick: take, testid: "take" },
+        Text { said, testid: "said" }
+      }
+    }
     page Home { route: "/" body: Text { "desk" } }
   }
 
