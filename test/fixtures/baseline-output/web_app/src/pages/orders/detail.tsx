@@ -179,7 +179,7 @@ function UpdateOrderDialog({ mutation, id, record }: { mutation: ReturnType<type
   });
   const setOpen = (opening: boolean) => {
     if (opening) form.reset({ customerId: record.customerId, status: record.status, placedAt: record.placedAt });
-    setDraft(opening ? mutation.begin({ id, version: record.rowVersion }) : undefined);
+    setDraft(opening ? mutation.begin({ id, rowVersion: record.rowVersion }) : undefined);
   };
   return (
     <Dialog open={draft !== undefined} onOpenChange={setOpen}>
