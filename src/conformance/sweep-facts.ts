@@ -24,15 +24,16 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
+import {
+  declaredInstanceReadGates,
+  declaredProjectionReadGates,
+} from "../ir/util/declared-read-gates.js";
 import { hasObservers } from "../ir/util/has-observers.js";
 import { fieldMask } from "../ir/util/mask-of.js";
 import { declaredRoleGrants } from "../ir/util/role-names.js";
 import { aggregatesAskedByScopes } from "../ir/util/scope-asks.js";
-import {
-  classifyTenantStance,
-  eventOrg,
-  TENANT_OWNED_TENANT_ID_FIELD,
-} from "../ir/util/tenant-stance.js";
+import { tenantField } from "../ir/util/tenant-field.js";
+import { classifyTenantStance, eventOrg } from "../ir/util/tenant-stance.js";
 import { walkExprChildren, walkWorkflowStmtsDeep } from "../ir/util/walk.js";
 import { API_BASE_PATH } from "../util/api-base.js";
 import { ACCESS_RECORD, AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
@@ -125,6 +126,8 @@ export interface TableFacts {
    *  sweep may run in a process that never read it. */
   readonly segment: string;
   readonly ownership: RowOwnership;
+  /** The field that holds the tenant a row belongs to. */
+  readonly rowTenant?: string;
   readonly crossTenant?: CrossTenant;
   readonly reach?: RowReach;
   readonly shares?: RowShares;
@@ -237,11 +240,13 @@ export function sweepFacts(
       if (reach?.read?.length && agg.parts.length > 0) {
         notJudged.push(`${agg.name}: row rules on its parts, which hold no field of their root`);
       }
+      const tenant = tenantField(agg);
       tables.push({
         owner: agg.name,
         table,
         segment: routeSegmentFor(agg.name),
         ownership,
+        ...(tenant ? { rowTenant: tenant.name } : {}),
         ...(crossTenant ? { crossTenant } : {}),
         ...(reach ? { reach } : {}),
         ...(shares ? { shares } : {}),
@@ -276,13 +281,13 @@ export function sweepFacts(
     }
     for (const wf of ctx.workflows) {
       tables.push(workflowTable(sys, ctx, wf));
-      if (wf.instanceReadGate) predicates.push(wf.instanceReadGate);
+      predicates.push(...declaredInstanceReadGates(wf));
       for (const c of wf.creates) predicates.push(...requiresOf(c.statements));
     }
     for (const p of ctx.projections) {
       if (p.handlers.length === 0) continue;
       tables.push(foldTable(sys, contexts, p));
-      if (p.query?.requires) predicates.push(p.query.requires);
+      predicates.push(...declaredProjectionReadGates(p));
     }
     for (const h of [...ctx.commandHandlers, ...ctx.queryHandlers]) {
       predicates.push(...requiresOf(h.statements));
@@ -477,7 +482,7 @@ function workflowTable(sys: SystemIR, ctx: BoundedContextIR, wf: WorkflowIR): Ta
     segment: snake(wf.name),
     ownership: owned ? "tenant" : "shared",
     ...(events.length > 0 || wf.subscriptions.length > 0 ? { byEvents: true as const } : {}),
-    read: wf.instanceReadGate ? [wf.instanceReadGate] : [],
+    read: declaredInstanceReadGates(wf),
     hidden: hiddenColumns(wf.stateFields, sys, ctx.valueObjects),
   };
 }
@@ -500,7 +505,7 @@ function foldTable(
     segment: snake(p.name),
     ownership: sys.tenancy && !orgless ? "tenant" : "shared",
     byEvents: true,
-    read: p.query?.requires ? [p.query.requires] : [],
+    read: declaredProjectionReadGates(p),
     hidden: hiddenColumns(
       p.stateFields,
       sys,
@@ -522,8 +527,9 @@ function hiddenColumns(
   sys: SystemIR,
   valueObjects: readonly ValueObjectIR[],
 ): HiddenColumn[] {
+  const tenant = tenantField({ fields });
   return fields.flatMap((f) => {
-    if (sys.tenancy && f.name === TENANT_OWNED_TENANT_ID_FIELD) return [];
+    if (sys.tenancy && f === tenant) return [];
     const never = f.access === "secret" || f.access === "internal";
     const seenWhen = fieldMask(f);
     if (!never && !seenWhen) return voHiddenColumns(f.name, f.type, valueObjects);

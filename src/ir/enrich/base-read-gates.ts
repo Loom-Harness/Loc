@@ -7,6 +7,7 @@
 // passes that put those gates on the finds.
 
 import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../types/loom-ir.js";
+import { loweredFind } from "../types/lowered.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { sameExpr, serviceReadAggregates } from "./policy-read-gates.js";
 
@@ -15,9 +16,10 @@ export function applyBaseReadGates<C extends BoundedContextIR>(ctx: C): C {
     const out: WorkflowStmtIR[] = [];
     for (const sub of ctx.aggregates) {
       if (sub.isAbstract || sub.extendsAggregate !== base) continue;
-      const gate: ExprIR | undefined = ctx.repositories
+      const all = ctx.repositories
         .find((r) => r.aggregateName === sub.name)
-        ?.finds.find((f) => f.name === "all")?.requires;
+        ?.finds.find((f) => f.name === "all");
+      const gate = loweredFind(all)?.requires;
       if (gate)
         out.push({
           kind: "requires",

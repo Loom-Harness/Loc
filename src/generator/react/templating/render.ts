@@ -21,6 +21,7 @@
 import type { BoundedContextIR, PageIR, ThemeIR } from "../../../ir/types/loom-ir.js";
 import { sessionTexts } from "../../_frontend/auth-ui.js";
 import type { LoadedPack } from "../../_packs/loader.js";
+import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
 import { currentUserBinding } from "../public-pages.js";
 import { unshadowPages } from "../walker/shadowing.js";
@@ -52,7 +53,8 @@ interface SessionBinding {
   readonly line: string;
 }
 
-/** Render `src/App.tsx` — routing + provider chain + sidebar. */
+/** Render `src/App.tsx` — routing + provider chain + sidebar — and say whether it
+ *  imports `src/lib/page-per-path.tsx`. */
 export function renderAppShell(
   aggs: readonly import("./preparers/app-shell.js").AppShellAggregate[],
   workflows: readonly { readonly name: string }[],
@@ -145,7 +147,7 @@ export function renderAppShell(
   /** Set on a ui with public pages; `shell` when one of them renders in the
    *  generated shell. */
   publicPages: { shell: boolean; liveVisitors: boolean } | undefined = undefined,
-): string {
+): { app: string; importsPagePerPath: boolean } {
   const shellVisitors = uiFrame === undefined && (publicPages?.shell ?? false);
   const vm = prepareAppShellVM(
     aggs,
@@ -166,6 +168,7 @@ export function renderAppShell(
     localeSwitchable,
     subframes?.routes ?? [],
     shellVisitors,
+    !isBuiltinFrozenPack(pack.manifest?.name),
   );
   // Each layout binds `currentUser` when its markup reads it.  The generated
   // shell under a public page always does: it offers Sign in or Sign out.
@@ -240,10 +243,13 @@ export function renderAppShell(
       (subframes?.layouts ?? []).some((l) => l.usesNavigate),
     routerPackage: ROUTER_PACKAGE,
   });
-  return unshadowPages(
-    app,
-    vm.lazyPages.map((p) => p.specifier),
-  );
+  return {
+    app: unshadowPages(
+      app,
+      vm.lazyPages.map((p) => p.specifier),
+    ),
+    importsPagePerPath: vm.importsPagePerPath ?? false,
+  };
 }
 
 /** Render `src/main.tsx` — provider chain + React-Query client.

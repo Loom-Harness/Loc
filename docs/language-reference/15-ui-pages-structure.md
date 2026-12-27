@@ -264,6 +264,8 @@ A component with no `body:` (and no `extern from "…"`) is rejected by `loom.co
 
 A `state { … }` block declares reactive local fields (`name: Type = init`); `derived name: Type = Expr` is a computed read; writes use `:=`. Each lowers to the framework's native reactivity primitive — and that mapping **is** the cross-framework divergence.
 
+A page's state belongs to its path. When a parameter of the path changes (`/orders/1` to `/orders/2`), React with the `shadcn` pack opens the page anew: `state` is back at its initial values, forms are empty and dialogs are closed, so nothing typed for one record is saved on another. A changed query string keeps the state, and a [`store`](#store--shared-client-state-with-a-lifetime) outlives both.
+
 ```ddd
 page Counter {
   route: "/counter"

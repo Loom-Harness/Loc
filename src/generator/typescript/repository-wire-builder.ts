@@ -27,7 +27,7 @@ import { readOnlyRow } from "./gates-builder.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { tsProvSibling } from "./prov-names.js";
 import { recordsRow } from "./read-record.js";
-import { renderTsExpr } from "./render-expr.js";
+import { renderModuleExpr } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -74,7 +74,7 @@ export function redactWire(
   for (const f of plan.fields) {
     // `maskUnless` is a `currentUser`-only predicate; render it with the bare
     // `currentUser` param in scope.  Guard the null caller before evaluating.
-    const pred = renderTsExpr(f.pred, { thisName: "this", principalExpr: "currentUser" });
+    const pred = renderModuleExpr(f.pred, { thisName: "this", principalExpr: "currentUser" });
     out.push(`${indent}if (!(currentUser !== null && (${pred}))) ${target}.${f.name} = null;`);
   }
   for (const c of plan.nested) {
@@ -110,7 +110,7 @@ function maskedValue(name: string, value: string, plan: WireMaskPlan | undefined
 
 /** Whether the caller satisfies the mask `pred`, as a serializer asks it. */
 export function maskPasses(pred: ExprIR): string {
-  return `currentUser !== null && (${renderTsExpr(pred, { thisName: "this", principalExpr: "currentUser" })})`;
+  return `currentUser !== null && (${renderModuleExpr(pred, { thisName: "this", principalExpr: "currentUser" })})`;
 }
 
 export function wireProjectionEntity(

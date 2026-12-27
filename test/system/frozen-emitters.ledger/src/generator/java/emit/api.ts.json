@@ -1,6 +1,6 @@
 {
-  "kind": "byte-identical",
-  "why": "the urlStyle clause is gone, so an operation's URL segment is its name; no output changes",
-  "reviewUntil": "2027-01-26",
-  "hash": "c600e60e2b045e0e038f2b36479144690cf5120b0f66c961162b43cfb147df1d"
+  "kind": "flow-through",
+  "why": "An operation's request type and operationId are read from its declared record (#7750), under readable generated names (#8267-#8269, #8601): the changes already declared here. On top, byte-identical: the read gates left the public find, projection-query and workflow types; each read takes the same value from findLadder/projectionLadder (#8505). The urlStyle clause is gone, so an operation's URL segment is its name.",
+  "reviewUntil": "2027-01-25",
+  "hash": "f6da24d2a198e4e1e345f161187078b921d8142b54c180ed4ca098fbd18dc56b"
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExprIR, FindIR, RepositoryIR } from "../../../src/ir/types/loom-ir.js";
+import { loweredFind } from "../../../src/ir/types/lowered.js";
 import { listReadFind, listReadGate } from "../../../src/ir/util/read-gates.js";
 
 // The aggregate's canonical LIST read and the `requires` gate on it.
@@ -89,6 +90,6 @@ describe("listReadGate — the gate three backends were not reading", () => {
     // derivation exists to prevent.
     const g = gateExpr("admin-only");
     const r = repo([find("byStatus", gateExpr("other")), find("all", g)]);
-    expect(listReadGate(r)).toBe(listReadFind(r)?.requires);
+    expect(listReadGate(r)).toBe(loweredFind(listReadFind(r))?.requires);
   });
 });

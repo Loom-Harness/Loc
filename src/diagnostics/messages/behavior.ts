@@ -58,6 +58,13 @@ export const messages = {
   "loom.ignoring-create-event-log": (p: { name: unknown; aggName: unknown }) =>
     `'${p.name}': '${p.aggName}' is stored as an event log, and a create cannot skip its ` +
     "stamps there. Remove the 'ignoring' clause.",
+  "loom.ignoring-read-after-write": (p: { where: unknown; read: unknown; after: unknown }) =>
+    `${p.where} has already written ('${p.after}') when ${p.read} across tenants.  A read with ` +
+    `\`ignoring tenantOwned\` sees committed rows only, so it comes before the first write: ` +
+    `read first, keep the answer in a \`let\`, then write.`,
+  "loom.ignoring-read-after-write#loop": (p: { where: unknown; read: unknown; after: unknown }) =>
+    `A second round of the loop in ${p.where} has already written ('${p.after}' in the first) when ` +
+    `${p.read} across tenants.  Such a read sees committed rows only: read once before the loop.`,
   "loom.ignoring-send": (p: { record: unknown }) =>
     `'send ${p.record} { … }' cannot take 'ignoring': the handler that runs is another unit's. ` +
     "Carry the values as fields of the command and write 'ignoring' on that handler's create " +

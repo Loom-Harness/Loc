@@ -86,6 +86,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import type { LoweredWorkflowIR } from "../types/lowered.js";
 import { macroNameOf } from "../types/origin.js";
 import { renamedBindings } from "./body-names.js";
 import { lowerCallableParams } from "./callable-params.js";
@@ -210,7 +211,9 @@ export function lowerWorkflow(wf: Workflow, env: Env, ctx: BoundedContext): Work
     // no value at evaluation time.  The bare env leaves `currentUser` (and
     // constants) as the only things in scope, which is exactly the contract
     // `loom.workflow-gate-not-current-user` enforces.
-    ...(wf.gate ? { instanceReadGate: lowerExpr(wf.gate, env) } : {}),
+    ...(wf.gate
+      ? ({ instanceReadGate: lowerExpr(wf.gate, env) } satisfies Partial<LoweredWorkflowIR>)
+      : {}),
     origin: originFor(wf),
   };
 }

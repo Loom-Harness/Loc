@@ -10,7 +10,6 @@ import {
   validateApiHttpStatuses,
   validateApplicationHandlers,
   validateDeployableOrigins,
-  validateRouteBuiltinPaths,
   validateRoutes,
   validateServedApiContexts,
   validateServedRouteDuplicates,
@@ -57,6 +56,7 @@ import {
 import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
+import { validateLateWidenedReads } from "./checks/late-widened-read-checks.js";
 import { validateLoopGateImplication } from "./checks/loop-gate-implication-checks.js";
 import {
   validateBrokerEventMasks,
@@ -85,6 +85,7 @@ import { validateOrglessGates } from "./checks/orgless-gate-checks.js";
 import { validatePagedParamNames } from "./checks/paged-param-checks.js";
 import { validatePermissionRefs } from "./checks/permission-ref-checks.js";
 import { validatePersistedCollectionPositions } from "./checks/persisted-collection-checks.js";
+import { validatePlatformPaths } from "./checks/platform-path-checks.js";
 import { validatePortBindings, validatePortContext } from "./checks/port-checks.js";
 import { validateProjections } from "./checks/projection-checks.js";
 import { validateProjectionForeignSources } from "./checks/projection-foreign-source-checks.js";
@@ -130,6 +131,7 @@ import {
   validateSensitiveServed,
   validateSensitivityCatalogue,
 } from "./checks/sensitivity-checks.js";
+import { validateServicePrincipalGates } from "./checks/service-principal-gate-checks.js";
 import { validateSessionEffectAuth } from "./checks/session-effect-checks.js";
 import { validateSnapshotCalls } from "./checks/snapshot-checks.js";
 import { validateStores } from "./checks/store-checks.js";
@@ -363,7 +365,6 @@ function validateLoomModelIn(
     validateUnservedApis(sys, diags);
     validateServedApiContexts(sys, diags);
     validateServedRouteDuplicates(sys, diags);
-    perTenancy(sys, diags, validateRouteBuiltinPaths);
     validateRateLimitReach(sys, diags);
     // A custom `design:` pack is loaded and checked here, when the host can
     // read it — the loader would otherwise be the first to find its defects.
@@ -422,6 +423,7 @@ function validateLoomModelIn(
     warnExperimentalTargets(sys, diags);
     perTenancy(sys, diags, validateBrokerEventMasks);
     perTenancy(sys, diags, validateAnonymousRoutes);
+    validatePlatformPaths(sys, diags);
     perTenancy(sys, diags, validateDisclosures);
     perTenancy(sys, diags, validateAnonymousPrincipalReads);
     validateLiveViewHoisting(sys, diags);
@@ -616,11 +618,14 @@ function validateLoomModelIn(
       reactorReach(rawSystemOf.get(c)),
       member?.context === c ? member.aggregate.name : undefined,
     );
+    validateServicePrincipalGates(withReadsBeforeWrites(c, live), host, diags);
     validateSeedGates(c, diags);
     validateObserverGates(c, diags);
     // `ignoring tenantOwned` widens a read; it admits no write outside a
     // tenant block.
     validateCrossTenantWrites(c, diags);
+    // Such a read sees committed rows only, so it comes before the first write.
+    validateLateWidenedReads(c, host, diags);
     validateCurrentUserScope(c, diags);
     validateFieldDefaults(c, diags);
     validateContainmentCycles(c, diags);
@@ -646,7 +651,7 @@ function validateLoomModelIn(
     validateEventSourcedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateProvenancedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateFieldMask(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
-    validateMaskSinks(c, diags);
+    validateMaskSinks(c, systemOfContext.get(c), diags);
     validateMaskedRefusals(c, systemOfContext.get(c), diags);
     validateMaskedRowPredicates(c, systemOfContext.get(c), diags);
     validateSecretFilters(c, systemOfContext.get(c), diags);

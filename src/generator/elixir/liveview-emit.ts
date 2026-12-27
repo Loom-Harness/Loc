@@ -316,7 +316,7 @@ export function emitLiveViewPages(args: {
       // `defdelegate`, which carries no gate of its own, so without it a
       // direct navigation to `/<aggs>/<id>` rendered a record the HTTP route
       // 403s.
-      const byIdGate = byIdRouteFind(repo)?.requires;
+      const [byIdGate] = ladderPredicates(findLadder(byIdRouteFind(repo)));
       // The synthesised denyByDefault gate (M-T3.19) must not render as the
       // literal `false` — see `renderGateCondition`.
       const renderGate = (gate: ExprIR): { expr: string; usesUser: boolean } => ({
