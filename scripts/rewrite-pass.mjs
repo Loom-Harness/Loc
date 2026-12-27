@@ -47,7 +47,15 @@ export const STEPS = [
     script: "scripts/codemod-resources-clause.mjs",
     files: () => mentions(tracked(/\.(ddd|md|mjs|tsx?)$/), /\bdataSources\s*:/),
   },
-  { id: "header-settings", waits: "TC4's codemod (#5826)" },
+  {
+    id: "header-settings",
+    script: "scripts/codemod-header-settings.mjs",
+    files: () =>
+      mentions(
+        tracked(/\.(ddd|ddd\.txt|md|mjs|tsx?)$/),
+        /transactional|keyed by|keyed-by|\bisolation\s*\(/,
+      ),
+  },
   // Changes schema names, so it lands with the tenant step's re-mint.
   { id: "schema", waits: "ARCHB10's rewrite (#8878)" },
 ];
