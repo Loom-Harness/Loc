@@ -610,10 +610,10 @@ queryHandler BoardRow(q: BoardRow): AccountBoard {
 ::: tabs backend
 == node
 ```ts
-// <api>/routes.ts — readers and the wire step exported from host/projections.ts
-const one = await readAccountBoardRow(work, accountId);
-if (!one) throw new AggregateNotFoundError(`AccountBoard ${accountId} not found`);
-return c.json(accountBoardWire(one) as unknown, 200);
+// <context>/dispatch.ts — reader and serializer exported from host/projections.ts
+const one = await readAccountBoardRow(work, q.accountId);
+if (!one) throw new AggregateNotFoundError(`AccountBoard ${q.accountId} not found`);
+return accountBoardWire(one);
 ```
 == dotnet
 ```csharp
@@ -652,6 +652,24 @@ with {:ok, one} <- (case Ledger.ProjectionReads.account_board_row(account_id) do
 end
 ```
 ::: end
+
+A body that computes on the row reads its values, as it reads an aggregate's: an `internal` column too, and a `mask unless` one under the mask flow (`requires`, a branch, or `exposed(…)`).
+
+```ddd
+query BoardEntries { accountId: Account id }
+queryHandler BoardEntries(q: BoardEntries): int {
+  let one = AccountBoard.get(q.accountId)
+  return one.entries * 10
+}
+```
+
+```ts
+// node — <context>/dispatch.ts; accountBoardValue is in host/projections.store.ts
+const oneRow = await readAccountBoardRow(work, q.accountId);
+if (!oneRow) throw new AggregateNotFoundError(`AccountBoard ${q.accountId} not found`);
+const one = accountBoardValue(oneRow);   // { entries: row.entries!, charged: new Decimal(row.charged!), … }
+return one.entries * 10;                 // with the int range check
+```
 
 A `let` over a `T?` read, read behind its guard:
 
