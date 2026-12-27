@@ -1046,15 +1046,22 @@ async function runSkeleton(
       return { path: (inside ? rel : path.basename(p)).split(path.sep).join("/"), text };
     })
     .sort((a, b) => a.path.localeCompare(b.path));
-  const bundle = renderSkeleton({
-    files: rendered.files,
-    sys: deployableView(sys, sys.deployables.find((d) => d.name === deployable)!),
-    deployable,
-    sources,
-    migrations: rendered.deployableMigrations.get(deployable) ?? [],
-    entry: path.basename(file),
-    form: options.form ?? "a",
-  });
+  let bundle: ReadonlyMap<string, string>;
+  try {
+    bundle = renderSkeleton({
+      files: rendered.files,
+      sys: deployableView(sys, sys.deployables.find((d) => d.name === deployable)!),
+      deployable,
+      sources,
+      migrations: rendered.deployableMigrations.get(deployable) ?? [],
+      entry: path.basename(file),
+      form: options.form ?? "a",
+    });
+  } catch (err) {
+    if (!(err instanceof SkeletonTargetError)) throw err;
+    console.error(`${file}: ${err.message}`);
+    process.exit(1);
+  }
   const escaped = firstEscape(outDir, bundle.keys());
   if (escaped !== undefined) {
     console.error(`Refusing to write '${escaped}': path escapes the output directory ${outDir}.`);

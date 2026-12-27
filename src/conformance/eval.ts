@@ -12,6 +12,7 @@
 
 import type { ExprIR } from "../ir/types/loom-ir.js";
 import { walkExprDeep } from "../ir/util/walk.js";
+import { onEveryRun } from "./run-text.js";
 
 /** Thrown for a node the evaluator has no arm for. */
 class Undecidable extends Error {}
@@ -76,7 +77,13 @@ function evalExpr(e: ExprIR, env: EvalEnv): unknown {
     case "member": {
       const recv = evalExpr(e.receiver, env);
       if (recv === null || recv === undefined) return null;
+      if (typeof recv === "string" && e.member === "length") {
+        const length = onEveryRun(recv, (sent) => [...sent].length);
+        if (length === undefined) throw new Undecidable("the length of a text the run fills in");
+        return length;
+      }
       if (typeof recv !== "object") throw new Undecidable(`.${e.member} of a scalar`);
+      if (Array.isArray(recv) && e.member === "count") return recv.length;
       if (e.receiver.kind === "ref" && e.receiver.refKind === "row" && !(e.member in recv)) {
         throw new Undecidable(`a row without its ${e.member}`);
       }
@@ -108,10 +115,35 @@ function evalExpr(e: ExprIR, env: EvalEnv): unknown {
         if (typeof recv === "string" && typeof arg === "string") return recv.includes(arg);
         if (recv === null) return false;
       }
+      if (e.member === "matches" && e.args.length === 1) {
+        const recv = evalExpr(e.receiver, env);
+        const pattern = evalExpr(e.args[0]!, env);
+        // An absent text matches nothing; whether that breaks the rule is its guard's.
+        if (recv === null) return false;
+        if (typeof recv !== "string" || typeof pattern !== "string") {
+          throw new Undecidable("a pattern on no text");
+        }
+        const fits = onEveryRun(recv, matcher(pattern));
+        if (fits === undefined) throw new Undecidable("a pattern on a text the run fills in");
+        return fits;
+      }
+      if (e.member === "trim" && e.args.length === 0) {
+        const recv = evalExpr(e.receiver, env);
+        if (recv === null || typeof recv === "string") return recv?.trim() ?? null;
+      }
       throw new Undecidable(`.${e.member}(…)`);
     }
     default:
       throw new Undecidable(`a ${e.kind} expression`);
+  }
+}
+
+function matcher(pattern: string): (text: string) => boolean {
+  try {
+    const re = new RegExp(pattern);
+    return (text) => re.test(text);
+  } catch {
+    throw new Undecidable(`the pattern ${pattern}`);
   }
 }
 
@@ -140,6 +172,16 @@ export function holds(e: ExprIR, env: EvalEnv): boolean | "undecidable" {
     return truthy(evalExpr(e, env));
   } catch (err) {
     if (err instanceof Undecidable) return "undecidable";
+    throw err;
+  }
+}
+
+/** What `e` comes out as in `env`; `undefined` outside the evaluator. */
+export function valueIn(e: ExprIR, env: EvalEnv): unknown {
+  try {
+    return evalExpr(e, env);
+  } catch (err) {
+    if (err instanceof Undecidable) return undefined;
     throw err;
   }
 }
@@ -234,11 +276,72 @@ export function mentionedLiterals(e: ExprIR): {
   return { values, byField };
 }
 
-/** `currentUser.f` → `f`, `this.f` / a field reference → `f`. */
+/** The field a text expression reads, through parentheses and `trim()`. */
+function textField(e: ExprIR): string | undefined {
+  let of = e;
+  while (of.kind === "paren" || (of.kind === "method-call" && of.member === "trim")) {
+    of = of.kind === "paren" ? of.inner : of.receiver;
+  }
+  return fieldName(of);
+}
+
+/** The patterns a predicate holds each text field to. */
+export function patternsRead(e: ExprIR): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  walkExprDeep(e, (n) => {
+    if (n.kind !== "method-call" || n.member !== "matches") return;
+    const name = textField(n.receiver);
+    const [arg] = n.args;
+    if (!name || arg?.kind !== "literal" || arg.lit !== "string") return;
+    out.set(name, [...(out.get(name) ?? []), arg.value]);
+  });
+  return out;
+}
+
+/** The numbers a predicate compares the length of a text field with, by field.
+ *  A field is in it as soon as its length is read. */
+export function lengthsRead(e: ExprIR): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  const measured = (x: ExprIR): string | undefined => {
+    if (x.kind === "paren") return measured(x.inner);
+    if (x.kind !== "member" || x.member !== "length") return undefined;
+    return textField(x.receiver);
+  };
+  walkExprDeep(e, (n) => {
+    const own = measured(n);
+    if (own && !out.has(own)) out.set(own, []);
+    if (n.kind !== "binary") return;
+    for (const [side, other] of [
+      [n.left, n.right],
+      [n.right, n.left],
+    ] as const) {
+      const name = measured(side);
+      if (name && other.kind === "literal" && other.lit === "int") {
+        out.set(name, [...(out.get(name) ?? []), Number(other.value)]);
+      }
+    }
+  });
+  return out;
+}
+
+/** The parameters a predicate reads. */
+export function paramsRead(e: ExprIR): Set<string> {
+  const out = new Set<string>();
+  walkExprDeep(e, (n) => {
+    if (n.kind === "ref" && n.refKind === "param") out.add(n.name);
+  });
+  return out;
+}
+
+/** `currentUser.f` → `f`, `this.f` / a field or parameter reference → `f`. */
 function fieldName(e: ExprIR): string | undefined {
   if (e.kind === "member") return e.member;
-  if (e.kind === "ref" && (e.refKind === "this-prop" || e.refKind === "this-vo-prop"))
+  if (
+    e.kind === "ref" &&
+    (e.refKind === "this-prop" || e.refKind === "this-vo-prop" || e.refKind === "param")
+  ) {
     return e.name;
+  }
   return undefined;
 }
 
@@ -281,13 +384,14 @@ const SEARCH_CAP = 20000;
  * Find values for `vary` (each with its candidates) over `base` such that
  * every `wants` predicate evaluates as wanted; the first found in candidate
  * order, `undefined` when there is none, `"undecidable"` when a predicate
- * falls outside the evaluator.
+ * falls outside the evaluator.  The values are `scope`'s: a caller's claims, a
+ * row's fields, or the parameters a caller sends.
  */
 export function solve(
   wants: readonly Want[],
   vary: ReadonlyMap<string, readonly unknown[]>,
   base: Readonly<Record<string, unknown>>,
-  scope: "user" | "row",
+  scope: "user" | "row" | { readonly user: Readonly<Record<string, unknown>> },
 ): Record<string, unknown> | undefined | "undecidable" {
   const keys = [...vary.keys()];
   const lists = keys.map((k) => vary.get(k) ?? []);
@@ -298,7 +402,12 @@ export function solve(
     keys.forEach((k, i) => {
       cand[k] = lists[i]![idx[i]!];
     });
-    const env: EvalEnv = scope === "user" ? { user: cand } : { row: cand };
+    const env: EvalEnv =
+      scope === "user"
+        ? { user: cand }
+        : scope === "row"
+          ? { row: cand }
+          : { user: scope.user, params: cand };
     let ok = true;
     for (const w of wants) {
       let v: unknown;

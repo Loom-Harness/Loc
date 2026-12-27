@@ -33,6 +33,10 @@ export const messages = {
     landing: unknown;
   }) =>
     `ui '${p.ui}': ${p.page} sets ${p.keys}, but the app has one 'index.html', and it takes them from the landing page (${p.landing}). Write them there, or remove them.`,
+  // src/ir/validate/checks/ui-unresolved-ref-checks.ts
+  "loom.page-navigate-unknown": (p: { name: unknown; path: unknown; suggestion?: unknown }) =>
+    `\`navigate(${p.name})\` names no page of this ui, and no page is served at \`${p.path}\`.` +
+    `${didYouMean(p.suggestion)} Name a page, or write the path as a string.`,
   "loom.page-unlinked": (p: { page: unknown; route: unknown }) =>
     `Page '${p.page}' (${p.route}) is unlinked: no menu entry or link points to it. ` +
     'It still builds; link it from the frame\'s `nav:` (`NavLink { Page() }`, for a page without parameters) or from a page (`Anchor { "Open", to: Page(…) }`), or reach it by URL on purpose.',

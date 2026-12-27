@@ -62,6 +62,8 @@ system BankingSystem {
       }
 
       aggregate Account is optimisticallyConcurrent, has crud {
+        // What a person picks the account by in the Transfer Funds form.
+        name: string check nameIsRequired: name.trim().length > 0
         holder: Customer id
         status: AccountStatus
         balance: Money
@@ -72,6 +74,7 @@ system BankingSystem {
         function isMutable(): bool = status == Open
 
         derived transactionCount: int = transactions.count
+        derived display: string = name
 
         invariant balanceCannotBeNegative: balance.amount >= 0
         invariant everyTransactionAmountMustBePositive: transactions.all(t => t.amount.amount > 0)
@@ -125,6 +128,7 @@ system BankingSystem {
         // link feeds the coverage report under `.loom/`.
         test "withdrawing more than the balance is rejected" verifies TC-001 {
           let acct = Account.create(
+            name: "Savings",
             holder: "00000000-0000-0000-0000-000000000001",
             status: Open,
             balance: { amount: 100.0, currency: USD },
@@ -135,6 +139,7 @@ system BankingSystem {
 
         test "a frozen account rejects deposits and withdrawals" verifies TC-002 {
           let acct = Account.create(
+            name: "Savings",
             holder: "00000000-0000-0000-0000-000000000001",
             status: Open,
             balance: { amount: 100.0, currency: USD },

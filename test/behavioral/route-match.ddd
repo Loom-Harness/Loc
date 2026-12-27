@@ -7,6 +7,7 @@
 //   - `Task` needs sign-in, so `GET /tasks/{id}` does; `GET /tasks/open` is
 //     anonymous, and its path fits both.
 //   - Under `/signs` and `/keys` the pattern is declared before the fixed path.
+//     The fixed one still answers (docs/language-reference/14, "route — the explicit transport binding").
 system RouteMatch {
   user { id: string }
   auth {
@@ -30,7 +31,33 @@ system RouteMatch {
       queryHandler GetKey(q: Key): Line { return Line { text: "signed-in" } }
       queryHandler GetSignSummary(q: SignSummary): Line { return Line { text: "signed-in" } }
       queryHandler GetKeyOpen(q: KeyOpen): Line requires true { return Line { text: "anonymous" } }
-      policy { read Notice requires true }
+      policy { read Notice requires true  read AuditEntry requires currentUser.id != "" }
+
+      // A pattern declared before a fixed path it fits, on one api, on another
+      // api, and against a route no api declares (the projection's).
+      query SignTotal { }
+      query Report { name: string }
+      queryHandler GetSignTotal(q: SignTotal): Line { return Line { text: "total" } }
+      queryHandler GetReport(q: Report): Line requires true { return Line { text: "report " + q.name } }
+      projection TaskBoard {
+        title: string
+        from Task as t
+        select title = t.title
+      }
+
+      // What the generator adds of its own: an audit list, a history, an event
+      // stream and the file routes, beside the session routes.
+      aggregate Order is optimisticallyConcurrent, is changeAudited has crud { code: string  scan: File? }
+      event OrderSeen { order: Order id }
+      channel Seen { carries: OrderSeen  delivery: broadcast  retention: ephemeral }
+      query Slug { slug: string }
+      query Area { tenant: string }
+      query Place { area: string  name: string }
+      query Deep { area: string  name: string  part: string }
+      queryHandler GetSlug(q: Slug): Line { return Line { text: "slug " + q.slug } }
+      queryHandler GetArea(q: Area): Line { return Line { text: "area " + q.tenant } }
+      queryHandler GetPlace(q: Place): Line { return Line { text: "place " + q.area + " " + q.name } }
+      queryHandler GetDeep(q: Deep): Line { return Line { text: "deep " + q.area } }
     }
   }
   api TownApi has routes(of: Town) {
@@ -40,14 +67,24 @@ system RouteMatch {
     route GET "/signs/summary" send Board.SignSummary
     route GET "/keys/{name}" send Board.Key
     route GET "/keys/open" send Board.KeyOpen
+    route GET "/projections/{name}" send Board.Report
+    route GET "/{slug}" send Board.Slug
+    route GET "/{tenant}/orders" send Board.Area
+    route GET "/{area}/{name}" send Board.Place
+    route GET "/{area}/{name}/{part}" send Board.Deep
+  }
+  api SignApi {
+    route GET "/signs/total" send Board.SignTotal
   }
   storage primary { type: postgres }
+  storage disk { type: localDisk }
   resource state { for: Board, kind: state, use: primary }
+  resource scans { for: Board, kind: objectStore, use: disk }
   deployable d {
     platform: node
     contexts: [Board]
-    dataSources: [state]
-    serves: TownApi
+    dataSources: [state, scans]
+    serves: [TownApi, SignApi]
     port: 4000
     auth: required
   }
@@ -56,4 +93,5 @@ system RouteMatch {
 language Domain {
   term Notice { plural: Notices }
   term Task { plural: Tasks }
+  term Order { plural: Orders }
 }

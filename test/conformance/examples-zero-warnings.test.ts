@@ -32,8 +32,6 @@ const EXPECTED_WARNINGS: Readonly<Record<string, Readonly<Record<string, string>
   "examples/operation-return-dotnet.ddd": SHOWS_AN_EXPERIMENTAL_TARGET,
   "examples/paged-dotnet.ddd": SHOWS_AN_EXPERIMENTAL_TARGET,
   "examples/showcase.ddd": {
-    "loom.auth-ui-missing":
-      "the showcase's web apps are built and smoke-run with no identity provider, so they carry no sign-in guard",
     "loom.mask-exposed":
       "a rule compares the masked email on purpose: `exposed(…)` is how an author accepts that its refusal depends on it",
     "loom.ui-event-single-replica":

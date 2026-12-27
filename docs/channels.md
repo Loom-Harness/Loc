@@ -482,7 +482,7 @@ the consumer runs the listener in, as the system principal of that tenant: the
 listener's gates, tenant filters and stamps are the consuming deployable's own,
 evaluated against that principal, so an envelope reaches no tenant but its own.
 Only a deployable holding the channel's broker credential can publish it.
-`causedby` is audit and logs only and never authorizes.
+`causedby` is audit and logs only and never authorizes. `sentfrom` is the tenant the event was sent from: the event's own tenant for a delivery within one, another tenant for a delivery between two, where no `causedby` crosses. A node consumer that finds a `tenantid` with no `sentfrom` does not guess it: it takes no `causedby` from that envelope and logs `envelope_sender_unknown`. The frozen backends send no `sentfrom`, so what they publish is treated that way. What a listener raises in turn goes out with no `sentfrom` either, so the next consumer does not take it for its own tenant's. The line is logged once for each source in a process; `domain_faults_total{kind="envelope_sender_unknown"}` counts every such envelope.
 
 ## Kubernetes
 
@@ -655,7 +655,7 @@ a deployable with `auth: required` the event carries its **origin**
 | Hop | Carrier |
 |---|---|
 | outbox row | reserved key `__origin` inside the JSON `payload` (no schema change; stripped before decode) |
-| envelope | CloudEvents extensions `tenantid`, `causedby` (omitted when absent) |
+| envelope | CloudEvents extensions `tenantid`, `causedby`, `sentfrom` (omitted when absent; `sentfrom` accompanies every `tenantid`) |
 
 The relay (per row) and the consumer (per envelope) deliver the event inside a
 frame whose ambient principal is the system principal of that origin, so the

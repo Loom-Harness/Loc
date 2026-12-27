@@ -8,6 +8,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
+import { readingBeside } from "../../../generator/typescript/emit/database-handle.js";
 import { authModule, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
@@ -20,11 +21,7 @@ export function bindTenantStatesLine(database: string | undefined): string {
   const bind = ref(tsNamed(authModule("middleware"), "bindTenantStates"));
   const open = ref(tsNamed(NODE_MODULES.orgStore, "openOrgs"));
   const scope = ref(tsNamed(NODE_MODULES.store, "systemScope"));
-  const on =
-    database === undefined
-      ? "(handle ?? db) as typeof db"
-      : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
-  return `  ${bind}((org, handle) => ${open}(${on}, ${scope}("may the tenant be entered")).stateOf(org));`;
+  return `  ${bind}((org, handle) => ${open}(${readingBeside(database)}, ${scope}("may the tenant be entered")).stateOf(org));`;
 }
 
 /** `host/closed-tenants.ts`: the wrapper every delivery path runs behind. */

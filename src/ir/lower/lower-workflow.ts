@@ -117,7 +117,7 @@ import {
 import { rowPatchCall } from "./lower-patch.js";
 import { lowerRateLimit } from "./lower-rate-limit.js";
 import { lowerSendFields, lowerSendResult, sendContext } from "./lower-send.js";
-import { emitEventOf, passThroughMatch, tagAnswer } from "./lower-stmt.js";
+import { emitEventOf, ownSumValue, passThroughMatch, tagAnswer } from "./lower-stmt.js";
 import {
   cstText,
   type Env,
@@ -2043,23 +2043,10 @@ function lowerWorkflowStatementInner(
         // Element-type context so a numeric literal into a money/decimal field
         // elaborates to the precise typed literal — same as the aggregate
         // compound lowering in lower-stmt.ts.
-        const rhs = lowerExprInContext(stmt.value, targetType, env);
-        const value: ExprIR = compound
-          ? {
-              kind: "binary",
-              op: stmt.op === "+=" ? "+" : "-",
-              // The current persisted value of the own-state field — a
-              // `this-prop` read, rendered as `state.<field>` (thisName
-              // redirect) on every backend.
-              left: { kind: "ref", name: lv.head, refKind: "this-prop", type: targetType },
-              right: rhs,
-              // The field type drives money/decimal operator dispatch in the
-              // binary renderer; the compound result type is the field type
-              // (int += int → int, money += money → money).
-              leftType: targetType,
-              resultType: targetType,
-            }
-          : rhs;
+        const value: ExprIR =
+          compound && stmt.value
+            ? ownSumValue(stmt.value, lv.head, stmt.op === "+=" ? "+" : "-", targetType, env)
+            : lowerExprInContext(stmt.value, targetType, env);
         return {
           stmt: { kind: "assign", target: path, value, targetType },
           envAfter: env,

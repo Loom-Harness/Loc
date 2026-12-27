@@ -183,6 +183,21 @@
       "textProbe": "upload-time"
     },
     {
+      "name": "reopened-dialog-ui",
+      "ddd": "test/behavioral/reopened-dialog-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "reopened-dialog"
+    },
+    {
+      "name": "optional-create-ui",
+      "ddd": "test/behavioral/optional-create-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true
+    },
+    {
       "name": "frame-ui",
       "ddd": "test/behavioral/frame-ui.ddd",
       "api": false,
@@ -224,6 +239,13 @@
       "unit": false,
       "ui": true,
       "textProbe": "instance-view"
+    },
+    {
+      "name": "workflow-landing-ui",
+      "ddd": "test/behavioral/workflow-landing-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true
     },
     {
       "name": "plain-page-ui",

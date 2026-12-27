@@ -8,7 +8,12 @@ import { rowSetLambdaParam } from "../../../ir/util/collection-op-site.js";
 import { bodyTypeOf } from "../../../util/expr-body-type.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { type DataAccess, detectDataAccess, noteAccessErrorType } from "../data-access.js";
+import {
+  type DataAccess,
+  detectDataAccess,
+  noteAccessErrorType,
+  noteWait,
+} from "../data-access.js";
 import { giveUp, giveUpNotice } from "../give-up.js";
 import { skipsEntityHistoryRead } from "../history-read.js";
 import { localizedAriaLabelAttr, localizedNamedValue, localizedText } from "../i18n-emit.js";
@@ -534,6 +539,9 @@ export function emitActionThen(then: ExprIR, ctx: WalkContext): string {
     const nav = tryRenderNavigateCall(then.name, then.args, ctx);
     if (nav !== undefined) return nav;
   }
+  // A named action (`then: close`) runs.  The frozen frameworks only name it.
+  if (then.kind === "action-ref" && ctx.target.framework === "react")
+    return `${emitExpr(then, ctx)}()`;
   return emitExpr(then, ctx);
 }
 
@@ -652,6 +660,18 @@ export function emitQueryView(
   call: ExprIR & { kind: "call" },
   ctx: WalkContext,
   depth: number,
+): string {
+  return renderQueryView(call, ctx, depth);
+}
+
+export function renderQueryView(
+  call: ExprIR & { kind: "call" },
+  ctx: WalkContext,
+  depth: number,
+  /** The view an element over an api's answer renders in (`shared/api-answer.ts`):
+   *  only its `data:` arm, once there is an answer.  `deferred`: the arm reads
+   *  the answer in a callback, where TypeScript forgets that it is there. */
+  answer?: { readonly deferred: boolean; readonly handle: boolean },
 ): string {
   const ofArg = namedArgValue(call, "of");
   if (!ofArg) {
@@ -779,9 +799,10 @@ export function emitQueryView(
     // `rows.items` and the pager reads `rows.totalPages` off it.  The unwrap is
     // the target's call (the JSX fallback appends `.items`; Feliz already
     // decodes `all` to a `'T list`, so it ignores `autoPaged`).
+    const handle = answer?.deferred ? `${queryExpr}.data!` : `${queryExpr}.data`;
     const dataAccess =
       ctx.target.renderQueryDataAccess?.(queryExpr, single, paged, autoPaged) ??
-      (autoPaged ? `${queryExpr}.data.items` : `${queryExpr}.data`);
+      (autoPaged ? `${handle}.items` : handle);
     // Both paged-binding maps below are keyed by the lambda's param NAME, so a
     // nested QueryView that reuses the name (`rows`) must SHADOW the outer
     // entry, not inherit it — otherwise an inner binding resolves its members
@@ -888,6 +909,13 @@ export function emitQueryView(
   // The `data:` branch is the one that most often renders a brace block — a
   // `data: rows => For { … }` lambda is the canonical list body.
   dataJsx = asBranchExpr(dataJsx, ctx);
+  if (answer) {
+    if (answer.handle) noteWait(ctx, queryExpr, "failure");
+    return asBranchExpr(
+      `{ ${queryExpr}.data !== undefined && (\n${branchIndent}${dataJsx}\n${indent}) }`,
+      ctx,
+    );
+  }
 
   // `paged` drives the pack template's empty / non-empty length checks to read
   // the envelope's `.items` (`<query>.data.items.length`, or the framework's
@@ -1046,9 +1074,15 @@ function componentAttr(
   // dynamic-attr form (`name={expr}` JSX vs `:name="expr"` v-bind).
   // `renderAttrBinding` returns the attr with a leading separator
   // space; the open-tag assembly adds its own, so trim it here.
-  return ctx.target
-    .renderAttrBinding(name, emitArgument(asPropValue(expr, paramType), ctx))
-    .trimStart();
+  const value = emitArgument(asPropValue(expr, paramType), ctx);
+  // React's router types the record page's own `id` as possibly absent.
+  const mayBeAbsent =
+    ctx.target.framework === "react" &&
+    expr.kind === "ref" &&
+    expr.refKind === "param" &&
+    expr.name === "id" &&
+    paramType?.kind === "id";
+  return ctx.target.renderAttrBinding(name, mayBeAbsent ? `${value} ?? ""` : value).trimStart();
 }
 
 /** An `int` given to a `long` prop is one, as it is in a field of that type. */
