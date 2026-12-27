@@ -99,6 +99,7 @@ import {
 } from "./frames-emitter.js";
 import { renderLocaleSwitcherModule } from "./locale-switcher.js";
 import { deriveSidebarFromUi } from "./menu-emitter.js";
+import { MONEY_DRAFT_MODULE_TSX } from "./money-draft.js";
 import {
   REACT_ORG_SWITCH_PATH,
   REACT_TENANT_LIB_PATH,
@@ -109,6 +110,7 @@ import {
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
 import { REACT_REF_LABEL, REACT_REF_LABEL_PATH, REF_LABEL_MARKER } from "./ref-label-runtime.js";
+import { routeParamsModule } from "./route-params.js";
 import { StateTypes } from "./state-type.js";
 import { renderZustandStoreModule } from "./store-builder.js";
 import { defaultNavSections } from "./templating/preparers/app-shell.js";
@@ -353,6 +355,12 @@ export function generateReactFromContract(
   }
   const pages = emitPagesForUi(ui, emitCtx);
   for (const [path, content] of pages) out.set(path, content);
+  if ([...pages.values()].some((c) => c.includes("lib/route-params"))) {
+    out.set("src/lib/route-params.tsx", routeParamsModule(i18nEnabled));
+  }
+  if ([...pages.values()].some((c) => c.includes("lib/money-draft"))) {
+    out.set("src/lib/money-draft.tsx", MONEY_DRAFT_MODULE_TSX);
+  }
   const pageObjects = emitPageObjectsForUi(ui, emitCtx, {
     walkerTarget: tsxTarget,
     spellPath: kebabFile,
@@ -736,7 +744,11 @@ export function generateReactFromContract(
   // `decimal.js` is conditional in the React package.json — only
   // pulled in when at least one served context uses a money field /
   // expression.  Mirrors the Hono backend's conditional dep gate.
-  const usesMoney = contractUsesMoney(contract, contextNames) || uiUsesMoney(ui);
+  // A page's money route parameter is read into a `Decimal` too.
+  const usesMoney =
+    contractUsesMoney(contract, contextNames) ||
+    uiUsesMoney(ui) ||
+    [...pages.values()].some((c) => c.includes('from "decimal.js"'));
   // Provenance surfaces the co-located lineage sibling on the wire (a
   // `provLineageSchema` field on the provenanced aggregate's response), so the
   // scaffold's `ProvenanceInfo` "?" disclosure has a typed lineage to read.

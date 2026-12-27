@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixHintCodeActions, validate } from "../../src/api/index.js";
+import { fixHintCodeActions } from "../../src/api/index.js";
 import {
   type EditorRange,
   type EditorTextEdit,
@@ -7,6 +7,7 @@ import {
   toEditorRange,
   toQuickFixes,
 } from "../../web/src/editor/fix-hint-actions.js";
+import { validate } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // Playground quick fixes (web/src/editor/fix-hint-actions.ts).

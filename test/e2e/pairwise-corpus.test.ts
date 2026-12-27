@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 import { BACKENDS, PLATFORM_CLAUSE } from "../fixtures/corpus/backends.js";
 import { allSourceCases, caseId, type PairwiseCase } from "../pairwise/axes.js";
 import { persistenceFor } from "../pairwise/cases.js";
@@ -64,7 +65,7 @@ describe.skipIf(!ENABLED)(
               fs.mkdirSync(DUMP_DIR, { recursive: true });
               fs.writeFileSync(
                 path.join(DUMP_DIR, `${platform}-${caseId(kase)}.ddd`),
-                composeSourceFor(kase, platform),
+                asRoot(composeSourceFor(kase, platform)),
               );
             }
             const out = await runPipeline(kase, platform);

@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  applyPatches,
-  fixHintCodeActions,
-  toLspDiagnostics,
-  validate,
-} from "../../src/api/index.js";
+import { applyPatches, fixHintCodeActions, toLspDiagnostics } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // LSP / editor adapters (src/api/lsp.ts) — the thin boundary that makes the

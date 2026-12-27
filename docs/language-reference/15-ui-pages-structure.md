@@ -112,6 +112,32 @@ A call names only the component's own parameters: `OrderActions { ordr: o }` is 
 
 A `slot?` parameter declares an optional slot: its props field is optional, and a call may leave it out.
 
+Firing an `action(T)` parameter takes one `T`, and firing a bare `action` takes nothing (`loom.call-arg-type`, `loom.call-arg-count`). The action a caller passes for it accepts a `T`, or takes no parameter (`loom.component-prop-type`):
+
+```ddd
+component Pick(n: int, onPick: action(int)) { body: Button("Pick", onClick: onPick(n)) }
+
+page Home {
+  route: "/"
+  state { picked: int = 0  note: string = "" }
+  action keep(v: int) { picked := v }
+  action write(v: string) { note := v }
+  body: Stack {
+    Pick { n: 1, onPick: keep },
+    Pick { n: 1, onPick: write }   // Prop 'onPick' of component 'Pick' expects 'action(int)' but got 'action(string)'.
+  }
+}
+```
+
+```tsx
+// react — src/components/Pick.tsx
+export interface PickProps {
+  n: number;
+  onPick: (arg: number) => void;
+}
+<Button onClick={() => onPick(n)}>{t("Web.component.Pick.button.rmyty0", "Pick")}</Button>
+```
+
 A `component` may not take the name of a walker primitive (`Alert`, `Card`, `Table`, …): the page would render the primitive and never your component (`loom.component-shadows-stdlib`). A `valueObject`, `enum` or `domainService` may.
 
 ```ddd

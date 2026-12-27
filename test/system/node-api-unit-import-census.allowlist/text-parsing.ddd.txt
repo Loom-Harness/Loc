@@ -1,3 +1,1 @@
-text-parsing.ddd d/readings-api/reading.routes.ts repository readings/reading.repository
-text-parsing.ddd d/readings-api/routes.ts host-schema host/schema
 text-parsing.ddd d/readings-api/routes.ts repository readings/reading.repository

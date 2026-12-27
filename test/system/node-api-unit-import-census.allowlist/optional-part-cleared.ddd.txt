@@ -1,3 +1,1 @@
-optional-part-cleared.ddd d/assets-api/asset.routes.ts repository assets/asset.repository
-optional-part-cleared.ddd d/assets-api/routes.ts host-schema host/schema
 optional-part-cleared.ddd d/assets-api/routes.ts repository assets/asset.repository

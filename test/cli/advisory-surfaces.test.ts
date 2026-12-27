@@ -15,6 +15,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -55,7 +56,7 @@ describe("advisory diagnostics report identically on every surface", () => {
   beforeAll(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-advisory-"));
     model = path.join(dir, "main.ddd");
-    fs.writeFileSync(model, ONE_ADVISORY);
+    fs.writeFileSync(model, asRoot(ONE_ADVISORY));
     fs.writeFileSync(path.join(dir, "results.json"), '{"version":1,"results":[]}\n');
   });
   afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));

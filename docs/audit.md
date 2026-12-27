@@ -49,7 +49,7 @@ The reference backend (node) appends one built-in `AuditEntry` per written row,
 A command that fails rolls back its entries with it, and a command that writes
 nothing records nothing: its `change` entries answer **what changed**, never who
 tried. An [`override` entry](#entries-into-another-tenant) is kept either way.
-The store is read as ordinary data (`AuditEntries.all()`), gated by
+The store is read as ordinary data (`AuditEntry.all()`), gated by
 `policy { read AuditEntry requires … }`. Under a tenancy an entry belongs to
 the tenant of the row it is about, and a tenant reads its own entries only.
 
@@ -286,7 +286,7 @@ fails the predicate.
 `AuditEntry` carries the derived `changes` list and not the `before`/`after`
 blobs. The field-keyed diff is a typed projection: it lists the fields a caller
 can influence and leaves out the stamps and counters every entry moves. The
-blobs are read through the store (`AuditEntries.all()`). Point-in-time state reconstruction ("time travel") is a separate
+blobs are read through the store (`AuditEntry.all()`). Point-in-time state reconstruction ("time travel") is a separate
 feature and would need its own authorization story.
 
 ### Rendering it
@@ -377,7 +377,7 @@ refused, since the client hook would never have been emitted.
 
 #### The scaffolded History section
 
-`has scaffold(...)` grows an audited aggregate's **Detail** page a History
+The page scaffold (`pages(of: …)`) grows an audited aggregate's **Detail** page a History
 section — a framed `Timeline` over `history(id)`, wrapped in a `QueryView` so
 the trail gets the same loading / error / empty arms every other scaffolded read
 has (an audit trail that silently renders nothing while in flight reads as

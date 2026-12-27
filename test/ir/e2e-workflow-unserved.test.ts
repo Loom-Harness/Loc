@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 // A workflow is started through the operation of the route that sends its start
 // record, wherever the api writes that route, and only there.

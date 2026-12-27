@@ -15,6 +15,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -115,7 +116,7 @@ describe("generate system — files the model no longer produces", () => {
     const dddPath = path.join(tmp, "main.ddd");
     const out = path.join(tmp, "out");
 
-    fs.writeFileSync(dddPath, source({ operation: "comment", page: "Board" }));
+    fs.writeFileSync(dddPath, asRoot(source({ operation: "comment", page: "Board" })));
     const first = runCli(["generate", "system", dddPath, "-o", out]);
     expect(first.status, first.stderr).toBe(0);
     // Nothing about the run is recorded in the output.
@@ -148,7 +149,7 @@ describe("generate system — files the model no longer produces", () => {
     fs.writeFileSync(path.join(out, "LICENSE"), "ours\n");
 
     // The rename.
-    fs.writeFileSync(dddPath, source({ operation: "addComment", page: "Backlog" }));
+    fs.writeFileSync(dddPath, asRoot(source({ operation: "addComment", page: "Backlog" })));
     const regen = runCli(["generate", "system", dddPath, "-o", out]);
     expect(regen.status, regen.stderr).toBe(0);
     // Left in place, and counted in one line.
@@ -213,7 +214,7 @@ system S {
 }
 }
 `;
-    fs.writeFileSync(dddPath, withExtern);
+    fs.writeFileSync(dddPath, asRoot(withExtern));
     expect(runCli(["scaffold", dddPath, "-o", out]).status).toBe(0);
     expect(runCli(["generate", "system", dddPath, "-o", out]).status).toBe(0);
     const hatch = "api/lib/api/c/order_extern_impl.ex";
@@ -223,9 +224,11 @@ system S {
     // does not produce — listed by `--prune --dry-run`, deleted by `--prune`.
     fs.writeFileSync(
       dddPath,
-      withExtern.replace(
-        /\s*operation confirm\(\) extern \{ precondition status == "draft" \}/,
-        "",
+      asRoot(
+        withExtern.replace(
+          /\s*operation confirm\(\) extern \{ precondition status == "draft" \}/,
+          "",
+        ),
       ),
     );
     const dry = runCli(["generate", "system", dddPath, "-o", out, "--prune", "--dry-run"]);
@@ -249,7 +252,7 @@ system S {
   it("a project generated into its own root never lists the model or its sources", () => {
     const tmp = mkTmp("regen-prune-root-");
     const dddPath = path.join(tmp, "main.ddd");
-    fs.writeFileSync(dddPath, source({ operation: "comment", page: "Board" }));
+    fs.writeFileSync(dddPath, asRoot(source({ operation: "comment", page: "Board" })));
     expect(runCli(["migrate", "add", "initial", dddPath]).status).toBe(0);
     expect(runCli(["generate", "system", dddPath, "-o", tmp]).status).toBe(0);
     const pruned = runCli(["generate", "system", dddPath, "-o", tmp, "--prune"]);
@@ -266,7 +269,7 @@ describe("the output tree holds no migration state", () => {
     const dddPath = path.join(tmp, "main.ddd");
     const out = path.join(tmp, "out");
 
-    fs.writeFileSync(dddPath, source({ operation: "comment", page: "Board" }));
+    fs.writeFileSync(dddPath, asRoot(source({ operation: "comment", page: "Board" })));
     expect(runCli(["migrate", "add", "initial", dddPath]).status).toBe(0);
     expect(runCli(["generate", "system", dddPath, "-o", out]).status).toBe(0);
     const before = listFiles(out).filter((p) => /\/migrations?\//i.test(p));
