@@ -35,7 +35,6 @@ import {
   runMethod,
   storedRowMethod,
   storedRowRead,
-  withKind,
 } from "./repository-find-builder.js";
 import { scopeImportLine, writeScopeGuardLines } from "./repository-find-predicate.js";
 import {
@@ -50,6 +49,7 @@ import { implementedPorts, repoPortImportSlot } from "./repository-port-builder.
 import { rootProjection, saveMethod } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { rowTenantOf } from "./row-tenant.js";
+import { allOf, drizzleStoredRow, tenantOfDelete } from "./stored-row.js";
 import { DB, T, TT, TX } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -362,11 +362,13 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   // row — and such ids DO reach it: the polymorphic reader hands each concrete
   // repo a base id cast to that concrete's branded id, laundering the brand.
   // Non-TPH aggregates get `null` here, so their emission is byte-identical.
-  const filter = withKind(`eq(schema.${tableName}.id, id)`, kindPredicate(agg, ctx));
+  const kindPred = kindPredicate(agg, ctx);
+  const stored = drizzleStoredRow(agg, ctx, `schema.${tableName}`, "delete");
+  const filter = allOf(kindPred ? [...stored, kindPred] : stored);
   const observe = deleteObserve(agg, ctx);
   if (hasSavePreconditions(agg)) {
     return lines(
-      ...savePreconditionDeleteMethod(agg, {
+      ...savePreconditionDeleteMethod(agg, ctx, {
         idType: `${TT.Ids}.${agg.name}Id`,
         tableName,
         kindPred: kindPredicate(agg, ctx),
@@ -376,7 +378,7 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   }
   if (deletesByRowVersion(agg)) {
     return lines(
-      ...rowVersionDeleteMethod(agg, {
+      ...rowVersionDeleteMethod(agg, ctx, {
         idType: `${TT.Ids}.${agg.name}Id`,
         tableName,
         kindPred: kindPredicate(agg, ctx),
@@ -385,7 +387,7 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
     );
   }
   return lines(
-    `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+    `  async #delete(id: ${TT.Ids}.${agg.name}Id${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
     ...(observe?.before ?? []),
     ...onHandle(observe, [`    await tx.delete(schema.${tableName}).where(${filter});`]),
     `  }`,

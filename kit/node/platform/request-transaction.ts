@@ -8,11 +8,20 @@
 // What runs ahead of the route, such as the sign-in and the tenant gate, has ended by
 // then: the route decides the isolation level, and a level is fixed at the first
 // statement.
-import type { Context, MiddlewareHandler } from "hono";
+import type {
+  Context,
+  MiddlewareHandler,
+} from "hono";
 import { matchedRoutes } from "hono/route";
 import { findTargetHandler } from "hono/utils/handler";
-import { declaredIsolation, declaresCount } from "~/platform/route-isolation";
-import { countsBefore, type Work } from "~/platform/work";
+import {
+  declaredIsolation,
+  declaresCount,
+} from "~/platform/route-isolation";
+import {
+  countsBefore,
+  type Work,
+} from "~/platform/work";
 
 const READS: ReadonlySet<string> = new Set(["GET", "HEAD"]);
 

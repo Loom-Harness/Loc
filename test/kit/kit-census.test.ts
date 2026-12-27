@@ -56,6 +56,9 @@ describe("runtime kit census", () => {
       // The isolation levels ship with a project that keeps request keys or
       // declares a route's level; its verbatim-copy check is below.
       if (f === "platform/route-isolation.ts") continue;
+      // The transaction of a request ships with a project that has a store; its
+      // verbatim-copy check is below.
+      if (f === "platform/request-transaction.ts") continue;
       // The answer to a refused transaction ships with every project; its
       // verbatim-copy check is below.
       if (f === "platform/refused-commit.ts") continue;
@@ -119,6 +122,12 @@ describe("runtime kit census", () => {
     );
     expect(files.get("d/platform/route-isolation.ts")).toBe(
       readFileSync(join(root, "platform/route-isolation.ts"), "utf8"),
+    );
+    expect(files.get("d/platform/request-transaction.ts")).toBe(
+      readFileSync(join(root, "platform/request-transaction.ts"), "utf8").replaceAll(
+        "~/platform/",
+        "./",
+      ),
     );
     // The finalizer writes the project-root imports relative to the file.
     expect(files.get("d/platform/refused-commit.ts")).toBe(

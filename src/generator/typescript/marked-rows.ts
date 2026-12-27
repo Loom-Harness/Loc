@@ -30,6 +30,7 @@ import { aggregateGatesModule } from "./layout.js";
 import { openOnWork } from "./open-repository.js";
 import { deletesByRowVersion } from "./repository-guarded-write.js";
 import { EXPECTED_PARAM, expectedParam } from "./save-precondition-repo.js";
+import { tenantOfDelete } from "./stored-row.js";
 import { T } from "./ts-symbols.js";
 
 const rowType = (
@@ -117,7 +118,12 @@ export function saveOpening(
 
 /** `remove`, for an aggregate with a destroy.  A row-versioned one is removed at the
  *  version the caller names, else at the row's own. */
-export function removeMethod(agg: EnrichedAggregateIR, ctx: BoundedContextIR): string | null {
+export function removeMethod(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  /** Its events are its rows: the stream is named by its id. */
+  { stream = false }: { readonly stream?: boolean } = {},
+): string | null {
   if (!canonicalDestroy(agg)) return null;
   const [param, version] = hasSavePreconditions(agg)
     ? [expectedParam(agg), savePreconditionTokenField(agg) ? `, ${EXPECTED_PARAM}` : ""]
@@ -127,7 +133,7 @@ export function removeMethod(agg: EnrichedAggregateIR, ctx: BoundedContextIR): s
   return [
     `  async remove(row: ${rowType(agg, ctx, "removed")}${param}): Promise<void> {`,
     `    ${T.assertPassed}(this.#work, row, "removed", ${JSON.stringify(agg.name)});`,
-    `    await this.#delete(row.id${version});`,
+    `    await this.#delete(row.id${stream ? "" : tenantOfDelete(agg, ctx).arg}${version});`,
     `  }`,
   ].join("\n");
 }

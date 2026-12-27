@@ -281,7 +281,7 @@ export function renderMikroEventSourcedRepository(
     `    return [...byStream.entries()].map(([id, evs]) => ${markLoaded(agg, ctx, `${agg.name}._fromEvents(${T.Ids}.${agg.name}Id(id), evs)`)});`,
     "  }",
     "",
-    removeMethod(agg, ctx),
+    removeMethod(agg, ctx, { stream: true }),
     ...findMethods.flatMap((m) => ["", m]),
     ...eventLogRunMethods(agg, ctx, () => "", WORK_USER).flatMap((m) => ["", m]),
     ...(readsStream ? ["", ...mikroEventStreamMethod(agg.name, eventRow, streamMasked)] : []),

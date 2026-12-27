@@ -62,6 +62,7 @@ import {
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "./saved-version.js";
+import { allOf, drizzleStoredRow } from "./stored-row.js";
 import { DB, T } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -294,10 +295,11 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   // predicate in its WHERE, and a write that matches no row raises the declared
   // error.  Transitional: the name-gated `versioned` guard below steps aside on
   // such an aggregate.
+  const stored = drizzleStoredRow(agg, ctx, `schema.${tableName}`, "aggregate");
   if (hasSavePreconditions(agg)) {
     return [
       `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
-      ...savePreconditionGuardedWrite(agg, {
+      ...savePreconditionGuardedWrite(agg, ctx, {
         tableName,
         indent: "      ",
         insertValues: audited ? stampInsertCall(agg, "rootRow", STAMP) : "rootRow",
@@ -327,7 +329,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       `        await tx.insert(schema.${tableName}).values(${insertValues});`,
       savedVersionOnInsert("        "),
       `      } else {`,
-      `        const updated = await tx.update(schema.${tableName}).set(${updateSet}).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected)${kindPred ? `, ${kindPred}` : ""})).returning({ id: schema.${tableName}.id });`,
+      `        const updated = await tx.update(schema.${tableName}).set(${updateSet}).where(and(${stored.join(", ")}, eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected)${kindPred ? `, ${kindPred}` : ""})).returning({ id: schema.${tableName}.id });`,
       `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
       savedVersionOnUpdate("        "),
       `      }`,
@@ -339,8 +341,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
 
   const insertValues = audited ? stampInsertCall(agg, "rootRow", STAMP) : "rootRow";
   const updateSet = audited ? stampUpdateCall(agg, "rootRow", STAMP) : "rootRow";
-  const byId = `eq(schema.${tableName}.id, aggregate.id)`;
-  const updatedRow = kindPred ? `and(${byId}, ${kindPred})` : byId;
+  const updatedRow = allOf(kindPred ? [...stored, kindPred] : stored);
   return [
     `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
     `      if (isNew) {`,

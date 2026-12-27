@@ -50,6 +50,7 @@ import {
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "../saved-version.js";
+import { mikroStoredRow, tenantOfDelete } from "../stored-row.js";
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import {
   aggregateIsAudited,
@@ -213,10 +214,19 @@ export function renderMikroDocumentRepository(
   const deleteMethod = !emitsDelete
     ? ""
     : deletesByRowVersion(agg)
-      ? lines(...mikroRowVersionDeleteMethod(agg, { idType: idVar, row, cleanup: [] }))
+      ? lines(
+          ...mikroRowVersionDeleteMethod(agg, ctx, {
+            idType: idVar,
+            row,
+            cleanup: [],
+            shape: "document",
+          }),
+        )
       : lines(
-          `  async #delete(id: ${idVar}): Promise<void> {`,
-          ...queryLines([`    await em.nativeDelete(${row}, { id: id as string });`]),
+          `  async #delete(id: ${idVar}${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
+          ...queryLines([
+            `    await em.nativeDelete(${row}, { ${mikroStoredRow(agg, ctx, "delete", "document")} });`,
+          ]),
           `  }`,
         );
 
@@ -242,6 +252,7 @@ export function renderMikroDocumentRepository(
   const updateData = stampsOnUpdate(agg)
     ? `data: ${stampDocumentUpdateData(agg, "data", workStamp())}`
     : "data";
+  const stored = mikroStoredRow(agg, ctx, "aggregate", "document");
   const saveLines = versioned
     ? [
         `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
@@ -249,7 +260,7 @@ export function renderMikroDocumentRepository(
         `      await em.insert(${row}, { id: aggregate.id as string, ${docData}, ${ROW_VERSION_FIELD}: 1 });`,
         savedVersionOnInsert("      "),
         `    } else {`,
-        `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string, ${ROW_VERSION_FIELD}: expected }, { ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 });`,
+        `      const affected = await em.nativeUpdate(${row}, { ${stored}, ${ROW_VERSION_FIELD}: expected }, { ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 });`,
         `      if (affected === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
         savedVersionOnUpdate("      "),
         `    }`,
@@ -259,7 +270,7 @@ export function renderMikroDocumentRepository(
         `      await em.insert(${row}, { id: aggregate.id as string, ${docData}, ${ROW_VERSION_FIELD}: 1 });`,
         `    } else {`,
         `      const existing = await em.findOne(${row}, { id: aggregate.id as string });`,
-        `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string }, { ${updateData}, ${ROW_VERSION_FIELD}: (existing?.${ROW_VERSION_FIELD} ?? 0) + 1 });`,
+        `      const affected = await em.nativeUpdate(${row}, { ${stored} }, { ${updateData}, ${ROW_VERSION_FIELD}: (existing?.${ROW_VERSION_FIELD} ?? 0) + 1 });`,
         rowGone("      ", "affected === 0", agg.name),
         `    }`,
       ];

@@ -77,6 +77,7 @@ import {
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "../saved-version.js";
+import { mikroStoredRow, tenantOfDelete } from "../stored-row.js";
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import {
   aggregateIsAudited,
@@ -819,7 +820,7 @@ export function renderMikroRepository(
     `      await em.insert(${row}, ${insertValues});`,
     savedVersionOnInsert("      "),
     `    } else {`,
-    `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string, ${ROW_VERSION_FIELD}: expected }, ${updateSet}, { filters: false });`,
+    `      const affected = await em.nativeUpdate(${row}, { ${mikroStoredRow(agg, ctx, "aggregate")}, ${ROW_VERSION_FIELD}: expected }, ${updateSet}, { filters: false });`,
     `      if (affected === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
     savedVersionOnUpdate("      "),
     `    }`,
@@ -830,7 +831,7 @@ export function renderMikroRepository(
   // name-gated `versioned` guard above steps aside on such an aggregate.
   const guarded = hasSavePreconditions(agg);
   const guardedSaveLines = guarded
-    ? mikroPreconditionGuardedWrite(agg, {
+    ? mikroPreconditionGuardedWrite(agg, ctx, {
         row,
         tableRow,
         insertValues: audited ? stampInsertCall(agg, saveProjection, workStamp()) : saveProjection,
@@ -854,7 +855,7 @@ export function renderMikroRepository(
     `    if (isNew) {`,
     `      await em.insert(${row}, ${audited ? stampInsertCall(agg, saveProjection, workStamp()) : saveProjection});`,
     `    } else {`,
-    `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string }, ${audited ? stampUpdateCall(agg, unversionedUpdate, workStamp()) : unversionedUpdate}, { filters: false });`,
+    `      const affected = await em.nativeUpdate(${row}, { ${mikroStoredRow(agg, ctx, "aggregate")} }, ${audited ? stampUpdateCall(agg, unversionedUpdate, workStamp()) : unversionedUpdate}, { filters: false });`,
     rowGone("      ", "affected === 0", agg.name),
     `    }`,
   ];
@@ -1037,7 +1038,7 @@ export function renderMikroRepository(
   const deleteMethod = canonicalDestroy(agg)
     ? guarded
       ? lines(
-          ...mikroPreconditionDeleteMethod(agg, {
+          ...mikroPreconditionDeleteMethod(agg, ctx, {
             idType: `${TT.Ids}.${agg.name}Id`,
             row,
             cleanup: deleteCleanup(),
@@ -1045,7 +1046,7 @@ export function renderMikroRepository(
         )
       : deletesByRowVersion(agg)
         ? lines(
-            ...mikroRowVersionDeleteMethod(agg, {
+            ...mikroRowVersionDeleteMethod(agg, ctx, {
               idType: `${TT.Ids}.${agg.name}Id`,
               row,
               cleanup: deleteCleanup(),
@@ -1053,21 +1054,21 @@ export function renderMikroRepository(
           )
         : hasChildren
           ? lines(
-              `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+              `  async #delete(id: ${TT.Ids}.${agg.name}Id${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
               ...deleteLines(
                 [
                   // The root goes first, as a save locks it first: the other order
                   // deadlocks with a save that is writing the parts.
-                  `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
+                  `    await em.nativeDelete(${row}, { ${mikroStoredRow(agg, ctx, "delete")} }, { filters: false });`,
                 ],
                 deleteCleanup(),
               ),
               `  }`,
             )
           : lines(
-              `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+              `  async #delete(id: ${TT.Ids}.${agg.name}Id${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
               ...queryLines([
-                `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
+                `    await em.nativeDelete(${row}, { ${mikroStoredRow(agg, ctx, "delete")} }, { filters: false });`,
               ]),
               `  }`,
             )

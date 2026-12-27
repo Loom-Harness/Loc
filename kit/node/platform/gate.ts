@@ -64,6 +64,8 @@ interface RowRecord {
 interface Owner {
   /** The tenant the row names; empty on a row that is not stored yet. */
   readonly tenant: () => unknown;
+  /** The one it was stored under when it was loaded; undefined until it is stored. */
+  stored?: unknown;
   /** The tenants of the callers it was loaded or made for. */
   readonly takenIn: Set<string | null>;
   /** The write rules of its aggregate admit rows of another tenant; each act asks them
@@ -193,10 +195,12 @@ export function asLoaded<Row extends object>(
     }
     if (!settled || same(held, row)) {
       record.owner?.takenIn.add(tenantOf(work));
+      if (record.owner !== undefined && settled) record.owner.stored = record.owner.tenant();
       return held;
     }
   }
   const made = { entry: entryOf(work), body, acts: [], owner: ownerOf(work, row, field, shared) };
+  if (made.owner !== undefined) made.owner.stored = made.owner.tenant();
   records.set(row, made);
   if (!alone) keep(made, row);
   return row;
@@ -378,11 +382,16 @@ export function onceSettled(row: object, body: () => Promise<void>): Promise<voi
   return afterwards(records.get(row)!.takenOn!, body);
 }
 
+/** The tenant `row` was stored under when it was loaded, which its UPDATE and its DELETE
+ *  name.  Only a store may import it. */
+export const loadedTenant = <Tenant = string>(row: object): Tenant => records.get(row)!.owner!.stored as Tenant;
+
 /** The new row is stored: the next act on it makes it a changed one. */
 export function stored(row: object): void {
   const record = records.get(row)!;
   record.passed = undefined;
   record.behind = true;
+  if (record.owner !== undefined) record.owner.stored = record.owner.tenant();
   keep(record, row);
 }
 

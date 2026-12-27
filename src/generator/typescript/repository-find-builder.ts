@@ -174,11 +174,6 @@ export function kindPredicate(agg: EnrichedAggregateIR, ctx: BoundedContextIR): 
   return drizzleKindPredicate(agg, ctx);
 }
 
-/** Combine an id/param filter with the optional `kind` predicate. */
-export function withKind(filter: string, kindPred: string | null): string {
-  return kindPred ? `and(${filter}, ${kindPred})` : filter;
-}
-
 /** `agg`'s `contains` children paired with their resolved entity part,
  *  dropping any containment whose part can't be found (defensive — the
  *  IR guarantees they exist).  Both array-returning read paths derive

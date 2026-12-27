@@ -193,7 +193,7 @@ function orgReadable(plan: OrgAdmission, usingMikro: boolean): string[] {
     }
     if (usingMikro) {
       const row = ref(tsNamed(barrel("entities"), rowClassOf(registry.name)));
-      return `(await ${conn}.fork().findOne(${row}, { id: org })) !== null`;
+      return `(await ${conn}.fork({ keepTransactionContext: true }).findOne(${row}, { id: org })) !== null`;
     }
     const table = `${T.schema}.${tsTableConst(registry.name)}`;
     const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(registry)));

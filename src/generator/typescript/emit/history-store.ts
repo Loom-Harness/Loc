@@ -99,7 +99,7 @@ function overrideLines(
     tsNamed(repositoryModule(AUDIT_ENTRY_AGGREGATE), `${AUDIT_ENTRY_AGGREGATE}Repository`),
   );
   const handle = usingMikro
-    ? `${kit("sqlOf")}<${TT.EntityManager}>(db).fork()`
+    ? `${kit("sqlOf")}<${TT.EntityManager}>(db).fork({ keepTransactionContext: true })`
     : `${kit("sqlOf")}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(db)`;
   const held = store.fields.some((f) => f.name === "tenantId");
   return [

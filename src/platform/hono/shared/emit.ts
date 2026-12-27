@@ -3797,9 +3797,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         "// The tenant gate asks the tenancy registry whether the caller can read the",
         "// requested tenant's row.",
         `${middleware("registerOrgRegistry")}({`,
-        usingMikro
-          ? `  canRead: (org) => ${orgsStore("orgReadable")}(db, org),`
-          : `  canRead: (org, handle) => ${orgsStore("orgReadable")}(${cfg.registryDatabase === undefined ? "(handle ?? db) as typeof db" : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(cfg.registryDatabase)}, handle)`}, org),`,
+        `  canRead: (org, handle) => ${orgsStore("orgReadable")}(${cfg.registryDatabase === undefined ? "(handle ?? db) as typeof db" : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(cfg.registryDatabase)}, handle)`}, org),`,
         ...(admission.membership
           ? [
               `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(db, ${T.systemScope}("tenant gate")).isActive(user, org),`,

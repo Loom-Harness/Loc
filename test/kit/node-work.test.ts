@@ -11,6 +11,7 @@ import {
   countsBefore,
   type Delivery,
   type HandedWork,
+  hasOpened,
   LateStoreCall,
   own,
   type Raised,
@@ -815,6 +816,18 @@ describe("the transaction of a request", () => {
     expect(log.slice(1)).toEqual(["checked", "1:begin", "1:a", "1:b", "answered", "1:commit"]);
   });
 
+  it("tells whether it is open", async () => {
+    await withWork(fake([]), ann, quiet, async (work) => {
+      await sql(work, "outside");
+      expect(hasOpened(work)).toBe(false);
+      await work.request(async (work) => {
+        expect(hasOpened(work)).toBe(false);
+        await sql(work, "a");
+        expect(hasOpened(work)).toBe(true);
+      }, reads);
+    });
+  });
+
   it("is one for two calls at once", async () => {
     const log: string[] = [];
     await request(log, writes, (work) => Promise.all([sql(work, "a"), sql(work, "b")]));
@@ -1033,5 +1046,51 @@ describe("a body that joins", () => {
       ),
     );
     expect(log).toEqual(["1:begin", "1:a", "2:begin", "2:half", "2:rollback", "1:b", "1:commit"]);
+  });
+});
+
+describe("a body that calls hand-written code", () => {
+  const half = (work: Work<unknown>) =>
+    work.join(async (work) => {
+      await sql(work, "half");
+      throw new Error("declared");
+    });
+
+  it("gives each body on its `work` a savepoint: that code may catch what one throws", async () => {
+    const log: string[] = [];
+    await withWork(fake(log), ann, quiet, (work) =>
+      work.request(
+        (work) =>
+          work.calling(async (work) => {
+            await sql(work, "a");
+            await half(work).catch(() => undefined);
+            await half(work.as(bob)).catch(() => undefined);
+            await work.join((work) => sql(work, "b"));
+          }),
+        { reads: false },
+      ),
+    );
+    const undone = ["2:begin", "2:half", "2:rollback"];
+    const kept = ["2:begin", "2:b", "2:commit"];
+    expect(log).toEqual(["1:begin", "1:a", ...undone, ...undone, ...kept, "1:commit"]);
+  });
+
+  it("opens a transaction, and no savepoint of its own inside one", async () => {
+    const log: string[] = [];
+    await withWork(fake(log), ann, quiet, async (work) => {
+      await work.calling((work) => sql(work, "a"));
+      await work.transaction((work) => work.calling((work) => sql(work, "b")));
+    });
+    expect(log).toEqual(["1:begin", "1:a", "1:commit", "1:begin", "1:b", "1:commit"]);
+  });
+
+  it("undoes the transaction it joined with its own error", async () => {
+    const answer = withWork(fake([]), ann, quiet, (work) =>
+      work.request(
+        (work) => work.calling(() => Promise.reject(new Error("declared"))).catch(() => undefined),
+        { reads: false },
+      ),
+    );
+    await expect(answer).rejects.toThrow(/its error was caught/);
   });
 });

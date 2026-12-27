@@ -230,6 +230,10 @@ class Work<out Caller> extends Handed<Caller> {
     return work.#unit.stored.any;
   }
 
+  static hasOpened(work: Work<unknown>): boolean {
+    return work.#unit.level !== undefined && work.#unit.db !== undefined;
+  }
+
   static entered(work: Work<unknown>): Entry {
     return work.#unit.entry;
   }
@@ -646,6 +650,10 @@ export const noteStored = (work: Handed<unknown>): void => Work.noteStored(own(w
 /** Whether a store has taken a row in the transaction of `work`, which nobody else can read
  *  yet. */
 export const hasStored = (work: Handed<unknown>): boolean => Work.hasStored(own(work));
+
+/** Whether the transaction of `work` is open.  What a request that only reads finds there
+ *  is as old as its snapshot. */
+export const hasOpened = (work: Handed<unknown>): boolean => Work.hasOpened(own(work));
 
 /** Runs `body` once the transaction `work` stands in has settled (`Work.afterwards`). */
 export const afterwards = (work: Handed<unknown>, body: () => Promise<void>): Promise<void> => own(work).afterwards(body);

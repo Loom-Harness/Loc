@@ -83,6 +83,7 @@ import {
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "./saved-version.js";
+import { allOf, drizzleStoredRow, tenantOfDelete } from "./stored-row.js";
 import { DB, T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -162,6 +163,7 @@ export function buildEmbeddedRepositoryFile(
   attach: readonly string[] = [],
 ): string {
   const tableName = tsTableConst(agg.name);
+  const stored = drizzleStoredRow(agg, ctx, `schema.${tableName}`, "aggregate");
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // `toWireMasked(root, currentUser: User | null)` NAMES `User` — the mask is
   // a second reason this file needs the import, as on the relational builder.
@@ -341,7 +343,7 @@ export function buildEmbeddedRepositoryFile(
     ...saveTransaction(agg, [
       ...(guarded
         ? [
-            ...savePreconditionGuardedWrite(agg, {
+            ...savePreconditionGuardedWrite(agg, ctx, {
               tableName,
               indent: "      ",
               insertValues: inserted("rootRow"),
@@ -355,7 +357,7 @@ export function buildEmbeddedRepositoryFile(
               `        await tx.insert(schema.${tableName}).values(${inserted(rootRowInsert)});`,
               savedVersionOnInsert("        "),
               `      } else {`,
-              `        const updated = await tx.update(schema.${tableName}).set(${updated(rootRowUpdate)}).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
+              `        const updated = await tx.update(schema.${tableName}).set(${updated(rootRowUpdate)}).where(and(${stored.join(", ")}, eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
               `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
               savedVersionOnUpdate("        "),
               `      }`,
@@ -364,7 +366,7 @@ export function buildEmbeddedRepositoryFile(
               `      if (isNew) {`,
               `        await tx.insert(schema.${tableName}).values(${inserted("rootRow")});`,
               `      } else {`,
-              `        const updated = await tx.update(schema.${tableName}).set(${updated("rootRow")}).where(eq(schema.${tableName}.id, aggregate.id)).returning({ id: schema.${tableName}.id });`,
+              `        const updated = await tx.update(schema.${tableName}).set(${updated("rootRow")}).where(${allOf(stored)}).returning({ id: schema.${tableName}.id });`,
               rowGone("        ", "updated.length === 0", agg.name),
               `      }`,
             ]),
@@ -377,12 +379,12 @@ export function buildEmbeddedRepositoryFile(
     // row's jsonb, so nothing cascades).  Gated on a reachable `destroy`.
     ...(emitsDelete
       ? guarded
-        ? [...savePreconditionDeleteMethod(agg, { idType: idVar, tableName }), ""]
+        ? [...savePreconditionDeleteMethod(agg, ctx, { idType: idVar, tableName }), ""]
         : deletesByRowVersion(agg)
-          ? [...rowVersionDeleteMethod(agg, { idType: idVar, tableName }), ""]
+          ? [...rowVersionDeleteMethod(agg, ctx, { idType: idVar, tableName }), ""]
           : [
-              `  async #delete(id: ${idVar}): Promise<void> {`,
-              `    await this.#query((__conn) => __conn.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id)));`,
+              `  async #delete(id: ${idVar}${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
+              `    await this.#query((__conn) => __conn.delete(schema.${tableName}).where(${allOf(drizzleStoredRow(agg, ctx, `schema.${tableName}`, "delete"))}));`,
               `  }`,
               "",
             ]

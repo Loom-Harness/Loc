@@ -70,6 +70,7 @@ import {
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "./saved-version.js";
+import { allOf, drizzleStoredRow, tenantOfDelete } from "./stored-row.js";
 import { DB, T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -107,6 +108,7 @@ export function buildDocumentRepositoryFile(
   attach: readonly string[] = [],
 ): string {
   const tableName = tsTableConst(agg.name);
+  const stored = drizzleStoredRow(agg, ctx, `schema.${tableName}`, "aggregate", "document");
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // `toWireMasked(root, currentUser: User | null)` NAMES `User`, so the mask
   // is a second reason this file needs the import — exactly as on the
@@ -243,13 +245,13 @@ export function buildDocumentRepositoryFile(
       `      } else {`,
       ...(versioned
         ? [
-            `        const updated = await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
+            `        const updated = await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }).where(and(${stored.join(", ")}, eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
             `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
             savedVersionOnUpdate("        "),
           ]
         : [
             `        const existing = await tx.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-            `        const updated = await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(eq(schema.${tableName}.id, aggregate.id)).returning({ id: schema.${tableName}.id });`,
+            `        const updated = await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(${allOf(stored)}).returning({ id: schema.${tableName}.id });`,
             rowGone("        ", "updated.length === 0", agg.name),
           ]),
       `      }`,
@@ -263,10 +265,10 @@ export function buildDocumentRepositoryFile(
     // `destroy` (the routes only call `repo.delete` then).
     ...(emitsDelete
       ? deletesByRowVersion(agg)
-        ? [...rowVersionDeleteMethod(agg, { idType: idVar, tableName }), ""]
+        ? [...rowVersionDeleteMethod(agg, ctx, { idType: idVar, tableName, shape: "document" }), ""]
         : [
-            `  async #delete(id: ${idVar}): Promise<void> {`,
-            `    await this.#query((__conn) => __conn.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id)));`,
+            `  async #delete(id: ${idVar}${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
+            `    await this.#query((__conn) => __conn.delete(schema.${tableName}).where(${allOf(drizzleStoredRow(agg, ctx, `schema.${tableName}`, "delete", "document"))}));`,
             `  }`,
             "",
           ]
