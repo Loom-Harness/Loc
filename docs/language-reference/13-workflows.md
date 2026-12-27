@@ -862,7 +862,7 @@ Both body forms ship: `= expr` and `{ return … }` emit the same helper on all 
 `on(param: Event) [by <expr>] { body }` reacts to a fact dispatched from outside the workflow. In a stateful workflow every `on` entry names its key with `by`, even where the event has a field named like the correlation field (`loom.correlation-uninferrable`), and the expression yields the correlation field's id type (`loom.correlation-type-mismatch`). A stateless workflow's `on` entries take no `by`. A reaction never `send`s a start command: it `emit`s an event that the other workflow's `create(e: …) by …` takes (`loom.workflow-send-placement`). A `channel` is **not** required: an `on(e: E)` is itself the subscription, and an in-process handler in the same deployable as the emitter is dispatched whether or not a channel carries the event (**D-PROJECTION-IMPLICIT-SUB**). A `channel` is what makes delivery cross-deployable, and its required `retention:` decides durability: an event carried only by `retention: ephemeral` channels has at-most-once listeners, this one included, and a `work` or `log` channel keeps them durable — so a saga's bus is `work`.
 
 ```ddd
-channel sagaBus { carries: [OrderPlaced, PaymentReceived, Settled]  retention: work }
+channel sagaBus { carries: [OrderPlaced, PaymentReceived, Settled]  delivery: queue  retention: work }
 
 workflow fulfillment {
   orderId: Order id
@@ -880,8 +880,8 @@ A consumer (`on`, or an event-triggered `create`) of an event that **more than o
 A listener of an event that **only** `ephemeral` channels carry runs at most once, and is warned about (`loom.listener-at-most-once`). Remove the channel if nothing needs it, or add a `retention: work` channel that carries the event.
 
 ```ddd
-channel a { carries: [OrderPlaced]  retention: work }
-channel b { carries: [OrderPlaced]  retention: work }
+channel a { carries: [OrderPlaced]  delivery: queue  retention: work }
+channel b { carries: [OrderPlaced]  delivery: queue  retention: work }
 // warning loom.reactor-channel-ambiguous on a workflow that consumes OrderPlaced
 ```
 
@@ -965,7 +965,7 @@ A reaction reads the event's declared fields and nothing else about the delivery
 
 On a durable channel (`retention: work` / `log`) the event is written to the outbox with the change that raised it, and the HTTP reply does not wait for its listeners (a projection fold, a workflow `on`, an event-started `create`). A failing delivery is retried with backoff under one retry policy, which the model does not write, and then its row parks as a dead letter. Delivery is ordered per listener and per `by` key, and a parked row holds back the later rows of that key. Keyless listeners, and different listeners, have no order between them.
 
-A parked delivery is a row of the built-in [`DeadLetter`](10-repositories-and-queries.md#the-built-in-deadletter) aggregate, gated by `policy { read DeadLetter … }` / `write DeadLetter …`. `d.retry()` gives it a fresh attempt budget and the relay delivers it as its original origin; `d.discard()` drops it, and the rows it held back are delivered. A tenant sees only its own dead letters; the delivery of an event with no tenant belongs to none.
+A parked delivery is a row of the built-in [`DeadLetter`](10-repositories-and-queries.md#the-built-in-deadletter) aggregate, gated by `policy { read DeadLetter … }` / `write DeadLetter …`. `d.retry()` gives it a fresh attempt budget and the relay delivers it as its original origin; `d.discard()` drops it, and the rows it held back are delivered. A tenant sees only its own dead letters; the delivery of an event with no tenant belongs to none. A delivery with no tenant that a closed tenant refuses can park as that tenant's ([tenancy](../tenancy.md#a-tenant-that-cannot-be-entered)).
 
 ## Stateless reactions
 

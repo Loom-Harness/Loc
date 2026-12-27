@@ -1,0 +1,49 @@
+// A UI test that gives the optional fields of a create form a value: the page
+// object fills the inputs the form shows, and leaves the ones the test omits.
+system OptionalCreate {
+  subdomain Core {
+    context Films has handlers {
+      enum Kind { Short, Long }
+      valueObject Place { city: string  zip: string }
+      aggregate Studio has crud { name: string  derived display: string = name }
+      aggregate Video has crud {
+        title: string
+        extra: int?
+        note: string?
+        kind: Kind?
+        price: money?
+        day: date?
+        seen: bool?
+        studio: Studio id?
+        shot: Place?
+      }
+    }
+  }
+  api FilmApi has routes(of: Core)
+  ui WebApp has pages(of: [FilmApi]), home { }
+  storage primary { type: postgres }
+  resource filmState { for: Films, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Films], dataSources: [filmState], serves: FilmApi, port: 3000 }
+  deployable web { platform: web, targets: api, ui: WebApp { FilmApi: api }, port: 3001, design: shadcn }
+
+  test e2e "a create fills the optional fields it is given" against web {
+    let studio = ui.studios.create({ name: "Nord" })
+    let made = ui.videos.create({ title: "A", extra: 3, note: "first", kind: "Long", price: 4.5, day: "2031-05-02", seen: true, studio: studio.id, shot: { city: "Oslo", zip: "0150" } })
+    let read = ui.videos.getById(made)
+    expect(read.extra).toHaveText("3")
+    expect(read.note).toHaveText("first")
+    expect(read.kind).toHaveText("Long")
+    expect(read.price).toHaveText("4.5000")
+    expect(read.day).toHaveText("2031-05-02")
+    expect(read.seen).toHaveText("Yes")
+    expect(read.studio).toHaveText("Nord")
+  }
+  test e2e "a create leaves the optional fields it is not given" against web {
+    let made = ui.videos.create({ title: "B" })
+    let read = ui.videos.getById(made)
+    expect(read.title).toHaveText("B")
+    expect(read.extra).toHaveText("")
+  }
+}
+
+language Domain { term Studio { plural: Studios } term Video { plural: Videos } }

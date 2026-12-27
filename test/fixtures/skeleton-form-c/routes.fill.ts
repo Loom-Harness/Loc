@@ -7,7 +7,7 @@
 import type { Context, Hono } from "hono";
 import { operations } from "./contract.js";
 import { pool } from "./db.js";
-import { mount, problem, reply } from "./http.js";
+import { mount, problem, type Refused, reply } from "./http.js";
 
 type Row = { id: string; title: string; amount_due: number; row_version: number };
 const wire = (r: Row) => ({ id: r.id, title: r.title, amountDue: r.amount_due, rowVersion: r.row_version });
@@ -90,7 +90,7 @@ export function routes(app: Hono): void {
   });
 }
 
-function negative(c: Context): Response {
+function negative(c: Context): Refused {
   return problem(c, "field-invalid", "One or more fields are invalid.", {
     errors: [{ pointer: "/amountDue", message: "amountDue >= 0", code: "Desk.Invoice.rule.amountNotNegative" }],
   });

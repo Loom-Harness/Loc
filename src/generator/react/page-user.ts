@@ -1,0 +1,93 @@
+// Whose page it is: the api client half of the session-user check, and the
+// persisted stores of that user.
+//
+// Every tab of a browser shares the session cookie, so a tab can go on with one
+// user's page under another user's session.  The client learns whose session it
+// is from `/auth/me`, sends it with every request, and starts the page over when
+// the api answers that the session is now another's.
+
+import type { StoreIR } from "../../ir/types/loom-ir.js";
+import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
+import { storeStorageKey } from "../../util/system-namespace.js";
+import { storeHookName } from "./store-builder.js";
+
+const HEADER = RUNTIME_HEADERS.sessionUser;
+
+const PAGE_USER = `// Whose session this page was opened in, as \`/auth/me\` answered it.
+let openedBy: string | null = null;
+
+/** The key of the user this page belongs to, once the session is known. */
+export const pageUser = (): string | null => openedBy;
+
+const pageUserHeader = (path: string): Record<string, string> =>
+  openedBy === null || path.startsWith("/auth/") ? {} : { "${HEADER}": openedBy };
+
+/** Does the api answer for another user than this page's?  Then the page starts
+ *  over, and the answer reaches nobody. */
+function isOthersSession(response: Response): boolean {
+  const now = response.headers.get("${HEADER}");
+  if (now === null) return false;
+  openedBy ??= now;
+  if (now === openedBy) return false;
+  window.location.reload();
+  return true;
+}
+
+`;
+
+/** The kit client with the check on every request.  Each anchor must be present:
+ *  a kit edit that moves one fails generation here rather than dropping it. */
+export function withPageUser(client: string): string {
+  const both = (src: string, anchor: string, text: string): string => {
+    if (src.split(anchor).length !== 3) {
+      throw new Error(`internal: the api client kit lost its anchor ${JSON.stringify(anchor)}`);
+    }
+    return src.replaceAll(anchor, () => text);
+  };
+  const id = '      "x-correlation-id": CORRELATION_ID,\n';
+  const read = "  const text = await response.text();\n";
+  let out = both(client, id, `${id}      ...pageUserHeader(path),\n`);
+  out = both(out, read, `  if (isOthersSession(response)) return new Promise(() => {});\n${read}`);
+  const start = "async function rawFetch(";
+  if (!out.includes(start)) throw new Error("internal: the api client kit lost its rawFetch");
+  return out.replace(start, () => `${PAGE_USER}${start}`);
+}
+
+/** The stores a browser keeps after the page is gone. */
+export const keptStores = (stores: readonly StoreIR[]): StoreIR[] =>
+  stores.filter((s) => s.lifetime === "persistLocal" || s.lifetime === "persistSession");
+
+/** `src/auth/own-stores.ts`: opens the signed-in user's own copy of each kept
+ *  store, so the next user of the browser does not find a draft of the one
+ *  before. */
+export function renderOwnStores(
+  stores: readonly StoreIR[],
+  namespace: string,
+  fileOf: (store: StoreIR) => string,
+): string {
+  return `// Auto-generated.
+${stores.map((s) => `import { ${storeHookName(s.name)} } from "../stores/${fileOf(s)}";`).join("\n")}
+
+/** Open the copies of the kept stores that belong to \`user\`. */
+export function openOwnStores(user: string): void {
+  // A copy that names no user belongs to nobody.
+  try {
+${stores
+  .map(
+    (s) =>
+      `    ${s.lifetime === "persistLocal" ? "localStorage" : "sessionStorage"}.removeItem(${JSON.stringify(storeStorageKey(namespace, s.name))});`,
+  )
+  .join("\n")}
+  } catch {
+    // The browser refuses storage, so nothing was kept.
+  }
+${stores
+  .map((s) => {
+    const hook = storeHookName(s.name);
+    return `  ${hook}.persist.setOptions({ name: ${JSON.stringify(`${storeStorageKey(namespace, s.name)}:`)} + user });
+  void ${hook}.persist.rehydrate();`;
+  })
+  .join("\n")}
+}
+`;
+}

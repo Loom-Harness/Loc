@@ -210,12 +210,9 @@ export const messages = {
     `Cannot assign to '${p.name}': it is a ${p.what}, not a member. An assignment writes a ` +
     "stored member of `this`, and a local is immutable — assign to a field, or bind the new " +
     "value with another `let` name.",
-  "loom.assign-through-local-unsupported": (p: {
-    path: unknown;
-    name: unknown;
-    what: unknown;
-    type: unknown;
-  }) =>
+  "loom.assign-through-local-unsupported": (
+    p: Record<"path" | "name" | "what" | "type", unknown>,
+  ) =>
     `Cannot assign '${p.path}': '${p.name}' is a ${p.what} holding a '${p.type}', not a member. ` +
     "An assignment writes a stored member of `this`; changing a part or record selected into " +
     "a local is not supported yet.",
@@ -227,8 +224,14 @@ export const messages = {
     `\`${p.whole}\` (every other field written out where the … stands) replaces the part, and the new part has a new id.`,
   "loom.assign-type-mismatch": (p: Record<"actual" | "expected", unknown> & Branched) =>
     `Cannot assign '${p.actual}' to '${p.expected}'.${misfitBranch(p.branch)}`,
-  "loom.collection-mutation-non-collection": (p: { op: unknown; actual: unknown }) =>
-    `'${p.op}' requires a collection on the left-hand side, got '${p.actual}'.`,
+  "loom.collection-mutation-non-collection": (p: Record<"op" | "target" | "actual", unknown>) =>
+    `'${p.op}' changes a number or a list, and '${p.target}' is '${p.actual}'. ` +
+    `Write the new value with ':='.`,
+  "loom.collection-mutation-non-collection#optional": (
+    p: Record<"op" | "sign" | "target" | "actual", unknown>,
+  ) =>
+    `'${p.op}' needs a number to start from, and '${p.target}' ('${p.actual}') may be absent. ` +
+    `Say what an absent one counts as: '${p.target} := (${p.target} ?? 0) ${p.sign} …'.`,
   "loom.collection-mutation-element-type": (
     p: Record<"verb" | "actual" | "element", unknown> & Branched,
   ) =>

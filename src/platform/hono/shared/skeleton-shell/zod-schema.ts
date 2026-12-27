@@ -42,6 +42,9 @@ const KEYWORDS = new Set([
   "description",
   "title",
   "example",
+  // A member a request takes and no answer carries: `answerShapes` leaves it
+  // out of every answer's schema before one is rendered here.
+  "writeOnly",
 ]);
 
 const REF_PREFIX = "#/components/schemas/";
@@ -52,6 +55,113 @@ export function schemaConst(name: string): string {
     throw new ShellSchemaError(`schema name ${JSON.stringify(name)} is not an identifier`);
   }
   return name;
+}
+
+/** The schemas a schema is built from, each with its place. */
+const parts = (j: Json): unknown[] => [
+  ...Object.values((j.properties ?? {}) as Json),
+  ...["oneOf", "anyOf", "allOf"].flatMap((k) => (Array.isArray(j[k]) ? (j[k] as unknown[]) : [])),
+  j.items,
+  j.additionalProperties,
+];
+
+const isObject = (s: unknown): s is Json =>
+  typeof s === "object" && s !== null && !Array.isArray(s);
+
+/** `s` and every schema under it, not following a `$ref`. */
+function* under(s: unknown): Generator<Json> {
+  if (!isObject(s)) return;
+  yield s;
+  for (const p of parts(s)) yield* under(p);
+}
+
+/** The records `s` names, itself or in a part. */
+const refsOf = (s: unknown): string[] =>
+  [...under(s)].flatMap((j) =>
+    typeof j.$ref === "string" && j.$ref.startsWith(REF_PREFIX)
+      ? [j.$ref.slice(REF_PREFIX.length)]
+      : [],
+  );
+
+/** The contract's records and its answers, as the shell declares them. */
+export interface AnswerShapes {
+  /** Every record to declare, by name. */
+  readonly records: readonly (readonly [string, unknown])[];
+  /** The schema of an answer, given the contract's. */
+  readonly answer: (s: unknown) => unknown;
+}
+
+/** Splits the contract's records by direction.  A `writeOnly` member is one the
+ *  caller sends and no answer carries.  So a record that holds one, itself or
+ *  through a record it names, has an answer shape without it: under its own
+ *  name when only answers use the record, and as `<Name>Answer` beside it when
+ *  a request takes it too. */
+export function answerShapes(
+  schemas: Readonly<Record<string, unknown>>,
+  requests: readonly unknown[],
+  answers: readonly unknown[],
+): AnswerShapes {
+  const reach = (from: readonly unknown[]): Set<string> => {
+    const seen = new Set<string>();
+    const visit = (s: unknown): void => {
+      for (const name of refsOf(s)) {
+        if (seen.has(name)) continue;
+        seen.add(name);
+        visit(schemas[name]);
+      }
+    };
+    from.forEach(visit);
+    return seen;
+  };
+  const holds = (name: string): boolean =>
+    [name, ...reach([schemas[name]])].some((n) =>
+      [...under(schemas[n])].some((j) => j.writeOnly === true),
+    );
+  const sent = reach(requests);
+  const answerNames = new Map<string, string>();
+  for (const name of reach(answers)) {
+    if (!holds(name)) continue;
+    let as = name;
+    if (sent.has(name)) {
+      as = `${name}Answer`;
+      while (as in schemas) as += "_";
+    }
+    answerNames.set(name, as);
+  }
+  const answer = (s: unknown): unknown => {
+    if (!isObject(s)) return s;
+    const out: Json = { ...s };
+    if (typeof s.$ref === "string") {
+      const as = answerNames.get(s.$ref.slice(REF_PREFIX.length));
+      if (as !== undefined) out.$ref = `${REF_PREFIX}${as}`;
+    }
+    if (isObject(s.properties)) {
+      const kept = Object.entries(s.properties).filter(
+        ([, v]) => !(isObject(v) && v.writeOnly === true),
+      );
+      out.properties = Object.fromEntries(kept.map(([k, v]) => [k, answer(v)]));
+      if (Array.isArray(s.required)) {
+        const names = new Set(kept.map(([k]) => k));
+        out.required = s.required.filter((k) => names.has(k as string));
+      }
+    }
+    for (const k of ["oneOf", "anyOf", "allOf"]) {
+      if (Array.isArray(s[k])) out[k] = (s[k] as unknown[]).map(answer);
+    }
+    for (const k of ["items", "additionalProperties"]) if (k in s) out[k] = answer(s[k]);
+    return out;
+  };
+  const records = Object.entries(schemas).flatMap(([name, s]): [string, unknown][] => {
+    const as = answerNames.get(name);
+    if (as === undefined) return [[name, s]];
+    return as === name
+      ? [[name, answer(s)]]
+      : [
+          [name, s],
+          [as, answer(s)],
+        ];
+  });
+  return { records, answer };
 }
 
 /** The zod expression of schema `s`; `at` names it in an error. */

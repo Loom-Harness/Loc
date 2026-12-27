@@ -462,6 +462,8 @@ export function renderZustandStoreModule(
   /** The key prefix of the store's texts in an app with a translation runtime
    *  on a live design pack. */
   i18nPrefix?: string,
+  /** The store is opened once the user is known (`src/auth/own-stores.ts`). */
+  opensLater = false,
 ): string {
   const declared = cells ? withQualifiedCalls(source, scope?.awaiting ?? new Set()) : source;
   const used = new Map<string, Set<string>>();
@@ -476,7 +478,7 @@ export function renderZustandStoreModule(
         actions: declared.actions.filter((a) => !scope.awaiting.has(`${declared.name}.${a.name}`)),
       }
     : declared;
-  const module = renderStoreMembers(store, namespace, cells, i18nPrefix, used);
+  const module = renderStoreMembers(store, namespace, cells, i18nPrefix, opensLater, used);
   if (!cells) return module;
   const [first, ...rest] = module.split("\n");
   const decimal = hooks.some((h) => /\bDecimal\b/.test(h)) && !module.includes('from "decimal.js"');
@@ -499,8 +501,9 @@ export function renderZustandStoreModule(
 function renderStoreMembers(
   store: StoreIR,
   namespace: string,
-  cells?: StateTypes,
-  i18nPrefix?: string,
+  cells: StateTypes | undefined,
+  i18nPrefix: string | undefined,
+  opensLater: boolean,
   used: Map<string, Set<string>> = new Map(),
 ): string {
   const fieldNames = new Set(store.state.map((f) => f.name));
@@ -583,6 +586,10 @@ function renderStoreMembers(
       `    {`,
       `      name: ${JSON.stringify(storeStorageKey(namespace, store.name))},`,
       ...storageArg,
+      opensLater
+        ? "      // Each signed-in user has their own copy, opened by the auth gate."
+        : undefined,
+      opensLater ? "      skipHydration: true," : undefined,
       `    },`,
       `  ),`,
       `);`,

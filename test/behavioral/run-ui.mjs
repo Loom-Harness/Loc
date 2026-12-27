@@ -47,7 +47,11 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromiumLaunchOptions, playwrightFallbackArgs } from "./browser-fallback.mjs";
 import { copyLocales, localesBeside } from "./case-source.mjs";
+import { pagePerPathProbe } from "./page-per-path-ui.mjs";
+import { reopenedDialogProbe } from "./reopened-dialog-ui.mjs";
+import { unchangedSaveProbe } from "./unchanged-save-ui.mjs";
 import { uploadTimeProbe } from "./upload-time-ui.mjs";
+import { writeDraftProbe } from "./write-draft-ui.mjs";
 import {
   driveAddRider,
   driveAddVehicle,
@@ -510,6 +514,73 @@ async function visitorUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "unchanged-save"` — the update form of `unchanged-save-ui.ddd`,
+ *  opened on records of every field type and saved as it is. */
+async function unchangedSaveUiProbe(origin) {
+  const name = "unchanged-save probe: a form saved as it opened leaves the record as it was";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await unchangedSaveProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "reopened-dialog"` — the operation dialogs of
+ *  `reopened-dialog-ui.ddd`, opened more than once on one page. */
+async function reopenedDialogUiProbe(origin) {
+  const name = "reopened-dialog probe: a dialog opens on the record as it is now";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], {
+    cwd: HERE,
+    stdio: "pipe",
+  });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await reopenedDialogProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "page-per-path"`: one route opened on two records, on the pages
+ *  of `page-per-path-ui.ddd`. */
+async function pagePerPathUiProbe(origin) {
+  const name = "page-per-path probe: what was typed for one record stays with it";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await pagePerPathProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "write-draft"`: lost, late and repeated writes on the pages of
+ *  `write-draft-ui.ddd`. */
+async function writeDraftUiProbe(origin) {
+  const name = "write-draft probe: a write reaches the server once, whatever became of its answer";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await writeDraftProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 async function staticTextProbe(origin, probe) {
   const { name } = probe;
   execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], {
@@ -704,7 +775,7 @@ async function runCase(c) {
     if (c.textProbe === "upload-time") process.env.UPLOADS_DIR = join(workDir, "uploads");
     if (c.textProbe === "react-compile") process.env.TASK_FILES_DIR = join(workDir, "uploads");
     if (c.oidcLogin) {
-      issuer = await startLoginIssuer();
+      issuer = await startLoginIssuer({ roles: c.loginAs });
       port = await freePort();
       Object.assign(process.env, issuer.env, {
         OIDC_REDIRECT_URI: `http://127.0.0.1:${port}/api/auth/callback`,
@@ -807,6 +878,46 @@ async function runCase(c) {
           await uploadTimeUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "upload-time probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "page-per-path") {
+        results.push(
+          await pagePerPathUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "page-per-path probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "write-draft") {
+        results.push(
+          await writeDraftUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "write-draft probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "unchanged-save") {
+        results.push(
+          await unchangedSaveUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "unchanged-save probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "reopened-dialog") {
+        results.push(
+          await reopenedDialogUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "reopened-dialog probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),

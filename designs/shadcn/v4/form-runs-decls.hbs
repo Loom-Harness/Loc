@@ -1,4 +1,4 @@
-  const run = use{{workflowPascal}}Workflow();
+  const run = useFormWrite(use{{workflowPascal}}Workflow());
 {{#each idTargets}}  const {{this.hookVar}} = use{{this.name}}Options();
 {{/each}}  const form = useForm<{{{formGenerics}}}>({
     resolver: zodResolver({{workflowPascal}}Request),

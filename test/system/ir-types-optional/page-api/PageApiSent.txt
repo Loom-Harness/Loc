@@ -1,3 +1,3 @@
-answer — absent where the route answers nothing
-idObject — absent where the answer is no id
-ifMatch — absent where no row version guards the write
+answer
+idObject
+ifMatch

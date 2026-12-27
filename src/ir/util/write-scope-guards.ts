@@ -93,7 +93,8 @@ export function writeScopeGuards(st: WorkflowStmtIR, cx: WriteScopeContext): Wri
   };
   for (const e of bodyEffects({ statements: [st], savesAtExit: [] }, cx.resolveAggOp)) {
     if (e.scope.length > 0) continue;
-    if (e.kind === "mutate" && e.target.kind === "aggregate") {
+    // A row with no name is refused (`loom.workflow-mutation-unsaved`).
+    if (e.kind === "mutate" && e.target.kind === "aggregate" && e.target.name !== undefined) {
       add(e.target.name, e.target.aggName);
     } else if (e.kind === "delete" && e.entity.kind === "ref" && HELD_ROW.has(e.entity.refKind)) {
       add(e.entity.name, e.aggName);

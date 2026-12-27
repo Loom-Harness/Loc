@@ -1,6 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 import { useState } from "react";
-import { useNavigate, Link as RouterLink } from "react-router";
+import { Link as RouterLink } from "react-router";
+import { useNavigate } from "../../lib/page-per-path";
 import { t } from "../../i18n";
 import { DateTimeValue, IdValue } from "../../lib/format";
 import { Alert, AlertDescription } from "@/components/ui/alert";

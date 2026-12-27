@@ -1,4 +1,4 @@
 remoteApiOp.answersId
 resourceOp.boundApi
 resourceOp.interface
-storeAction.awaits — set only where the store action awaits
+storeAction.awaits

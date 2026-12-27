@@ -107,6 +107,7 @@ import {
   REACT_LIB_ZOD_RESOLVER_TS,
   reactLibApplyServerErrorsTs,
   reactLibFieldErrorTs,
+  reactLibFormFailureTsx,
 } from "./emit-templates.js";
 import {
   emitExternFrames,
@@ -125,6 +126,8 @@ import {
   renderTenantModule,
   withTenantHeaders,
 } from "./org-switch.js";
+import { PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX } from "./page-per-path.js";
+import { keptStores, renderOwnStores, withPageUser } from "./page-user.js";
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
 import { READ_FAILURE_PATH, reactLibReadFailureTsx } from "./read-failure.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
@@ -141,6 +144,7 @@ import {
   uiUsesToastEffect,
 } from "./toast-runtime.js";
 import { tsxTarget } from "./walker/tsx-target.js";
+import { DRAFT_PARAMS_PATH, draftParamsTs, WRITE_PATH, WRITE_TS } from "./write-runtime.js";
 
 // ---------------------------------------------------------------------------
 // React + React Query + Zod + Mantine generator.
@@ -283,6 +287,8 @@ export function generateReactFromContract(
         responses: contract.wire.responses,
         records: contract.wire.records,
         perCallOps,
+        rulesSkipLeftOut: livePack,
+        drafts: livePack,
       }),
     );
   }
@@ -330,6 +336,7 @@ export function generateReactFromContract(
     crashPanel: pack.manifest.crashPanel === true,
     readFailures: livePack,
     liveProblems: true,
+    drafts: livePack,
     menuPageNames: navPageNameFallbacks(ui, pageCtx),
   };
   const emitCtx = {
@@ -367,6 +374,7 @@ export function generateReactFromContract(
       packChrome,
       host.sourceLocale,
       formScope,
+      livePack ? contextNames : [],
     );
     for (const [locale, content] of translated) {
       out.set(`src/locales/${locale}.json`, content);
@@ -392,12 +400,15 @@ export function generateReactFromContract(
     walkerTarget: tsxTarget,
     spellPath: kebabFile,
     rowLink: "href",
+    fillsOptional: livePack,
   });
   for (const [path, content] of pageObjects) out.set(path, content);
 
   // Store modules (named-actions-and-stores.md §3, Stage 5) — one Zustand
   // module per `store Cart { … }` at `src/stores/<snake>.ts`.  Page/component
   // shells import these (`../stores/cart`) and bind the hook per used member.
+  // Under a sign-in, a store the browser keeps belongs to the user who filled it.
+  const ownStores = livePack && authUi ? keptStores(ui.stores) : [];
   for (const store of ui.stores) {
     out.set(
       `src/stores/${kebabFile(snake(store.name))}.ts`,
@@ -416,6 +427,7 @@ export function generateReactFromContract(
             }
           : undefined,
         livePack && i18nEnabled ? `${ui.name}.store.${store.name}` : undefined,
+        ownStores.includes(store),
       ),
     );
   }
@@ -431,6 +443,7 @@ export function generateReactFromContract(
       buildWorkflowsApiModule(
         clientWfs,
         workflowsModuleScopeOfContract(contract, contextNames, host.serves),
+        { drafts: livePack },
       ),
     );
   }
@@ -475,7 +488,7 @@ export function generateReactFromContract(
     out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, scope, { writes: routeWrites }));
   }
 
-  for (const [path, content] of e2eHarnessFiles(ui, pageCtx, e2eSignsIn(authUi, host))) {
+  for (const [path, content] of e2eHarnessFiles(ui, pageCtx, e2eSignsIn(authUi, host), livePack)) {
     out.set(path, content);
   }
   out.set("e2e/package.json", e2ePackageJson(e2ePackageName(host.system, host.deployable)));
@@ -485,7 +498,8 @@ export function generateReactFromContract(
   // `page { requires … }` gate).  Drives the session client + route guard emits.
   // A frozen pack keeps the client it was frozen with.
   const kitSource = kitFile("react", "src/api/client.ts");
-  const kitClient = livePack ? withAttemptKeys(kitSource, routeWrites.some(needsSend)) : kitSource;
+  const keyed = livePack ? withAttemptKeys(kitSource, routeWrites.some(needsSend)) : kitSource;
+  const kitClient = livePack && authUi ? withPageUser(keyed) : keyed;
   out.set("src/api/client.ts", orgSwitch ? withTenantHeaders(kitClient) : kitClient);
   out.set(
     "src/api/client.params.ts",
@@ -502,7 +516,16 @@ export function generateReactFromContract(
   );
   if (authUi) {
     out.set("src/auth/session.ts", AUTH_SESSION_TS);
-    out.set("src/auth/AuthGate.tsx", authGateTsx(i18nEnabled, orgSwitch !== undefined, livePack));
+    out.set(
+      "src/auth/AuthGate.tsx",
+      authGateTsx(i18nEnabled, orgSwitch !== undefined, livePack, ownStores.length > 0),
+    );
+    if (ownStores.length > 0) {
+      out.set(
+        "src/auth/own-stores.ts",
+        renderOwnStores(ownStores, systemNamespace(host.system), (s) => kebabFile(snake(s.name))),
+      );
+    }
   }
   // Realtime SSE client (channels.md Part I): when the targeted backend
   // exposes the realtime wire (any `delivery: broadcast` channel; Hono is
@@ -523,6 +546,7 @@ export function generateReactFromContract(
         "API_BASE_URL",
         host.realtime.credential,
         livePack && listens,
+        livePack && authUi,
       ),
     );
   }
@@ -551,7 +575,12 @@ export function generateReactFromContract(
   // logger.  Output flows through console.* so the playground App-log
   // stream and Playwright console capture pick it up.
   if (livePack) {
-    out.set("src/platform/use-action.ts", kitFile("react", "src/platform/use-action.ts"));
+    for (const file of ["use-action", "attempt-key", "draft"]) {
+      const path = `src/platform/${file}.ts`;
+      out.set(path, kitFile("react", path));
+    }
+    out.set(DRAFT_PARAMS_PATH, draftParamsTs(host.dedupesRequests === true));
+    out.set(WRITE_PATH, WRITE_TS);
     if ([...out.values()].some((text) => text.includes('/platform/use-cell"')))
       out.set("src/platform/use-cell.ts", kitFile("react", "src/platform/use-cell.ts"));
   }
@@ -580,7 +609,10 @@ export function generateReactFromContract(
   // See https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/frontend-acl.md.
   out.set("src/lib/strict-field-map.ts", REACT_LIB_STRICT_FIELD_MAP_TS);
   out.set("src/lib/apply-server-errors.ts", reactLibApplyServerErrorsTs(i18nEnabled, livePack));
-  out.set("src/lib/form-failure.tsx", REACT_LIB_FORM_FAILURE_TSX);
+  out.set(
+    "src/lib/form-failure.tsx",
+    livePack ? reactLibFormFailureTsx(i18nEnabled) : REACT_LIB_FORM_FAILURE_TSX,
+  );
   if (livePack) out.set(READ_FAILURE_PATH, reactLibReadFailureTsx(i18nEnabled));
   out.set(REFUSAL_TOAST_PATH, reactRefusalToast(pack, livePack));
   out.set("src/lib/field-error.ts", reactLibFieldErrorTs(i18nEnabled));
@@ -773,6 +805,7 @@ export function generateReactFromContract(
       orgSwitch !== undefined,
     ),
   );
+  if (livePack) out.set(PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX);
   if (orgSwitch) {
     out.set(REACT_TENANT_LIB_PATH, renderTenantModule(orgSwitch));
     out.set(REACT_ORG_SWITCH_PATH, renderOrgSwitchModule(orgSwitch, i18nEnabled));
@@ -808,7 +841,7 @@ export function generateReactFromContract(
   // block (money already imports `z`) or, money-free, ships the standalone
   // provenance file.  Emitted only when something in the project uses either.
   // The form text-parse rule every form's request schema parses through.
-  out.set("src/lib/form-text.ts", formTextModuleTs("zod"));
+  out.set("src/lib/form-text.ts", formTextModuleTs("zod", livePack));
   if (usesMoney || usesProvenance) {
     let schemas = usesMoney ? REACT_LIB_SCHEMAS_MONEY_TS : "";
     if (usesProvenance) {

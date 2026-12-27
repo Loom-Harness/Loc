@@ -976,7 +976,7 @@ export function checkDataGrid(
   checkDataGridPagedRead(body, where, diags);
 }
 
-/** `loom.datagrid-paged-read` — a grid over a paged handler's read whose route
+/** `loom.datagrid-paged-read` — a view that needs every row of a paged read whose route
  *  takes no page controls: its pages cannot be walked (`src/ir/plan/grid-read.ts`),
  *  so the rows after the first page would be missing without a word. */
 function checkDataGridPagedRead(

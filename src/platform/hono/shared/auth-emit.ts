@@ -15,7 +15,7 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { readOnlyListType } from "../../../generator/typescript/render-expr.js";
 import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
-import { T } from "../../../generator/typescript/ts-symbols.js";
+import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { hostedAskedRegistry, hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import {
@@ -75,6 +75,7 @@ import {
   RETURN_TO_URL_PATTERN,
   SIGN_IN_FAILED_PARAM,
 } from "../../../util/return-to.js";
+import { RUNTIME_HEADERS, SESSION_USER_PARAM } from "../../../util/runtime-wire-names.js";
 import {
   SECURE_TRANSPORT_ENV,
   SECURE_TRANSPORT_OFF_VALUES,
@@ -549,6 +550,33 @@ function renderMiddleware(
       : "";
   const idField = actorIdField(user);
   const stampActorId = idField ? `\n  if (ctx) ctx.actorId = String(user.${idField});` : "";
+  // Every tab of a browser shares the session cookie, so a page can outlive the
+  // session it was drawn for.  The page names that session's user, and a request
+  // under another one is refused before anything of the app runs.
+  const sessionUserKey = [...(idField ? [idField] : []), ...(tenantClaim ? [tenantClaim] : [])]
+    .map((f) => `claims.${f} ?? ""`)
+    .join(", ");
+  const guardsPage = idField !== null;
+  const sessionUserSeam = guardsPage
+    ? `
+/** The user a session is of${tenantClaim ? ", and their home tenant" : ""}, as a header carries it. */
+const sessionUser = (claims: UserClaims): string => encodeURIComponent([${sessionUserKey}].join(" "));
+`
+    : "";
+  const sessionUserCheck = guardsPage
+    ? `
+  // The page says whose session it was opened in: sign-ins in other tabs share
+  // the cookie.  A caller that is no page of the app sends no such header.
+  // An event stream carries no header, so its address names the user.
+  const openedBy =
+    c.req.header("${RUNTIME_HEADERS.sessionUser}") ??
+    (route?.endsWith("/realtime/events") ? c.req.query("${SESSION_USER_PARAM}") : undefined);
+  if (openedBy !== undefined && openedBy !== sessionUser(claims)) {
+    c.header("${RUNTIME_HEADERS.sessionUser}", sessionUser(claims));
+    return unauthorized(c, "another user is signed in than the one this page was opened by");
+  }
+  if (route === "GET ${AUTH_BASE_PATH}/me") c.header("${RUNTIME_HEADERS.sessionUser}", sessionUser(claims));`
+    : "";
   // The caller's home tenant: the tenancy claim value, "" when absent.  Read only
   // by the operating-scope switch gate.
   // A header or path source names the tenant and has no home tenant.
@@ -928,8 +956,7 @@ ${grants ? renderRoleGrantsSeam(grants, shared) : ""}
  *  a client reading the OpenAPI document needs no token. */
 /** The 401 problem body.  \`WWW-Authenticate\` is required on every 401 (RFC 9110
  *  §15.5.2): it tells the client how to authenticate. */
-function unauthorized(c: Context) {
-  const detail = \`no valid credentials for \${c.req.method} \${c.req.path}\`;
+function unauthorized(c: Context, detail = \`no valid credentials for \${c.req.method} \${c.req.path}\`) {
   return answerProblem(
     c,
     401,
@@ -941,6 +968,7 @@ function unauthorized(c: Context) {
     { "www-authenticate": 'Bearer realm="api", error="invalid_token"' },
   );
 }
+${sessionUserSeam}
 export const authMiddleware = createMiddleware<{
   Variables: { currentUser: User${accessVar} };
 }>(async (c, next) => {
@@ -966,7 +994,7 @@ export const authMiddleware = createMiddleware<{
   } catch (err) {
     if (err instanceof ${T.ProviderUnavailable}) return err.answer(c);
     return unauthorized(c);
-  }
+  }${sessionUserCheck}
   ${granted(buildUser)}
   // Attach the principal to the ambient frame (read by non-HTTP code via
   // requireCurrentUser) and to the Hono context (read by route handlers
@@ -1323,7 +1351,8 @@ function renderSystemPrincipal(
           "  const state = await tenantState(target, handle);",
           `  if (state === "closed") ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: target, status: 403", T.requestLog)}`,
           `  if (state === "unknown") ${renderHonoStoreLogCall("orgUnknownDenied", "tenant_context: target, status: 403", T.requestLog)}`,
-          `  if (state !== "open") throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered");`,
+          // The refusal names the tenant: the delivery relay parks under it.
+          `  if (state !== "open") throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered", target, state);`,
         ]
       : []),
     "  const ctx = requestContext();",
@@ -2311,26 +2340,32 @@ function renderCauseRecheck(
 function renderCrossOrgEmit(closable: boolean): string[] {
   return [
     "",
-    "/** The partner read, bound to the database by `createApp`: true when the",
-    " *  operating tenant holds a partner row naming `from`, read through `handle`",
-    " *  (the emitting body's transaction) when one is given. */",
-    "let partnerLookup: ((from: string, handle?: unknown) => Promise<boolean>) | null = null;",
-    "export function bindPartnerLookup(f: (from: string, handle?: unknown) => Promise<boolean>): void {",
-    "  partnerLookup = f;",
+    "/** The partner rows, bound to their database by `createApp`. */",
+    "export interface PartnerRows {",
+    "  /** The operating tenant holds a partner row naming `from`. */",
+    "  names(from: string, handle: unknown): Promise<boolean>;",
+    "  /** Runs `read` with what `work` has open on the database of the rows, which need",
+    "   *  not be the one it writes. */",
+    `  reading(work: ${TT.Work}<unknown>, read: (handle: unknown) => Promise<boolean>): Promise<boolean>;`,
+    "}",
+    "let partnerRows: PartnerRows | null = null;",
+    "export function bindPartnerRows(rows: PartnerRows): void {",
+    "  partnerRows = rows;",
     "}",
     "",
     "/** May an event of type `eventType` be raised in the operating tenant on",
     " *  behalf of the tenant the frame was entered from?  Yes when the two are the",
     " *  same tenant, when the frame was entered from no tenant, or while the operating",
     " *  org holds a partner row naming the sending org, as the rows stand inside",
-    " *  the emitting transaction (`handle`).  An admitted emit between two orgs",
+    " *  the transaction of `work`.  An admitted emit between two orgs",
     " *  writes a `cross_org_emit` audit line. */",
-    "export async function crossOrgAllowed(handle: unknown, eventType: string): Promise<boolean> {",
+    `export async function crossOrgAllowed(work: ${TT.Work}<unknown>, eventType: string): Promise<boolean> {`,
     "  const user = requestContext()?.currentUser;",
     "  const from = user == null ? null : (sendingOrg.get(user as object) ?? null);",
     "  const to = currentEventOrigin()?.tenant ?? null;",
     '  if (from === null || from === "" || to === null || to === from) return true;',
-    "  const allowed = partnerLookup !== null && (await partnerLookup(from, handle));",
+    "  const rows = partnerRows;",
+    "  const allowed = rows !== null && (await rows.reading(work, (handle) => rows.names(from, handle)));",
     "  if (allowed) auditCrossOrgEmit(eventType, from, to);",
     "  return allowed;",
     "}",
@@ -2364,17 +2399,21 @@ function renderCrossOrgEmit(closable: boolean): string[] {
     "/** May `event` be raised where `raiseInOrg` tagged it?  Yes for an untagged",
     " *  event, when the two orgs are the same, when it was sent from no tenant, or",
     " *  while the tenant it is raised in holds a partner row naming the sending org,",
-    " *  read in that tenant through the saving transaction (`handle`).  An admitted",
+    " *  read in that tenant through the transaction of `work`.  An admitted",
     " *  event between two orgs writes a `cross_org_emit` audit line. */",
-    "export async function crossOrgRaiseAllowed(event: object, handle?: unknown): Promise<boolean> {",
+    `export async function crossOrgRaiseAllowed(event: object, work: ${TT.Work}<unknown>): Promise<boolean> {`,
     "  if (!sentFrom.has(event)) return true;",
     "  const from = sentFrom.get(event) ?? null;",
     "  const origin = raisedIn.get(event) ?? null;",
     "  const to = origin?.tenant ?? null;",
     '  if (from === null || from === "" || to === null || to === from) return true;',
-    ...(closable ? ["  if (await orgIsClosed(to, handle)) return false;"] : []),
-    "  const lookup = partnerLookup;",
-    "  const allowed = lookup !== null && (await runAsEventOrigin(origin, () => lookup(from, handle)));",
+    "  const rows = partnerRows;",
+    "  const allowed =",
+    "    rows !== null &&",
+    "    (await rows.reading(work, async (handle) => {",
+    ...(closable ? ["      if (await orgIsClosed(to, handle)) return false;"] : []),
+    "      return runAsEventOrigin(origin, () => rows.names(from, handle));",
+    "    }));",
     '  if (allowed) auditCrossOrgEmit((event as { type?: string }).type ?? "", from, to);',
     "  return allowed;",
     "}",

@@ -1,0 +1,18 @@
+system S {
+  roles { admin }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain M { context C has handlers { aggregate Doc has crud { title: string } } }
+  api A has routes(of: M)
+  ui U { framework: react
+    page P(id: Doc id) { route: "/p/:id"
+      use doc = A.getDocById(id: id)
+      derived t: string = doc.data.title
+      body: Stack { Text { t }, A.getDocById(id: id) }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
+  deployable web { platform: web design: shadcn targets: d ui: U { A: d } port: 3001 auth: ui }
+}

@@ -125,9 +125,9 @@ function renderTsxMoneyArithmetic(
  *  by the cross-target conformance test
  *  (`walker-target-contract.test.ts`) that exercises the contract
  *  shared with `heexTarget`. */
-/** A conditional arm stands in expression position, where a child's
- *  `{footer}` would read as an object literal: a fragment holds it. */
-function asExpression(rendered: string): string {
+/** A conditional arm and a `return` stand in expression position, where a
+ *  child's `{footer}` would read as an object literal: a fragment holds it. */
+export function asExpression(rendered: string): string {
   return rendered.startsWith("{") && rendered.endsWith("}") ? `<>${rendered}</>` : rendered;
 }
 
@@ -735,7 +735,9 @@ export const tsxTarget: LiveWalkerTarget = {
    *  this only assembles the TSX skeleton. */
   renderVariantMatch(spec: VariantMatchSpec): string {
     const mutate = spec.mutationVar
-      ? `${spec.mutationVar}.mutateAsync(${spec.mutateArgs})`
+      ? spec.mutateTarget === undefined
+        ? `${spec.mutationVar}.mutateAsync(${spec.mutateArgs})`
+        : `${spec.mutationVar}.press(${spec.mutateTarget}).send(${spec.mutateArgs})`
       : // Degenerate: no detected remote op (walker-core still delegates so the
         // statement is never dropped) — leave a typed placeholder await.
         `Promise.reject(new Error("no remote op for variant-match"))`;

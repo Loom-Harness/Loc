@@ -59,6 +59,27 @@ import {
 // validated data — no `as never` casts.
 // ---------------------------------------------------------------------------
 
+/** The hook of one write that goes out through a draft (`useWrite`,
+ *  `src/generator/react/write-runtime.ts`).  `body` sends it with the draft's
+ *  `headers`; `versionedRead` is the key of the read that holds the record whose
+ *  version the server checks. */
+export function draftWriteHook(
+  hook: string,
+  /** `to` where the path names the record. */
+  to: string,
+  input: string,
+  body: readonly string[],
+  versionedRead?: string,
+): string[] {
+  return [
+    `export function ${hook}() {`,
+    `  return useWrite(async (${to}, ${input}, headers) => {`,
+    ...body.map((l) => `    ${l}`),
+    versionedRead ? `  }, ${versionedRead});` : `  });`,
+    `}`,
+  ];
+}
+
 /** Per-framework knobs for the shared api-module emitter. */
 export interface ApiModuleOptions {
   /** TanStack Query package the hooks import from —
@@ -81,6 +102,12 @@ export interface ApiModuleOptions {
   /** The writes a page calls on a record it names at call time (`<Aggregate>.<operation>`):
    *  each also gets `use<Op><Agg>At()`. */
   perCallOps?: ReadonlySet<string>;
+  /** An update's rules skip a masked field the form leaves out.  A frozen target
+   *  judges them against the missing value, which refuses the form. */
+  rulesSkipLeftOut?: boolean;
+  /** Each write goes out through a draft (`draftWriteHook`).  A frozen target
+   *  sends it from the hook, on the record the hook is bound to. */
+  drafts?: boolean;
 }
 
 /** One field of a create request: its wire type, and the default the server
@@ -144,7 +171,13 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { z } from "zod";`);
-  lines.push(`import { useQuery, useMutation, useQueryClient } from "${queryPackage}";`);
+  if (options.drafts) {
+    lines.push(`import { useQuery } from "${queryPackage}";`);
+    if (agg.operations.length > 0 || contractOps.some((o) => o.kind !== "operation"))
+      lines.push(`import { useWrite } from "../lib/write";`);
+  } else {
+    lines.push(`import { useQuery, useMutation, useQueryClient } from "${queryPackage}";`);
+  }
   // A Vue op hook takes its record id as a `MaybeRefOrGetter`: `setup` runs
   // once, so a page that hoists the hook over an async QueryView record passes
   // a getter (`() => rec.data?.id ?? ""`) and the id is read when the mutation
@@ -166,7 +199,9 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   // `ifMatch` only where an operation actually sends the precondition, so an
   // aggregate with no guarded write emits the import line it always did.
   const anyOcc = contractOps.some((o) => o.kind === "operation" && o.ifMatch === true);
-  lines.push(`import { api,${anyOcc ? " ifMatch," : ""} pathSegment } from "./client";`);
+  lines.push(
+    `import { api,${anyOcc && !options.drafts ? " ifMatch," : ""} pathSegment } from "./client";`,
+  );
   if (agg.usesMoney) {
     // Shared `moneySchema` — single home for the precise-decimal
     // wire shape; emitted to `src/lib/schemas.ts` whenever any
@@ -256,6 +291,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
         // `.ddd` text is not part of the contract.
         (op.invariants ?? []).map((inv) => ({ ...inv, source: "" })),
         new Set(body.map((p) => p.name)),
+        options.rulesSkipLeftOut ? optional : undefined,
       ),
     );
     lines.push(`export type ${base}Request = z.infer<typeof ${base}Request>;`);
@@ -377,6 +413,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   // ---------------------------------------------------------------------
   const tag = routeSegmentFor(agg.name);
   const aggKey = `["${tag}"]`;
+  const onWritten = `    onSuccess: () => queryClient.invalidateQueries({ queryKey: ${aggKey} }),`;
   const detailKey = `["${tag}", id]`;
 
   // use<Agg>List — paged-by-default (M-T2.6): the implicit `all` returns the
@@ -448,7 +485,15 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   // useCreate<Agg> — gated on the REST create surface (`emitsRestCreate`),
   // symmetric with `useDelete` below: no canonical create ⇒ no POST route ⇒
   // no create hook.
-  if (restCreate) {
+  if (restCreate && options.drafts) {
+    lines.push(
+      ...draftWriteHook(`useCreate${agg.name}`, "_to", `input: Create${agg.name}Request`, [
+        `const response = await api.post(\`/${tag}\`, input, headers);`,
+        `return z.object({ id: z.string() }).parse(response);`,
+      ]),
+      "",
+    );
+  } else if (restCreate) {
     lines.push(`export function useCreate${agg.name}() {`);
     lines.push(`  const queryClient = useQueryClient();`);
     lines.push(`  return useMutation({`);
@@ -456,7 +501,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     lines.push(`      const response = await api.post(\`/${tag}\`, input);`);
     lines.push(`      return z.object({ id: z.string() }).parse(response);`);
     lines.push(`    },`);
-    lines.push(`    onSuccess: () => queryClient.invalidateQueries({ queryKey: ${aggKey} }),`);
+    lines.push(onWritten);
     lines.push(`  });`);
     lines.push(`}`);
     lines.push("");
@@ -467,14 +512,21 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   // `destroy` (declared or via `crud`), so plain aggregates' API modules
   // are unchanged.  Pairs with the `api.delete` helper, which the shell
   // emits under the same condition.
-  if (contractOps.some((o) => o.kind === "destroy")) {
+  if (contractOps.some((o) => o.kind === "destroy") && options.drafts) {
+    lines.push(
+      ...draftWriteHook(`useDelete${agg.name}`, "to", "_input: void", [
+        `await api.delete(\`/${tag}/\${pathSegment(to.id)}\`, headers);`,
+      ]),
+      "",
+    );
+  } else if (contractOps.some((o) => o.kind === "destroy")) {
     lines.push(`export function useDelete${agg.name}() {`);
     lines.push(`  const queryClient = useQueryClient();`);
     lines.push(`  return useMutation({`);
     lines.push(`    mutationFn: async (id: string) => {`);
     lines.push(`      await api.delete(\`/${tag}/\${pathSegment(id)}\`);`);
     lines.push(`    },`);
-    lines.push(`    onSuccess: () => queryClient.invalidateQueries({ queryKey: ${aggKey} }),`);
+    lines.push(onWritten);
     lines.push(`  });`);
     lines.push(`}`);
     lines.push("");
@@ -536,8 +588,22 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
       lines.push(`}`);
       lines.push("");
     };
-    emitOpHook(false);
-    if (options.perCallOps?.has(`${agg.name}.${op.name}`)) emitOpHook(true);
+    if (options.drafts) {
+      const post = `await api.post(\`/${tag}/\${pathSegment(to.id)}/${opSnake}\`, input, headers);`;
+      lines.push(
+        ...draftWriteHook(
+          `use${op.baseName}`,
+          "to",
+          `input: ${op.baseName}Request`,
+          u
+            ? [`const response = ${post}`, `return ${op.baseName}Response.parse(response);`]
+            : [post],
+          sendsIfMatch(op.name) ? `(to) => ["${tag}", to.id]` : undefined,
+        ),
+        "",
+      );
+    } else emitOpHook(false);
+    if (!options.drafts && options.perCallOps?.has(`${agg.name}.${op.name}`)) emitOpHook(true);
     // useCan<Op><Agg> — the `GET /{id}/can_<op>` probe of a `when`-gated op,
     // which disables the op's trigger while it answers `allowed: false`.  Its
     // key nests under the record's (`["<tag>", id, …]`), so every mutation

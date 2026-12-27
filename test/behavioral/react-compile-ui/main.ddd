@@ -15,12 +15,21 @@ system ReactCompileUi {
         due: datetime
         price: money
         n: int
+        doneAt: datetime?
+        day: date?
+        note: string?
+        memo: string?
         doc: File?
         operation attach(doc: File) { doc := doc }
+        operation bump() { n := n + 1 }
         derived display: string = title
       }
       projection Titled { item: Task id  code: string  from Task as x select item = x.id, code = x.title }
       criterion DueLater(since: datetime) of Task = due > since
+      // It answers nothing the page could put in its cache.
+      workflow bumpTwice {
+        create(task: Task id) { send BumpTask { id: task }  send BumpTask { id: task } }
+      }
       query DueAfter { since: datetime }
       queryHandler DueAfter(q: DueAfter): Task paged { return Task.all(DueLater(q.since)) }
     }
@@ -83,6 +92,34 @@ system ReactCompileUi {
       }
       body: Button { "Claim", onClick: claim, testid: "claim" }
     }
+    // A write in a component's action, a component that is one slot, and a page
+    // that shows what a workflow changed.
+    component Bump(task: Task id, onDone: action) {
+      action bump() { match await SalesApi.bumpTask(id: task) { Ok => { onDone() } else => { toast("refused") } } }
+      body: Button { "Bump", onClick: bump, testid: "writes-bump" }
+    }
+    component Slotted(view: slot) { body: view }
+    page Writes(id: Task id) {
+      route: "/writes/:id"
+      state { done: string = "" }
+      action finished() { done := "bumped" }
+      body: Stack {
+        QueryView { of: SalesApi.getTaskById(id: id), single: true, data: t => Text { t.n, testid: "writes-n" } },
+        Bump { task: id, onDone: finished },
+        Slotted { view: Text { done, testid: "writes-slot" } },
+        WorkflowForm { SalesApi.startBumpTwice, testid: "writes-twice" }
+      }
+    }
+    // One operation on two records: each action writes to the one it names.
+    page Pair(a: Task id, b: Task id) {
+      route: "/pair/:a/:b"
+      action first() { match await SalesApi.bumpTask(id: a) { Ok => { toast("first") } else => { toast("refused") } } }
+      action second() { match await SalesApi.bumpTask(id: b) { Ok => { toast("second") } else => { toast("refused") } } }
+      body: Toolbar {
+        Button { "First", onClick: first, testid: "pair-first" },
+        Button { "Second", onClick: second, testid: "pair-second" }
+      }
+    }
     // Names the generated shell binds too: the page gives way.
     component Fragment(x: string) { body: Text { x, testid: "name-fragment" } }
     component RouterLink(x: string) { body: Text { x, testid: "name-link" } }
@@ -91,6 +128,8 @@ system ReactCompileUi {
       route: "/names"
       state { t: string = "typed"  navigate: string = "kept" }
       action go() { navigate(Away()) }
+      // `Button` is a primitive too: written as a link target it is the page.
+      action page() { navigate(Button()) }
       body: Stack {
         Fragment { x: "a fragment" },
         RouterLink { x: "a link" },
@@ -98,7 +137,9 @@ system ReactCompileUi {
         Text { navigate, testid: "name-state" },
         Field { "Q", bind: t, testid: "name-field" },
         For { each: ["row"], r => Text { r, testid: "name-row" } },
-        Button { "Away", onClick: go, testid: "name-go" }
+        Button { "Away", onClick: go, testid: "name-go" },
+        Button { "Page", onClick: page, testid: "name-go-page" },
+        Anchor { "Link", to: Button(), testid: "name-link-page" }
       }
     }
     page Away { route: "/away"  body: Anchor { "Back", to: Outlet(), testid: "name-back" } }
@@ -174,6 +215,24 @@ system ReactCompileUi {
             Total { price: r.price, count: r.n }
           } }
         }
+      }
+    }
+    // An ordering with an absent side is false, both ways round.  The row's
+    // `note` is set; `doneAt`, `day`, `memo` and `cut` are not.
+    page Absent {
+      route: "/absent"
+      state { cut: datetime? = null }
+      body: QueryView {
+        of: SalesApi.dueAfter(since: now() + days(-1)),
+        paged: true,
+        data: rows => For { each: rows.items, r => Stack {
+          Text { r.doneAt > now() ? "yes" : "no", testid: "absent-datetime" },
+          Text { r.doneAt <= cut ? "yes" : "no", testid: "absent-datetimes" },
+          Text { r.day >= r.day ? "yes" : "no", testid: "absent-dates" },
+          Text { r.memo <= r.memo ? "yes" : "no", testid: "absent-strings" },
+          Text { r.due > cut ? "yes" : "no", testid: "absent-state" },
+          Text { r.note < "m" ? "before" : "after", testid: "present-string" }
+        } }
       }
     }
     page Clock {

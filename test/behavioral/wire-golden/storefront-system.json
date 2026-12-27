@@ -230,7 +230,9 @@
           "currency": "USD"
         },
         "closedAt": null,
+        "display": "Everyday",
         "id": "<volatile:key>",
+        "name": "Everyday",
         "openedAt": "<timestamp>",
         "ownerId": "<volatile:key>",
         "rowVersion": 2,
@@ -325,7 +327,9 @@
           "currency": "USD"
         },
         "closedAt": null,
+        "display": "Everyday",
         "id": "<volatile:key>",
+        "name": "Everyday",
         "openedAt": "<timestamp>",
         "ownerId": "<volatile:key>",
         "rowVersion": 2,
@@ -344,7 +348,9 @@
             "currency": "USD"
           },
           "closedAt": null,
+          "display": "Everyday",
           "id": "<volatile:key>",
+          "name": "Everyday",
           "openedAt": "<timestamp>",
           "ownerId": "<volatile:key>",
           "rowVersion": 2,
@@ -364,7 +370,9 @@
             "currency": "USD"
           },
           "closedAt": null,
+          "display": "Everyday",
           "id": "<volatile:key>",
+          "name": "Everyday",
           "openedAt": "<timestamp>",
           "ownerId": "<volatile:key>",
           "rowVersion": 2,
@@ -390,7 +398,9 @@
           "currency": "USD"
         },
         "closedAt": null,
+        "display": "Everyday",
         "id": "<volatile:key>",
+        "name": "Everyday",
         "openedAt": "<timestamp>",
         "ownerId": "<volatile:key>",
         "rowVersion": 3,
@@ -415,7 +425,9 @@
           "currency": "USD"
         },
         "closedAt": null,
+        "display": "Everyday",
         "id": "<volatile:key>",
+        "name": "Everyday",
         "openedAt": "<timestamp>",
         "ownerId": "<volatile:key>",
         "rowVersion": 4,
@@ -434,7 +446,9 @@
             "currency": "USD"
           },
           "closedAt": null,
+          "display": "Everyday",
           "id": "<volatile:key>",
+          "name": "Everyday",
           "openedAt": "<timestamp>",
           "ownerId": "<volatile:key>",
           "rowVersion": 4,
@@ -542,7 +556,9 @@
               "currency": "USD"
             },
             "closedAt": null,
+            "display": "Everyday",
             "id": "<volatile:key>",
+            "name": "Everyday",
             "openedAt": "<timestamp>",
             "ownerId": "<volatile:key>",
             "rowVersion": 2,
@@ -554,7 +570,9 @@
               "currency": "USD"
             },
             "closedAt": null,
+            "display": "Everyday",
             "id": "<volatile:key>",
+            "name": "Everyday",
             "openedAt": "<timestamp>",
             "ownerId": "<volatile:key>",
             "rowVersion": 4,
@@ -604,7 +622,9 @@
               "currency": "USD"
             },
             "closedAt": null,
+            "display": "Everyday",
             "id": "<volatile:key>",
+            "name": "Everyday",
             "openedAt": "<timestamp>",
             "ownerId": "<volatile:key>",
             "rowVersion": 2,
@@ -739,7 +759,9 @@
           "currency": "USD"
         },
         "closedAt": null,
+        "display": "Everyday",
         "id": "<volatile:key>",
+        "name": "Everyday",
         "openedAt": "<timestamp>",
         "ownerId": "<volatile:key>",
         "rowVersion": 2,
