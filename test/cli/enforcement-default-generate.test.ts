@@ -103,7 +103,7 @@ describe("the enforcement default on the node leg (`ddd generate system`)", () =
       'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "agent")) as boolean)) throw new ForbiddenError(',
     );
     // …and the generated handler maps that error to a 403 problem response.
-    expect(routes(r.dir)).toContain(
+    expect(errorAnswers(r.dir)).toContain(
       'return problem(403, "Forbidden", err.detail, "problem.forbidden");',
     );
   });
