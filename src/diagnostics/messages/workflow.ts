@@ -130,11 +130,11 @@ export const messages = {
     name: unknown;
     cName: unknown;
     size: unknown;
-    touched: unknown;
+    changed: unknown;
   }) =>
-    `context '${p.name}': commandHandler '${p.cName}' touches ${p.size} aggregates ` +
-    `(${p.touched}). A commandHandler orchestrates a single aggregate — ` +
-    `a cross-aggregate orchestration must be a workflow.`,
+    `context '${p.name}': commandHandler '${p.cName}' changes ${p.size} aggregates ` +
+    `(${p.changed}). A commandHandler reads any aggregate of its context and changes one — ` +
+    `to change several, write a workflow.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/query-checks.ts

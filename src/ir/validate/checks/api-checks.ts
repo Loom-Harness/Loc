@@ -29,6 +29,7 @@ import type {
   CommandHandlerIR,
   DeclaredSystemIR,
   EnrichedLoomModel,
+  ExprIR,
   QueryHandlerIR,
   RouteIR,
   SystemIR,
@@ -37,6 +38,8 @@ import type {
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
+import { type AggregateOpResolver, aggregateOpResolver } from "../../util/domain-service-tier.js";
+import { bodyEffects } from "../../util/effects.js";
 import { requestRecordFor } from "../../util/handler-contracts.js";
 import { wholeRecordName } from "../../util/request-record.js";
 import { routePathTokens } from "../../util/route-path.js";
@@ -45,7 +48,7 @@ import {
   routedParamSource,
   routeFormBody,
 } from "../../util/routed-handler.js";
-import { walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { walkExprDeep, walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { handlerWrites, validateHandlerEffectVocabulary } from "./body-effect-vocabulary.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { isBadIfLetSource } from "./optional-binding-checks.js";
@@ -59,69 +62,28 @@ function forEachStmtDeep(stmts: WorkflowStmtIR[], fn: (s: WorkflowStmtIR) => voi
   for (const s of stmts) walkWorkflowStmtsDeep(s, fn);
 }
 
-/** The distinct set of aggregates a handler body touches — every aggregate it
- *  loads, creates, mutates, or iterates.  A `commandHandler` may touch at most
- *  one (else it must be a `workflow`). */
-function aggregatesTouched(h: CommandHandlerIR | QueryHandlerIR): Set<string> {
+/** The aggregates a handler body changes: each one it creates, deletes, saves, or
+ *  calls an operation of, at any depth and in expression position.  Reading one
+ *  is no change.  Nothing else changes an aggregate from here: a handler sends
+ *  queries only (`loom.workflow-send-placement`), and a domain service changes
+ *  nothing (`loom.domain-service-changes-aggregate`). */
+function aggregatesChanged(h: CommandHandlerIR, resolveAggOp: AggregateOpResolver): Set<string> {
   const aggs = new Set<string>();
-  for (const s of h.savesAtExit) aggs.add(s.aggName);
-  forEachStmtDeep(h.statements, (s) => {
-    switch (s.kind) {
-      case "factory-let":
-      case "repo-let":
-      case "repo-run":
-      case "op-call":
-      case "repo-delete":
-      case "if-let":
-      case "history-let":
-      case "event-stream-let":
-        aggs.add(s.aggName);
-        break;
-      // A loop over no rows binds no aggregate: `loom.workflow-foreach-source`
-      // names that mistake.
-      case "for-each":
-        if (s.varAggName !== "Unknown") aggs.add(s.varAggName);
-        break;
-      // A `match` arm that binds an aggregate variant touches that aggregate.
-      case "variant-match":
-        for (const arm of s.arms) {
-          if (arm.varType.kind === "entity" && arm.savesInArm.length > 0) {
-            for (const save of arm.savesInArm) aggs.add(save.aggName);
-          }
-        }
-        break;
-      // The kinds that name no aggregate: the two guards, a pure `let`, an
-      // own-state write, an event, a resource call, a domain-service call
-      // (whose aggregates are reached through its argument expressions, not a
-      // statement field), an `if` (whose branches are visited on their own)
-      // and an `as tenant` block (whose row is a binding the body already
-      // loaded, and whose body is visited on its own).  Named rather than left
-      // to a fall-through so a new `WorkflowStmtIR` kind that DOES carry one is
-      // a `tsc` error here.
-      case "precondition":
-      case "requires":
-      case "expr-let":
-      case "instance-let":
-      case "projection-let":
-      case "assign":
-      case "emit":
-      case "resource-call":
-      case "domain-service-call":
-      case "not-found":
-      case "fail":
-      case "if":
-      case "send":
-      case "with-user":
-      case "with-tenant":
-        break;
-      default: {
-        const _exhaustive: never = s;
-        void _exhaustive;
-      }
-    }
-  });
-  // A loop over no row list, or a read of no aggregate, lowers with a
-  // placeholder name; its own check reports it.
+  for (const e of bodyEffects(h, resolveAggOp)) {
+    if (e.kind === "create" || e.kind === "delete" || e.kind === "persist") aggs.add(e.aggName);
+    if (e.kind === "mutate" && e.target.kind === "aggregate") aggs.add(e.target.aggName);
+  }
+  // The effect list names the changed local; an operation called on a row with no
+  // name of its own (`rows.first.close()`) changes its aggregate all the same.
+  const visit = (e: ExprIR): void => {
+    if (e.kind !== "method-call") return;
+    const t = e.receiverType.kind === "optional" ? e.receiverType.inner : e.receiverType;
+    if (t.kind === "entity" && resolveAggOp(t.name, e.member)) aggs.add(t.name);
+  };
+  for (const s of h.statements) walkWorkflowStmtExprsDeep(s, visit);
+  if (h.returnValue) walkExprDeep(h.returnValue, visit);
+  // A call on a name that is no aggregate lowers with a placeholder name; its own
+  // check reports it.
   aggs.delete("");
   aggs.delete("Unknown");
   return aggs;
@@ -130,8 +92,8 @@ function aggregatesTouched(h: CommandHandlerIR | QueryHandlerIR): Set<string> {
 /** Per-context: the layering contracts on the two explicit handler kinds
  *  (unfoldable-api-derivation.md, Layer 3 — "why three handler kinds"):
  *    - `loom.query-handler-saves` — a `queryHandler` must not mutate/save.
- *    - `loom.command-handler-multi-aggregate` — a `commandHandler` may touch
- *      only ONE aggregate; a cross-aggregate orchestration must be a workflow.
+ *    - `loom.command-handler-multi-aggregate` — a `commandHandler` changes only
+ *      ONE aggregate, and reads any; changing several is a workflow's.
  *    - `loom.iflet-bad-source` — an `if let` source must be an optional read
  *      (`Repo.find(<Criterion>)`, `findById`, `findBy`, a declared optional
  *      find) or an optional binding, the forms every backend renders.
@@ -166,19 +128,20 @@ export function validateApplicationHandlers(ctx: BoundedContextIR, diags: LoomDi
   // `loom.query-handler-saves` and `loom.workflow-mutation-unsaved`: each body
   // against its position's effect vocabulary.
   validateHandlerEffectVocabulary(ctx, diags);
+  const resolveAggOp = aggregateOpResolver(ctx);
   for (const c of ctx.commandHandlers ?? []) {
     // Extern: no DSL body, so the single-aggregate gate has nothing to count.
     if (c.extern) continue;
-    const touched = aggregatesTouched(c);
-    if (touched.size > 1) {
+    const changed = aggregatesChanged(c, resolveAggOp);
+    if (changed.size > 1) {
       diags.push({
         severity: "error",
         code: "loom.command-handler-multi-aggregate",
         message: diagMessage("loom.command-handler-multi-aggregate", {
           name: ctx.name,
           cName: c.name,
-          size: touched.size,
-          touched: [...touched].sort().join(", "),
+          size: changed.size,
+          changed: [...changed].sort().join(", "),
         }),
         source: `${ctx.name}/${c.name}`,
         origin: ctx.origin,

@@ -227,8 +227,22 @@ export const messages = {
     `\`${p.whole}\` (every other field written out where the … stands) replaces the part, and the new part has a new id.`,
   "loom.assign-type-mismatch": (p: Record<"actual" | "expected", unknown> & Branched) =>
     `Cannot assign '${p.actual}' to '${p.expected}'.${misfitBranch(p.branch)}`,
-  "loom.collection-mutation-non-collection": (p: { op: unknown; actual: unknown }) =>
-    `'${p.op}' requires a collection on the left-hand side, got '${p.actual}'.`,
+  "loom.collection-mutation-non-collection": (p: {
+    op: unknown;
+    sign: unknown;
+    target: unknown;
+    actual: unknown;
+  }) =>
+    `'${p.op}' changes a number or a list, and '${p.target}' is '${p.actual}'. ` +
+    `Write the new value with ':='.`,
+  "loom.collection-mutation-non-collection#optional": (p: {
+    op: unknown;
+    sign: unknown;
+    target: unknown;
+    actual: unknown;
+  }) =>
+    `'${p.op}' needs a number to start from, and '${p.target}' ('${p.actual}') may be absent. ` +
+    `Say what an absent one counts as: '${p.target} := (${p.target} ?? 0) ${p.sign} …'.`,
   "loom.collection-mutation-element-type": (
     p: Record<"verb" | "actual" | "element", unknown> & Branched,
   ) =>
