@@ -32,6 +32,7 @@ import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
 import { createInProcessTransport } from ${J(join(deplDir, "host/channels.ts"))};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const J = JSON.stringify;
 
 export async function run() {
   const pglite = new PGlite();
@@ -63,7 +64,7 @@ export async function run() {
     const { id } = await call("/orders", { label: "o" });
     await call("/orders/" + id + "/place");
     await until(1);
-    const first = sent[0];
+    const first = sent.find((s) => s.envelope.type === "Sales.Placed");
     check("the envelope names the sending tenant", first?.envelope.sentfrom === "${TENANT}" && first.envelope.tenantid === "${TENANT}", first?.envelope);
     check("within one tenant the user who caused it is taken", (await notes())[0]?.created_by === "ann", await notes());
 
@@ -77,10 +78,15 @@ export async function run() {
     };
     check("an envelope that names no sender gives no user", (await replay(1, { sentfrom: undefined })) !== "ann", await notes());
     check("one sent from another tenant gives no user", (await replay(2, { sentfrom: "${OTHER}" })) !== "ann", await notes());
+    // What the reactions raise passes the sender on, the unknown one included.
+    for (let i = 0; i < 100 && sent.filter((s) => s.envelope.type === "Sales.Echoed").length < 3; i++) await sleep(20);
+    const onward = sent.filter((s) => s.envelope.type === "Sales.Echoed").map((s) => s.envelope.sentfrom ?? "none").sort();
+    check("an unknown sender stays unknown one hop on", J(onward) === J(["${TENANT}", "${OTHER}", "none"].sort()), onward);
     await replay(3, { sentfrom: undefined });
     check("every reaction ran", (await notes()).length === 4, await notes());
     const metrics = await (await booted.app.fetch(new Request("http://x/metrics", { headers: { authorization: "Bearer scrape" } }))).text();
-    check("each envelope with no sender is counted", /domain_faults_total\\{kind="envelope_sender_unknown"\\} 2/.test(metrics), metrics.split("\\n").filter((l) => l.startsWith("domain_faults")));
+    // Two replays, and what their reactions raised.
+    check("each envelope with no sender is counted", /domain_faults_total\\{kind="envelope_sender_unknown"\\} 4/.test(metrics), metrics.split("\\n").filter((l) => l.startsWith("domain_faults")));
   } finally {
     await stop();
     await pglite.close();

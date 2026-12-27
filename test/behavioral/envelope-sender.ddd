@@ -17,7 +17,8 @@ system EnvelopeSender {
       }
       aggregate Note is attributed, optimisticallyConcurrent has crud { text: string }
       published event Placed { order: Order id }
-      channel Lifecycle { carries: Placed  delivery: broadcast  retention: ephemeral }
+      published event Echoed { order: Order id }
+      channel Lifecycle { carries: [Placed, Echoed]  delivery: broadcast  retention: ephemeral }
       command Jot { text: string }
       commandHandler JotHandler(cmd: Jot): Note id {
         let n = Note.create(text: cmd.text)
@@ -25,7 +26,10 @@ system EnvelopeSender {
       }
       workflow noted {
         orderId: Order id
-        create(e: Placed) by e.order { send Jot { text: "placed" } }
+        create(e: Placed) by e.order {
+          send Jot { text: "placed" }
+          emit Echoed { order: e.order }
+        }
       }
     }
   }
