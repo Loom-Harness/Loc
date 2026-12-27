@@ -3,7 +3,7 @@
 // filter and a policy rule compare a masked field only through `exposed(…)`.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 interface Shape {
   /** Members of `P`, after `pay`, which is masked. */

@@ -3,7 +3,7 @@
 // reads an aggregate is impure.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 const codes = async (src: string): Promise<string[]> =>
   (await validate(src)).diagnostics.filter((d) => d.severity === "error").map((d) => d.code ?? "");
