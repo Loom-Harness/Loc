@@ -383,41 +383,13 @@ function checkCallChain(
     }
     return;
   }
-  // Domain-service call (`Scoring.share(a, b)`): the head names a
-  // declaration, not a value, so it has no receiver type to step into —
-  // resolve the operation by name and check its params like any other call.
-  // Without this a `Speciality id[]` argument reached a `guid[]` param
-  // unchecked and every typed backend failed to compile the call.
   const head = chain.head;
   if (first && isMemberSuffix(first) && first.call && isNameRef(head)) {
-    const called = env.resolve(head.name) ? undefined : domainServiceNamed(chain, head.name);
-    if (called?.foreign) {
-      accept(
-        "error",
-        diagMessage("loom.foreign-service-call", {
-          name: head.name,
-          home: called.foreign.name,
-          here: AstUtils.getContainerOfType(chain, isBoundedContext)?.name,
-        }),
-        { node: chain, property: "head", code: "loom.foreign-service-call" },
-      );
+    if (checkDeclarationCall(head.name, first.member, first.args, env, chain, accept, admit)) {
       return;
     }
-    const op = called?.service.operations.find((o) => o.name === first.member);
     if (checkResourceCall(typeOf(head, env), head.name, first.member, first, env, accept)) return;
-    if (!op && checkRepositoryRead(chain, head.name, first, env, accept, admit)) return;
-    if (op) {
-      checkCallArgs(
-        op.params,
-        first.args,
-        env,
-        `'${head.name}.${first.member}'`,
-        first,
-        accept,
-        admit,
-      );
-      return;
-    }
+    if (checkRepositoryRead(chain, head.name, first, env, accept, admit)) return;
   }
   // Member-call chain (`recv.method(args)`): thread the running receiver type.
   let curType: Ty = typeOf(chain.head, env);
@@ -430,6 +402,41 @@ function checkCallChain(
     }
     curType = suffixType(s);
   }
+}
+
+/** The arguments of `Scoring.share(a, b)` and `Bank.quote(m)`: the head names a
+ *  domain service or a port, a declaration rather than a value, so it has no
+ *  receiver type to step into and the operation is found by name.  `node` holds
+ *  the call's `head`, as a value (a chain) or as a statement (an lvalue).
+ *  Answers whether the head names such an operation. */
+export function checkDeclarationCall(
+  name: string,
+  member: string,
+  args: readonly CallArg[],
+  env: Env,
+  node: PostfixChain | LValue,
+  accept: ValidationAcceptor,
+  admit?: ArgAdmit,
+): boolean {
+  if (env.resolve(name)) return false;
+  const called = domainServiceNamed(node, name);
+  if (called?.foreign) {
+    accept(
+      "error",
+      diagMessage("loom.foreign-service-call", {
+        name,
+        home: called.foreign.name,
+        here: AstUtils.getContainerOfType(node, isBoundedContext)?.name,
+      }),
+      { node, property: "head", code: "loom.foreign-service-call" },
+    );
+    return true;
+  }
+  const declares = called?.service ?? typingFor(node).index.find("port", name, node);
+  const op = declares?.operations.find((o) => o.name === member);
+  if (!op) return false;
+  checkCallArgs(op.params, args, env, `'${name}.${member}'`, node, accept, admit);
+  return true;
 }
 
 /** The arguments of `name(args)` where `name` is a page, component or store

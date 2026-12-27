@@ -13,7 +13,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { bearer } from "../support/bearer.mjs";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
+import { startMockIssuer } from "./oidc-mock.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -39,7 +41,6 @@ export function boot(pglite) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const claims = Buffer.from(JSON.stringify({ id: "ann" })).toString("base64");
 
 async function run(mod) {
   const { PGlite } = await import("@electric-sql/pglite");
@@ -55,7 +56,7 @@ async function run(mod) {
       const r = await booted.app.fetch(
         new Request("http://x" + path, {
           method,
-          headers: { "content-type": "application/json", "x-dev-claims": claims },
+          headers: { "content-type": "application/json", authorization: bearer({ id: "ann" }) },
           body: body === undefined ? undefined : JSON.stringify(body),
         }),
       );
@@ -111,7 +112,6 @@ export async function runBrokerDeadLetterChecks() {
     const entry = join(workDir, "app.mts");
     writeFileSync(entry, appSource(join(genDir, "d")));
     process.env.LOG_LEVEL ??= "silent";
-    process.env.DEV_AUTH = "1";
     const bundle = join(workDir, `app-${Date.now()}.mjs`);
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     return await run(await import(pathToFileURL(bundle).href));
@@ -121,6 +121,7 @@ export async function runBrokerDeadLetterChecks() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runBrokerDeadLetterChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;
