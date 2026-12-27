@@ -23,6 +23,10 @@ export async function reopenedDialogProbe(browser, origin) {
     await page.getByTestId(`invoices-op-${op}`).click();
     await page.getByTestId(`invoices-op-${op}-form`).waitFor();
   };
+  const dismiss = async (op) => {
+    if ((await page.getByTestId(`invoices-op-${op}-form`).count()) > 0) await page.keyboard.press("Escape");
+    await page.getByTestId(`invoices-op-${op}-form`).waitFor({ state: "detached" });
+  };
   /** Press the dialog's button and wait until it closes on the saved record. */
   const save = async (op) => {
     await page.getByTestId(`invoices-op-${op}-submit`).click();
@@ -48,11 +52,10 @@ export async function reopenedDialogProbe(browser, origin) {
   await page.getByTestId("invoices-detail-number").getByText("INV-2").waitFor();
   await open("update");
   await input("update", "number").fill("CANCELLED");
-  await page.keyboard.press("Escape");
-  await page.getByTestId("invoices-op-update-form").waitFor({ state: "detached" });
+  await dismiss("update");
   await open("update");
   expect("Update after Cancel holds the number", await input("update", "number").inputValue(), "INV-2");
-  await page.keyboard.press("Escape");
+  await dismiss("update");
 
   // A second line starts empty.
   await open("addLine");
@@ -60,7 +63,7 @@ export async function reopenedDialogProbe(browser, origin) {
   await save("addLine");
   await open("addLine");
   expect("a second Add Line holds", await input("addLine", "what").inputValue(), "");
-  await page.keyboard.press("Escape");
+  await dismiss("addLine");
   await page.getByText("first", { exact: true }).waitFor();
 
   // A double click submits once.
@@ -74,7 +77,7 @@ export async function reopenedDialogProbe(browser, origin) {
     (await read()).lines.filter((l) => l.what === "once").length,
     1,
   );
-  await page.keyboard.press("Escape");
+  await dismiss("addLine");
 
   // Someone else saves while the dialog is open, and the page loads their
   // version when the tab comes back.  The form was filled from the older one.
