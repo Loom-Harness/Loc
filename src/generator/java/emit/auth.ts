@@ -10,6 +10,7 @@ import { wireCode } from "../../../ir/util/wire-policy.js";
 import { AUTH_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
 import { emissionSink } from "../../../util/emission-sink.js";
+import { HANDSHAKE_PATHS, SIGN_IN_FREE_PATHS } from "../../../util/platform-paths.js";
 import { CURRENT_TENANT_HEADER } from "../../../util/principal.js";
 import {
   RETURN_ORIGINS_ENV,
@@ -23,7 +24,6 @@ import {
   SECURE_TRANSPORT_ENV,
   SECURE_TRANSPORT_OFF_VALUES,
 } from "../../../util/security-headers.js";
-import { TEST_RESET_PATH } from "../../../util/test-reset.js";
 import { audienceDeclared, audienceUnsetReason } from "../../_auth/audience.js";
 import { claimEnumNames, claimPathFor, claimsReferenceIds } from "../../_auth/claim-types.js";
 import {
@@ -463,28 +463,16 @@ export function renderAuthFiles(
       `@Component`,
       `public class UserFilter extends OncePerRequestFilter {`,
       `    private static final String[] BYPASS_PREFIXES = {`,
-      `        "/health",`,
-      `        "/ready",`,
-      `        "/metrics",`,
-      `        "/openapi.json",`,
-      `        "/swagger",`,
-      // The dev-only state reset (`src/util/test-reset.ts`) — infra, not domain
+      // The dev-only state reset (`src/util/test-reset.ts`) is infra, not domain
       // surface, so an auth-bearing system's e2e suite need not mint a
       // principal just to empty a table.  Not an auth bypass: the handler
       // answers 404 unless TEST_RESET=1 AND a TEST_RESET_TOKEN are
-      // set, and 403 to a request without that secret.
-      `        "${TEST_RESET_PATH}",`,
-      // OIDC redirect handshake — login/callback/logout must be reachable
-      // without a verified principal; /auth/me stays protected (it is the
-      // session probe the frontend guard reads).
-      ...(oidc
-        ? [
-            `        "${AUTH_BASE_PATH}/login",`,
-            `        "${AUTH_BASE_PATH}/callback",`,
-            `        "${AUTH_BASE_PATH}/logout",`,
-            `        "${AUTH_BASE_PATH}/refresh",`,
-          ]
-        : []),
+      // set, and 403 to a request without that secret.  Of the auth routes only
+      // the redirect handshake is reachable without a verified principal;
+      // /auth/me stays protected (it is the session probe the frontend reads).
+      ...[...SIGN_IN_FREE_PATHS, ...(oidc ? Object.values(HANDSHAKE_PATHS) : [])].map(
+        (p) => `        "${p}",`,
+      ),
       `    };`,
       ``,
       `    private final UserVerifier verifier;`,
