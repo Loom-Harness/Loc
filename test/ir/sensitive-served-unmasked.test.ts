@@ -117,20 +117,20 @@ describe("loom.sensitive-served-unmasked below the top of the aggregate", () => 
     "secret",
   ])("is satisfied by `%s` on the field that holds the value object", async (how) => {
     const [mod, mask] = how.startsWith("mask") ? ["", how] : [how, ""];
-    expect(await nested(`        contact: Contact ${mod} ${mask}`, VO)).toEqual([]);
+    expect(await nested(`        ${mod} contact: Contact ${mask}`, VO)).toEqual([]);
   });
 
   it.each([
     "internal",
     "secret",
   ])("is satisfied by `%s` on the value object's own field", async (mod) => {
-    const decl = `\n      valueObject Contact { phone: string ${mod} sensitive(pii) of this }`;
+    const decl = `\n      valueObject Contact { ${mod} phone: string sensitive(pii) of this }`;
     expect(await nested(`        contact: Contact`, decl)).toEqual([]);
   });
 
   it("refuses a part's field, and takes any of the three on the part's field", async () => {
     const part = (mod: string, mask: string) =>
-      `        entity Note { body: string ${mod} sensitive(pii) of this ${mask} }\n        contains notes: Note[]`;
+      `        entity Note { ${mod} body: string sensitive(pii) of this ${mask} }\n        contains notes: Note[]`;
     const [d] = await nested(part("", ""));
     expect(d!.source).toBe("Payroll/People/Person.notes.body");
     expect(await nested(part("internal", ""))).toEqual([]);
@@ -222,7 +222,7 @@ describe("loom.sensitive-served-unmasked on a projection row and a workflow's st
   });
 
   it.each(["internal", "secret"])("is satisfied by `%s` on both", async (mod) => {
-    expect(await rows(`home: Home? ${mod} `, `home: Home? ${mod} `)).toEqual([]);
+    expect(await rows(`${mod} home: Home? `, `${mod} home: Home? `)).toEqual([]);
   });
 
   it("is satisfied by a mask on a projection's field", async () => {
@@ -249,7 +249,9 @@ const sourcesIn = async (members: string, system?: string) =>
 
 describe("loom.sensitive-served-unmasked on an event", () => {
   const EVENT = (mod = "") =>
-    `event Moved { person: Person id  street: string ${mod.startsWith("mask") ? `sensitive(pii) of this ${mod}` : `${mod} sensitive(pii) of this`} }`;
+    mod.startsWith("mask")
+      ? `event Moved { person: Person id  street: string sensitive(pii) of this ${mod} }`
+      : `event Moved { person: Person id  ${mod} street: string sensitive(pii) of this }`;
   const PUSHED = "channel C { carries: Moved  delivery: broadcast  retention: ephemeral }";
   const DURABLE = "channel C { carries: Moved  delivery: queue  retention: work }";
   // Dead letters exist where a live backend hosts the context.

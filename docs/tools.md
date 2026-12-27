@@ -358,7 +358,7 @@ What is Loom in the Markdown; everything else is documentation:
 | A fenced code block tagged `loom` | Its content, verbatim. A block tagged `ddd` is prose, so docs keep that tag for snippets. |
 | A heading that starts with a code span opening with a block keyword: ``#### `aggregate Order has crud` `` | `aggregate Order has crud {`, closed by the next heading of the same or a higher level. Text after the span is prose, except on `requirement`, `solution` and `testCase`, where it is the `title`. |
 | Inside such a block, a list item that starts with a code span: ``- `quantity: int` — never negative`` | `quantity: int` |
-| Inside such a block, a table with a `Field` (or `Name`) column | The code spans of its `Field`, `Type`, `Modifiers` and `Default` columns as `field: Type modifiers = default`; other columns are prose. |
+| Inside such a block, a table with a `Field` (or `Name`) column | The code spans of its `Access`, `Field`, `Type`, `Modifiers` and `Default` columns as `access field: Type modifiers = default`, in the order the columns stand in, so `Access` (`managed`, `internal`, …) goes first; other columns are prose. |
 | Front matter `system: Shop` and `imports:` (a list of paths) | `import "…"` lines, then `system Shop { }`. An import of a `.md` file is converted too and respelled to its `.ddd`. |
 
 Every Loom token keeps the line and column it has in the Markdown, so a diagnostic at `shop.ddd:43:17` points at `shop.loom.md:43:17`. A heading that starts with a code span but names no block keyword is reported as a warning, not dropped silently. Constructs without a `{ … }` body (`criterion`, `function`, a union `payload`) go in a block tagged `loom`.

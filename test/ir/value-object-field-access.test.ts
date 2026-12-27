@@ -33,7 +33,7 @@ const SYS = ({
 system S {
   subdomain Sales {
     context Orders has handlers {
-      valueObject Contact { city: string  phone: string ${modifier} }
+      valueObject Contact { city: string  ${modifier} phone: string }
       aggregate Order has crud { code: string  contact: Contact }
       ${body}
     }
