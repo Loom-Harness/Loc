@@ -46,7 +46,10 @@ function reviveEventTs(event: string, json: string, contexts: readonly BoundedCo
     const read = reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, at, contexts);
     return `${f.name}: ${f.default ? `${at} === undefined ? ${renderModuleExpr(f.default)} : ${read}` : read}`;
   });
-  return `({ ...${needed.length > 0 ? stored : o}${fields.map((f) => `, ${f}`).join("")} } as ${TT.Events}.${event})`;
+  // An event with no field names nothing the cast could overlap on, so its tag
+  // is written out (TS2352 otherwise).
+  const tag = declared.length === 0 ? [`type: ${JSON.stringify(event)}`] : [];
+  return `({ ...${needed.length > 0 ? stored : o}${[...tag, ...fields].map((f) => `, ${f}`).join("")} } as ${TT.Events}.${event})`;
 }
 
 /** The checks a stored event passes before a listener sees it.  A row of an

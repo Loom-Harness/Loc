@@ -1,0 +1,219 @@
+{
+  "case": "list-rules-and-bare-events",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/__test/clock",
+      "status": 200,
+      "body": {
+        "status": "reset"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/boxes",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "Shelf.Box.rule.marksSum",
+            "message": "Marks sum",
+            "pointer": "/marks"
+          }
+        ],
+        "instance": "/api/boxes",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/boxes",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "Shelf.Box.rule.marksPositive",
+            "message": "Marks positive",
+            "pointer": "/marks"
+          }
+        ],
+        "instance": "/api/boxes",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/boxes",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "Shelf.Box.rule.marksBounded",
+            "message": "Marks bounded",
+            "pointer": "/marks"
+          }
+        ],
+        "instance": "/api/boxes",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/boxes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/boxes/{id}",
+      "status": 200,
+      "body": {
+        "belowOmega": true,
+        "grade": "Alpha",
+        "id": "<volatile:key>",
+        "marks": [
+          1,
+          2
+        ],
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/boxes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/boxes/{id}",
+      "status": 200,
+      "body": {
+        "belowOmega": false,
+        "grade": null,
+        "id": "<volatile:key>",
+        "marks": [
+          200
+        ],
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/__test/clock",
+      "status": 200,
+      "body": {
+        "status": "reset"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/sweeps",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/__test/clock",
+      "status": 200,
+      "body": {
+        "status": "advanced"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/sweeps",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "label": "tick",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 12,
+      "method": "PATCH",
+      "path": "/api/boxes",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/boxes",
+        "instance": "/api/boxes",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/boxes",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/boxes",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    }
+  ]
+}
