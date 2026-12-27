@@ -81,7 +81,7 @@ async function abandoned(pool: Pool, pids: number[]): Promise<Set<number>> {
   try {
     await asking.connect();
     const { rows } = (await asking.query(
-      "select pg_backend_pid() as self, array(select pid from pg_stat_activity where pid = any($1::int[]) and state not like 'idle%') as busy",
+      "select pg_backend_pid() as self, array(select pid from pg_stat_activity where pid = any($1::int[]) and coalesce(state, '') not like 'idle%') as busy",
       [pids],
     )) as { rows: { self: number; busy: number[] }[] };
     const { self, busy } = rows[0]!;
@@ -96,9 +96,12 @@ async function abandoned(pool: Pool, pids: number[]): Promise<Set<number>> {
  *  host that vanishes (a failover) closes nothing, and the system gives a sent
  *  statement up after a quarter of an hour at best; the relay and the timers, which
  *  run one pass at a time, would stand still that long.  A statement that is only
- *  slow is left alone. */
+ *  slow, or waits for a lock, is left alone.  The server has to say no at two looks
+ *  running: at one, the answer may still be on its way. */
 function watchUnanswered(pool: Pool): (client: Client) => void {
   const sentAt = new Map<Client, number>();
+  /** What the last look heard "no" about, with when it was sent. */
+  let doubted = new Map<Client, number>();
   let asking = false;
   const look = async (): Promise<void> => {
     const late = [...sentAt].filter(([c, at]) => c.processID && Date.now() - at >= UNANSWERED_MS);
@@ -109,8 +112,10 @@ function watchUnanswered(pool: Pool): (client: Client) => void {
         pool,
         late.map(([client]) => client.processID!),
       );
-      for (const [client, at] of late) {
-        if (!gone.has(client.processID!) || sentAt.get(client) !== at) continue;
+      const before = doubted;
+      doubted = new Map(late.filter(([client]) => gone.has(client.processID!)));
+      for (const [client, at] of doubted) {
+        if (before.get(client) !== at || sentAt.get(client) !== at) continue;
         sentAt.delete(client);
         baseLogger.warn({ event: "db_disconnected", reason: "the server never answered" });
         void client.end().catch(() => undefined);

@@ -206,6 +206,20 @@ describe("node kit: a statement the server does not answer", () => {
     expect(server.ended).toBe(0);
   });
 
+  it("is left alone when the server has just finished and the answer is on its way", async () => {
+    const server = new FakeServer();
+    void server.client.query();
+    await vi.advanceTimersByTimeAsync(UNANSWERED_MS - 1);
+    server.busy = false;
+    // One look hears "no"; the answer arrives before the next.
+    await vi.advanceTimersByTimeAsync(UNANSWERED_MS / 2);
+    expect(server.asked).toBe(1);
+    expect(server.ended).toBe(0);
+    server.client.emit("drain");
+    await vi.advanceTimersByTimeAsync(4 * UNANSWERED_MS);
+    expect(server.ended).toBe(0);
+  });
+
   it("is left alone behind a pooler, whose process numbers are not the server's", async () => {
     const server = new FakeServer();
     server.busy = false;
