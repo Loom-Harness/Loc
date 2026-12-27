@@ -29,22 +29,22 @@
       {
         "label": "a caller who is no operator cannot list the dead letters",
         "method": "GET",
-        "path": "/api/dead_letters"
+        "path": "/api/dead_letters/halls"
       },
       {
         "label": "a caller who is no operator cannot read a dead letter",
         "method": "GET",
-        "path": "/api/dead_letters/{id}"
+        "path": "/api/dead_letters/halls/{id}"
       },
       {
         "label": "a caller who is no operator cannot retry a dead letter",
         "method": "POST",
-        "path": "/api/dead_letters/{id}/retry"
+        "path": "/api/dead_letters/halls/{id}/retry"
       },
       {
         "label": "a caller who is no operator cannot discard a dead letter",
         "method": "POST",
-        "path": "/api/dead_letters/{id}/discard"
+        "path": "/api/dead_letters/halls/{id}/discard"
       },
       {
         "label": "a caller who is no operator cannot read the dead letters through the handler",

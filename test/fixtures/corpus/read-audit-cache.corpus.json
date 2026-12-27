@@ -30,10 +30,8 @@
     }
   },
   "authzGate": {
-    "explicitHandler GET /api/audit_entries": "trailGate",
-    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
-    "explicitHandler GET /api/trail/{row}": "trailGate",
-    "find GET /api/audit_entries": "trailGate",
-    "getById GET /api/audit_entries/{id}": "trailGate"
+    "explicitHandler GET /api/audit_entries/sales": "trailGate",
+    "explicitHandler GET /api/audit_entries/sales/{id}": "trailGate",
+    "explicitHandler GET /api/trail/{row}": "trailGate"
   }
 }

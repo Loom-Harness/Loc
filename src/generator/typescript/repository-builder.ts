@@ -8,10 +8,9 @@ import type {
   RepositoryIR,
 } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
-import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { lines } from "../../util/code-builder.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
-import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
+import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
 import { insertAllMember, markAdmitted, removeMethod, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, raiseLine, workMember } from "./open-repository.js";
@@ -249,7 +248,7 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   // A TPH concrete subtype lives in its abstract base's shared table, so the
   // delete targets the owner's table (`tableOwnerName`) — not the subtype's
   // own pluralised name, which has no `schema` export (matches save/find).
-  const tableName = tsTableConst(tableOwnerName(agg, ctx.aggregates));
+  const tableName = repoTableName(agg, ctx);
   // …and it must carry the same `kind` predicate every READ on that shared
   // table carries.  Without it a concrete's delete is `WHERE id = …` over the
   // WHOLE hierarchy's table, so `carRepo.delete(id)` happily deletes a Truck

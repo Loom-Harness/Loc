@@ -309,12 +309,12 @@
     {
       "seq": 23,
       "method": "GET",
-      "path": "/api/dead_letters",
+      "path": "/api/dead_letters/vault",
       "status": 401,
       "body": {
         "code": "problem.unauthenticated",
-        "detail": "no valid credentials for GET /api/dead_letters",
-        "instance": "/api/dead_letters",
+        "detail": "no valid credentials for GET /api/dead_letters/vault",
+        "instance": "/api/dead_letters/vault",
         "status": 401,
         "title": "Unauthorized",
         "type": "about:blank"
@@ -323,12 +323,12 @@
     {
       "seq": 24,
       "method": "GET",
-      "path": "/api/dead_letters",
+      "path": "/api/dead_letters/vault",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters",
+        "instance": "/api/dead_letters/vault",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -337,12 +337,12 @@
     {
       "seq": 25,
       "method": "GET",
-      "path": "/api/dead_letters",
+      "path": "/api/dead_letters/vault",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters",
+        "instance": "/api/dead_letters/vault",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -393,12 +393,12 @@
     {
       "seq": 29,
       "method": "GET",
-      "path": "/api/dead_letters/{id}",
+      "path": "/api/dead_letters/vault/{id}",
       "status": 401,
       "body": {
         "code": "problem.unauthenticated",
-        "detail": "no valid credentials for GET /api/dead_letters/{id}",
-        "instance": "/api/dead_letters/{id}",
+        "detail": "no valid credentials for GET /api/dead_letters/vault/{id}",
+        "instance": "/api/dead_letters/vault/{id}",
         "status": 401,
         "title": "Unauthorized",
         "type": "about:blank"
@@ -407,12 +407,12 @@
     {
       "seq": 30,
       "method": "GET",
-      "path": "/api/dead_letters/{id}",
+      "path": "/api/dead_letters/vault/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}",
+        "instance": "/api/dead_letters/vault/{id}",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -421,12 +421,12 @@
     {
       "seq": 31,
       "method": "GET",
-      "path": "/api/dead_letters/{id}",
+      "path": "/api/dead_letters/vault/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}",
+        "instance": "/api/dead_letters/vault/{id}",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -435,12 +435,12 @@
     {
       "seq": 32,
       "method": "POST",
-      "path": "/api/dead_letters/{id}/retry",
+      "path": "/api/dead_letters/vault/{id}/retry",
       "status": 401,
       "body": {
         "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/dead_letters/{id}/retry",
-        "instance": "/api/dead_letters/{id}/retry",
+        "detail": "no valid credentials for POST /api/dead_letters/vault/{id}/retry",
+        "instance": "/api/dead_letters/vault/{id}/retry",
         "status": 401,
         "title": "Unauthorized",
         "type": "about:blank"
@@ -449,12 +449,12 @@
     {
       "seq": 33,
       "method": "POST",
-      "path": "/api/dead_letters/{id}/retry",
+      "path": "/api/dead_letters/vault/{id}/retry",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}/retry",
+        "instance": "/api/dead_letters/vault/{id}/retry",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -463,12 +463,12 @@
     {
       "seq": 34,
       "method": "POST",
-      "path": "/api/dead_letters/{id}/retry",
+      "path": "/api/dead_letters/vault/{id}/retry",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}/retry",
+        "instance": "/api/dead_letters/vault/{id}/retry",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -477,12 +477,12 @@
     {
       "seq": 35,
       "method": "POST",
-      "path": "/api/dead_letters/{id}/discard",
+      "path": "/api/dead_letters/vault/{id}/discard",
       "status": 401,
       "body": {
         "code": "problem.unauthenticated",
-        "detail": "no valid credentials for POST /api/dead_letters/{id}/discard",
-        "instance": "/api/dead_letters/{id}/discard",
+        "detail": "no valid credentials for POST /api/dead_letters/vault/{id}/discard",
+        "instance": "/api/dead_letters/vault/{id}/discard",
         "status": 401,
         "title": "Unauthorized",
         "type": "about:blank"
@@ -491,12 +491,12 @@
     {
       "seq": 36,
       "method": "POST",
-      "path": "/api/dead_letters/{id}/discard",
+      "path": "/api/dead_letters/vault/{id}/discard",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}/discard",
+        "instance": "/api/dead_letters/vault/{id}/discard",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -505,12 +505,12 @@
     {
       "seq": 37,
       "method": "POST",
-      "path": "/api/dead_letters/{id}/discard",
+      "path": "/api/dead_letters/vault/{id}/discard",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}/discard",
+        "instance": "/api/dead_letters/vault/{id}/discard",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -687,12 +687,12 @@
     {
       "seq": 50,
       "method": "GET",
-      "path": "/api/audit_entries",
+      "path": "/api/audit_entries/vault",
       "status": 401,
       "body": {
         "code": "problem.unauthenticated",
-        "detail": "no valid credentials for GET /api/audit_entries",
-        "instance": "/api/audit_entries",
+        "detail": "no valid credentials for GET /api/audit_entries/vault",
+        "instance": "/api/audit_entries/vault",
         "status": 401,
         "title": "Unauthorized",
         "type": "about:blank"
@@ -701,12 +701,12 @@
     {
       "seq": 51,
       "method": "GET",
-      "path": "/api/audit_entries",
+      "path": "/api/audit_entries/vault",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/audit_entries",
+        "instance": "/api/audit_entries/vault",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -715,12 +715,12 @@
     {
       "seq": 52,
       "method": "GET",
-      "path": "/api/audit_entries",
+      "path": "/api/audit_entries/vault",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/audit_entries",
+        "instance": "/api/audit_entries/vault",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -771,12 +771,12 @@
     {
       "seq": 56,
       "method": "GET",
-      "path": "/api/audit_entries/{id}",
+      "path": "/api/audit_entries/vault/{id}",
       "status": 401,
       "body": {
         "code": "problem.unauthenticated",
-        "detail": "no valid credentials for GET /api/audit_entries/{id}",
-        "instance": "/api/audit_entries/{id}",
+        "detail": "no valid credentials for GET /api/audit_entries/vault/{id}",
+        "instance": "/api/audit_entries/vault/{id}",
         "status": 401,
         "title": "Unauthorized",
         "type": "about:blank"
@@ -785,12 +785,12 @@
     {
       "seq": 57,
       "method": "GET",
-      "path": "/api/audit_entries/{id}",
+      "path": "/api/audit_entries/vault/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/audit_entries/{id}",
+        "instance": "/api/audit_entries/vault/{id}",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -799,12 +799,12 @@
     {
       "seq": 58,
       "method": "GET",
-      "path": "/api/audit_entries/{id}",
+      "path": "/api/audit_entries/vault/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/audit_entries/{id}",
+        "instance": "/api/audit_entries/vault/{id}",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"

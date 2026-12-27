@@ -25,7 +25,6 @@ import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   EntityPartIR,
-  EventIR,
   FieldIR,
   ProjectionIR,
   TypeIR,
@@ -49,6 +48,7 @@ import {
   type BuiltinField,
   builtinDescriptor,
   runtimeTableStore,
+  servedPerContext,
 } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { nestedKey, snake, upperFirst, workflowStateTableName } from "../../../util/naming.js";
@@ -85,6 +85,13 @@ const mikroCoreType = (name: string): string => refType(tsNamed("@mikro-orm/core
 /** Row-entity class name for an aggregate (the MikroORM persistence model). */
 
 export const rowClassOf = (aggName: string): string => `${aggName}Row`;
+
+/** The Row class of `agg` as context `ctx` holds it: a built-in several contexts
+ *  hold maps the one runtime table once per holder, each with its own events. */
+export const heldRowClassOf = (
+  agg: { readonly name: string; readonly builtin?: boolean },
+  ctx: { readonly name: string },
+): string => rowClassOf(servedPerContext(agg) ? `${agg.name}Of${upperFirst(ctx.name)}` : agg.name);
 
 /** Row-entity class name for the shared per-context event-log stream row
  *  (`<Ctx>EventRow`) — one table for every `persistedAs: eventLog` aggregate in
@@ -885,17 +892,18 @@ function outboxRowEntity(tables: SystemTables): { block: string; schemaName: str
 /** The Row of a built-in aggregate over the outbox (`runtimeTableStore`): its
  *  fields (and, under tenancy, its `tenantId`) over the columns of the runtime
  *  table its rows live in, plus the columns its operations set that no field
- *  reads.  `events` are the events of the context that declares the aggregate:
+ *  reads.  `holder` is the context whose events the rows deliver:
  *  a default filter no `ignoring` names keeps the aggregate to the rows its
  *  descriptor marks present, of one of those events — on writes as on reads. */
 
 function builtinRowEntity(
   agg: EnrichedAggregateIR,
   store: NonNullable<ReturnType<typeof runtimeTableStore>>,
-  events: readonly EventIR[],
+  holder: Pick<EnrichedBoundedContextIR, "name" | "events">,
   aggs: readonly EnrichedAggregateIR[],
   tables: SystemTables,
 ): { block: string; schemaName: string } {
+  const { events } = holder;
   const descriptor = builtinDescriptor(agg.name);
   const scalars: Record<Exclude<BuiltinField["type"], "enum">, CodecPrimitive> = {
     string: "string",
@@ -927,7 +935,7 @@ function builtinRowEntity(
         : TEXT(prop, { nullable: true });
     });
   return renderRecordRowEntity(
-    rowClassOf(agg.name),
+    heldRowClassOf(agg, holder),
     tables.name[store.table],
     [
       TEXT("id", { primary: true }),
@@ -950,7 +958,7 @@ function builtinRowEntity(
         },
         ...mikroSchemaFilters(agg, aggs),
       ],
-      rowClassOf,
+      () => heldRowClassOf(agg, holder),
     ),
   );
 }
@@ -1123,9 +1131,9 @@ export function renderMikroEntities(
      *  `<Ctx>EventRow` must still be named after its stream's owner — the name
      *  the event-sourced repository and workflow fold helpers import. */
     resolveStreamContext?: (streamName: string) => string | undefined;
-    /** The events of the context that declares an aggregate — `ctx` is a
-     *  merged context on a multi-context deployable.  Absent: `ctx`'s own. */
-    declaredEventsOf?: (aggregate: string) => readonly EventIR[] | undefined;
+    /** The context that holds a built-in aggregate — `ctx` is a merged context on
+     *  a multi-context deployable, where several can.  Absent: `ctx`. */
+    holderOf?: (agg: EnrichedAggregateIR) => EnrichedBoundedContextIR | undefined;
   },
 ): string {
   const blocks: string[] = [];
@@ -1157,7 +1165,7 @@ export function renderMikroEntities(
       const { block, schemaName } = builtinRowEntity(
         agg,
         runtimeStore,
-        opts.declaredEventsOf?.(agg.name) ?? ctx.events,
+        opts.holderOf?.(agg) ?? ctx,
         aggs,
         opts.systemTables,
       );
@@ -1211,7 +1219,7 @@ export function renderMikroEntities(
         : embedded
           ? embeddedColumnsOf(agg, ctx)
           : columnsOf(agg, ctx);
-    const cls = rowClassOf(agg.name);
+    const cls = heldRowClassOf(agg, opts.holderOf?.(agg) ?? ctx);
     const schemaName = `${cls}Schema`;
     schemaNames.push(schemaName);
     const classFields = cols.map(classFieldLine);
@@ -1221,7 +1229,9 @@ export function renderMikroEntities(
     // evaluates the scope in the app instead.
     const filterLines = document
       ? []
-      : mikroSchemaFilterLines(agg, mikroSchemaFilters(agg, aggs), rowClassOf);
+      : mikroSchemaFilterLines(agg, mikroSchemaFilters(agg, aggs), (name) =>
+          name === agg.name ? cls : rowClassOf(name),
+        );
     // A TPH root is the ABSTRACT parent of one subclass schema per concrete
     // (single-table inheritance): the discriminator column and its map live
     // here, so the ORM scopes `find(CarRow)` to `kind = 'Car'` and hydrates

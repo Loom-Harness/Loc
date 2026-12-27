@@ -179,7 +179,8 @@ export function renderPurgeStore(jobs: OpsJobs): string {
           "AGED_ROWS",
           "Rows",
           jobs.aged,
-          (t) => tableEntry(t, `${quoted(t.at)} < {cutoff}::timestamptz`),
+          (t) =>
+            tableEntry(t, t.at.map((c) => `${quoted(c)} < {cutoff}::timestamptz`).join(" AND ")),
         )
       : []),
     `/** Run \`text\` with every \`{name}\` of \`values\` bound as a parameter. */`,
