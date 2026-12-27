@@ -6928,7 +6928,11 @@ system S {
     }`),
   // A workflow `send` (D-WORKFLOW-STEPS).  Each fixture is the `sendModel`
   // system with one defect in the create body or the topology.
-  "loom.workflow-send-handler": sendModel(`send Audit { qty: 1 }`, false, " transactional: default"),
+  "loom.workflow-send-handler": sendModel(
+    `send Audit { qty: 1 }`,
+    false,
+    " transactional: default",
+  ),
   // A send joins the block's transaction, so the handler cannot run at a level
   // of its own there.
   "loom.workflow-send-isolation": `
@@ -7135,12 +7139,6 @@ const UNREACHABLE_PINS: Record<string, string> = {
     "`Missing.run(ActiveOrders())` raises `loom.unknown-name` and never lowers to a `repo-run`, " +
     "so the repository half of that arm is unreachable — while its RETRIEVAL half is drivable " +
     "(`Orders.all(Nope())`) and has a fixture.  Both halves driven; only this one is dead.",
-  "loom.isolation-requires-transactional":
-    "The gate calls itself defence-in-depth against a future grammar change, and the grammar " +
-    "still gates `isolation:` behind `transactional`: a workflow carrying `isolation:` alone is " +
-    "a PARSE error, so no model reaches the IR with `wf.isolation && !wf.transactional`.  " +
-    "Driven and confirmed: the only code out of `validate()` is `loom.parse-error`.  Re-test by " +
-    "ungating `isolation:` in `ddd.langium`.",
 
   // --- the last singletons ------------------------------------------------
   "loom.ir-internal":

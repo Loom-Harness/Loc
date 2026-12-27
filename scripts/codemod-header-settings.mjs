@@ -21,8 +21,8 @@ import { pathToFileURL } from "node:url";
 const NAME = String.raw`(?:\w|\$\{[^{}]*\})+`;
 const PARAMS = String.raw`\s*\((?:[^()]|\([^()]*\))*\)`;
 const TRANSACTIONAL = new RegExp(
-  String.raw`(\bworkflow\s+${NAME}\s+(?:persistedAs:\s*\w+\s*,?\s*)?)transactional\b(?:\s*\(\s*(${NAME})\s*\)|(?!\s*[:(\w]*:))`,
-  "g",
+  String.raw`(\bworkflow\s+${NAME}\s+(?:persistedAs:\s*\w+\s*,?\s*)?)transactional\b(?:\s*\(\s*(${NAME})\s*\)|(?=\s*(?:[{"'\`]|requires\b|$)))`,
+  "gm",
 );
 const KEYED = new RegExp(
   String.raw`(\bprojection\s+${NAME}(?:${PARAMS})?\s+)keyed\s+by\s+(?=${NAME})`,

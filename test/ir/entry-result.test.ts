@@ -239,7 +239,10 @@ describe("expected-failure result — validation", () => {
 
   it("accepts the result on an elixir-hosted context", async () => {
     const codes = await errorCodes(
-      SYS(`workflow W transactional: default { create(n: int): int or Declined { return n } }`, "elixir"),
+      SYS(
+        `workflow W transactional: default { create(n: int): int or Declined { return n } }`,
+        "elixir",
+      ),
     );
     expect(codes).toEqual([]);
   });

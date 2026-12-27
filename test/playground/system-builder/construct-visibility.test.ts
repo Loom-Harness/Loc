@@ -223,7 +223,7 @@ describe("Model v2 — context-level constructs render as nodes", () => {
       "from Order as o",
       "join Tenant as t",
       "select total",
-      "keyed by sku",
+      "key: sku",
       "1 fold",
     ]);
     expect(n.drillable).toBe(true);

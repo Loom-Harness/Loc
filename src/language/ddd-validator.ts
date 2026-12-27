@@ -15,7 +15,6 @@ import {
 } from "langium";
 import { diagMessage } from "../diagnostics/messages.js";
 import { inLanguageOf } from "../util/naming.js";
-import { apiCoveredSubdomainName } from "./api-subdomain.js";
 import type { DddServices } from "./ddd-module.js";
 import type {
   Api,

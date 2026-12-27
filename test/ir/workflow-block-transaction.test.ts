@@ -148,7 +148,11 @@ describe("isolation(<level>) on a command handler", () => {
     ).toEqual([]);
     expect(
       await refusals(
-        sending(" isolationLevel: serializable", " transactional: default", ", isolationLevel: serializable"),
+        sending(
+          " isolationLevel: serializable",
+          " transactional: default",
+          ", isolationLevel: serializable",
+        ),
       ),
     ).toEqual([]);
     expect(await refusals(sending("", ""))).toEqual([]);

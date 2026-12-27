@@ -679,7 +679,7 @@ The forms differ in when the transaction opens:
 | plain `workflow W { … }` with state | one, held from loading the instance, at the connection's default level; every send joins it | what the sent handlers wrote |
 | plain `workflow W { … }` without state that sends a command | none while the body reads; it opens at the first statement that sends one, and the rest of the body runs in it | what the sent handlers wrote |
 | plain `workflow W { … }` without state that sends none | none while the body runs; at its end one short transaction writes the outbox rows, and commits | committed rows |
-| `workflow W transactional[(level)] { … }` | one, held from the first read, at the declared level; every send joins it | what the sent handlers wrote |
+| `workflow W transactional: <level> { … }` | one, held from the first read, at the declared level; every send joins it | what the sent handlers wrote |
 
 Either way the operations' events are buffered while the transaction is open
 and dispatched once it has committed, and the workflow's own non-durable `emit`s
@@ -885,7 +885,7 @@ effect
 
 ### Isolation levels
 
-`transactional` accepts an optional SQL-92 isolation level:
+`transactional:` takes a SQL-92 isolation level, or `default`:
 
 ```ddd
 workflow TransferCredit transactional: serializable { … }
@@ -893,8 +893,8 @@ workflow TransferCredit transactional: serializable { … }
 
 | DSL token | Postgres meaning | When to reach for it |
 | --- | --- | --- |
-| (omitted, bare `transactional`) | connection default (Postgres = `read committed`) | Default; fine for most use cases. |
-| `readCommitted` | Same as omitted, but explicit. | Document the choice in source. |
+| `default` | the state resource's `isolationLevel:`, else the connection default (Postgres = `read committed`) | Default; fine for most use cases. |
+| `readCommitted` | Postgres's own default, but explicit. | Document the choice in source. |
 | `repeatableRead` | Snapshot taken at first read; subsequent reads see the same snapshot. | Avoid non-repeatable reads when the workflow loads the same row twice. |
 | `serializable` | True serializable; commits may fail with `40001` and need retry. | Multi-aggregate balance / invariant updates where read-write skew would corrupt state. |
 | `readUncommitted` | Postgres treats as `read committed` (no dirty reads); SQL Server allows dirty reads. | Rare; usually a foot-gun. |

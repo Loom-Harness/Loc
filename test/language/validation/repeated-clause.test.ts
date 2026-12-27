@@ -87,6 +87,10 @@ const ROWS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   Aggregate: {
     persistedAs: inContext("aggregate B persistedAs: eventLog persistedAs: state { n: int }"),
   },
+  Workflow: {
+    persistedAs: inContext("workflow W persistedAs: eventLog persistedAs: eventLog { }"),
+    transactional: inContext("workflow W transactional: default transactional: serializable { }"),
+  },
   PropertyTail: {
     sensitive: inContext("aggregate B { x: string sensitive(pii) sensitive(phi) }"),
   },

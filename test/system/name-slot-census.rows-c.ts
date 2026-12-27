@@ -433,7 +433,7 @@ system S {
     resolves: "loom.value-unknown",
     fixture: slotFx(authSys("enforcement: opit"), "opit"),
   },
-  "CommandHandler.isolation": {
+  "CommandHandler.isolationLevel": {
     resolves: "loom.value-unknown",
     fixture: slotFx(menuSys({ handler: "isolationLevel: serialisable" }), "serialisable"),
   },
@@ -472,7 +472,7 @@ system S {
     resolves: "loom.value-unknown",
     fixture: slotFx(uiSys("").replace("ui WebApp {", "ui WebApp {\n    framework: raect"), "raect"),
   },
-  "Workflow.isolation": {
+  "Workflow.transactional": {
     resolves: "loom.value-unknown",
     fixture: slotFx(menuSys({ workflow: "transactional: serialisable" }), "serialisable"),
   },

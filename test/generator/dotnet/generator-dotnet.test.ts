@@ -1003,7 +1003,7 @@ describe(".NET generator", () => {
     );
   });
 
-  it("emits explicit IsolationLevel for transactional(level) workflows", async () => {
+  it("emits explicit IsolationLevel for transactional: <level> workflows", async () => {
     const files = await generateBackendFiles(
       withPlurals(`
       context T {

@@ -1050,7 +1050,7 @@ language Domain { term Account { plural: Accounts } }
     }
   });
 
-  it("emits explicit isolationLevel for transactional(level) workflows", async () => {
+  it("emits explicit isolationLevel for transactional: <level> workflows", async () => {
     const src = `
       context T {
         aggregate Customer {

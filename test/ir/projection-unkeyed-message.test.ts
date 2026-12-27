@@ -47,6 +47,6 @@ describe("loom.projection-event-unkeyed wording", () => {
         on(e: OrderPlaced) { n := n + 1 }
       }`);
     expect(m).not.toContain("undefined");
-    expect(m).toContain("declares no 'keyed by'");
+    expect(m).toContain("declares no 'key:'");
   });
 });
