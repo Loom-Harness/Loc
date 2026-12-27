@@ -80,10 +80,17 @@ function jobs(source: string): Array<{ name: string; hasNeeds: boolean; hasDraft
       continue;
     }
     if (!current) continue;
-    if (/^ {4}needs:/.test(line)) current.hasNeeds = true;
+    // `same-tree` runs only in the queue and its dependents carry `!cancelled()`,
+    // so on a PR they are entry jobs: nothing cascade-skips them.
+    if (/^ {4}needs:/.test(line) && !/^ {4}needs: same-tree\s*$/.test(line)) {
+      current.hasNeeds = true;
+    }
     if (line.includes(DRAFT_GATE_IF)) current.hasDraftGate = true;
     // A schedule-only job never runs on a pull_request event at all.
     if (/^ {4}if:\s*github\.event_name == 'schedule'\s*$/.test(line)) current.hasDraftGate = true;
+    // Nor does a queue-only one.
+    if (/^ {4}if:\s*github\.event_name == 'merge_group'\s*$/.test(line))
+      current.hasDraftGate = true;
   }
   return found;
 }

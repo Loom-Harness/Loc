@@ -54,6 +54,7 @@ import type {
 import type { OriginRef } from "../../types/origin.js";
 import { aggregateOpResolver } from "../../util/domain-service-tier.js";
 import { bodyEffects, type EffectBodyIR } from "../../util/effects.js";
+import { writtenName } from "../../util/written-name.js";
 import { checkGuardedCallResults } from "./call-result-checks.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -247,7 +248,7 @@ function checkMutationsSaved(
     if (!bound.has(t.name)) continue;
     const covered = persists.some((p) => p.name === t.name && scopeCovers(p.scope, e.scope));
     if (covered) continue;
-    const call = `${t.name}.${t.op}`;
+    const call = `${writtenName(t)}.${t.op}`;
     const key = `${t.name}\u0000${call}`;
     if (reported.has(key)) continue;
     reported.add(key);
@@ -257,7 +258,7 @@ function checkMutationsSaved(
       message: diagMessage("loom.workflow-mutation-unsaved", {
         owner: site.owner,
         call,
-        name: t.name,
+        name: writtenName(t),
       }),
       source: site.source,
       origin: site.origin,

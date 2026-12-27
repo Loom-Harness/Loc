@@ -168,7 +168,7 @@ system BankingSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Banking], api: [BankingApi]) {
+  ui WebApp has pages(of: [BankingApi]), home {
   }
 
   storage primary { type: postgres }
@@ -180,7 +180,7 @@ system BankingSystem {
     dataSources: [bankingState] port: 3000
     serves: BankingApi
   }
-  deployable webApp { platform: web design: mantine targets: api ui: WebApp { BankingApi: api } port: 3001 }
+  deployable webApp { platform: web design: shadcn targets: api ui: WebApp { BankingApi: api } port: 3001 }
 }
 
 solution SOL-001 for US-001 {

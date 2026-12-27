@@ -1,3 +1,0 @@
-{
-  "test/generator/_walker/recursive-layout-walker.test.ts#2ba76d2922 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge"}
-}

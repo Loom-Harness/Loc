@@ -1,24 +1,18 @@
 // ---------------------------------------------------------------------------
-// Cross-target NAVIGATION-DESTINATION gate (audit finding A12).
+// Cross-target NAVIGATION-DESTINATION gate.
 //
-// `Anchor(to:)` / `Button(to:)` used to read their destination through
-// `stringOrRefArgValue`, which accepted exactly two shapes — a string literal
-// and a bare route-param ref — and returned `undefined` for anything else.  The
-// primitives then rendered WITHOUT navigation and said nothing: a computed
-// destination (`to: "/greet/" + who`) produced a link that goes nowhere and a
-// button that does nothing, on SIX of the seven frontends, with no diagnostic
-// anywhere in the pipeline.  HEEx — whose expression renderer renders the value itself — always rendered
-// it correctly, which is what fixed the intended semantics.
-//
-// The destination now rides `emitExpr`, i.e. the same per-target leaf table the
-// rest of the body uses, and reaches markup through `navAttrFragment` (a static
-// path stays a plain attribute; a computed one binds the framework's way).
+// A computed destination (`to: Greet(who)`) rides `emitExpr`, i.e. the same
+// per-target leaf table the rest of the body uses, and reaches markup through
+// `navAttrFragment` (a static path stays a plain attribute; a computed one binds
+// the framework's way).  A primitive that cannot read its destination renders
+// WITHOUT navigation — a link that goes nowhere, a button that does nothing —
+// with no diagnostic, which is what this gate stops.
 //
 // Two properties, per target:
 //   1. DYNAMIC — the computed destination reaches BOTH the anchor's attribute
 //      and the button's navigate call, in that target's own language.
-//   2. STATIC — a literal path still renders as the plain attribute each pack
-//      has always emitted (the byte-identity claim of the fix).
+//   2. STATIC — a link to a page with a fixed route renders as the plain
+//      attribute each pack emits.
 //
 // The regexes accept any of the attribute NAMES a pack may pick (`to` on a
 // React `RouterLink`, `href` on a plain `<a>`, `routerLink` on Angular), since
@@ -31,9 +25,9 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const BODY = `Stack {
-        Anchor { "Greet", to: "/greet/" + who },
-        Button { "Go", to: "/greet/" + who },
-        Anchor { "Static", to: "/x" }
+        Anchor { "Greet", to: Greet(who) },
+        Button { "Go", to: Greet(who) },
+        Anchor { "Static", to: Fixed() }
       }`;
 
 /** feliz and flutter host their own framework; the other frontends are a
@@ -46,6 +40,7 @@ const spaSystem = (target: string): string => {
     ui Web {
       ${selfHosted ? "" : `framework: ${target}`}
       page Landing { route: "/" body: Stack { Text { "home" } } }
+      page Fixed { route: "/x" body: Text { "fixed" } }
       page Greet(who: string) { route: "/greet/:who" body: ${BODY} }
     }
     storage loomDb { type: postgres }
@@ -68,6 +63,7 @@ const phoenixSystem = bindUiApis(`
     api DemoApi has routes(of: S)
     ui Web {
       page Landing { route: "/" body: Stack { Text { "home" } } }
+      page Fixed { route: "/x" body: Text { "fixed" } }
       page Greet(who: string) { route: "/greet/:who" body: ${BODY} }
     }
     storage loomDb { type: postgres }
@@ -88,7 +84,7 @@ interface Target {
   readonly dynamicAnchor: RegExp;
   /** The computed destination reaching the button's navigate call. */
   readonly dynamicButton: RegExp;
-  /** A literal path as the plain attribute the packs have always emitted. */
+  /** A fixed route as the plain attribute the packs emit. */
   readonly staticAnchor: RegExp;
 }
 
@@ -148,7 +144,6 @@ const TARGETS: readonly Target[] = [
     name: "phoenixLiveView",
     source: phoenixSystem,
     page: /greet_live\.ex$/,
-    // The reference implementation — HEEx already rendered both correctly.
     dynamicAnchor: /<\.link navigate=\{"\/greet\/" <> @who\}/,
     dynamicButton: /<\.button to=\{"\/greet\/" <> @who\}/,
     staticAnchor: /<\.link navigate=\{~p"\/x"\}/,
@@ -176,7 +171,7 @@ describe("computed `to:` destinations render on every frontend", () => {
       expect(await renderGreet(t)).toMatch(t.dynamicButton);
     });
 
-    it(`${t.name}: a literal destination still renders as a static link`, async () => {
+    it(`${t.name}: a page with a fixed route renders as a static link`, async () => {
       expect(await renderGreet(t)).toMatch(t.staticAnchor);
     });
   }

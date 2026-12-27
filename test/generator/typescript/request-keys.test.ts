@@ -140,6 +140,11 @@ async function load(): Promise<Middleware> {
       "node:crypto": crypto,
       "node:async_hooks": await import("node:async_hooks"),
     }),
+    "../platform/refused-commit": run("d/platform/refused-commit.ts", {
+      "./obs/als": {},
+      "./obs/metrics": {},
+      "./wire": {},
+    }),
     "../platform/problem-details": { frameworkProblemFields: () => ({}) },
     "../platform/wire": {
       answerProblem: (_c: unknown, status: number) => new Response(null, { status }),

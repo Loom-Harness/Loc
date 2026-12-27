@@ -81,7 +81,12 @@ import { currentUserBinding } from "../public-pages.js";
 import { routeParamPlan } from "../route-params.js";
 import { ABSENT, StateTypes, stateType } from "../state-type.js";
 import { usesToastEffect } from "../toast-runtime.js";
-import { renderApiHookImports, renderImportLines, takeReactSpecifiers } from "./import-lines.js";
+import {
+  importsSaidIn,
+  renderApiHookImports,
+  renderImportLines,
+  takeReactSpecifiers,
+} from "./import-lines.js";
 import {
   aliasComponentCalls,
   componentAliases,
@@ -580,7 +585,6 @@ function renderPageModule(
   // absorbed here rather than serialized beside the shell's own line.  See
   // `takeDecimalImport`.
   const packDeclaresDecimal = takeDecimalImport(imports);
-  const mantineImport = renderImportLines(imports, srcImportPrefix);
   // One default-import line per user component
   // referenced in the body, sorted alphabetically.
   const userComponentImports = [...usedUserComponents]
@@ -767,8 +771,12 @@ ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedL
   );
 }
 `;
+  const packImports = renderImportLines(
+    isBuiltinFrozenPack(pack.manifest.name) ? imports : importsSaidIn(belowImports, imports),
+    srcImportPrefix,
+  );
   return `// Auto-generated.  Do not edit by hand.
-${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${reactRouterImport}${mantineImport}${apiHookImports}${cells?.imports(srcImportPrefix) ?? ""}${actionWiring.imports}${store.imports}${toastImport}${sessionEffectImport}${userComponentImports}${externFunctionImports}${routeImport}${belowImports}`;
+${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${reactRouterImport}${packImports}${apiHookImports}${cells?.imports(srcImportPrefix) ?? ""}${actionWiring.imports}${store.imports}${toastImport}${sessionEffectImport}${userComponentImports}${externFunctionImports}${routeImport}${belowImports}`;
 }
 
 /** `signOut()` and `signIn()` in an `action` body render as bare calls into the
@@ -1395,7 +1403,6 @@ function renderComponentModule(
   if (needsPackChromeT(form.moduleScope)) addImportToMap(imports, I18N_MODULE, "t");
   const bodyReactSpecifiers = takeReactSpecifiers(imports);
   const packDeclaresDecimal = takeDecimalImport(imports);
-  const mantineImport = renderImportLines(imports);
   // Components don't have routes — useNavigate/Link still legal in
   // a component subtree (e.g. Button(to:) inside).
   const routerSpecifiers: string[] = [];
@@ -1563,8 +1570,11 @@ ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${
   );
 }
 `;
+  const packImports = renderImportLines(
+    isBuiltinFrozenPack(pack.manifest.name) ? imports : importsSaidIn(belowImports, imports),
+  );
   return `// Auto-generated.  Do not edit by hand.
-${gate.import}${reactImport}${decimalImportFor(belowImports, moneyProp ? DECIMAL_DEFAULT_IMPORT : decimalFallback)}${reactTypesImport}${reactRouterImport}${mantineImport}${apiHookImports}${dtoImportLines}${actionWiring.imports}${store.imports}${toastImport}${sessionEffectImport}${userComponentImports}${externFunctionImports}${belowImports}`;
+${gate.import}${reactImport}${decimalImportFor(belowImports, moneyProp ? DECIMAL_DEFAULT_IMPORT : decimalFallback)}${reactTypesImport}${reactRouterImport}${packImports}${apiHookImports}${dtoImportLines}${actionWiring.imports}${store.imports}${toastImport}${sessionEffectImport}${userComponentImports}${externFunctionImports}${belowImports}`;
 }
 
 /** An optional parameter that holds a value, as opposed to markup or a callback,

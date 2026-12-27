@@ -18,7 +18,7 @@
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
-import { generateSystemFiles } from "../../_helpers/generate.js";
+import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** Which deployable platform hosts a given ui framework. */
@@ -54,8 +54,11 @@ system TabChildren {
 }`);
 
 /** The emitted page source, whatever file the framework puts it in. */
-async function pageSource(framework: string, body: string): Promise<string> {
-  const files = await generateSystemFiles(sys(framework, body));
+async function pageSource(framework: string, body: string, refused?: string): Promise<string> {
+  const source = sys(framework, body);
+  const files = await (refused
+    ? generateSystemFilesUnchecked(source, refused)
+    : generateSystemFiles(source));
   let out = "";
   for (const [p, c] of files) {
     if (/\/pages?\/|\/routes\/|App\.fs$|\.dart$|home\.(tsx|vue|svelte|ts|html)$/.test(p)) {
@@ -94,7 +97,11 @@ describe("a Tab panel keeps every body child", () => {
   });
 
   it("a bodyless Tab still renders its placeholder comment", async () => {
-    const src = await pageSource("react", `Tabs { Tab { "Ovw" } }`);
+    const src = await pageSource(
+      "react",
+      `Tabs { Tab { "Ovw" } }`,
+      "a live ui with an incomplete page is refused; what the walker writes in its place is the subject",
+    );
     expect(src).toContain("missing tab body");
   });
 });

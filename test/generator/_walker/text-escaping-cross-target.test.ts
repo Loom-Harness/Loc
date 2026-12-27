@@ -124,7 +124,7 @@ const TEXT_PRIMITIVE_CALLS: Record<string, string> = {
   Italic: `Italic { ${H} }`,
   InlineCode: `InlineCode { ${H} }`,
   Empty: `Empty { ${H} }`,
-  Anchor: `Anchor { ${H}, to: "/x" }`,
+  Anchor: `Anchor { ${H}, to: "#x" }`,
   Badge: `Badge { ${H} }`,
   Alert: `Alert { ${H} }`,
   Stat: `Stat { ${H}, "v" }`,

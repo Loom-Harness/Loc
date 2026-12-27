@@ -68,9 +68,9 @@ system S {
 ${topologyFor(framework).resource}
   ui WebApp {
     framework: ${framework}
-    page X { route: "/x"  body: QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
-      Column("Name", o => o.name, sortable: true),
-      rows: rows) } }
+    page X { route: "/x"  body: QueryView { of: SalesApi.Customer.all, data: rows => DataGrid {
+      Column { "Name", o => o.name, sortable: true },
+      rows: rows } } }
   }
 ${topologyFor(framework).deployables}
 }
@@ -92,9 +92,9 @@ system S {
   storage pg { type: postgres }
   ui WebApp {
     framework: ${framework}
-    component GridBlock() { body: QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
-      Column("Name", o => o.name, sortable: true),
-      rows: rows) } }
+    component GridBlock() { body: QueryView { of: SalesApi.Customer.all, data: rows => DataGrid {
+      Column { "Name", o => o.name, sortable: true },
+      rows: rows } } }
     page X { route: "/x"  body: GridBlock() }
   }
   deployable api { platform: node, contexts: [Orders], serves: SalesApi, port: 3000 }
@@ -116,13 +116,13 @@ system S {
   storage pg { type: postgres }
   ui UiA {
     framework: flutter
-    page A { route: "/a"  body: Text("plain") }
+    page A { route: "/a"  body: Text { "plain" } }
   }
   ui UiB {
     framework: flutter
-    page B { route: "/b"  body: QueryView { of: Customer.all, data: rows => DataGrid(
-      Column("Name", o => o.name, sortable: true),
-      rows: rows) } }
+    page B { route: "/b"  body: QueryView { of: Customer.all, data: rows => DataGrid {
+      Column { "Name", o => o.name, sortable: true },
+      rows: rows } } }
   }
   deployable api { platform: node, contexts: [Orders], serves: SalesApi, port: 3000 }
   deployable web { platform: flutter, targets: api, port: 3001, hosts: [UiA, UiB] }

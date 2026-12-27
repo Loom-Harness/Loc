@@ -1,3 +1,0 @@
-{
-  "test/generator/feliz/auth.test.ts#e6019b15d9 :: ir-differs": {"n": 7, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

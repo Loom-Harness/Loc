@@ -41,7 +41,7 @@ export const messages = {
     `\`Action(${p.name}.${p.opName})\` targets operation '${p.aggName}.${p.opName}', ` +
     `which takes ${p.length} parameter(s) (${p.params}). ` +
     `\`Action\` renders a one-shot button that submits no parameters, so they would be silently dropped. ` +
-    `Use \`OperationForm(of: ${p.aggName}, op: ${p.opName})\` — it renders the parameter inputs.`,
+    `Use \`OperationForm { of: ${p.aggName}, op: ${p.opName} }\` — it renders the parameter inputs.`,
   "loom.action-payload-mismatch#call-arguments": (p: { reason: unknown }) => `${p.reason}.`,
   "loom.action-payload-mismatch#supplies-a-payload-value": (p: {
     where: unknown;
