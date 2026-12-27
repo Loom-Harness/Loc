@@ -58,7 +58,7 @@ system MembershipSecondDatabase {
         Member { id: "00000000-0000-4000-8000-000000000001", tenant: "00000000-0000-4000-8000-0000000000a1", user: "ada", role: "admin", name: "Ada", status: "active" }
         Member { id: "00000000-0000-4000-8000-000000000002", tenant: "00000000-0000-4000-8000-0000000000b2", user: "ada", role: "clerk", name: "Ada", status: "active" }
         Member { id: "00000000-0000-4000-8000-000000000003", tenant: "00000000-0000-4000-8000-0000000000a1", user: "sam", role: "clerk", name: "Sam", status: "active" }
-        // The ladder's callers work in `acme`, which the registry does not hold.
+        // The ladder's callers work in Acme.
         Member { id: "00000000-0000-4000-8000-000000000004", tenant: "00000000-0000-4000-8000-0000000000a1", user: "00000000-0000-0000-0000-000000000001", role: "admin", name: "Admin", status: "active" }
       }
     }
