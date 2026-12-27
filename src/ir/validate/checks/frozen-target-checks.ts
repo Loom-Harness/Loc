@@ -64,6 +64,7 @@ import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-o
 import { hasObservers } from "../../plan/observers.js";
 import { orgSwitchCallsOf } from "../../plan/org-switch.js";
 import { pageCallsOf } from "../../plan/page-calls.js";
+import { isPublicPage } from "../../plan/public-pages.js";
 import {
   authoredRoutesToScaffoldedQueryReads,
   isScaffoldedQueryRead,
@@ -106,9 +107,10 @@ import { hasListMembership } from "../../util/list-membership.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
 import { pagedRowRead, pagingControls, returnedListRead } from "../../util/paged-run.js";
 import { hasParamTerm } from "../../util/param-term.js";
+import { handlesVisitors } from "../../util/principal-presence.js";
 import { routedPagedRun } from "../../util/routed-handler.js";
 import { tenancySlot } from "../../util/row-scope.js";
-import { uiSignOutHosts } from "../../util/sign-out-effect.js";
+import { type SessionEffect, sessionEffectHosts } from "../../util/session-effects.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -169,6 +171,16 @@ export interface PostFreezeRow {
   readonly ui?: (ui: UiIR, sys: SystemIR, d: DeployableIR) => ConstructUse[];
   readonly system?: (sys: DeclaredSystemIR) => ConstructUse[];
 }
+
+const sessionEffectRow = (effect: SessionEffect): PostFreezeRow => ({
+  label: `the \`${effect}()\` effect`,
+  ui: (ui) =>
+    sessionEffectHosts(ui, effect).map((h) => ({
+      what: `${h.where} (\`${effect}()\`)`,
+      source: ui.name,
+      origin: h.origin,
+    })),
+});
 
 /** Where each post-freeze construct is used.  A `Record` over the union, so a
  *  construct cannot be listed without its detector. */
@@ -509,15 +521,8 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         );
     },
   },
-  "effect:signOut@action": {
-    label: "the `signOut()` effect",
-    ui: (ui) =>
-      uiSignOutHosts(ui).map((h) => ({
-        what: `${h.where} (\`signOut()\`)`,
-        source: ui.name,
-        origin: h.origin,
-      })),
-  },
+  "effect:signIn@action": sessionEffectRow("signIn"),
+  "effect:signOut@action": sessionEffectRow("signOut"),
   "expr:existsCrossContext@query": {
     label: "an `exists` over another context's aggregate",
     backend: (ctx) =>
@@ -919,6 +924,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "a member named by a keyword or contract verb (`operation find()`, `enum E { type }`)",
     backend: (ctx) => keywordNamedMembers(ctx),
   },
+  "page:public@ui": {
+    label: "a page shown without sign-in (`requires true` under `auth: ui`)",
+    ui: (ui, _sys, d) =>
+      d.auth?.ui || d.auth?.required
+        ? ui.pages.filter(isPublicPage).map((p) => ({
+            what: `page '${p.name}' of ui '${ui.name}'`,
+            source: ui.name,
+            origin: p.origin,
+          }))
+        : [],
+  },
   "param:inputOnly@create": {
     label: "an input-only create param (named by no field, read by the create's body)",
     backend: (ctx) =>
@@ -1169,6 +1185,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       });
       return uses;
     },
+  },
+  "read:visitorPrincipal@handler": {
+    label: "a handler that tests whether anybody is signed in (`currentUser != null`)",
+    backend: (ctx) =>
+      [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+        .filter(handlesVisitors)
+        .map((h) => ({
+          what: `handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+          origin: h.origin,
+        })),
   },
   "realtime:rowRuledNotice@channel": {
     label: "a browser notice for a row-ruled source's event (a broadcast channel carries it)",

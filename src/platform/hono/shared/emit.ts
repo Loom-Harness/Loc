@@ -212,7 +212,12 @@ import { hostedAskedRegistry, hostedClosableRegistry } from "../../../ir/plan/cl
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { callsOtherSystems } from "../../../ir/plan/database-unavailable.js";
-import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
+import {
+  anonymousRoutes,
+  entrySurface,
+  optionalSignInRoutes,
+  requiresSignIn,
+} from "../../../ir/plan/entry-surface.js";
 import { servesFiles } from "../../../ir/plan/file-columns.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
@@ -243,6 +248,7 @@ import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
 import { servesSeatMember } from "../../../ir/plan/test-members.js";
 import { recordsUploads } from "../../../ir/plan/upload-records.js";
+import { visitorStreamTypes } from "../../../ir/plan/visitor-stream.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
@@ -2028,6 +2034,9 @@ export function generateTypeScriptForContexts(
       system.sys,
       !!noticeBackplane(channelBindings, system.deployable.name),
       channelBindings.some((b) => fansOutToReplicas(b, chPlan.streamedFromBroker)),
+      system.sys && requiresSignIn(system.deployable, system.sys)
+        ? visitorStreamTypes(merged, system.sys)
+        : undefined,
     );
     if (realtimeFile) {
       out.set(NODE_FILES.realtime, realtimeFile.routes);
@@ -2626,6 +2635,7 @@ export function generateTypeScriptForContexts(
       membershipFeedRoutes(surface, system.sys),
       usesWork,
       refusesInBlocks,
+      optionalSignInRoutes(surface),
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's

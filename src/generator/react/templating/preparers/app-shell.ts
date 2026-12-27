@@ -61,12 +61,13 @@ export function defaultNavSections(
   workflows: readonly { readonly name: string }[],
   uiPages: readonly PageIR[] = [],
   authUi = false,
+  visitors = false,
 ): NavSectionVM[] {
   /** The `requiresJs` a default nav entry inherits from the page it links to.
    *  Same derivation `navEntryForLink` uses for menu-declared links. */
   const gateForRoute = (route: string): string | undefined => {
     const page = uiPages.find((p) => p.route === route);
-    return page ? requiresJsField(page, authUi).requiresJs : undefined;
+    return page ? requiresJsField(page, authUi, visitors).requiresJs : undefined;
   };
   const sections: NavSectionVM[] = [];
   sections.push({
@@ -210,6 +211,8 @@ export function prepareAppShellVM(
   /** Pages mounted inside an area's `subframe:` layout routes: the route tree is
    *  pre-rendered (`subframeRoutesJsx`), the shell only imports their modules. */
   subframedRoutes: readonly ExtraPageRoute[] = [],
+  /** A public page renders in the generated shell, so nobody may be signed in. */
+  shellVisitors = false,
 ): AppShellVM {
   /** Where the page filling `slot` actually landed, else the conventional
    *  path. */
@@ -330,7 +333,7 @@ export function prepareAppShellVM(
 
   // Sidebar nav sections.  Each construct kind contributes at most
   // one section, omitted entirely when its entry list is empty.
-  const navSections = defaultNavSections(aggregates, workflows, uiPages, authUi);
+  const navSections = defaultNavSections(aggregates, workflows, uiPages, authUi, shellVisitors);
 
   // Flatten the pre-walked area-frame VMs into the AppShellVM channel + extend
   // the import list.  Routes inside an area frame are routed via

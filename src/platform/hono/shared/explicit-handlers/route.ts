@@ -10,7 +10,7 @@ import {
   EVENT_STREAM_METHOD,
   recordsEvents,
 } from "../../../../generator/typescript/event-stream-read.js";
-import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
+import { NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { openOnWork, repositoryRef } from "../../../../generator/typescript/open-repository.js";
 import {
   answerHeld,
@@ -71,7 +71,7 @@ import { type AnsweredBody, planRouteAnswers } from "./route-answers.js";
 import { routeBody, startBody } from "./route-body.js";
 import { hatchBody } from "./route-hatch.js";
 import { bindRouteRequest, requestLocals, routeRegistration } from "./route-registration.js";
-import { type CacheHost, type Handler, handlerEntryKey } from "./shared.js";
+import { type CacheHost, type Handler, handlerEntryKey, handlerUserBind } from "./shared.js";
 
 /** The paged read enrichment synthesized for `run`. */
 function pagedRunFind(
@@ -226,9 +226,7 @@ function emitPagedRunHandler(
       })
     : undefined;
   if (call?.bindsPrincipal ?? evaluated.some(exprUsesCurrentUser)) {
-    out.push(
-      `    const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
-    );
+    out.push(handlerUserBind(h, true));
   }
   out.push(
     ...renderWorkflowStmtChunks(

@@ -158,6 +158,15 @@
       "textProbe": "action"
     },
     {
+      "name": "public-pages-ui",
+      "ddd": "test/behavioral/public-pages-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "public-pages",
+      "oidcLogin": true
+    },
+    {
       "name": "upload-time-ui",
       "ddd": "test/behavioral/upload-time-ui.ddd",
       "api": false,

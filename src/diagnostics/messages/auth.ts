@@ -103,7 +103,6 @@ export const messages = {
       ? `policy function '${p.name}' expects ${p.want} argument${p.want2}; reference it as '${p.name}(…)'.`
       : `policy function '${p.name}' expects ${p.want} argument${p.want2}, but ${p.got} ${p.got2} supplied.`,
 
-  // --- the M-T9.56 drain of `statements.ts` -------------------------------
   // The three "modifier on a PRIVATE operation" warnings.  They stay three
   // codes because each names a different thing the private operation loses;
   // the shared half ("no HTTP entry point") is the reason, not the rule.
@@ -127,17 +126,15 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `structural.ts` -------------------------------
   // The aggregate-shape rules the wording catalog never saw: an inert
   // `audited`, the two duplicate-member rules, and the three containment
   // rules.
-  // --- the M-T9.56 drain of `match.ts` ------------------------------------
   "loom.field-default-not-constant": (p: { owner: unknown; name: unknown; found: unknown }) =>
     `default for '${p.owner}.${p.name}' reads ${p.found}, but a field default is evaluated where no instance exists yet — ` +
     `notably the create-request wire schema, which every client sees. ` +
     `Write it as 'derived ${p.name}: … = …' if it is computed from other fields, or give the field an instance-independent default.`,
   "loom.currentuser-not-in-request-scope#anonymous-route": (p: AnonymousRead) =>
-    `${p.site} reads \`currentUser\` and runs on ${p.routes}, answered without sign-in (\`requires true\`): no caller is identified there, signed in or not, so the read fails.  Gate the route on the caller (\`requires currentUser.…\`), or stop reading \`currentUser\` there.`,
+    `${p.site} reads \`currentUser\` and runs on ${p.routes}, answered without sign-in (\`requires true\`): a visitor has no \`currentUser\`, so the read fails.  In a handler body, test it first (\`currentUser != null ? … : …\`); anywhere else, gate the route on the caller (\`requires currentUser.…\`), or stop reading \`currentUser\` there.`,
   "loom.currentuser-not-in-request-scope": (p: { location: unknown }) =>
     `currentUser is only available in per-request handlers (operations, workflows, handlers). ` +
     `Found in ${p.location}; remove the reference or move the logic into a per-request body.`,
@@ -149,7 +146,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/types.ts
   // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `types.ts` ------------------------------------
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/query-checks.ts
@@ -168,6 +164,10 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.current-user-needs-auth-ui": (p: { what: unknown; uiName: unknown; dName: unknown }) =>
     `${p.what} on ui '${p.uiName}' reads 'currentUser', but deployable '${p.dName}' binds no verified session user, so the read emits a dangling reference (react 'undefined.<claim>', invalid Dart on flutter, an unbound match on feliz). Add the auth guard: 'auth: ui' on a frontend deployable, or 'auth: required' on a fullstack deployable that mounts the ui itself.`,
+  "loom.current-user-may-be-absent": (p: { where: unknown; page: unknown }) =>
+    `${p.where} reads \`currentUser\`, which is null for a visitor who is not signed in: page '${p.page}' is ` +
+    `\`requires true\`, so it shows without sign-in. Test it first, e.g. ` +
+    `\`currentUser != null ? currentUser.name : "Guest"\`, or take \`requires true\` off the page.`,
   "loom.auth-ui-unsupported-framework": (p: {
     name: unknown;
     uiFramework: unknown;

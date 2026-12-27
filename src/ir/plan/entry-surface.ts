@@ -48,6 +48,7 @@ import type {
   ProjectionIR,
   QueryHandlerIR,
   ReadEventIR,
+  RouteIR,
   SystemIR,
   TimerCadenceIR,
   TypeIR,
@@ -66,6 +67,7 @@ import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { commandStarts, workflowRunPath } from "../util/workflow-command-route.js";
+import { admitsAnonymous } from "./anonymous-gates.js";
 import { withoutBaseReadRoutes } from "./base-reads.js";
 import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
@@ -106,6 +108,7 @@ import { usesTestClock } from "./test-clock.js";
 import { usesSendFaults, usesSettle } from "./test-delivery.js";
 import { servesSeatMember } from "./test-members.js";
 import { recordsUploads } from "./upload-records.js";
+import { visitorStreamTypes } from "./visitor-stream.js";
 import { sentHandlers } from "./workflow-route-status.js";
 
 /** Which surface an entry belongs to.
@@ -633,6 +636,9 @@ export interface Entry {
   /** The places a value the entry answers with leaves the service; empty for
    *  a kind whose `masks` is `none`. */
   readonly maskPoints: readonly MaskPoint[];
+  /** The route's handler judges the request itself: it binds the raw body, which
+   *  a signature covers. */
+  readonly ownCredential?: true;
 }
 
 export interface EntrySurface {
@@ -649,16 +655,13 @@ export interface EntrySurfaceArgs {
   readonly sys: SystemIR;
 }
 
-/** A route whose every gate is `requires true` answers an anonymous caller:
- *  it is the one spelling that opts a route out of sign-in on an
- *  `auth: required` deployable (row 353).  Such a caller has no principal and
- *  no tenant, so the route reads and writes no tenant-owned rows (row 430,
- *  `loom.requires-true-tenant-data`). */
-export function admitsAnonymous(gates: readonly ExprIR[]): boolean {
-  return (
-    gates.length > 0 &&
-    gates.every((g) => g.kind === "literal" && g.lit === "bool" && g.value === "true")
-  );
+/** Does the route hand its handler the raw body, which a signature covers?  Its
+ *  sender signs in to nothing here (a webhook), so a credential on the request is
+ *  the handler's to judge.  A route cannot bind the `Authorization` or `Cookie`
+ *  header (`loom.route-send-binding`), and any other bound header says nothing
+ *  about who is calling. */
+function bindsCredential(route: RouteIR): boolean {
+  return route.binding.kind === "send" && route.binding.binds.some((b) => b.source === "raw-body");
 }
 
 /** The deployable requires sign-in: every backend installs its authentication
@@ -741,7 +744,10 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
     method: HttpMethod,
     path: string,
     rest: Partial<
-      Pick<Entry, "principal" | "tenancy" | "gates" | "owner" | "rowScopes" | "maskPoints">
+      Pick<
+        Entry,
+        "principal" | "tenancy" | "gates" | "owner" | "rowScopes" | "maskPoints" | "ownCredential"
+      >
     > & { checks?: readonly LadderCheck[] } = {},
   ): void => {
     const gates = rest.gates ?? [];
@@ -757,6 +763,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       rowScopes: rest.rowScopes ?? [],
       ladder: entryRungs(rest.checks ?? [], { authn: principal === "caller" }),
       maskPoints: rest.maskPoints ?? [],
+      ...(rest.ownCredential ? { ownCredential: true } : {}),
     });
   };
 
@@ -935,7 +942,11 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
 
     // Completion notices mount the stream too.
     if (realtimeEventTypes(ctx).size > 0 || announcedReadModels(ctx, sys).length > 0) {
+      // A visitor opens it where some of what it carries is public
+      // (`visitorStreamTypes`); a token it presents is still read.
+      const visitors = live && signIn && visitorStreamTypes(ctx, sys).size > 0;
       http("realtimeEvents", "get", `${API_BASE_PATH}/realtime/events`, {
+        ...(visitors ? { principal: "anonymous" as const } : {}),
         tenancy: tenancyOn && realtimeRoomPlan(ctx, sys).tenantScoped ? "callerTenant" : "none",
         owner: { context },
         maskPoints: [...realtimeEventTypes(ctx)].map((event) => ({
@@ -1007,6 +1018,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
           ...(commandOperation ? { commandOperation } : {}),
         },
         rowScopes: bodyTargets(ctx, contexts, [handler.statements]),
+        ...(bindsCredential(route) ? { ownCredential: true } : {}),
         checks: bodyLadder(gates),
         maskPoints: [
           ...responsePoints(handler.returnType, ctx, contexts, parked),
@@ -1479,4 +1491,25 @@ export function anonymousRoutes(surface: EntrySurface): string[] {
     if (!out.includes(key)) out.push(key);
   }
   return out;
+}
+
+/** The `METHOD path` of every `requires true` route that knows a caller who
+ *  presents a token: it answers without one, and with one its body, its masks and
+ *  its stamps read `currentUser`.  A live stream open to visitors is one too.  The
+ *  other infrastructure routes among
+ *  {@link anonymousRoutes} (the probes, the sign-in handshake) never read a token,
+ *  so an expired one cannot stand in the way of signing in again, and neither does
+ *  a route that hands its handler the credential itself (`ownCredential`). */
+export function optionalSignInRoutes(surface: EntrySurface): string[] {
+  const open = new Set(anonymousRoutes(surface));
+  const out = new Set<string>();
+  const own = new Set<string>();
+  for (const e of surface.entries) {
+    if (e.role !== "api" && e.kind !== "realtimeEvents") continue;
+    if (e.trigger.via !== "http") continue;
+    const key = `${e.trigger.method.toUpperCase()} ${e.trigger.path}`;
+    if (!open.has(key)) continue;
+    (e.ownCredential ? own : out).add(key);
+  }
+  return [...out].filter((key) => !own.has(key));
 }

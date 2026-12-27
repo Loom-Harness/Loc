@@ -68,8 +68,11 @@ export function sessionPrefillJs(
   framework: string,
   exprJs: string,
   zeroJs: string,
+  /** The form can be on screen with nobody signed in (`WalkEnv.visitors`). */
+  visitors = false,
 ): string | undefined {
-  const session = SESSION_USER_JS[framework];
+  const session =
+    visitors && framework === "react" ? "useOptionalSession()?.user" : SESSION_USER_JS[framework];
   if (!session) return undefined;
   return `(((currentUser: Record<string, any>) => ${exprJs})(${session} ?? {}) ?? ${zeroJs})`;
 }

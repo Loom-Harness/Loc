@@ -3,6 +3,7 @@ import type { FrontendHost } from "../../ir/contract/host.js";
 import { gridRouteRead } from "../../ir/plan/grid-read.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
 import { replacesShell } from "../../ir/plan/page-frame.js";
+import { pageAccess, visitorReach } from "../../ir/plan/public-pages.js";
 import { type ExprIR, type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import { uiUsesChart } from "../../ir/util/chart.js";
@@ -112,6 +113,7 @@ import {
   withTenantHeaders,
 } from "./org-switch.js";
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
+import { publicPagesAuthGateTsx } from "./public-pages.js";
 import { READ_FAILURE_PATH, reactLibReadFailureTsx } from "./read-failure.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
 import { REACT_REF_LABEL, REACT_REF_LABEL_PATH, REF_LABEL_MARKER } from "./ref-label-runtime.js";
@@ -288,6 +290,10 @@ export function generateReactFromContract(
   // AND its target backend enforces auth (so `useSession()` / the verified claims
   // are available client-side).  Gates `page { requires … }` rendering below.
   const authUi = host.authUi;
+  // The pages that show without sign-in, and what they reach; undefined when
+  // the ui has none.
+  const reached = authUi ? visitorReach(ui, contractUi.components) : undefined;
+  const reach = reached && reached.pages.size > 0 ? reached : undefined;
   // i18n (M-T1.11 React runtime): when this UI has extractable user-visible
   // strings, page/component bodies emit `{t("<key>", "<default>")}` for literal
   // text slots (keyed to the catalog) and the app ships an `src/i18n.ts` shim +
@@ -331,6 +337,7 @@ export function generateReactFromContract(
     pack,
     topLevelComponents: contractUi.components,
     authUi,
+    ...(reach ? { visitors: reach } : {}),
     sourcemap: options.sourcemap,
     ...(options.sourceOrigins ? { sourceOrigins: options.sourceOrigins } : {}),
     i18nEnabled,
@@ -480,7 +487,16 @@ export function generateReactFromContract(
   );
   if (authUi) {
     out.set("src/auth/session.ts", AUTH_SESSION_TS);
-    out.set("src/auth/AuthGate.tsx", authGateTsx(i18nEnabled, orgSwitch !== undefined, livePack));
+    out.set(
+      "src/auth/AuthGate.tsx",
+      reach
+        ? publicPagesAuthGateTsx(pageAccess(ui), {
+            i18n: i18nEnabled,
+            tenantSwitch: orgSwitch !== undefined,
+            routerPackage: ROUTER_PACKAGE,
+          })
+        : authGateTsx(i18nEnabled, orgSwitch !== undefined, livePack),
+    );
   }
   // Realtime SSE client (channels.md Part I): when the targeted backend
   // exposes the realtime wire (any `delivery: broadcast` channel; Hono is
@@ -598,13 +614,14 @@ export function generateReactFromContract(
   const navGates = navLinkGates(ui, authUi);
   // The `frame:` clauses: the ui's own replaces the default shell, an area's
   // becomes a layout route of its own (`frames-emitter.ts`).
-  const walkedFrames = walkFrames(ui, pack, contractUi.components, i18nEnabled, navGates);
+  const walkedFrames = walkFrames(ui, pack, contractUi.components, i18nEnabled, navGates, reach);
   const uiFrame = walkedFrames.find((f) => f.key === "");
   for (const [path, content] of emitExternFrames(ui, {
     authUi,
     i18nEnabled,
     sourceLocale: host.sourceLocale,
     routerPackage: ROUTER_PACKAGE,
+    ...(reach ? { reach } : {}),
   })) {
     out.set(path, content);
   }
@@ -614,6 +631,7 @@ export function generateReactFromContract(
       name: f.name.replace(/Layout$/, ""),
       usesNavigate: f.usesNavigate,
       usesCurrentUser: f.usesCurrentUser,
+      visitors: f.visitors,
       storeDecls: f.storeDecls,
       routes: extraRouteSplit.areaFrames.get(f.key) ?? [],
       frameJsx: f.jsx,
@@ -624,7 +642,14 @@ export function generateReactFromContract(
       ),
     }));
   // An area's `subframe:` is a layout route inside the frame that wraps its pages.
-  const walkedSubframes = walkSubframes(ui, pack, contractUi.components, i18nEnabled, navGates);
+  const walkedSubframes = walkSubframes(
+    ui,
+    pack,
+    contractUi.components,
+    i18nEnabled,
+    navGates,
+    reach,
+  );
   const subframeShell = {
     layouts: walkedSubframes.map((s) => ({
       name: s.name,
@@ -632,6 +657,7 @@ export function generateReactFromContract(
       jsx: s.jsx,
       usesNavigate: s.usesNavigate,
       usesCurrentUser: s.usesCurrentUser,
+      visitors: s.visitors,
       storeDecls: s.storeDecls,
     })),
     routes: extraRouteSplit.subframed.flatMap((g) => g.routes),
@@ -697,8 +723,14 @@ export function generateReactFromContract(
     ui,
     pageCtx,
     authUi,
-    defaultNavSections(scaffoldedAggregates, scaffoldedWorkflows, ui.pages, authUi),
-    { nameLabelKeys: true },
+    defaultNavSections(
+      scaffoldedAggregates,
+      scaffoldedWorkflows,
+      ui.pages,
+      authUi,
+      reach?.frames.has("") ?? false,
+    ),
+    { nameLabelKeys: true, visitors: reach?.frames.has("") ?? false },
   );
 
   // The aggregates whose api serves a create, read off the contract's
@@ -743,15 +775,20 @@ export function generateReactFromContract(
         notFoundJsx: uiFrame.notFoundJsx,
         usesNavigate: uiFrame.usesNavigate,
         usesCurrentUser: uiFrame.usesCurrentUser,
+        visitors: uiFrame.visitors,
         storeDecls: uiFrame.storeDecls,
       },
       subframeShell,
       orgSwitch !== undefined,
+      reach && { shell: reach.frames.has(""), liveVisitors: host.realtime.visitors },
     ),
   );
   if (orgSwitch) {
     out.set(REACT_TENANT_LIB_PATH, renderTenantModule(orgSwitch));
-    out.set(REACT_ORG_SWITCH_PATH, renderOrgSwitchModule(orgSwitch, i18nEnabled));
+    out.set(
+      REACT_ORG_SWITCH_PATH,
+      renderOrgSwitchModule(orgSwitch, i18nEnabled, reach !== undefined),
+    );
   }
   // The gateway's apps, when a page or layout renders `Apps {}`.
   if ([...out.values()].some((c) => c.includes('lib/apps"'))) {

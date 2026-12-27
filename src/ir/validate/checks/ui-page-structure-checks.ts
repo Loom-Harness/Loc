@@ -128,7 +128,8 @@ export function checkUnknownPageElements(
       if (e.kind !== "call" || e.callKind !== "free") return;
       const name = e.name;
       if (flagged.has(name)) return;
-      // `signOut()` outside an action is `loom.action-sign-out`'s.
+      // A session effect outside an action is `loom.action-sign-out`'s or
+      // `loom.action-sign-in`'s.
       if (RENDER_EFFECTS.has(name) && !onEvent.has(e)) {
         flagged.add(name);
         diags.push({
