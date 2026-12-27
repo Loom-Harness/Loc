@@ -149,7 +149,7 @@ export function insertAllMember(
     "",
     `  /** @internal Entries the app itself writes, in one INSERT.  An entry is written once, so`,
     `   *  none is looked up${tenanted ? "; its tenant is the one whose row it is about" : ""}. */`,
-    `  async insertAll(rows: readonly { row: ${fresh}${tenanted ? "; tenant: string" : ""} }[]): Promise<void> {`,
+    `  async insertAll(rows: readonly { row: ${fresh}${tenanted ? "; tenant: string | null" : ""} }[]): Promise<void> {`,
     "    if (rows.length === 0) return;",
     `    const entries = rows.map(({ row${tenanted ? ", tenant" : ""} }) => ${entry("row")}${tenanted ? "._heldBy(tenant)" : ""});`,
     `    await ${write.replace("ROWS", `entries.map((entry) => (${row}))`)};`,

@@ -1,0 +1,58 @@
+// Who owns the audit entry of a change to shared data.
+//
+// `Rate` belongs to no tenant, so its entry belongs to the tenant the caller works
+// in, and a caller whose token names no tenant leaves one that belongs to none: the
+// entry's `tenant` is missing, the change is kept, and no tenant reads the entry.
+//
+// The deployable platform is substituted per leg.
+system SharedAuditNoTenant {
+  user { id: string  tenantId: Org id?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Core {
+    tenancy using Org
+    permissions { auditRead }
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b1", name: "Globex" }
+      }
+    }
+    context Pricing has handlers {
+      policy { read AuditEntry requires currentUser.permissions.contains(permissions.auditRead) }
+      aggregate Rate is changeAudited, optimisticallyConcurrent has crud { code: string }
+    }
+  }
+  api RatesApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource pricingState { for: Pricing, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Pricing]
+    dataSources: [directoryState, pricingState]
+    serves: RatesApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a change by a caller with no tenant is kept, and no tenant reads its entry" against d {
+    as { id: "root", permissions: ["core.auditRead"] }
+    let r = RatesApi.createRate(code: "A")
+    RatesApi.updateRate(id: r.id, code: "B")
+    expect(RatesApi.getRateById(id: r.id).code).toBe("B")
+    expect(RatesApi.listPricingAuditEntries().total).toBe(0)
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.auditRead"] }
+    expect(RatesApi.listPricingAuditEntries().total).toBe(0)
+    RatesApi.updateRate(id: r.id, code: "C")
+    expect(RatesApi.listPricingAuditEntries().total).toBe(1)
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b1", permissions: ["core.auditRead"] }
+    expect(RatesApi.listPricingAuditEntries().total).toBe(0)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Rate { plural: Rates }
+}

@@ -118,14 +118,14 @@ class Rewrite {
         }
       } else if (n.member === TENANT_FIELD && this.owned.has(String(on.name))) {
         put("member", FROZEN_TENANT_FIELD);
-        put("memberType", asText(n.memberType, registry));
+        put("memberType", TEXT);
       }
       return;
     }
     if (!self) return;
     if (n.kind === "ref" && n.refKind === "this-prop" && n.name === TENANT_FIELD) {
       put("name", FROZEN_TENANT_FIELD);
-      put("type", asText(n.type, registry));
+      put("type", TEXT);
       return;
     }
     if (Array.isArray(n.capabilities) && Array.isArray(n.fields)) {

@@ -74,7 +74,8 @@ function typeOf(f: BuiltinField): TypeRef {
 }
 
 /** The declarations of `b`, built fresh: tenant data of `registry`'s tenants, or
- *  without one the data of no tenant. */
+ *  without one the data of no tenant.  A runtime record can be about something no
+ *  tenant owns, so its `tenant` may be missing; no tenant reads that row. */
 export function builtinAggregateMembers(b: BuiltinAggregate, registry?: string): AstNode[] {
   const tenant = registry !== undefined;
   const fields = b.fields.map((f) => field(f.name, typeOf(f)));
@@ -82,7 +83,7 @@ export function builtinAggregateMembers(b: BuiltinAggregate, registry?: string):
   if (b.capabilities.includes(APPEND_ONLY)) members.push(...appendOnlyMembers());
   if (tenant) {
     members.unshift(
-      Object.assign(field(TENANT_FIELD, idRef(registry), { access: "internal" }), {
+      Object.assign(field(TENANT_FIELD, idRef(registry, { optional: true }), { access: "internal" }), {
         unchecked: true,
       }),
     );

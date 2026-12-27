@@ -617,7 +617,7 @@ export function renderReadRecorder(
   const owner = ctx.aggregates.some(
     (a) => a.name === AUDIT_ENTRY_AGGREGATE && tenantField(a) !== undefined,
   )
-    ? `row.tenant ?? work.caller.tenant ?? ""`
+    ? `row.tenant ?? work.caller.tenant ?? null`
     : undefined;
   const rowType = appendedRowsType(targets, ctx);
   const command = (name: string): string => ref(tsNamed(obsModule("command"), name));

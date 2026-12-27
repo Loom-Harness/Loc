@@ -1,0 +1,8 @@
+{
+  "title": "a change to shared data by a caller with no tenant leaves an audit entry no tenant reads",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "note": "The entry's tenant is the caller's; without one the column is NULL."
+}
