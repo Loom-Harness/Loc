@@ -188,7 +188,7 @@ export const NUMBER_POSITIONS: readonly NumberPosition[] = [
   },
   {
     what: "a page action's argument",
-    unjudged: "#8793",
+    admittedBy: "checkFiredAction",
     page: 'state { m: T = 1 } action put(v: T) { m := v } action go() { put(N) } body: Button { "b", onClick: go }',
   },
   {

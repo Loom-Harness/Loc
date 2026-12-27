@@ -123,7 +123,7 @@ const CEILINGS: Record<string, number> = {
   // DB/broker failure (no runtime leg injects an outage).  The #3593 wave-2 pins
   // assert elixir's event-log and fold-row tenant scope, RS-48 overflow guards
   // and the union-money arm — per-site predicates that compile cleanly when absent.
-  elixir: 474,
+  elixir: 457,
   "elixir-vanilla": 98,
   feliz: 170,
   flutter: 285,
@@ -134,7 +134,7 @@ const CEILINGS: Record<string, number> = {
   // 1900 → 2100: java's stream-tenant / fold-tenant scoping and its
   // `Math.*Exact` overflow guards (#3533, #4594, #3585) — per-site predicates in
   // emitted JPQL / service code that compile cleanly when missing.
-  java: 458,
+  java: 455,
   python: 211,
   react: 1600,
   svelte: 60,
@@ -211,7 +211,7 @@ describe("string-tier ratchet", () => {
     // Loose on purpose: this count is meant to fall as string assertions are
     // replaced by stronger gates, so the floor only catches a scan that lost
     // most of test/generator.
-    expectReach("string-tier assertions", total, 8900);
+    expectReach("string-tier assertions", total, 8800);
     expect(
       "expect(x).not.toContain(y); expect(x).toMatch(/z/);".match(STRING_ASSERTION),
     ).toHaveLength(2);

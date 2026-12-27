@@ -110,7 +110,8 @@ const JS_TARGETS: ReadonlyArray<{
 describe("value-object == in page expressions compares by value", () => {
   for (const { target, helper, scope } of JS_TARGETS) {
     it(`${target}: renders the helper and defines it in scope`, async () => {
-      const page = await boardFile(target);
+      // The arms' texts are catalog messages on the reference pair.
+      const page = (await boardFile(target)).replace(/\bt\("[\w.]+", ("[^"]*")\)/g, "$1");
       expect(page).toContain(`${helper}(row.shipTo, row.billTo) ? "same"`);
       expect(page).toContain(`(!${helper}(row.shipTo, row.billTo)) ? "moved"`);
       // `.equals` lowers to the same (parenthesised) node.

@@ -88,7 +88,7 @@ import {
 } from "../walker-core.js";
 import type { WalkerAggregate, WalkerHome } from "../walker-model.js";
 import { operationNameSuffix } from "../walker-model.js";
-import { busyControl, emitActionThen } from "./controls.js";
+import { emitActionThen, pendingControl } from "./controls.js";
 import { selectPlaceholderAttr } from "./inputs.js";
 
 /** `CreateForm(of: <Agg>)` — the create-form primitive.  Delegates to
@@ -260,9 +260,7 @@ export function emitDestroyForm(
     label: localizedPageChromeText(ctx, sentenceChromeName("deleteEntity", agg.name)),
     onClick,
     hasOnClick: true,
-    ...busyControl(isReferencePair(ctx) ? `${localVar}.isPending` : undefined, undefined),
-    loading: `${localVar}.isPending`,
-    hasLoading: true,
+    ...pendingControl(`${localVar}.isPending`, undefined, ctx),
     testidAttr: ` data-testid="${testidNamespace}"`,
     styleAttr: "",
     // Delete button's visible text is its accessible name — no aria-label.

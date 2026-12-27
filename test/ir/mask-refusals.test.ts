@@ -125,16 +125,16 @@ describe("a body's refusal that a masked value decides", () => {
   });
 
   it.each<[string, string, string]>([
-    ["a precondition", "precondition by > x.cost", "P.cost"],
+    ["a precondition", "precondition cmd.by > x.cost", "P.cost"],
     [
       "`.first` of rows it selected",
-      "let y = x.lines.where(l => l.floor > by).first",
+      "let y = x.lines.where(l => l.floor > cmd.by).first",
       "Line.floor",
     ],
     ["a load by a masked id", "let b = Boss.get(x.boss)", "P.boss"],
     [
       "a precondition behind another principal's gate",
-      `with currentUser = cause { precondition ${HR} && by > x.cost }`,
+      `with currentUser = cause { precondition ${HR} && cmd.by > x.cost }`,
       "P.cost",
     ],
   ])("in a handler: %s", async (_, body, via) => {
