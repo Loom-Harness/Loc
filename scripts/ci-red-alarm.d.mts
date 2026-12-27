@@ -17,3 +17,25 @@ export declare function kindsOfFailure(
 export declare function latestPerWorkflow<
   R extends { readonly workflow_id: number; readonly created_at: string },
 >(runs: readonly R[]): R[];
+
+/** Workflow files whose runs on `main` say nothing about `main`. */
+export declare const UNWATCHED: readonly string[];
+
+/** The jobs, with one that its own time limit cut off as `timed_out`. */
+export declare function withTimeouts<
+  J extends {
+    readonly name: string;
+    readonly conclusion: string | null;
+    readonly started_at?: string | null;
+    readonly completed_at?: string | null;
+  },
+>(jobs: readonly J[], workflow: string): J[];
+
+export declare function alarm(
+  mode: "red" | "recovered",
+  run: unknown,
+  io: {
+    call: (path: string, init?: { method: string; json: unknown }) => Promise<unknown>;
+    now?: number;
+  },
+): Promise<void>;
