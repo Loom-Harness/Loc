@@ -15,7 +15,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { asRoot, validate } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -48,7 +48,7 @@ describe("IR-phase diagnostics carry their source location (item 28)", () => {
   it("`ddd parse` prefixes an IR error and an IR warning with path:line:col", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-irloc-"));
     const file = path.join(dir, "orders.ddd");
-    fs.writeFileSync(file, SOURCE);
+    fs.writeFileSync(file, asRoot(SOURCE));
     const r = spawnSync("node", [cli, "parse", file], { encoding: "utf8" });
     const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
     expect(r.status).toBe(1);

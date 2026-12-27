@@ -189,6 +189,8 @@ export function emitNumberField(
   return renderPrimitive(ctx, "primitive-number-field", {
     ...(bind !== undefined && cell?.kind === "ref" && isLong(cell.type) ? { holdsLong: true } : {}),
     ...inputChangeHandler(bind, "number", ctx),
+    money:
+      bind === undefined ? undefined : ctx.target.moneyInput?.(namedArgValue(call, "bind")!, ctx),
     labelAttr,
     labelText,
     labelValue,

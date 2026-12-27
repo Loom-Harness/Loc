@@ -2280,7 +2280,8 @@ the conforming backends, and the fix that established it.
   or a `money` or `decimal` that is not finite (`NaN`, `Infinity`,
   `-Infinity`), is refused where the row is written, with the same answer as
   RS-48, and the row keeps its stored value. This covers an aggregate however it
-  is stored, a workflow's own state and a folded projection's column. A fold runs
+  is stored, a workflow's own state, a folded projection's column and an event
+  the outbox delivers, whose `decimal` or `money` is not finite. A fold runs
   after its event is stored, so its refusal does not reach the caller: the
   delivery is dead-lettered and the projection keeps its last good row.
 - **Trigger.** `cost := salary * months` past 999,999,999,999,999.9999;
@@ -2291,7 +2292,7 @@ the conforming backends, and the fix that established it.
   value that is computed and answered but never stored is not refused.
 - **Conforms.** node (both persistence adapters). The frozen backends keep the
   database's own error, a 500.
-- **Provenance.** #8307, #8309. Tier: **behavioral** —
+- **Provenance.** #8307, #8309, #8329. Tier: **behavioral** —
   `test/behavioral/wire-golden/stored-number-range.json`.
 
 ## Adding a rule

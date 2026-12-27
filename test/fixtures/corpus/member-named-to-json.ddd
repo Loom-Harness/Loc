@@ -1,0 +1,56 @@
+// Members named `toJSON`, the name a generated class owns for the method that
+// refuses `JSON.stringify`.  Inside the class the member is spelled around it;
+// the request, the response and the column keep the declared name.
+system MemberNamedToJson {
+  subdomain Claims {
+    context Claiming has handlers {
+      valueObject Envelope { toJSON: string  size: int }
+
+      aggregate Claim is optimisticallyConcurrent, has crud {
+        toJSON: string
+        envelope: Envelope
+      }
+
+      aggregate Note is optimisticallyConcurrent, has crud {
+        body: string
+        operation toJSON(text: string) { body := text }
+      }
+    }
+  }
+
+  api ClaimsApi has routes(of: Claims)
+  storage primary { type: postgres }
+  resource claimingState { for: Claiming, kind: state, use: primary }
+
+  test e2e "a `toJSON` field travels under its own name" against d {
+    let c = ClaimsApi.createClaim(toJSON: "first", envelope: { toJSON: "inner", size: 2 })
+    let read = ClaimsApi.getClaimById(id: c.id)
+    expect(read.toJSON).toBe("first")
+    expect(read.envelope.toJSON).toBe("inner")
+    ClaimsApi.updateClaim(id: c.id, toJSON: "second", envelope: { toJSON: "other", size: 3 })
+    let after = ClaimsApi.getClaimById(id: c.id)
+    expect(after.toJSON).toBe("second")
+    expect(after.envelope.toJSON).toBe("other")
+    ClaimsApi.destroyClaim(id: c.id)
+  }
+
+  test e2e "an operation named `toJSON` is called by that name" against d {
+    let n = ClaimsApi.createNote(body: "before")
+    ClaimsApi.toJSON(id: n.id, text: "after")
+    let read = ClaimsApi.getNoteById(id: n.id)
+    expect(read.body).toBe("after")
+  }
+
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Claiming]
+    dataSources: [claimingState]
+    serves: ClaimsApi
+    port: 4000
+  }
+}
+
+language Domain {
+  term Claim { plural: Claims }
+  term Note { plural: Notes }
+}

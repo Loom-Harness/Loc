@@ -202,7 +202,7 @@ field is **not** persisted as a column on the owner table.
 
 - `app.use("*", cors())` (permissive; pin in `.loomignore` for prod)
 - `app.get("/health", ...)`
-- `app.route("/<plural>", <agg>Routes(new <Agg>Repository(db, events)))`
+- `app.route("/<plural>", <agg>Routes())`
 - `app.doc("/openapi.json", { openapi: "3.1.0", … })`
 
 ---
@@ -1222,7 +1222,8 @@ A second table, `escapeTargetMember`, holds names a target reserves as a class
 MEMBER although they are legal bindings — TS `constructor` and `then` (an
 operation named `then` makes every aggregate a thenable, so `await
 repo.getById(…)` breaks), the public methods of a generated TS entity class
-(`pullEvents`, `drainLineage`, `pullRuntimeEffect`, `toString`), and Dart's
+(`pullEvents`, `drainLineage`, `pullRuntimeEffect`, `toString`, and the
+`toJSON` that refuses `JSON.stringify`), and Dart's
 inherited `Object` members (`hashCode`, `toString`, `noSuchMethod`,
 `runtimeType`).
 

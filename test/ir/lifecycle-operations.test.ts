@@ -1,5 +1,4 @@
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { AggregateIR } from "../../src/ir/types/loom-ir.js";
@@ -7,6 +6,7 @@ import { canonicalCreate, canonicalDestroy } from "../../src/ir/util/canonical-l
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { diagText } from "../_helpers/diagnostics.js";
+import { parseHelper } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // Lifecycle operations — Phase 1 (grammar + IR + validator).

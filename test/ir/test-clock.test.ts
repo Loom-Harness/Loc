@@ -1,13 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { parseHelper, validate } from "../_helpers/versioned.js";
 
 // `advance <duration>` in a test body: where it is refused, how it prints, and
 // that a model which never moves time carries none of the clock.

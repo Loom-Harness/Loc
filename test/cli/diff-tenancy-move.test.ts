@@ -5,6 +5,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { withPlurals } from "../_helpers/plurals.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // `ddd diff` on a context move that changes an aggregate's tenancy, run through
@@ -86,8 +87,8 @@ interface Report {
 function run(old: string, next: string, json: boolean) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-diff-tenancy-"));
   tmpDirs.push(dir);
-  fs.writeFileSync(path.join(dir, "old.ddd"), old);
-  fs.writeFileSync(path.join(dir, "app.ddd"), next);
+  fs.writeFileSync(path.join(dir, "old.ddd"), asRoot(old));
+  fs.writeFileSync(path.join(dir, "app.ddd"), asRoot(next));
   const args = ["diff", "app.ddd", "--baseline", "old.ddd", ...(json ? ["--json"] : [])];
   const r = spawnSync("node", [cli, ...args], { cwd: dir, encoding: "utf8" });
   return { status: r.status ?? -1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };

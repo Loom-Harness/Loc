@@ -15,6 +15,7 @@
 // Only a live target reads the view (`src/system/deployable-view.ts`); a model
 // with no `long` is returned as it is.
 
+import { COPY_WITH, LIST_PLUS_ITEM } from "../../util/collection-ops.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { intrinsicFor } from "../../util/intrinsics.js";
 import type { BoundedContextIR, ExprIR, TypeIR } from "../types/loom-ir.js";
@@ -225,7 +226,8 @@ function methodSig(e: Extract<ExprIR, { kind: "method-call" }>, scope: Scope): S
   // `expect(v).toBe(5)` compares with a value of `v`'s type.
   if (e.isIntrinsicMatcher) return e.args.map(() => e.receiverType);
   const recv = present(e.receiverType);
-  if (recv.kind === "array") return e.member === "contains" ? [recv.element] : undefined;
+  if (recv.kind === "array")
+    return e.member === "contains" || e.member === LIST_PLUS_ITEM ? [recv.element] : undefined;
   if (recv.kind === "primitive")
     return intrinsicFor(recv.name, e.member)?.params.map((p) =>
       p === "long" || p === "decimal" ? { kind: "primitive", name: p } : undefined,
@@ -271,6 +273,15 @@ function widenNode(n: Node, at: At, scope: Scope): Node {
     }
     case "method-call": {
       const call = typed<Extract<ExprIR, { kind: "method-call" }>>(n);
+      // `x with { … }` over a computed `x` builds its copy in a lambda.
+      if (call.member === COPY_WITH)
+        return patch(n, {
+          args: mapSame(call.args, (a) =>
+            a.kind === "lambda" && a.body
+              ? patch(a, { body: toSlot(a.body, call.resultType, scope) })
+              : a,
+          ),
+        });
       const [input] = call.args;
       if (call.member !== "create" || input?.kind !== "object" || call.receiver.kind !== "ref")
         return args("args", methodSig(call, scope));

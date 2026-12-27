@@ -5,7 +5,7 @@
 // The boundaries: a request and a response field, an optional one, a list, a
 // value object flattened to columns and one stored as JSON, a path and a query
 // parameter, a filter, a sort, an operation, a derived value, the widening of
-// an `int` into a `long` slot, an event log, a document, a relayed event folded
+// an `int` into a `long` slot, a comparison with an absent side, an event log, a document, a relayed event folded
 // into a projection, seeds, and SQL aggregates.
 system LongInt64 {
   subdomain Media {
@@ -29,6 +29,8 @@ system LongInt64 {
         derived capped: long = views.min(9007199254740995)
         derived halves: long = views.divTrunc(2)
         derived ratio: decimal = views / 2
+        derived under: bool = shares < 5
+        derived more: long[] = marks + likes
         derived label: string = "seen " + views
         invariant views >= 0
         function plus(by: long): long = views + by
@@ -41,6 +43,7 @@ system LongInt64 {
           views := plus(likes)
           shares := likes
           marks += likes
+          span := span with { high: likes }
         }
         operation cap(limit: long): Video or TooMany {
           if views > limit { fail TooMany { views: views } }
@@ -161,6 +164,8 @@ system LongInt64 {
     expect(r.capped).toBe(9007199254740993)
     expect(r.halves).toBe(4503599627370496)
     expect(r.label).toBe("seen 9007199254740993")
+    expect(r.under).toBe(false)
+    expect(r.more.map(m => string(m)).join(",")).toBe("9007199254740997,2,3")
     expect(r.likes).toBe(3)
     expect(MediaApi.viewsOf(videoId: a.id)).toBe(9007199254740993)
 
@@ -170,6 +175,9 @@ system LongInt64 {
     let after = MediaApi.getVideoById(id: a.id)
     expect(after.views).toBe(9007199254740998)
     expect(after.shares).toBe(3)
+    expect(after.under).toBe(true)
+    expect(after.span.low).toBe(9007199254740999)
+    expect(after.span.high).toBe(3)
     expect(after.marks.map(m => string(m)).join(",")).toBe("9007199254740997,2,3")
 
     MediaApi.updateVideo(id: a.id, title: "A", likes: 3, views: 9007199254740993, marks: [], span: { low: -9223372036854775808 }, floor: 0)

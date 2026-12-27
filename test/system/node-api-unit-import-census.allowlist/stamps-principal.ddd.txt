@@ -1,5 +1,2 @@
-stamps-principal.ddd d/desk-api/note.routes.ts repository journal/note.repository
-stamps-principal.ddd d/desk-api/routes.ts host-schema host/schema
 stamps-principal.ddd d/desk-api/routes.ts repository desk/ticket.repository
 stamps-principal.ddd d/desk-api/routes.ts repository journal/note.repository
-stamps-principal.ddd d/desk-api/ticket.routes.ts repository desk/ticket.repository

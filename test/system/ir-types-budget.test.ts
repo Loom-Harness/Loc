@@ -94,10 +94,11 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // unknown-permission sentinel, and an `object` `absent` only
   // where a constructed command leaves an optional field out.  A
   // variant arm carries `ok` only when it is the `Ok` arm of an operation that
-  // answers nothing.  A
-  // `convert` carries `optional` only where an implicit widening keeps an
-  // absent value absent.
-  "expr.ts": 49,
+  // answers nothing.  A value object's `call` and an `object` carry `withCopy`
+  // only where the author wrote `x with { … }`, which a frozen target refuses.  A
+  // `convert` carries `optional` only where an implicit widening keeps an absent
+  // value absent.
+  "expr.ts": 51,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`

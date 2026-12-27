@@ -4,21 +4,21 @@
 // `platform/send-results-purge.ts`, the schedule that prunes them, started at boot on
 // every database.
 //
-//   sendOnce(databaseHandle("ledger"), key, (tx) => dispatchOpenBill(tx, …))
+//   sendOnce(work.on("ledger"), key, (work) => dispatchOpenBill(work, …))
 //
 // Such a send is one transaction in the target's database.  It claims its effect
 // key there first, so a re-run of the sender's body answers the stored result and
 // runs nothing.  A row is found by its key alone, which names the handler and the
 // caller it belongs to (`effectKeyBase`).  Sends run in workflow bodies, which may not
 // make a system caller (`restricted-imports.ts`): `sendOnce` makes its own and
-// hands the body the transaction only.
+// hands the body the sender's `work` only.
 // `sendOnce`, `claimDelivery` and `countCall` have one shape: each makes its own system
 // scope and hands its caller the answer, never the scope.
 // Drizzle only: on MikroORM such a send is refused
 // (`loom.datasource-several-databases-unsupported`).
 
 import { ref } from "../../../generator/_imports/symbol.js";
-import { tsNamed } from "../../../generator/_imports/ts.js";
+import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { SEND_RESULT_RETENTION, sendResultPurgeSql } from "../../../ir/plan/effect-key.js";
@@ -35,20 +35,16 @@ export function renderSendResultStore(tables: SystemTables): string {
     `export function openSendResults(db: ${TT.Db}, _within: ${TT.SystemScope}) {`,
     `  const conn = ${T.sqlOf}<${TT.NodePgDatabase}>(db);`,
     "  return {",
-    "    /** Run `send` once under its effect key, in one transaction of this database",
-    "     *  that also stores its result.  A key already there answers the stored result",
-    "     *  and runs nothing (`ran: false`); a send that throws stores nothing. */",
-    `    async once<R>(key: string, send: (tx: ${TT.Db}) => Promise<R>): Promise<{ ran: boolean; result: R }> {`,
-    "      return conn.transaction(async (tx) => {",
-    `        const claimed = await tx.execute(${T.sql}\`insert into ${t} (key) values (\${key}) on conflict do nothing returning key\`);`,
-    "        if (claimed.rows.length === 0) {",
-    `          const stored = await tx.execute(${T.sql}\`select result from ${t} where key = \${key}\`);`,
-    "          return { ran: false, result: (stored.rows[0]?.result ?? undefined) as R };",
-    "        }",
-    "        const result = await send(tx);",
-    `        await tx.execute(${T.sql}\`update ${t} set result = \${JSON.stringify(result ?? null)}::jsonb where key = \${key}\`);`,
-    "        return { ran: true, result };",
-    "      });",
+    "    /** Claim `key` in this transaction, or answer what is stored under it. */",
+    "    async claim(key: string): Promise<{ readonly stored: unknown } | undefined> {",
+    `      const claimed = await conn.execute(${T.sql}\`insert into ${t} (key) values (\${key}) on conflict do nothing returning key\`);`,
+    "      if (claimed.rows.length > 0) return undefined;",
+    `      const stored = await conn.execute(${T.sql}\`select result from ${t} where key = \${key}\`);`,
+    "      return { stored: stored.rows[0]?.result ?? undefined };",
+    "    },",
+    "    /** Store what the send under the claimed `key` answered. */",
+    "    async store(key: string, result: unknown): Promise<void> {",
+    `      await conn.execute(${T.sql}\`update ${t} set result = \${JSON.stringify(result ?? null)}::jsonb where key = \${key}\`);`,
     "    },",
     "    /** Drop the results stored before `message` under a message's id, and before",
     "     *  `other` under anything else. */",
@@ -64,13 +60,23 @@ export function renderSendResultStore(tables: SystemTables): string {
 /** `platform/send-once.ts`. */
 export function renderSendOnce(): string {
   const open = ref(tsNamed(NODE_MODULES.sendResultStore, "openSendResults"));
+  const W = refType(tsNamed(NODE_MODULES.work, "Work"));
   return lines(
     "// Auto-generated — a send to another database, run once.",
     "",
-    "/** Run `send` once under its effect key, in one transaction of `db`, or answer",
-    " *  what the run under that key stored (`ran: false`). */",
-    `export function sendOnce<R>(db: ${TT.Db}, key: string, send: (tx: ${TT.Db}) => Promise<R>): Promise<{ ran: boolean; result: R }> {`,
-    `  return ${open}(db, ${T.systemScope}("send results")).once(key, send);`,
+    "/** Run `send` once under its effect key, in one transaction of the database `work` is",
+    " *  on that also stores its result.  A key already there answers the stored result and",
+    " *  runs nothing, so it raises nothing; a send that throws stores nothing. */",
+    `export function sendOnce<C, R>(work: ${W}<C>, key: string, send: (work: ${W}<C>) => Promise<R>): Promise<R> {`,
+    "  return work.transaction(async (work) => {",
+    `    const results = <A>(ask: (store: ReturnType<typeof ${open}>) => Promise<A>): Promise<A> =>`,
+    `      work.run((db) => ask(${open}(db, ${T.systemScope}("send results"))));`,
+    "    const done = await results((store) => store.claim(key));",
+    "    if (done) return done.stored as R;",
+    "    const result = await send(work);",
+    "    await results((store) => store.store(key, result));",
+    "    return result;",
+    "  });",
     "}",
     "",
   );

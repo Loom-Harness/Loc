@@ -5,13 +5,13 @@
 // emits-only body, the saves that cannot check it, the frozen targets.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import {
   aggregateCrossOrgEmits,
   systemHasCrossOrgEmits,
 } from "../../../src/ir/plan/cross-org-emit.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 import { theSystem } from "../../_helpers/system-view.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const model = (members: string, extra = "", deployable = "") => `
 system S {

@@ -27,8 +27,7 @@ system S {
         operation note(notes: string[]) { notes := notes }
         operation hold(maybe: string[]?) { maybe := maybe }
         operation line(tags: string[]) { lines += Line { sku: "s", tags: tags, opt: tags, addr: addr } }
-        operation tag(t: string) { addr.tags += t }
-        operation untag(t: string) { addr.tags -= t }
+        operation tag(t: string) { addr := Addr { street: addr.street, tags: addr.tags + t, more: addr.more } }
         operation take() { notes := addr.tags }
         function held(): string[] = notes
         function block(): string[] { return notes }
@@ -171,13 +170,13 @@ describe("the emitted classes", () => {
     expect(line.tags).toEqual(["l"]);
   });
 
-  it("share no list between two of their fields, and still change their own", () => {
+  it("share no list between two of their fields, or two values of one", () => {
     const order = fresh();
+    const before = order.addr;
     order.take();
     order.tag("u");
     expect(order.notes).toEqual(["t"]);
+    expect(before.tags).toEqual(["t"]);
     expect(order.addr.tags).toEqual(["t", "u"]);
-    order.untag("t");
-    expect(order.addr.tags).toEqual(["u"]);
   });
 });
