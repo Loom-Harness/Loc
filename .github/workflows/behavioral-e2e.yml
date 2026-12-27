@@ -74,16 +74,16 @@ jobs:
     # for review -- see docs/ci-gating.md, "Draft PRs and the runner queue".
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
-    # Four runners, each a round-robin quarter of the name-sorted case list
+    # Six runners, each a round-robin sixth of the name-sorted case list
     # (test/behavioral/shard.mjs): the cases ran strictly serially in one job for
     # ~30 min.  Shard 0 also runs the run-level checks (delivery relay, dead
-    # letters, …); shard 3, which gets the fewest cases, runs the three
+    # letters, …); the last shard, which gets the fewest cases, runs the three
     # acceptance scripts.  `behavioral-passed` below is the one check per run.
-    name: behavioral (shard ${{ matrix.shard }}/4)
+    name: behavioral (shard ${{ matrix.shard }}/6)
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5]
     # Each case boots in its own worker process (run.mjs), which adds process
     # start + package load (~0.7-0.9 s) per case on top of npm ci + the
     # toolchain build.
@@ -108,7 +108,7 @@ jobs:
     env:
       LOOM_MAILPIT_SMTP: localhost:1025
       LOOM_MAILPIT_API: http://localhost:8025
-      LOOM_BH_SHARD: ${{ matrix.shard }}/4
+      LOOM_BH_SHARD: ${{ matrix.shard }}/6
     steps:
       - uses: actions/checkout@v6
 
@@ -143,7 +143,7 @@ jobs:
       # The seed-and-page property the emitted DSL `test e2e` cannot express
       # (no loop to seed a real second page).
       - name: Run paged-list acceptance (1000-row seed)
-        if: matrix.shard == 3
+        if: matrix.shard == 5
         working-directory: test/behavioral
         run: node pagination.mjs
 
@@ -153,7 +153,7 @@ jobs:
       # subtypes.  The DSL `test e2e` cannot reach an abstract base's route.
       # Locally `PG_URL=postgres://… node polymorphic-read.mjs` runs it on Postgres.
       - name: Run polymorphic base-read acceptance (TPH + TPC)
-        if: matrix.shard == 3
+        if: matrix.shard == 5
         working-directory: test/behavioral
         run: node polymorphic-read.mjs
 
@@ -163,7 +163,7 @@ jobs:
       # DSL `test e2e` cannot express it — its create call is checked against
       # the contract at compile time, so it cannot send a forged key.
       - name: Run create-contract acceptance (forged create body)
-        if: matrix.shard == 3
+        if: matrix.shard == 5
         working-directory: test/behavioral
         run: node create-contract.mjs
 
