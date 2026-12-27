@@ -23,6 +23,11 @@ const SORTED = [
    *  written after that save (`queuedAuditSubjects`,
    *  `src/ir/plan/handler-audit.ts`). */
   "audit:nestedCall@commandHandler",
+  /** The audience in another access-token claim than `aud` (`audienceClaim:`,
+   *  or a provider that names it elsewhere): the verifier reads that claim, and
+   *  the provider's `token_use` (`tokenAudienceLines`,
+   *  `src/generator/_auth/audience.ts`). */
+  "auth:audienceClaim@system",
   /** A `send` route's binding block (`{ payload: raw body, signature: header
    *  "X-Signature" }`): the route reads the bound fields off the raw body and
    *  the headers (`routedParamSource`, `src/ir/util/routed-handler.ts`). */

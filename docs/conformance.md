@@ -54,7 +54,7 @@ ddd conform model.ddd --config harness.json --json conformance.json
 
 ```json
 {
-  "harnessContract": 5,
+  "harnessContract": 6,
   "baseUrl": "http://127.0.0.1:4000",
   "server": {
     "command": "./bin/server",

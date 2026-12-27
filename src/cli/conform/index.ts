@@ -30,6 +30,7 @@ import { httpSweepHost, mergedDocument, notSweepable } from "../../conformance/s
 import type { EnrichedLoomModel } from "../../ir/types/loom-ir.js";
 import { deployableView } from "../../ir/util/tenancy-view.js";
 import { viewForEmission } from "../../system/deployable-view.js";
+import { AUDIENCE_CLAIM, accessTokenShape } from "../../util/auth-providers.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS, RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
 import { loadValidProject } from "../project.js";
 import { type GateIssuer, startIssuer } from "./issuer.js";
@@ -82,6 +83,7 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
     ...(config.issuer?.port ? { port: config.issuer.port } : {}),
     clientId: config.issuer?.clientId ?? DEFAULT_CLIENT_ID,
     ...(config.issuer?.audience ? { audience: config.issuer.audience } : {}),
+    token: accessTokenShape(sys.auth?.oidc ?? { audienceClaim: AUDIENCE_CLAIM }),
   });
   log(`issuer: ${issuer.url}`);
   let server: ChildProcess | undefined;

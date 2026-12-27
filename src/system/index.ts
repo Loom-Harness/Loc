@@ -68,6 +68,7 @@ import { platformFor } from "../platform/registry.js";
 import { hasAdapters, resolveStyle } from "../platform/resolve-adapters.js";
 import { frameworkFacts } from "../platform/target-facts.js";
 import { AUTH_BASE_PATH } from "../util/api-base.js";
+import { AUDIENCE_CLAIM, DECLARED_AUDIENCE_MAPPER } from "../util/auth-providers.js";
 import { type EmissionSink, emissionSink } from "../util/emission-sink.js";
 import { type HatchFile, splitHatches } from "../util/hatch.js";
 import { inLanguageOf, kebabFile } from "../util/naming.js";
@@ -1242,24 +1243,43 @@ function renderKeycloakRealm(sys: DeclaredSystemIR): string {
   // `aud` is `account`, which no audience value an operator could set would
   // match, so `OIDC_AUDIENCE=<clientId>` on the bundled stack 401'd every
   // token.  With it, the documented setting just works.
-  const audience = sys.auth?.oidc.audience;
-  const audienceMappers = audience
-    ? [
-        {
-          name: "declared-audience",
-          protocol: "openid-connect",
-          protocolMapper: "oidc-audience-mapper",
-          consentRequired: false,
-          config: {
-            ...(audience.kind === "literal"
-              ? { "included.custom.audience": audience.value }
-              : { "included.client.audience": clientId }),
-            "access.token.claim": "true",
-            "id.token.claim": "false",
-          },
-        },
-      ]
-    : [];
+  //
+  // A model whose audience is in another claim gets that claim instead of `aud`,
+  // and the provider's `token_use`: the realm mints the tokens the verifier
+  // expects of the real provider.
+  const oidc = sys.auth?.oidc;
+  const mapper = (name: string, protocolMapper: string, config: Record<string, string>) => ({
+    name,
+    protocol: "openid-connect",
+    protocolMapper,
+    consentRequired: false,
+    config: { ...config, "access.token.claim": "true", "id.token.claim": "false" },
+  });
+  const hardcoded = (name: string, claim: string, value: string) =>
+    mapper(name, "oidc-hardcoded-claim-mapper", {
+      // Keycloak nests a dotted name unless the dot is escaped.
+      "claim.name": claim.replaceAll(".", "\\."),
+      "claim.value": value,
+      "jsonType.label": "String",
+    });
+  const audienceMappers = !oidc
+    ? []
+    : [
+        oidc.audienceClaim === AUDIENCE_CLAIM
+          ? mapper(
+              DECLARED_AUDIENCE_MAPPER,
+              "oidc-audience-mapper",
+              oidc.audience.kind === "literal"
+                ? { "included.custom.audience": oidc.audience.value }
+                : { "included.client.audience": clientId },
+            )
+          : hardcoded(
+              DECLARED_AUDIENCE_MAPPER,
+              oidc.audienceClaim,
+              oidc.audience.kind === "literal" ? oidc.audience.value : clientId,
+            ),
+        ...(oidc.tokenUse ? [hardcoded("token-use", "token_use", oidc.tokenUse)] : []),
+      ];
   // ONE PROTOCOL MAPPER PER DECLARED CLAIM, with a seeded value on the demo
   // user — so the dev IdP can actually exercise the authorization model the
   // same `.ddd` declares.

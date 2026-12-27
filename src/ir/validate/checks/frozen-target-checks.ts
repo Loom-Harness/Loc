@@ -21,6 +21,7 @@ import {
   PACK_FAMILY_FACTS,
   uiFrameworkNames,
 } from "../../../platform/target-facts.js";
+import { AUDIENCE_CLAIM } from "../../../util/auth-providers.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { instanceRecordName } from "../../../util/instance-record.js";
 import { upperFirst } from "../../../util/naming.js";
@@ -343,6 +344,16 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         });
       });
       return uses;
+    },
+  },
+  "auth:audienceClaim@system": {
+    label: "an audience in another access-token claim than `aud`",
+    // Every context of the deployable is asked; the setting is the system's.
+    backend: (ctx, sys, d) => {
+      const oidc = sys.auth?.oidc;
+      if (!d.auth?.required || !oidc || oidc.audienceClaim === AUDIENCE_CLAIM) return [];
+      if (d.contextNames[0] !== ctx.name) return [];
+      return [{ what: `the \`auth\` block ('${oidc.audienceClaim}')`, source: sys.name }];
     },
   },
   "binding:send@route": {

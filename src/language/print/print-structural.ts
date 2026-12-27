@@ -395,6 +395,8 @@ function printAuthBlock(node: AuthBlock): string {
     if (o.clientId) oidcItems.push(`clientId: ${printAuthValue(o.clientId)}`);
     if (o.clientSecret) oidcItems.push(`clientSecret: ${printAuthValue(o.clientSecret)}`);
     if (o.audience) oidcItems.push(`audience: ${printAuthValue(o.audience)}`);
+    if (o.audienceClaim !== undefined)
+      oidcItems.push(`audienceClaim: ${JSON.stringify(o.audienceClaim)}`);
     if (o.scopes.length) oidcItems.push(`scopes: [${o.scopes.map(quote).join(", ")}]`);
     items.push(block("oidc", () => oidcItems));
   }
