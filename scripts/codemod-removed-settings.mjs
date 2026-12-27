@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Settings that did nothing are gone, or refused where they do nothing (#6235).
-// Every one is deleted, which keeps the generated app: none reached it.
+// They are deleted, which keeps the generated app, with one exception: a
+// frontend's `auth: required` in front of a backend that requires sign-in
+// becomes `auth: ui`, which adds the sign-in, so its file is listed.
 //
 //   api          urlStyle:                          (and `{ }` it leaves empty)
 //   auth         sessions:
-//   storage      config: { vhost:, exchange: }      (and an emptied `config:`)
+//   storage      rabbitmq config: { vhost:, exchange: }   (an emptied `config:` too)
 //   resource     isolationLevel: on kind: eventLog
 //   deployable   frontend: auth: required, contexts:, origins:
 //                backend with no `ui:` / `hosts:`: design:, favicon:
@@ -89,7 +91,7 @@ function remove(text, { from, to }, keys, value = VALUE) {
   return out;
 }
 
-export function rewrite(text) {
+export function rewrite(text, { frozenInput = false } = {}) {
   const notes = [];
   const line = (at) => text.slice(0, at).split("\n").length;
   let out = text;
@@ -106,6 +108,7 @@ export function rewrite(text) {
   for (const b of blocks(out, String.raw`\bauth`))
     out = remove(out, b, "sessions", "(?:cookie|jwt)\\b");
   for (const s of blocks(out, String.raw`\bstorage\s+\w+`)) {
+    if (!/\btype\s*:\s*rabbitmq\b/.test(own(out.slice(s.from, s.to)))) continue;
     const end = () => blocks(out.slice(s.start), String.raw`\bstorage\s+\w+`).at(-1).to + s.start;
     for (const c of blocks(out.slice(s.from, end()), String.raw`\bconfig\s*:`)) {
       out = remove(out, { from: s.from + c.from, to: s.from + c.to }, "vhost|exchange");
@@ -126,9 +129,26 @@ export function rewrite(text) {
     const readable = !!platform && !/[$_]/.test(platform);
     const frontend = readable ? !BACKEND.test(platform) : /\btargets\s*:/.test(seen);
     if (frontend) {
-      out = remove(out, b, "auth", "required\\b");
+      if (/\bauth\s*:\s*required\b/.test(seen)) {
+        const at = `${line(b.start)}:`;
+        const target = /\btargets\s*:\s*(\w+)/.exec(seen)?.[1];
+        const backend = target && blocks(out, String.raw`\bdeployable\s+${target}\b`).at(0);
+        const guarded =
+          backend && /\bauth\s*:\s*required\b/.test(own(out.slice(backend.from, backend.to)));
+        if (!backend) notes.push(`${at} hand auth: required, and its backend is not written here`);
+        else if (guarded && !frozenInput) {
+          const body = out.slice(b.from, b.to);
+          out =
+            out.slice(0, b.from) +
+            body.replace(/\bauth(\s*):(\s*)required\b/, "auth$1:$2ui") +
+            out.slice(b.to);
+          notes.push(`${at} auth: ui adds the sign-in: check the output`);
+        } else out = remove(out, b, "auth", "required\\b");
+      }
       // A removal moves the end of the block, so it is found again.
       const again = () => blocks(out.slice(b.start), String.raw`\bdeployable\s+[\w$]+`).at(-1);
+      if (/\borigins\s*:/.test(seen))
+        notes.push(`${line(b.start)}: hand origins: removed; does the backend need it?`);
       for (const key of ["contexts", "origins"]) {
         const n = again();
         out = remove(out, { from: b.start + n.from, to: b.start + n.to }, key);
@@ -194,7 +214,8 @@ for (const file of args.filter((a) => !a.startsWith("--"))) {
   let r;
   // A fixture named for a refusal writes the refused clause on purpose.
   if (REFUSAL_FIXTURE.test(file)) r = { out: text, notes: [] };
-  else if (/\.ddd(\.txt)?$/.test(file)) r = rewrite(text);
+  else if (/\.ddd(\.txt)?$/.test(file))
+    r = rewrite(text, { frozenInput: file.includes("fixtures/frozen-output/") });
   else if (/\.(ts|tsx|mjs)$/.test(file) && !TESTS_A_REFUSAL.test(text))
     r = rewriteScript(file, text);
   else r = { out: text, notes: [] };
