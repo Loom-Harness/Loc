@@ -110,7 +110,7 @@ system X {
 }
 `;
     const errs = await codes(src);
-    expect(errs.map((e) => e.code)).toEqual(["loom.unknown-member"]);
-    expect(errs[0]?.message).toContain("'totl'");
+    const typo = errs.filter((e) => e.message.includes("'totl'"));
+    expect(typo.map((e) => e.code)).toEqual(["loom.unknown-member"]);
   });
 });

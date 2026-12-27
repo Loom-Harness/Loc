@@ -291,6 +291,10 @@ const EVERYWHERE: Readonly<Record<string, string>> = {
   "a page title": page('Text { "a" }', "title: zzz"),
   "an action's assignment": page('Button { "a", onClick: go }', "action go() { s := zzz }"),
   "an action's let": page('Button { "a", onClick: go }', "action go() { let k = zzz  s := k }"),
+  "a handler's argument": page(
+    'Button { "a", onClick: set(zzz) }',
+    "action set(v: string) { s := v }",
+  ),
   "a frame": `frame: Frame { footer: Text { zzz } } ${page('Text { "a" }')}`,
   "a store's action": `store St { state { k: string = "" } action set() { k := zzz } } ${page('Text { "a" }')}`,
 };
@@ -309,6 +313,9 @@ describe("loom.unresolved-page-ref — wherever a ui reads a name", () => {
     "a page in an action's navigate": page(
       'Button { "a", onClick: go }',
       "action go() { navigate(X) }",
+    ),
+    "a declaration read through its context's name": page(
+      "For { each: C.Customer.all, r => Text { r.name } }",
     ),
     "a let and an action parameter": `store St { state { k: string = "" } action set(v: string) { let w = v  k := w } } ${page("Text { St.k }")}`,
     "a route parameter in a read": `

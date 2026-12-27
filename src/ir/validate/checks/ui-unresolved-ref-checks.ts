@@ -17,14 +17,8 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { WALKER_PRIMITIVE_ARG_FORMS } from "../../../util/walker-primitive-arg-forms.js";
 import { walkerPrimitiveArgValues } from "../../../util/walker-primitive-arg-values.js";
 import { isWalkerPrimitive, WALKER_READ_PRIMITIVES } from "../../../util/walker-primitive-names.js";
-import type {
-  ActionIR,
-  ComponentIR,
-  ExprIR,
-  PageIR,
-  StmtIR,
-  StoreIR,
-} from "../../types/loom-ir.js";
+import type { ComponentIR, ExprIR, PageIR, StmtIR, StoreIR } from "../../types/loom-ir.js";
+import { allHostBodies } from "../../util/bodies.js";
 import {
   walkExprDeep,
   walkExprStmtsDeep,
@@ -32,7 +26,7 @@ import {
   walkStmtExprsDeep,
 } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-import { ACTION_HANDLER_SLOTS, namedArg, walkerRenderedExprs } from "./ui-checks-shared.js";
+import { ACTION_HANDLER_SLOTS, namedArg } from "./ui-checks-shared.js";
 
 /** The slots that name a DECLARATION (an aggregate, an operation, a workflow), not a value.  Each has its own check for a name that declares
  *  nothing. */
@@ -78,7 +72,11 @@ function claimedBy(e: ExprIR, heads: ReadonlySet<string>): ExprIR[] {
   }
   if (e.kind === "member") {
     const head = chainHead(e);
-    return head.kind === "ref" && heads.has(head.name) ? [head] : [];
+    if (head.kind !== "ref") return [];
+    // `<any name>.Order.all` reads `Order`: the walker looks at the declaration
+    // and not at what stands before it.
+    const qualifies = e.receiver === head && heads.has(e.member);
+    return qualifies || heads.has(head.name) ? [head] : [];
   }
   if (e.kind !== "call") return [];
   const owned = e.args.filter((_, i) => {
@@ -121,6 +119,8 @@ export function checkUnresolvedRefs(
   const claimed = new Set<ExprIR>();
   // A parent is visited before its children, so a claim is made in time.
   const visit = (e: ExprIR): void => {
+    // The shared walk takes `onClick: ship(row.id)` for a leaf.
+    if (e.kind === "action-ref") for (const a of e.callArgs ?? []) walkExprDeep(a, visit);
     for (const c of claimedBy(e, heads)) claimed.add(c);
     if (e.kind !== "ref" || e.refKind !== "unknown") return;
     const name = unresolvedName(e.name, heads);
@@ -134,11 +134,15 @@ export function checkUnresolvedRefs(
       origin: "origin" in host ? host.origin : undefined,
     });
   };
-  const exprs =
-    "derived" in host
-      ? walkerRenderedExprs(host)
-      : host.state.flatMap((f) => (f.init ? [f.init] : []));
-  const stmts = (host.actions as readonly ActionIR[]).flatMap((a) => a.body);
+  const exprs: ExprIR[] = [];
+  const stmts: StmtIR[] = [];
+  allHostBodies(host, (b) => {
+    // A gate that names nothing is `loom.ui-gate-expr-unsupported`; the menu is
+    // the scaffold's own.
+    if (b.kind === "page-gate" || b.kind === "menu-meta") return;
+    if (b.form === "expr") exprs.push(b.expr);
+    else if (b.form === "stmts") stmts.push(...b.stmts);
+  });
   const claimTarget = (s: StmtIR): void => {
     if (s.kind === "call") for (const c of pageTarget(s)) claimed.add(c);
   };
