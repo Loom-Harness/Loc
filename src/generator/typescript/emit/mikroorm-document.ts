@@ -102,8 +102,8 @@ export function renderMikroDocumentRepository(
   // (the blob copy lags a write), matching the drizzle document path.
   const fromDocOf = (rowVar: string): string =>
     versioned
-      ? `${N.stem(agg.name)}FromDoc(${rowVar}.data as ${docType(agg.name)}, ${rowVar}.${ROW_VERSION_FIELD})`
-      : `${N.stem(agg.name)}FromDoc(${rowVar}.data as ${docType(agg.name)})`;
+      ? `${N.stem(agg.name)}FromDoc(this.#work, ${rowVar}.data as ${docType(agg.name)}, ${rowVar}.${ROW_VERSION_FIELD})`
+      : `${N.stem(agg.name)}FromDoc(this.#work, ${rowVar}.data as ${docType(agg.name)})`;
   // In-app capability predicate over a rehydrated aggregate (soft-delete /
   // tenancy).  On `shape: document` the filter CANNOT be pushed into the query
   // — the row is one opaque jsonb blob — so it is evaluated over the

@@ -32,7 +32,7 @@ import type {
   Workflow,
 } from "../../../language/generated/ast.js";
 import { isPayloadDecl } from "../../../language/generated/ast.js";
-import { hasPermissionQuery } from "../../../language/op-gate-params.js";
+import { hasWrittenPermissionQuery } from "../../../language/op-gate-params.js";
 import { serverSortable } from "../../../language/server-sortable.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { AUDIT_HISTORY_FIND } from "../../../util/audit-names.js";
@@ -314,7 +314,7 @@ export function scaffoldOperations(
                   { name: "emphasis", value: stringLit(i === 0 ? "primary" : "secondary") },
                   { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
                   // A `when`-gated write is offered while the api's probe allows it.
-                  ...(api && hasPermissionQuery(op)
+                  ...(api && hasWrittenPermissionQuery(op)
                     ? [
                         {
                           name: "disabled",
@@ -347,7 +347,7 @@ export function scaffoldWorkflowForm(
     {
       value: callExpr("Breadcrumbs", [
         homeCrumb(links),
-        crumb(stringLit("Workflows"), links.to(["WorkflowsIndex"], stringLit("/workflows"))),
+        crumb(stringLit("Workflows"), links.workflows(stringLit("/workflows"))),
         { value: callExpr("Text", [{ value: labelOf(wfName) }]) },
       ]),
     },

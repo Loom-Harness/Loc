@@ -1,3 +1,1 @@
-numeric-operands.ddd d/sales-api/order.routes.ts repository sales/order.repository
-numeric-operands.ddd d/sales-api/routes.ts host-schema host/schema
 numeric-operands.ddd d/sales-api/routes.ts repository sales/order.repository

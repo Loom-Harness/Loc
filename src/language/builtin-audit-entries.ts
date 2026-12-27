@@ -61,13 +61,13 @@ export function auditEntryCandidate(node: AstNode): Aggregate | undefined {
 /** Does `ctx` use the audit store, and so own an `audit_entries` table?  The
  *  one predicate that decides it: a context uses it by gating its read
  *  (`policy { read AuditEntry requires … }`), by reading its repository
- *  (`AuditEntries.all()`) or by appending to it (`AuditEntry.create(…)`, a
+ *  (`AuditEntry.all()`) or by appending to it (`AuditEntry.create(…)`, a
  *  statement only an observer may write).  `AuditEntry` is also the keyword
  *  of the history record type, so a type position never counts as a use. */
 export function usesAuditStore(ctx: BoundedContext): boolean {
   return AstUtils.streamAllContents(ctx).some(
     (n) =>
-      (isNameRef(n) && n.name === AUDIT_ENTRIES) ||
+      (isNameRef(n) && (n.name === AUDIT_ENTRIES || n.name === AUDIT_ENTRY_AGGREGATE)) ||
       (isLValue(n) && (n.head === AUDIT_ENTRIES || n.head === AUDIT_ENTRY_AGGREGATE)) ||
       (isPolicyReadRule(n) && n.target === AUDIT_ENTRY_AGGREGATE) ||
       ((isCriterion(n) || isRetrieval(n)) && isAuditEntryKeyword(n.target)),

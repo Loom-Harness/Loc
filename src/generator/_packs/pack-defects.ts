@@ -40,6 +40,14 @@ export function isBuiltinFrozenPack(name: unknown): boolean {
     : false;
 }
 
+/** The post-freeze primitive templates a pack that carries a frozen pack's name
+ *  leaves out.  Phase ⑦ refuses those primitives on the built-in pack itself, and
+ *  on a custom one where the ui uses them (`design-pack-checks.ts`). */
+export function unwrittenPrimitives(manifest: PackManifest): string[] {
+  if (!isBuiltinFrozenPack(manifest.name)) return [];
+  return POST_FREEZE_PRIMITIVES.filter((n) => !Object.hasOwn(manifest.emits ?? {}, n));
+}
+
 export {
   type DesignPackInspector,
   describePackDefects,

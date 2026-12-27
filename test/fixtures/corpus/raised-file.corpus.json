@@ -1,0 +1,14 @@
+{
+  "title": "a workflow, a handler and a hand-written handler raise an event that carries a file, each checked where it is raised",
+  "doc": "resources",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the hand-written body is under hatches/raised-file/node/, and the frozen backends refuse `KeepIt`'s isolation level with `loom.target-frozen-unsupported` (`clause:isolation@commandHandler`).  Whose file passes is driven by test/behavioral/file-access.mjs on both database layers.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

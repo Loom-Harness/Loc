@@ -7,6 +7,11 @@
       "why": "the criterion asks for a booking inside `exposed(…)`: whether a desk is booked may be seen"
     },
     {
+      "app": "extern-write-rules/d",
+      "finding": "tenancy read Crate GET /api/crates/anywhere",
+      "why": "the handler reads `ignoring tenantOwned`"
+    },
+    {
       "app": "find-bypass/d",
       "finding": "tenancy read Order GET /api/orders/any_tenant",
       "why": "the handler reads `ignoring tenantOwned`"
@@ -99,37 +104,32 @@
     {
       "app": "service-principal-gates/d",
       "finding": "gate write Booking POST /api/book",
-      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
+      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits; a refusal in the block answers no value it read (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
     },
     {
       "app": "service-principal-gates/d",
       "finding": "gate write Booking POST /api/book/confirm",
-      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
+      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits; a refusal in the block answers no value it read (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
     },
     {
       "app": "service-principal-gates/d",
       "finding": "gate write Booking POST /api/book/void",
-      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
-    },
-    {
-      "app": "service-principal-gates/d",
-      "finding": "gate write Booking POST /api/book/{id}/loaded",
-      "why": "the caller's role grants the permission the gate asks for; the sweep's caller lists only what its token carries"
-    },
-    {
-      "app": "service-principal-gates/d",
-      "finding": "gate write Booking POST /api/bookings/{id}/confirm",
-      "why": "the caller's role grants the permission the gate asks for; the sweep's caller lists only what its token carries"
+      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits; a refusal in the block answers no value it read (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
     },
     {
       "app": "service-principal-anonymous/d",
       "finding": "gate write Booking POST /api/book",
-      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
+      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits; a refusal in the block answers no value it read (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
     },
     {
       "app": "service-principal-anonymous/d",
       "finding": "gate write Booking POST /api/book/{id}/confirm",
-      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
+      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits; a refusal in the block answers no value it read (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
+    },
+    {
+      "app": "service-principal-gates/d",
+      "finding": "gate write Booking POST /api/book/spend",
+      "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits; a refusal in the block answers no value it read (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
     }
   ],
   "refused": [

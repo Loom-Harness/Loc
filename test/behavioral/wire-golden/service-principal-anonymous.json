@@ -134,6 +134,16 @@
     },
     {
       "seq": 11,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 12,
       "method": "POST",
       "path": "/api/book/{id}/confirm",
       "status": 422,
@@ -154,20 +164,13 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "POST",
       "path": "/api/bookings",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
       }
-    },
-    {
-      "seq": 13,
-      "method": "POST",
-      "path": "/api/book",
-      "status": 204,
-      "body": ""
     },
     {
       "seq": 14,
@@ -186,7 +189,7 @@
     {
       "seq": 16,
       "method": "POST",
-      "path": "/api/book/{id}/confirm",
+      "path": "/api/book",
       "status": 204,
       "body": ""
     },
@@ -207,6 +210,13 @@
     {
       "seq": 19,
       "method": "POST",
+      "path": "/api/book/{id}/confirm",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "POST",
       "path": "/api/bookings",
       "status": 401,
       "body": {
@@ -219,7 +229,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 21,
       "method": "POST",
       "path": "/api/bookings",
       "status": 403,
@@ -233,7 +243,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 22,
       "method": "POST",
       "path": "/api/bookings",
       "status": 201,
@@ -242,7 +252,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 23,
       "method": "POST",
       "path": "/api/bookings/{id}/confirm",
       "status": 401,
@@ -256,7 +266,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 24,
       "method": "POST",
       "path": "/api/bookings/{id}/confirm",
       "status": 403,
@@ -270,14 +280,14 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 25,
       "method": "POST",
       "path": "/api/bookings/{id}/confirm",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 25,
+      "seq": 26,
       "method": "GET",
       "path": "/api/bookings/{id}",
       "status": 401,
@@ -291,7 +301,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 27,
       "method": "GET",
       "path": "/api/bookings/{id}",
       "status": 403,
@@ -305,7 +315,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 28,
       "method": "GET",
       "path": "/api/bookings/{id}",
       "status": 200,
@@ -317,7 +327,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 29,
       "method": "GET",
       "path": "/api/bookings",
       "status": 401,
@@ -331,7 +341,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 30,
       "method": "GET",
       "path": "/api/bookings",
       "status": 403,
@@ -345,7 +355,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 31,
       "method": "GET",
       "path": "/api/bookings",
       "status": 200,

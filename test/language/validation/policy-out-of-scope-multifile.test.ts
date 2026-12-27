@@ -23,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { loadProject } from "../../../src/language/project-loader.js";
 import { parseString } from "../../_helpers/parse.js";
+import { asRoot } from "../../_helpers/versioned.js";
 
 const ORDERS = `subdomain Sales {
   context Orders has handlers {
@@ -71,7 +72,7 @@ describe("loom.policy-out-of-scope — a policy declared in another file", () =>
 
   /** Every error across the import closure, with its code. */
   async function errorsOf(mainSource: string): Promise<Diag[]> {
-    fs.writeFileSync(path.join(tmp, "main.ddd"), mainSource);
+    fs.writeFileSync(path.join(tmp, "main.ddd"), asRoot(mainSource));
     const services = createDddServices(NodeFileSystem);
     const { all } = await loadProject(URI.file(path.join(tmp, "main.ddd")), services.shared);
     return all.flatMap((d) =>

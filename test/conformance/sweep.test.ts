@@ -741,8 +741,8 @@ describe("the attack sweep", () => {
     // One is the row an observer appends (`observe-gated`): the append is
     // the model's own act, and its author wrote `isSystem` into the line's create
     // gate, so a user who may not create a line can cause one (D-GATED-WRITES).
-    // Seven are the service-principal fixtures: five public routes whose author runs the
-    // block as a principal the gate admits, and two gates the caller's role grants.
+    // Six are the service-principal fixtures: public routes whose author runs the block
+    // as a principal the gate admits.
     { list: "known-leaks.json", leaks: 0, declared: 35 },
     { list: "known-leaks.mikroorm.json", leaks: 0, declared: 26 },
   ])("$list may only shrink, and every leak in it names its issue", ({ list, ...ceiling }) => {

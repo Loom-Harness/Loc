@@ -29,6 +29,10 @@ system ServicePrincipalGates {
           amount := amount
         }
         operation cancel() requires currentUser.role == auditor || trial { cancelled := true }
+        operation spend(limit: int) requires currentUser.role == agent {
+          precondition cheap: amount < limit
+          amount := 0
+        }
         destroy requires currentUser.role == agent { }
       }
       criterion OfGuest(g: string) of Booking = guest == g
@@ -69,6 +73,16 @@ system ServicePrincipalGates {
         }
       }
 
+      // The rule reads the amount as `Booker`.  A visitor may not, so the refusal answers
+      // them without it: the wire golden holds a 422 with no `params`.
+      command PublicSpend { id: Booking id  limit: int }
+      commandHandler SpendPublic(cmd: PublicSpend) requires true {
+        with currentUser = Booker {
+          let b = Booking.get(cmd.id)
+          b.spend(limit: cmd.limit)
+        }
+      }
+
       command DropBookings { guest: string }
       commandHandler Drop(cmd: DropBookings) requires true {
         with currentUser = Booker {
@@ -90,6 +104,7 @@ system ServicePrincipalGates {
     route POST "/book/confirm" send Desk.PublicConfirm
     route POST "/book/cancel" send Desk.PublicCancel
     route POST "/book/void" send Desk.VoidBooking
+    route POST "/book/spend" send Desk.PublicSpend
     route POST "/book/drop" send Desk.DropBookings
     route POST "/book/{id}/loaded" send Desk.ConfirmLoaded
   }
@@ -126,6 +141,8 @@ system ServicePrincipalGates {
     expect(DeskApi.cancelBooking(id: trial.id)).toThrow(403)
     expect(DeskApi.destroyBooking(id: trial.id)).toThrow(403)
     DeskApi.confirmPublic(id: paid.id, amount: 5)
+    expect(DeskApi.spendPublic(id: paid.id, limit: 1)).toThrow(422)
+    expect(DeskApi.spendBooking(id: paid.id, limit: 1)).toThrow(403)
     // A refusal in the block is the route's 403, and nothing it did is kept.
     expect(DeskApi.cancelPublic(id: paid.id)).toThrow(403)
     DeskApi.cancelPublic(id: trial.id)
@@ -136,6 +153,7 @@ system ServicePrincipalGates {
     expect(DeskApi.getBookingById(id: trial.id).cancelled).toBe(true)
     DeskApi.loaded(id: paid.id)
     expect(DeskApi.getBookingById(id: paid.id).amount).toBe(9)
+    expect(DeskApi.spendBooking(id: paid.id, limit: 1)).toThrow(422)
     DeskApi.voidPublic(id: paid.id)
     expect(DeskApi.getBookingById(id: paid.id).cancelled).toBe(true)
     DeskApi.drop(guest: "gus")

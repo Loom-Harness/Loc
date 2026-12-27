@@ -48,6 +48,14 @@
         }
       },
       {
+        "label": "spend",
+        "method": "POST",
+        "path": "/api/bookings/{id}/spend",
+        "body": {
+          "limit": 9
+        }
+      },
+      {
         "label": "cancel",
         "method": "POST",
         "path": "/api/bookings/{id}/cancel"
@@ -90,6 +98,7 @@
     "explicitHandler POST /api/book/confirm": "admitsEveryCaller",
     "explicitHandler POST /api/book/cancel": "admitsEveryCaller",
     "explicitHandler POST /api/book/void": "admitsEveryCaller",
-    "explicitHandler POST /api/book/drop": "admitsEveryCaller"
+    "explicitHandler POST /api/book/drop": "admitsEveryCaller",
+    "explicitHandler POST /api/book/spend": "admitsEveryCaller"
   }
 }
