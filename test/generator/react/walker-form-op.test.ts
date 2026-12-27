@@ -52,18 +52,18 @@ describe("scaffold detail page — operation modals", () => {
     const files = await buildAndGenerate(SRC);
     const tsx = files.get("web/src/pages/orders/detail.tsx");
     expect(tsx, "Order detail page is generated").toBeDefined();
-    expect(tsx!).toMatch(/^function ConfirmOrderDialog\(\{ mutation \}/m);
-    expect(tsx!).toMatch(/^function AddLineDialog\(\{ mutation \}/m);
+    expect(tsx!).toMatch(/^function ConfirmOrderDialog\(\{ mutation, id \}/m);
+    expect(tsx!).toMatch(/^function AddLineDialog\(\{ mutation, id \}/m);
     // The page renders each dialog, handing it the operation's mutation.
-    expect(tsx!).toContain("<ConfirmOrderDialog mutation={ confirm } />");
-    expect(tsx!).toContain("<AddLineDialog mutation={ addLine } />");
+    expect(tsx!).toContain('<ConfirmOrderDialog mutation={ confirm } id={ id ?? "" } />');
+    expect(tsx!).toContain('<AddLineDialog mutation={ addLine } id={ id ?? "" } />');
   });
 
   it("declares the use<Op><Agg> mutation hook bound to the route id", async () => {
     const files = await buildAndGenerate(SRC);
     const tsx = files.get("web/src/pages/orders/detail.tsx")!;
-    expect(tsx).toMatch(/const confirm = useConfirmOrder\(id \?\? ""\)/);
-    expect(tsx).toMatch(/const addLine = useAddLine\(id \?\? ""\)/);
+    expect(tsx).toMatch(/const confirm = useConfirmOrder\(\)/);
+    expect(tsx).toMatch(/const addLine = useAddLine\(\)/);
     // Imports merged into a single api line (no duplicate-identifier).
     expect(tsx).toMatch(
       /import \{[^}]*useAddLine[^}]*useConfirmOrder[^}]*\} from "\.\.\/\.\.\/api\/order"/,
@@ -83,7 +83,7 @@ describe("scaffold detail page — operation modals", () => {
     // addLine(qty: int) → a numeric input bound to the param.
     expect(tsx).toMatch(/inputMode="numeric"\s+data-testid="orders-op-addLine-input-qty"/);
     // Submit wired to the mutation.
-    expect(tsx).toMatch(/await mutation\.mutateAsync\(values\)/);
+    expect(tsx).toMatch(/await draft\.send\(values\)/);
     expect(tsx).toMatch(/data-testid="orders-op-confirm-submit"/);
   });
 });
@@ -132,13 +132,13 @@ describe("instance-qualified op-form inside a component", () => {
     const files = await buildAndGenerate(COMPONENT_SRC);
     const tsx = files.get("web/src/components/OrderPanel.tsx");
     expect(tsx, "OrderPanel component is generated").toBeDefined();
-    // Function-top mutation hook targets the prop instance (`order.id`),
+    // The dialog writes to the prop instance (`order.id`),
     // not the route `id ?? ""` the scaffold Detail page falls back to.
-    expect(tsx!).toMatch(/const confirm = useConfirmOrder\(order\.id\)/);
+    expect(tsx!).toMatch(/const confirm = useConfirmOrder\(\)/);
     // The component shell emits the module-scope dialog as the page shell does.
-    expect(tsx!).toMatch(/^function ConfirmOrderDialog\(\{ mutation \}/m);
-    expect(tsx!).toContain("<ConfirmOrderDialog mutation={ confirm } />");
-    expect(tsx!).toMatch(/await mutation\.mutateAsync\(values\)/);
+    expect(tsx!).toMatch(/^function ConfirmOrderDialog\(\{ mutation, id \}/m);
+    expect(tsx!).toContain("<ConfirmOrderDialog mutation={ confirm } id={ order.id } />");
+    expect(tsx!).toMatch(/await draft\.send\(values\)/);
   });
 });
 
@@ -190,7 +190,7 @@ describe("bare op-form (no enclosing Modal) in a hand-written page", () => {
     const tsx = files.get("web/src/pages/order-console.tsx");
     expect(tsx, "OrderConsole page is generated").toBeDefined();
     // The module-scope dialog is emitted...
-    expect(tsx!).toMatch(/^function ConfirmOrderDialog\(\{ mutation \}/m);
+    expect(tsx!).toMatch(/^function ConfirmOrderDialog\(\{ mutation, id \}/m);
     // ...so every identifier it references must be imported.
     expect(tsx!).toMatch(
       /import \{ Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger \} from "@\/components\/ui\/dialog"/,

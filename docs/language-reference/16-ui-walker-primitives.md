@@ -1093,6 +1093,39 @@ end
 <.button phx-click="destroy_product" phx-value-id={@id} data-confirm="Delete this product? This cannot be undone." class="btn-danger">Delete Product</.button>
 ```
 
+### What a page's write is about
+
+On React with the `shadcn` pack, every write of a page goes out through a *draft*: a form's from when it opens, a button's from when it is pressed. A draft fixes the record, the version its values come from and the `Idempotency-Key`, and none of them follows the page when it loads a newer record. The version belongs to `update`, the one operation a page sends with `If-Match`.
+
+```tsx
+// src/pages/invoices/detail.tsx — an operation dialog
+const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();
+const setOpen = (opening: boolean) => {
+  if (opening) form.reset({ to: "" });
+  setDraft(opening ? mutation.begin({ id }) : undefined);
+};
+// … onSubmit
+await draft.send(values);
+
+// an Action button, and an awaited operation
+<Button onClick={() => bumpInvoice.click({ id: invoice.data?.id ?? "" }, {})} …>
+await payInvoice.press({ id: inv }).send({ amount: due });
+```
+
+- A double click sends one write.
+- `then:` and `navigate(…)` after a write run only while the user is still on the page.
+- When the answer is lost, the form or toast says "Could not reach the server. Try again.", and the next press decides by its values:
+
+| The next press | What happens |
+| --- | --- |
+| the same values | the same request again, under its key: the server answers what it stored, or runs it if it never arrived |
+| other values, and the old request succeeds when it is repeated | "Your first save went through. What you changed since then is not saved yet." The new values are not sent; the form keeps them, and a create form links to the record |
+| other values, and the server refuses the old request | nothing was saved, so the new values go out |
+| still no answer, or the first request still runs | the message stays, and nothing else is sent |
+| the user is signed in as someone else, or 12 hours have passed | "This may already have been saved. Check before you save it again." Nothing is sent; the next press is a new write |
+
+The server keeps a key for 24 hours ([request dedupe](14-apis-storage-resources-channels.md#request-dedupe-idempotency-key)). Closing a dialog or leaving the page ends its draft, so an equal write made on purpose afterwards is a write of its own.
+
 ## `QueryView` — async data branching
 
 `QueryView { of:, loading:, error:, forbidden:, empty:, data: rows => … }` reads a query — `<api>.<Agg>.all`, `.byId(id)`, `.history(id)` on a change-audited aggregate, a declared `find` (including the paged find `pagedHandler` synthesizes — `findAllBy<Criterion>` / `page<Retrieval>` — which a JSX frontend can read only when an api its backend serves routes it, e.g. via `pagedRoute`; otherwise `loom.ui-read-unresolved#unrouted`), or a projection — and renders one of four arms by state. That list is CLOSED: an `of:` naming anything else is refused with `loom.ui-read-unresolved`, which names what the aggregate does expose. (It is an error on every target because the failure was not: the JSX clients imported a hook that was never emitted, while Phoenix LiveView substituted the unfiltered `list_<agg>s()` and rendered every row silently.) `single: true` marks a one-record read (derived anyway from `byId` / a `T?` find); `paged: true` binds the **envelope** instead of the rows (§9.2 of [page-metamodel.md](../page-metamodel.md)). A list read answers one page, so a `Table` over it declares its pager: page state, the state passed to the read, and the page count the server returned. A `Table` that binds the rows and declares no pager is refused (`loom.table-paged-read`), because the rows after the first page could not be reached; the quick fix writes the form below, and `node scripts/codemod-paged-table.mjs <files…>` applies it to whole files:

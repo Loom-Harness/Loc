@@ -1,0 +1,36 @@
+# D-WRITE-DRAFT — a page's write belongs to a draft that fixes its record, version and key
+
+**Reference:** [ch 16 § What a page's write is about](../language-reference/16-ui-walker-primitives.md#what-a-pages-write-is-about)
+
+**Status:** ruled for the reference pair; a frozen frontend sends each write from
+its hook.
+
+**Question.** A page's write needs a record, the version its values were read at,
+a key that names the attempt, and a screen that may act on the answer. When is
+each of them decided?
+
+**Decision.** Once, when the form opens or the button is pressed. The draft holds
+them until the write has its answer.
+
+- One hook (`useWrite`) holds the query library's mutation; every form, button and
+  awaited call goes through it.
+- A send while one runs is that send.
+- After a lost answer the same values repeat the request under its key. Other
+  values repeat the OLD request first, and are sent only if the server refuses it.
+- After an earlier save went through, the new values are not sent: the user is told,
+  and sends them on purpose. The draft's version moves on by the one save it made,
+  so somebody else's change in between is still refused.
+- A page is mounted anew per path, and its `navigate` ends with it.
+
+**Why.** Deciding any of them at press time reads it off whatever the page shows
+then: the first record it bound, the version a refetch just loaded, a fresh key,
+the page the user has moved on to. Each is a lost or doubled write. The server
+cannot say whether a key arrived, because a repeat of a request that never did runs
+it; so the only safe question to ask is the old request itself, and after it
+succeeds the old values are saved. Sending the edit as well would make "add 10",
+corrected to 20, add 30.
+
+**Not covered.** A component that is given another record on an unchanged path
+keeps its `state`. A call of the api client by hand is an attempt of its own.
+
+**Enforced by:** `test/kit/react-draft.test.ts`, `test/generator/react/write-census.test.ts`

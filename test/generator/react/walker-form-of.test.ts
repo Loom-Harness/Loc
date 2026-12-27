@@ -69,7 +69,7 @@ describe("CreateForm { <Api>.create<Aggregate> } auto-dispatch", () => {
     expect(tsx).toMatch(
       /import \{ CreateOrderRequest, type CreateOrderFormState, useCreateOrder \} from "\.\.\/api\/order"/,
     );
-    expect(tsx).toMatch(/const create = useCreateOrder\(\)/);
+    expect(tsx).toMatch(/const create = useFormWrite\(useCreateOrder\(\)\)/);
     // An int field holds its typed text: the form is typed on the schema's input.
     expect(tsx).toMatch(/useForm<CreateOrderFormState, unknown, CreateOrderRequest>/);
     expect(tsx).toMatch(/resolver: zodResolver\(CreateOrderRequest\)/);
@@ -220,7 +220,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
       ),
     );
     const tsx = files.get("web/src/pages/create-order.tsx")!;
-    expect(tsx).toMatch(/await create\.mutateAsync\(values\)/);
+    expect(tsx).toMatch(/await create\.send\(values\)/);
     expect(tsx).toMatch(/sonnerToast\.success\(.*"Order created"/);
     expect(tsx).toMatch(/navigate\(`\/orders\/\$\{created\.id\}`\)/);
     // Default flow needs the toast import too.

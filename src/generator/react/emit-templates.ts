@@ -78,7 +78,7 @@ const t = (_code: string, fallback: string, _params?: Record<string, unknown>): 
   return `// Auto-generated.  Do not edit by hand.
 
 import type { UseFormSetError, FieldValues, Path } from "react-hook-form";
-${tImport}${drafts ? 'import { EarlierSave } from "../platform/draft";\n' : ""}import type { StrictFieldMap } from "./strict-field-map";
+${tImport}import type { StrictFieldMap } from "./strict-field-map";
 ${tLocal}
 interface ProblemDetails {
   errors?: { pointer: string; message: string; code?: string; params?: Record<string, unknown> }[];

@@ -2822,7 +2822,7 @@ function emitVariantMatch(
     }
     // A draft names its record when the button is pressed, so one hook serves
     // every record.
-    if (live) mutateTarget = `{ id: ${routeId} }`;
+    if (live) mutateTarget = `{ id: ${routeId} ?? "" }`;
     const binding = bindAccess(detected, ctx, (e) => emitExpr(e, ctx), {
       ...(live
         ? { bindingArgs: [] }

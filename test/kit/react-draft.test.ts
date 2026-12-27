@@ -1,4 +1,5 @@
-// The React kit's write draft, run as the real source the project ships.
+// D-WRITE-DRAFT: the React kit's write draft, run as the real source the project
+// ships.
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../kit/react/src/api/client";
 import { ATTEMPT_KEY } from "../../kit/react/src/platform/attempt-key";

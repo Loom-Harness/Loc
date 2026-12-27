@@ -67,9 +67,9 @@ describe("React variant-`match await` (MVU Stage 2)", () => {
     // The handler is async so it can `await`, and its control waits with it.
     expect(tsx).toContain("const submit = useAction(async () =>");
     expect(tsx).toContain("disabled={submit.busy} aria-busy={submit.busy}");
-    // The mutation is hoisted off the route id and awaited.
-    expect(tsx).toContain('const placeOrder = usePlaceOrder(id ?? "");');
-    expect(tsx).toContain("result = await placeOrder.mutateAsync({});");
+    // The mutation is hoisted, and names the route's record when it is pressed.
+    expect(tsx).toContain("const placeOrder = usePlaceOrder();");
+    expect(tsx).toContain('result = await placeOrder.press({ id: id ?? "" }).send({});');
     // A caught ApiError is reified into the error variant its problem `type` names;
     // any other failure is shown and matches no arm.
     expect(tsx).toContain('if (problem?.type === "/errors/failed") {');
@@ -95,7 +95,7 @@ describe("React variant-`match await` (MVU Stage 2)", () => {
     expect(api).toBeDefined();
 
     // The union-returning op hook parses + RETURNS the discriminated union.
-    expect(api).toContain("export function usePlaceOrder(id: string) {");
+    expect(api).toContain("export function usePlaceOrder() {");
     expect(api).toContain("return PlaceOrderResponse.parse(response);");
     // The discriminated-union DTO: success variant extends its response schema,
     // the error variant is its own tagged object.

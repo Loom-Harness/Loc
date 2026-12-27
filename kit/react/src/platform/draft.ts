@@ -1,4 +1,4 @@
-// Every write of the app goes out through a draft.
+// Every write of the app goes out through a draft (D-WRITE-DRAFT).
 //
 // A draft is opened once (`src/lib/write.ts`), when a form opens or a button is pressed, and fixes
 // what the write is about: the record, the version it was filled from, and the

@@ -129,8 +129,9 @@ export function submitFailureTs(
   };
   const earlier = drafts
     ? `
-  if (error instanceof EarlierSave) {
-    return { kind: "form", message: error.outcome === "saved" ? ${chrome("earlierSaved")} : ${chrome("earlierUnknown")} };
+  const earlier = (error as { name?: unknown; outcome?: unknown } | null | undefined) ?? {};
+  if (earlier.name === "EarlierSave") {
+    return { kind: "form", message: earlier.outcome === "saved" ? ${chrome("earlierSaved")} : ${chrome("earlierUnknown")} };
   }`
     : "";
   const unreachableEnglish = FORM_CHROME[chromeKey(UNREACHABLE_CHROME)] ?? "";

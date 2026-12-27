@@ -371,6 +371,13 @@ on the form, and the user reloads and submits again. A `match await` action does
 not tell a 409 apart from the operation's own error, so use a form where a lost
 race has to be reported.
 
+## A lost answer
+
+A press after an answer was lost repeats the request, so the operation runs once
+([ch. 16](language-reference/16-ui-walker-primitives.md#what-a-pages-write-is-about)).
+If an argument changed in between and the first request turns out to have been
+saved, no arm runs: a toast says so, and the action ends there.
+
 ## Parameter defaults — `param: T = <expr>`
 
 Any operation / workflow-start / create parameter may declare a default value,
