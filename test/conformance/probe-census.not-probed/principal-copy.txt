@@ -1,6 +1,6 @@
-d: concurrency on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
+d: concurrency on GET /api/audit_entries/notes/{id} :: no create operation for AuditEntry, so the gate cannot seed one
 d: mask on GET /api/notes :: Note.phone is not written by its create
 d: mask on GET /api/notes/{id} :: Note.phone is not written by its create
-d: requires on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
-d: tenancy-floor on GET /api/audit_entries :: no create operation for AuditEntry, so the gate cannot seed one
-d: tenancy-floor on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
+d: requires on GET /api/audit_entries/notes/{id} :: no create operation for AuditEntry, so the gate cannot seed one
+d: tenancy-floor on GET /api/audit_entries/notes :: no create operation for AuditEntry, so the gate cannot seed one
+d: tenancy-floor on GET /api/audit_entries/notes/{id} :: no create operation for AuditEntry, so the gate cannot seed one

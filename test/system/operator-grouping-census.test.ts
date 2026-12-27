@@ -26,6 +26,7 @@ const STANDING: Record<string, string> = {
   "src/generator/_expr/authz-filter-inapp.ts": "rewrites / tests the tree; renders nothing",
   "src/generator/_frontend/store-field-init.ts": "parenthesises every binary it renders",
   "src/generator/_walker/primitives/forms.ts": "a predicate over the tree; renders nothing",
+  "src/generator/_walker/screen-texts.ts": "rewrites the tree; renders nothing",
   "src/generator/_walker/walker-core.ts":
     "dispatches to the frontend leaf tables (js-expr-leaves, FS_LEAVES, DART_LEAVES), which parenthesise every operator node — pinned by test/generator/_expr/grouping.test.ts",
   "src/generator/typescript/render-expr.ts": "a shape probe; rendering rides renderExprWith",

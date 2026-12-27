@@ -71,6 +71,7 @@ import * as roles from "./messages/roles.js";
 import * as routes from "./messages/routes.js";
 import * as sensitivity from "./messages/sensitivity.js";
 import * as snapshot from "./messages/snapshot.js";
+import * as store from "./messages/store.js";
 import * as system from "./messages/system.js";
 import * as tenancy from "./messages/tenancy.js";
 import * as testing from "./messages/testing.js";
@@ -78,6 +79,7 @@ import * as timer from "./messages/timer.js";
 import * as transaction from "./messages/transaction.js";
 import * as types from "./messages/types.js";
 import * as ui from "./messages/ui.js";
+import * as withBlock from "./messages/with.js";
 import * as workflow from "./messages/workflow.js";
 
 /** Every family file, by name — the merge below and the family-placement check
@@ -95,6 +97,7 @@ export const MESSAGE_FAMILIES = {
   parts,
   names,
   workflow,
+  with: withBlock,
   transaction,
   lifecycle,
   "append-only": appendOnly,
@@ -111,6 +114,7 @@ export const MESSAGE_FAMILIES = {
   migration,
   sensitivity,
   snapshot,
+  store,
   routes,
   system,
   backends,
@@ -137,6 +141,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...parts.messages,
   ...names.messages,
   ...workflow.messages,
+  ...withBlock.messages,
   ...transaction.messages,
   ...lifecycle.messages,
   ...observe.messages,
@@ -153,6 +158,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...migration.messages,
   ...sensitivity.messages,
   ...snapshot.messages,
+  ...store.messages,
   ...routes.messages,
   ...system.messages,
   ...backends.messages,

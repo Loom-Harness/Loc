@@ -1,6 +1,7 @@
 
 system Desk {
   user { id: string  customerId: Customer id?  nick: string? }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context C {
       aggregate Customer is optimisticallyConcurrent, has crud { name: string }
@@ -50,7 +51,7 @@ system Desk {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: dotnet contexts: [C] dataSources: [st] port: 3000  serves: none }
+  deployable api { platform: dotnet contexts: [C] dataSources: [st] port: 3000  serves: none  auth: required }
 }
 
 language Domain {

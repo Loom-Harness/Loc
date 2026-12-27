@@ -48,6 +48,7 @@ import { anchors as roles } from "./code-docs/roles.js";
 import { anchors as routes } from "./code-docs/routes.js";
 import { anchors as sensitivity } from "./code-docs/sensitivity.js";
 import { anchors as snapshot } from "./code-docs/snapshot.js";
+import { anchors as store } from "./code-docs/store.js";
 import { anchors as system } from "./code-docs/system.js";
 import { anchors as tenancy } from "./code-docs/tenancy.js";
 import { anchors as testing } from "./code-docs/testing.js";
@@ -55,6 +56,7 @@ import { anchors as timer } from "./code-docs/timer.js";
 import { anchors as transaction } from "./code-docs/transaction.js";
 import { anchors as types } from "./code-docs/types.js";
 import { anchors as ui } from "./code-docs/ui.js";
+import { anchors as withBlock } from "./code-docs/with.js";
 import { anchors as workflow } from "./code-docs/workflow.js";
 
 /** GitHub's heading-anchor rule: lowercase, drop everything but letters,
@@ -89,6 +91,7 @@ export const CODE_DOCS_FAMILIES = {
   parts,
   names,
   workflow,
+  with: withBlock,
   transaction,
   "append-only": appendOnly,
   observe,
@@ -104,6 +107,7 @@ export const CODE_DOCS_FAMILIES = {
   migration,
   sensitivity,
   snapshot,
+  store,
   routes,
   system,
   backends,
@@ -142,6 +146,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...parts,
   ...names,
   ...workflow,
+  ...withBlock,
   ...transaction,
   ...observe,
   ...appendOnly,
@@ -157,6 +162,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...migration,
   ...sensitivity,
   ...snapshot,
+  ...store,
   ...routes,
   ...system,
   ...backends,

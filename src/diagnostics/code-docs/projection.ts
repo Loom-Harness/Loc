@@ -5,6 +5,7 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.query-answer-misuse": "13-workflows.md#send",
   "loom.query-send-cycle": "13-workflows.md#send",
   "loom.instance-read-placement": "13-workflows.md#body-vocabulary",
   "loom.instance-read-unpaged": "13-workflows.md#body-vocabulary",
@@ -30,6 +31,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.projection-key-assign": "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.projection-accumulate-optional":
     "10-repositories-and-queries.md#folded--keyed-by--one-event",
+  "loom.projection-shared-field": "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.projection-field-no-start": "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.projection-select-optional": "10-repositories-and-queries.md#query-time--from--select-",
   "loom.projection-select-duration": "04-type-system.md#duration--expression-only",

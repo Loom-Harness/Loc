@@ -1462,6 +1462,20 @@
       "seq": 55,
       "method": "POST",
       "path": "/api/jobs/{id}/pick",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/jobs/{id}/pick",
+        "instance": "/api/jobs/{id}/pick",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "POST",
+      "path": "/api/jobs/{id}/pick",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
@@ -1473,14 +1487,28 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 57,
       "method": "POST",
       "path": "/api/jobs/{id}/pick",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 57,
+      "seq": 58,
+      "method": "POST",
+      "path": "/api/jobs/{id}/pick_inner",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/jobs/{id}/pick_inner",
+        "instance": "/api/jobs/{id}/pick_inner",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 59,
       "method": "POST",
       "path": "/api/jobs/{id}/pick_inner",
       "status": 403,
@@ -1494,14 +1522,28 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 60,
       "method": "POST",
       "path": "/api/jobs/{id}/pick_inner",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 59,
+      "seq": 61,
+      "method": "POST",
+      "path": "/api/jobs/{id}/pick_lines",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/jobs/{id}/pick_lines",
+        "instance": "/api/jobs/{id}/pick_lines",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 62,
       "method": "POST",
       "path": "/api/jobs/{id}/pick_lines",
       "status": 403,
@@ -1515,14 +1557,28 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 63,
       "method": "POST",
       "path": "/api/jobs/{id}/pick_lines",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 61,
+      "seq": 64,
+      "method": "POST",
+      "path": "/api/jobs/{id}/pick_backup",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/jobs/{id}/pick_backup",
+        "instance": "/api/jobs/{id}/pick_backup",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 65,
       "method": "POST",
       "path": "/api/jobs/{id}/pick_backup",
       "status": 403,
@@ -1536,14 +1592,28 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 66,
       "method": "POST",
       "path": "/api/jobs/{id}/pick_backup",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 63,
+      "seq": 67,
+      "method": "POST",
+      "path": "/api/jobs/{id}/pick_named",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/jobs/{id}/pick_named",
+        "instance": "/api/jobs/{id}/pick_named",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 68,
       "method": "POST",
       "path": "/api/jobs/{id}/pick_named",
       "status": 403,
@@ -1557,14 +1627,28 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 69,
       "method": "POST",
       "path": "/api/jobs/{id}/pick_named",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 65,
+      "seq": 70,
+      "method": "POST",
+      "path": "/api/jobs/{id}/rebox",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/jobs/{id}/rebox",
+        "instance": "/api/jobs/{id}/rebox",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 71,
       "method": "POST",
       "path": "/api/jobs/{id}/rebox",
       "status": 403,
@@ -1578,7 +1662,7 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 72,
       "method": "POST",
       "path": "/api/jobs/{id}/rebox",
       "status": 204,

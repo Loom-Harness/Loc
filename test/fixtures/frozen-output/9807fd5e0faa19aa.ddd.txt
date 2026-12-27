@@ -1,5 +1,6 @@
 system Acme {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     context Ops has handlers {
       aggregate Tech is optimisticallyConcurrent, has crud { name: string }

@@ -242,6 +242,9 @@ export const messages = {
     `'${p.record}' as its wire record, which carries fields only — no frontend can call ` +
     `'${p.member}()' on it.  Expose the value as a \`derived\` field (derived fields ship on ` +
     `the wire), or compute it in the ui from the record's fields.`,
+  "loom.unknown-member#not-answered": (p: { member: unknown; response: unknown }) =>
+    `'${p.member}' is not in '${p.response}', so the api never sends it and a ui cannot read it.  ` +
+    `Read a field the response carries, or answer the value from a query handler.`,
   "loom.unknown-method": (p: {
     member: unknown;
     shape: unknown;
@@ -499,6 +502,9 @@ export const messages = {
   "loom.parse-error#reserved-name": (p: { found: unknown; expected: unknown }) =>
     `'${p.found}' is a Loom keyword, so it cannot be used as a ${p.expected} here. ` +
     `Rename it — '${p.found}Ref' or a domain-specific synonym.`,
+  "loom.parse-error#built-in-name": (p: { found: unknown }) =>
+    `'${p.found}' is a declaration Loom provides, so a model cannot declare it. To use the built-in, delete ` +
+    `this declaration; to keep your own, give it another name, such as 'App${p.found}'.`,
   "loom.parse-error#ignoring-on-aggregate": () =>
     "'ignoring' cannot sit on an aggregate: a capability applies to every row of it. Write " +
     "the clause on the one statement that needs it — a read ('<Aggregate>.all(C) ignoring X') or a " +
@@ -544,6 +550,9 @@ export const messages = {
   // below.  Say the order (`src/language/parse-errors.ts`).
   "loom.parse-error#bare-condition": (p: { keyword: unknown }) =>
     `The condition of '${p.keyword}' ends at the first \`{\`, which opens the body, so it cannot hold a bare \`a ? b : c\`, \`match { … }\`, lambda or \`Name { … }\`. Put that part in parentheses, as in \`${p.keyword} (a ? b : c) { … }\`.`,
+  "loom.parse-error#sort-text":
+    `'sort:' takes the fields of a repository read ('Order.all(Open, sort: [code desc])'), not a text. ` +
+    `A call on an api sorts its page with 'sortKey:' (the field's name) and 'sortDir:' ("asc" or "desc").`,
   "loom.parse-error#declared-find":
     "There is no `find` declaration. Name the condition with `criterion <Name>(…) of <Aggregate> = …` " +
     "and read through the aggregate in a body: `<Aggregate>.find(<Name>(…))` for one row, " +

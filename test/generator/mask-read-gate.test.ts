@@ -11,6 +11,7 @@ const source = (platform: string) => `
 system S {
   roles { hr }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sub {
     context C has handlers {
       aggregate Driver has crud { name: string  ssn: string mask unless currentUser.role == hr }

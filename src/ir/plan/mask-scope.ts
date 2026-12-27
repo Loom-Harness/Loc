@@ -138,3 +138,31 @@ export function maskScope(
   };
   return scope;
 }
+
+/** The context of `contexts`, one system's, that declares `owner`, `ctx` first:
+ *  an `exists` may read a row of another one. */
+export function homeOf(
+  owner: string,
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): BoundedContextIR {
+  const declares = (c: BoundedContextIR): boolean =>
+    [...c.aggregates.flatMap((a) => [a, ...a.parts]), ...c.valueObjects].some(
+      (h) => h.name === owner,
+    );
+  return declares(ctx) ? ctx : (contexts.find(declares) ?? ctx);
+}
+
+/** The mask scope of whichever context declares an owner (`homeOf`). */
+export function scopesOf(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): (owner: string) => MaskScope {
+  const known = new Map<BoundedContextIR, MaskScope>();
+  return (owner) => {
+    const home = homeOf(owner, ctx, contexts);
+    const scope = known.get(home) ?? maskScope(home);
+    known.set(home, scope);
+    return scope;
+  };
+}

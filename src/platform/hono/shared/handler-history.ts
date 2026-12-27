@@ -145,7 +145,8 @@ export function handlerAnnouncer(
     ],
     wrap: (target) => ({
       ...target,
-      saveBefore: (entries, indent) => savesLines(entries, plan.early, indent),
+      saveBefore: (entries, indent, st) =>
+        savesLines(entries, (e) => plan.early(st, e.name), indent),
       // Each block's saves are rendered into its body.
       forEach: (st, indent, body) =>
         target.forEach(st, indent, saved(body, st.body, st.savesPerIteration, indent)),

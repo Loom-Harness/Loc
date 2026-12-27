@@ -68,6 +68,8 @@ export const USER_VISIBLE_SLOTS: Record<string, readonly UserVisibleSlot[]> = {
   Nav: [{ role: "navAria", kind: "named", name: "label" }],
   NavSection: [{ role: "navSection", kind: "positional", index: 0 }],
   NavLink: [{ role: "navLink", kind: "named", name: "label" }],
+  // The download link's text, in place of the file's own name.
+  FileLink: [{ role: "fileLinkLabel", kind: "named", name: "label" }],
   // `Icon`'s `label:` is an ACCESSIBLE NAME, not visible text — a
   // meaning-bearing glyph opts out of decorative-by-default with it and becomes
   // a named `role="img"`.  A user-AUDIBLE string is still a user-visible slot:
