@@ -92,6 +92,7 @@ import {
   unshadowShell,
 } from "./shadowing.js";
 import { indentJsx } from "./shared/args.js";
+import { reactStateSetter } from "./state-setter.js";
 import { CLOCK_READ_JS, tsxTarget } from "./tsx-target.js";
 
 /** Map each aggregate-typed param to its aggregate name, so the
@@ -1791,7 +1792,7 @@ function renderUseState(
   cells: StateTypes | undefined,
   scope: InitScope,
 ): string {
-  const setter = "set" + field.name[0]!.toUpperCase() + field.name.slice(1);
+  const setter = reactStateSetter(field.name);
   const tsType = cells ? cells.cell(field) : stateTypeAsTsString(field.type);
   const init =
     field.init !== undefined

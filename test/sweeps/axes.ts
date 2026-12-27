@@ -482,12 +482,18 @@ const PAGE_ACTIONS: Readonly<Record<string, string>> = {
 };
 
 export function pageCells(): Cell[] {
-  const cell = (id: string, pages: string, field = ""): Cell => ({
+  const cell = (
+    id: string,
+    pages: string,
+    field = "",
+    more: { body?: string; routes?: string } = {},
+  ): Cell => ({
     id: `page/${id}`,
     source: `${system({
       ui: true,
       pages,
-      body: `error Taken { why: string } aggregate H is optimisticallyConcurrent has crud { name: string ${field} operation rename(to: string): H or Taken { if to == "" { fail Taken { why: "empty" } } name := to return this } }`,
+      body: `error Taken { why: string } aggregate H is optimisticallyConcurrent has crud { name: string ${field} operation rename(to: string): H or Taken { if to == "" { fail Taken { why: "empty" } } name := to return this } } ${more.body ?? ""}`,
+      ...(more.routes ? { routes: more.routes } : {}),
     })}\nlanguage L { term H { plural: Hs } }`,
   });
   const at = (body: string): string => `page P(id: H id) { route: "/p/:id" ${body} }`;
@@ -514,7 +520,33 @@ export function pageCells(): Cell[] {
       );
     }),
   );
-  return [...slots, ...actions, ...props];
+  // The setter of `state { n }` stands aside for a page's or a component's own `setN`.
+  const setters = cell(
+    "names.setter",
+    `component Pick(setM: int) { state { m: int = 0 } action go() { m := m + setM } body: Button { "p", onClick: go } }
+     ${at(`state { n: int = 0  setT: int = 0  s: string = ""  lit: bool = false  pw: string = ""  memo: string = ""  open: bool = false }
+       derived setPw: int = n + 1
+       action setN(v: int) { n := v }
+       action setLit() { lit := !lit  setT := setT + 1  open := true }
+       action keep(setMemo: string) { memo := setMemo }
+       action all() { setN(setPw)  keep("x") }
+       body: Stack { NumberField { "N", bind: n }, Field { "S", bind: s }, Toggle { "On", bind: lit }, PasswordField { "Pw", bind: pw }, MultilineField { "M", bind: memo }, Button { "a", onClick: setLit }, Button { "b", onClick: all }, Pick { setM: 3 }, Modal { open: open, title: "x", Text { "in" } } }`)}`,
+  );
+  // What a page holds for a slot of a route's URL, a page's own parameter included.
+  const routed = ["int", "decimal", "money", "bool", "string", "guid", "date"].map((type) =>
+    cell(
+      `route.${type}`,
+      `page Own(k: ${type}) { route: "/own/:k" body: QueryView { of: A.byPath(k: k), data: n => Text { \`{n}\` } } }
+       component Read(k: ${type}, h: H id) { body: Stack { QueryView { of: A.byPath(k: k), data: n => Text { \`{n}\` } }, QueryView { of: A.byQuery(h: h, k: k), data: n => Text { \`{n}\` } } } }
+       ${at("body: QueryView { of: A.getHById(id: id), data: r => Read { k: r.f, h: r.id } }")}`,
+      `f: ${type}`,
+      {
+        body: `queryHandler ByPath(k: ${type}): int { return 1 } queryHandler ByQuery(h: H id, k: ${type}): int { return 1 }`,
+        routes: 'route GET "/by-path/{k}" -> C.ByPath route GET "/by-query/{h}" -> C.ByQuery',
+      },
+    ),
+  );
+  return [...slots, ...actions, ...props, setters, ...routed];
 }
 
 export const storageCells = (): Cell[] => typed("storage", STORAGE);
