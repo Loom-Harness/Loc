@@ -126,6 +126,37 @@ export function wrapBraced(prefix: string, items: string[]): string {
   return `${prefix}{\n${indent(items.join(",\n"))}\n}`;
 }
 
+/** The condition of a gate or an `if`, which a body's `{` follows.  The grammar
+ *  takes `CondExpr` there, so a condition that holds a ternary, a `match`, a
+ *  lambda or a `Name { … }` outside its own parentheses prints in parentheses. */
+export function printCond(node: Expression): string {
+  return fitsCond(node) ? printExpr(node) : `(${printExpr(node)})`;
+}
+
+function fitsCond(e: Expression): boolean {
+  switch (e.$type) {
+    case "TernaryExpr":
+    case "MatchExpr":
+    case "Lambda":
+    case "BuilderCall":
+    case "ObjectLit":
+    case "CanExpr":
+      return false;
+    case "BinaryChain":
+      return fitsCond(e.head) && e.rest.every(fitsCond);
+    case "UnaryExpr":
+      return fitsCond(e.operand);
+    case "PostfixChain":
+      return fitsCond(e.head);
+    case "WithExpr":
+      return fitsCond(e.value);
+    case "ExistsExpr":
+      return fitsCond(e.where);
+    default:
+      return true;
+  }
+}
+
 export function printExpr(node: Expression): string {
   switch (node.$type) {
     case "StringLit":

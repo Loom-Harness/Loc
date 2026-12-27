@@ -37,9 +37,9 @@ import type {
   TypeIR,
   UiApiParamIR,
 } from "../../ir/types/loom-ir.js";
-import { walkStmtDeep, walkStmtExprsDeep } from "../../ir/util/walk.js";
+import { walkStmtExprsDeep, walkStmtsDeep } from "../../ir/util/walk.js";
 import { lines } from "../../util/code-builder.js";
-import { kebabFile, snake, upperFirst } from "../../util/naming.js";
+import { upperFirst } from "../../util/naming.js";
 import { storeStorageKey } from "../../util/system-namespace.js";
 import { storeFieldInitJs } from "../_frontend/store-field-init.js";
 import type { LoadedPack } from "../_packs/loader.js";
@@ -51,6 +51,7 @@ import {
 } from "../_walker/js-target-helpers.js";
 import { addImportToMap } from "../_walker/render-primitive.js";
 import { innerNames } from "../_walker/shared/store-reads.js";
+import type { StateNow } from "../_walker/state-now.js";
 import type { LiveWalkerTarget, StateRef } from "../_walker/target.js";
 import {
   awaitingActions,
@@ -96,39 +97,91 @@ function initIsTypeZero(field: StateFieldIR): boolean {
  *  `s.lines` (the `set` callback's draft).  Everything else throws — a store
  *  action body is restricted (state writes + store-action calls + lets), so
  *  the markup / api / match seams are unreachable. */
-/** Stands for the object a store's own field is read off until the statement
- *  is placed: the `set` callback's draft `s` in a write, the store's current
- *  state (`get()`) everywhere else.  A NUL can appear in no rendered source
- *  text. */
-const OWN_STATE = "\u0000state";
-
 function zustandTarget(): LiveWalkerTarget {
   // Spread the real TSX target and override ONLY the state seam, so the store
   // action body lowers byte-for-byte like a page action everywhere else (lets,
   // store-action calls, expressions) and diverges solely at the write.
   return {
     ...tsxTarget,
-    // A store module binds no selector locals: another action (of this store
-    // or another) and a store field are read off that store's current state.
-    renderStoreMember(storeName: string, member: string): string {
-      return `${storeHookName(storeName)}.getState().${member}`;
-    },
-    renderSiblingAction(name: string): string {
-      return `${OWN_STATE}.${name}`;
-    },
     // Inside a `set((s) => ({ … }))` callback the current value reads off the
     // draft `s`; `emitStmt` only reads state in the `+=`/`-=` compound path.
     renderStateRead(ref: StateRef): string {
-      return `${OWN_STATE}.${ref.name}`;
+      return `s.${ref.name}`;
     },
     renderStateWrite(ref: StateRef, value: string): string {
       // Reference `s` only when the value does (a plain `:=` ignores the draft);
       // an unused arrow param would trip lint, so pick `() =>` vs `(s) =>`.
-      const param = value.includes(OWN_STATE) ? "(s)" : "()";
-      return `set(${param} => ({ ${ref.name}: ${value.replaceAll(OWN_STATE, "s")} }))`;
+      const param = value.includes("s.") ? "(s)" : "()";
+      return `set(${param} => ({ ${ref.name}: ${value} }))`;
     },
   };
 }
+
+/** `store` with each bare call of its own action spelled `<Store>.<action>`, as
+ *  a call from outside is. */
+function withQualifiedCalls(store: StoreIR, awaiting: ReadonlySet<string>): StoreIR {
+  const copy = structuredClone(store);
+  for (const a of copy.actions)
+    for (const top of a.body)
+      walkStmtsDeep(top, (s) => {
+        if (s.kind !== "call" || s.target !== "action") return;
+        // An action that awaits is a local of its own hook.
+        if (s.name === a.name && awaiting.has(`${store.name}.${a.name}`)) return;
+        s.target = "store-action";
+        s.store = store.name;
+        if (awaiting.has(`${store.name}.${s.name}`)) s.awaits = true;
+      });
+  return copy;
+}
+
+/** The same on a live design pack.  A write reads the store's fields off the
+ *  draft its `set` callback is given; every other statement asks the store, so
+ *  both see what the statements before them wrote. */
+function liveStoreTarget(own: string, i18nPrefix: string | undefined) {
+  let drafts = false;
+  let reads = 0;
+  const read = (name: string): string => {
+    reads++;
+    return drafts ? `s.${name}` : `get().${name}`;
+  };
+  const write = (value: string): string => `set((${reads > 0 ? "s" : ""}) => (${value}))`;
+  const target: LiveWalkerTarget = {
+    ...tsxTarget,
+    renderStateRead: (ref) => read(ref.name),
+    renderStateWrite: (ref, value) => write(`{ ${ref.name}: ${value} }`),
+    renderStateUpdate: undefined,
+    renderNestedStateWrite: (segments, value) => {
+      let next = value;
+      for (let i = segments.length - 1; i >= 1; i--) {
+        next = `{ ...${read(segments.slice(0, i).join("."))}, ${segments[i]!}: ${next} }`;
+      }
+      return write(`{ ${segments[0]!}: ${next} }`);
+    },
+  };
+  return {
+    target,
+    render(action: ActionIR, ctx: WalkContext): string {
+      Object.assign(ctx, {
+        target,
+        stateNow: NO_CELLS,
+        storeCallNow: {
+          own,
+          render: (store: string, name: string) =>
+            store === own ? `get().${name}` : `${storeHookName(store)}.getState().${name}`,
+        },
+        ...(i18nPrefix === undefined ? {} : { i18nPrefix }),
+      });
+      const stmts = action.body.map((s) => {
+        drafts = s.kind === "assign" || s.kind === "add" || s.kind === "remove";
+        reads = 0;
+        return emitStmt(s, ctx);
+      });
+      return storeActionProperty(action, stmts);
+    },
+  };
+}
+
+const NO_CELLS: StateNow = { cells: new Set(), derived: new Map() };
 
 /** Build the minimal `WalkContext` an action-body `emitStmt` needs, with the
  *  store's own fields registered as `stateNames` (so a bare `lines := …`
@@ -138,6 +191,7 @@ function zustandTarget(): LiveWalkerTarget {
 function storeActionCtx(
   fieldNames: ReadonlySet<string>,
   paramNames: ReadonlySet<string>,
+  usedStores: Map<string, Set<string>> = new Map(),
 ): WalkContext {
   return {
     target: zustandTarget(),
@@ -169,7 +223,7 @@ function storeActionCtx(
     collectedTestids: new Set(),
     usesCodeBlock: false,
     usesFileUpload: false,
-    usedStores: new Map(),
+    usedStores,
   };
 }
 
@@ -190,6 +244,7 @@ function storeHookTarget(hook: string): LiveWalkerTarget {
   return {
     ...tsxTarget,
     renderStateRead: (ref) => `${hook}.getState().${ref.name}`,
+    renderStateUpdate: undefined,
     renderStateWrite: (ref, value) => `${hook}.setState({ ${ref.name}: ${value} })`,
     renderNestedStateWrite: (segments, value) => {
       let next = value;
@@ -209,12 +264,13 @@ function storeHooks(
   scope: StoreHookScope,
   cells: StateTypes,
   i18nPrefix: string | undefined,
+  /** The stores the module names, by the members it needs of each. */
+  used: Map<string, Set<string>>,
 ): { imports: string[]; hooks: string[] } {
   const waiting = store.actions.filter((a) => scope.awaiting.has(`${store.name}.${a.name}`));
   if (waiting.length === 0) return { imports: [], hooks: [] };
   const fieldNames = new Set(store.state.map((f) => f.name));
   const imports = new Map<string, Set<string>>();
-  const storeModules: string[] = [];
   const hooks: string[] = [];
   for (const action of waiting) {
     const reserved = new Set([action.name, ...action.params.map((p) => p.name)]);
@@ -228,6 +284,7 @@ function storeHooks(
       imports,
       payloadType: (t) => cells.value(t),
       storeReserved: reserved,
+      stateNow: NO_CELLS,
       ...(i18nPrefix === undefined ? {} : { i18nPrefix }),
     };
     const handler = renderActionHandlers([action], new Set([action.name]), ctx);
@@ -244,11 +301,10 @@ function storeHooks(
       })),
     );
     for (const b of ctx.dataBindings.values()) addImportToMap(imports, b.importFrom, b.hookName);
-    const own = ctx.usedStores?.get(store.name);
     const stores = renderStoreWiring(ctx.usedStores, "../", reserved);
-    const others = new Map([...(ctx.usedStores ?? [])].filter(([name]) => name !== store.name));
-    if (own) storeModules.push(...renderStoreWiring(others, "../", reserved).imports.split("\n"));
-    else storeModules.push(...stores.imports.split("\n"));
+    for (const [name, members] of ctx.usedStores ?? []) {
+      used.set(name, new Set([...(used.get(name) ?? []), ...members]));
+    }
     const runs = awaitingActions([action], (s, a) => storeMemberLocal(s, a, reserved))
       .get(action.name)!
       .filter((n) => n !== action.name);
@@ -270,12 +326,9 @@ function storeHooks(
     );
   }
   return {
-    imports: [
-      ...[...imports].map(
-        ([from, names]) => `import { ${[...names].sort().join(", ")} } from "${from}";`,
-      ),
-      ...new Set(storeModules.filter(Boolean)),
-    ],
+    imports: [...imports].map(
+      ([from, names]) => `import { ${[...names].sort().join(", ")} } from "${from}";`,
+    ),
     hooks,
   };
 }
@@ -283,17 +336,16 @@ function storeHooks(
 /** Render one store action as a Zustand action property:
  *  `add: (l) => set((s) => ({ lines: [...s.lines, l] }))`.  A single-statement
  *  body renders inline; a multi-statement body uses a block + `set` per write. */
-function renderStoreAction(
-  action: ActionIR,
-  fieldNames: ReadonlySet<string>,
-  i18nPrefix: string | undefined,
-): string {
-  const paramNames = new Set(action.params.map((p) => p.name));
-  const ctx = storeActionCtx(fieldNames, paramNames);
-  if (i18nPrefix !== undefined) ctx.i18nPrefix = i18nPrefix;
+function renderStoreAction(action: ActionIR, fieldNames: ReadonlySet<string>): string {
+  const ctx = storeActionCtx(fieldNames, new Set(action.params.map((p) => p.name)));
+  return storeActionProperty(
+    action,
+    action.body.map((s) => emitStmt(s, ctx)),
+  );
+}
+
+function storeActionProperty(action: ActionIR, stmts: readonly string[]): string {
   const param = action.params[0]?.name ?? "";
-  // What is left outside a `set` callback: a `let`, a call and its arguments.
-  const stmts = action.body.map((s) => emitStmt(s, ctx).replaceAll(OWN_STATE, "get()"));
   if (stmts.length === 1) {
     // Single write/call — drop the trailing `;` so it reads as an arrow value.
     const single = stmts[0]!.replace(/;\s*$/, "");
@@ -453,7 +505,7 @@ function encodeFieldToParam(field: StateFieldIR): string {
  *     via a typed untrusted-input decoder, and mirror every change back with
  *     `history.replaceState`, re-decoding on `popstate`. */
 export function renderZustandStoreModule(
-  declared: StoreIR,
+  source: StoreIR,
   namespace: string,
   /** The cell types of a live design pack; a frozen one spells its own. */
   cells?: StateTypes,
@@ -464,8 +516,12 @@ export function renderZustandStoreModule(
   /** The store is opened once the user is known (`src/auth/own-stores.ts`). */
   opensLater = false,
 ): string {
+  const declared = cells ? withQualifiedCalls(source, scope?.awaiting ?? new Set()) : source;
+  const used = new Map<string, Set<string>>();
   const { imports, hooks } =
-    scope && cells ? storeHooks(declared, scope, cells, i18nPrefix) : { imports: [], hooks: [] };
+    scope && cells
+      ? storeHooks(declared, scope, cells, i18nPrefix, used)
+      : { imports: [], hooks: [] };
   // An action that awaits is a hook beside the store and no member of it.
   const store = scope
     ? {
@@ -473,15 +529,17 @@ export function renderZustandStoreModule(
         actions: declared.actions.filter((a) => !scope.awaiting.has(`${declared.name}.${a.name}`)),
       }
     : declared;
-  const module = renderStoreMembers(store, namespace, cells, i18nPrefix, opensLater);
+  const module = renderStoreMembers(store, namespace, cells, i18nPrefix, used, opensLater);
   if (!cells) return module;
   const [first, ...rest] = module.split("\n");
   const decimal = hooks.some((h) => /\bDecimal\b/.test(h)) && !module.includes('from "decimal.js"');
+  used.delete(declared.name);
   const file = [
     first,
     ...(decimal ? [`import Decimal from "decimal.js";`] : []),
     // The members may import the texts' `t` already.
     ...imports.filter((i) => !rest.includes(i)),
+    ...renderStoreWiring(used, "../").imports.split("\n").filter(Boolean),
     ...rest,
     ...hooks.flatMap((h, i) => (i === 0 ? [h] : ["", h])),
   ].join("\n");
@@ -496,6 +554,8 @@ function renderStoreMembers(
   namespace: string,
   cells: StateTypes | undefined,
   i18nPrefix: string | undefined,
+  /** The stores the module names, by the members it needs of each. */
+  used: Map<string, Set<string>>,
   opensLater: boolean,
 ): string {
   const fieldNames = new Set(store.state.map((f) => f.name));
@@ -515,9 +575,12 @@ function renderStoreMembers(
   ];
   const revivesMoney = moneyKeys.length > 0;
   const needsDecimal = revivesMoney || cells?.decimal === true;
-  const actionEntries = store.actions.map(
-    (a) => `  ${renderStoreAction(a, fieldNames, i18nPrefix)},`,
-  );
+  const live = cells ? liveStoreTarget(store.name, i18nPrefix) : undefined;
+  const actionEntries = store.actions.map((a) => {
+    const ctx = storeActionCtx(fieldNames, new Set(a.params.map((p) => p.name)), used);
+    return `  ${live ? live.render(a, ctx) : renderStoreAction(a, fieldNames)},`;
+  });
+  const creator = actionEntries.some((a) => /\bget\(\)\./.test(a)) ? "(set, get)" : "(set)";
   const translates = i18nPrefix !== undefined && storeHoldsText(store);
   const recordImports =
     [cells?.imports("../").trimEnd(), translates ? 'import { t } from "../i18n";' : undefined]
@@ -533,7 +596,7 @@ function renderStoreMembers(
       recordImports,
       interfaceLines,
       actionEntries,
-      otherStoreImports(store),
+      creator,
     );
   }
 
@@ -560,7 +623,6 @@ function renderStoreMembers(
       `import { persist, createJSONStorage } from "zustand/middleware";`,
       needsDecimal ? `import Decimal from "decimal.js";` : undefined,
       recordImports,
-      ...otherStoreImports(store),
       "",
       `// Shared client-side state container generated from \`store ${store.name}\`.`,
       `// Persisted to ${backing} (\`persist: ${store.lifetime === "persistLocal" ? "local" : "session"}\`) — survives ${store.lifetime === "persistLocal" ? "a browser restart" : "reload, cleared with the tab"}.`,
@@ -570,7 +632,7 @@ function renderStoreMembers(
       "",
       `export const ${hook} = create<${stateType}>()(`,
       `  persist(`,
-      `    ${accessorsOf(actionEntries)} => ({`,
+      `    ${creator} => ({`,
       ...bodyEntries.map((l) => `    ${l}`),
       `    }),`,
       `    {`,
@@ -591,7 +653,6 @@ function renderStoreMembers(
     `import { create } from "zustand";`,
     needsDecimal ? `import Decimal from "decimal.js";` : undefined,
     recordImports,
-    ...otherStoreImports(store),
     "",
     `// Shared client-side state container generated from \`store ${store.name}\`.`,
     `// In-memory (\`persist: memory\`, the default) — survives navigation, dies on reload.`,
@@ -599,7 +660,7 @@ function renderStoreMembers(
     ...interfaceLines,
     `}`,
     "",
-    `export const ${hook} = create<${stateType}>(${accessorsOf(actionEntries)} => ({`,
+    `export const ${hook} = create<${stateType}>(${creator} => ({`,
     ...bodyEntries,
     `}));`,
     "",
@@ -616,7 +677,7 @@ function renderUrlStoreModule(
   recordImports: string | undefined,
   interfaceLines: string[],
   actionEntries: string[],
-  storeImports: readonly string[],
+  creator: string,
 ): string {
   const stateFieldNames = store.state.map((f) => f.name);
   const stateSlice = `Pick<${stateType}, ${stateFieldNames.map((n) => JSON.stringify(n)).join(" | ")}>`;
@@ -624,7 +685,6 @@ function renderUrlStoreModule(
     `import { create } from "zustand";`,
     needsDecimal ? `import Decimal from "decimal.js";` : undefined,
     recordImports,
-    ...storeImports,
     "",
     `// Shared client-side state container generated from \`store ${store.name}\`.`,
     `// Synced to the URL query string (\`persist: url\`) — shareable, deep-linkable,`,
@@ -649,7 +709,7 @@ function renderUrlStoreModule(
     `  window.history.replaceState(null, "", qs ? \`?\${qs}\` : window.location.pathname);`,
     `}`,
     "",
-    `export const ${hook} = create<${stateType}>(${accessorsOf(actionEntries)} => ({`,
+    `export const ${hook} = create<${stateType}>(${creator} => ({`,
     `  ...decodeFromUrl(),`,
     ...actionEntries,
     `}));`,
@@ -662,31 +722,4 @@ function renderUrlStoreModule(
     `}`,
     "",
   );
-}
-
-/** The imports of the other stores an action calls or reads; this store's own
- *  state is in scope already. */
-function otherStoreImports(store: StoreIR): string[] {
-  const names = new Set<string>();
-  for (const action of store.actions) {
-    for (const stmt of action.body) {
-      walkStmtDeep(stmt, (s) => {
-        if (s.kind === "call" && s.target === "store-action" && s.store) names.add(s.store);
-      });
-      walkStmtExprsDeep(stmt, (e) => {
-        if (e.kind === "ref" && e.refKind === "store-field" && e.storeName) names.add(e.storeName);
-        if (e.kind === "call" && e.callKind === "store-action") names.add(e.storeAction.store);
-      });
-    }
-  }
-  names.delete(store.name);
-  return [...names]
-    .sort()
-    .map((name) => `import { ${storeHookName(name)} } from "./${kebabFile(snake(name))}";`);
-}
-
-/** The parameters of the store's initializer: `get` is bound only where an
- *  action reads it (`noUnusedParameters`). */
-function accessorsOf(actionEntries: readonly string[]): string {
-  return actionEntries.some((e) => /(^|[^\w.])get\(\)\./.test(e)) ? "(set, get)" : "(set)";
 }

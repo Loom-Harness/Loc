@@ -47,6 +47,7 @@ import {
 import { envForNode } from "../type-system.js";
 import { typingFor } from "../typing/shared.js";
 import { changeableDecl } from "../typing/ty.js";
+import { contextValueObjects } from "../ui-value-object.js";
 import { collectApiCallSites } from "./api-call-refs.js";
 
 /** One token to rewrite when the target takes a new name. */
@@ -205,8 +206,13 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
       const built =
         projectDecl(node, node.type, "EntityPart") ??
         projectDecl(node, node.type, "ValueObject") ??
-        projectDecl(node, node.type, "PayloadDecl");
-      if (built === target && node.type === name) push(at(node, "type"));
+        projectDecl(node, node.type, "PayloadDecl") ??
+        contextValueObjects(node).at(0);
+      if (built === target)
+        push(
+          at(node, "type"),
+          node.type.replace(/[^.]*$/, () => newName),
+        );
       for (const entry of node.entries)
         if (built && entry.name === name && memberNamed(built, name) === target)
           push(at(entry, "name"));

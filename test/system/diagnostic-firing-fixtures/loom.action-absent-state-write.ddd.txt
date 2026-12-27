@@ -1,0 +1,18 @@
+valueObject Place { row: string  number: int }
+system S {
+  subdomain D { context C has handlers { aggregate Seat has crud { name: string } } }
+  api SeatApi has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node, contexts: [C], dataSources: [st], serves: SeatApi, port: 3000 }
+  ui WebApp {
+    page Move {
+      route: "/move"
+      state { place: Place }
+      action move() { place.row := "B" }
+      body: Button { "Move", onClick: move }
+    }
+  }
+  deployable web { platform: web, design: shadcn, targets: api, ui: WebApp, port: 3001 }
+}
+language Domain { term Seat { plural: Seats } }

@@ -269,7 +269,7 @@ function UpdateOrderDialog({ mutation, id, record }: { mutation: ReturnType<type
 }
 
 export default function OrderDetail() {
-  const { id } = useParams<{ id: string }>();
+  const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const order = useOrderById(id);
   const deleteOrder = useDeleteOrder();

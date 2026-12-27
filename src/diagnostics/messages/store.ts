@@ -34,7 +34,7 @@ export const messages = {
   "loom.store-init-not-constant": (p: { name: unknown; kind: unknown }) =>
     `field '${p.name}': its initializer is not a constant (a \`${p.kind}\` expression).  ` +
     `A store field is initialised once, when the store is created, so its default ` +
-    `may use only literals, lists, operators, \`? :\`, enum values and \`string(…)\` — ` +
+    `may use only literals, lists, operators, \`? :\`, enum values, \`string(…)\` and value objects of those — ` +
     `set anything else from a store action instead.`,
   "loom.store-action-view-effect": (p: { where: unknown; name: unknown; sName: unknown }) =>
     `action '${p.name}': \`${p.sName}(…)\` is a view-scoped effect — ` +

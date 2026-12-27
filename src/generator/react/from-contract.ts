@@ -86,6 +86,7 @@ import {
 import { kitFile } from "../_kit/kit.js";
 import { loadPack, resolvePackDir } from "../_packs/loader-fs.js";
 import { packChromeCatalog } from "../_packs/pack-chrome.js";
+import { isBuiltinFrozenPack } from "../_packs/pack-defects.js";
 import { requireDesign } from "../_packs/require-design.js";
 import { emitShellFiles, emitShellGlobs } from "../_packs/shell-emits.js";
 import { ROUTER_PACKAGE } from "../_packs/stack-runtime.js";
@@ -583,6 +584,8 @@ export function generateReactFromContract(
     }
     out.set(DRAFT_PARAMS_PATH, draftParamsTs(host.dedupesRequests === true));
     out.set(WRITE_PATH, WRITE_TS);
+    if ([...out.values()].some((text) => text.includes('/platform/use-cell"')))
+      out.set("src/platform/use-cell.ts", kitFile("react", "src/platform/use-cell.ts"));
   }
   out.set("src/logger.ts", kitFile("react", "src/logger.ts"));
   // The ROOT boundary sits OUTSIDE App.tsx, so it can't reuse the app-shell's
@@ -823,11 +826,14 @@ export function generateReactFromContract(
   // `decimal.js` is conditional in the React package.json — only
   // pulled in when at least one served context uses a money field /
   // expression.  Mirrors the Hono backend's conditional dep gate.
-  // A page's money route parameter is read into a `Decimal` too.
+  // A page or store that spells a `Decimal` of its own (a money route
+  // parameter, a value object with an amount in a state) needs it too.
   const usesMoney =
     contractUsesMoney(contract, contextNames) ||
     uiUsesMoney(ui) ||
-    [...pages.values()].some((c) => c.includes('from "decimal.js"'));
+    [...(isBuiltinFrozenPack(pack.manifest.name) ? pages : out).values()].some((c) =>
+      c.includes('from "decimal.js"'),
+    );
   // Provenance surfaces the co-located lineage sibling on the wire (a
   // `provLineageSchema` field on the provenanced aggregate's response), so the
   // scaffold's `ProvenanceInfo` "?" disclosure has a typed lineage to read.

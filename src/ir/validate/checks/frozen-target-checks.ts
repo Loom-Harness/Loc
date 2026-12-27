@@ -483,6 +483,26 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         source: `${ctx.name}/${p.name}`,
       })),
   },
+  "default:storeValueObject@ui": {
+    label: "a value object as a store field's initial value",
+    ui: (ui) =>
+      ui.stores.flatMap((s) =>
+        s.state
+          .filter((f) => {
+            let builds = false;
+            if (f.init)
+              walkExprDeep(f.init, (e) => {
+                if (e.kind === "call" && e.callKind === "value-object-ctor") builds = true;
+              });
+            return builds;
+          })
+          .map((f) => ({
+            what: `store '${s.name}' field '${f.name}'`,
+            source: ui.name,
+            origin: undefined,
+          })),
+      ),
+  },
   "default:storedEvent@replay": {
     label: "a default on a stored event's field",
     backend: (ctx) => {

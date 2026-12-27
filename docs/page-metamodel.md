@@ -1796,7 +1796,7 @@ VariantStmtArm:  varType=TypeAtom (binding=ID)? '=>' ('{' body+=Statement* '}' |
 Lambda: param=ID '=>' (body=Expression | '{' stmts+=Statement* '}');
 
 // 14. Primitive/component invocation — one brace-form builder call
-BuilderCall:  type=ID '{' (entries+=BuilderEntry (',' entries+=BuilderEntry)* ','?)? '}';
+BuilderCall:  type=ContextQualifiedName '{' (entries+=BuilderEntry (',' entries+=BuilderEntry)* ','?)? '}';
 BuilderEntry: name=LooseName ':' value=Expression | value=Expression;
 
 // 15. `slot` / `action` parameter types

@@ -132,6 +132,11 @@ export async function reactCompileProbe(page, origin) {
   await page.getByTestId("attach-save").click();
   await toast("attached");
 
+  await page.goto(`${origin}/fare`);
+  await say("fare", "A 1", "fare");
+  await page.getByTestId("fare-raise").click();
+  await say("fare", "B 3", "after Raise");
+
   // The error arm of the second context's operation.
   const kiln = await post(origin, "/kilns", { name: "full" });
   await page.goto(`${origin}/claim/${kiln.id}`);

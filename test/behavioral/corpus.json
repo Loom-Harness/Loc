@@ -159,6 +159,14 @@
       "textProbe": "action"
     },
     {
+      "name": "state-now-ui",
+      "ddd": "test/behavioral/state-now-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "state-now"
+    },
+    {
       "name": "upload-time-ui",
       "ddd": "test/behavioral/upload-time-ui.ddd",
       "api": false,

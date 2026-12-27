@@ -36,6 +36,7 @@
 // requirement is FAILING in the Definition-of-Done rollup.
 
 import { actionProbe } from "./action-ui.mjs";
+import { stateNowProbe } from "./state-now-ui.mjs";
 import { applyFrontend } from "./frontend-fixture.mjs";
 import { build } from "esbuild";
 import { execFileSync, spawn } from "node:child_process";
@@ -438,6 +439,26 @@ async function actionUiProbe(origin) {
     const errors = [];
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     why.push(...(await actionProbe(page, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "state-now"` — what an action reads after a state changed, on
+ *  the built app (`state-now-ui.mjs`). */
+async function stateNowUiProbe(origin) {
+  const name = "state probe: an action reads the value a state has at that moment";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const page = await (await browser.newContext()).newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    why.push(...(await stateNowProbe(page, origin)));
     if (errors.length) why.push(errors.slice(0, 3).join(" | "));
   } finally {
     await browser.close().catch(() => {});
@@ -917,6 +938,16 @@ async function runCase(c) {
           await actionUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "action probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "state-now") {
+        results.push(
+          await stateNowUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "state probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),

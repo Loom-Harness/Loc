@@ -5,6 +5,7 @@
 // pack only.
 // A root-level `error`, returned by an operation of a second context.
 error Full { why: string }
+valueObject Fare { row: string  price: money }
 
 system ReactCompileUi {
   subdomain Sales {
@@ -61,6 +62,18 @@ system ReactCompileUi {
     store Desk persist: url {
       state { q: string = "" }
       action search(v: string) { q := v }
+    }
+    // A value object with an amount in it, as a store field's initial value.
+    store Fares {
+      state { fare: Fare = Fare { row: "A", price: 1 } }
+      action raise() { fare.row := "B"  fare.price += 2 }
+    }
+    page FarePage {
+      route: "/fare"
+      body: Stack {
+        Button { "Raise", onClick: Fares.raise, testid: "fare-raise" },
+        Text { `{Fares.fare.row} {string(Fares.fare.price)}`, testid: "fare" }
+      }
     }
     page Attach(id: Task id) {
       route: "/attach/:id"
