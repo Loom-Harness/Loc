@@ -1668,22 +1668,54 @@ function systemValueFor(f: FieldIR): string {
  *  and its words are not roles. */
 const SCOPE_CLAIM = /(^|\.)(scope|scp)$/;
 
-/** How node reads a claim of each shape it checks. */
+/** How node reads a claim of each shape: the value, or null when the token's
+ *  does not have that shape.  A number may arrive as a numeric string and a
+ *  `datetime` as epoch seconds; text is read only from text. */
 const CLAIM_READERS = {
-  uuid: `(v: unknown) => (typeof v === "string" && /${UUID_PATTERN}/.test(v) ? v : null)`,
-  text: `(v: unknown) => (typeof v === "string" ? v : null)`,
-  bool: `(v: unknown) => (v === true || v === "true" ? true : v === false || v === "false" ? false : null)`,
+  uuid: () => `(v: unknown) => (typeof v === "string" && /${UUID_PATTERN}/.test(v) ? v : null)`,
+  text: () => `(v: unknown) => (typeof v === "string" ? v : null)`,
+  bool: () =>
+    `(v: unknown) => (v === true || v === "true" ? true : v === false || v === "false" ? false : null)`,
+  int: () => `(v: unknown) => {
+    const n = claimNumber(v);
+    return n !== null && (n | 0) === n ? n : null;
+  }`,
+  long: () => `(v: unknown) => {
+    const n = claimNumber(v);
+    return n !== null && Number.isSafeInteger(n) ? n : null;
+  }`,
+  decimal: () => `(v: unknown) => claimNumber(v)`,
+  money: () =>
+    `(v: unknown) => (claimNumber(v) === null ? null : new ${T.Decimal}(v as string | number))`,
+  date: () => `(v: unknown) => claimDay(v)`,
+  datetime: () => `(v: unknown) => {
+    if (typeof v === "string") {
+      const at = /^(\\d{4}-\\d{2}-\\d{2})(T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:?\\d{2})?)?$/.exec(v);
+      if (!at || claimDay(at[1]) === null) return null;
+      // A time that names no offset is UTC.
+      const date = new Date(at[2] && !at[5] ? \`\${v}Z\` : v);
+      return Number.isNaN(date.getTime()) ? null : date;
+    }
+    const date = new Date(Number.isInteger(v) ? (v as number) * 1000 : Number.NaN);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }`,
 } as const;
+type NodeClaimFormat = keyof typeof CLAIM_READERS;
 
-/** The shape node checks a claim, or each element of a list claim, against. */
-function nodeClaimFormat(s: ClaimShape): keyof typeof CLAIM_READERS | null {
+const NUMERIC_FORMATS: readonly NodeClaimFormat[] = ["int", "long", "decimal", "money"];
+const DAY_FORMATS: readonly NodeClaimFormat[] = ["date", "datetime"];
+
+/** The shape node checks a claim, or each element of a list claim, against.
+ *  Null only for a type whose inside this file does not read: `json`, `File`,
+ *  and a value object. */
+function nodeClaimFormat(s: ClaimShape): NodeClaimFormat | null {
   if (s.format !== null) return s.format;
   const bare = s.field.type.kind === "optional" ? s.field.type.inner : s.field.type;
   const element = bare.kind === "array" ? bare.element : bare;
-  if (element.kind === "primitive" && element.name === "bool") return "bool";
-  const text =
-    element.kind === "enum" || (element.kind === "primitive" && element.name === "string");
-  return s.list && text ? "text" : null;
+  if (element.kind === "enum") return "text";
+  if (element.kind !== "primitive") return null;
+  if (element.name === "string") return "text";
+  return element.name in CLAIM_READERS ? (element.name as NodeClaimFormat) : null;
 }
 
 function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): string {
@@ -1749,17 +1781,17 @@ function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): str
   // `claim()` answers `undefined` for a claim the token does not carry, and a
   // bare cast would let that `undefined` sit in a `T | null` slot that every
   // gate reads with `!== null` — so an absent optional claim folds onto `null`.
-  // An identifier claim (`guid`, `X id`) is also checked against its wire
-  // format (`claimShapes`): a malformed optional one is `null` too, and a list
-  // drops its malformed elements.  A REQUIRED scalar claim that is absent or
+  // A malformed optional one is `null` too, and a list drops its malformed
+  // elements.  A REQUIRED scalar claim that is absent or
   // malformed does not describe a principal the model declares, so the verifier
   // rejects the token (→ 401).  A required ARRAY claim stays out of that check:
   // an IdP omits an empty list routinely, and the middleware reads it as `[]`.
   const shapes = claimShapes(user.fields, auth);
   //
-  // A `bool` and a list are decoded as well, since JavaScript answers for the
-  // wrong shape: the string "false" is truthy, and `"flowRunAudit".includes(
-  // "flowRun")` holds, so either would let a caller through a gate.
+  // Every other scalar and list is decoded as well, since JavaScript answers
+  // for the wrong shape: the string "false" is truthy, `"1" + 1 > 10` and
+  // `"flowRunAudit".includes("flowRun")` hold, and a list differs from every
+  // string, so each would let a caller through a gate.
   const listed = shapes.some((s) => s.list);
   const formats = new Set(shapes.map(nodeClaimFormat).filter((x) => x !== null));
   if (listed) formats.add("text");
@@ -1786,17 +1818,36 @@ function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): str
   const requiredClaims = shapes
     .filter((s) => !s.optional && !s.list)
     .map((s) => `[${JSON.stringify(s.path)}, ${JSON.stringify(nodeClaimFormat(s))}]`);
+  const uses = (group: readonly NodeClaimFormat[]) => group.some((x) => formats.has(x));
   const formatHelpers = [
+    uses(NUMERIC_FORMATS)
+      ? `
+/** A number, from a JSON number or a plain numeric string; else null. */
+function claimNumber(v: unknown): number | null {
+  const n = typeof v === "string" && /^[+-]?\\d+(\\.\\d+)?$/.test(v) ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+}
+`
+      : "",
+    uses(DAY_FORMATS)
+      ? `
+/** A calendar day (\`2026-01-31\`) that exists; else null. */
+function claimDay(v: unknown): string | null {
+  if (typeof v !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(v)) return null;
+  return new Date(v).toJSON()?.startsWith(v) ? v : null;
+}
+`
+      : "",
     formatted
       ? `
 /** How a claim of each declared shape is read: the value, or null when the
  *  token's does not have that shape. */
 const CLAIM_FORMATS = {
-${[...formats].map((x) => `  ${x}: ${CLAIM_READERS[x]},`).join("\n")}
+${[...formats].map((x) => `  ${x}: ${CLAIM_READERS[x]()},`).join("\n")}
 } as const;
 type ClaimFormat = keyof typeof CLAIM_FORMATS;
 
-function claimAs(value: unknown, format: ClaimFormat): string | boolean | null {
+function claimAs(value: unknown, format: ClaimFormat): unknown {
   return CLAIM_FORMATS[format](value);
 }
 `
@@ -1933,8 +1984,7 @@ function claim(payload: JWTPayload, path: string): unknown {
 }
 
 ${formatHelpers}
-/** The claim path (and wire format, for an identifier claim) of every REQUIRED
- *  scalar field — a verified token where one is absent or malformed does not
+/** The claim path (and declared shape) of every REQUIRED scalar field — a verified token where one is absent or malformed does not
  *  describe a principal, so it is rejected (→ 401). */
 const REQUIRED_CLAIMS: ${requiredType} = [${requiredClaims.join(", ")}];
 
@@ -1943,7 +1993,11 @@ const REQUIRED_CLAIMS: ${requiredType} = [${requiredClaims.join(", ")}];
  *  \`undefined\`: gates compare with \`!== null\`, which \`undefined\` would
  *  pass.  The auth middleware derives the request principal from this. */
 function toUser(payload: JWTPayload): UserClaims | null {
-  if (REQUIRED_CLAIMS.some(([path, format]) => ${requiredCheck})) return null;
+  const unread = REQUIRED_CLAIMS.find(([path, format]) => ${requiredCheck});
+  if (unread) {
+    requestLog().debug({ event: "auth_token_rejected", reason: \`claim \${unread[0]} is absent or not of its declared type\` });
+    return null;
+  }
   return {
 ${toUserLines.join("\n")}
   };
@@ -2445,10 +2499,10 @@ function stubValueForType(t: TypeIR): string {
           return `"admin"`;
         case "int":
         case "long":
-          return "0";
         case "decimal":
+          return "0";
         case "money":
-          return `"0"`;
+          return `new ${T.Decimal}(0)`;
         case "bool":
           return "false";
         case "datetime":

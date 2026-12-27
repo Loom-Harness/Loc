@@ -2074,13 +2074,14 @@ operation take() requires currentUser.agentId != null { }
 
 ```ts
 // node — auth/oidc.ts
-const REQUIRED_CLAIMS: readonly (readonly [string, null])[] = [["sub", null], ["realm_access.roles", null]];
+const REQUIRED_CLAIMS: readonly (readonly [string, ClaimFormat | null])[] = [["sub", "text"], ["role", "text"]];
 function toUser(payload: JWTPayload): UserClaims | null {
-  if (REQUIRED_CLAIMS.some(([path, format]) => claim(payload, path) == null)) return null; // → 401
+  const unread = REQUIRED_CLAIMS.find(([path, format]) => claimAs(claim(payload, path), format) == null);
+  if (unread) return null; // → 401, with the claim's name in the debug log
   return {
-    id: claim(payload, "sub") as string,
+    id: claimAs(claim(payload, "sub"), "text") as string,
     // …
-    agentId: (claim(payload, "agentId") ?? null) as string | null, // absent → null → 403
+    agentId: (claimAs(claim(payload, "agentId"), "text") ?? null) as string | null, // absent → null → 403
   };
 }
 ```
@@ -2399,10 +2400,13 @@ The seed widens with the aggregate's id value type (`int`/`long` → zero,
 them — reach `currentUser`. .NET and Java decode each into the
 declared type (an `X id` claim is built through the generated `XId` type; a
 number may arrive as a JSON number or a numeric string; a `datetime` as
-ISO-8601 or epoch seconds). Node, Python and Elixir carry the JSON value, except
-that an identifier claim (`guid`, or an `X id`) must be a UUID. Node also reads a list and
-a `bool` in their declared shape: a list sent as one bare value is a list of one, `scope`
-and `scp` are split on their spaces, and `"true"` / `"false"` are the two bools. An optional
+ISO-8601 or epoch seconds). Node does the same for every type, `money`, `date` and
+enum claims included, and leaves only `json` and value-object claims as the token
+sent them. A `bool` may arrive as `"true"` or `"false"`, a list sent as one bare
+value is a list of one, and `scope` and `scp` are split on their spaces. On node a
+`string` claim is read only from text: map a claim that holds a list, such as
+`realm_access.roles`, onto a `string[]` field. Python and Elixir carry the JSON
+value, except that an identifier claim (`guid`, or an `X id`) must be a UUID. An optional
 claim that is absent or can't be decoded is `null`. A **required** one rejects
 the token with 401. Value-object, enum, `money` and `json` claims are not decoded on
 .NET/Java; they keep the type default.

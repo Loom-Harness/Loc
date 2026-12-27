@@ -4,6 +4,7 @@
 // `jose` dep, automatic verifier registration (replacing the dev stub),
 // and the createApp route mount + middleware bypass.
 
+import { Decimal } from "decimal.js";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
@@ -63,29 +64,21 @@ const OPTIONAL_CLAIMS = OIDC.replace(
   "user { id: string role: string email: string permissions: string[] agentId: string? customerId: Ticket id? }",
 ).replace("requires currentUser.role == agent", "requires currentUser.agentId != null");
 
-/** Run the emitted `toUser` projection (plus the `claim` reader and
- *  `REQUIRED_CLAIMS` it uses) on a decoded payload.  Transpiled, not
- *  string-matched: what is under test is the VALUE a missing claim becomes. */
+/** Run the emitted `toUser` projection, with the claim readers above it, on a
+ *  decoded payload.  Transpiled, not string-matched: what is under test is the
+ *  VALUE a claim becomes. */
 function emittedToUser(oidc: string): (payload: Record<string, unknown>) => unknown {
-  const pick = (start: string): string => {
-    const at = oidc.indexOf(start);
-    if (at < 0) throw new Error(`oidc.ts has no ${start}`);
-    const end = oidc.indexOf("\n}\n", at);
-    return oidc.slice(at, end + 3);
-  };
-  const required = oidc.slice(
-    oidc.indexOf("const REQUIRED_CLAIMS"),
-    oidc.indexOf("];", oidc.indexOf("const REQUIRED_CLAIMS")) + 2,
-  );
-  // The identifier-claim decoders are emitted only when a claim needs one.
-  const formats = oidc.includes("const CLAIM_FORMATS")
-    ? `${oidc.slice(oidc.indexOf("const CLAIM_FORMATS"), oidc.indexOf("type ClaimFormat"))}type ClaimFormat = keyof typeof CLAIM_FORMATS;\n${pick("function claimAs(")}\n${pick("function claimList(")}\n${oidc.includes("function splitScopes(") ? pick("function splitScopes(") : ""}`
-    : "";
-  const src = `type JWTPayload = Record<string, unknown>; type UserClaims = unknown;\n${pick("function claim(")}\n${formats}${required}\n${pick("function toUser(")}\nreturn toUser;`;
+  const from = oidc.indexOf("function claim(");
+  const at = oidc.indexOf("function toUser(");
+  if (from < 0 || at < from) throw new Error("oidc.ts has no claim projection");
+  const src = `${oidc.slice(from, oidc.indexOf("\n}\n", at) + 3)}\nreturn toUser;`;
   const js = ts.transpileModule(src, {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  return new Function(js)() as (payload: Record<string, unknown>) => unknown;
+  const log = () => ({ debug: () => {} });
+  return new Function("Decimal", "requestLog", js)(Decimal, log) as (
+    payload: Record<string, unknown>,
+  ) => unknown;
 }
 
 function findFile(files: Map<string, string>, pattern: RegExp): string {
@@ -120,9 +113,9 @@ describe("hono OIDC turnkey auth — codegen", () => {
     expect(oidc).toContain("createRemoteJWKSet");
     expect(oidc).toContain('const ISSUER = process.env.OIDC_ISSUER ?? "";');
     // explicit claim mapping wins; id defaults to `sub`; others read own name
-    expect(oidc).toContain('role: claim(payload, "realm_access.roles")');
-    expect(oidc).toContain('id: claim(payload, "sub")');
-    expect(oidc).toContain('email: claim(payload, "email")');
+    expect(oidc).toContain('role: claimAs(claim(payload, "realm_access.roles"), "text")');
+    expect(oidc).toContain('id: claimAs(claim(payload, "sub"), "text")');
+    expect(oidc).toContain('email: claimAs(claim(payload, "email"), "text")');
     expect(oidc).toContain('permissions: claimList(claim(payload, "permissions"), "text")');
     expect(oidc).toContain("export function registerOidcVerifier()");
   });
@@ -228,6 +221,85 @@ describe("hono OIDC turnkey auth — codegen", () => {
     }
     expect(user({ emailVerified: "false" })!.emailVerified).toBe(false);
     expect(user({ emailVerified: "no" }), "a required bool that is none").toBeNull();
+  });
+
+  it("a scalar claim reaches a gate in its declared type, or not at all", async () => {
+    const files = await generateSystemFiles(
+      OIDC.replace(
+        "user { id: string role: string email: string permissions: string[] }",
+        "user { id: string role: string email: string permissions: string[] level: int? big: long? ratio: decimal? budget: money? since: datetime? born: date? dept: string? lvls: long[] }",
+      ),
+    );
+    const toUser = emittedToUser(findFile(files, /auth\/oidc\.ts$/));
+    const base = { sub: "u1", realm_access: { roles: "agent" }, email: "a@b.c" };
+    const read = (field: string, sent: unknown) => {
+      const value = (toUser({ ...base, [field]: sent }) as Record<string, unknown>)[field];
+      return value instanceof Date
+        ? value.toISOString()
+        : value instanceof Decimal
+          ? `Decimal ${value.toString()}`
+          : value;
+    };
+    const cases: Record<string, readonly (readonly [unknown, unknown])[]> = {
+      level: [
+        [1, 1],
+        ["1", 1], // `level + 1 > 10` on the text would be "11" > 10
+        ["-7", -7],
+        ["abc", null],
+        ["", null],
+        [1.5, null],
+        [2 ** 31, null],
+        [true, null],
+        [[1], null],
+      ],
+      big: [
+        ["9007199254740991", 9007199254740991],
+        ["9007199254740993", null], // a number cannot hold it
+      ],
+      ratio: [
+        [1.5, 1.5],
+        ["1.5", 1.5],
+        ["1,5", null],
+      ],
+      budget: [
+        [3, "Decimal 3"],
+        ["12345678901234567890.12", "Decimal 12345678901234567890.12"],
+        ["lots", null],
+      ],
+      since: [
+        [4102444800, "2100-01-01T00:00:00.000Z"], // epoch seconds
+        ["2100-01-01T00:00:00Z", "2100-01-01T00:00:00.000Z"],
+        ["2100-01-01T02:00:00+02:00", "2100-01-01T00:00:00.000Z"],
+        ["2100-01-01T00:00:00", "2100-01-01T00:00:00.000Z"],
+        ["2100-01-01", "2100-01-01T00:00:00.000Z"],
+        ["2100-02-30T00:00:00Z", null],
+        ["tomorrow", null],
+        [1e300, null],
+      ],
+      born: [
+        ["2000-02-29", "2000-02-29"],
+        ["2001-02-29", null],
+        [20000229, null],
+      ],
+      dept: [
+        ["hr", "hr"],
+        [["hr"], null], // a list differs from every string
+        [7, null],
+      ],
+      lvls: [
+        [
+          [4, "10", "x"],
+          [4, 10],
+        ],
+        ["10", [10]],
+      ],
+    };
+    for (const [field, rows] of Object.entries(cases)) {
+      for (const [sent, value] of rows) {
+        expect(read(field, sent), `${field}: ${JSON.stringify(sent)}`).toEqual(value);
+      }
+    }
+    expect(toUser({ ...base, email: ["a@b.c"] }), "a required string sent as a list").toBeNull();
   });
 
   it("a verified token missing a REQUIRED scalar claim is rejected; a missing required array is not", async () => {
