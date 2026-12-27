@@ -46,7 +46,7 @@ system ScaffoldHandlersValueOps {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Counting]
-    dataSources: [countingState]
+    resources: [countingState]
     serves: TallyApi
     port: 4000
   }

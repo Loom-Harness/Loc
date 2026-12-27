@@ -87,7 +87,7 @@ system Sharing {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Shop]
-    dataSources: [shopState]
+    resources: [shopState]
     serves: ShopApi
     port: 4000
     auth: required

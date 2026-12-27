@@ -90,7 +90,7 @@ describe("ports", () => {
     const bound = (adapters: string, extra = "") =>
       sys(PAY)
         .replace("deployable d {", `${extra}\n  deployable d {`)
-        .replace("dataSources: [st],", `dataSources: [st], adapters: [${adapters}],`);
+        .replace("resources: [st],", `resources: [st], adapters: [${adapters}],`);
     const one = "adapter Stripe(apiKey: string secret, region: string?) for Billing.PaymentGateway";
     const adapterCodes = async (src: string) =>
       (await codes(src)).filter((c) => /^loom\.(port|adapter)-/.test(c ?? ""));
@@ -168,7 +168,7 @@ describe("ports", () => {
         "deployable d {",
         "adapter StripeGateway(apiKey: string secret, region: string?) for Billing.PaymentGateway\n  deployable d {",
       )
-      .replace("dataSources: [st],", "dataSources: [st], adapters: [StripeGateway],");
+      .replace("resources: [st],", "resources: [st], adapters: [StripeGateway],");
     const files = await generateSystemFiles(src, { emitKubernetes: true });
     const compose = files.get("docker-compose.yml")!;
     expect(compose).toContain("STRIPE_GATEWAY_API_KEY: ${STRIPE_GATEWAY_API_KEY}");

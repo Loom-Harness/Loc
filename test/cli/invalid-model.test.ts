@@ -74,7 +74,7 @@ system M {
   deployable w { platform: web design: ${design} targets: d ui: Web { A: d } port: 3001 }
 }
 `;
-const BOUND = "dataSources: [st] ";
+const BOUND = "resources: [st] ";
 const lib = (type: string) =>
   `subdomain D { context C has handlers { aggregate Item has crud { name: ${type} } } }\n`;
 
@@ -87,7 +87,7 @@ const BROKEN = {
   },
   "an IR error in the entry": {
     files: { "main.ddd": main(""), "lib.ddd": lib("string") },
-    reported: "loom.datasource-binding-missing",
+    reported: "loom.resource-binding-missing",
   },
   "a custom design pack that is not there": {
     files: {

@@ -606,7 +606,7 @@ system S {
   resource os { for: Ordering, kind: state, use: pg }
   resource bs { for: Billing, kind: state, use: pg }
   deployable api { platform: node, contexts: [Ordering${remote ? "" : ", Billing"}], dataSources: [os${remote ? "" : ", bs"}], port: 3000, serves: none }
-  ${remote ? "deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001, serves: none }" : ""}
+  ${remote ? "deployable billing { platform: node, contexts: [Billing], resources: [bs], port: 3001, serves: none }" : ""}
 }`;
 
 /** A tenant system whose deployable and tests are the knobs of the `tenant:` /
@@ -633,7 +633,7 @@ ${opts.extra ?? ""}
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  ${opts.deployable ?? 'deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: header "x-tenant" }'}
+  ${opts.deployable ?? 'deployable d { platform: node contexts: [C] resources: [st] serves: A port: 3000 auth: required tenant: header "x-tenant" }'}
 ${opts.web ?? ""}
 ${opts.e2e ?? ""}
 }`;
@@ -1575,15 +1575,15 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
   deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
-  "loom.datasource-context-unlisted": topology(
+  "loom.resource-context-unlisted": topology(
     "deployable api2 { platform: node contexts: [Orders] dataSources: [st, other] port: 3002  serves: none }",
     { secondContext: true },
   ),
-  "loom.datasource-duplicate": topology(
+  "loom.resource-duplicate": topology(
     "deployable api2 { platform: node contexts: [Orders] dataSources: [st, st2] port: 3002  serves: none }",
     { duplicateResource: true },
   ),
-  "loom.datasource-multiple-storages": `
+  "loom.resource-multiple-storages": `
 system P {
   subdomain D {
     context Orders has handlers {
@@ -1601,7 +1601,7 @@ system P {
   resource st2 { for: Billing, kind: state, use: pg }
   deployable api { platform: node contexts: [Orders, Billing] dataSources: [st, log, st2] serves: OrdersApi port: 3000 }
 }`,
-  "loom.datasource-several-databases-unsupported": `
+  "loom.resource-several-databases-unsupported": `
 system P {
   subdomain D {
     context Orders has handlers {

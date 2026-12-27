@@ -43,7 +43,7 @@ system AbsentClaim {
     platform: elixir design: coreComponents
     contexts: [Quoting]
     serves: QuotingApi
-    dataSources: [quoteState]
+    resources: [quoteState]
     port: 4000
     auth: required
   }

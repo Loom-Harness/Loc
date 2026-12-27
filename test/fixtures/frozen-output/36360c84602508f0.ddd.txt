@@ -32,7 +32,7 @@ system CanPermissionQuery {
   deployable d {
     platform: python
     contexts: [Ordering]
-    dataSources: [st]
+    resources: [st]
     serves: SalesApi
     port: 4000
   }

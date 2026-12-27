@@ -33,7 +33,7 @@ system Denials2 {
     platform: elixir
     design: coreComponents
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 8080
     auth: required

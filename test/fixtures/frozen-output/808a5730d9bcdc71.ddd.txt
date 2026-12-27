@@ -142,7 +142,7 @@ system LifecycleGuard {
   deployable d {
     platform: java
     contexts: [Warehouse]
-    dataSources: [warehouseState]
+    resources: [warehouseState]
     serves: WarehouseApi
     port: 4000
     // The gate reads the request principal, so the deployable must carry auth

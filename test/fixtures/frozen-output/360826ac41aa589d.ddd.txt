@@ -7,7 +7,7 @@ system Desk {
   storage db { type: postgres }
   resource st { for: Work, kind: state, use: db }
   api OpsApi has routes(of: Ops)
-  deployable api { platform: node contexts: [Work] serves: OpsApi dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Work] serves: OpsApi resources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: flutter
     page Reports { route: "/reports" body: Heading { "Reports" } }

@@ -16,7 +16,7 @@ system Fixture {
   deployable app {
     platform: dotnet
     contexts: [Catalog]
-    dataSources: [CatalogState]
+    resources: [CatalogState]
     serves: FixtureApi
   }
 }

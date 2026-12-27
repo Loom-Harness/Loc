@@ -50,7 +50,7 @@ system Desk {
   deployable agents {
     platform: python
     contexts: [Agents]
-    dataSources: [agentState]
+    resources: [agentState]
     serves: AgentsApi
     port: 4000
     auth: required
@@ -58,7 +58,7 @@ system Desk {
   deployable payments {
     platform: python
     contexts: [Billing]
-    dataSources: [billingState]
+    resources: [billingState]
     serves: BillingApi
     port: 4001
     auth: required

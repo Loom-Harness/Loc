@@ -77,7 +77,7 @@ system TransactionalWorkflowEventRollback {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Ledger]
-    dataSources: [ledgerState]
+    resources: [ledgerState]
     serves: LedgerApi
     port: 4000
   }

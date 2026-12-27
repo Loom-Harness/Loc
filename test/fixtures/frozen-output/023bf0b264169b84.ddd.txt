@@ -70,7 +70,7 @@ system WorkflowReactionIsolation {
   deployable d {
     platform: java
     contexts: [Stock]
-    dataSources: [stockState]
+    resources: [stockState]
     serves: StockApi
     port: 4000
   }

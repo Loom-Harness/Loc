@@ -137,7 +137,7 @@ system TestAssertions {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Selling]
-    dataSources: [sellingState]
+    resources: [sellingState]
     serves: SellingApi
     auth: required
     port: 4000

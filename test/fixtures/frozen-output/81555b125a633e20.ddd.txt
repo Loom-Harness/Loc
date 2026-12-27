@@ -99,7 +99,7 @@ system TransactionalWorkflowPostCommitDispatch {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Ledger]
-    dataSources: [ledgerState]
+    resources: [ledgerState]
     serves: LedgerApi
     port: 4000
   }

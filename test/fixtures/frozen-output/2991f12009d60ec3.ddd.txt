@@ -29,7 +29,7 @@ system Helpdesk {
     platform: elixir
     design: coreComponents
     contexts: [Tickets]
-    dataSources: [ticketState]
+    resources: [ticketState]
     serves: SupportApi
     ui: WebApp
     auth: required

@@ -27,7 +27,7 @@ system K8sSmoke {
   resource inventoryState { for: Inventory, kind: state, use: db }
 
   // A context belongs to exactly one deployable; the matrix re-targets this one.
-  deployable api { platform: node contexts: [Inventory] dataSources: [inventoryState] serves: InventoryApi port: 3000 }
+  deployable api { platform: node contexts: [Inventory] resources: [inventoryState] serves: InventoryApi port: 3000 }
 }
 
 language Domain {

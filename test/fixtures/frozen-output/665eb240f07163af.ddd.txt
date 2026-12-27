@@ -12,7 +12,7 @@ system Sys {
     platform: dotnet
     design: vuetify
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     hosts: WebApp
     port: 8080
   serves: none

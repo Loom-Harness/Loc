@@ -66,7 +66,7 @@ system ExplicitDispatcherSys {
   deployable d {
     platform: java
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: SalesApi
     port: 4000
   }

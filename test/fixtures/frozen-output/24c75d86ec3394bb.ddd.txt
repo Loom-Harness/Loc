@@ -137,7 +137,7 @@ system TestAssertions {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Selling]
-    dataSources: [sellingState]
+    resources: [sellingState]
     serves: SellingApi
     auth: required
     port: 4000

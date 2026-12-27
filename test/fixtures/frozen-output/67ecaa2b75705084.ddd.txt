@@ -35,7 +35,7 @@ system TenancyRegistrySplit {
   deployable orgs {
     platform: java
     contexts: [Orgs]
-    dataSources: [orgState]
+    resources: [orgState]
     serves: NetApi
     auth: required
     tenant: user.tenantId
@@ -44,7 +44,7 @@ system TenancyRegistrySplit {
   deployable catalog {
     platform: java
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: ShopApi
     auth: required
     tenant: user.tenantId

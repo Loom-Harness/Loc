@@ -61,7 +61,7 @@ system WorkflowEndCommit {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Shop]
-    dataSources: [shopState]
+    resources: [shopState]
     serves: ShopApi
     port: 4000
   }

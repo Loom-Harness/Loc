@@ -46,7 +46,7 @@ system ScaffoldHandlersValueOps {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Counting]
-    dataSources: [countingState]
+    resources: [countingState]
     serves: TallyApi
     port: 4000
   }

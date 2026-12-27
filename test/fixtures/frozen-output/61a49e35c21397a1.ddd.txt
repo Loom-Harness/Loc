@@ -63,7 +63,7 @@ system FnDemo {
     platform: elixir
     design: coreComponents
     contexts: [Ordering]
-    dataSources: [orderState]
+    resources: [orderState]
     serves: OrderApi
     port: 4000
   }

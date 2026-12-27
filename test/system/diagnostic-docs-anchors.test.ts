@@ -184,7 +184,7 @@ describe("the undocumented-codes ratchet", () => {
 // `loom.nullable-receiver`.
 // 347 -> 343: the codes only declared finds could raise left with FindDecl
 // (D-FINDDECL-REMOVED), and the capability table folded one more.
-// 343 -> 342: `loom.datasource-knob-unwired` retired (now target-unsupported rows).
+// 343 -> 342: `loom.resource-knob-unwired` retired (now target-unsupported rows).
 // 335 -> 336: `loom.ir-ill-formed`, an internal compiler error like `loom.ir-internal`;
 // it explains no construct of the language, so there is no section to anchor.
 const UNDOCUMENTED_BASELINE = 312;

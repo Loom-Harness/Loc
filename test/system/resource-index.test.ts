@@ -115,7 +115,7 @@ describe("resource index: — validation", () => {
     const d = await diags(
       system(
         `resource ordCache { for: Ordering, kind: cache, use: primarySql, index: [Customer.status] }`,
-      ).replace("dataSources: [ordState]", "dataSources: [ordCache]"),
+      ).replace("resources: [ordState]", "resources: [ordCache]"),
     );
     expect(d.some((x) => x.code === "loom.resource-index-non-state")).toBe(true);
   });

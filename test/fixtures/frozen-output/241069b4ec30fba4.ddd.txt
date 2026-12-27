@@ -111,7 +111,7 @@ system FieldOps {
   deployable d {
     platform: python
     contexts: [Work]
-    dataSources: [workState]
+    resources: [workState]
     serves: WorkApi
     port: 4000
     auth: required

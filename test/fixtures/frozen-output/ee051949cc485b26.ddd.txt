@@ -44,7 +44,7 @@ system EmbTenancy {
   deployable embApi {
     platform: java
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     serves: A
     auth: required
     port: 8081

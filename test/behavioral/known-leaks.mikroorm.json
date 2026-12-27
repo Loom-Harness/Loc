@@ -105,7 +105,7 @@
   "refused": [
     {
       "model": "effect-key-sends",
-      "code": "loom.datasource-several-databases-unsupported"
+      "code": "loom.resource-several-databases-unsupported"
     },
     {
       "model": "provenance-inputs",

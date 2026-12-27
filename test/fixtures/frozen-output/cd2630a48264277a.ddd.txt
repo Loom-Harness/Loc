@@ -201,7 +201,7 @@ system FormSpecUi {
   deployable api {
     platform: node
     contexts: [Cover]
-    dataSources: [coverState, coverFiles, coverLog]
+    resources: [coverState, coverFiles, coverLog]
     serves: CoverApi
     port: 3000
     auth: required

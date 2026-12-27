@@ -384,7 +384,7 @@ function blockSource() {
 
 /** A block that holds a transaction of one database and sends to another, where the
  *  save reads the first again.  MikroORM refuses the send
- *  (`loom.datasource-several-databases-unsupported`). */
+ *  (`loom.resource-several-databases-unsupported`). */
 const checkBlock = (databaseUrl) =>
   booted(
     databaseUrl,

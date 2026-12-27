@@ -114,7 +114,7 @@ system SortOrder {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Shelves]
-    dataSources: [shelvesState]
+    resources: [shelvesState]
     serves: ShopApi
     port: 4000
   }

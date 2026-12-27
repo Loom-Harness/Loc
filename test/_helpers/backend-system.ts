@@ -103,7 +103,7 @@ export function withBackendSystem(
     `  deployable ${deployable} {`,
     `    platform: ${platform}`,
     `    contexts: [${names.join(", ")}]`,
-    `    dataSources: [${dataSources.join(", ")}]`,
+    `    resources: [${dataSources.join(", ")}]`,
     `    serves: [${names.map((c) => `${c}Api`).join(", ")}]`,
     "  }",
     "}",

@@ -33,7 +33,7 @@ system SavePrecondition {
   deployable d {
     platform: java
     contexts: [Orders]
-    dataSources: [orderState]
+    resources: [orderState]
     serves: ShopApi
     port: 4000
   }

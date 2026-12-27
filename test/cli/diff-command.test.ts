@@ -339,7 +339,7 @@ describe("ddd diff — baselines", SPAWNING, () => {
         "deployable api",
         "resource fs { for: Sales, kind: objectStore, use: up }\n  deployable api",
       )
-      .replace("dataSources: [st]", "dataSources: [st, fs]");
+      .replace("resources: [st]", "resources: [st, fs]");
     const dir = project({ "app.ddd": withFile });
     expect(run(["migrate", "add", "initial", "app.ddd"], dir).status).toBe(0);
     // The chain as a build without the index recorded it.

@@ -51,7 +51,7 @@ system Repro {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [Shop]  dataSources: [st]  serves: A  port: 8080 }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [Shop]  resources: [st]  serves: A  port: 8080 }
 }
 
 language Domain {

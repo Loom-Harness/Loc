@@ -42,7 +42,7 @@ system MergePatchGateScaffolded {
     platform: elixir design: coreComponents
     contexts: [Ledger]
     serves: LedgerApi
-    dataSources: [ledgerState]
+    resources: [ledgerState]
     port: 4000
     auth: required
   }

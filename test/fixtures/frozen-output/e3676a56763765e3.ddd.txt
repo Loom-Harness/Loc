@@ -55,14 +55,14 @@ system Cover {
   deployable policies {
     platform: java
     contexts: [Policies]
-    dataSources: [polState]
+    resources: [polState]
     serves: PoliciesApi
     port: 4000
   }
   deployable desk {
     platform: java
     contexts: [Claims]
-    dataSources: [clmState]
+    resources: [clmState]
     serves: ClaimsApi
     port: 4001
   }

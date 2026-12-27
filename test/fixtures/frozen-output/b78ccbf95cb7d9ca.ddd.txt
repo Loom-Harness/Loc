@@ -46,7 +46,7 @@ system Ports {
     platform: elixir
     design: coreComponents
     contexts: [Docking]
-    dataSources: [dockingState]
+    resources: [dockingState]
     serves: DockingApi
     port: 4000
   }

@@ -69,8 +69,8 @@ ${body}
 ${opts.billingStorage ? "  storage ledger { type: postgres }" : ""}
   resource os { for: Ordering, kind: state, use: pg }
   resource bs { for: Billing, kind: state, use: ${opts.billingStorage ? "ledger" : "pg"} }
-  deployable api { platform: ${platformSource(opts.platform ?? "node")}, contexts: [Ordering${opts.billingHost === "billing" ? "" : ", Billing"}], dataSources: [os${opts.billingHost === "billing" ? "" : ", bs"}], port: 3000, serves: none }
-${opts.billingHost === "billing" ? "  deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001, serves: none }" : ""}
+  deployable api { platform: ${platformSource(opts.platform ?? "node")}, contexts: [Ordering${opts.billingHost === "billing" ? "" : ", Billing"}], resources: [os${opts.billingHost === "billing" ? "" : ", bs"}], port: 3000, serves: none }
+${opts.billingHost === "billing" ? "  deployable billing { platform: node, contexts: [Billing], resources: [bs], port: 3001, serves: none }" : ""}
 }`;
 
 async function load(body: string, opts?: Parameters<typeof model>[1]) {
@@ -302,7 +302,7 @@ describe("validators", () => {
       platform: "node { persistence: mikroorm }",
     });
     expect(
-      mikro.find((d) => d.code === "loom.datasource-several-databases-unsupported")?.message,
+      mikro.find((d) => d.code === "loom.resource-several-databases-unsupported")?.message,
     ).toContain("renders on `persistence: drizzle` only");
 
     const shared = await load(`          send Billing.Charge { amount: 1 }`);

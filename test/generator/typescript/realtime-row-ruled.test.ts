@@ -159,7 +159,7 @@ const shared = (opts: { gated?: boolean; toast?: string } = {}) =>
       `toast("accepted") }\n    on Catalog.ProductNotice(p) { toast(${opts.toast ?? '"notice"'})`,
     )
     .replace("contexts: [Sales, Orgs]", "contexts: [Sales, Orgs, Catalog]")
-    .replace("dataSources: [st, orgs]", "dataSources: [st, orgs, cat]")
+    .replace("resources: [st, orgs]", "resources: [st, orgs, cat]")
     .replace(
       "  api SalesApi",
       "  resource cat { for: Catalog, kind: state, use: pg }\n  api SalesApi",

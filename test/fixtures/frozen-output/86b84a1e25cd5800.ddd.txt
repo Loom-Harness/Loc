@@ -571,7 +571,7 @@ system DevPlatform {
     deployable api {
         platform: python
         contexts: [Catalog, Builds, People]
-        dataSources: [catalogState, buildsState, peopleState, catalogCache]
+        resources: [catalogState, buildsState, peopleState, catalogCache]
         serves: [ProjectsApi, DeliveryApi, AccountsApi]
         port: 3000
         auth: required

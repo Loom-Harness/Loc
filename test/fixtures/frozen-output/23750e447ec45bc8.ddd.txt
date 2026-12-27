@@ -148,7 +148,7 @@ system DomainSvc {
   deployable d {
     platform: python
     contexts: [Accounts]
-    dataSources: [accountsState]
+    resources: [accountsState]
     serves: AccountsApi
     port: 4000
   }

@@ -1105,7 +1105,7 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
   }
 } } api A has routes(of: M) storage pg { type: postgres }
   ${bind}
-  deployable api { platform: node contexts: [Ord] serves: A ${bind ? "dataSources: [ordState] " : ""}port: 3000 } }`;
+  deployable api { platform: node contexts: [Ord] serves: A ${bind ? "resources: [ordState] " : ""}port: 3000 } }`;
 
   it("stamps the context schema on both saga tables (default snake(ctx))", async () => {
     const tables = await sagaSchemas(src("resource ordState { for: Ord, kind: state, use: pg }"));

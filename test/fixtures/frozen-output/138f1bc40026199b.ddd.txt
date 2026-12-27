@@ -35,7 +35,7 @@ system ManagedSeeds {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Desk]
-    dataSources: [deskState]
+    resources: [deskState]
     serves: DeskApi
     port: 4000
   }

@@ -35,7 +35,7 @@ system ManagedSeeds {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Desk]
-    dataSources: [deskState]
+    resources: [deskState]
     serves: DeskApi
     port: 4000
   }

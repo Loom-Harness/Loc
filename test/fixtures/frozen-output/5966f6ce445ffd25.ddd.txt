@@ -80,7 +80,7 @@ system ProjectionImplicitSub {
   deployable d {
     platform: python
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 4000
   }

@@ -24,7 +24,7 @@ ${contexts.join("\n")}
   storage pg { type: postgres }
 ${names.map((n) => `  resource ${n}State { for: ${n}, kind: state, use: pg }`).join("\n")}
   deployable api { platform: ${node}, contexts: [${hosted.join(", ")}], dataSources: [${hosted.map((n) => `${n}State`).join(", ")}], port: 3000, serves: none }
-${opts.split ? "  deployable other { platform: node, contexts: [B], dataSources: [BState], port: 3001, serves: none }" : ""}
+${opts.split ? "  deployable other { platform: node, contexts: [B], resources: [BState], port: 3001, serves: none }" : ""}
 }`;
 }
 

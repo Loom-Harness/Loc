@@ -462,7 +462,7 @@ An event header takes `is` items only (a macro there is `loom.macro-word-mismatc
 
 ## Event-sourced aggregates — `persistedAs: eventLog`
 
-An aggregate with `persistedAs: eventLog` in its header keeps an append-only event stream, and its state is a fold of that stream. It is bound through a `resource` of `kind: eventLog` (`loom.datasource-binding-missing` otherwise). Every backend implements it.
+An aggregate with `persistedAs: eventLog` in its header keeps an append-only event stream, and its state is a fold of that stream. It is bound through a `resource` of `kind: eventLog` (`loom.resource-binding-missing` otherwise). Every backend implements it.
 
 - **Command bodies decide and emit.** `operation`, `create` and `destroy` bodies run `precondition`s and `emit` events, and do not assign to `this`.
 - **Appliers fold.** Each `apply(e: <Event>) { … }` puts one event type into state: assignments, collection mutations, `let` and `if` only. Every emitted event needs an applier ([`apply`](06-behavior-and-statements.md#applye-event--the-event-sourcing-fold)).

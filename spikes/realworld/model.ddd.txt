@@ -459,7 +459,7 @@ system Conduit {
   deployable api {
     platform: node
     contexts: [Blog]
-    dataSources: [blogState]
+    resources: [blogState]
     serves: ConduitApi
     port: 3000
     auth: required

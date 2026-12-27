@@ -74,10 +74,10 @@ const system = (frontend: string, body = ""): string =>
     ${
       frontend === "phoenixLiveView"
         ? `deployable phoenixApp {
-      platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
+      platform: elixir design: coreComponents, contexts: [C], resources: [cState], serves: DemoApi,
       ui: Web, port: 4000
     }`
-        : `deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
+        : `deployable api { platform: node, contexts: [C], resources: [cState], serves: DemoApi, port: 3000 }
     deployable web { platform: ${SELF_HOSTED.has(frontend) ? frontend : "web"}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }`
     }
   }

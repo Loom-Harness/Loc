@@ -210,7 +210,7 @@ A `deployable` is one shippable project. `platform:` is the lead clause; every o
 
 A context belongs to exactly one backend deployable: its tables, its migrations and its rows live in that deployable's database. A second backend listing the same context in `contexts:` is refused (`loom.deployable-shares-context`); another deployable reads the context through its api or receives its events.
 
-`dataSources:` is the explicit list of resource bindings the deployable wires: a hosted aggregate with no listed binding of the kind it needs is `loom.datasource-binding-missing`. A deployable serves one tenancy: hosting contexts of two is `loom.tenancy-deployable-several`, while a context of a subdomain without a tenancy may be hosted by any. In the generated project each context is one folder beside the shared `host/`, `platform/` and `kernel/`, so a context with one of those names is refused (`loom.reserved-context-name`).
+`dataSources:` is the explicit list of resource bindings the deployable wires: a hosted aggregate with no listed binding of the kind it needs is `loom.resource-binding-missing`. A deployable serves one tenancy: hosting contexts of two is `loom.tenancy-deployable-several`, while a context of a subdomain without a tenancy may be hosted by any. In the generated project each context is one folder beside the shared `host/`, `platform/` and `kernel/`, so a context with one of those names is refused (`loom.reserved-context-name`).
 
 ```ddd
 deployable apiNode {

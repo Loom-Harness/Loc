@@ -83,7 +83,7 @@ system PagedNonRelational {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Ledger]
-    dataSources: [ledgerState, ledgerLog]
+    resources: [ledgerState, ledgerLog]
     serves: LedgerApi
     port: 4000
   }

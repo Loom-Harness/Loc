@@ -860,11 +860,11 @@ system EShop {
 
   timerSource gracePeriod { for: GracePeriodTick, cron: "* * * * *" }
 
-  deployable catalog  { platform: node contexts: [Catalog]  dataSources: [catalogState, catalogPics] channels: [catalogBus, orderingBus] serves: CatalogApi port: 5101 }
-  deployable ordering { platform: node contexts: [Ordering] dataSources: [orderingState] channels: [orderingBus, catalogBus, paymentBus] serves: OrderingApi auth: required port: 5102 }
-  deployable payment  { platform: node contexts: [Payment]  dataSources: [paymentState] channels: [orderingBus, paymentBus] serves: PaymentApi port: 5103 }
-  deployable basket   { platform: node contexts: [Basket]   dataSources: [basketState] channels: [orderingBus] serves: BasketApi auth: required port: 5104 }
-  deployable webhooks { platform: node contexts: [Webhooks] dataSources: [webhooksState] channels: [orderingBus, catalogBus] serves: WebhooksApi auth: required port: 5105 }
+  deployable catalog  { platform: node contexts: [Catalog]  resources: [catalogState, catalogPics] channels: [catalogBus, orderingBus] serves: CatalogApi port: 5101 }
+  deployable ordering { platform: node contexts: [Ordering] resources: [orderingState] channels: [orderingBus, catalogBus, paymentBus] serves: OrderingApi auth: required port: 5102 }
+  deployable payment  { platform: node contexts: [Payment]  resources: [paymentState] channels: [orderingBus, paymentBus] serves: PaymentApi port: 5103 }
+  deployable basket   { platform: node contexts: [Basket]   resources: [basketState] channels: [orderingBus] serves: BasketApi auth: required port: 5104 }
+  deployable webhooks { platform: node contexts: [Webhooks] resources: [webhooksState] channels: [orderingBus, catalogBus] serves: WebhooksApi auth: required port: 5105 }
 
   // eShop's WebApp (Blazor) reads catalog, basket and ordering at once; a
   // frontend targets ONE backend (loom.ui-multi-backend-unsupported), so only

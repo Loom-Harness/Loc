@@ -16,7 +16,7 @@ system Ports {
   api DockingApi has routes(of: Harbour)
   storage primary { type: postgres }
   resource dState { for: Docking, kind: state, use: primary }
-  deployable d { platform: dotnet contexts: [Docking] dataSources: [dState] serves: DockingApi port: 4000 }
+  deployable d { platform: dotnet contexts: [Docking] resources: [dState] serves: DockingApi port: 4000 }
 }
 
 language Domain {

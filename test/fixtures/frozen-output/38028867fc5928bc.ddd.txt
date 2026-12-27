@@ -275,7 +275,7 @@ system AcmeVue {
     deployable api {
         platform: dotnet
         contexts: [Products, Orders, Customers]
-        dataSources: [productsState, ordersState, customersState]
+        resources: [productsState, ordersState, customersState]
         serves: [CatalogApi, SalesApi, CustomerMgmtApi]
         port: 8080
     }

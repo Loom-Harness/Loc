@@ -68,7 +68,7 @@ function eventSourcedSource(es: string): string {
       "create(w: Went) by w.p { emit Went { p: w.p } }\n        apply(x: Went) { }",
     )
     .replace("resource st {", "resource sl { for: C, kind: eventLog, use: db }\n  resource st {")
-    .replace("dataSources: [dst, st]", "dataSources: [dst, st, sl]");
+    .replace("resources: [dst, st]", "resources: [dst, st, sl]");
 }
 
 const OPS = "currentUser.permissions.contains(permissions.ops)";

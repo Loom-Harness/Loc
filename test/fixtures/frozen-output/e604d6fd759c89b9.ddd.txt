@@ -108,7 +108,7 @@ system ReadGates {
     platform: java
     contexts: [Orders]
     serves: SalesApi
-    dataSources: [orderState]
+    resources: [orderState]
     port: 4000
     auth: required
   }

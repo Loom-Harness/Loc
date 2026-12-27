@@ -53,7 +53,7 @@ const FIXTURE = "web/src/examples/expression-showcase.ddd";
  *     its `contextNames` from that target, so the page emitter sees the
  *     backend's aggregates / value objects / repositories.
  *   - `"self"` — a SELF-HOSTING backend that also renders the ui (Phoenix
- *     LiveView).  It owns its contexts directly (`contexts:` / `dataSources:`)
+ *     LiveView).  It owns its contexts directly (`contexts:` / `resources:`)
  *     and `targets:` is a validator ERROR on it.
  *
  *  Getting this wrong is not cosmetic — see `retargetFixture`. */

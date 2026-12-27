@@ -30,7 +30,7 @@
     resource aState { for: A, kind: state, use: primary }
     resource bState { for: B, kind: state, use: primary, inheritanceUsing: { Party: sharedTable } }
     resource bLog { for: B, kind: eventLog, use: primary }
-    deployable api { platform: python  contexts: [A, B]  dataSources: [aState, bState, bLog]  port: 3000  serves: none }
+    deployable api { platform: python  contexts: [A, B]  resources: [aState, bState, bLog]  port: 3000  serves: none }
   }
 
 language Domain {

@@ -136,9 +136,9 @@ ${second}
   resource b { for: Billing, kind: state, use: pg }
 ${
   sameDeployable
-    ? `  deployable d { platform: ${platformSource(depPlatform)}  contexts: [Sales, Billing]  serves: A  dataSources: [s, b]  port: 8080 }`
-    : `  deployable d { platform: ${platformSource(depPlatform)}  contexts: [Sales]  serves: A  dataSources: [s]  port: 8080 }
-  deployable e { platform: ${platformSource(depPlatform)}  contexts: [Billing]  dataSources: [b]  port: 8081 }`
+    ? `  deployable d { platform: ${platformSource(depPlatform)}  contexts: [Sales, Billing]  serves: A  resources: [s, b]  port: 8080 }`
+    : `  deployable d { platform: ${platformSource(depPlatform)}  contexts: [Sales]  serves: A  resources: [s]  port: 8080 }
+  deployable e { platform: ${platformSource(depPlatform)}  contexts: [Billing]  resources: [b]  port: 8081 }`
 }
 }
 language Domain { term Order { plural: Orders } }
@@ -446,7 +446,7 @@ describe("loom.dotnet-name-collision — package namespaces and case-only member
     const noMail = dotnetMail("Org")
       .replace('workflow remind { create(to: string) { mail.send(to, "Hi", "Hello") } }', "")
       .replace("resource mail { for: C, kind: mailer, use: mailServer }", "")
-      .replace("dataSources: [st, mail]", "dataSources: [st]");
+      .replace("resources: [st, mail]", "resources: [st]");
     expect(dn(await irDiagnostics(noMail))).toEqual([]);
   });
 

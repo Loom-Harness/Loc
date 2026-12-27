@@ -1596,7 +1596,7 @@ system SaaSOvation {
   deployable identity {
     platform: node
     contexts: [Identity]
-    dataSources: [identityState]
+    resources: [identityState]
     channels: [identityBus]
     serves: IdentityApi
     port: 4001
@@ -1606,7 +1606,7 @@ system SaaSOvation {
   deployable agilepm {
     platform: node
     contexts: [Team, Products]
-    dataSources: [teamState, productsState]
+    resources: [teamState, productsState]
     channels: [identityBus, productBus, forumBus]
     serves: AgilePMApi
     port: 4002
@@ -1616,7 +1616,7 @@ system SaaSOvation {
   deployable collaboration {
     platform: node
     contexts: [Forums]
-    dataSources: [forumsLog]
+    resources: [forumsLog]
     channels: [productBus, forumBus]
     serves: CollaborationApi
     port: 4003

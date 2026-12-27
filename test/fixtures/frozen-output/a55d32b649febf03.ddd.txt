@@ -21,7 +21,7 @@ system Acme {
     platform: elixir
     design: coreComponents
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     ui: SalesAdmin
     port: 4000

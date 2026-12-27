@@ -20,7 +20,7 @@ system Shop { subdomain Sales { context Orders has handlers {
   }
 } } storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
-  deployable salesApi { platform: java contexts: [Orders] dataSources: [oState] port: 8080  serves: none } }
+  deployable salesApi { platform: java contexts: [Orders] resources: [oState] port: 8080  serves: none } }
 
 language Domain {
   term Customer { plural: Customers }

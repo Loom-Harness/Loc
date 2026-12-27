@@ -145,7 +145,7 @@ system AuditHistorySystem {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Ordering]
-    dataSources: [orderingState]
+    resources: [orderingState]
     serves: OrderingApi
     port: 4000
   }

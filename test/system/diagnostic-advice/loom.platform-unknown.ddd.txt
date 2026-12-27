@@ -8,6 +8,6 @@ system P {
   api OrdersApi has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: "node@v5" contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3000 }
+  deployable api { platform: "node@v5" contexts: [Orders] resources: [st] serves: OrdersApi port: 3000 }
 
 }

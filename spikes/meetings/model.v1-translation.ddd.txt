@@ -780,7 +780,7 @@ system MyMeetings {
   deployable api {
     platform: node
     contexts: [Meetings, Administration, Payments]
-    dataSources: [meetingsState, adminState, paymentsLog, paymentsState]
+    resources: [meetingsState, adminState, paymentsLog, paymentsState]
     serves: [MeetingsApi, AdministrationApi, PaymentsApi]
     port: 3000
     auth: required

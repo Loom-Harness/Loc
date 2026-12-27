@@ -170,7 +170,7 @@ system FindBypass {
   deployable d {
     platform: python
     contexts: [Orders, Accounts]
-    dataSources: [ordersState, accountsState]
+    resources: [ordersState, accountsState]
     serves: OrdersApi
     port: 4000
     auth: required

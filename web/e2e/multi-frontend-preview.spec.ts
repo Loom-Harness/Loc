@@ -64,7 +64,7 @@ test("every frontend: the picker previews each against its own backend", async (
         "resource catalogState { for: Catalog, kind: state, use: primary }",
         "storage replica { type: postgres }\n  resource catalogState { for: Catalog, kind: state, use: primary }\n  resource replicaState { for: Catalog, kind: state, use: replica }",
       )
-      .replace(/(deployable storefront \{[^}]*?)dataSources: \[catalogState\]/, "$1dataSources: [replicaState]");
+      .replace(/(deployable storefront \{[^}]*?)resources: \[catalogState\]/, "$1resources: [replicaState]");
     expect(edited).toContain("dataSources: [replicaState]");
     await page.evaluate(
       (t) => (window as unknown as { __loomSetSource: (s: string) => void }).__loomSetSource(t),

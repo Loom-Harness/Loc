@@ -179,7 +179,7 @@ system WorkflowSend {
   deployable d {
     platform: java
     contexts: [Ledger]
-    dataSources: [ledgerState]
+    resources: [ledgerState]
     serves: BankApi
     port: 4000
   }

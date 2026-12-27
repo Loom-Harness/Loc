@@ -259,7 +259,7 @@ const accounts = (name, more = "") => `
       }${more}
     }`;
 /** MikroORM refuses a command to another database
- *  (`loom.datasource-several-databases-unsupported`), so its app has no such workflow. */
+ *  (`loom.resource-several-databases-unsupported`), so its app has no such workflow. */
 const two = (persistence) => `
 system SaveOrderTwo {
   subdomain Bank {${accounts(

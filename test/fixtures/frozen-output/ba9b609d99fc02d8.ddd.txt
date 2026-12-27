@@ -68,7 +68,7 @@ system W {
   api A has routes(of: S) { route POST "/tickets/{ticketId}/escalations" send C.EscalateCmd }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: python, contexts: [C], dataSources: [st], serves: A, port: 3020, auth: required }
+  deployable api { platform: python, contexts: [C], resources: [st], serves: A, port: 3020, auth: required }
 }
 
 language Domain {

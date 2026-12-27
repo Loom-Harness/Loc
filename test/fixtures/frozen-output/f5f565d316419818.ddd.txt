@@ -28,7 +28,7 @@
     deployable api {
       platform: dotnet { persistence: dapper }
       contexts: [C, R]
-      dataSources: [mainState, regState]
+      resources: [mainState, regState]
       serves: MainApi
       port: 3000
       auth: required

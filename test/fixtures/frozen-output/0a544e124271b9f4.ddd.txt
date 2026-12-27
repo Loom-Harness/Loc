@@ -148,7 +148,7 @@ system DomainSvc {
   deployable d {
     platform: java
     contexts: [Accounts]
-    dataSources: [accountsState]
+    resources: [accountsState]
     serves: AccountsApi
     port: 4000
   }

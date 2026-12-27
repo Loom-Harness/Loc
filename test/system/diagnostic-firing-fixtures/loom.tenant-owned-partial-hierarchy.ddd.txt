@@ -17,7 +17,7 @@ system S {
   resource st { for: C, kind: state, use: pg }
   resource sr { for: R, kind: state, use: pg }
   deployable d {
-    platform: node contexts: [C, R] dataSources: [st, sr] serves: A port: 4000
+    platform: node contexts: [C, R] resources: [st, sr] serves: A port: 4000
     auth: required tenant: user.tenantId
   }
 }

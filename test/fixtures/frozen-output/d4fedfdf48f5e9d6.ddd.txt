@@ -55,14 +55,14 @@ system Cover {
   deployable policies {
     platform: elixir design: coreComponents
     contexts: [Policies]
-    dataSources: [polState]
+    resources: [polState]
     serves: PoliciesApi
     port: 4000
   }
   deployable desk {
     platform: elixir design: coreComponents
     contexts: [Claims]
-    dataSources: [clmState]
+    resources: [clmState]
     serves: ClaimsApi
     port: 4001
   }

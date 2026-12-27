@@ -75,7 +75,7 @@ system WorkflowCreateResult {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Banking]
-    dataSources: [bankState]
+    resources: [bankState]
     serves: BankApi
     port: 4000
   }

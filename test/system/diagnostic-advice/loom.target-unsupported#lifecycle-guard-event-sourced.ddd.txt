@@ -15,5 +15,5 @@ system S {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: eventLog, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 auth: required }
 }

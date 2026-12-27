@@ -21,7 +21,7 @@ system Cached {
   deployable d {
     platform: dotnet
     contexts: [Catalog]
-    dataSources: [catalogState, catalogCache]
+    resources: [catalogState, catalogCache]
     serves: CatalogApi
     port: 4000
     auth: required

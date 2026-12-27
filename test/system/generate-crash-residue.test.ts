@@ -201,7 +201,7 @@ system S {
   ${platforms
     .map(
       (p, i) =>
-        `deployable d${i} { platform: ${p}, contexts: [C], dataSources: [st], serves: A, port: ${4000 + i} }`,
+        `deployable d${i} { platform: ${p}, contexts: [C], resources: [st], serves: A, port: ${4000 + i} }`,
     )
     .join("\n  ")}
 }`);

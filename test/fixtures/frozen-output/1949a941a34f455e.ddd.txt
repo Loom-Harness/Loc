@@ -61,7 +61,7 @@ system VoRegexInvariant {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Codes]
-    dataSources: [codesState]
+    resources: [codesState]
     serves: CodesApi
     port: 4000
   }

@@ -73,7 +73,7 @@ system AcronymNames {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: CatalogApi
     port: 4000
   }

@@ -16,7 +16,7 @@ system S {
   storage pg { type: postgres }
   resource ds { for: D, kind: state, use: pg }
   resource cs { for: C, kind: state, use: pg }
-  deployable d { platform: node  contexts: [D, C]  dataSources: [ds, cs]  serves: A  port: 4000  auth: required  tenant: user.tenantId }
+  deployable d { platform: node  contexts: [D, C]  resources: [ds, cs]  serves: A  port: 4000  auth: required  tenant: user.tenantId }
   test e2e "a role alone" against d {
     as { role: admin }
     A.createDoc(title: "x")

@@ -111,7 +111,7 @@ system AdmittedTypeNames {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Names]
-    dataSources: [namesState]
+    resources: [namesState]
     serves: NamesApi
     port: 4000
   }

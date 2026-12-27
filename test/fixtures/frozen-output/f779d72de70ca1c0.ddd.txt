@@ -39,7 +39,7 @@ system CanScaffold {
   deployable d {
     platform: java
     contexts: [Support]
-    dataSources: [supportState]
+    resources: [supportState]
     serves: DeskApi
     port: 4000
   }

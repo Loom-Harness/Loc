@@ -47,7 +47,7 @@ system QpSys {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 4000
     auth: required

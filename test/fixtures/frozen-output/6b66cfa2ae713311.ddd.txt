@@ -64,7 +64,7 @@ system InheritanceReadGates {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Fleet]
-    dataSources: [fleetState]
+    resources: [fleetState]
     serves: FleetApi
     port: 4000
     auth: required

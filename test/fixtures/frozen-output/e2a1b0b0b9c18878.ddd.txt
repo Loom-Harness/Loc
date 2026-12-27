@@ -24,7 +24,7 @@ system Shop {
     platform: elixir
     design: coreComponents
     contexts: [Sales]
-    dataSources: [st]
+    resources: [st]
     serves: SalesApi
     ui: Web
     port: 4000

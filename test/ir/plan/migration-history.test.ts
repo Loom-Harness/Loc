@@ -197,8 +197,8 @@ system S {
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
   resource billingState { for: Billing, kind: state, use: pg }
-  deployable api { platform: ${platform}, contexts: [${contexts}], dataSources: [${contexts === "Sales" ? "salesState" : "salesState, billingState"}], port: 3000, serves: none }
-  ${contexts === "Sales" ? "deployable api2 { platform: node, contexts: [Billing], dataSources: [billingState], port: 3001, serves: none }" : ""}
+  deployable api { platform: ${platform}, contexts: [${contexts}], resources: [${contexts === "Sales" ? "salesState" : "salesState, billingState"}], port: 3000, serves: none }
+  ${contexts === "Sales" ? "deployable api2 { platform: node, contexts: [Billing], resources: [billingState], port: 3001, serves: none }" : ""}
 }
 `;
   const refusals = async (src: string): Promise<LoomDiagnostic[]> => {

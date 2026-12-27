@@ -45,7 +45,7 @@ function write(name: string, source: string): string {
   return file;
 }
 
-/** A deployable hosting a state-persisted aggregate with no `dataSources:` —
+/** A deployable hosting a state-persisted aggregate with no `resources:` —
  *  an IR-level (phase ⑦) error the AST validator cannot see. */
 const IR_BROKEN = `
 system Shop {
@@ -67,17 +67,17 @@ system Shop {
 
 const IR_CLEAN = IR_BROKEN.replace(
   "    contexts: [Orders]",
-  "    contexts: [Orders]\n    dataSources: [st]",
+  "    contexts: [Orders]\n    resources: [st]",
 );
 
 describe("ddd parse — IR-level validation", () => {
   it("fails on a phase-⑦ error the AST validator cannot see", () => {
     const { out, status } = parse(write("broken.ddd", IR_BROKEN));
     expect(status).toBe(1);
-    expect(out).toContain("loom.datasource-binding-missing");
+    expect(out).toContain("loom.resource-binding-missing");
     // The remedy has to reach the user — this is the whole point of surfacing
     // the diagnostic rather than exiting 1 with a bare count.
-    expect(out).toContain("dataSources:");
+    expect(out).toContain("resources:");
     expect(out).not.toContain("OK:");
   });
 
@@ -85,7 +85,7 @@ describe("ddd parse — IR-level validation", () => {
     const { out, status } = parse(write("clean.ddd", IR_CLEAN));
     expect(status).toBe(0);
     expect(out).toContain("OK:");
-    expect(out).not.toContain("loom.datasource-binding-missing");
+    expect(out).not.toContain("loom.resource-binding-missing");
   });
 
   it("agrees with `generate system` on a multi-file entry", () => {
@@ -119,7 +119,7 @@ describe("ddd parse — IR-level validation", () => {
 // ---------------------------------------------------------------------------
 
 /** A model with no errors and one phase-⑦ warning: an `eventLog` resource
- *  nothing is persisted as (`loom.datasource-unused`). */
+ *  nothing is persisted as (`loom.resource-unused`). */
 const IR_WARNED = `
 system WarnSystem {
   subdomain D {
@@ -153,7 +153,7 @@ describe("IR warnings are visible, not discarded", () => {
     const { out, status } = parse(write("warned.ddd", IR_WARNED));
     expect(status).toBe(0);
     // The warning code reaches the user…
-    expect(out).toContain("loom.datasource-unused");
+    expect(out).toContain("loom.resource-unused");
     // …labelled as a warning, not passed off as an error…
     expect(out).toMatch(/loom\.datasource-unused \S+ warning: /);
     // …and the run still succeeds.

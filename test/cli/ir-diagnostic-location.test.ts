@@ -53,11 +53,11 @@ describe("IR-phase diagnostics carry their source location (item 28)", () => {
     const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
     expect(r.status).toBe(1);
     const lines = out.split("\n");
-    const err = lines.find((l) => l.includes("loom.datasource-binding-missing"));
+    const err = lines.find((l) => l.includes("loom.resource-binding-missing"));
     const warn = lines.find((l) => l.includes("loom.transactional-no-effect"));
     expect(err).toBeDefined();
     expect(warn).toBeDefined();
-    expect(err?.startsWith(`${file}:13:3 loom.datasource-binding-missing Shop/d: `)).toBe(true);
+    expect(err?.startsWith(`${file}:13:3 loom.resource-binding-missing Shop/d: `)).toBe(true);
     expect(warn?.startsWith(`${file}:5:7 loom.transactional-no-effect Orders/Noop warning: `)).toBe(
       true,
     );
@@ -65,7 +65,7 @@ describe("IR-phase diagnostics carry their source location (item 28)", () => {
 
   it("`validate()` maps the IR diagnostic's origin to the wire range", async () => {
     const report = await validate(SOURCE);
-    const err = report.diagnostics.find((d) => d.code === "loom.datasource-binding-missing");
+    const err = report.diagnostics.find((d) => d.code === "loom.resource-binding-missing");
     const warn = report.diagnostics.find((d) => d.code === "loom.transactional-no-effect");
     expect(err?.phase).toBe("ir-validate");
     expect(err?.range?.start).toEqual({ line: 12, character: 2 });

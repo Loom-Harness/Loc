@@ -61,7 +61,7 @@ describe("handlers — the unpaged list of a non-relational aggregate", () => {
     const src = SRC.replace(
       "resource st { for: Ordering, kind: state, use: pg }",
       "resource st { for: Ordering, kind: state, use: pg }\n    resource ev { for: Ordering, kind: eventLog, use: pg }",
-    ).replace("dataSources: [st]", "dataSources: [st, ev]");
+    ).replace("resources: [st]", "resources: [st, ev]");
     const { errors } = await parseString(withPlurals(src));
     expect(errors).toEqual([]);
     const files = await generateSystemFiles(withPlurals(src));

@@ -31,11 +31,11 @@ ${deployables}
 async function multipleStorages(source: string): Promise<string[]> {
   const { model } = await parseString(source, { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
-    .filter((d) => d.code === "loom.datasource-multiple-storages")
+    .filter((d) => d.code === "loom.resource-multiple-storages")
     .map((d) => d.message);
 }
 
-describe("loom.datasource-multiple-storages", () => {
+describe("loom.resource-multiple-storages", () => {
   it("keeps two contexts on two postgres storages as two databases", async () => {
     const out = await multipleStorages(
       system(

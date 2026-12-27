@@ -87,7 +87,7 @@ describe("cross-context foreign keys", () => {
             "resource os {",
             "resource cl { for: Catalog, kind: eventLog, use: pg }\n  resource os {",
           )
-          .replace("dataSources: [cs, os]", "dataSources: [cs, cl, os]"),
+          .replace("resources: [cs, os]", "resources: [cs, cl, os]"),
       ),
     );
     const sys = loom.systems[0]!;

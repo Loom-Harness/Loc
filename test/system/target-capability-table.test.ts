@@ -525,7 +525,7 @@ system W {
       platform,
       "storage pg { type: postgres }\n  storage rd { type: redis }",
       "resource st { for: Main, kind: state, use: pg }\n  resource ca { for: Main, kind: cache, use: rd, ttl: 30s }",
-    ).replace("dataSources: [st]", "dataSources: [st, ca]"),
+    ).replace("resources: [st]", "resources: [st, ca]"),
   "knob:readonly@resource": (platform) => knobWitness(platform, "state", "readonly: true"),
   "resource:eventLog-on-kafka@resource": (platform) =>
     resourceWitness(

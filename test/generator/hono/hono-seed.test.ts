@@ -137,7 +137,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     const seed = find(await generateSystemFiles(RAW), /\/host\/seed\.ts$/);
     // Schema-qualified, because every accepted model qualifies: a backend
     // deployable hosting a context MUST bind a dataSource for it
-    // (`loom.datasource-binding-missing`), and that binding puts the
+    // (`loom.resource-binding-missing`), and that binding puts the
     // context's tables in their own Postgres schema.  The bare
     // `INSERT INTO "customers"` this used to pin is a shape no user can
     // generate — it only existed because the fixture skipped the binding.

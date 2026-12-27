@@ -43,7 +43,7 @@ system AbsentClaim {
     platform: dotnet { persistence: dapper }
     contexts: [Quoting]
     serves: QuotingApi
-    dataSources: [quoteState]
+    resources: [quoteState]
     port: 4000
     auth: required
   }

@@ -29,7 +29,7 @@ system Shop {
     page Home { route: "/" body: Heading { "WebApp", level: 1 } }
   }
 
-  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable api { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
   deployable web { platform: web design: shadcnSvelte targets: api ui: WebApp port: 3000 }
 }
 

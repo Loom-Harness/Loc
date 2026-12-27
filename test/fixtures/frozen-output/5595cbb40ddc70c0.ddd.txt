@@ -93,7 +93,7 @@ system PyEvalFollowups {
   deployable api {
     platform: python
     contexts: [Ops]
-    dataSources: [opsState, opsLog]
+    resources: [opsState, opsLog]
     serves: OpsApi
     port: 8000
     auth: required

@@ -43,7 +43,7 @@ system Banking {
     platform: elixir
     design: coreComponents
     contexts: [Accounts]
-    dataSources: [accountsState]
+    resources: [accountsState]
     port: 4000
   serves: none
   }

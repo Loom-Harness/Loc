@@ -254,10 +254,10 @@ describe("ddd migrate rebase", { timeout: 120_000 }, () => {
             : "resource st { for: Sales, kind: state, use: pg }",
         )
         .replace(
-          "contexts: [Sales]  dataSources: [st]",
+          "contexts: [Sales]  resources: [st]",
           invoice
-            ? "contexts: [Sales, Billing]  dataSources: [st, bt]"
-            : "contexts: [Sales]  dataSources: [st]",
+            ? "contexts: [Sales, Billing]  resources: [st, bt]"
+            : "contexts: [Sales]  resources: [st]",
         );
     const main = project("label: string");
     runCli(["migrate", "add", "initial", "app.ddd"], main);

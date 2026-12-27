@@ -45,7 +45,7 @@ system ValueCollectionCopy {
   deployable d {
     platform: java
     contexts: [Rules]
-    dataSources: [rulesState]
+    resources: [rulesState]
     serves: RulesApi
     port: 4000
   }

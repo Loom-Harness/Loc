@@ -46,7 +46,7 @@ system ScaffoldHandlersValueOps {
   deployable d {
     platform: python
     contexts: [Counting]
-    dataSources: [countingState]
+    resources: [countingState]
     serves: TallyApi
     port: 4000
   }
