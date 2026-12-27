@@ -109,11 +109,11 @@ export async function orgSwitchProbe(open, origin) {
     const inGlobex = await where();
     if (!inGlobex.href.includes(`tenant=${TENANT.globex}`) || inGlobex.location !== "/seen/globex-note")
       fail(`ann: the link in Globex is ${JSON.stringify(inGlobex)}`);
-    // Any other route ignores the parameter: the header alone names the tenant.
+    // Any other route refuses the parameter: the header alone names the tenant.
     const listed = await page.request.get(`${origin}/api/notes?tenant=${TENANT.globex}`);
-    const titles = JSON.stringify(await listed.json());
-    if (!titles.includes("acme-note") || titles.includes("globex-note"))
-      fail(`ann: a list read took \`tenant\` from the query: ${titles}`);
+    const answer = await listed.text();
+    if (listed.status() !== 422 || !answer.includes('"/tenant"') || answer.includes("globex-note"))
+      fail(`ann: a list read took \`tenant\` from the query: ${listed.status()} ${answer}`);
     // Per tab: a reload stays in the chosen tenant.
     await page.reload();
     await waitText(page, "globex-note", "ann after a reload");
