@@ -303,6 +303,7 @@ describe.skipIf(!ENABLED)(
           owner,
           `SELECT tableowner FROM pg_tables WHERE tablename = 'audit_entries'`,
         );
+        const version = Number(run(owner, "SHOW server_version_num").out);
         const superuser = urlFor(server, server.user, server.password, "d");
         /** Statements on top of a fresh LOGIN, itself a member of a fresh GROUP that holds
          *  nothing yet; what the app signs in with, LOGIN unless told. */
@@ -329,11 +330,18 @@ describe.skipIf(!ENABLED)(
           "a group it does not inherit from": {
             sql: [
               `GRANT UPDATE ON ${TABLE} TO ${GROUP}`,
-              `GRANT ${GROUP} TO ${LOGIN} WITH INHERIT FALSE`,
+              `REVOKE ${GROUP} FROM ${LOGIN}`,
+              `ALTER ROLE ${LOGIN} NOINHERIT`,
+              `GRANT ${GROUP} TO ${LOGIN}`,
             ],
           },
           "the predefined writers": {
-            sql: [`GRANT pg_write_all_data TO ${LOGIN} WITH INHERIT FALSE`],
+            sql: [`ALTER ROLE ${LOGIN} NOINHERIT`, `GRANT pg_write_all_data TO ${LOGIN}`],
+          },
+          // Before Postgres 16 it could make itself a member of any other role.
+          "a role that creates roles": {
+            sql: [`ALTER ROLE ${LOGIN} CREATEROLE`],
+            ...(version >= 160000 ? { starts: true } : {}),
           },
           "everybody's right": { sql: [`GRANT UPDATE ON ${TABLE} TO PUBLIC`] },
         };
