@@ -2,7 +2,7 @@
 
 Derived view of how `resource` declarations route domain contexts to physical storage.
 Authoritative source is the `.ddd` model; the validators (`src/ir/validate/validate.ts` +
-`src/language/validators/datasource.ts`) enforce the rules — this is the at-a-glance picture.
+`src/language/validators/resource.ts`) enforce the rules — this is the at-a-glance picture.
 
 ## Per deployable
 
