@@ -1953,9 +1953,9 @@ the conforming backends, and the fix that established it.
   <t>.version = ?` + `returning version`; EF sets the concurrency
   token's *original* value to the copy's version (or `If-Match`). Node keeps the copies
   of a body in `kit/node/platform/gate.ts`.
-- **Conforms.** node (+ MikroORM). **Targets:** dotnet (EF + Dapper), java, python:
+- **Conforms.** node (+ MikroORM). **Targets:** dotnet (EF + Dapper), java, python, elixir:
   every save is checked, but two loads in one handler are two handles, so a handler
-  that changes both answers 409 and stores neither. elixir: the same, a stale save
+  that changes both answers 409 and stores neither. On elixir, besides, a stale save
   inside a workflow names no aggregate or id, and each op call is persisted, so one
   handle changed twice bumps `version` twice.
 - **Provenance.** M-T6.95 + M-T6.98 (#3285), #8862. Tier: **behavioral** —

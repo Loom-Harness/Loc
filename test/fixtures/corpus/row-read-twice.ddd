@@ -283,8 +283,6 @@ system RowReadTwice {
     route POST "/twice_crate" send Stock.TwiceCrate
     route POST "/listed_crate" send Stock.ListedCrate
     route POST "/found_crate" send Stock.FoundCrate
-    route POST "/raise_bin" send Stock.RaiseBin
-    route POST "/around" send Stock.Around
     route POST "/removed_then_read" send Stock.RemovedThenRead
     route POST "/twice_memo" send Stock.TwiceMemo
     route POST "/in_block" send Stock.InBlock
