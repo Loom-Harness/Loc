@@ -35,7 +35,7 @@ loom.operation-internal-comma @ 06-behavior-and-statements.md#operation--a-mutat
 loom.save-precondition-error-has-fields @ 11-capabilities-filters-stamps.md#precondition-onupdateondelete--a-save-time-guard <= The `else` names a field-less error.
 loom.save-precondition-event-sourced @ 11-capabilities-filters-stamps.md#precondition-onupdateondelete--a-save-time-guard <= On a `persistedAs: eventLog` aggregate it is an error.
 nothing to write @ 03-domain-modeling.md#unique---the-set-level-invariant <= A database unique index; 409 on conflict.
-nothing to write @ 03-domain-modeling.md#access-modifiers <= Field modifiers (`private` marks operations and invariants, not fields).
+nothing to write @ 03-domain-modeling.md#access-modifiers <= Field modifiers.
 nothing to write @ 11-capabilities-filters-stamps.md#stamp-oncreateonupdate-----lifecycle-assignments <= `onUpdate` fires on update only; a stamp meant for insert too lists both join points.
 nothing to write @ 23-domain-services-and-seeds.md#domainservice--a-stateless-calculator <= Pure calculators; a domain service may read.
 nothing to write @ 10-repositories-and-queries.md#criterion <= A reusable, queryable predicate.
@@ -429,7 +429,7 @@ nothing to write @ 21-externs.md#what-the-body-receives <= Command handler body,
 nothing to write @ 21-externs.md#extern-operation <= The wrapper enforces `requires`, preconditions, invariants, parsing, the unit of work, tenant-scoped repositories, audit, and answers 501 for an unfilled stub.
 nothing to write @ 21-externs.md#what-the-body-receives <= Own repositories (the generated property name is each target's choice), typed `emit`, `currentUser`, and, with declared ports, `ports` and `idempotencyKey`.
 loom.unhandled-result loom.port-ambiguous @ 21-externs.md#port-and-adapter <= Each operation is `read` or `effect`; results are `T or E` and must be matched; one adapter per port per deployable.
-run time @ 21-externs.md#port-and-adapter <= An adapter's settings are header parameters (`StripeGateway(apiKey: string secret, …)`), read from environment variables with derived names (`STRIPE_GATEWAY_API_KEY`), listed in compose and k8s and checked at boot; there is no `config` block.
+run time @ 21-externs.md#port-and-adapter <= An adapter's settings are header parameters (`StripeGateway(secret apiKey: string, …)`), read from environment variables with derived names (`STRIPE_GATEWAY_API_KEY`), listed in compose and k8s and checked at boot; there is no `config` block.
 nothing to write @ 21-externs.md#port-and-adapter <= Fakes are hand-written files, never Loom source, and a fixture with a port needs one; there are no test-only deployables, and the harness contract states how a test drives a hand-written fake: a fake numbers its results (`ch_1`, `ch_2`), so a retried effect with the same key must answer `ch_1`.
 nothing to write @ 21-externs.md#port-and-adapter <= An app's `test e2e` reaches a fake provider through the environment: the `use:` storage's base URL points at the emulated `restApi` mock and the adapter's settings come from environment variables, and there is no adapter-swap switch.
 nothing to write @ 13-workflows.md#resource-consumption <= A call sends and receives JSON, as its signature says.

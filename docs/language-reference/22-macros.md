@@ -89,7 +89,7 @@ Five capabilities ship built in ([`src/macros/prelude.ts`](../../src/macros/prel
 | `softDeletable` | `isDeleted` (`internal`) + `deletedAt?` (`managed`) + `filter !this.isDeleted` |
 | `tenantOwned` | `tenantId` (`internal`) + the principal-claim stamp + the tenant read filter ([Tenancy](../tenancy.md)) |
 | `tenantRegistry` | none — marks the flat tenant registry aggregate |
-| `optimisticallyConcurrent` | `rowVersion: int token = 1` — the optimistic-concurrency marker |
+| `optimisticallyConcurrent` | `token rowVersion: int = 1` — the optimistic-concurrency marker |
 
 ## `crud`
 
@@ -103,8 +103,8 @@ Pass `updateOnly: true` to suppress `create`/`destroy` — for composing with a 
 aggregate Product is optimisticallyConcurrent, has crud {
   name: string
   price: decimal
-  sku: string immutable        // create-only: dropped from update
-  createdAt: datetime managed  // server-seeded: dropped from both
+  immutable sku: string        // create-only: dropped from update
+  managed createdAt: datetime  // server-seeded: dropped from both
 }
 ```
 == expanded
@@ -112,8 +112,8 @@ aggregate Product is optimisticallyConcurrent, has crud {
 aggregate Product is optimisticallyConcurrent {
   name: string
   price: decimal
-  sku: string immutable
-  createdAt: datetime managed
+  immutable sku: string
+  managed createdAt: datetime
 
   operation update(name: string, price: decimal) {   // sku, createdAt absent
     name := name
@@ -341,7 +341,7 @@ if (handlerResult.type === "Unsettled") throw rollback;   // 409 problem+json, n
 ```
 ::: end
 
-An operation with a `when` guard whose gates read no parameter gets a **permission query**: a `queryHandler can<Op><Agg>` that answers whether the operation would run now, through [`can`](05-expressions.md#can--the-permission-query), as the record `payload CanResult { allowed: bool }`. The record is spliced once per context that has one, unless the context declares its own `CanResult`. `routes` sends its record `Can<Op><Agg> { id }` at `GET /<aggs>/{id}/can_<op>`, the slot a UI asks before it enables the operation's button. An operation whose gate reads a parameter has no permission query, since there is nothing to ask before its arguments exist: its button stays enabled and its submit answers 403 or 409 itself. So does one whose gate looks up other rows with `exists`, because the query answers from the row alone.
+An operation with a `when` guard whose gates read no parameter gets a **permission query**: a `queryHandler can<Op><Agg>` that answers whether the operation would run now, through [`can`](05-expressions.md#can--the-permission-query), as the built-in record `CanResult { allowed: bool }`. The record is one declaration however many contexts answer it, and its name is reserved. `routes` sends its record `Can<Op><Agg> { id }` at `GET /<aggs>/{id}/can_<op>`, the slot a UI asks before it enables the operation's button. An operation whose gate reads a parameter has no permission query, since there is nothing to ask before its arguments exist: its button stays enabled and its submit answers 403 or 409 itself. So does one whose gate looks up other rows with `exists`, because the query answers from the row alone.
 
 ::: tabs macro
 == written
@@ -349,7 +349,7 @@ An operation with a `when` guard whose gates read no parameter gets a **permissi
 context Support has handlers {
   aggregate Ticket is optimisticallyConcurrent {
     owner: string
-    closed: bool managed = false
+    managed closed: bool = false
     operation close() when !closed { closed := true }
     operation reassign(to: string) requires to != owner when !closed { owner := to }
   }
@@ -357,8 +357,6 @@ context Support has handlers {
 ```
 == expanded
 ```ddd
-payload CanResult { allowed: bool }
-
 query CanCloseTicket { id: Ticket id }
 
 queryHandler canCloseTicket(query: CanCloseTicket): CanResult {
@@ -493,7 +491,7 @@ Every macro diagnostic is raised by the expander in phase ②, so it points at y
 | `loom.macro-escapes-host` | an emitted node targets a destination outside the host's subtree — a macro may only modify its host or its descendants |
 | `loom.capability-host-invalid` | a capability name in an `is` item on a `ui` or `api` host |
 | `loom.hosted-context-without-records` | error — a deployable hosts the context, and an aggregate or part of it has no `response` record; write `has handlers`, or the records |
-| `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `handlers` would generate (`ShipOrder`, `OrderResponse`, `ListOrders`, `canShipOrder`, `CanResult`, …); the message names both declarations. The scaffold emits nothing under that name and `routes` emits no route to it, so rename the authored declaration |
+| `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `handlers` would generate (`ShipOrder`, `OrderResponse`, `ListOrders`, `canShipOrder`, …); the message names both declarations. The scaffold emits nothing under that name and `routes` emits no route to it, so rename the authored declaration |
 | `loom.scaffold-unexpanded` | an unresolved scaffold primitive survives into IR validation |
 
 ```ddd

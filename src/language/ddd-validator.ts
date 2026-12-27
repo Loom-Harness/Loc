@@ -75,6 +75,7 @@ import {
   checkFactoryCreateFields,
   checkFactoryCreateFieldTypes,
   checkFailStatements,
+  checkFieldAccessLines,
   checkFileUploadBinding,
   checkForeignInternal,
   checkForeignNames,
@@ -112,7 +113,6 @@ import {
   checkPrimitiveTargets,
   checkProjectSingletons,
   checkPublished,
-  checkQueueStatsName,
   checkRateLimits,
   checkReadGates,
   checkRecordTypeCalls,
@@ -320,6 +320,8 @@ export class DddValidator {
     // An aggregate factory call `Agg.create(…)`, in any body: the retired
     // record form, and an argument list that maps onto no create-input record.
     guard("create-args", model, () => checkCreateArgs(model, accept));
+    // A field's access word stands on the field's own line.
+    guard("field-access-line", model, () => checkFieldAccessLines(model, accept));
     // Match expressions: warn on a missing `else` arm.
     // Type-checking arm conditions is best-effort here (the lowering's
     // type system is the source of truth); structural checks run
@@ -474,7 +476,6 @@ export class DddValidator {
     guard("removed-scaffold", model, () => checkRemovedScaffold(model, accept));
     guard("value-menus", model, () => checkValueMenus(model, accept));
     guard("binding-layout", model, () => checkBindingLayout(model, accept));
-    guard("queue-stats-name", model, () => checkQueueStatsName(model, accept));
     guard("builtin-aggregate-uses", model, () => checkBuiltinAggregateUses(model, accept));
     // Seed datasets (database-seeding.md): a seed may only populate
     // aggregates of its own context, and a record may not repeat a field.

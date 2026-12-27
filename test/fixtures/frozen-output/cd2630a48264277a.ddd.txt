@@ -175,7 +175,7 @@ system FormSpecUi {
       aggregate Lock is optimisticallyConcurrent {
         label: string
         held: bool
-        count: int managed = 0
+        managed count: int = 0
         invariant count <= 1
         create() { }
         operation bump() {

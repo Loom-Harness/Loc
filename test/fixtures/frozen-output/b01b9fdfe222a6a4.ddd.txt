@@ -7,8 +7,8 @@ system CanPermissionQuery {
     context Ordering has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         code: string
-        carrier: string immutable = ""
-        shipped: bool immutable = false
+        immutable carrier: string = ""
+        immutable shipped: bool = false
         operation ship(c: string) requires c != code when !shipped {
           carrier := c
           shipped := true

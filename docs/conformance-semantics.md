@@ -271,7 +271,7 @@ the conforming backends, and the fix that established it.
 ### RS-11 · A created `optimisticallyConcurrent` aggregate reads back at version 1
 - **Guarantee.** A freshly-created `optimisticallyConcurrent` aggregate reads back with
   `rowVersion` = **1** — the canonical value, fixed by the capability declaration
-  `rowVersion: int token = 1` (`src/macros/prelude.ts`), mirrored to
+  `token rowVersion: int = 1` (`src/macros/prelude.ts`), mirrored to
   `row_version INTEGER NOT NULL DEFAULT 1`.
 - **Trigger.** An `optimisticallyConcurrent` aggregate created via `POST`, then read.
 - **Observable.** Every backend now reads back `1`. node stamps `version = 1`

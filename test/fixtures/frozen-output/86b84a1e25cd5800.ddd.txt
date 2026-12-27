@@ -167,10 +167,10 @@ system DevPlatform {
                 // `immutable` (FieldAccess) — settable at creation, then only by
                 // the gated operations that assign them (`rename` / `archive`),
                 // so crud's generic update cannot bypass their `requires`.
-                name: string immutable
+                immutable name: string
                 description: string?
                 visibility: Visibility
-                active: bool immutable
+                immutable active: bool
                 sequence: long
                 externalId: guid?
                 tags: string[]?
@@ -393,7 +393,7 @@ system DevPlatform {
                 // free of lineage keys.  The `provenanced` modifier is demonstrated
                 // in examples/provenance.ddd.
                 // `immutable`: only the gated `promote` moves it after creation.
-                total: int immutable
+                immutable total: int
                 cost: money? check costCannotBeNegative: cost == null || cost >= 0
                 startedAt: datetime
 

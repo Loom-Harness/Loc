@@ -16,8 +16,8 @@ system Shop {
 
   capability tenantScoped {
     tenantId: string
-    createdAt: datetime managed
-    touchedAt: datetime managed
+    managed createdAt: datetime
+    managed touchedAt: datetime
     filter this.tenantId == currentUser.tenantId   // every read scoped to the caller's tenant
     stamp onCreate { createdAt := now()  touchedAt := now() }   // stamped at persist time
     stamp onUpdate { touchedAt := now() }
@@ -184,7 +184,7 @@ A stamp belongs to its host: one declared on an aggregate (directly or through a
 ```ddd
 aggregate Ticket is optimisticallyConcurrent {
   priority: Priority
-  dueAt: datetime managed
+  managed dueAt: datetime
   function slaHours(): int = match { priority == Urgent => 4, else => 72 }
   stamp onCreate { dueAt := now() + hours(slaHours()) }
 }
@@ -228,7 +228,7 @@ It is admissible on an aggregate, on a context (every aggregate of the context) 
 
 ```ddd
 capability optimisticallyConcurrent {
-  rowVersion: int token = 1
+  token rowVersion: int = 1
   stamp onUpdate { rowVersion := rowVersion + 1 }
   precondition onUpdate persisted.rowVersion == rowVersion else ConcurrencyConflict
   precondition onDelete persisted.rowVersion == rowVersion else ConcurrencyConflict
@@ -479,7 +479,7 @@ aggregate Ledger is appendOnly, optimisticallyConcurrent {
 
 - An operation that assigns, adds to or removes from the aggregate's state, a `destroy`, and a workflow or handler `<Agg>.remove(…)` of it are compile errors → `loom.append-only-write`. `has crud` synthesises an `update` operation and a destroy, so declare `create` by hand.
 - Code Loom did not write (an `extern` operation or handler body, a form-C skeleton route) that reaches the guarded save answers `Immutable` (409) at run time, and the row stands.
-- On node with the default Drizzle persistence, migration also revokes the refused `UPDATE` / `DELETE` on the table from the runtime role (`migrations/runtime-grants.json`).
+- On node with the default Drizzle persistence, migration also revokes the refused `UPDATE` / `DELETE` on the table from the runtime role (`migrations/runtime-grants.json`), and the service refuses to start when it signs in as a role this does not bind ([the two database roles](../kubernetes.md#the-two-database-roles)). With `persistence: mikroorm` there is one database role and nothing is revoked: only the app refuses the write.
 
 ## `changeAudited` — every row change recorded
 
@@ -614,7 +614,7 @@ Seven capabilities ship in the toolchain prelude (`src/macros/prelude.ts`) — u
 | **`softDeletable`** | `isDeleted` (`internal bool`), `deletedAt` (`managed datetime?`) | `filter !this.isDeleted` — the `softDelete()` / `restore()` **operations** are the separate `softDelete` macro; compose `is softDeletable has softDelete`. A user field named `isDeleted` of another type is `loom.softdelete-field-collision` |
 | **`tenantOwned`** | `tenantId` (`internal string`) — the only column tenancy adds to a row | `stamp onCreate { tenantId := currentUser.<claim> }`, `filter this.tenantId == currentUser.<claim>` — the principal side is rebound to the system's tenant claim (the deployables' `tenant: user.<claim>`) in enrichment; without one it is `loom.tenant-owned-without-tenancy`, and a non-`string` claim is `loom.tenant-owned-claim-type` ([`../tenancy.md`](../tenancy.md)) |
 | **`tenantRegistry`** | none | none — marks the registry aggregate named by `tenancy using <Registry>`, a flat list of tenants; the registry is self-scoped, never `tenantOwned`; the block writes it, and an authored `is tenantRegistry` is refused (`loom.tenant-registry-authored`) |
-| **`optimisticallyConcurrent`** | `rowVersion: int token = 1` (column `row_version`) | none — the optimistic-concurrency marker, echoed by the client on update (`If-Match`; a mismatch is a 409). Opt-in: no aggregate has it unless the model applies it. Refused on `persistedAs: eventLog` (`loom.target-unsupported`). `version` is an ordinary field name (plain data, any type); a user `rowVersion: int` is accepted as the counter (it is what `unfold` ejects); a non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, is `loom.version-field-collision` |
+| **`optimisticallyConcurrent`** | `token rowVersion: int = 1` (column `row_version`) | none — the optimistic-concurrency marker, echoed by the client on update (`If-Match`; a mismatch is a 409). Opt-in: no aggregate has it unless the model applies it. Refused on `persistedAs: eventLog` (`loom.target-unsupported`). `version` is an ordinary field name (plain data, any type); a user `rowVersion: int` is accepted as the counter (it is what `unfold` ejects); a non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, is `loom.version-field-collision` |
 
 Nothing retries a lost version race or a refused serializable commit inside a request: the client gets the error and decides. The language has no lock construct; concurrency control is the row-version check.
 

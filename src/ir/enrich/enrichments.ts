@@ -2380,7 +2380,7 @@ function enrichValueObject(vo: ValueObjectIR): EnrichedValueObjectIR {
  * so it must default to editable, not `token`.  The aggregate's own
  * synthetic identity is added separately by `responseWireFor`
  * with `access: "token"` hardcoded.  Explicit token semantics for a
- * declared field (e.g. `version: int token` for optimistic concurrency)
+ * declared field (e.g. `token version: int` for optimistic concurrency)
  * are opt-in via the `token` modifier in source.
  *
  * Idempotent: a field that already carries `access` (set on a previous

@@ -40,7 +40,7 @@ system Helpdesk {
 
       aggregate Ticket is tenantOwned, optimisticallyConcurrent has crud {
         subject: string
-        ssn: string sensitive(pii) of this internal
+        internal ssn: string sensitive(pii) of this
         salary: int mask unless currentUser.permissions.contains(permissions.salaryUnmask)
         status: TicketStatus
         assignee: string
@@ -730,7 +730,7 @@ if (!(((await new CategoryRepository(work).findWritableByIdAndTenantId(Ids.Categ
 
 With the entry, the registry's context also gets `published event <Registry>Founded { tenant, owner }`, and the registry's `create` takes an input-only `owner` e-mail, which the event carries (`sensitive(pii)` where the catalogue declares `pii`) and the row does not store. The founding listener below invites it.
 
-Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bound), `email` (both `sensitive(pii) of this` and `mask unless P()`, or `mask unless false` with no `profileReaders`: nobody reads them), `invitedAt: datetime? managed = now()`, `status: HStatus managed = invited`, and:
+Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bound), `email` (both `sensitive(pii) of this` and `mask unless P()`, or `mask unless false` with no `profileReaders`: nobody reads them), `managed invitedAt: datetime? = now()`, `managed status: HStatus = invited`, and:
 
 - `create(email, role)` — the invite. Gated by `currentUser.isSystem || currentUser.permissions.contains(M)`; its request carries only `email` and `role` (the bind writes `user` and `name`), it refuses (422, naming the field) a missing or blank value, or one without the shape of an e-mail address (the founding write, run as the system principal, takes the registry's `owner` as written), and, where the system has a `roles { }` catalogue, a role outside it, answers 409 when the tenant already holds an active row for the address or a pending one that has not expired (compared case-insensitively; expired, revoked, left and erased rows do not block; the answer says which, and that an open invite is revoked first), writes a row with no user and raises `HInvited { member, email, role }`, the hook an author sends mail from.
 - `operation changeRole(role)` and `operation revoke()` (status `revoked`) — the same gate, on an invited or active row; `changeRole` also refuses a role outside the catalogue (422 on `role`). `remove` is the aggregate's delete verb (`H.remove(h)`), so the operation is `revoke`.
@@ -1228,7 +1228,7 @@ subdomain Support {
 // deployable api { … auth: required  tenant: user.tenantId }
 ```
 
-`is tenantOwned` splices `tenantId: string internal`, an `onCreate` stamp `tenantId := currentUser.tenantId`, and the filter `this.tenantId == currentUser.tenantId` — `tenantId` is the only column tenancy adds to a row. The tenancy block writes `is tenantRegistry` on the flat registry (`unfold` shows it); it adds no field, so a registry row is visible to its own tenant only. `has multitenancy` applies `is tenantOwned` to every aggregate and event of its context; one aggregate or event of another context may be written `is tenantOwned` by hand. An aggregate without `tenantOwned` is shared data, read by every tenant, with no marker (a header takes no shared-data word: `loom.removed-cross-tenant`); a subtype inherits its abstract base's `tenantOwned`.
+`is tenantOwned` splices `internal tenantId: string`, an `onCreate` stamp `tenantId := currentUser.tenantId`, and the filter `this.tenantId == currentUser.tenantId` — `tenantId` is the only column tenancy adds to a row. The tenancy block writes `is tenantRegistry` on the flat registry (`unfold` shows it); it adds no field, so a registry row is visible to its own tenant only. `has multitenancy` applies `is tenantOwned` to every aggregate and event of its context; one aggregate or event of another context may be written `is tenantOwned` by hand. An aggregate without `tenantOwned` is shared data, read by every tenant, with no marker (a header takes no shared-data word: `loom.removed-cross-tenant`); a subtype inherits its abstract base's `tenantOwned`.
 
 A `softDeletable` registry closes a tenant by soft-deleting its row: every entry into it then answers 403. Purging a closed tenant's rows and purging old audit entries are generated operator jobs run in the deployable's image, not routes ([`../tenancy.md`](../tenancy.md#closing-a-tenant), node).
 
@@ -1349,7 +1349,7 @@ subdomain Support {
   context Desk has handlers {
     aggregate Ticket is optimisticallyConcurrent {
       subject: string
-      ssn: string sensitive(pii) of this internal
+      internal ssn: string sensitive(pii) of this
     }
   }
 }

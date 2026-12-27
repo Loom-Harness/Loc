@@ -516,7 +516,7 @@ export function renderJavaEntity(
     // entity's own state changed, so a command confined to a `contains` child
     // never bumped it, an idempotent re-assignment never bumped it, and a create
     // that also wrote a value-object collection bumped it twice.  The capability
-    // declares a COMMAND counter (`version: int token = 1`, +1 per persisted
+    // declares a COMMAND counter (`token version: int = 1`, +1 per persisted
     // mutation — see ir/util/versioned-capability.ts), which is what the other
     // four backends emit, so the counter is driven explicitly from the
     // repository save (guarded `where version = :expected`) instead.
@@ -1067,7 +1067,7 @@ export function renderJavaEntity(
           // Server-seeded literal defaults (RS-11): fields outside the create-
           // input set (`token`/`managed`/`internal`) whose default is a
           // construction-time constant — the `versioned` capability's
-          // `version: int token = 1` is the canonical case.  Setting it here (a
+          // `token version: int = 1` is the canonical case.  Setting it here (a
           // non-"unsaved" value) makes Hibernate keep it as the seed and INSERT
           // 1, so a created versioned aggregate reads back at version 1 rather
           // than the primitive-int 0.  `money` counts: `renderJavaExpr` emits
@@ -1099,7 +1099,7 @@ export function renderJavaEntity(
                     : [`        ${instance}.${DOMAIN_NAMES.java.binding(f.name)} = ${v};`];
                 })
             : []),
-          // A server-owned field with no default (`openedAt: datetime managed`)
+          // A server-owned field with no default (`managed openedAt: datetime`)
           // takes the shared language-defined seed — the value node and python
           // name too.  Left unassigned it went into its NOT NULL column as NULL
           // (500), for every type Java has no primitive zero for.

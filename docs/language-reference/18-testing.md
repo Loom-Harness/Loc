@@ -404,7 +404,7 @@ A `toThrow(<status>)` no rejection can carry is `loom.e2e-impossible-status`: a 
 aggregate Ticket has crud {
   title: string
   note: string mask unless currentUser.roles.contains(admin)
-  status: string immutable
+  immutable status: string
   operation close() requires currentUser.role == agent { status := "closed" }
 }
 

@@ -239,12 +239,6 @@ export function ladderGates(
   return ladder.flatMap((c) => (c.step === step ? [c.gate] : []));
 }
 
-/** True when one of `gates` reads an operation parameter, so whoever checks
- *  them on their own needs the arguments. */
-export function gatesReadParam(gates: readonly RequiresStmtIR[]): boolean {
-  return gates.some(gateReadsParam);
-}
-
 /** True when a `can_<op>` probe answers `{ allowed: false }` at its
  *  `undecided` rung, whatever the row holds. */
 export function probeUndecided(ladder: readonly CanCheck[]): boolean {
@@ -842,7 +836,7 @@ function readsRequestOnly(e: ExprIR, loaded?: string): boolean {
 }
 
 /** The parameter names a gate reads. */
-function gateParams(g: RequiresStmtIR): Set<string> {
+export function gateParams(g: RequiresStmtIR): Set<string> {
   const names = new Set<string>();
   walkExprDeep(g.expr, (e) => {
     if (e.kind === "ref" && e.refKind === "param") names.add(e.name);

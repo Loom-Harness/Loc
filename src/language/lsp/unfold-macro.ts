@@ -487,7 +487,7 @@ function insertBeforeBrace(
   // inserted member lands indented below them:
   //
   //     aggregate Order { subject: string
-  //       createdAt: datetime managed          ← inconsistent
+  //       managed createdAt: datetime          ← inconsistent
   //     }
   //
   // So when the block opens and closes on the SAME line, reflow it: the

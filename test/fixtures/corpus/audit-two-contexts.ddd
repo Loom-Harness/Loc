@@ -1,0 +1,70 @@
+// Two contexts of one deployable use the audit store.  Each has its own table,
+// its own gate and its own address, `/audit_entries/sales` and
+// `/audit_entries/stock_room`; both answer the one record `AuditEntryResponse`.
+system AuditTwoContexts {
+  roles { seller, keeper }
+  user { id: string  role: string }
+  subdomain Shop {
+    context Sales has handlers {
+      aggregate Lead is optimisticallyConcurrent, changeAudited has crud { title: string }
+      policy { read AuditEntry requires currentUser.role == seller }
+    }
+    context StockRoom has handlers {
+      aggregate Item is optimisticallyConcurrent, changeAudited has crud { title: string }
+      policy { read AuditEntry requires currentUser.role == keeper }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage pg { type: postgres }
+  resource salesState { for: Sales, kind: state, use: pg }
+  resource stockState { for: StockRoom, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales, StockRoom]
+    dataSources: [salesState, stockState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "each context serves its own audit entries" against d {
+    as { id: "s", role: "seller" }
+    let lead = ShopApi.createLead(title: "a")
+    ShopApi.updateLead(id: lead.id, title: "b")
+    let item = ShopApi.createItem(title: "c")
+    let sales = ShopApi.listSalesAuditEntries()
+    expect(sales.total).toBe(2)
+    expect(sales.items.first().targetType).toBe("Lead")
+    let saleId = sales.items.first().id
+    expect(ShopApi.getSalesAuditEntryById(id: saleId).targetId).toBe(lead.id)
+    expect(ShopApi.listStockRoomAuditEntries()).toThrow(403)
+    expect(ShopApi.getLeadById(id: lead.id).title).toBe("b")
+    expect(ShopApi.getLeadHistory(id: lead.id).total).toBe(2)
+
+    as { id: "k", role: "keeper" }
+    expect(ShopApi.listSalesAuditEntries()).toThrow(403)
+    let stock = ShopApi.listStockRoomAuditEntries()
+    expect(stock.total).toBe(1)
+    expect(stock.items.first().targetId).toBe(item.id)
+    expect(ShopApi.getStockRoomAuditEntryById(id: stock.items.first().id).targetType).toBe("Item")
+    // The other context's entry is no entry of this one.
+    expect(ShopApi.getStockRoomAuditEntryById(id: saleId)).toThrow(404)
+    expect(ShopApi.getItemHistory(id: item.id).total).toBe(1)
+    expect(ShopApi.getItemById(id: item.id).title).toBe("c")
+
+    // A destroy is recorded in the trail of the context that kept the row.
+    ShopApi.updateItem(id: item.id, title: "d")
+    ShopApi.destroyItem(id: item.id)
+    ShopApi.destroyLead(id: lead.id)
+    expect(ShopApi.listItems().total).toBe(0)
+    expect(ShopApi.listLeads().total).toBe(0)
+    expect(ShopApi.listStockRoomAuditEntries().total).toBe(3)
+    as { id: "s", role: "seller" }
+    expect(ShopApi.listSalesAuditEntries().total).toBe(3)
+  }
+}
+
+language Domain {
+  term Lead { plural: Leads }
+  term Item { plural: Items }
+}

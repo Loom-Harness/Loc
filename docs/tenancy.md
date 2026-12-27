@@ -113,7 +113,7 @@ system Billder {
     number: string
     amountDue: decimal
     // — what `is tenantOwned` expands to —
-    tenantId: string internal
+    internal tenantId: string
     stamp onCreate { tenantId := currentUser.tenantId }
     filter this.tenantId == currentUser.tenantId
   }
@@ -499,7 +499,7 @@ reference. The frozen backends check every reference on every save.
 
 ```ddd
 aggregate AgentRun is tenantOwned {
-  agent: Agent id immutable
+  immutable agent: Agent id
   operation settle(cost: decimal) { … }
 }
 ```
@@ -1991,6 +1991,14 @@ if (operatingTenant !== homeTenant) {
 }
 ```
 
+On node with the default Drizzle persistence the database keeps the record too: the
+app's role may insert one, and may neither change who, why, when first and in which
+tenant, nor delete it. `lastSeen` and `count` stay writable, because every further entry
+of the day moves them, so read those two as the app's own word. The app therefore
+[refuses to start](kubernetes.md#the-two-database-roles) as the owner of the table.
+Only the retention purge, which runs as the owner, removes records, once both
+`firstSeen` and `lastSeen` are past the cutoff.
+
 The write is one transaction: an advisory lock on the (tenant, actor, reason, UTC
 day) key, an `UPDATE` of the day's row, and an `INSERT` only when the `UPDATE`
 found none. The row has no unique index to arbitrate on, so the lock is what
@@ -2018,7 +2026,7 @@ them in every past entry. In a tenancy that binds no membership, or on a
 deployable that does not host its context, nobody can be named and only the
 `pseudonym` arm below applies: another tenant's actor is hidden all the same,
 and every other entry keeps the stored copy, with no `kind` and no `name`.
-The reads of the audit store (`GET /audit_entries`, `AuditEntry.all(…)`) show
+The reads of the audit store (`GET /audit_entries/<context>`, `AuditEntry.all(…)`) show
 their `actor` by the same rule, for the tenant each entry belongs to.
 
 ```ddd

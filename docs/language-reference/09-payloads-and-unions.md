@@ -40,7 +40,7 @@ A `response <Agg>Response` (or `<Part>Response`) record is that aggregate's (or 
 A `response <W>Instance` record is the same contract for a workflow's instance: every answer of an instance carries the state fields the record names, and no others. Each must be a state field of the workflow, not `internal`/`secret`, with that field's type and optionality. The record may leave out the key the workflow is found by. A client that lists instances then has nothing to address one by, so name the key wherever a page of instances leads to a single one. Where reads are recorded (`observe onRead`), the record must name the key (`loom.disclosure-unnamed`). A frozen backend refuses a record without the key (`loom.target-frozen-unsupported`).
 
 ```ddd
-aggregate Employee is optimisticallyConcurrent { name: string  salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)  notes: string internal }
+aggregate Employee is optimisticallyConcurrent { name: string  salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)  internal notes: string }
 response EmployeeResponse { name: string  salary: decimal }   // salary is nullable and redacted, as on the aggregate
 ```
 

@@ -850,11 +850,11 @@ function renderEntity(
     });
     // Server-seeded literal defaults (RS-11): a field outside the create-input
     // set (`token`/`managed`/`internal`) whose default is a construction-time
-    // constant — the `versioned` capability's `version: int token = 1` is the
+    // constant — the `versioned` capability's `token version: int = 1` is the
     // canonical case — must be constructed at its declared default, not the
     // type zero, or the created aggregate reads back at version 0 instead of 1.
     // `money` counts: `renderPyExpr` emits `Decimal("2.50")`, so a
-    // `mm: money managed = money("2.50")` no longer lands as `None` under a
+    // `managed mm: money = money("2.50")` no longer lands as `None` under a
     // `Decimal` annotation.
     const defaultSeeds = new Map(
       constructionSeededFields(e.fields, inputNames).map((f) => [f.name, renderPyExpr(f.default)]),

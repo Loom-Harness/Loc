@@ -41,6 +41,7 @@ export { checkDuplicateSiblings } from "./duplicate-siblings.js";
 export { checkDuplicateNames } from "./duplicates.js";
 export { checkEventStreamNames } from "./event-stream.js";
 export { checkFailStatements } from "./fail-statement.js";
+export { checkFieldAccessLines } from "./field-access-line.js";
 export {
   checkForeignNames,
   checkHostedSubscriptionNameClashes,
@@ -79,7 +80,6 @@ export { checkPolicyFns } from "./policy-fn.js";
 export { checkPortOperationKinds } from "./port.js";
 export { checkPrimitiveTargets } from "./primitive-target.js";
 export { checkForeignInternal, checkPublished } from "./published.js";
-export { checkQueueStatsName } from "./queue-stats.js";
 export { checkRateLimits } from "./rate-limit.js";
 export { checkRemovedForms } from "./removed-forms.js";
 export { checkRemovedScaffold } from "./removed-scaffold.js";

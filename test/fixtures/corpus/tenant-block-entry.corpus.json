@@ -51,8 +51,8 @@
     "explicitHandler GET /api/notes/{id}": "sharedTenancyIdentity",
     "explicitHandler POST /api/notes/{id}/update": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/notes/{id}": "sharedTenancyIdentity",
-    "explicitHandler POST /api/dead_letters/{id}/retry": "sharedTenancyIdentity",
-    "explicitHandler POST /api/dead_letters/{id}/discard": "sharedTenancyIdentity",
+    "explicitHandler POST /api/dead_letters/directory/{id}/retry": "sharedTenancyIdentity",
+    "explicitHandler POST /api/dead_letters/directory/{id}/discard": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/notes": "sharedTenancyIdentity"
   },

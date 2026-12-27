@@ -191,7 +191,7 @@ system EShop {
       published valueobject OrderStockItem { productId: Catalog.CatalogItem id, units: int }
 
       aggregate Buyer is optimisticallyConcurrent {
-        identityGuid: string immutable check identityRequired: identityGuid.trim().length > 0
+        immutable identityGuid: string check identityRequired: identityGuid.trim().length > 0
         name: string check nameRequired: name.trim().length > 0
         unique (identityGuid)
         contains paymentMethods: PaymentMethod[]
@@ -214,14 +214,14 @@ system EShop {
       }
 
       aggregate Order is timestamped, attributed, optimisticallyConcurrent {
-        orderDate: datetime immutable
-        address: Address immutable
-        buyerIdentity: string immutable
-        buyerName: string immutable
-        buyer: Buyer id? internal
-        paymentMethod: PaymentMethod id? internal
-        orderStatus: OrderStatus managed = Submitted
-        description: string? managed
+        immutable orderDate: datetime
+        immutable address: Address
+        immutable buyerIdentity: string
+        immutable buyerName: string
+        internal buyer: Buyer id?
+        internal paymentMethod: PaymentMethod id?
+        managed orderStatus: OrderStatus = Submitted
+        managed description: string?
         contains orderItems: OrderItem[]
 
         entity OrderItem {
@@ -417,7 +417,7 @@ system EShop {
     // The basket: one row per signed-in user, cleared when an order starts.
     context Basket has handlers {
       aggregate CustomerBasket is optimisticallyConcurrent {
-        buyerId: string immutable
+        immutable buyerId: string
         unique (buyerId)
         contains items: BasketItem[]
         entity BasketItem {
@@ -467,8 +467,8 @@ system EShop {
         type: WebhookType
         date: datetime
         destUrl: string check urlRequired: destUrl.trim().length > 0
-        token: string? sensitive(cred) of this secret
-        userId: string immutable
+        secret token: string? sensitive(cred) of this
+        immutable userId: string
         create(type: WebhookType, destUrl: string, token: string?, date: datetime, userId: string) requires currentUser.isSystem || currentUser.id == userId {
         }
         destroy requires currentUser.id == userId { }

@@ -5,7 +5,7 @@ import { parseString } from "../_helpers/index.js";
 // ---------------------------------------------------------------------------
 // `version` is ordinary domain data; the concurrency counter is `rowVersion`.
 //
-// `optimisticallyConcurrent` splices `rowVersion: int token = 1` (column
+// `optimisticallyConcurrent` splices `token rowVersion: int = 1` (column
 // `row_version`) into the aggregate that applies it.  `version` is plain data of
 // any type, and only a field that lands on the counter's own member or column is
 // refused — except the `rowVersion: int` the capability itself splices, which is
@@ -36,9 +36,9 @@ system Probe {
 `;
 
 describe("a user `version` field is plain data", () => {
-  for (const type of ["int immutable = 1", "string", "decimal"]) {
-    it(`accepts \`version: ${type}\` and keeps the counter on its own column`, async () => {
-      const files = await generateSystemFiles(system(`version: ${type}`));
+  for (const field of ["immutable version: int = 1", "version: string", "version: decimal"]) {
+    it(`accepts \`${field}\` and keeps the counter on its own column`, async () => {
+      const files = await generateSystemFiles(system(field));
       const sql = [...files].find(([p]) => p.endsWith("_ops_initial.sql"))?.[1] ?? "";
       expect(sql).toContain(`"row_version" INTEGER NOT NULL DEFAULT 1`);
       // The user's `version` is its own column: the counter never aliases it.
@@ -114,8 +114,8 @@ describe("loom.version-field-collision — a field on the counter's member or co
     expect(errors[0]).toMatch(/field 'rowVersion' on aggregate 'Release' collides/);
   });
 
-  it("reads `rowVersion: int token` — what unfold ejects — as the counter", async () => {
-    const files = await generateSystemFiles(system("rowVersion: int token = 1"));
+  it("reads `token rowVersion: int` — what unfold ejects — as the counter", async () => {
+    const files = await generateSystemFiles(system("token rowVersion: int = 1"));
     const sql = [...files].find(([p]) => p.endsWith("_ops_initial.sql"))?.[1] ?? "";
     expect(sql).toContain(`"row_version" INTEGER NOT NULL DEFAULT 1`);
     const repo = files.get("svc/ops/release.repository.ts") ?? "";

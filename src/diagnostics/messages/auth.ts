@@ -131,6 +131,8 @@ export const messages = {
   // `audited`, the two duplicate-member rules, and the three containment
   // rules.
   // --- the M-T9.56 drain of `match.ts` ------------------------------------
+  "loom.field-access-line": (p: { word: unknown; field: unknown }) =>
+    `'${p.word}' stands on another line than '${p.field}', the field it marks. Write it in front of its field: '${p.word} ${p.field}: …'.`,
   "loom.field-default-not-constant": (p: { owner: unknown; name: unknown; found: unknown }) =>
     `default for '${p.owner}.${p.name}' reads ${p.found}, but a field default is evaluated where no instance exists yet — ` +
     `notably the create-request wire schema, which every client sees. ` +
@@ -267,6 +269,19 @@ export const messages = {
     `denyByDefault: extern ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add it to the header, \`extern requires <expr>;\` (use \`requires true\` to allow anonymous access); the generated wrapper checks it before your implementation runs.`,
   // `AuditEntry` is the record a history read answers; it stands only where a
   // query handler returns that read.
+  "loom.audit-store-persistence-unsupported": (p: {
+    deployable: unknown;
+    persistence: unknown;
+    name: unknown;
+    first: unknown;
+    second: unknown;
+    table: unknown;
+  }) =>
+    `deployable '${p.deployable}': contexts '${p.first}' and '${p.second}' each keep the built-in ` +
+    `'${p.name}' in a table '${p.table}' of their own schema, but 'persistence: ${p.persistence}' ` +
+    `names tables without it, so one context would read and write the other's rows. Use ` +
+    `'${p.name}' in only one of them, host the contexts on separate deployables, or use the ` +
+    `platform's default persistence.`,
   "loom.audit-entry-position": (p: { position: unknown; positions: unknown }) =>
     `\`AuditEntry\` is written as ${p.position}, but it is the record a history read answers (\`<Aggregate>.history(id)\`), so it stands only as ${p.positions}.  Return the read from a queryHandler declared \`: AuditEntry paged\`.`,
   "loom.audit-entry-position#unaudited": (p: { handler: unknown; context: unknown }) =>
