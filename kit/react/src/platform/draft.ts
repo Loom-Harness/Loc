@@ -1,8 +1,8 @@
-// Every write of the app goes out through a draft (D-WRITE-DRAFT).
+// Every write of the app goes out through a draft.
 //
-// A draft is opened once (`src/lib/write.ts`), when a form opens or a button is pressed, and fixes
-// what the write is about: the record, the version it was filled from, and the
-// `Idempotency-Key` of the attempt.  The page may load a newer record, or show
+// A draft is opened once (`src/lib/write.ts`), when a form opens or a button is
+// pressed, and fixes what the write is about: the record, the version it was filled
+// from, and the `Idempotency-Key` of the attempt.  The page may load a newer record, or show
 // another one, before the draft is sent; none of the three follows it.
 //
 // A write whose answer was lost may have been done.  The server cannot be asked
@@ -94,8 +94,7 @@ const isSignedOut = (err: unknown): boolean => err instanceof ApiError && err.st
 
 /** The version a save of the record at `from` made: the answer's, when it is the
  *  record.  Most writes answer nothing.  Then it is one more, since a request
- *  saves the root once, parts included, and every guarded save writes
- *  `expected + 1` (`src/generator/typescript/saved-version.ts`). */
+ *  saves the record once, its parts included, and each save adds one. */
 function versionMade(answer: unknown, from: number): number {
   const made = (answer as { rowVersion?: unknown } | null | undefined)?.rowVersion;
   return typeof made === "number" ? made : from + 1;

@@ -1,0 +1,3 @@
+{
+  "test/behavioral/write-draft-ui.ddd :: ir-differs": {"n": 5, "why": "an awaited api operation that answers nothing and its call, two operations named by an `Action`, and `navigate(…)` as a `then:`: each lowers to p:string where the pass types never"}
+}

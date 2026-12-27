@@ -1,6 +1,13 @@
-// `src/lib/write.ts`: the one hook every write of a React app goes out through.
+// `src/lib/write.ts`: the one hook every write of a React app goes out through
+// (D-WRITE-DRAFT).
 // The rule it keeps is `kit/react/src/platform/draft.ts`; this half binds it to
 // the query library and to the component that opens the draft.
+//
+// The draft counts one version per save where the answer names none.  That rests on
+// the server: a guarded save writes `expected + 1` on the root row, once per request
+// and with the parts in the same transaction, under both persistence adapters
+// (`src/generator/typescript/saved-version.ts`, held by
+// `test/generator/save-advances-version.test.ts`).
 
 import {
   IDEMPOTENCY_KEY_TTL_HOURS,
