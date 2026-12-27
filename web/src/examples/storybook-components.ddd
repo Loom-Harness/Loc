@@ -5,12 +5,9 @@
 // display, input, and action components in isolation, generated
 // straight from a `ui` block.
 //
-// Pair with `storybook-mantine.ddd` / `storybook-shadcn.ddd` for
-// the aggregate-CRUD-flavoured catalogue (one story per generated
-// page rather than one page with all stories).  Both `ui`-declared
-// and scaffold-declared shapes render uniformly across all four
-// React packs (mantine / shadcn / mui / chakra) — pick via the
-// `design:` slot on the deployable.
+// Pair with `storybook-shadcn.ddd` for the pages Loom builds from an api (one
+// story per generated page).  The `storybook-<pack>.ddd` files hold this same
+// catalogue in the other React packs.
 
 system Storybook {
 
@@ -149,12 +146,12 @@ system Storybook {
     serves: none
 }
 
-  // React frontend — Mantine pack.
+  // React frontend — shadcn pack.
   deployable webApp {
     platform: web
     targets: api
     ui: ComponentCatalog
     port: 3001
-    design: mantine
+    design: shadcn
   }
 }

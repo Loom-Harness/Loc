@@ -1,3 +1,0 @@
-{
-  "test/generator/_frontend/vo-schema-dependency-order.test.ts#a8219981b4 :: ir-differs": {"n": 2, "why": "re-keyed: the fixture gained `has handlers` and `routes(of:)` so its frontend has routes to call; a scaffold-synthesised member chain and the spliced records lower differently from the pass"}
-}

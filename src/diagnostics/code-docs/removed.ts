@@ -31,8 +31,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.removed-extern-last": "21-externs.md#extern-commandhandler--queryhandler",
   "loom.removed-route-arrow":
     "14-apis-storage-resources-channels.md#route--the-explicit-transport-binding",
-  "loom.removed-scaffold":
-    "../scaffold-macros.md#pagesof-api-and-home--pages-built-from-the-apis-a-ui-calls",
+  "loom.removed-scaffold": "../scaffold-macros.md#the-page-macros-pagesof-api-and-home",
   "loom.removed-macro-name": "../scaffold-macros.md#crud",
   "loom.removed-organization-context":
     "../tenancy.md#currenttenant--the-operating-scope-and-its-switch-gate",

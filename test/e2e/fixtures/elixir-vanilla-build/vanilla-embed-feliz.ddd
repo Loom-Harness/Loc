@@ -28,12 +28,7 @@ system PhoenixEmbedFeliz {
 
   ui Storefront {
     framework: feliz
-    page Products {
-      route: "/products"
-      title: "Products"
-      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
-      body: Stack { Heading { "Products", level: 2 }, QueryView { of: Product.all(pageNum, 20, sortKey, sortDir), paged: true, loading: Skeleton { count: 5 }, error: Alert { "Couldn't load products" }, empty: Empty { "No products yet." }, data: rows => Table { Column { "ID", o => Text { o.id }, sortable: true, field: "id" }, Column { "Name", o => Text { o.name }, sortable: true, field: "name" }, Column { "Price", o => Text { o.price }, sortable: true, field: "price" }, rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages }, testid: "products-list" } }
-    }
+    page Home { route: "/" body: Heading { "Storefront", level: 1 } }
   }
 
   storage primary { type: postgres }

@@ -1,0 +1,3 @@
+{
+  "test/generator/_walker/action-mutation-id-coalesce.test.ts#3a5310fa0a :: ir-differs": {"n": 3, "why": "`null` literals (the pass types them never?); calls that answer nothing, such as an operation, `toast` or `navigate` (never): the IR, which has no type for \"no value\", carries its string placeholder"}
+}

@@ -20,6 +20,8 @@
 //   retry        a 503 and a 429 are tried again with the same key,
 //                and the body completes with one order               → `remoteCallRetry` (row 787)
 //   final-4xx    any other 4xx is tried once and fails the body      → `remoteCallRetry`
+//   refused      a commit the callee's database refuses is such a 4xx: one call, no
+//                order, and the caller's body fails                  → `refused-commit.ts`
 //
 //   node api-call-steps.mjs        (from test/behavioral, after `npm ci`)
 //
@@ -175,6 +177,20 @@ export async function run() {
     check("final-4xx: any other 4xx is tried once and fails the body",
       refused.status >= 400 && seen.F1?.length === 1 && shipped === 0 && (await ordersCoded("F1")) === 0,
       { status: refused.status, body: refusedBody, attempts: seen.F1, shipped });
+
+    // refused: the callee's database refuses the commit as it does a serialization failure.
+    await ordersDb.exec(
+      "create function orders_svc.refuse() returns trigger language plpgsql as $f$ begin raise exception 'refused' using errcode = '40001'; end $f$;" +
+      "create constraint trigger refuse after insert on orders.orders deferrable initially deferred for each row when (new.code = 'S1') execute function orders_svc.refuse();",
+    );
+    const direct = await send(orders, "POST", "/api/orders", { code: "S1", status: "Draft" });
+    const directBody = await direct.json();
+    const lostOut = await send(createShipping(shippingHandle), "POST", "/api/workflows/place_order", { code: "S1" });
+    const placedAnyway = (await shippingDb.query("select 1 from shipping.shipments where order_code = 'S1'")).rows.length;
+    check("refused: a commit the callee's database refuses is called once and fails the body",
+      direct.status === 409 && directBody.code === "problem.concurrent-write" &&
+        lostOut.status >= 400 && seen.S1?.length === 1 && placedAnyway === 0 && (await ordersCoded("S1")) === 0,
+      { direct: [direct.status, directBody], status: lostOut.status, body: await lostOut.text(), attempts: seen.S1, placedAnyway });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {

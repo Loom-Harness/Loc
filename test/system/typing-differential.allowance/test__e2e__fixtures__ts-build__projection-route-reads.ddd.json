@@ -1,3 +1,0 @@
-{
-  "test/e2e/fixtures/ts-build/projection-route-reads.ddd :: ir-differs": {"n": 5, "why": "builder calls of the page: a builder call lowers to a record, the pass types it a slot"}
-}
