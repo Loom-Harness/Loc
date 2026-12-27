@@ -183,6 +183,9 @@ lineTotal(qty)` lists `qty` and `price`.  The other backends list what the
 expression names; the formula in `uses` shows that `price` was read.  A function
 that reads a value the field's readers may not see is refused like the value
 named directly, on every platform, also where the lineage records less.
+A `derived` field is not listed, named directly or read by a function; the
+formula in `uses` shows it.  A path through an optional value, such as
+`addr.zip`, is listed as `null` where the value is absent.
 A list stands there with every field of its parts, so a sum
 over parts that hold a hidden field is refused too. Compute the value into a
 `let` first and assign that: the lineage then lists the `let`. The capture

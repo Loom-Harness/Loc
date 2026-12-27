@@ -536,11 +536,8 @@ function withTrace(
 ): string {
   if (!emitProvenance || !prov) return base;
   const targetLit = JSON.stringify(prov.target);
-  const inputs = collectLeaves(
-    value,
-    (e) => renderModuleExpr(e),
-    [],
-    (name) => emitProvenance.find((f) => f.name === name),
+  const inputs = collectLeaves(value, renderLineageInput, [], (name) =>
+    emitProvenance.find((f) => f.name === name),
   )
     .map((l) => `{ path: ${JSON.stringify(l.path)}, value: ${tsLineageValue(l.value, l.type)} }`)
     .join(", ");
@@ -556,6 +553,23 @@ function withTrace(
     colocated: `${INDENT}this.${tsBackingSlot(tsProvSibling(field))} = ${lin};`,
     sink: `${INDENT}this._provTraces.push(${lin});`,
   });
+}
+
+/** An input as the record reads it.  It is read before the write, outside any
+ *  null guard the rule puts around it, so a path through an optional value is
+ *  null where that value is absent. */
+function renderLineageInput(e: ExprIR): string {
+  const absent: string[] = [];
+  const through = (x: ExprIR): void => {
+    if (x.kind !== "member") return;
+    through(x.receiver);
+    const r = x.receiver;
+    const type = r.kind === "ref" ? r.type : r.kind === "member" ? r.memberType : undefined;
+    if (type?.kind === "optional") absent.push(`${renderModuleExpr(r)} == null`);
+  };
+  through(e);
+  const read = renderModuleExpr(e);
+  return absent.length === 0 ? read : `(${absent.join(" || ")} ? null : ${read})`;
 }
 
 function renderPath(p: PathIR): string {

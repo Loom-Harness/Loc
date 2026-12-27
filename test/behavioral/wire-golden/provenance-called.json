@@ -24,7 +24,16 @@
       "path": "/api/order/{id}",
       "status": 200,
       "body": {
+        "addr": null,
+        "direct": {
+          "lineage": null,
+          "value": 0
+        },
         "fee": 3,
+        "guarded": {
+          "lineage": null,
+          "value": 0
+        },
         "id": "<volatile:key>",
         "lines": [],
         "price": 10,
@@ -75,7 +84,16 @@
       "path": "/api/order/{id}",
       "status": 200,
       "body": {
+        "addr": null,
+        "direct": {
+          "lineage": null,
+          "value": 0
+        },
         "fee": 3,
+        "guarded": {
+          "lineage": null,
+          "value": 0
+        },
         "id": "<volatile:key>",
         "lines": [
           {
@@ -128,7 +146,16 @@
       "path": "/api/order/{id}",
       "status": 200,
       "body": {
+        "addr": null,
+        "direct": {
+          "lineage": null,
+          "value": 0
+        },
         "fee": 3,
+        "guarded": {
+          "lineage": null,
+          "value": 0
+        },
         "id": "<volatile:key>",
         "lines": [
           {
@@ -172,19 +199,166 @@
     {
       "seq": 9,
       "method": "POST",
-      "path": "/api/order/{id}/update",
+      "path": "/api/order/{id}/zip_direct",
       "status": 204,
       "body": ""
     },
     {
       "seq": 10,
+      "method": "POST",
+      "path": "/api/order/{id}/zip_called",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/order/{id}",
+      "status": 200,
+      "body": {
+        "addr": null,
+        "direct": {
+          "lineage": {
+            "computedValue": 0,
+            "inputs": [
+              {
+                "path": "addr",
+                "value": null
+              },
+              {
+                "path": "addr.zip",
+                "value": null
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "direct",
+              "type": "Order"
+            }
+          },
+          "value": 0
+        },
+        "fee": 3,
+        "guarded": {
+          "lineage": {
+            "computedValue": 0,
+            "inputs": [
+              {
+                "path": "addr",
+                "value": null
+              },
+              {
+                "path": "addr.zip",
+                "value": null
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "guarded",
+              "type": "Order"
+            }
+          },
+          "value": 0
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "n": 5
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 2
+          }
+        ],
+        "price": 10,
+        "total": {
+          "lineage": {
+            "computedValue": 7,
+            "inputs": [
+              {
+                "path": "lines",
+                "value": [
+                  {
+                    "id": "<volatile:key>",
+                    "n": 5
+                  },
+                  {
+                    "id": "<volatile:key>",
+                    "n": 2
+                  }
+                ]
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "total",
+              "type": "Order"
+            }
+          },
+          "value": 7
+        }
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/order/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
       "method": "GET",
       "path": "/api/order",
       "status": 200,
       "body": {
         "items": [
           {
+            "addr": null,
+            "direct": {
+              "lineage": {
+                "computedValue": 0,
+                "inputs": [
+                  {
+                    "path": "addr",
+                    "value": null
+                  },
+                  {
+                    "path": "addr.zip",
+                    "value": null
+                  }
+                ],
+                "snapshotId": "<volatile:key>",
+                "target": {
+                  "field": "direct",
+                  "type": "Order"
+                }
+              },
+              "value": 0
+            },
             "fee": 5,
+            "guarded": {
+              "lineage": {
+                "computedValue": 0,
+                "inputs": [
+                  {
+                    "path": "addr",
+                    "value": null
+                  },
+                  {
+                    "path": "addr.zip",
+                    "value": null
+                  }
+                ],
+                "snapshotId": "<volatile:key>",
+                "target": {
+                  "field": "guarded",
+                  "type": "Order"
+                }
+              },
+              "value": 0
+            },
             "id": "<volatile:key>",
             "lines": [
               {
@@ -223,14 +397,14 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 14,
       "method": "DELETE",
       "path": "/api/order/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 12,
+      "seq": 15,
       "method": "GET",
       "path": "/api/order/{id}",
       "status": 404,
@@ -247,7 +421,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 16,
       "method": "PATCH",
       "path": "/api/order",
       "status": 405,
@@ -261,7 +435,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 17,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -275,7 +449,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 18,
       "method": "POST",
       "path": "/api/order",
       "status": 400,
@@ -289,58 +463,58 @@
       }
     },
     {
-      "seq": 16,
-      "method": "POST",
-      "path": "/api/order/{id}/tally",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/order/{id}/tally",
-        "params": {
-          "type": "Ordering.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 17,
-      "method": "POST",
-      "path": "/api/order/{id}/tally",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/order/{id}/tally",
-        "params": {
-          "type": "Ordering.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 18,
-      "method": "POST",
-      "path": "/api/order/{id}/tally",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/order/{id}/tally",
-        "params": {
-          "type": "Ordering.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 19,
+      "method": "POST",
+      "path": "/api/order/{id}/tally",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/order/{id}/tally",
+        "params": {
+          "type": "Ordering.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/order/{id}/tally",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/order/{id}/tally",
+        "params": {
+          "type": "Ordering.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/order/{id}/tally",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/order/{id}/tally",
+        "params": {
+          "type": "Ordering.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
       "method": "POST",
       "path": "/api/order/{id}/order",
       "status": 422,

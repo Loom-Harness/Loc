@@ -4,7 +4,14 @@
 system CalledInputs {
   subdomain Ordering {
     context Ordering has handlers {
+      valueObject Addr { zip: int }
       aggregate Order has crud {
+        addr: Addr?
+        direct: int managed provenanced = 0
+        guarded: int managed provenanced = 0
+        function zipOf(): int = addr != null ? addr.zip : 0
+        operation zipDirect() { direct := addr != null ? addr.zip : 0 }
+        operation zipCalled() { guarded := zipOf() }
         price: int
         fee: int
         total: int provenanced
@@ -53,6 +60,16 @@ system CalledInputs {
     let summed = OrderingApi.getOrderById(id: o.id)
     expect(summed.total.value).toBe(7)
     expect(summed.total.lineage.inputs.where(i => i.path == "lines").first().value).not.toBeNull()
+
+    // An input behind a null guard is null where the value is absent, named by
+    // the rule or read by a function.
+    OrderingApi.zipDirect(id: o.id)
+    OrderingApi.zipCalled(id: o.id)
+    let guardedRead = OrderingApi.getOrderById(id: o.id)
+    expect(guardedRead.direct.value).toBe(0)
+    expect(guardedRead.guarded.value).toBe(0)
+    expect(guardedRead.direct.lineage.inputs.where(i => i.path == "addr.zip").first().value).toBeNull()
+    expect(guardedRead.guarded.lineage.inputs.where(i => i.path == "addr.zip").first().value).toBeNull()
 
     OrderingApi.updateOrder(id: o.id, price: 20, fee: 5, total: 7)
     expect(OrderingApi.listOrder().items.length).toBe(1)
