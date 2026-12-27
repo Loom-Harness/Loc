@@ -367,10 +367,10 @@ language Domain { term Order { plural: Orders } }
 });
 
 describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
-  // String tier: the control an array input's <Controller> names has to be the
+  // String tier: the control an array input's field names has to be the
   // one shadcn's `form` object carries (the react build of
   // `subform-showcase.ddd` is the compile proof).
-  it("names `form.control` on an array input's <Controller>", async () => {
+  it("names `form.control` on an array input's field", async () => {
     const files = await buildAndGenerate(
       forReferencePair(`
       system S {
@@ -398,6 +398,6 @@ language Domain { term Order { plural: Orders } }
 `),
     );
     const tsx = files.get("web/src/pages/create-order.tsx")!;
-    expect(tsx).toMatch(/<Controller control=\{form\.control\} name="tags"/);
+    expect(tsx).toMatch(/<FormField control=\{form\.control\} name="tags"/);
   });
 });
