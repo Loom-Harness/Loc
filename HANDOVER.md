@@ -9,9 +9,9 @@ Not for `main`. Every head below is pushed. Nothing of mine is on `main` yet exc
 | `claude/bug15-db-connections` | `2b2d8b76c1` | #8914, #8915 | with FIX2 (train 11); merges cleanly |
 | `claude/bug15-broker` | `5af66fcfaf` | #8928, #8930, #8940 | with FIX2; also contained in the next one |
 | `claude/8948-unrouted-event` | `564229e93d` | #8948 | ready; contains the broker branch |
-| `claude/8954-two-brokers` | `85b6fe7a79` | #8954, #8955 | contains #8948; the wide affected run is still going, no review yet |
+| `claude/8954-two-brokers` | `85b6fe7a79` | #8954, #8955 | contains #8948; affected run clean (9,967 passed), no review yet |
 | `claude/bug15-cache` | `ac1b11a5bd` | #8926, #8927 | ready; the 8870 branch has the same content |
-| `claude/8870-widened-read-order` | `3933311413` | #8870 | ready; contains the cache branch: take this one alone. FIX1 has it |
+| `claude/8870-widened-read-order` | `3933311413` | #8870 | ready; contains the cache branch: take this one alone. FIX1's session has ended, so it needs a train |
 | `claude/8919-delivery-retries` | `bb5378ec0e` | #8919 | lands after #8825; ARCHB10's bridge and EVT2's #8300 travel with it |
 | `claude/8826-request-transaction` | `bf0b11822e` | #8826 | landing 2 of #8824, unfinished, no review |
 
