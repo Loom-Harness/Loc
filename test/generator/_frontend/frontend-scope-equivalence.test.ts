@@ -54,6 +54,7 @@ function pageObjectFacts(input: WorkflowPageObjectInput | undefined) {
   return {
     name: input.name,
     requestBase: input.requestBase,
+    landing: input.landing,
     params: input.params.map((p) => ({ name: p.name, type: p.type })),
     scope: names.map((n) => ({
       n,

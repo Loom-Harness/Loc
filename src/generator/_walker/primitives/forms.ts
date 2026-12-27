@@ -31,7 +31,7 @@ import { rowBinderFor } from "../../_frontend/form-row-binding.js";
 import { clientPrefilled, formFieldSpec, operationFormSpec } from "../../_frontend/form-spec.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
-import { instancePageRoute } from "../../_frontend/workflow-landing.js";
+import { workflowLanding } from "../../_frontend/workflow-landing.js";
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
@@ -1039,15 +1039,14 @@ function emitFormRuns(
   const onSubmitJs = emitFormOnSubmit(ctx, call, prepared.idTargets, "run");
   // A started instance has a page of its own; otherwise a run that answers the
   // created record's id opens that record.
-  const instanceRoute = isReferencePair(ctx)
-    ? instancePageRoute(workflow, ctx.pageRoutes)
-    : undefined;
-  const resultSegment = instanceRoute ? undefined : workflow.resultSegment;
-  const redirectStmt = instanceRoute
-    ? `navigate(\`${instanceRoute.replace("/:id", `/\${encodeURIComponent(String(values.${workflow.instanceKey}))}`)}\`)`
-    : resultSegment
-      ? `navigate(\`/${resultSegment}/\${result}\`)`
-      : `navigate("/workflows")`;
+  const landing = workflowLanding(workflow, isReferencePair(ctx) ? ctx.pageRoutes : undefined);
+  const resultSegment = landing.kind === "record" ? landing.segment : undefined;
+  const redirectStmt =
+    landing.kind === "instance"
+      ? `navigate(\`${landing.route.replace("/:id", `/\${encodeURIComponent(String(values.${workflow.instanceKey}))}`)}\`)`
+      : resultSegment
+        ? `navigate(\`/${resultSegment}/\${result}\`)`
+        : `navigate("/workflows")`;
   const wfFormStateType = formStateTypeFor(wfPascalForImport, fields, home);
   if (wfFormStateType) addTypeImport(ctx, "../api/workflows", wfFormStateType);
   ctx.formOfs.push({
