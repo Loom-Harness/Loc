@@ -192,13 +192,13 @@ function storeHooks(
   scope: StoreHookScope,
   cells: StateTypes,
 ): { imports: string[]; hooks: string[] } {
-  const awaited = store.actions.filter((a) => scope.awaiting.has(`${store.name}.${a.name}`));
-  if (awaited.length === 0) return { imports: [], hooks: [] };
+  const waiting = store.actions.filter((a) => scope.awaiting.has(`${store.name}.${a.name}`));
+  if (waiting.length === 0) return { imports: [], hooks: [] };
   const fieldNames = new Set(store.state.map((f) => f.name));
   const imports = new Map<string, Set<string>>();
   const storeModules: string[] = [];
   const hooks: string[] = [];
-  for (const action of awaited) {
+  for (const action of waiting) {
     const reserved = new Set([action.name, ...action.params.map((p) => p.name)]);
     const ctx: WalkContext = {
       ...storeActionCtx(fieldNames, new Set()),

@@ -891,10 +891,10 @@ export function renderStoreWiring(
       `import { ${storeImports(storeName, usedStores.get(storeName)!).join(", ")} } from "${srcImportPrefix}stores/${kebabFile(snake(storeName))}";`,
     );
     for (const member of [...usedStores.get(storeName)!].sort()) {
-      const awaited = storeHookAction(member);
-      if (awaited !== undefined) {
-        const local = storeMemberLocal(storeName, awaited, reserved);
-        declLines.push(`  const ${local} = ${storeActionHookName(storeName, awaited)}();`);
+      const hooked = storeHookAction(member);
+      if (hooked !== undefined) {
+        const local = storeMemberLocal(storeName, hooked, reserved);
+        declLines.push(`  const ${local} = ${storeActionHookName(storeName, hooked)}();`);
         continue;
       }
       const local = storeMemberLocal(storeName, member, reserved);
