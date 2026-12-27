@@ -1,6 +1,15 @@
 {
   "title": "`match` over an enum value — derived, function, operation, handler",
   "doc": "language",
-  "backends": ["node"],
-  "note": "The construct is newer than the freeze, so only node renders it. One handler's arms change the value the match looks at: the answer has to be that of the arm that ran."
+  "backends": [
+    "node"
+  ],
+  "note": "The construct is newer than the freeze, so only node renders it. One handler's arms change the value the match looks at: the answer has to be that of the arm that ran.",
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "the bare `null` in `level := null`: the pass types it never?, the IR's untyped null literal carries the string placeholder",
+      "issue": "#8478"
+    }
+  }
 }
