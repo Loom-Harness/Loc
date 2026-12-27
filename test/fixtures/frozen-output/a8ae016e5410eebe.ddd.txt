@@ -7,15 +7,10 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui App {
-    page List { route: "/products"  state { sortKey: string = ""  sortDir: string = "asc"  pageNum: int = 1 }  body: QueryView { of: ShopApi.Product.all,
-  loading: Text { "…" }, error: Text { "e" }, empty: Text { "none" },
-  data: rows => Table(
-    Column("Name", p => p.name, sortable: true),
-    rows: rows, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 3,
-    testid: "product-table") } }
+    page Home { route: "/" body: Heading { "App", level: 1 } }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
-  deployable app { platform: flutter targets: api ui: App { ShopApi: api } port: 3006 }
+  deployable app { platform: flutter targets: api ui: App port: 3006 }
 }
 
 language Domain {

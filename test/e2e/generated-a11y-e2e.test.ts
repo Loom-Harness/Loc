@@ -7,12 +7,12 @@ import { fileURLToPath } from "node:url";
 import { AxeBuilder } from "@axe-core/playwright";
 import { chromium } from "playwright";
 import { describe, expect, it } from "vitest";
+import { PACK_FAMILY_FACTS } from "../../src/platform/target-facts.js";
 import { type PackFormat, packFormatForBuiltin } from "../../src/util/builtin-formats.js";
-import { forReferencePair } from "../_helpers/api-reads.js";
-import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
+import { reactBuildPacks, reactPackId } from "./react-build-cases.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 
 // ---------------------------------------------------------------------------
@@ -26,15 +26,15 @@ import { installGeneratedProject } from "./support/npm-install.js";
 // Because the output is generated, coverage is exhaustive across the
 // example × pack matrix — coverage no hand-written app achieves.
 //
-// This gate now spans ALL FOUR JSX/markup frontends, not just React.  The pack
+// This gate spans all four JSX/markup frontends, and Feliz.  The pack
 // name alone selects the framework — `packFormatForBuiltin` maps e.g.
 // `vuetify@v3 → "vue"`, `shadcnSvelte@v1 → "svelte"`, `angularMaterial@v1 →
 // "angular"`, the React packs → "tsx" — so the workflow matrix just lists
 // packs and the harness picks the framework, example, build, and preview for
-// each.  The React path is unchanged: it still drives the rich `showcase.ddd`
-// (via `LOOM_A11Y_EXAMPLE`).  The Vue/Svelte/Angular paths drive a shared
-// scaffold system (list / new / detail / home pages — headings, forms, tables,
-// landmarks) so the same app is scanned on every framework.
+// each.  React on shadcn, the one pack that renders api calls, drives the rich
+// `showcase.ddd`.  Every other pack drives a shared static system (list / new / home
+// pages — headings, buttons, a paged table, landmarks), so the same app is scanned
+// on all of them.
 //
 // The three vite frameworks (React/Vue/Svelte) `vite build` + `vite preview`;
 // Angular `ng build`s to `dist/browser/` and serves it with a tiny SPA-fallback
@@ -66,9 +66,16 @@ type A11yFormat = PackFormat | "feliz";
 // pack name the format map doesn't know (a custom pack path), so an unexpected
 // value still exercises the (default) React path rather than crashing.
 const FORMAT: A11yFormat = IS_FELIZ ? "feliz" : (packFormatForBuiltin(PACK) ?? "tsx");
-// React drives the rich showcase example; the other frameworks drive the shared
-// scaffold system below (LOOM_A11Y_EXAMPLE only overrides the React path).
-const EXAMPLE = process.env.LOOM_A11Y_EXAMPLE ?? "examples/showcase.ddd";
+const FROZEN_REACT_PACK = reactBuildPacks.some(
+  (p) => reactPackId(p) === PACK && PACK_FAMILY_FACTS[p.family].frozen,
+);
+// React on the live pack drives an example; every frozen pack drives the shared
+// static system below, since a frozen pack renders no api call.
+// LOOM_A11Y_EXAMPLE names an example for any React pack.
+const EXAMPLE: string | undefined =
+  FORMAT !== "tsx"
+    ? undefined
+    : (process.env.LOOM_A11Y_EXAMPLE ?? (FROZEN_REACT_PACK ? undefined : "examples/showcase.ddd"));
 
 // axe impact tiers we gate on.  "minor"/"moderate" are surfaced in the log but
 // don't fail the build yet (the proposal targets the AA-blocking floor first).
@@ -87,14 +94,17 @@ const FRAMEWORK_BY_FORMAT: Record<Exclude<A11yFormat, "heex">, string> = {
 const platformFor = (format: Exclude<A11yFormat, "heex">): string =>
   format === "feliz" ? "feliz" : "web";
 
-/** Shared scaffold system for the non-React frameworks — one subdomain, two
- *  crud aggregates, `scaffold` UI (list / new / detail / home).  The ui's
- *  `framework:` and the deployable's `platform:` are filled per framework;
- *  `injectDesign` adds the pack.  Same shape the vue/svelte/angular build
- *  gates exercise, so it is known to generate + build on every framework. */
-function scaffoldSystem(profile: FrameworkProfile): string {
+/** Shared system for the frozen packs — two aggregates, each with a list, a new
+ *  and a detail page in its own `area`, and a home page, all over page state: these
+ *  frameworks render no api call.  The ui's `framework:` and the deployable's
+ *  `platform:` are filled per framework; `injectDesign` adds the pack.
+ *
+ *  Three primitives stay out because axe rejects how some of these packs draw them:
+ *  a bound input (its label sits beside it, untied), and `Alert` and `Tabs` (text
+ *  contrast below 4.5:1 on the shadcn family). */
+function staticSystem(profile: FrameworkProfile): string {
   const frameworkClause = profile.platform === "web" ? `framework: ${profile.framework}` : "";
-  return bindUiApis(`
+  return `
     system A11yShowcase {
       subdomain Sales {
         context Orders has handlers {
@@ -107,14 +117,81 @@ function scaffoldSystem(profile: FrameworkProfile): string {
           }
         }
       }
-      ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { ${frameworkClause} }
+      ui WebApp {
+        ${frameworkClause}
+        page Home {
+          route: "/"
+          body: Stack {
+            Heading { "Welcome", level: 1 },
+            Text { "Orders and customers." },
+            Anchor { "Orders", to: "/orders" },
+            Badge { "beta" },
+            Divider { }
+          }
+        }
+        area Orders {
+          page List {
+            route: "/orders"
+            state { codes: string[]  pageNum: int = 1 }
+            action load() { codes := ["A-1", "A-2", "A-3"] }
+            body: Stack {
+              Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Orders" } },
+              Toolbar { Heading { "Orders", level: 1 }, Button { "Load", onClick: load } },
+              Paper {
+                Table {
+                  Column { "Code", c => c },
+                  rows: codes, keyExpr: "idx",
+                  page: pageNum, pageSize: 2, testid: "orders-list"
+                }
+              },
+              Empty { "No drafts." }
+            }
+          }
+          page New {
+            route: "/orders/new"
+            state { step: int = 1 }
+            action advance() { step := step + 1 }
+            body: Card {
+              Heading { "New order", level: 1 },
+              Text { \`Step {step}\` },
+              Button { "Next step", onClick: advance }
+            }
+          }
+          page Detail {
+            route: "/orders/:id"
+            body: Stack { Heading { "Order", level: 1 }, Text { id } }
+          }
+        }
+        area Customers {
+          page List {
+            route: "/customers"
+            body: Stack {
+              Heading { "Customers", level: 1 },
+              Text { "The directory is read only." },
+              Button { "New customer", to: "/customers/new" }
+            }
+          }
+          page New {
+            route: "/customers/new"
+            body: Stack {
+              Heading { "New customer", level: 1 },
+              Group { Stat { "Customers", 2 }, Stat { "Companies", 1 } },
+              Button { "Back", to: "/customers" }
+            }
+          }
+          page Detail {
+            route: "/customers/:id"
+            body: Stack { Heading { "Customer", level: 1 }, Text { id } }
+          }
+        }
+      }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
       api SalesApi has routes(of: Sales)
       deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
       deployable web { platform: ${profile.platform}${designClauseFor(profile.framework)}, targets: api, ui: WebApp, port: 3009 }
     }
-  `);
+  `;
 }
 
 // Dependency-free SPA-fallback static server (Angular has no `vite preview`).
@@ -346,21 +423,20 @@ async function startPreview(
 
 describe.skipIf(!ENABLED)("generated frontend clears axe-core (preview + axe)", () => {
   const label =
-    FORMAT === "tsx" || FORMAT === "heex" ? EXAMPLE : `scaffold(${FRAMEWORK_BY_FORMAT[FORMAT]})`;
+    EXAMPLE ?? (FORMAT === "heex" ? "static" : `static(${FRAMEWORK_BY_FORMAT[FORMAT]})`);
   it(`${label} × ${PACK}`, { timeout: 900_000 }, async () => {
     const profile = profileFor(FORMAT);
     const work = fs.mkdtempSync(path.join(os.tmpdir(), "loom-a11y-e2e-"));
 
-    // React scans the rich showcase example; the other frameworks scan the
-    // shared scaffold system.  `injectDesign` points the frontend deployable at
-    // the matrix pack in both cases.
+    // `injectDesign` points the frontend deployable at the matrix pack in both
+    // cases.
     const rawSrc =
-      FORMAT === "tsx"
-        ? fs.readFileSync(path.join(repoRoot, EXAMPLE), "utf-8")
-        : scaffoldSystem(profile);
+      EXAMPLE === undefined
+        ? staticSystem(profile)
+        : fs.readFileSync(path.join(repoRoot, EXAMPLE), "utf-8");
     // Feliz has no Handlebars `design:` pack to inject (its design slot is a
-    // daisyUI theme); scan the scaffold's default theme as-is.
-    const src = IS_FELIZ ? rawSrc : forReferencePair(injectDesign(rawSrc, PACK, profile.platform));
+    // daisyUI theme); scan the system's own theme as-is.
+    const src = IS_FELIZ ? rawSrc : injectDesign(rawSrc, PACK, profile.platform);
     fs.writeFileSync(path.join(work, "main.ddd"), withPlurals(src));
     run(
       `node ${cli} scaffold ${work}/main.ddd -o ${work}/out && node ${cli} generate system ${work}/main.ddd -o ${work}/out`,

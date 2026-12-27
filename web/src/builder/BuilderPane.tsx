@@ -143,7 +143,7 @@ function BuilderPaneView({ ctx }: { ctx: LayoutCtx }): JSX.Element {
   const current = pages.find((p) => p.name === pageName) ?? pages[0];
 
   // Scaffold awareness (M-T8.21, audit H6).  The raw parse above never sees a
-  // page a `ui … has scaffold(...)` synthesises, so the list is derived from
+  // page a `ui … has pages(...)` synthesises, so the list is derived from
   // a BUILT document — async, off the render path, and only when some `ui`
   // actually carries a macro call (the cheap pre-check), so a hand-written
   // system never pays for a build.  Keyed on the parse revision; a stale

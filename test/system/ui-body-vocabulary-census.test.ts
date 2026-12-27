@@ -17,10 +17,10 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 // (`src/ir/validate/checks/ui-body-vocabulary-checks.ts`).  Three kinds of row:
 //
 //   renders   — a shape every frontend must generate (`toast`, the scalar
-//               intrinsics, a scalar find read, a top-level `match await`).
+//               intrinsics); one that calls the api, React alone.
 //   refused   — a modelling error no frontend renders, refused on all of them
 //               with one target-neutral code (`this`, a write to a non-state
-//               name, a method outside the stdlib, a find read's arity, an
+//               name, a method outside the stdlib, an api call's arguments, an
 //               unresolved store call).
 //   feature   — a shape some frontends render: the expected verdict per
 //               frontend is READ from `UI_BODY_FEATURE_RENDERERS`, so the
@@ -62,13 +62,16 @@ interface Probe {
   id: string;
   host: Host;
   expect: Expect;
+  /** The shape calls the api.  Only React renders that call: every other
+   *  frontend refuses the page with `loom.target-frozen-unsupported`. */
+  api?: true;
 }
 
 const QV = (of: string, data = 'rows => Text { "x" }') =>
   `QueryView { of: ${of}, loading: Text { "l" }, error: Text { "e" }, empty: Text { "n" }, data: ${data} }`;
 
 const AWAIT = (arm: string) =>
-  `match await A.Order.reserve() { Order o => { ${arm} } else => { s := "u" } }`;
+  `match await A.reserveOrder(id: id) { Order o => { ${arm} } else => { s := "u" } }`;
 
 const PROBES: readonly Probe[] = [
   // --- renders on every frontend -------------------------------------------
@@ -91,10 +94,16 @@ const PROBES: readonly Probe[] = [
     },
     expect: { renders: true },
   },
-  { id: "match-await", host: { page: AWAIT("s := o.customerId") }, expect: { renders: true } },
+  {
+    id: "match-await",
+    api: true,
+    host: { page: AWAIT("s := o.customerId") },
+    expect: { renders: true },
+  },
   {
     id: "find-scalar",
-    host: { body: QV("Order.findAllByOrdersByCustomer(s)") },
+    api: true,
+    host: { body: QV("A.listOrderByOrdersByCustomer(customerId: s)") },
     expect: { renders: true },
   },
   {
@@ -159,13 +168,15 @@ const PROBES: readonly Probe[] = [
   },
   {
     id: "find-arity-0",
-    host: { body: QV("Order.findAllByOrdersByCustomer()") },
-    expect: { refused: "loom.ui-find-call-arity" },
+    api: true,
+    host: { body: QV("A.listOrderByOrdersByCustomer()") },
+    expect: { refused: "loom.api-call-argument" },
   },
   {
     id: "find-arity-2",
-    host: { body: QV('Order.findAllByOrdersByCustomer(s, "x")') },
-    expect: { refused: "loom.ui-find-call-arity" },
+    api: true,
+    host: { body: QV('A.listOrderByOrdersByCustomer(s, "x")') },
+    expect: { refused: "loom.api-call-argument" },
   },
   {
     id: "store-unresolved-call",
@@ -190,16 +201,20 @@ const PROBES: readonly Probe[] = [
   },
   {
     id: "nested-await",
+    api: true,
     host: { page: AWAIT(AWAIT("s := o.customerId")) },
     expect: { feature: "nested-async-effect" },
   },
   {
     id: "store-await",
-    host: { store: "match await A.Order.reserve() { Order o => { m := 1 } else => { m := 2 } }" },
+    host: {
+      store: "match await A.reserveOrder(id: id) { Order o => { m := 1 } else => { m := 2 } }",
+    },
     expect: { feature: "store-async-effect" },
   },
   {
     id: "await-siblings",
+    api: true,
     host: { page: `n := 1  ${AWAIT("s := o.customerId")}` },
     expect: { feature: "async-effect-with-siblings" },
   },
@@ -223,26 +238,32 @@ const PROBES: readonly Probe[] = [
   },
   {
     id: "find-list-param",
-    host: { body: QV('Order.findAllByOrdersByCustomers(["a"])') },
+    api: true,
+    host: { body: QV('A.listOrderByOrdersByCustomers(ids: ["a"])') },
     expect: { renders: true },
   },
   {
     id: "find-row-arg",
+    api: true,
     host: {
       body: QV(
-        "A.Order.all",
-        `rows => For { each: rows, r => ${QV("Order.findAllByOrdersByCustomer(r.customerId)", 'xs2 => Text { "y" }')} }`,
+        "A.listOrder()",
+        `rows => For { each: rows, r => ${QV("A.listOrderByOrdersByCustomer(customerId: r.customerId)", 'xs2 => Text { "y" }')} }`,
       ),
     },
     expect: { renders: true },
   },
 ];
 
+const STORE_AWAIT = "awaits a mutation the store never declares, outside an async function";
+
 /** Why a refused feature cell must stay refused even though the emitter does
  *  not crash on it — the silent half of the table.  Keyed `<frontend> × <probe>`. */
 const REFUSAL_REASON: Readonly<Record<string, string>> = {
-  "feliz × await-siblings":
-    "the action is projected as the awaited effect alone; `n := 1` is dropped",
+  "react × store-await": STORE_AWAIT,
+  "vue × store-await": STORE_AWAIT,
+  "svelte × store-await": STORE_AWAIT,
+  "angular × store-await": STORE_AWAIT,
   "react × regex-match": "emits `s.matches(…)` — no such method on a JS string (TS2339)",
   "vue × regex-match": "emits `s.value.matches(…)` — no such method on a JS string",
   "svelte × regex-match": "emits `s.matches(…)` — no such method on a JS string",
@@ -339,49 +360,32 @@ async function generateOutcome(src: string): Promise<"renders" | `crash: ${strin
 }
 
 /** Cells where one frontend departs from the probe's default expectation:
- *  `renders` or the refusing code (`a+b` when two gates each refuse the cell).
+ *  `renders` or the refusing code.
  *  LiveView's HEEx renderer binds `this` to the page's `@record` assign, so
  *  `loom.ui-this-unbound` exempts it; a LiveView store is a pure per-process
- *  module with no socket, so `match await` there is a
- *  `loom.ui-body-statement-kind` refusal rather than a feature-table one.
- *
- *  Every find a page can read is a SYNTHESIZED one (the paged
- *  `findAllBy<Criterion>` a `pagedHandler` handler runs), and Feliz and Flutter
- *  build their read URLs from the derived find path, which a synthesized find
- *  has none of — so `loom.ui-read-unresolved` refuses each find-read cell
- *  there, beside whatever the probe's own gate says. */
+ *  module with no socket, so a `match await` there is refused as a statement.
+ */
 const TARGET_OVERRIDES: Readonly<Record<string, string>> = {
   "phoenixLiveView × this-page": "renders",
   "phoenixLiveView × this-body": "renders",
   "phoenixLiveView × this-store": "renders",
   "phoenixLiveView × store-await": "loom.ui-body-statement-kind",
-  "feliz × find-scalar": "loom.ui-read-unresolved",
-  "feliz × find-arity-0": "loom.ui-read-unresolved+loom.ui-find-call-arity",
-  "feliz × find-arity-2": "loom.ui-read-unresolved+loom.ui-find-call-arity",
-  "feliz × find-list-param": "loom.ui-read-unresolved",
-  "feliz × find-row-arg": "loom.ui-read-unresolved",
-  "flutter × find-scalar": "loom.ui-read-unresolved",
-  "flutter × find-arity-0": "loom.ui-read-unresolved+loom.ui-find-call-arity",
-  "flutter × find-arity-2": "loom.ui-read-unresolved+loom.ui-find-call-arity",
-  "flutter × find-list-param": "loom.ui-read-unresolved",
-  "flutter × find-row-arg": "loom.ui-read-unresolved",
 };
 
 function expectedCode(p: Probe, fw: Frontend): string | undefined {
   const override = TARGET_OVERRIDES[`${fw} × ${p.id}`];
   if (override) return override === "renders" ? undefined : override;
   const e = p.expect;
-  if ("refused" in e) return e.refused;
-  if ("feature" in e) {
-    return UI_BODY_FEATURE_RENDERERS[e.feature].has(fw)
-      ? undefined
-      : "loom.ui-body-feature-unsupported";
-  }
-  return undefined;
+  const codes: string[] = [];
+  if (p.api && fw !== "react") codes.push("loom.target-frozen-unsupported");
+  if ("refused" in e) codes.push(e.refused);
+  if ("feature" in e && !UI_BODY_FEATURE_RENDERERS[e.feature].has(fw))
+    codes.push("loom.ui-body-feature-unsupported");
+  return codes.length > 0 ? codes.join("+") : undefined;
 }
 
-/** A refusal is exactly the expected code set — one code, or `a+b` for an
- *  override where two gates each refuse the cell. */
+/** A refusal is exactly the expected code set — one code, or `a+b`
+ *  where two gates each refuse the cell. */
 function sameCodes(codes: ReadonlySet<string>, want: string): boolean {
   const wanted = want.split("+");
   return codes.size === wanted.length && wanted.every((c) => codes.has(c));
@@ -437,10 +441,10 @@ describe("ui-body census — every frontend × body shape renders or is refused"
         const want = expectedCode(p, fw) ? "refused" : "renders";
         if (outcome !== want) bad.push(`${fw} × ${p.id}: ${outcome} (expected ${want})`);
         // A refused FEATURE must still be needed: the unchecked emitter either
-        // crashes or is pinned as silently wrong.  A cell an override refuses
-        // is refused for the override's reason, not the table's.
+        // crashes or is pinned as silently wrong.  A cell that calls
+        // the api is refused for that on a frozen frontend, not by the table.
         const key = `${fw} × ${p.id}`;
-        if ("feature" in p.expect && want === "refused" && !TARGET_OVERRIDES[key]) {
+        if ("feature" in p.expect && want === "refused" && !p.api && !TARGET_OVERRIDES[key]) {
           const raw = await generateOutcome(source(fw, [i]));
           if (raw === "renders" && !REFUSAL_REASON[key]) {
             bad.push(`${key}: refused, but the emitter renders it and no REFUSAL_REASON pins why`);

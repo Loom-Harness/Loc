@@ -72,7 +72,7 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
   }
   deployable api {
     platform: node
@@ -103,7 +103,8 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp {
+    page Home { route: "/" body: Heading { "Shop" } }
   }
   deployable app {
     platform: elixir
@@ -111,7 +112,7 @@ system Shop {
     contexts: [Orders]
     dataSources: [st]
     serves: SalesApi
-    ui: WebApp { SalesApi: app }
+    ui: WebApp
     port: 4000
   }
 }
@@ -329,7 +330,8 @@ describe("a malformed custom design pack is refused as loom.design-pack-invalid"
   }
 
   it("a well-formed custom pack passes (the copy of a shipped one)", async () => {
-    const dir = brokenPack("mantine/v9", () => {});
+    // The page macros write a frame, whose templates only `shadcn` has.
+    const dir = brokenPack("shadcn/v4", () => {});
     expect(inspectPackDir(dir).defects).toEqual([]);
     expect(await irErrors(reactSystem(dir))).toEqual([]);
   });
@@ -384,7 +386,7 @@ describe("a relative design: path resolves against the .ddd file, not the cwd", 
   // runs from an unrelated cwd.  Resolving against the cwd found no pack.json.
   const project = path.join(tmpRoot, "project");
   fs.mkdirSync(path.join(project, "design"), { recursive: true });
-  fs.cpSync(path.join(repoRoot, "designs", "mantine", "v9"), path.join(project, "design", "mine"), {
+  fs.cpSync(path.join(repoRoot, "designs", "shadcn", "v4"), path.join(project, "design", "mine"), {
     recursive: true,
   });
   const file = path.join(project, "main.ddd");

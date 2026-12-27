@@ -19,11 +19,6 @@ system Demo {
   }
   api CApi has routes(of: S)
   ui Web {
-    component Inner() {
-      
-      body: CreateForm { of: Customer }
-    }
-    page Home { route: "/customers/new" body: Stack { Inner(), Inner() } }
     page Detail(id: Customer id) { route: "/customers/:id" body: Text { "d" } }
   }
   storage primary { type: postgres }
