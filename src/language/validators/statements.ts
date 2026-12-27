@@ -42,7 +42,6 @@ import {
   isParameter,
   isPostfixChain,
   isPreconditionStmt,
-  isProperty,
   isRequiresStmt,
   isStore,
   isTestBlock,
