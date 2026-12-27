@@ -3,8 +3,8 @@
 // built page (`test/behavioral/history-ui.mjs`).
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
+import { validate } from "../_helpers/versioned.js";
 
 const system = (arms: string, web: string): string =>
   bindUiApis(`

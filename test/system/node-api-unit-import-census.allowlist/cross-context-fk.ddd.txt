@@ -1,5 +1,2 @@
-cross-context-fk.ddd d/shop-api/order.routes.ts repository ordering/order.repository
-cross-context-fk.ddd d/shop-api/product.routes.ts repository catalog/product.repository
-cross-context-fk.ddd d/shop-api/routes.ts host-schema host/schema
 cross-context-fk.ddd d/shop-api/routes.ts repository catalog/product.repository
 cross-context-fk.ddd d/shop-api/routes.ts repository ordering/order.repository

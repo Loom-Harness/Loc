@@ -256,9 +256,12 @@ export function frontendAggregateOfContract(
       (responseOf(e)?.fields ?? []).some((f) => f.provenanced),
     ),
     errorRecord: (record) => {
-      const r = w.records.find(
-        (x) => x.name === record && x.kind === "error" && x.context === a.context,
-      );
+      // A root-level `error` is one record, carried under the first context
+      // that lowers it, whichever context's operation returns it.
+      const named = w.records.filter((x) => x.name === record && x.kind === "error");
+      const r =
+        named.find((x) => x.context === a.context) ??
+        (record === a.name || parts.includes(record) ? undefined : named[0]);
       return r && { fields: r.fields.map(field) };
     },
   };

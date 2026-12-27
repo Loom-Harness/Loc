@@ -1,5 +1,2 @@
-channels-broker-late.ddd d/orders-api/deadLetter.routes.ts repository orders/deadLetter.repository
-channels-broker-late.ddd d/orders-api/order.routes.ts repository orders/order.repository
-channels-broker-late.ddd d/orders-api/routes.ts host-schema host/schema
 channels-broker-late.ddd d/orders-api/routes.ts repository orders/deadLetter.repository
 channels-broker-late.ddd d/orders-api/routes.ts repository orders/order.repository

@@ -28,10 +28,10 @@
 // purpose.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import type { MacroDefinition } from "../../src/macros/api/define.js";
 import { _unregisterMacroForTests, registerMacro } from "../../src/macros/registry.js";
 import { loadStdlibMacros } from "../../src/macros/stdlib/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 // The stdlib boots first, so it heads the shared registry exactly as it does in
 // production.

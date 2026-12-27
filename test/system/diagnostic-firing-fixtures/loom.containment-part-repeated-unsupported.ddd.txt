@@ -1,0 +1,10 @@
+system S {
+  subdomain D { context C has handlers {
+    aggregate Thing  {
+      n: int
+      entity Part { n: int }
+      contains part: Part?
+      contains spare: Part?
+    }
+  } }
+}

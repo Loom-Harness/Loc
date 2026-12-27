@@ -425,7 +425,7 @@ createRoute({
 async (c) => {
   const queryParams = c.req.valid("query");
   const code = queryParams.code;
-  const orders = new OrderRepository(db, events);
+  const orders = new OrderRepository(work);
   const x = (await orders.findByCode(code, { limit: 1 }))[0] ?? null;
   if (x === null) {
     throw new AggregateNotFoundError("not_found");
@@ -433,6 +433,19 @@ async (c) => {
   return c.json(orders.toWire(x) as z.infer<typeof OrderResponse>, 200);
 },
 ```
+
+### Handler names
+
+An operation's handler and request record, and so its `operationId` and the name
+a workflow `send`s, come from the operation:
+
+- a multi-word operation goes by its own name (`addLine` → `AddLine`) when
+  nothing else in the project has that name;
+- a one-word operation, an operation whose name is taken, and one a built-in
+  macro writes (`softDelete`) take the aggregate too (`confirm` on `Order` →
+  `ConfirmOrder`).
+
+A create is `Create<Agg>` and a destroy `Destroy<Agg>`.
 
 ### Contract records on every exposed context
 

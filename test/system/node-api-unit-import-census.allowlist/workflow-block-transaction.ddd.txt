@@ -1,5 +1,2 @@
-workflow-block-transaction.ddd d/bank-api/account.routes.ts repository ledger/account.repository
-workflow-block-transaction.ddd d/bank-api/entry.routes.ts repository ledger/entry.repository
-workflow-block-transaction.ddd d/bank-api/routes.ts host-schema host/schema
 workflow-block-transaction.ddd d/bank-api/routes.ts repository ledger/account.repository
 workflow-block-transaction.ddd d/bank-api/routes.ts repository ledger/entry.repository
