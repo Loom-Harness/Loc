@@ -60,7 +60,7 @@ import {
   type SystemTables,
   systemTablesOfHost,
 } from "../ir/plan/system-tables.js";
-import { tableReadsByTenant } from "../ir/plan/tenant-index.js";
+import { frozenTenantIndexes, tableReadsByTenant } from "../ir/plan/tenant-index.js";
 import { uniqueKeyFields } from "../ir/plan/unique-key.js";
 import { recordsUploads, UPLOAD_COLUMNS, UPLOAD_PRIMARY_KEY } from "../ir/plan/upload-records.js";
 import type {
@@ -180,7 +180,6 @@ import {
   enumValueRenameUpdates,
   moduleStoresEnum,
 } from "./enum-value-renames.js";
-import { frozenTenantIndexes } from "./frozen-tenant-view.js";
 import type { SnapshotStore } from "./snapshot.js";
 import { storedJsonChanges, storedJsonOf, withRenamedField } from "./stored-json.js";
 

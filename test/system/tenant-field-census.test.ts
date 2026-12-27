@@ -1,6 +1,6 @@
 // Census: which field of an aggregate holds its row's tenant is answered in one
 // place, `tenantField` (`src/ir/util/tenant-field.ts`).  A live source file that
-// spells the name holds a second answer: it goes on reading `tenantId` when the
+// spells the name holds a second answer: it goes on reading `tenant` when the
 // lookup answers another field, and the row it reads then belongs to no one.
 //
 // Comments are not read.  Frozen emitters are out of the scan
@@ -28,15 +28,14 @@ const SPELLERS: Record<string, string> = {
 const CONSTANT_READERS: Record<string, string> = {
   "src/util/tenant-names.ts": "the constant itself",
   "src/ir/util/tenant-field.ts": "the lookup",
-  "src/ir/util/current-tenant.ts":
-    "a comparison between a row's tenant and a registry id, asked with no model at hand",
   "src/language/builtin-dead-letters.ts": "writes the field into a built-in aggregate",
   "src/language/repo-key-tuples.ts": "reads the parsed model, before there is a lowered aggregate",
-  "src/language/validators/types.ts": "reads the parsed model, before there is a lowered aggregate",
+  "src/macros/expander.ts": "types the field the prelude declares",
   "src/macros/prelude.ts": "declares the field",
   "src/macros/stdlib/sharing/sharing.ts": "writes model source that names the field",
   "src/macros/stdlib/tenantMembership/tenantMembership.ts":
     "writes model source that names the field",
+  "src/system/frozen-tenant-view.ts": "renames the field for a frozen backend",
 };
 
 const spellsName = (code: string): boolean =>

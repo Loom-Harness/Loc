@@ -16,14 +16,11 @@ import type {
   AggregateIR,
   BoundedContextIR,
   EnrichedAggregateIR,
-  ManualIndexIR,
   SystemIR,
   TypeIR,
 } from "../ir/types/loom-ir.js";
-import { loweredAggregate } from "../ir/types/lowered.js";
 import { tenancyOfContext } from "../ir/util/tenancy-view.js";
 import { hasTenantOwned } from "../ir/util/tenant-capability.js";
-import { walkExprDeep } from "../ir/util/walk.js";
 import { PRINCIPAL_OPERATING_TENANT } from "../util/principal.js";
 import { FROZEN_TENANT_FIELD, TENANT_FIELD } from "../util/tenant-names.js";
 
@@ -189,26 +186,6 @@ function withInspect<C extends BoundedContextIR>(ctx: C, was: C): C {
       };
     }),
   };
-}
-
-/** The read index a frozen backend's schema carries for an aggregate that spells the
- *  tenant field and its filter by hand, without the capability: `(tenant_id, id)`. */
-export function frozenTenantIndexes(agg: AggregateIR): readonly ManualIndexIR[] {
-  if (hasTenantOwned(agg) || !agg.fields.some((f) => f.name === FROZEN_TENANT_FIELD)) return [];
-  let compared = false;
-  for (const filter of loweredAggregate(agg).contextFilters) {
-    walkExprDeep(filter, (e) => {
-      if (e.kind !== "binary" || e.op !== "==") return;
-      compared ||= [e.left, e.right].some(
-        (side) =>
-          (side.kind === "ref" && side.name === FROZEN_TENANT_FIELD) ||
-          (side.kind === "member" &&
-            side.receiver.kind === "this" &&
-            side.member === FROZEN_TENANT_FIELD),
-      );
-    });
-  }
-  return compared ? [{ entity: agg.name, columns: [FROZEN_TENANT_FIELD, "id"] }] : [];
 }
 
 /** `ctx` of `sys` as a frozen backend that hosts it emits it. */

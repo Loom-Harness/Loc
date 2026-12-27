@@ -108,12 +108,12 @@ export const messages = {
   "loom.cross-tenant-write": (p: { where: unknown; what: unknown; row: unknown }) =>
     `'${p.what}' in ${p.where} writes '${p.row}', which was read with \`ignoring tenantOwned\` and may ` +
     `belong to any tenant.  The clause widens the read only.  Write it inside that row's tenant: ` +
-    `\`with currentTenant = ${p.row}.tenantId { … }\`.`,
+    `\`with currentTenant = ${p.row}.tenant { … }\`.`,
   "loom.cross-tenant-write#unnamed": (p: { where: unknown; what: unknown }) =>
     `'${p.what}' in ${p.where} removes a row that was read with \`ignoring tenantOwned\` and may ` +
     `belong to any tenant.  The row is an expression, so its tenant cannot be checked.  Give it a ` +
     `name with \`if let\` or \`for … in …\`, and remove it inside its tenant: ` +
-    `\`with currentTenant = <row>.tenantId { … }\`.`,
+    `\`with currentTenant = <row>.tenant { … }\`.`,
   "loom.cross-tenant-write#bound-outside": (p: { where: unknown; what: unknown }) =>
     `'${p.what}' in ${p.where} removes, inside a tenant block, a row bound outside it, which may ` +
     `belong to another tenant than the block.  The row is an expression, so its tenant cannot be ` +
@@ -124,18 +124,18 @@ export const messages = {
   "loom.tenantless-tenant-work#create": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and creates a '${p.what}' ` +
     `outside a tenant scope: the row has no tenant to belong to.  Wrap the work in ` +
-    `\`with currentTenant = o.tenantId { … }\` over the row whose tenant it is for.`,
+    `\`with currentTenant = o.tenant { … }\` over the row whose tenant it is for.`,
   "loom.tenantless-tenant-work#emit": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and raises the tenant event ` +
     `'${p.what}' outside a tenant scope, where it would carry no tenant.  Raise it inside ` +
-    `\`with currentTenant = o.tenantId { … }\`, or make it a shared event (drop its \`is tenantOwned\`).`,
+    `\`with currentTenant = o.tenant { … }\`, or make it a shared event (drop its \`is tenantOwned\`).`,
   "loom.tenantless-tenant-work#send": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and sends '${p.what}' outside ` +
-    `a tenant scope.  Send it inside \`with currentTenant = o.tenantId { … }\`.`,
+    `a tenant scope.  Send it inside \`with currentTenant = o.tenant { … }\`.`,
   "loom.tenantless-tenant-work#read": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to the shared event '${p.event}' and reads '${p.what}' outside a ` +
     `tenant scope: with no tenant the read matches nothing.  Read it under \`ignoring tenantOwned\` ` +
-    `(every tenant's rows), or inside \`with currentTenant = o.tenantId { … }\`.`,
+    `(every tenant's rows), or inside \`with currentTenant = o.tenant { … }\`.`,
   "loom.tenant-loop-placement": (p: { owner: unknown; var: unknown; registry: unknown }) =>
     `${p.owner}: 'for ${p.var} in ${p.registry}.all()' lists every tenant, so it runs only in a reaction ` +
     `that has no tenant: to a timer tick, or to a shared event.  This body runs in one caller's tenant.`,

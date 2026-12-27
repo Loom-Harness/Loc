@@ -1134,6 +1134,19 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
         leftExprForPromotion = undefined;
         continue;
       }
+      const text = isIdTy(lt) ? rhsExpr : isIdTy(rt) ? leftExprForPromotion : undefined;
+      if (!idText && isStringLit(text)) {
+        accept(
+          "error",
+          diagMessage("loom.compare-type-mismatch#id-text", {
+            id: typeToString(isIdTy(lt) ? lt : rt),
+            text: text.value,
+          }),
+          { ...info, code: "loom.compare-type-mismatch" },
+        );
+        leftExprForPromotion = undefined;
+        continue;
+      }
       if (!idText && !comparable(lt, rt)) {
         // The shadowed-enum-case case (finding F13).  `status == Open` reads
         // as an enum comparison, but a same-named criterion / policy function
@@ -1153,19 +1166,11 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
                 enumName: shadowed.enumName,
                 kind: shadowingDeclKind(chain, shadowed.name),
               })
-            : (isIdTy(lt) && isStringLit(rhsExpr)) ||
-                (isIdTy(rt) && isStringLit(leftExprForPromotion))
-              ? diagMessage("loom.compare-type-mismatch#id-text", {
-                  id: typeToString(isIdTy(lt) ? lt : rt),
-                  text: isStringLit(rhsExpr)
-                    ? rhsExpr.value
-                    : (leftExprForPromotion as { value: string }).value,
-                })
-              : diagMessage("loom.compare-type-mismatch", {
-                  op,
-                  lt: typeToString(lt),
-                  rt: typeToString(rt),
-                }),
+            : diagMessage("loom.compare-type-mismatch", {
+                op,
+                lt: typeToString(lt),
+                rt: typeToString(rt),
+              }),
           { ...info, code: "loom.compare-type-mismatch" },
         );
       }
