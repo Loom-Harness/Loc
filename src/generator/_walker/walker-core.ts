@@ -2812,7 +2812,13 @@ function emitVariantMatch(
               return `${p.name}: ${ctx.target.renderRequestArgument?.(value, arg, p.type, ctx) ?? value}`;
             })
             .join(", ")} }`;
-    mutateArgs = perCall ? `{ id: ${routeId}, input: ${requestArgs} }` : requestArgs;
+    const maybeAbsent =
+      isReferencePair(ctx) &&
+      detected.instanceId?.kind === "ref" &&
+      detected.instanceId.type?.kind === "optional";
+    mutateArgs = perCall
+      ? `{ id: ${routeId}${maybeAbsent ? ' ?? ""' : ""}, input: ${requestArgs} }`
+      : requestArgs;
     if (agg && op && !stmt.arms.some((a) => a.ok)) {
       // The op's `or`-union response type — the discriminated union the
       // api-module emits.  The action's `result` narrows on it, and the
