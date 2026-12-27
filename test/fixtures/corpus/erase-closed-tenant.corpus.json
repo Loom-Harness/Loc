@@ -73,8 +73,8 @@
     "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
     "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
     "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
-    "explicitHandler POST /api/ops/redrive/{id}": "sharedTenancyIdentity",
-    "explicitHandler GET /api/ops/stuck": "sharedTenancyIdentity",
+    "explicitHandler POST /api/ops/redrive/{id}": "tenancyProvenByFixture",
+    "explicitHandler GET /api/ops/stuck": "tenancyProvenByFixture",
     "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
     "explicitHandler POST /api/orgs/{id}/soft_delete": "sharedTenancyIdentity",
@@ -97,5 +97,22 @@
     "explicitHandler GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
     "explicitHandler GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
     "explicitHandler GET /api/me/memberships": "signedInGate"
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 6,
+      "why": "the membership entry's writes and the built-in `DeadLetter` this fixture reads: bare `null` literals the macros write, and the nodes of the synthesised members the pass has no rule for, as in `tenant-membership`",
+      "issue": "#8478"
+    },
+    "unknown{no-rule}": {
+      "n": 9,
+      "why": "the membership entry's writes and the built-in `DeadLetter` this fixture reads: bare `null` literals the macros write, and the nodes of the synthesised members the pass has no rule for, as in `tenant-membership`",
+      "issue": "#8478"
+    },
+    "unknown{unresolved-name}": {
+      "n": 2,
+      "why": "the membership entry's writes and the built-in `DeadLetter` this fixture reads: bare `null` literals the macros write, and the nodes of the synthesised members the pass has no rule for, as in `tenant-membership`",
+      "issue": "#8478"
+    }
   }
 }

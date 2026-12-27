@@ -2440,7 +2440,7 @@ export function workflowOn(name: string, event: string, rawBody: Statement[]): O
     mkAst<OnDecl>({
       $type: "OnDecl",
       param: name,
-      event: linkableRef<EventDecl>(event) as unknown as OnDecl["event"],
+      event: linkableRef<EventDecl>(event) as never,
       gates: split.gates,
       limits: [],
       body: split.body,
