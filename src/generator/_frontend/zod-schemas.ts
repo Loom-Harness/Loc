@@ -32,6 +32,7 @@ import {
   auditFieldChangeWireShape,
 } from "../../ir/util/audit-wire.js";
 import type { ClassifyContext, SingleFieldPattern } from "../../ir/util/invariant-classify.js";
+import { ruleMembers } from "../../ir/util/merge-patch.js";
 import {
   collectReachableTypes,
   enumPool,
@@ -118,6 +119,9 @@ export function emitObjectWithRefines(
   fields: { name: string; base: string; optional?: boolean; trailing?: string }[],
   invariants: InvariantIR[],
   available: ReadonlySet<string>,
+  /** Keys the form leaves out of the body (a masked field of an update): a rule
+   *  that reads one is judged only when the body carries it, as the server does. */
+  leftOut: ReadonlySet<string> = new Set(),
 ): string[] {
   const ctx: ClassifyContext = { available };
   const chainByField = new Map<string, SingleFieldPattern[]>();
@@ -133,7 +137,9 @@ export function emitObjectWithRefines(
     }
   }
   const refines = remaining
-    .map((inv) => refineClauseFor(inv, ctx, undefined, undefined, undefined, "first-field"))
+    .map((inv) =>
+      refineClauseFor(inv, ctx, undefined, ruleMembers(inv, leftOut), undefined, "first-field"),
+    )
     .filter((s): s is string => s !== null);
 
   const out: string[] = [];

@@ -17,6 +17,7 @@ import type {
 import {
   isAggregate,
   isAssignOrCallStmt,
+  isBinaryChain,
   isBoundedContext,
   isEmitStmt,
   isEventDecl,
@@ -580,6 +581,12 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       };
     }
     const path = assignTarget(lv, env);
+    const counts = lv.tail.length === 0 ? env.aggregate || env.workflow : path.into;
+    if (stmt.op !== ":=" && stmt.value && counts) {
+      const type = passType(lv, env);
+      if (type.kind !== "array")
+        return { stmt: ownSum(stmt, stmt.value, path, type, env), envAfter: env };
+    }
     const prov = provSiteFor(path, stmt.value, stmt, env);
     if (stmt.op === ":=") {
       // Contextual lowering: a numeric literal flowing into a
@@ -608,9 +615,8 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
           elementType,
           // True when the target is a collection (`xs += item` →
           // append / `xs -= item` → remove); false for scalar compound
-          // assignment (`count += 1` → arithmetic).  Domain `add`/`remove`
-          // are always collection mutations; page handlers overload the
-          // kinds for scalar counters, so the walker needs the signal.
+          // assignment (`count += 1` → arithmetic) in a projection fold or a
+          // page handler.  An aggregate's own sum is an `assign` (`ownSum`).
           collection,
           prov,
         },
@@ -622,6 +628,64 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
   return {
     stmt: { kind: "call", target: "function", name: "<unknown>", args: [] },
     envAfter: env,
+  };
+}
+
+/** The new value of a scalar member written with `n += v` / `n -= v`: the sum
+ *  `n + v` / `n - v`, typed as the one written out, so it renders with the same
+ *  checks. */
+export function ownSumValue(
+  value: Expression,
+  left: ExprIR,
+  op: "+" | "-",
+  type: TypeIR,
+  env: Env,
+): ExprIR {
+  const right = lowerExprInContext(value, type, env);
+  const written = passType(value, env);
+  // A literal is promoted to the member's type (`price += 0.5`).
+  const promoted = right.kind === "literal" && type.kind === "primitive";
+  return {
+    kind: "binary",
+    op,
+    left,
+    right,
+    leftType: type,
+    rightType: promoted ? type : written,
+    resultType: type,
+  };
+}
+
+/** `n += v` / `n -= v` on a scalar member of an aggregate, one of its parts or a
+ *  workflow: the assignment `n := n + v`, so every reader of an assignment (a
+ *  write gate, a mask, provenance, a backend's statement table) sees the one form. */
+function ownSum(
+  stmt: AssignOrCallStmt,
+  value: Expression,
+  target: PathIR,
+  type: TypeIR,
+  env: Env,
+): Extract<StmtIR, { kind: "assign" }> {
+  const op = stmt.op === "+=" ? "+" : "-";
+  const { into } = target;
+  const left: ExprIR = into
+    ? {
+        kind: "member",
+        receiver: into.ref,
+        member: into.member,
+        receiverType: { kind: "entity", name: into.part, declKind: "part" },
+        memberType: type,
+      }
+    : { kind: "ref", name: stmt.target.head, refKind: "this-prop", type };
+  // The write's rule is the whole sum: `n += q` and `n -= q` are two rules.
+  const text = isBinaryChain(value) ? `(${cstText(value)})` : cstText(value);
+  const written = [stmt.target.head, ...stmt.target.tail].join(".");
+  return {
+    kind: "assign",
+    target,
+    value: ownSumValue(value, left, op, type, env),
+    targetType: type,
+    prov: provSiteFor(target, value, stmt, env, `${written} ${op} ${text}`),
   };
 }
 

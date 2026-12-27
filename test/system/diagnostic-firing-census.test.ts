@@ -3049,19 +3049,22 @@ system S {
   // An invented member on a receiver the LANGUAGE layer types as `unknown`
   // (a `let` bound from a list literal), so the AST member check stands down
   // and only the IR backstop sees it. Before #3133 node emitted `…[0].nope`.
+  // The rows of a projection read are the source's, which the type checker does
+  // not type: what is left for the backstop to refuse.
   "loom.member-unresolved": `
-system MemberBackstop {
-  subdomain S { context C has handlers {
-    valueObject Addr { street: string }
-    aggregate Task has crud {
-      title: string
-      addr: Addr
-      operation probe() {
-        let xs = [this.addr]
-        title := xs.first().nope
-      }
-    }
+system S {
+  subdomain Sales { context Orders has handlers {
+    aggregate Order has crud { code: string  total: int }
+    projection Cheap { from Order as o where o.total < 100 }
   } }
+  api SalesApi has routes(of: Sales)
+  ui Web { framework: react
+    page P { route: "/p" body: QueryView { of: SalesApi.listCheap(), data: rows => For { each: rows, o => Text { o.nope } } } }
+  }
+  storage pg { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
+  deployable api { platform: node contexts: [Orders] dataSources: [st] serves: SalesApi port: 3000 }
+  deployable web { platform: web design: shadcn targets: api ui: Web { SalesApi: api } port: 3001 }
 }`,
   "loom.migration-enum-value-form": `
 enum Status { Open, Closed }
@@ -6519,18 +6522,19 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
-  // The lowering backstop: a ui body reading a name nothing declares — the
-  // names validator leaves ui bodies to the typing pass, so nothing else
-  // refuses it.
+  // The lowering backstop: a member read off a `use` handle, which has only
+  // `data`, `isLoading`, `isError` and `error`.  Nothing else refuses it.
   "loom.unresolved-type": `
 system S {
   subdomain M { context C has handlers { aggregate Doc has crud { title: string } } }
   api A has routes(of: M)
-  ui U { page P { route: "/" body: For { each: orders, render: o => Text { "x" } } } }
+  ui U { framework: react
+    page P(id: Doc id) { route: "/p/:id" use doc = A.getDocById(id: id) body: Text { doc.title } }
+  }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: web design: shadcn targets: d ui: U port: 3001 }
+  deployable web { platform: web design: shadcn targets: d ui: U { A: d } port: 3001 }
 }`,
   // F-113.  A PARTIALLY-wired command body: `reference` is read (the control —
   // it proves the gate is not a blanket "a create has params"), `notes` is

@@ -8,7 +8,7 @@
 //     actor: string  reason: string  firstSeen: datetime  lastSeen: datetime
 //     count: int
 //   }
-//   repository AccessRecords for AccessRecord
+//   repository AccessRecordRepository for AccessRecord
 //   response AccessRecordResponse { …the same fields… }
 //
 // The operating tenant is the row's tenant.  The switch gate writes the rows; Loom

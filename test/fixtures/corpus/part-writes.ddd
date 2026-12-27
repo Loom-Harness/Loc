@@ -36,7 +36,7 @@ system PartWrites {
         operation resetQty(line: RelLine id, q: int) {
           let l = lines.get(line)
           l.qty := 0
-          l.qty := l.qty + q
+          l.qty += q
         }
         operation relabel(line: RelLine id, mark: RelMark id, label: string) {
           let l = lines.get(line)

@@ -7,6 +7,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { FLUTTER_DEFERRED_BUILDER_NAMES } from "../../../util/flutter-deferred-primitives.js";
+import { frontendAxesOf } from "../../../util/frontend-axes.js";
 import {
   frameworksOwned,
   frameworksSupporting,
@@ -24,6 +25,7 @@ import type {
 } from "../../types/loom-ir.js";
 import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
+import { allHostBodies, allUiBodies, type Body } from "../../util/bodies.js";
 import { componentChildrenHosts } from "../../util/component-children.js";
 import { FORM_LOCAL_FRAMEWORKS, formLocalCollisionHosts } from "../../util/form-locals.js";
 import {
@@ -331,15 +333,22 @@ export function validateAuthUiFramework(sys: DeclaredSystemIR, diags: LoomDiagno
 
 /** `currentUser` read from a page/component with no principal bound.
  *
- *  `currentUser` in a page body is the VERIFIED SESSION user, and the only
- *  thing that binds one is the auth guard: `auth: ui` on a frontend deployable
- *  (React's `const currentUser = useSession().user`, and its Vue/Svelte/Angular/
- *  Feliz twins) or `auth: required` on a fullstack deployable that mounts the ui
- *  itself (Phoenix `LiveAuth.on_mount` assigns `@current_user`).  Without one,
- *  every frontend emits a DANGLING reference — react `currentUser.email` against
- *  no binding, flutter invalid Dart, feliz a `CurrentUser` match on a Model that
- *  has no such field.  Nothing downstream re-checks it, so the model compiles
- *  and the claim read is garbage at runtime.
+ *  `currentUser` in a page body is the VERIFIED SESSION user, and two things
+ *  bind one: `auth: ui` on a frontend deployable (React's
+ *  `const currentUser = useSession().user`, and its Vue/Svelte/Angular/Feliz/
+ *  Flutter twins), or `auth: required` on the server that renders the ui
+ *  itself, where the request's principal is the session (Phoenix
+ *  `LiveAuth.on_mount` assigns `@current_user`).  On a client-state ui,
+ *  `auth: required` binds nothing — neither on a frontend deployable nor on a
+ *  backend embedding the SPA — and the read emits a DANGLING reference (react
+ *  imports an `auth/AuthGate` that is never written, flutter invalid Dart).
+ *  Nothing downstream re-checks it.
+ *
+ *  A `requires` gate on such an `auth: required` host is left alone: the client
+ *  frameworks render no page guard without `auth: ui` (the backend's 403 is the
+ *  check), so the model builds, and scaffolded pages inherit these gates from
+ *  `policy` rules.  With no auth at all there is no check anywhere, and the
+ *  gate is refused like any other read.
  *
  *  The missing `user { … }` block is NOT this gate's case: without it the token
  *  never resolves to a `current-user` ref at all, and `loom.auth-no-user-block`
@@ -351,16 +360,31 @@ export function validateCurrentUserNeedsAuthUi(
 ): void {
   for (const d of sys.deployables) {
     // A guard is mounted — the session user is in scope, nothing to say.
-    if (d.auth?.ui || d.auth?.required) continue;
-    for (const { ui } of mountedUis(sys, d)) {
-      // Components are walked for the same reason charts and grids are — a
-      // read moved into one renders into the page all the same.
-      const hosts: { what: string; host: UiRenderHost }[] = [
-        ...ui.pages.map((p) => ({ what: `page '${p.name}'`, host: p as UiRenderHost })),
-        ...ui.components.map((c) => ({ what: `component '${c.name}'`, host: c as UiRenderHost })),
-      ];
-      for (const { what, host } of hosts) {
-        if (!hostReadsCurrentUser(host)) continue;
+    if (d.auth?.ui) continue;
+    for (const { ui, fw } of mountedUis(sys, d)) {
+      const required = d.auth?.required === true;
+      if (required && frontendAxesOf(fw)?.stateHome === "server-session") continue;
+      // Every body a page or component holds, and the ui's frames.  A store's
+      // actions are not asked: no frontend binds the session in a store.
+      const hosts: { what: string; bodies: Body[]; origin?: OriginRef }[] = [
+        ...ui.pages.map((p) => ({ what: `page '${p.name}'`, origin: p.origin, host: p })),
+        ...ui.components.map((c) => ({ what: `component '${c.name}'`, origin: c.origin, host: c })),
+      ].map(({ what, origin, host }) => {
+        const bodies: Body[] = [];
+        allHostBodies(host, (b) => bodies.push(b));
+        return { what, origin, bodies };
+      });
+      const frames: Body[] = [];
+      allUiBodies(ui, (b) => {
+        if (b.kind === "frame") frames.push(b);
+      });
+      hosts.push({ what: "a frame", bodies: frames });
+      for (const { what, origin, bodies } of hosts) {
+        // A page `requires` gate is the SECURITY-shaped read, and the one a
+        // host with `auth: required` may keep: no client guard is rendered.
+        if (!bodies.some((b) => !(required && b.kind === "page-gate") && readsCurrentUser(b))) {
+          continue;
+        }
         diags.push({
           severity: "error",
           code: "loom.current-user-needs-auth-ui",
@@ -370,39 +394,17 @@ export function validateCurrentUserNeedsAuthUi(
             dName: d.name,
           }),
           source: `${ui.name}/${what}`,
-          origin: host.origin,
+          origin,
         });
       }
     }
   }
 }
 
-/** The render-scope members a page and a component share — every place a
- *  `currentUser` read can hide in one.  (`PageIR` carries more; only these
- *  five are walked here.)
- *
- *  `requires` is page-only (a component has no gate expression) and is the
- *  SECURITY-shaped member: `page { requires currentUser.role == admin }` is
- *  precisely the place a `currentUser` read is load-bearing.  Without a session
- *  binding the gate expression renders against nothing (`_frontend/gate-expr.ts`
- *  emits the read verbatim), so an unauthenticated ui would ship an access check
- *  that can never evaluate — clean validation, no guard. */
-
-interface UiRenderHost {
-  body?: ExprIR;
-  requires?: ExprIR;
-  state: { init?: ExprIR }[];
-  derived: { expr: ExprIR }[];
-  actions: { body: StmtIR[] }[];
-  origin?: OriginRef;
-}
-
-function hostReadsCurrentUser(host: UiRenderHost): boolean {
-  if (exprUsesCurrentUser(host.body)) return true;
-  if (exprUsesCurrentUser(host.requires)) return true;
-  if (host.state.some((s) => exprUsesCurrentUser(s.init))) return true;
-  if (host.derived.some((d) => exprUsesCurrentUser(d.expr))) return true;
-  return host.actions.some((a) => a.body.some(stmtUsesCurrentUser));
+/** A `currentUser` read anywhere in one body of a ui. */
+function readsCurrentUser(b: Body): boolean {
+  if (b.form === "expr") return exprUsesCurrentUser(b.expr);
+  return b.form === "stmts" && b.stmts.some(stmtUsesCurrentUser);
 }
 
 // Frontends that CONSUME the realtime SSE wire (channels.md Part I) — each
