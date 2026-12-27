@@ -5,6 +5,16 @@
     {
       "seq": 0,
       "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
       "path": "/api/members",
       "status": 201,
       "body": {
@@ -12,7 +22,7 @@
       }
     },
     {
-      "seq": 1,
+      "seq": 2,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -21,7 +31,7 @@
       }
     },
     {
-      "seq": 2,
+      "seq": 3,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
@@ -32,7 +42,7 @@
       }
     },
     {
-      "seq": 3,
+      "seq": 4,
       "method": "GET",
       "path": "/api/members/{id}",
       "status": 200,
@@ -49,7 +59,7 @@
       }
     },
     {
-      "seq": 4,
+      "seq": 5,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -63,7 +73,7 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 6,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,
@@ -77,7 +87,17 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 7,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 8,
       "method": "GET",
       "path": "/api/notes",
       "status": 403,
@@ -91,7 +111,17 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 9,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 10,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -104,7 +134,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 11,
       "method": "POST",
       "path": "/api/members",
       "status": 403,
@@ -118,7 +148,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 12,
       "method": "GET",
       "path": "/api/access_records",
       "status": 200,
@@ -140,7 +170,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 13,
       "method": "GET",
       "path": "/api/notes",
       "status": 403,
@@ -154,7 +184,86 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 14,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/tell",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/tell",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tell",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "from Acme"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 21,
       "method": "PATCH",
       "path": "/api/members",
       "status": 405,
@@ -168,7 +277,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 22,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -182,7 +291,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 23,
       "method": "POST",
       "path": "/api/members",
       "status": 400,
@@ -196,7 +305,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 24,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -210,7 +319,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 25,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -226,7 +335,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 26,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -235,7 +344,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 27,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 401,
@@ -249,7 +358,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 28,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -263,7 +372,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 29,
       "method": "POST",
       "path": "/api/members/{id}/leave",
       "status": 403,
@@ -277,7 +386,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 30,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 401,
@@ -291,7 +400,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 31,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,
@@ -305,7 +414,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 32,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,

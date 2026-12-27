@@ -25,7 +25,13 @@
       "route:GET /api/workflows/member_erase_everywhere/instances/{id}": "getById",
       "route:POST /api/members/{id}/change_role": "domainOp",
       "route:POST /api/members/{id}/erase": "domainOp",
-      "route:POST /api/members/{id}/revoke": "domainOp"
+      "route:POST /api/members/{id}/revoke": "domainOp",
+      "route:DELETE /api/partners/{id}": "getById",
+      "route:GET /api/partners": "autoFindAll",
+      "route:GET /api/partners/{id}": "getById",
+      "route:GET /api/workflows/hear/instances": "unwritten",
+      "route:GET /api/workflows/hear/instances/{id}": "getById",
+      "route:POST /api/partners": "create"
     }
   },
   "authzGate": {
@@ -64,7 +70,14 @@
     "operation POST /api/members/{id}/revoke": "sharedTenancyIdentity",
     "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
     "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
-    "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate"
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "create POST /api/partners": "sharedTenancyIdentity",
+    "destroy DELETE /api/partners/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/partners/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/partners": "sharedTenancyIdentity",
+    "explicitHandler GET /api/partners/{id}": "sharedTenancyIdentity",
+    "find GET /api/partners": "sharedTenancyIdentity",
+    "getById GET /api/partners/{id}": "sharedTenancyIdentity"
   },
   "authzLadder": {
     "//": [

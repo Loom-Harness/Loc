@@ -1,13 +1,14 @@
 // The tenancy registry and its memberships in a database that is not the deployable's
 // first: `Board` keeps its notes on `pg`, `Directory` its tenants, members and access
-// records on `reg`.  The sign-in reads and writes them there on every request, outside
-// any handler body:
+// records on `reg`.  Every platform read and write of them runs there, whatever
+// database the request itself works on:
 //
 //   - the role is that of the caller's active membership;
 //   - an invite binds on the invitee's first request with that e-mail, verified;
 //   - a switch of the operating tenant asks whether the caller is a member there, or may
 //     read the tenant's row, and refuses everybody else (403);
-//   - a switch by the registry rule writes its access record.
+//   - a switch by the registry rule writes its access record;
+//   - an event a handler raises in another tenant asks whether the two are partners.
 //
 // `tenant-membership` and `access-record` hold the same rules on one database.
 system MembershipSecondDatabase {
@@ -15,19 +16,33 @@ system MembershipSecondDatabase {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
 
   subdomain Core {
-    tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
+    tenancy using Org {
+      membership using Member(manage: membersManage, profileReaders: MemberProfileReader)
+      partnership using Partner(manage: orgsLink)
+    }
     sensitivity { pii }
-    permissions { membersManage }
+    permissions { membersManage  orgsLink }
     context Board has handlers, multitenancy {
       aggregate Note is optimisticallyConcurrent {
         text: string
         create(text: string) { text := text }
+      }
+      event Told is tenantOwned { note: Note id  text: string }
+      workflow Hear {
+        note: Note id
+        create(e: Told) by e.note { send CreateNote { text: e.text } }
+      }
+      command Tell { to: string  note: Note id  text: string }
+      commandHandler TellIt(cmd: Tell): int {
+        with currentTenant = cmd.to { emit Told { note: cmd.note, text: cmd.text } }
+        return 1
       }
     }
     context Directory has handlers {
       policy MemberProfileReader(): bool = currentUser.email != null
       aggregate Org is optimisticallyConcurrent { name: string }
       aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      aggregate Partner is tenantOwned, optimisticallyConcurrent { }
       policy {
         // Support reads every tenant's registry row, so may switch into any tenant.
         allow on Org when currentUser.id == "sam"
@@ -36,6 +51,9 @@ system MembershipSecondDatabase {
       seed default raw {
         Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
         Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+        Org initech { id: "00000000-0000-4000-8000-0000000000c3", name: "Initech" }
+        Partner { id: "00000000-0000-4000-8000-000000000011", tenantId: "00000000-0000-4000-8000-0000000000a1", other: "00000000-0000-4000-8000-0000000000b2" }
+        Partner { id: "00000000-0000-4000-8000-000000000012", tenantId: "00000000-0000-4000-8000-0000000000b2", other: "00000000-0000-4000-8000-0000000000a1" }
         Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ada", role: "admin", name: "Ada", status: "active" }
         Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "ada", role: "clerk", name: "Ada", status: "active" }
         Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "sam", role: "clerk", name: "Sam", status: "active" }
@@ -45,7 +63,7 @@ system MembershipSecondDatabase {
     }
   }
 
-  api BoardApi has routes(of: Core)
+  api BoardApi has routes(of: Core) { route POST "/tell" send Board.Tell }
   storage pg { type: postgres }
   storage reg { type: postgres }
   resource boardState { for: Board, kind: state, use: pg }
@@ -95,6 +113,16 @@ system MembershipSecondDatabase {
     in { tenant: globex }
     expect(BoardApi.listNotes()).toThrow(403)
   }
+
+  test e2e "an event reaches a partner tenant and no other" against d {
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "ada@acme.test" }
+    let n = BoardApi.createNote(text: "here")
+    expect(BoardApi.tellIt(to: "00000000-0000-4000-8000-0000000000b2", note: n.id, text: "from Acme")).toBe(1)
+    expect(BoardApi.tellIt(to: "00000000-0000-4000-8000-0000000000c3", note: n.id, text: "from Acme")).toThrow(403)
+    settle
+    in { tenant: globex }
+    expect(BoardApi.listNotes().items.first().text).toBe("from Acme")
+  }
 }
 
 language Domain {
@@ -102,4 +130,6 @@ language Domain {
   term Note { plural: Notes }
   term Member { plural: Members }
   term MemberErasure { plural: MemberErasures }
+  term Partner { plural: Partners }
+  term Hear { plural: Hears }
 }

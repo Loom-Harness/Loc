@@ -13,6 +13,7 @@ import {
   aggregateCrossOrgEmits,
   hostedPartnerLink,
   systemHasCrossOrgEmits,
+  partnerLink as systemPartnerLink,
 } from "../../../ir/plan/cross-org-emit.js";
 import { deliveryRows } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
@@ -2006,6 +2007,7 @@ export function generateTypeScriptForContexts(
         authRequired && system && systemHasCrossOrgEmits(system.sys)
           ? hostedPartnerLink(system.sys, system.deployable.contextNames)
           : undefined,
+      partnerDatabase: databaseOfContext(systemPartnerLink(system.sys)?.context.name),
       ...(askedRegistry
         ? {
             bindTenantStates: bindTenantStatesLine(databaseOfContext(askedRegistry.context.name)),

@@ -67,7 +67,7 @@ import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
 import { BUILD_HASH_FILE } from "./build-info.js";
-import { connectionOf, readingBeside } from "./database-handle.js";
+import { connectionOf, partnerRowsOn, readingBeside } from "./database-handle.js";
 import { MIGRATIONS_DIR } from "./migrations.js";
 // The per-aggregate routes file is built procedurally in
 // `routes-builder.ts` because the OpenAPI annotations push it past
@@ -484,6 +484,8 @@ export function renderHttpIndex(
     /** The partner rows a cross-tenant emit's check reads (`hostedPartnerLink`),
      *  bound to this deployable's db.  Absent → byte-identical output. */
     partnerLink?: PartnerLinkPlan;
+    /** The partner rows' database, on a deployable with several. */
+    partnerDatabase?: string;
     /** The statement binding the middleware's registry read to this deployable's
      *  db, where a tenant can be closed or a body enters one. */
     bindTenantStates?: string;
@@ -638,7 +640,11 @@ export function renderHttpIndex(
   const isPartner = ref(tsNamed(NODE_MODULES.partnerStore, "isPartner"));
   const partnerMount =
     authRequired && options.partnerLink
-      ? `  ${ref(tsNamed(authModule("middleware"), "bindPartnerLookup"))}(${usingMikro ? `(from) => ${isPartner}(db, from)` : `(from, handle) => ${isPartner}((handle ?? db) as typeof db, from)`});`
+      ? [
+          `  ${ref(tsNamed(authModule("middleware"), "bindPartnerRows"))}({`,
+          ...partnerRowsOn(options.partnerDatabase, isPartner, usingMikro).map((m) => `    ${m},`),
+          "  });",
+        ].join("\n")
       : null;
   // The dev-only reset re-applies seed data after truncating (it takes the
   // `_seed` marker with it), so it needs `runSeeds` when — and only

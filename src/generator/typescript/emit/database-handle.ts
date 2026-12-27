@@ -17,3 +17,25 @@ export const readingBeside = (database: string | undefined): string =>
   database === undefined
     ? "(handle ?? db) as typeof db"
     : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
+
+/** The two members of `PartnerRows` for partner rows on `database`. */
+export const partnerRowsOn = (
+  database: string | undefined,
+  isPartner: string,
+  usingMikro: boolean,
+): string[] => {
+  // MikroORM asks its own connection: the check never joins a body's manager.
+  if (usingMikro)
+    return [
+      `names: (from) => ${isPartner}(${connectionOf(database)}, from)`,
+      "reading: (_work, read) => read(undefined)",
+    ];
+  const read =
+    database === undefined
+      ? "work.run(read)"
+      : `work.on(${JSON.stringify(database)}).run((own) => read(new ${T.OpenHandles}([[${JSON.stringify(database)}, own]])))`;
+  return [
+    `names: (from, handle) => ${isPartner}(${readingBeside(database)}, from)`,
+    `reading: (work, read) => ${read}`,
+  ];
+};
