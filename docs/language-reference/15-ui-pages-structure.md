@@ -424,6 +424,8 @@ class CartNotifier extends Notifier<CartState> {
 ```
 ::: end
 
+On React with `auth: ui`, a `persist: local` or `persist: session` store belongs to the signed-in user: the storage key ends in that user, so the next one to sign in on the browser starts from the declared defaults.
+
 A page consuming it subscribes per field, and a bare `onClick: Cart.clear` resolves to the store action:
 
 ```tsx

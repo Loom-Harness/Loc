@@ -27,7 +27,7 @@ import {
 import { API_BASE_PATH, AUTH_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
-import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
+import { RUNTIME_ENV, RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import {
   BASELINE_SECURITY_HEADERS,
   HSTS_HEADER,
@@ -910,6 +910,9 @@ export function renderHttpIndex(
       '            ? origin || "*"',
       "            : null,",
       "      credentials: true,",
+      ...(authRequired && options.cookieSession
+        ? [`      exposeHeaders: ["${RUNTIME_HEADERS.sessionUser}"],`]
+        : []),
       "    }),",
       "  );",
       `  // No request body over ${RUNTIME_ENV.maxBodyBytes} is read${fileUpload ? `, nor an upload over ${RUNTIME_ENV.maxUploadBytes}` : ""}.`,

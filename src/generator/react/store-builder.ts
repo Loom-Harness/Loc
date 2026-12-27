@@ -244,6 +244,8 @@ export function renderZustandStoreModule(
   namespace: string,
   /** The cell types of a live design pack; a frozen one spells its own. */
   cells?: StateTypes,
+  /** The store is opened once the user is known (`src/auth/own-stores.ts`). */
+  opensLater = false,
 ): string {
   const fieldNames = new Set(store.state.map((f) => f.name));
   const stateType = upperFirst(store.name) + "State";
@@ -315,6 +317,10 @@ export function renderZustandStoreModule(
       `    {`,
       `      name: ${JSON.stringify(storeStorageKey(namespace, store.name))},`,
       ...storageArg,
+      opensLater
+        ? "      // Each signed-in user has their own copy, opened by the auth gate."
+        : undefined,
+      opensLater ? "      skipHydration: true," : undefined,
       `    },`,
       `  ),`,
       `);`,

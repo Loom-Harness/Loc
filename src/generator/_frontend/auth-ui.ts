@@ -89,26 +89,42 @@ export async function fetchSession(): Promise<SessionUser | null> {
 }
 `;
 
-/** The guard's effect that keeps a tab from showing one user's page over another
- *  user's session: every tab of the browser shares the session cookie. */
+/** The guard's effect that asks whose session it is when another tab changed it, or
+ *  when the tab comes back.  The api client starts the page over once the answer
+ *  names another user, and the api refuses a request that comes first. */
 const FOLLOW_OTHER_TABS = `
-  // Every tab shares the session cookie.  A tab tells the others once it knows who
-  // is signed in, and one that shows someone else's page starts over: what it
-  // shows and what is typed into it belong to the user before.
+  // Every tab shares the session cookie, and one may have slept through a sign-in
+  // in another.  A tab tells the others when it knows who is signed in.
   useEffect(() => {
-    if (state.kind === "loading" || typeof BroadcastChannel === "undefined") return;
-    const shown = JSON.stringify(state.kind === "authed" ? state.user : null);
-    const tabs = new BroadcastChannel("session");
-    tabs.onmessage = () => {
+    if (state.kind === "loading") return;
+    const ask = () => {
       fetchSession()
         .then((user) => {
-          if (JSON.stringify(user) !== shown) window.location.reload();
+          if (user !== null && state.kind === "anon") window.location.reload();
         })
-        // The next read of the page finds out.
+        // The next request of the page finds out.
         .catch(() => {});
     };
-    tabs.postMessage("settled");
-    return () => tabs.close();
+    const seen = () => {
+      if (document.visibilityState === "visible") ask();
+    };
+    const restored = (e: PageTransitionEvent) => {
+      if (e.persisted) ask();
+    };
+    const tabs = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("session");
+    if (tabs) {
+      tabs.onmessage = ask;
+      tabs.postMessage("settled");
+    }
+    document.addEventListener("visibilitychange", seen);
+    window.addEventListener("focus", ask);
+    window.addEventListener("pageshow", restored);
+    return () => {
+      tabs?.close();
+      document.removeEventListener("visibilitychange", seen);
+      window.removeEventListener("focus", ask);
+      window.removeEventListener("pageshow", restored);
+    };
   }, [state]);
 `;
 
@@ -119,14 +135,16 @@ export function authGateTsx(
   /** A tab reloads once another tab of the browser is signed in as someone else.
    *  A frozen pack keeps the guard it was frozen with. */
   followsOtherTabs = false,
+  /** The app keeps stores in the browser: open the user's own copies of them. */
+  ownStores = false,
 ): string {
   const text = sessionTexts(i18n, (call) => `{${call}}`);
   const failed = i18n ? `{${sessionT("signInFailed")}}` : authGateMessage("signInFailed");
   return `// Auto-generated.
 import { type CSSProperties, type ReactNode, createContext, useContext, useEffect, useState } from "react";
-import { onSessionEnd } from "../api/client";
+import { onSessionEnd${ownStores ? ", pageUser" : ""} } from "../api/client";
 import { type SessionUser, fetchSession, signIn, signOut } from "./session";
-${i18n ? 'import { t } from "../i18n";\n' : ""}${tenantSwitch ? 'import { keepTenantFor } from "../lib/tenant";\n' : ""}
+${i18n ? 'import { t } from "../i18n";\n' : ""}${tenantSwitch ? 'import { keepTenantFor } from "../lib/tenant";\n' : ""}${ownStores ? 'import { openOwnStores } from "./own-stores";\n' : ""}
 interface Session {
   user: SessionUser;
   signOut: () => void;
@@ -174,6 +192,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
         tenantSwitch
           ? `
         if (user) keepTenantFor(String(user.id ?? ""));`
+          : ""
+      }${
+        ownStores
+          ? `
+        if (user) openOwnStores(pageUser() ?? String(user.id ?? ""));`
           : ""
       }
         if (active) setState(user ? { kind: "authed", user } : { kind: "anon" });
