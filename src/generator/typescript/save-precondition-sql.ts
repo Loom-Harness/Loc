@@ -21,7 +21,7 @@
 
 import type { SaveWrite } from "../../ir/plan/save-preconditions.js";
 import type { AggregateIR, FieldIR, SavePreconditionIR, TypeIR } from "../../ir/types/loom-ir.js";
-import { snake } from "../../util/naming.js";
+import { columnOf } from "../../ir/util/column-name.js";
 import {
   type SavePreconditionHost,
   type SavePreconditionLeaves,
@@ -63,7 +63,7 @@ const LEAVES: SavePreconditionLeaves = {
 /** The `snake_case` column of a root scalar field (relational and embedded
  *  saving shapes). */
 export function storedColumn(field: FieldIR): string {
-  return qIdent(snake(field.name));
+  return qIdent(columnOf(field));
 }
 
 /** The JSON read of a field of a document-shaped aggregate's `data` column,

@@ -28,7 +28,6 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { snake } from "../../../util/naming.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -39,6 +38,7 @@ import type {
 import { loweredAggregate, loweredUniqueKey } from "../../types/lowered.js";
 import { manualIndexObstacle } from "../../util/index-column.js";
 import { resolveDataSourceForAggregate } from "../../util/resolve-datasource.js";
+import { tenantFieldName } from "../../util/tenant-field.js";
 import { hasTenantOwned } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { walkExpr } from "./shared.js";
@@ -53,30 +53,29 @@ function collectFilterColumns(expr: ExprIR | undefined, out: Set<string>): void 
   });
 }
 
-/** The snake-cased LEADING columns already covered by a derived or declared
- *  index for this aggregate's root table — FK columns, `tenant_id`, each
- *  `unique (...)` key's first column, each manual `resource index:` first
- *  column (for a spec targeting this aggregate). */
-function coveredColumns(
+/** The fields whose column already leads a derived or declared index of this
+ *  aggregate's root table: every `X id` field, the tenant field, each
+ *  `unique (...)` key's first, each manual `resource index:` first (for a spec
+ *  targeting this aggregate). */
+function coveredFields(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
   sys: EnrichedSystemIR,
 ): Set<string> {
   const covered = new Set<string>();
-  // FK columns — every `X id` field is auto-indexed by the migrations builder.
+  // Every `X id` field is indexed by the migrations builder.
   for (const f of agg.fields) {
-    if (baseType(f.type).kind === "id") covered.add(snake(f.name));
+    if (baseType(f.type).kind === "id") covered.add(f.name);
   }
-  // `tenant_id` — derived on every tenantOwned aggregate (multi-tenancy 1b-tail).
-  if (hasTenantOwned(agg)) covered.add("tenant_id");
-  // `unique (...)` leading columns (§4) + manual `resource index:` leading
-  // columns targeting this aggregate (§3.2).
+  // The tenant field leads the tenant read index.
+  if (hasTenantOwned(agg)) covered.add(tenantFieldName(agg));
   for (const uk of agg.uniqueKeys ?? []) {
-    if (loweredUniqueKey(uk).columns[0]) covered.add(snake(loweredUniqueKey(uk).columns[0]));
+    const first = loweredUniqueKey(uk).columns[0];
+    if (first) covered.add(first);
   }
   const ds = resolveDataSourceForAggregate(agg, ctx, sys);
   for (const mi of ds?.manualIndexes ?? []) {
-    if (mi.entity === agg.name && mi.columns[0]) covered.add(snake(mi.columns[0]));
+    if (mi.entity === agg.name && mi.columns[0]) covered.add(mi.columns[0]);
   }
   return covered;
 }
@@ -135,7 +134,7 @@ export function validateIndexSuggestions(sys: EnrichedSystemIR, diags: LoomDiagn
           if (candidateIs(ret.targetType, agg.name)) collectFilterColumns(ret.where, filterColumns);
         }
 
-        const covered = coveredColumns(agg, ctx, sys);
+        const covered = coveredFields(agg, ctx, sys);
         const resourceName = ds?.name;
         const voNames = new Set(mod.contexts.flatMap((c) => c.valueObjects.map((v) => v.name)));
 
@@ -143,7 +142,7 @@ export function validateIndexSuggestions(sys: EnrichedSystemIR, diags: LoomDiagn
         for (const f of agg.fields) {
           if (!filterColumns.has(f.name)) continue;
           if (isBooleanField(f.type)) continue;
-          if (covered.has(snake(f.name))) continue;
+          if (covered.has(f.name)) continue;
           // Never suggest an `index:` entry the validator would refuse.
           if (manualIndexObstacle(agg, agg.name, f, voNames, ctx.aggregates)) continue;
           diags.push({

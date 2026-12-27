@@ -24,7 +24,7 @@ import type {
   StoredTypeShape,
   TableShape,
 } from "../ir/types/migrations-ir.js";
-import { snake } from "../util/naming.js";
+import { columnOf, valueColumn } from "../ir/util/column-name.js";
 
 /** A field's constant default as the JSON the document writer stores: numbers
  *  and booleans as themselves, `money` / `decimal` and everything else as text.
@@ -103,15 +103,15 @@ export function storedJsonOf(
     const type = storedTypeShape(f.type, ctx);
     const leaf = type.kind === "array" ? type.element : type;
     if (leaf.kind !== "record") return [];
-    const stored = table.columns.find((c) => c.name === snake(f.name));
+    const stored = table.columns.find((c) => c.name === columnOf(f));
     if (!stored) return [];
     const sqlArray = stored.type.kind === "array" ? { sqlArray: true as const } : {};
-    return [{ ...at, column: snake(f.name), type, ...sqlArray }];
+    return [{ ...at, column: columnOf(f), type, ...sqlArray }];
   });
   const parts = agg.contains.map(
     (c): StoredJsonShape => ({
       ...at,
-      column: snake(c.name),
+      column: valueColumn(c.name),
       type: containmentShape(c, agg, ctx),
     }),
   );
