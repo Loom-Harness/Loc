@@ -37,6 +37,7 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { matchCoverage } from "../../../util/match-coverage.js";
 import { typeKey, variantTag } from "../../stdlib/unions.js";
 import type { TypeIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -122,41 +123,31 @@ export function checkVariantMatchShape(
     });
     return;
   }
-  const variantKeys = new Set(subjectType.variants.map(typeKey));
-  const covered = new Set<string>();
-  for (const arm of m.arms) {
-    const key = typeKey(arm.varType);
-    // Unknown variant — the arm names a type outside the union's set.
-    if (!variantKeys.has(key)) {
+  const { arms, missing } = matchCoverage(
+    subjectType.variants.map(typeKey),
+    m.arms.map((a) => typeKey(a.varType)),
+  );
+  for (const [i, { varType }] of m.arms.entries()) {
+    if (arms[i] === "unknown") {
       diags.push({
         severity: "error",
         code: "loom.match-unknown-variant",
         message: diagMessage("loom.match-unknown-variant", {
-          varType: variantTag(arm.varType),
+          varType: variantTag(varType),
           variants: [...subjectType.variants.map(variantTag)].join(" | "),
         }),
         source,
       });
-      continue;
-    }
-    // Duplicate variant — the same variant matched twice.
-    if (covered.has(key)) {
+    } else if (arms[i] === "duplicate") {
       diags.push({
         severity: "error",
         code: "loom.match-duplicate-variant",
-        message: diagMessage("loom.match-duplicate-variant", {
-          varType: variantTag(arm.varType),
-        }),
+        message: diagMessage("loom.match-duplicate-variant", { varType: variantTag(varType) }),
         source,
       });
-      continue;
     }
-    covered.add(key);
   }
-  // Non-exhaustive — some variant is uncovered and there is no else.
-  if (m.hasElse) return;
-  const missing = [...variantKeys].filter((k) => !covered.has(k));
-  if (missing.length === 0) return;
+  if (m.hasElse || missing.length === 0) return;
   const missingTags = subjectType.variants
     .filter((v) => missing.includes(typeKey(v)))
     .map(variantTag);

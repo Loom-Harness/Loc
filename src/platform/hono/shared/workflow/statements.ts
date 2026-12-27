@@ -555,9 +555,15 @@ export function honoWorkflowStmtTarget(
     },
     if: (st, indent, thenLines, elseLines) => {
       // `if c { … } else { … }` → a JS `if`.
-      const out = [`${indent}if (${renderArg(st.cond)}) {`, ...thenLines];
-      if (elseLines.length > 0) {
-        out.push(`${indent}} else {`, ...elseLines);
+      const inner = `${indent}  `;
+      const elseAll = [...elseLines, ...carry(st.elseBody, inner)];
+      const out = [
+        `${indent}if (${renderArg(st.cond)}) {`,
+        ...thenLines,
+        ...carry(st.thenBody, inner),
+      ];
+      if (elseAll.length > 0) {
+        out.push(`${indent}} else {`, ...elseAll);
       }
       out.push(`${indent}}`);
       return out;

@@ -240,6 +240,9 @@ export const messages = {
   // Placement rulings D-FOR-IN-DOMAIN (amended by D-FAILURE-MODEL).  The
   // design-rule messages state where the construct lives rather than advising
   // a construct that may later move.
+  "loom.variant-match-placement#enum-action": () =>
+    "A page action has no statement that branches on a value. Assign the value form, " +
+    "`match stage { … }`, to a state field, or branch in the page's body.",
   "loom.variant-match-placement": (p: { owner: unknown }) =>
     `A 'match' used for its EFFECTS (arms that run statements) is not available in ${p.owner}: a fold ('apply', a projection 'on') is a straight-line state transition and a 'function' computes a value, so neither has a statement form of it. Use the value form instead — 'let x = match r { A a => …, else => … }' — or move the effect into the operation, workflow or handler that calls it, where a statement 'match' is legal.`,
 

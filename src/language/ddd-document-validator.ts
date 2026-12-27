@@ -53,6 +53,7 @@ import type { Diagnostic } from "vscode-languageserver-types";
 import { diagMessage } from "../diagnostics/messages.js";
 import { LANGUAGE_VERSION } from "../util/toolchain-version.js";
 import { channelTenantClause } from "./channel-tenant-clause.js";
+import { matchedEnum } from "./enum-match.js";
 import { isVariantArm, isVariantStmtArm } from "./generated/ast.js";
 import { mismatchedLanguageVersion, type ScannedVersion } from "./language-version.js";
 import { macroCallSiteOf } from "./macro-origin.js";
@@ -69,13 +70,15 @@ import {
 import { removedSpelling } from "./removed-spellings.js";
 import { storageConfigKey } from "./storage-config-key.js";
 
-/** The unresolved `Ok` written as a match arm's variant. */
-function isOkArmReference(error: LinkingError): boolean {
+/** An unresolved name written as a match arm that names no declaration: `Ok`,
+ *  or a value of the enum the match is over.  A name that enum does not have is
+ *  reported by `checkEnumMatches`. */
+function isNamedCase(error: LinkingError): boolean {
   const { container, reference } = error.info;
-  if (reference.$refText !== "Ok") return false;
   const atom = container.$container;
   const arm = atom?.$container;
-  return !!arm && (isVariantArm(arm) || isVariantStmtArm(arm)) && arm.varType === atom;
+  if (!arm || !(isVariantArm(arm) || isVariantStmtArm(arm)) || arm.varType !== atom) return false;
+  return reference.$refText === "Ok" || matchedEnum(arm.$container) !== undefined;
 }
 
 export class DddDocumentValidator extends DefaultDocumentValidator {
@@ -154,15 +157,16 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
     });
   }
 
-  /** A match arm `Ok => …` names no declaration: it is the success arm of an
-   *  operation that answers nothing, so its unresolved name is not an error.
-   *  Whether the subject is such an operation is checked on the IR. */
+  /** A match arm may name no declaration, and its unresolved name is then not an
+   *  error: `Ok => …` is the success arm of an operation that answers nothing
+   *  (whether the subject is one is checked on the IR), and an arm over an enum
+   *  value names one of its values. */
   protected override processLinkingErrors(
     document: LangiumDocument,
     diagnostics: Diagnostic[],
     options: ValidationOptions,
   ): void {
-    const references = document.references.filter((r) => !(r.error && isOkArmReference(r.error)));
+    const references = document.references.filter((r) => !(r.error && isNamedCase(r.error)));
     super.processLinkingErrors({ ...document, references }, diagnostics, options);
   }
 

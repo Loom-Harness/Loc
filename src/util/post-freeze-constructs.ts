@@ -129,6 +129,9 @@ const SORTED = [
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
   "mask:projectionRow@projection",
+  /** A `match` on an enum value (`match status { Draft => … }`): it lowers to
+   *  the `==` tests it stands for (`overEnum`, `src/ir/lower/lower-enum-match.ts`). */
+  "match:enumValue@body",
   /** A `match` on a value typed by a named union (`payload Change = Add or
    *  Drop`): a frozen backend names the matched variants after the inline union
    *  (`matchedType`, `src/ir/lower/lower-types.ts`). */

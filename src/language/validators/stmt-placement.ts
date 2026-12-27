@@ -66,6 +66,7 @@ import type { AstNode, ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { REMOVED_ORG_CONTEXT_PROVIDER } from "../../util/principal.js";
 import { projectSystemMembers } from "../composed-roots.js";
+import { matchedEnum } from "../enum-match.js";
 import {
   type Expression,
   isActionDecl,
@@ -230,7 +231,18 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
     // domain-service / workflow / handler body; never a pure fold or function.
     if (isMatchStmt(node)) {
       const zone = zoneOf(node);
-      if (zone === "frontend" || zone === "unknown") continue;
+      if (zone === "unknown") continue;
+      if (zone === "frontend") {
+        // A page action matches the result of an awaited call.  It has no form
+        // of a branch on a value (D-PAGE-BODY-EXPRESSION).
+        if (matchedEnum(node))
+          accept("error", diagMessage("loom.variant-match-placement#enum-action", {}), {
+            node,
+            property: "subject",
+            code: "loom.variant-match-placement",
+          });
+        continue;
+      }
       if (inPureBody(node)) {
         accept(
           "error",

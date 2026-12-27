@@ -1,0 +1,147 @@
+// `match` over an enum value: in a derived property, a function, an operation's
+// statements, a handler's statements and a handler's answer.  Every value has an
+// arm or falls to `else`; an absent value is the `null` arm.
+system MatchEnumValue {
+  subdomain Support {
+    context Desk has handlers {
+      // `user` is a word of the language, `New` and `Done` are names.
+      enum Stage { New, user, Done }
+      enum Level { Low, High }
+
+      error AlreadyDone { stage: Stage }
+
+      aggregate Ticket is optimisticallyConcurrent, has crud {
+        title: string
+        stage: Stage = New
+        level: Level?
+        note: string = ""
+
+        derived label: string = match stage { New => "new", user => "with the user", Done => "done" }
+        derived urgency: string = match level { Low => "low", High => "high", null => "not set" }
+        derived hours: int = hoursFor(stage)
+
+        function hoursFor(s: Stage): int = match s { Stage.Done => 0, else => 48 }
+
+        operation advance() {
+          match stage {
+            New => { stage := user }
+            user => { stage := Done  note := "closed" }
+            Done => { note := "was done already" }
+          }
+        }
+
+        operation reset() {
+          match level {
+            High => { note := "kept" }
+            else => { stage := New  level := null }
+          }
+        }
+      }
+
+      command MoveOn { ticket: Ticket id }
+      response MovedOn { text: string }
+      // Each arm changes the value the match looks at, and the answer is the
+      // answer of the arm that ran.
+      commandHandler MoveOn(cmd: MoveOn): MovedOn {
+        let t = Ticket.get(cmd.ticket)
+        match t.stage {
+          New => { t.advance()  return MovedOn { text: "started" } }
+          user => {
+            let before = t.title
+            t.advance()
+            return MovedOn { text: "finished " + before }
+          }
+          Done => { return MovedOn { text: "nothing to do" } }
+        }
+      }
+
+      command Finish { ticket: Ticket id }
+      response Finished { text: string }
+      commandHandler Finish(cmd: Finish): Finished or AlreadyDone {
+        let t = Ticket.get(cmd.ticket)
+        match t.stage {
+          New => { t.advance()  t.advance() }
+          user => { t.advance() }
+          Done => { fail AlreadyDone { stage: Done } }
+        }
+        return match t.level {
+          High => Finished { text: "urgent" }
+          Low => Finished { text: "calm" }
+          null => Finished { text: "plain" }
+        }
+      }
+    }
+  }
+
+  api SupportApi has routes(of: Support) {
+    httpStatus AlreadyDone -> 409
+    route POST "/tickets/move-on" send Desk.MoveOn
+    route POST "/tickets/finish" send Desk.Finish
+  }
+  storage primary { type: postgres }
+  resource deskState { for: Desk, kind: state, use: primary }
+
+  test e2e "a value `match` picks the arm of the value" against d {
+    let t = SupportApi.createTicket(title: "a", stage: New, level: High, note: "")
+    let first = SupportApi.getTicketById(id: t.id)
+    expect(first.label).toBe("new")
+    expect(first.urgency).toBe("high")
+    expect(first.hours).toBe(48)
+    let plain = SupportApi.createTicket(title: "b", stage: Done, note: "")
+    let second = SupportApi.getTicketById(id: plain.id)
+    expect(second.label).toBe("done")
+    expect(second.urgency).toBe("not set")
+    expect(second.hours).toBe(0)
+    let word = SupportApi.createTicket(title: "c", stage: user, level: Low, note: "")
+    let third = SupportApi.getTicketById(id: word.id)
+    expect(third.label).toBe("with the user")
+    expect(third.urgency).toBe("low")
+  }
+
+  test e2e "a statement `match` runs one arm, on the value it started with" against d {
+    let t = SupportApi.createTicket(title: "a", stage: New, level: Low, note: "")
+    SupportApi.advanceTicket(id: t.id)
+    let one = SupportApi.getTicketById(id: t.id)
+    expect(one.stage).toBe(user)
+    expect(one.note).toBe("")
+    SupportApi.advanceTicket(id: t.id)
+    let two = SupportApi.getTicketById(id: t.id)
+    expect(two.stage).toBe(Done)
+    expect(two.note).toBe("closed")
+    SupportApi.advanceTicket(id: t.id)
+    let three = SupportApi.getTicketById(id: t.id)
+    expect(three.note).toBe("was done already")
+    SupportApi.resetTicket(id: t.id)
+    let four = SupportApi.getTicketById(id: t.id)
+    expect(four.stage).toBe(New)
+    expect(four.urgency).toBe("not set")
+  }
+
+  test e2e "a handler answers from the arm that ran, not from the changed value" against d {
+    let t = SupportApi.createTicket(title: "x", stage: New, note: "")
+    expect(SupportApi.moveOn(ticket: t.id).text).toBe("started")
+    expect(SupportApi.moveOn(ticket: t.id).text).toBe("finished x")
+    expect(SupportApi.moveOn(ticket: t.id).text).toBe("nothing to do")
+    expect(SupportApi.getTicketById(id: t.id).note).toBe("closed")
+  }
+
+  test e2e "an arm may fail with a declared error" against d {
+    let t = SupportApi.createTicket(title: "x", stage: New, level: High, note: "")
+    expect(SupportApi.finish(ticket: t.id).text).toBe("urgent")
+    expect(SupportApi.finish(ticket: t.id)).toThrow(409)
+    let plain = SupportApi.createTicket(title: "y", stage: user, note: "")
+    expect(SupportApi.finish(ticket: plain.id).text).toBe("plain")
+  }
+
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desk]
+    dataSources: [deskState]
+    serves: SupportApi
+    port: 4000
+  }
+}
+
+language Domain {
+  term Ticket { plural: Tickets }
+}
