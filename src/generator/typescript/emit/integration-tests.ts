@@ -5,8 +5,9 @@
 // repository find reads back.  Both go through the gated functions, judged for the
 // principal the test runs as, so a test is no way around a gate.  The emitted file is provisioning-agnostic — it
 // reads a `PG_URL` (a Loom app already ships a compose Postgres), applies the
-// generated drizzle migrations, wires the context's repositories, and runs the
-// body.
+// generated migrations, wires the context's repositories, and runs the body.
+// How it connects, migrates and opens the transaction a test runs in is the
+// adapter's (`DatabaseLines`); everything else is the same on both.
 //
 // A context with workflows, in a deployable whose `http/workflows.ts` exports
 // the SYNCHRONOUS `createInProcessDispatcher(db)` (it has event subscriptions or
@@ -383,6 +384,80 @@ function renderTest(
   ];
 }
 
+/** What the suite's database is spelled as on one persistence adapter. */
+interface DatabaseLines {
+  readonly imports: string[];
+  /** The connection the tests share. */
+  readonly connection: string;
+  /** The body of `beforeAll`: connect to `url`, then migrate. */
+  readonly connect: (url: string) => string[];
+  /** `isolated`, with `wire` wiring the repositories on `scoped`. */
+  readonly isolated: (wire: readonly string[]) => string[];
+}
+
+function drizzleLines(migrator: string | undefined): DatabaseLines {
+  return {
+    imports: [
+      `import { Pool } from "pg";`,
+      `import { TransactionRollbackError } from "drizzle-orm";`,
+      `import { drizzle } from "drizzle-orm/node-postgres";`,
+      `import { migrate } from ${JSON.stringify(migrator ?? "drizzle-orm/node-postgres/migrator")};`,
+      `import * as schema from "${barrel("schema")}";`,
+    ],
+    connection: "let pool: Pool;",
+    connect: (url) => [
+      `pool = new Pool({ connectionString: ${url} });`,
+      `await migrate(drizzle(pool, { schema }), { migrationsFolder: "./${NODE_FILES.migrations}" });`,
+    ],
+    isolated: (wire) => [
+      "  const db = drizzle(pool, { schema });",
+      "  await db",
+      "    .transaction(async (tx) => {",
+      "      const scoped = tx as unknown as typeof db;",
+      ...wire,
+      "      await body();",
+      "      tx.rollback();",
+      "    })",
+      "    .catch((err: unknown) => {",
+      "      if (!(err instanceof TransactionRollbackError)) throw err;",
+      "    });",
+    ],
+  };
+}
+
+/** The project's own MikroORM config reads `DATABASE_URL` as it loads and
+ *  refuses to without one, so it is imported once the suite's is set. */
+function mikroLines(migrator: string | undefined): DatabaseLines {
+  return {
+    imports: [
+      `import { MikroORM } from "@mikro-orm/postgresql";`,
+      ...(migrator ? [`import { migrate } from ${JSON.stringify(migrator)};`] : []),
+    ],
+    connection: "let orm: MikroORM;",
+    connect: (url) => [
+      `process.env.DATABASE_URL = ${url};`,
+      `const { default: config } = await import("${NODE_MODULES.mikroConfig}");`,
+      "orm = await MikroORM.init(config);",
+      ...(migrator
+        ? [`await migrate(orm.em, { migrationsFolder: "./${NODE_FILES.migrations}" });`]
+        : []),
+    ],
+    isolated: (wire) => [
+      '  const undo = new Error("rolled back");',
+      "  await orm.em",
+      "    .fork()",
+      "    .transactional(async (scoped) => {",
+      ...wire,
+      "      await body();",
+      "      throw undo;",
+      "    })",
+      "    .catch((err: unknown) => {",
+      "      if (err !== undo) throw err;",
+      "    });",
+    ],
+  };
+}
+
 /** Emit `test/<ctx>.integration.test.ts` for a context that declares integration
  *  tests, or null when it declares none.  `inProcessDispatcher` says whether the
  *  deployable's `http/workflows.ts` exports `createInProcessDispatcher` — the
@@ -392,8 +467,9 @@ export function renderContextIntegrationTest(
   ctx: BoundedContextIR,
   opts: {
     inProcessDispatcher: boolean;
-    /** Module `migrate` is imported from — the project's `db/migrate.ts` when
-     *  it ships one, else drizzle-orm's own migrator. */
+    persistence: "drizzle" | "mikroorm";
+    /** Module `migrate` is imported from: the project's own runner, when it
+     *  ships one. */
     migrator?: string;
     /** The system's `user { … }` fields when the project emits the auth
      *  layer (`auth/middleware.ts` + `auth/dev-stub.ts`): every test then runs
@@ -440,13 +516,8 @@ export function renderContextIntegrationTest(
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { describe, it, expect, beforeAll } from "vitest";`);
   lines.push(...value.decimal);
-  lines.push(`import { Pool } from "pg";`);
-  lines.push(`import { TransactionRollbackError } from "drizzle-orm";`);
-  lines.push(`import { drizzle } from "drizzle-orm/node-postgres";`);
-  lines.push(
-    `import { migrate } from ${JSON.stringify(opts.migrator ?? "drizzle-orm/node-postgres/migrator")};`,
-  );
-  lines.push(`import * as schema from "${barrel("schema")}";`);
+  const database = (opts.persistence === "mikroorm" ? mikroLines : drizzleLines)(opts.migrator);
+  lines.push(...database.imports);
   if (cascade) {
     lines.push(`import { createInProcessDispatcher } from "${NODE_MODULES.workflows}";`);
   } else {
@@ -478,39 +549,25 @@ export function renderContextIntegrationTest(
   // Rollback per test is the one isolation the plan answers; a new answer
   // fails this line at compile time until the emitter renders it.
   integrationIsolation(ctx).kind satisfies "rollback-per-test";
-  lines.push("let pool: Pool;");
+  lines.push(database.connection);
   lines.push("");
-  lines.push(`beforeAll(async () => {`);
-  lines.push(
-    `  pool = new Pool({ connectionString: process.env.${RUNTIME_ENV.testDatabaseUrl} ?? "postgres://postgres:postgres@localhost:5432/${opts.database}" });`,
-  );
-  lines.push(
-    `  await migrate(drizzle(pool, { schema }), { migrationsFolder: "./${NODE_FILES.migrations}" });`,
-  );
-  lines.push(`});`);
+  const url = `process.env.${RUNTIME_ENV.testDatabaseUrl} ?? "postgres://postgres:postgres@localhost:5432/${opts.database}"`;
+  lines.push("beforeAll(async () => {", ...database.connect(url).map((l) => `  ${l}`), "});");
   lines.push("");
   lines.push(
     "/** Run one test inside a transaction rolled back at its end, so every test starts",
     " *  from the database the migrations left.  The repositories' own transactions",
     " *  become savepoints inside it. */",
     "async function isolated(body: () => Promise<void>): Promise<void> {",
-    "  const db = drizzle(pool, { schema });",
-    "  await db",
-    "    .transaction(async (tx) => {",
-    "      const scoped = tx as unknown as typeof db;",
-    cascade
-      ? "      const events = createInProcessDispatcher(scoped);"
-      : "      const events = NoopDomainEventDispatcher;",
-    `      ${acts ? "" : "const "}${work} = ${T.ambientWork}(scoped, events);`,
-    `      repos = { ${usedAggs
-      .map((a) => `${lowerFirst(a.name)}: ${openOnWork(`${a.name}Repository`, work)}`)
-      .join(", ")} };`,
-    "      await body();",
-    "      tx.rollback();",
-    "    })",
-    "    .catch((err: unknown) => {",
-    "      if (!(err instanceof TransactionRollbackError)) throw err;",
-    "    });",
+    ...database.isolated([
+      cascade
+        ? "      const events = createInProcessDispatcher(scoped);"
+        : "      const events = NoopDomainEventDispatcher;",
+      `      ${acts ? "" : "const "}${work} = ${T.ambientWork}(scoped, events);`,
+      `      repos = { ${usedAggs
+        .map((a) => `${lowerFirst(a.name)}: ${openOnWork(`${a.name}Repository`, work)}`)
+        .join(", ")} };`,
+    ]),
     "}",
   );
   lines.push("");
