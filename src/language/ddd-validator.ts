@@ -64,6 +64,7 @@ import {
   checkCreateArgs,
   checkCriteria,
   checkDataSource,
+  checkDecimalSizes,
   checkDeployable,
   checkDropdownShape,
   checkDuplicateNames,
@@ -465,6 +466,7 @@ export class DddValidator {
     guard("transport-type-positions", model, () => checkTransportTypePositions(model, accept));
     guard("audit-entry-positions", model, () => checkAuditEntryPositions(model, accept));
     guard("bytes-types", model, () => checkBytesTypes(model, accept));
+    guard("decimal-sizes", model, () => checkDecimalSizes(model, accept));
     // The built-in `<Aggregate>Event` union of an event-sourced aggregate: its
     // position, its reserved name and the two members it adds to every event.
     guard("event-stream-positions", model, () => checkEventStreamUnionPositions(model, accept));

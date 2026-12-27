@@ -379,7 +379,7 @@ function typedStateField(spec: StateFieldSpec): StateField {
     _setContainer(spec.typeRef, f, "type");
     return f;
   }
-  const base = _tag(mkPrimitiveType({ $type: "PrimitiveType", name: spec.type }), origin);
+  const base = _tag(mkPrimitiveType({ $type: "PrimitiveType", name: spec.type, size: [] }), origin);
   const type = _tag(
     mkTypeRef({
       $type: "TypeRef",

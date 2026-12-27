@@ -1144,6 +1144,23 @@ export function isCriterion(item: unknown): item is Criterion {
 export type DataSourceKind = Word;
 
 
+export interface DecimalSize extends langium.AstNode {
+    readonly $container: PrimitiveType;
+    readonly $type: 'DecimalSize';
+    name?: string;
+    value: number;
+}
+
+export const DecimalSize = {
+    $type: 'DecimalSize',
+    name: 'name',
+    value: 'value'
+} as const;
+
+export function isDecimalSize(item: unknown): item is DecimalSize {
+    return reflection.isInstance(item, DecimalSize.$type);
+}
+
 export interface DeclHeader extends langium.AstNode {
     readonly $container: Aggregate | Api | BoundedContext | EventDecl | Ui;
     readonly $type: 'DeclHeader';
@@ -2997,13 +3014,15 @@ export interface PrimitiveType extends langium.AstNode {
     argName?: string;
     max?: number;
     name: 'AuditEntry' | 'File' | 'bool' | 'bytes' | 'date' | 'datetime' | 'decimal' | 'guid' | 'int' | 'json' | 'long' | 'money' | 'string';
+    size: Array<DecimalSize>;
 }
 
 export const PrimitiveType = {
     $type: 'PrimitiveType',
     argName: 'argName',
     max: 'max',
-    name: 'name'
+    name: 'name',
+    size: 'size'
 } as const;
 
 export function isPrimitiveType(item: unknown): item is PrimitiveType {
@@ -5126,6 +5145,7 @@ export type DddAstType = {
     Create: Create
     Criterion: Criterion
     DecLit: DecLit
+    DecimalSize: DecimalSize
     DeclHeader: DeclHeader
     Deployable: Deployable
     DerivedProp: DerivedProp
@@ -6107,6 +6127,19 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [LiteralExpr.$type]
+        },
+        DecimalSize: {
+            name: DecimalSize.$type,
+            properties: {
+                name: {
+                    name: DecimalSize.name,
+                    optional: true
+                },
+                value: {
+                    name: DecimalSize.value
+                }
+            },
+            superTypes: []
         },
         DeclHeader: {
             name: DeclHeader.$type,
@@ -7696,6 +7729,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 name: {
                     name: PrimitiveType.name
+                },
+                size: {
+                    name: PrimitiveType.size,
+                    defaultValue: [],
+                    optional: true
                 }
             },
             superTypes: [BaseType.$type]
