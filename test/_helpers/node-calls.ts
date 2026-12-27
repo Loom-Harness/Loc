@@ -241,7 +241,7 @@ export function nodeCalls(files: ReadonlyMap<string, string>, root: string): Nod
         return;
       }
     }
-    if (ts.isIdentifier(node)) into.names.push(node);
+    if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) into.names.push(node);
     else ts.forEachChild(node, (c) => visit(c, into, file));
   };
   const modules = new Map<string, Body>();
@@ -263,7 +263,7 @@ export function nodeCalls(files: ReadonlyMap<string, string>, root: string): Nod
         if (at && modules.has(at)) out.push(modules.get(at)!);
         continue;
       }
-      if (!callable.has((name as ts.Identifier).text)) continue;
+      if (!callable.has((name as ts.Identifier | ts.PrivateIdentifier).text)) continue;
       for (const d of declarationsOf(name)) {
         const body = byNode.get(d);
         if (body) out.push(body);

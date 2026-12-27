@@ -15,6 +15,7 @@
 system FrameUi {
   roles { admin auditor }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Shop {
     context Shelves has handlers {

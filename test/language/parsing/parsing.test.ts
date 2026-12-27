@@ -27,7 +27,7 @@ async function parseExample(filename: string): Promise<{
 
 describe("id-link & optional-containment syntax", () => {
   it("parses 'X id', 'X id[]', 'X id?', and 'contains x: Y?'", async () => {
-    const { parseHelper } = await import("langium/test");
+    const { parseHelper } = await import("../../_helpers/versioned.js");
     const services = createDddServices(NodeFileSystem);
     const helper = parseHelper(services.Ddd);
     const doc = await helper(
@@ -78,7 +78,7 @@ describe("A4 collection transformation ops — parse + validate clean", () => {
   it("parses all six ops in derived props with zero errors", async () => {
     // Element types are chosen so the correctness gates never fire: `join`
     // targets a string projection, `distinct` an int (scalar) projection.
-    const { parseHelper } = await import("langium/test");
+    const { parseHelper } = await import("../../_helpers/versioned.js");
     const services = createDddServices(NodeFileSystem);
     const helper = parseHelper(services.Ddd);
     const doc = await helper(
@@ -110,7 +110,7 @@ describe("A4 reductions (min/max) — parse + validate clean", () => {
     // declared `T?` must match the λ-body element type.  Comparable bodies
     // only (money/int/string/datetime), so the reduction-non-comparable gate
     // never fires.
-    const { parseHelper } = await import("langium/test");
+    const { parseHelper } = await import("../../_helpers/versioned.js");
     const services = createDddServices(NodeFileSystem);
     const helper = parseHelper(services.Ddd);
     const doc = await helper(
@@ -138,7 +138,7 @@ describe("A4 avg(λ) — parse + validate clean", () => {
     // `avg(λ)` desugars to `count == 0 ? null : sum(λ) / count`; a money
     // projection averages to `money?`, every other numeric projection to
     // `decimal?`.  Numeric bodies only, so the avg-non-numeric gate stays quiet.
-    const { parseHelper } = await import("langium/test");
+    const { parseHelper } = await import("../../_helpers/versioned.js");
     const services = createDddServices(NodeFileSystem);
     const helper = parseHelper(services.Ddd);
     const doc = await helper(
@@ -184,7 +184,7 @@ describe("parsing & validation of examples", () => {
   });
 
   it("parses a workflow declaration (smoke)", async () => {
-    const { parseHelper } = await import("langium/test");
+    const { parseHelper } = await import("../../_helpers/versioned.js");
     const services = createDddServices(NodeFileSystem);
     const helper = parseHelper(services.Ddd);
     const doc = await helper(
@@ -231,7 +231,7 @@ describe("parsing & validation of examples", () => {
   });
 
   it("parses a system with `user { ... }` and `auth: required`", async () => {
-    const { parseHelper } = await import("langium/test");
+    const { parseHelper } = await import("../../_helpers/versioned.js");
     const services = createDddServices(NodeFileSystem);
     const helper = parseHelper(services.Ddd);
     const doc = await helper(
@@ -281,7 +281,7 @@ describe("parsing & validation of examples", () => {
   });
 
   it("parses `requires` statements inside operation bodies", async () => {
-    const { parseHelper } = await import("langium/test");
+    const { parseHelper } = await import("../../_helpers/versioned.js");
     const services = createDddServices(NodeFileSystem);
     const helper = parseHelper(services.Ddd);
     const doc = await helper(
@@ -310,7 +310,7 @@ describe("parsing & validation of examples", () => {
   });
 
   it("parses per-module `permissions { ... }` blocks", async () => {
-    const { parseHelper } = await import("langium/test");
+    const { parseHelper } = await import("../../_helpers/versioned.js");
     const services = createDddServices(NodeFileSystem);
     const helper = parseHelper(services.Ddd);
     const doc = await helper(
@@ -367,7 +367,7 @@ describe("parsing & validation of examples", () => {
 // `doc.diagnostics`, which under validation-off never carries parser errors),
 // for tests that assert a construct is a hard grammar rejection.
 async function parseRaw(src: string): Promise<{ parserErrors: string[] }> {
-  const { parseHelper } = await import("langium/test");
+  const { parseHelper } = await import("../../_helpers/versioned.js");
   const services = createDddServices(NodeFileSystem);
   const helper = parseHelper(services.Ddd);
   const doc = await helper(src, { validation: false });
@@ -380,7 +380,7 @@ async function parseSnippet(src: string): Promise<{ errors: string[]; model: Mod
   // the parser rejects the input (which is what we're testing).  The
   // validator's view of the new constructs is exercised separately
   // separately.
-  const { parseHelper } = await import("langium/test");
+  const { parseHelper } = await import("../../_helpers/versioned.js");
   const services = createDddServices(NodeFileSystem);
   const helper = parseHelper(services.Ddd);
   const doc = await helper(src, { validation: false });
@@ -733,7 +733,7 @@ describe("page metamodel — grammar smoke tests", () => {
   });
 
   it("parses requirement / solution / testCase with resolved code refs", async () => {
-    const { parseHelper } = await import("langium/test");
+    const { parseHelper } = await import("../../_helpers/versioned.js");
     const services = createDddServices(NodeFileSystem);
     const helper = parseHelper(services.Ddd);
     const doc = await helper(
@@ -783,7 +783,7 @@ describe("page metamodel — grammar smoke tests", () => {
   });
 
   it("resolves a code reference to a deployable whose name is a reserved word", async () => {
-    const { parseHelper } = await import("langium/test");
+    const { parseHelper } = await import("../../_helpers/versioned.js");
     const services = createDddServices(NodeFileSystem);
     const helper = parseHelper(services.Ddd);
     const doc = await helper(
@@ -806,7 +806,7 @@ describe("page metamodel — grammar smoke tests", () => {
   });
 
   it("rejects an unresolved qualified code reference", async () => {
-    const { parseHelper } = await import("langium/test");
+    const { parseHelper } = await import("../../_helpers/versioned.js");
     const services = createDddServices(NodeFileSystem);
     const helper = parseHelper(services.Ddd);
     const doc = await helper(

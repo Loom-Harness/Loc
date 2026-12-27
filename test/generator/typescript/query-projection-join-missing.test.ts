@@ -134,7 +134,7 @@ describe("a join-free query projection", () => {
     );
     const key = [...files.keys()].find((k) => k.endsWith("host/query-projections.wire.ts"));
     const src = files.get(key!)!;
-    expect(src).toContain("export function orderWithCustomerWire(\n  r: Order,\n) {");
+    expect(src).toContain("export function orderWithCustomerWire(\n  r: ReadOnlyOrder,\n) {");
     expect(src).not.toMatch(/\bcustomer: Customer \| undefined/);
   });
 });
@@ -175,7 +175,9 @@ describe("a join chained off a masked key", () => {
         }
       }
     `);
-    const src = files.get([...files.keys()].find((k) => k.endsWith("host/query-projections.ts"))!)!;
+    const src = files.get(
+      [...files.keys()].find((k) => k.endsWith("host/query-projections.store.ts"))!,
+    )!;
     expect(src).toContain(
       "const region = customer === undefined || !seesCustomerRegion ? undefined : regionByC.get(customer.region as string);",
     );

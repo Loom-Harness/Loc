@@ -27,8 +27,7 @@
 // of the gates module returned, and there is no `delete` by id.
 //
 // Because the members are EXTRACTED from the exact strings the concrete
-// emits, `implements` type-checks: the class carries those signatures, and the
-// `Stored<Agg>` it answers is a `Loaded<Agg>`.
+// emits, `implements` type-checks: the class carries those signatures.
 // ---------------------------------------------------------------------------
 
 import type { EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
@@ -93,7 +92,7 @@ const PORT_HEADER_RE = /^ {2}async ([A-Za-z0-9_]+)\((.*)\):\s*(.+?)\s*\{$/;
 /** Derive interface member signatures by scanning a concrete repository file's
  *  source for its public `async` method headers — `  async foo(a): Promise<X> {`
  *  becomes `  foo(a): Promise<X>;`.  A method that takes a marked row is a write, and
- *  takes nothing else here; `delete` takes an id, answers nothing and is left out.
+ *  takes nothing else here; the deletion by id is private.
  *  ORM-neutral by construction (public signatures name only domain types);
  *  presentation (`toWire`) is excluded because it is not `async`. */
 export function portMembersFromSource(src: string, rows: PortRowTypes): RepoPortSpec["members"] {
@@ -102,8 +101,7 @@ export function portMembersFromSource(src: string, rows: PortRowTypes): RepoPort
   for (const line of src.split("\n")) {
     const match = line.match(PORT_HEADER_RE);
     if (!match) continue;
-    const [, name, params, ret] = match;
-    const answer = ret!.replaceAll(rows.stored, rows.loaded);
+    const [, name, params, answer] = match;
     const taken = [rows.changed, rows.fresh, rows.removed].find((t) => params!.includes(t));
     if (taken !== undefined) {
       // A write of several rows at once is for the store that observes a save.

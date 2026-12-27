@@ -1,4 +1,4 @@
-// One app behind a gateway, signed in once: `web/src/examples/multi-frontend-system.ddd`
+// One app behind a gateway, signed in once: `gatewayExample()`
 // as generated, with a German translator tree beside it, booted from its own
 // `docker-compose.yml` with the bundled Keycloak.
 //
@@ -28,16 +28,17 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildMessageCatalog } from "../../src/system/i18n-catalog.js";
+import { gatewayExample, writeGenerated } from "../_helpers/gateway-example.js";
+import { generateGatewayFiles, generateGatewayFilesAndLoom } from "../_helpers/generate.js";
 
 const ENABLED = process.env.LOOM_GATEWAY_E2E === "1";
 const PROJECT = "loomgatewaysignin";
 const GATEWAY = "http://localhost:8080";
-const MODEL = "web/src/examples/multi-frontend-system.ddd";
 /** The services the proof boots: the gateway pulls in its parts and their
  *  backend, and the backend its database and Keycloak. */
 const BUILT = ["admin", "backoffice", "ops", "site"];
@@ -95,18 +96,14 @@ describe.skipIf(!ENABLED)("gateway — one sign-in over the parts it gathers", (
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "loom-gateway-signin-"));
     out = join(dir, "out");
-    const cli = `node ${join(process.cwd(), "bin/cli.js")}`;
-    writeFileSync(join(dir, "sys.ddd"), readFileSync(MODEL, "utf8"));
+    const source = gatewayExample();
+    const { loom } = await generateGatewayFilesAndLoom(source);
     // A German tree with one translation: the gateway's label for the console.
-    execSync(`${cli} i18n init sys.ddd de`, { cwd: dir, stdio: "pipe" });
-    const site = join(dir, "locales", "de", "site.json");
-    const source = JSON.parse(
-      readFileSync(join(dir, "locales", ".sync", "source.lock", "site.json"), "utf8"),
-    ) as Record<string, string>;
-    const opsKey = Object.keys(source).find((k) => source[k] === "Operations");
+    const catalog = buildMessageCatalog(loom.systems[0]!);
+    const opsKey = Object.keys(catalog).find((k) => catalog[k] === "Operations");
     expect(opsKey).toBeDefined();
-    writeFileSync(site, `${JSON.stringify({ [opsKey as string]: "Betrieb" }, null, 2)}\n`);
-    execSync(`${cli} generate system sys.ddd -o out`, { cwd: dir, stdio: "pipe" });
+    const translations = new Map([["de", { [opsKey as string]: "Betrieb" }]]);
+    writeGenerated(out, await generateGatewayFiles(source, { translations }));
     buildImages();
     try {
       compose("up -d --no-build --wait --wait-timeout 900 site");

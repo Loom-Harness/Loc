@@ -1,5 +1,5 @@
 {
-  "title": "An optional user claim through the dev-stub `x-dev-claims` header — carried onto `currentUser` when present, and absent (a principal LACKING it) when omitted, on every backend",
+  "title": "An optional user claim carried onto `currentUser` when the token has it, and absent (a principal LACKING it) when it does not",
   "doc": "auth",
   "backends": "ALL",
   "authzLadder": {
@@ -33,16 +33,55 @@
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 403,
       "authorized": 403
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   },
   "typing": {
     "ir-differs": {
       "n": 2,
       "why": "bare `null` literals in the two `!= null` presence gates: the pass types them never?, the IR's untyped null literal carries the string placeholder"
+    }
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8629",
+        "expect": "fail",
+        "tests": {
+          "a principal lacking it is refused": "expected the call to reject, but it resolved",
+          "a presence gate on an optional list claim the caller lacks": "expected 403, got 204"
+        },
+        "reason": "frozen backend: the token verifier reads a missing optional list claim as an empty list"
+      },
+      "dapper": {
+        "issue": "#8629",
+        "expect": "fail",
+        "tests": {
+          "a principal lacking it is refused": "expected the call to reject, but it resolved",
+          "a presence gate on an optional list claim the caller lacks": "expected 403, got 204"
+        },
+        "reason": "frozen backend: the token verifier reads a missing optional list claim as an empty list"
+      },
+      "java": {
+        "issue": "#8629",
+        "expect": "fail",
+        "tests": {
+          "a principal lacking it is refused": "expected the call to reject, but it resolved",
+          "a presence gate on an optional list claim the caller lacks": "expected 403, got 204"
+        },
+        "reason": "frozen backend: the token verifier reads a missing optional list claim as an empty list"
+      },
+      "python": {
+        "issue": "#8629",
+        "expect": "fail",
+        "tests": {
+          "a principal lacking it is refused": "expected the call to reject, but it resolved",
+          "a presence gate on an optional list claim the caller lacks": "expected 403, got 204"
+        },
+        "reason": "frozen backend: the token verifier reads a missing optional list claim as an empty list"
+      }
     }
   }
 }

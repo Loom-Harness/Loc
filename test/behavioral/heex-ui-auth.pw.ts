@@ -3,9 +3,8 @@
 //
 // `run-heex-ui.mjs` copies this in as `heex-auth.spec.ts` next to the emitted
 // spec and runs it against the booted Phoenix server.  Each principal is a
-// browser context sending the dev stub's `x-dev-claims` header; the
-// dev-stub :browser pipeline (`DevBrowserAuth`) writes that principal into the
-// session, so the LiveView mounts as it.
+// browser context signed in at the provider's login page as the user named
+// after its role, so the LiveView mounts as it.
 //
 // What each leg proves, and what reverting the fix does to it:
 //
@@ -34,12 +33,18 @@ import { expect, test } from "./fixtures";
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:4000";
 
 async function as(browser: Browser, role: string): Promise<Page> {
-  const claims = Buffer.from(JSON.stringify({ role })).toString("base64");
+  // A clean session: the suite's own one is signed in as `demo`.
   const context = await browser.newContext({
     baseURL: BASE,
-    extraHTTPHeaders: { "x-dev-claims": claims },
+    storageState: { cookies: [], origins: [] },
   });
-  return context.newPage();
+  const page = await context.newPage();
+  await page.goto("/api/auth/login");
+  await page.fill("#username", role);
+  await page.fill("#password", role);
+  await page.click("#kc-login");
+  await page.waitForURL(`${BASE}/**`);
+  return page;
 }
 
 /** Wait for the LiveView socket: an event pushed before it joins is lost. */

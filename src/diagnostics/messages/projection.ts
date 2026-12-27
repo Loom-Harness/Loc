@@ -40,6 +40,8 @@ export const messages = {
   "loom.projection-read-placement": (p: { where: unknown }) =>
     `${p.where} reads a projection's rows with '<Projection>.all()' / '<Projection>.get(key)', but a projection read binds only with \`let\` in a queryHandler body. ` +
     `Move it into a queryHandler: \`let xs = OrderBoard.all()\` then \`return xs\`.`,
+  "loom.projection-param-type": (p: { projection: unknown; param: unknown }) =>
+    `Projection '${p.projection}' takes '${p.param}', which a query string cannot carry. A parameter is a scalar, an id, an enum or a list of them: pass the fields it needs one by one.`,
   "loom.projection-read-shape": (p: { handler: unknown; projection: unknown; reason: unknown }) =>
     `queryHandler '${p.handler}' reads projection '${p.projection}', but the read does not fit it: ${p.reason}.`,
   // ----------------------------------------------------------------------
@@ -439,6 +441,12 @@ export const messages = {
     `requires ${p.gate} }\` guards, and declares no \`requires\` of its own, so its route would ` +
     `serve those rows to callers the policy refuses. Repeat that gate on the projection header ` +
     `(\`projection ${p.name} requires …\`), or write \`requires true\` to publish it on purpose.`,
+  "loom.projection-folds-gated-events": (p: { name: unknown; aggregate: unknown; gate: unknown }) =>
+    `projection '${p.name}' keeps what events of '${p.aggregate}' carry, and ` +
+    `\`policy { read ${p.aggregate} requires ${p.gate} }\` guards '${p.aggregate}'. The projection ` +
+    `declares no \`requires\`, so its routes serve that data to callers the policy refuses. Repeat ` +
+    `the gate on the projection header (\`projection ${p.name} keyed by … requires …\`), or write ` +
+    `\`requires true\` to publish it on purpose.`,
   "loom.projection-skips-read-gate#gated-source": (p: {
     name: unknown;
     kind: unknown;

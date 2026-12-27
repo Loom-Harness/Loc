@@ -141,7 +141,7 @@ system Demo {
   }
   api A has routes(of: S)
   ui Web {
-    page P(r: R) { route: "/p/:id" body: Stack { ${body} } }
+    component P(r: R) { body: Stack { ${body} } }
   }
 }`;
   const uiCodes = async (body: string) =>

@@ -24,7 +24,7 @@ versioning works.
 | `web` (static-bundle SPA — the bound ui's `framework:` picks `react` (default), `vue`, `svelte` or `angular`) | `src/platform/web.ts` | per framework: react 3001, svelte 3002, vue 3003, angular 3004 | ✗ | ✓ |
 | `feliz` (Fable/F#/Elmish SPA — `dotnet fable` + vite, self-hosting) | `src/platform/feliz.ts` | 3005 | ✗ | ✓ (hosts only `framework: feliz`) |
 | `flutter` (mobile axis — Dart/Flutter + Riverpod, self-hosting `flutter build web`) | `src/platform/flutter.ts` | 3006 | ✗ | ✓ (hosts only `framework: flutter`) |
-| `gateway` (one front door over the web deployables its `gathers:` lists) | `src/platform/gateway.ts` | 8080 | ✗ | ✗ |
+| `gateway` (one front door over the web deployables its `gathers:` lists; after version 1, refused until then) | `src/platform/gateway.ts` | 8080 | ✗ | ✗ |
 | `mock` (contract-class backend — hosts contexts and `serves:` apis with no domain logic or database) | `src/platform/mock.ts` | 3000 | ✗ | ✗ |
 
 **Live and frozen.** `node` is the reference backend and `web` with
@@ -41,7 +41,7 @@ same on both.  A target's `frozen` fact says which targets are frozen (`src/plat
 are in [`agent-runbook.md`](agent-runbook.md#frozen-targets).  `gateway` and
 `mock` render no domain or ui and are live.
 
-A `gateway` is neither a frontend nor a backend: it hosts no context, ui or
+A `gateway` comes after version 1, which refuses it (`loom.gateway-after-v1`).  It is neither a frontend nor a backend: it hosts no context, ui or
 database, and its `gathers:` clause lists the web deployables it serves, each
 under a base path (`gathers: [ backoffice at "/", ops at "/ops" ]`).  Its
 parts are frontend deployables (`web`, `feliz`, `flutter`) that all target one

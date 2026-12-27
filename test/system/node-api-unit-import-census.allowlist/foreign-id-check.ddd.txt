@@ -1,9 +1,3 @@
-foreign-id-check.ddd d/sales-api/customer.routes.ts repository customers/customer.repository
-foreign-id-check.ddd d/sales-api/dossier.routes.ts repository customers/dossier.repository
-foreign-id-check.ddd d/sales-api/order.routes.ts repository orders/order.repository
-foreign-id-check.ddd d/sales-api/org.routes.ts repository accounts/org.repository
-foreign-id-check.ddd d/sales-api/region.routes.ts repository regions/region.repository
-foreign-id-check.ddd d/sales-api/routes.ts host-schema host/schema
 foreign-id-check.ddd d/sales-api/routes.ts repository accounts/org.repository
 foreign-id-check.ddd d/sales-api/routes.ts repository customers/customer.repository
 foreign-id-check.ddd d/sales-api/routes.ts repository customers/dossier.repository
@@ -11,5 +5,3 @@ foreign-id-check.ddd d/sales-api/routes.ts repository customers/safe.repository
 foreign-id-check.ddd d/sales-api/routes.ts repository customers/vault.repository
 foreign-id-check.ddd d/sales-api/routes.ts repository orders/order.repository
 foreign-id-check.ddd d/sales-api/routes.ts repository regions/region.repository
-foreign-id-check.ddd d/sales-api/safe.routes.ts repository customers/safe.repository
-foreign-id-check.ddd d/sales-api/vault.routes.ts repository customers/vault.repository

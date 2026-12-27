@@ -215,7 +215,7 @@ function filterRestrictions(
         : i === agg.reachSlot && scope
           ? (splitRowScope(scope)?.reach ?? stored)
           : stored;
-    const host = chain.find((a) => (loweredAggregate(a).contextFilters.length ?? 0) > i) ?? agg;
+    const host = chain.find((a) => loweredAggregate(a).contextFilters.length > i) ?? agg;
     const kind: ReadRestrictionKind = isDenyFilter(predicate)
       ? "deny"
       : tenancy
@@ -275,7 +275,7 @@ export function readScopeFor(
   ];
   const subtypeRestrictions: GuardedReadRestriction[] = isTphBase(agg, pool)
     ? tphConcretesOf(agg, pool).flatMap((concrete) => {
-        const hosted = loweredAggregate(agg).contextFilters.length ?? 0;
+        const hosted = loweredAggregate(agg).contextFilters.length;
         const d = discriminatorValue(concrete, pool)!;
         return filterRestrictions(concrete, pool, opts.policy, opts.split)
           .slice(hosted)

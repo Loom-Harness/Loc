@@ -1,5 +1,5 @@
-// A closed tenant on node (`src/ir/plan/closed-org.ts`): the binding of the
-// middleware's closed-tenant read (`platform/orgs.store.ts`), and the dispatcher
+// Which tenants may be entered, on node (`src/ir/plan/closed-org.ts`): the binding of the
+// middleware's registry read (`platform/orgs.store.ts`), and the dispatcher
 // wrapper that drops the events raised in a closed tenant.
 //
 // `platform/auth/middleware.ts` asks the read (`orgIsClosed`) wherever a request
@@ -13,18 +13,18 @@ import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
 
-/** The statement `createApp` binds the middleware's closed-tenant read with.
+/** The statement `createApp` binds the middleware's registry read with.
  *  `database` names the registry's database on a deployable with several: the
  *  asking body's transaction may be on another. */
-export function bindClosedOrgsLine(database: string | undefined): string {
-  const bind = ref(tsNamed(authModule("middleware"), "bindClosedOrgs"));
+export function bindTenantStatesLine(database: string | undefined): string {
+  const bind = ref(tsNamed(authModule("middleware"), "bindTenantStates"));
   const open = ref(tsNamed(NODE_MODULES.orgStore, "openOrgs"));
   const scope = ref(tsNamed(NODE_MODULES.store, "systemScope"));
   const on =
     database === undefined
       ? "(handle ?? db) as typeof db"
       : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
-  return `  ${bind}((org, handle) => ${open}(${on}, ${scope}("is the tenant closed")).isClosed(org));`;
+  return `  ${bind}((org, handle) => ${open}(${on}, ${scope}("may the tenant be entered")).stateOf(org));`;
 }
 
 /** `host/closed-tenants.ts`: the wrapper every delivery path runs behind. */

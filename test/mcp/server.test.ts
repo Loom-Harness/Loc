@@ -3,6 +3,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it } from "vitest";
 import type { ValidateReport } from "../../src/api/index.js";
 import { createServer, SERVER_INFO } from "../../src/mcp/server.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // MCP-server smoke test — drives the catalog-backed `Server` over the SDK's
@@ -15,17 +16,17 @@ import { createServer, SERVER_INFO } from "../../src/mcp/server.js";
 // `has crud` is load-bearing, not decoration: without a create path the
 // model draws `loom.aggregate-not-constructible` and the report is no longer
 // empty, which would make this a wiring test with a non-empty expectation.
-const CLEAN = `context Sales {
+const CLEAN = asRoot(`context Sales {
   aggregate Order has crud { total: int }
 }
-`;
+`);
 
 // `customer:` is a bare cross-aggregate reference — must be `Customer id`.
-const INVALID = `context Sales {
+const INVALID = asRoot(`context Sales {
   aggregate Order { customer: Customer }
   aggregate Customer { name: string }
 }
-`;
+`);
 
 /** Spin up the server + a linked in-memory client, both connected. */
 async function connectClient(): Promise<Client> {

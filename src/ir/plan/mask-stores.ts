@@ -17,7 +17,7 @@ import {
   NOBODY,
   revealsToNobody,
 } from "../enrich/mask-flow.js";
-import { existsReadGates, readGatesOf } from "../enrich/mask-gates.js";
+import { existsReadGates, exposedLookups, readGatesOf } from "../enrich/mask-gates.js";
 import type {
   BoundedContextIR,
   ExprIR,
@@ -512,6 +512,9 @@ export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exp
     }
   }
   for (const [e, members] of secretFilters(ctx, contextsOf(sys, ctx)).waived) {
+    waives.set(e, [...new Set([...(waives.get(e) ?? []), ...members])]);
+  }
+  for (const [e, members] of exposedLookups(ctx, contextsOf(sys, ctx))) {
     waives.set(e, [...new Set([...(waives.get(e) ?? []), ...members])]);
   }
   const gates = readGatesOf(contextsOf(sys, ctx), ctx);

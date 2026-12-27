@@ -29,7 +29,7 @@
           }
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 200,
           "authorized": 200
@@ -52,7 +52,7 @@
           }
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 200,
           "authorized": 200
@@ -75,7 +75,7 @@
           }
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 200,
           "authorized": 200
@@ -98,7 +98,7 @@
           }
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 200,
           "authorized": 200
@@ -117,7 +117,7 @@
           }
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 200,
           "authorized": 200
@@ -135,7 +135,7 @@
           }
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 200,
           "authorized": 200
@@ -143,11 +143,10 @@
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 200,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   },
   "apiCaller": {
     "uncalled": {

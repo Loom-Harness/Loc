@@ -26,6 +26,7 @@ import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { createApp } from ${J(join(deplDir, "host/app.ts"))};
 import { AccountRepository } from ${J(join(deplDir, "books/account.repository.ts"))};
+import { depositAccount } from ${J(join(deplDir, "books/account.gates.ts"))};
 import { ambientWork } from ${J(join(deplDir, "platform/ambient-work.ts"))};
 
 export async function run() {
@@ -51,8 +52,8 @@ export async function run() {
     const id = (await call("POST", "/api/accounts", {})).body.id;
     await call("POST", "/api/accounts/" + id + "/deposit", { amount: 5 });
     const events = { dispatch: async () => {} };
-    const repo = new AccountRepository(ambientWork(db, events));
-    const stale = await repo.getById(id);
+    const work = ambientWork(db, events);
+    const stale = await new AccountRepository(work).getById(id);
 
     const destroyed = await call("DELETE", "/api/accounts/" + id);
     const read = await call("GET", "/api/accounts/" + id);
@@ -60,10 +61,10 @@ export async function run() {
       destroyed.status === 204 && read.status === 404 && (await count(id)) === 0,
       { destroyed, read: read.status, rows: await count(id) });
 
-    stale.deposit(1);
+    const changed = await depositAccount(work, stale, 1);
     let refused;
     try {
-      await db.transaction(async (tx) => { await new AccountRepository(ambientWork(tx, events)).save(stale); });
+      await db.transaction(async (tx) => { await new AccountRepository(ambientWork(tx, events)).save(changed); });
     } catch (err) {
       refused = err.constructor.name;
     }

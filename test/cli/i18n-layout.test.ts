@@ -18,6 +18,7 @@ import {
 import { readNamespaceDir } from "../../src/cli/i18n/tree.js";
 import { hasConflictMarkers, TODO_PREFIX } from "../../src/i18n/merge.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 const SOURCE = `
   system S {
@@ -43,7 +44,7 @@ beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-i18n-layout-"));
   ddd = path.join(tmp, "app.ddd");
   dir = path.join(tmp, "locales");
-  fs.writeFileSync(ddd, SOURCE);
+  fs.writeFileSync(ddd, asRoot(SOURCE));
   exits = [];
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});

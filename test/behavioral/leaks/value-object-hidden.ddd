@@ -4,6 +4,7 @@
 system LeakValueObjectHidden {
   roles { staff }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     context Work has handlers {

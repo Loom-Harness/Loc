@@ -273,14 +273,15 @@ export function emitTable(
   // expression.
   //
   // Default key: a record's `id`, except for the rows of a value-object array
-  // (`product.breaks`), which are plain values with no `id` — on the reference
-  // framework those key on the row index.  The frozen frameworks keep `row.id`
+  // (`product.breaks`) or of a projection, which are plain values with no `id`
+  // — on the reference framework those key on the row index.  The frozen frameworks keep `row.id`
   // (their output is locked).
   const keyExprArg = stringNamed(call, "keyExpr");
   const rowsHaveNoId =
     ctx.target.framework === "react" &&
     rowsArg !== undefined &&
-    valueObjectRowKey(rowsArg, ctx) !== undefined;
+    (valueObjectRowKey(rowsArg, ctx) !== undefined ||
+      (rowsArg.kind === "ref" && ctx.projectionRows?.has(rowsArg.name) === true));
   const keyExpr = keyExprArg ?? (rowsHaveNoId ? "idx" : `${rowVar}.id`);
 
   // `rowTestid:` lambda computes a per-row testid.

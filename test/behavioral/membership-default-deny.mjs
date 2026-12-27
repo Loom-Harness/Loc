@@ -397,7 +397,7 @@ async function migrationGuardChecks(dir) {
 
 /** Generate, bundle, run; returns the checks. */
 export async function runMembershipDefaultDenyChecks({ model } = {}) {
-  const issuer = await start({ personas: PERSONAS });
+  const issuer = await start({ personas: PERSONAS, audience: "loom-behavioural" });
   const genDir = mkdtempSync(join(tmpdir(), "loom-membership-default-deny-"));
   const workDir = join(HERE, ".work", "membership-default-deny");
   mkdirSync(workDir, { recursive: true });

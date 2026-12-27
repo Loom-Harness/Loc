@@ -446,16 +446,32 @@
       "seq": 32,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "permissions": [],
-        "role": "admin",
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 33,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "permissions": [
+          "ops.manage"
+        ],
+        "role": "agent",
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 34,
       "method": "POST",
       "path": "/api/orgs/{id}/update",
       "status": 403,
@@ -469,7 +485,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 35,
       "method": "POST",
       "path": "/api/customers",
       "status": 201,
@@ -478,7 +494,21 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/customers/every_org",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/customers/every_org",
+        "instance": "/api/customers/every_org",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
       "method": "GET",
       "path": "/api/customers/every_org",
       "status": 403,
@@ -492,7 +522,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 38,
       "method": "GET",
       "path": "/api/customers/every_org",
       "status": 200,
@@ -510,7 +540,21 @@
       ]
     },
     {
-      "seq": 37,
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/access_records",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/access_records",
+        "instance": "/api/access_records",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
       "method": "GET",
       "path": "/api/access_records",
       "status": 403,
@@ -524,7 +568,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 41,
       "method": "GET",
       "path": "/api/access_records",
       "status": 200,
@@ -537,7 +581,21 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 42,
+      "method": "GET",
+      "path": "/api/access",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/access",
+        "instance": "/api/access",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
       "method": "GET",
       "path": "/api/access",
       "status": 403,
@@ -551,7 +609,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 44,
       "method": "GET",
       "path": "/api/access",
       "status": 200,

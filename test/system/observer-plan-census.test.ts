@@ -1,10 +1,7 @@
-// Observers have ONE reader: `src/ir/plan/observers.ts` decides which
-// `observe` members fire on a write join point and in what order
-// (`observersAt`), and whether a save must load the stored row first
-// (`observersReadPersisted`).  A generator, platform package or the system
-// composer that read `AggregateIR.observers` itself would be choosing its own
-// set — one target filtering by join point, another forgetting the context-level
-// entries — and the targets would record different things for one write.
+// Observers have ONE reader per join point: `src/ir/plan/observers.ts` for a
+// save, `src/ir/plan/read-observers.ts` for a response.  The save's member is
+// off the type a generator holds, so `tsc` refuses a second reader of it; this
+// census holds the same for `readObservers`.
 //
 // The rows an observer appends (the `append` statement) have one reader too,
 // `observerAppends` / `observerAppendTargets`: a target that found them by
@@ -24,8 +21,9 @@ import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = join(__dirname, "..", "..");
 const SCANNED = ["src/generator", "src/platform", "src/system"];
-/** A save's observers, and a response's (`src/ir/plan/read-observers.ts`). */
-const FIELDS = new Set(["observers", "readObservers"]);
+/** A response's observers (`src/ir/plan/read-observers.ts`).  A save's are not
+ *  on the type an emitter holds (`src/ir/types/lowered.ts`). */
+const FIELDS = new Set(["readObservers"]);
 
 /** Every read of one of `FIELDS` in `text`: a property access, a
  *  string-keyed element access, or a destructuring binding. */
@@ -117,13 +115,13 @@ describe("observer plan census", () => {
 
   it("bites on each read shape, and not on a comment or a string", () => {
     const seeded = [
-      "const os = agg.observers;",
+      "const os = agg.readObservers;",
       "const os = ctx.readObservers;",
-      'const os = agg["observers"];',
-      "const { observers } = agg;",
-      "const { observers: os } = agg;",
+      'const os = agg["readObservers"];',
+      "const { readObservers } = agg;",
+      "const { readObservers: os } = agg;",
     ];
     for (const text of seeded) expect(reads("seed.ts", text), text).toHaveLength(1);
-    expect(reads("seed.ts", '// agg.observers\nconst s = "observers";')).toEqual([]);
+    expect(reads("seed.ts", '// agg.readObservers\nconst s = "readObservers";')).toEqual([]);
   });
 });

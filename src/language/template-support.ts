@@ -176,6 +176,13 @@ export class DddTokenBuilder extends DefaultTokenBuilder {
       traceId.LINE_BREAKS = false;
     }
 
+    // `with {` before the keyword `with`: the first token to match is taken.
+    const withChanges = byName.get("WITH_CHANGES");
+    if (withChanges) {
+      tokens.splice(tokens.indexOf(withChanges), 1);
+      tokens.unshift(withChanges);
+    }
+
     const start = byName.get("TEMPLATE_START");
     const middle = byName.get("TEMPLATE_MIDDLE");
     const end = byName.get("TEMPLATE_END");

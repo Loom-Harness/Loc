@@ -39,7 +39,8 @@ system S {
 const file = (files: Map<string, string>, suffix: string): string =>
   [...files.entries()].find(([p]) => p.endsWith(suffix))?.[1] ?? "";
 
-const deleteBody = (repo: string): string => /async delete\([\s\S]*?\n {2}\}/.exec(repo)?.[0] ?? "";
+const deleteBody = (repo: string): string =>
+  /async #delete\([\s\S]*?\n {2}\}/.exec(repo)?.[0] ?? "";
 
 describe("node delete of a versioned aggregate", () => {
   it("carries the loaded version on the DELETE (drizzle)", async () => {
@@ -51,7 +52,7 @@ describe("node delete of a versioned aggregate", () => {
       expect(body, name).toContain("throw new ConcurrencyError(");
     }
     expect(file(files, "docs/doc.repository.ts")).toContain(
-      "await this.delete(row.id, expectedVersion ?? row.rowVersion);",
+      "await this.#delete(row.id, expectedVersion ?? row.rowVersion);",
     );
   });
 
