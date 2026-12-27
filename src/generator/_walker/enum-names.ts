@@ -20,13 +20,9 @@ export interface NamedEnum {
   readonly keys: readonly string[];
 }
 
-const byModel = new WeakMap<WalkerModel, ReadonlyMap<string, NamedEnum>>();
-
 /** Every enum the ui reaches, by the identity key of its first value.  Two
  *  names that differ only in their first letter's case are numbered apart. */
 export function namedEnums(model: WalkerModel): ReadonlyMap<string, NamedEnum> {
-  const known = byModel.get(model);
-  if (known) return known;
   const taken = new Set<string>();
   const out = new Map<string, NamedEnum>();
   for (const home of model.homes) {
@@ -47,6 +43,5 @@ export function namedEnums(model: WalkerModel): ReadonlyMap<string, NamedEnum> {
       });
     }
   }
-  byModel.set(model, out);
   return out;
 }
