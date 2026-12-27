@@ -22,6 +22,12 @@
       }
     }
   },
+  "typing": {
+    "unknown{unresolved-name}": {
+      "n": 2,
+      "why": "`expect(settle).toPark()` and a bare `settle`: statement words, not values — lowering reads them off the syntax, and the pass finds no `settle` in scope"
+    }
+  },
   "authzLadder": {
     "//": "No harness principal is a medic, a clerk or an auditor, so both arms are refused.  No gate reads a row, so the seeded patient's id addresses the by-id routes.",
     "seed": {
