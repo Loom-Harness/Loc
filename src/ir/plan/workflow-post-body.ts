@@ -51,7 +51,7 @@ import {
 import { commandCreateCorrelationParam } from "../util/workflow-own-state.js";
 import { foldedEventNames } from "./event-log.js";
 import { callsAuditedOp } from "./workflow-needs.js";
-import { parentFirstSaves } from "./workflow-parent-saves.js";
+import { FROZEN_SAVES, parentFirstSaves } from "./workflow-parent-saves.js";
 import type { SaveEntry } from "./workflow-saves.js";
 import { workflowEmitsDurable, workflowRunsInTransaction } from "./workflow-transaction.js";
 
@@ -127,7 +127,8 @@ export function postBodySteps(
 ): PostBodyStep[] {
   const entry = commandCreateEntryResult(wf) !== undefined;
   const steps: PostBodyStep[] = [];
-  const exitSaves = parentFirstSaves(wf.statements, wf.savesAtExit).remaining;
+  // The two sets of rules differ over a removed row, and a workflow changes no row.
+  const exitSaves = parentFirstSaves(wf.statements, wf.savesAtExit, FROZEN_SAVES).remaining;
   if (exitSaves.length > 0) steps.push({ kind: "exit-saves", saves: exitSaves });
   if (callsAuditedOp(ctx, wf.statements)) steps.push({ kind: "audit-flush" });
   if (commandCreateCorrelationParam(wf) || (appendsStream && commandStartAppends(wf)))

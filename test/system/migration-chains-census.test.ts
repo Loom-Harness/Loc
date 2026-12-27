@@ -80,7 +80,8 @@ describe("migration-chain census", () => {
 });
 
 // Each backend's migration emitter lays its chains out, and its runner keeps
-// their histories, from ONE answer: `chainHistories` — the chains a deployable
+// their histories, from ONE answer: `chainHistories` (node: `chainPasses`, over
+// the same histories) — the chains a deployable
 // applies, in apply order, each with the schema its own history lives in.  An
 // emitter that walked the flat generation list itself would put every chain's
 // files back into one history.
@@ -102,9 +103,11 @@ describe("migration-history census", () => {
     );
   });
 
-  it.each(BACKEND_EMITTERS)("%s lays its chains out from chainHistories", (file) => {
+  it.each(BACKEND_EMITTERS)("%s lays its chains out from the plan's order", (file) => {
     const src = code(file);
-    expect(src).toMatch(/\bchainHistories\(/);
+    // The node runner applies the chains in passes, every frozen one whole.
+    const order = file.includes("/typescript/") ? /\bchainPasses\(/ : /\bchainHistories\(/;
+    expect(src).toMatch(order);
     // Walking the generations it was handed, rather than a chain's own.
     expect(src).not.toMatch(/for \(const \w+ of migrations\)/);
   });

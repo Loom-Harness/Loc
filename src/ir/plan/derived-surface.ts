@@ -13,6 +13,7 @@
 // sending a workflow's implicit `Start<W>` at `POST /workflows/<w>` occupies
 // no slot: the workflow's command route answers it (`startedWorkflow`).
 
+import { servedPerContext } from "../../util/builtin-aggregates.js";
 import type { AggregateIR, ApiIR, BoundedContextIR, DeployableIR } from "../types/loom-ir.js";
 import { explicitRouteSlot, routeSlot } from "../util/api-surface.js";
 import { apisServedBy } from "../util/routed-handler.js";
@@ -99,7 +100,10 @@ export function mountedSurfaceView<
           ...(writtenOnly ? { writtenRoutes: surface.standing } : {}),
         },
         explicitRouteSlots: [...surface.slots],
-        aggregates: ctx.aggregates.map((a) => ({ ...a, derivedSurface: { api: surface.api } })),
+        aggregates: ctx.aggregates.map((a) => ({
+          ...a,
+          derivedSurface: servedPerContext(a) ? ("unmounted" as const) : { api: surface.api },
+        })),
       };
     }
     return {

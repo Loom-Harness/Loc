@@ -1,6 +1,7 @@
 // The `removed` family of the code → docs-anchor map (`../messages/removed.ts`).
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.removed-table-key-expr": "16-ui-walker-primitives.md#table-column-and-datagrid",
   "loom.removed-timer-clause": "13-workflows.md#timersource--time-as-an-event-source",
   "loom.removed-tenancy-by": "../tenancy.md#the-tenancy-block",
   "loom.removed-ui-api-param": "15-ui-pages-structure.md#ui-block--deployable-binding",
