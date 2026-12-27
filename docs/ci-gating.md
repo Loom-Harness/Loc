@@ -373,6 +373,12 @@ and only when waiting is cheap:
   Cost is bounded by the SHA-keyed concurrency group (one watcher per SHA) and
   by the budget; median observed tail is ~1 minute.
 
+**Green check runs are not yet a green SHA.** GitHub creates a job's check run only once
+its `needs` have finished, so between a small first job and the real ones behind it a
+workflow shows nothing pending. Before the answer may be success, `pr-gate` therefore
+waits until every other workflow run on the SHA has finished, and then reads the check
+runs once more (`readSnapshot` in `scripts/pr-gate.mjs`).
+
 ### Why the gate parked, measured once (2026-09-10)
 
 Seven PRs in ten days offered contradictory explanations for one symptom — a
