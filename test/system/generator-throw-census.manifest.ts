@@ -1761,6 +1761,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Exhaustive `never` default over the authz-filter discriminated union; tsc guarantees every variant is handled. (src/generator/typescript/repository-find-predicate.ts:222-225)",
   },
 
+  "src/generator/typescript/request-caller.ts#assertCallerFromWork": {
+    invariant:
+      "Where a generated module takes the caller from is the emitter's choice, never the model's; every corpus project is written through the rule, and `request-caller-refusal.test.ts` fires it.",
+  },
   "src/generator/typescript/restricted-imports.ts#assertAllowedImports": {
     invariant:
       "The emitters write every import by a literal path; the migrator, which loads two packages by a computed one, is the named exception.  An operation a model calls `import` or `require` is a declaration, not a call (`restricted-imports.test.ts`).",
