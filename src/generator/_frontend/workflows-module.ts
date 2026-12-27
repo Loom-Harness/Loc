@@ -15,7 +15,6 @@ import { type FrontendRequestNames, requestNamesForContexts } from "../../ir/uti
 import { FROZEN_FILE_REF_ZOD } from "../../util/file-ref.js";
 import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../util/uuid-wire.js";
-import { declareLocals } from "../_imports/ts.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
 import { contractHomes } from "../_walker/walker-model.js";
 import {
@@ -26,7 +25,7 @@ import {
 import { draftWriteHook, dualTypeAliases, formStateDiffers, zodForResponse } from "./api-module.js";
 import { clientAggregates, clientFinds } from "./contract.js";
 import { payloadTypeName, typeBlankBlocks, typeFormText } from "./form-spec.js";
-import { withFormTextImports } from "./form-text-runtime.js";
+import { finalizeFrontendModule, formTextSlots, schemaSlot } from "./ts-frontend-symbols.js";
 import { contractUsesMoney } from "./usage-flags.js";
 import {
   collectUsedTypes,
@@ -192,13 +191,11 @@ export function buildWorkflowsApiModule(
   ].filter(Boolean);
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import { z } from "zod";`);
+  lines.push(`import { z } from "zod";`, ...formTextSlots());
   if (hooks.length > 0) lines.push(`import { ${hooks.join(", ")} } from "${queryPackage}";`);
   if (anyCommands && options.drafts) lines.push(`import { useWrite } from "../lib/write";`);
   lines.push(`import { api, pathSegment } from "./client";`);
-  if (scope.usesMoney) {
-    lines.push(`import { moneySchema } from "../lib/schemas";`);
-  }
+  lines.push(schemaSlot("moneySchema"));
   const { imports: schemaImports, locals: schemaLocals } = collectSchemaDeps(workflows, scope);
   lines.push(...schemaImports);
   lines.push("");
@@ -253,10 +250,7 @@ export function buildWorkflowsApiModule(
     }
   }
 
-  return declareLocals(
-    withFormTextImports(narrowSegImport(lines.join("\n")), "../lib/form-text", "../lib/schemas"),
-    "src/api/workflows.ts",
-  );
+  return finalizeFrontendModule(narrowSegImport(lines.join("\n")), "src/api/workflows.ts");
 }
 
 /** Read-only instance query hooks for an observable workflow

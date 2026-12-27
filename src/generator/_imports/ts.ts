@@ -558,8 +558,14 @@ interface Binding {
 /** A named import, one specifier per line once there are several: two
  *  branches that each add a name edit different lines, so their generated
  *  trees merge without a conflict. */
-function braced(head: string, specifiers: readonly string[], spec: string): string {
-  if (specifiers.length === 1) return `${head} { ${specifiers[0]} } from "${spec}";`;
+function braced(
+  head: string,
+  specifiers: readonly string[],
+  spec: string,
+  oneLine = false,
+): string {
+  if (oneLine || specifiers.length === 1)
+    return `${head} { ${specifiers.join(", ")} } from "${spec}";`;
   return `${head} {\n${specifiers.map((x) => `  ${x},`).join("\n")}\n} from "${spec}";`;
 }
 
@@ -569,6 +575,7 @@ function render(
   spec: string,
   bindings: readonly Binding[],
   slot: Slot | undefined,
+  oneLine = false,
 ): string[] {
   const lines: string[] = [];
   const typed = (b: Binding): string => (b.typeOnly ? "type " : "");
@@ -596,7 +603,7 @@ function render(
     const allType = sorted.every((b) => b.typeOnly);
     const asType = allType && !slot?.inlineType;
     const specifiers = sorted.map((b) => (asType ? text(b) : `${typed(b)}${text(b)}`));
-    lines.push(braced(asType ? "import type" : "import", specifiers, spec));
+    lines.push(braced(asType ? "import type" : "import", specifiers, spec, oneLine));
   }
   if (lines.length === 0) throw new Error(`ts import: nothing to render for '${module}'`);
   return lines;
@@ -613,6 +620,8 @@ export interface FinalizeTsOptions {
    *  model's own types: such a type keeps its bare name where another
    *  referenced symbol shares it. */
   readonly isModelModule?: (module: string) => boolean;
+  /** Write a named import on one line, however many names it has. */
+  readonly oneLineImports?: boolean;
 }
 
 const VIRTUAL_MODULE = /~@[a-z-]+(?:\/[A-Za-z0-9_$-]+)*/g;
@@ -624,7 +633,8 @@ const VIRTUAL_MODULE = /~@[a-z-]+(?:\/[A-Za-z0-9_$-]+)*/g;
  * imports.  Unused slots are removed.
  */
 export function finalizeTsModule(input: string, opts: FinalizeTsOptions = {}): string {
-  return splitNamedImports(resolveTsModule(spellPrivates(declareLocals(input, opts.path)), opts));
+  const text = resolveTsModule(spellPrivates(declareLocals(input, opts.path)), opts);
+  return opts.oneLineImports ? text : splitNamedImports(text);
 }
 
 /** A hand-written one-line named import with several specifiers, one per
@@ -731,7 +741,10 @@ function resolveTsModule(input: string, opts: FinalizeTsOptions): string {
     const s = slots[i];
     if (s) {
       const got = claimed.get(i) ?? [];
-      if (got.length > 0) out.push(...render(s.module, tsSpecifier(s.module, opts.path), got, s));
+      if (got.length > 0)
+        out.push(
+          ...render(s.module, tsSpecifier(s.module, opts.path), got, s, opts.oneLineImports),
+        );
       lastImport = out.length - 1;
       return;
     }
@@ -748,7 +761,9 @@ function resolveTsModule(input: string, opts: FinalizeTsOptions): string {
   if (rest.length === 0) return out.join("\n");
   const block = rest
     .sort(([a], [b]) => (tsSpecifier(a, opts.path) < tsSpecifier(b, opts.path) ? -1 : 1))
-    .flatMap(([mod, l]) => render(mod, tsSpecifier(mod, opts.path), l, undefined));
+    .flatMap(([mod, l]) =>
+      render(mod, tsSpecifier(mod, opts.path), l, undefined, opts.oneLineImports),
+    );
   let at = lastImport + 1;
   if (lastImport < 0) {
     at = 0;

@@ -56,9 +56,9 @@ import type { ContractProjection, FrontendContract } from "../../ir/contract/fro
 import type { TypeIR } from "../../ir/types/loom-ir.js";
 import { snake, upperFirst } from "../../util/naming.js";
 import { hasMarkers } from "../_imports/symbol.js";
-import { declareLocals, type TsDeclaration, tsDeclSlot } from "../_imports/ts.js";
+import { type TsDeclaration, tsDeclSlot } from "../_imports/ts.js";
 import { zodForResponse } from "./api-module.js";
-import { withFormTextImports } from "./form-text-runtime.js";
+import { finalizeFrontendModule, formTextSlots, schemaSlot } from "./ts-frontend-symbols.js";
 import { emitEnumSchema, emitValueObjectSchema } from "./zod-schemas.js";
 
 /** Per-framework emission leaves.
@@ -77,16 +77,10 @@ export interface ProjectionsModuleOptions {
    *  (`createQuery(() => ({…}))`) rather than the object itself.  Svelte 5's
    *  runes API needs the thunk so the options re-read reactively. */
   thunkOptions?: boolean;
-  /** Import specifier for the shared `moneySchema`, relative to this module.
-   *  React/Vue put it two hops up from `src/api/`; Svelte's module lives at
-   *  `src/lib/api/`, one hop below `src/lib/schemas.ts`. */
-  schemasImport?: string;
   /** Folded projections a route read returns: their row schema only, under the
    *  name the route module parses with.  A page has no hook of its own for one. */
   rowsOnly?: readonly ContractProjection[];
-  /** Import specifier for the form-text builders a value object's schema calls. */
-  formTextImport?: string;
-  /** The module's path in the generated project, for a generation error. */
+  /** The module's path in the generated project (`src/api/projections.ts` when absent). */
   path?: string;
 }
 
@@ -106,7 +100,6 @@ export function buildProjectionsApiModule(
 ): string {
   const queryPackage = options.queryPackage ?? "@tanstack/react-query";
   const queryFactory = options.queryFactory ?? "useQuery";
-  const schemasImport = options.schemasImport ?? "../lib/schemas";
   // `createQuery(() => ({ … }))` vs `useQuery({ … })` — the only structural
   // divergence, and it is two fixed spellings rather than a shape the caller
   // supplies, so it stays a boolean instead of a renderer seam.
@@ -115,12 +108,10 @@ export function buildProjectionsApiModule(
 
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import { z } from "zod";`);
+  lines.push(`import { z } from "zod";`, ...formTextSlots());
   lines.push(`import { ${queryFactory} } from "${queryPackage}";`);
   lines.push(`import { api } from "./client";`);
-  if (scope.usesMoney) {
-    lines.push(`import { moneySchema } from "${schemasImport}";`);
-  }
+  const moneyImport = lines.push("") - 1;
   lines.push("");
 
   // Enum lookup across the served contexts: a projection row's enum field
@@ -188,12 +179,13 @@ export function buildProjectionsApiModule(
     lines.push("");
   }
 
-  // A row that names no schema calls no form-text builder either, and the module
-  // keeps the imports its header states.
-  const src = declareLocals(lines.join("\n"), options.path ?? "src/api/projections.ts");
-  return hasMarkers(lines.slice(headerLength).join("\n"))
-    ? withFormTextImports(src, options.formTextImport ?? "../lib/form-text", schemasImport)
-    : src;
+  // Rows that name no schema leave a money model's import standing unused: the
+  // frozen frontends write it.
+  const unusedMoney = scope.usesMoney && !hasMarkers(lines.slice(headerLength).join("\n"));
+  lines[moneyImport] = unusedMoney
+    ? `import { moneySchema } from "~/src/lib/schemas";`
+    : schemaSlot("moneySchema");
+  return finalizeFrontendModule(lines.join("\n"), options.path ?? "src/api/projections.ts");
 }
 
 /** Every schema a row may name: `declareLocals` writes those the rows reach. */

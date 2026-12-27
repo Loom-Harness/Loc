@@ -51,6 +51,7 @@ import {
   takeSingleFieldChain,
 } from "../zod-refine.js";
 import { payloadTypeName, typeBlankBlocks, typeFormText } from "./form-spec.js";
+import { S } from "./ts-frontend-symbols.js";
 
 // ---------------------------------------------------------------------------
 // Schema emission helpers
@@ -253,7 +254,7 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   int: "z.number().int()",
   long: "z.number().int()",
   decimal: "z.number()",
-  money: "moneySchema",
+  money: S.moneySchema,
   string: "z.string()",
   bool: "z.boolean()",
   datetime: "z.string()",
@@ -276,7 +277,7 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
  *  ```
  */
 export function provenancedZod(valueZod: string): string {
-  const members = provenancedEntries(valueZod, "provLineageSchema.nullish()")
+  const members = provenancedEntries(valueZod, `${S.provLineageSchema}.nullish()`)
     .map(([k, v]) => `${k}: ${v}`)
     .join(", ");
   return `z.object({ ${members} })`;
@@ -286,8 +287,8 @@ export function provenancedZod(valueZod: string): string {
  *  `formNumberOpt("int")` from `lib/form-text`, `moneyText` / `moneyTextOpt`
  *  from `lib/schemas`.  The optional one reads a blank as `null` (P-UI-6). */
 export function formTextZod(kind: FormTextKind, optional: boolean): string {
-  if (kind === "money") return optional ? "moneyTextOpt" : "moneyText";
-  return `${optional ? "formNumberOpt" : "formNumber"}(${JSON.stringify(kind)})`;
+  if (kind === "money") return optional ? S.moneyTextOpt : S.moneyText;
+  return `${optional ? S.formNumberOpt : S.formNumber}(${JSON.stringify(kind)})`;
 }
 
 /** A request field the client may omit: its rules skip the absent value. */
@@ -331,7 +332,7 @@ export function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): s
     const element = peelCollection(t);
     const text = parsedTextKind(element);
     // A list of numbers is refused at its field, not at an item no input shows.
-    if (text && text !== "money") return `formNumberList(${JSON.stringify(text)})`;
+    if (text && text !== "money") return `${S.formNumberList}(${JSON.stringify(text)})`;
     return `z.array(${zodForRequest(element, isRecord)})`;
   }
   switch (info.refKind) {

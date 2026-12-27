@@ -27,12 +27,11 @@ import { FROZEN_FILE_REF_ZOD } from "../../util/file-ref.js";
 import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
-import { declareLocals } from "../_imports/ts.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
 import { hookFnName, querySchemaName } from "../_walker/js-target-helpers.js";
 import type { FrontendAggregate, FrontendField } from "./aggregate-model.js";
 import type { ClientFind } from "./contract.js";
-import { withFormTextImports } from "./form-text-runtime.js";
+import { finalizeFrontendModule, formTextSlots, S, schemaSlot } from "./ts-frontend-symbols.js";
 import {
   AUDIT_ENTRY_LIST_TYPE,
   emitAuditEntrySchemas,
@@ -143,7 +142,7 @@ function recordModule(agg: FrontendAggregate, options: ApiModuleOptions): string
     ...emitResponseSchema(agg.name, options.responses),
     "",
   ];
-  return declareLocals(lines.join("\n"), `src/api/${lowerFirst(agg.name)}.ts`);
+  return finalizeFrontendModule(lines.join("\n"), `src/api/${lowerFirst(agg.name)}.ts`);
 }
 
 export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions): string {
@@ -154,10 +153,6 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   // The client sees only the finds it can reach over HTTP.
   const repo = { finds: options.finds };
   const queryPackage = options.queryPackage ?? "@tanstack/react-query";
-  // The `Provenanced<T>` carrier's `lineage` member references
-  // `provLineageSchema`, so the import rides on the aggregate declaring a
-  // provenanced field at all — not on a per-frontend opt-in (M-T6.12).
-  const carryProv = agg.carriesProvenance;
   // Vue's reactivity is pull-based: a parameterised `find` query takes a
   // `MaybeRefOrGetter` so a bound filter input live-refetches (React
   // re-renders and passes fresh args every render — no wrapper needed).
@@ -170,7 +165,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     hasParamFind || !!repo?.finds.some((f) => f.name === "all" && pagedReturn(f.returnType));
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import { z } from "zod";`);
+  lines.push(`import { z } from "zod";`, ...formTextSlots());
   if (options.drafts) {
     lines.push(`import { useQuery } from "${queryPackage}";`);
     if (agg.operations.length > 0 || contractOps.some((o) => o.kind !== "operation"))
@@ -202,19 +197,8 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   lines.push(
     `import { api,${anyOcc && !options.drafts ? " ifMatch," : ""} pathSegment } from "./client";`,
   );
-  if (agg.usesMoney) {
-    // Shared `moneySchema` — single home for the precise-decimal
-    // wire shape; emitted to `src/lib/schemas.ts` whenever any
-    // context uses money.  Both request and response sides of every
-    // route reference this helper rather than redeclaring the
-    // string-to-Decimal transform per field.
-    lines.push(`import { moneySchema } from "../lib/schemas";`);
-  }
-  if (carryProv) {
-    // Shared provenance-lineage schema — the nullable `provLineageSchema`
-    // co-located sibling every provenanced response field references.
-    lines.push(`import { provLineageSchema } from "../lib/schemas";`);
-  }
+  lines.push(schemaSlot("moneySchema"));
+  lines.push(schemaSlot("provLineageSchema"));
   lines.push("");
 
   // Schemas — enums + value-objects + per-route DTOs.
@@ -737,8 +721,8 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     lines.push("");
   }
 
-  return declareLocals(
-    withFormTextImports(narrowSegImport(lines.join("\n")), "../lib/form-text", "../lib/schemas"),
+  return finalizeFrontendModule(
+    narrowSegImport(lines.join("\n")),
     `src/api/${lowerFirst(agg.name)}.ts`,
   );
 }
@@ -879,7 +863,7 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   int: "z.number().int()",
   long: "z.number().int()",
   decimal: "z.number()",
-  money: "moneySchema",
+  money: S.moneySchema,
   string: "z.string()",
   bool: "z.boolean()",
   datetime: "z.string()",

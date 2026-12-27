@@ -16,10 +16,10 @@ import type { PageApiSent, TypeIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { upperFirst } from "../../util/naming.js";
-import { declareLocals } from "../_imports/ts.js";
 import type { FrontendField } from "./aggregate-model.js";
 import { draftWriteHook, everyPage, unionMemberSchema, zodForResponse } from "./api-module.js";
 import { takeMoneyPropImport } from "./component-prop-type.js";
+import { finalizeFrontendModule } from "./ts-frontend-symbols.js";
 
 /** One route a page reads. */
 export interface RouteRead {
@@ -261,7 +261,7 @@ export function buildRoutesApiModule(
   }
   if (names.declared.length > 0) lines.push("", ...names.declared);
   lines.push("", ...body);
-  return declareLocals(lines.join("\n"), "src/api/routes.ts");
+  return finalizeFrontendModule(lines.join("\n"), "src/api/routes.ts");
 }
 
 /** `useSend<Id>()`: sends one write and answers what the route answers, an id

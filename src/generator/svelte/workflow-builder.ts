@@ -1,14 +1,17 @@
 import type { ContractWorkflow } from "../../ir/contract/frontend-contract.js";
 import type { BoundedContextIR, WorkflowIR } from "../../ir/types/loom-ir.js";
 import { snake, upperFirst } from "../../util/naming.js";
-import { withFormTextImports } from "../_frontend/form-text-runtime.js";
+import {
+  finalizeFrontendModule,
+  formTextSlots,
+  schemaSlot,
+} from "../_frontend/ts-frontend-symbols.js";
 import {
   collectSchemaDeps,
   type WorkflowsModuleScope,
   workflowFormStateAliases,
 } from "../_frontend/workflows-module.js";
 import { zodForRequest, zodForResponse } from "../_frontend/zod-schemas.js";
-import { declareLocals } from "../_imports/ts.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
 
 // ---------------------------------------------------------------------------
@@ -57,12 +60,10 @@ export function buildWorkflowsApiModule(
   );
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import { z } from "zod";`);
+  lines.push(`import { z } from "zod";`, ...formTextSlots());
   lines.push(`import { ${factories.join(", ")} } from "@tanstack/svelte-query";`);
   lines.push(`import { api, pathSegment } from "./client";`);
-  if (scope.usesMoney) {
-    lines.push(`import { moneySchema } from "../schemas";`);
-  }
+  lines.push(schemaSlot("moneySchema"));
   const { imports: schemaImports, locals: schemaLocals } = collectSchemaDeps(workflows, scope);
   lines.push(...schemaImports);
   lines.push("");
@@ -103,10 +104,7 @@ export function buildWorkflowsApiModule(
     }
   }
 
-  return declareLocals(
-    withFormTextImports(narrowSegImport(lines.join("\n")), "../form-text", "../schemas"),
-    "src/lib/api/workflows.ts",
-  );
+  return finalizeFrontendModule(narrowSegImport(lines.join("\n")), "src/lib/api/workflows.ts");
 }
 
 /** Read-only instance query hooks for an observable workflow
