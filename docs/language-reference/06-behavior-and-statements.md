@@ -359,7 +359,7 @@ async def confirm_appointment(id: …, body: Annotated[ConfirmAppointmentRequest
 
 ### `when` also auto-exposes `GET /{id}/can_<op>`
 
-A `when`-gated operation gets a free, side-effect-free companion route returning `{ allowed }` so a UI can enable/disable the action without invoking it (the canCommand pattern), on all five backends (`can_confirmOrder` / `CanConfirmQuery` / `canConfirm` / `can_confirm_order` / `can_confirm_order/1`). This permission query exists only when none of the operation's gates reads a parameter: a `requires` over a parameter has no answer before the arguments exist, so such an operation has no companion, its button stays enabled, and its submit answers 403 or 409 itself. On `node` the same holds for a gate that looks up other rows (`when exists Badge as b where …`): the query answers from the row alone. Under `has handlers` the companion is the scaffolded `can<Op><Agg>` handler, which `routes` routes at the same path ([Macros](22-macros.md#scaffold-family--application--transport)). That companion route takes **no arguments**, so a `when` predicate may only read the aggregate's own state — referencing an operation parameter is `loom.when-references-op-param`. Move an argument-aware check into a `precondition` in the body, or express it as `from <Criterion>(args)`.
+A `when`-gated operation gets a free, side-effect-free companion route returning `{ allowed }` so a UI can enable/disable the action without invoking it (the canCommand pattern), on all five backends (`can_confirmOrder` / `CanConfirmQuery` / `canConfirm` / `can_confirm_order` / `can_confirm_order/1`). This permission query exists only when none of the operation's gates reads a parameter: a `requires` over a parameter has no answer before the arguments exist, so such an operation has no companion, its button stays enabled, and its submit answers 403 or 409 itself. On `node` the same holds for a gate that looks up other rows (`when exists Badge as b where …`): the query answers from the row alone. Under `has handlers` the companion is the scaffolded `can<Op><Agg>` handler, which `routes` routes at the same path ([Macros](22-macros.md#handler-and-route-macros)). That companion route takes **no arguments**, so a `when` predicate may only read the aggregate's own state — referencing an operation parameter is `loom.when-references-op-param`. Move an argument-aware check into a `precondition` in the body, or express it as `from <Criterion>(args)`.
 
 For `operation confirm() when status == Status.Draft`:
 
@@ -1050,7 +1050,7 @@ await db.transaction(async (tx) => {
 `match SUBJECT { Variant [b] => stmt | { stmts }, …, else => … }` (`MatchStmt` / `VariantStmtArm`) is the **statement** twin of the variant-match expression: its arms run statements rather than yield a value, and each arm may bind the narrowed variant. It lowers to the `variant-match` statement and is legal in two families of body:
 
 - **Backend bodies** — an aggregate `operation`, `create` or `destroy`, a domain-service operation, a workflow `create` / `on`, and a `commandHandler` / `queryHandler`. The subject is a value the body already holds — a union-typed `let` (an `or`-returning operation or domain-service call, a remote api call) or a `T?` (a param, a field, a `find…` read) — and must be a name or a member read, not a call (`loom.match-subject-not-simple`; bind the call with `let` first). A `T?` subject is a presence check: the `T` arm runs when there is a value (its binding *is* the narrowed value) and `else` when there is none.
-- **A page / component / store `action`** — `match await <api>.<Agg>.<op>(…)` over the remote operation's result (below).
+- **A page / component `action`** — `match await <Api>.<operation>(…)` over the remote operation's result (below).
 
 It is refused (`loom.variant-match-placement`, phase ④) in the **pure** bodies — an event-sourced `apply` fold, a projection `on` fold and a `function` — which have no statement form of it: a fold is a straight-line state transition and a function computes a value, so the value form `let x = match r { … }` is the one that fits there ([D-FOR-IN-DOMAIN](../decisions/D-FOR-IN-DOMAIN.md)). A variant of the `or`-union that no arm covers, with no `else`, is a warning on the statement (nothing runs for it) and an error on the value form (`loom.match-non-exhaustive`).
 
@@ -1448,6 +1448,26 @@ commandHandler CloseStale(cmd: CloseStale) {
 const readTicketRepository = await ticketRepository.findStale({ offset: n, limit: 100 });
 for (const t of readTicketRepository) {
   await ticketRepository.save(await closeTicket(work, t));
+}
+```
+
+The variable of a `for`, an `if let` or a `match` arm may reuse a name: inside its block it hides the row the name stood for, and after the block the name is that row again (or free for a `let`). `if let n = n { … }` narrows an optional row under its own name. The generated code gives such a binding a name of its own:
+
+```ddd
+command MarkFound { t: string }
+commandHandler MarkFound(cmd: MarkFound) {
+  let n = Note.find(Texted(cmd.t))
+  if let n = n { n.mark(1) }
+}
+```
+
+```ts
+// node
+const n = (await notes.findTexted(t, { limit: 1 }))[0] ?? null;
+const n2 = n;
+if (n2 !== null) {
+  const changedN2 = await markNote(work, n2, 1);
+  await notes.save(changedN2);
 }
 ```
 

@@ -4,10 +4,9 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
-import { livePages } from "../_helpers/live-pages.js";
 
 const system = (design: string) =>
-  livePages(`
+  `
 system Shop {
   subdomain Sales { context Ordering has handlers {
     aggregate Order is optimisticallyConcurrent, has crud { code: string }
@@ -16,9 +15,9 @@ system Shop {
   storage primary { type: postgres }
   resource orderState { for: Ordering, kind: state, use: primary }
   deployable svc { platform: node, contexts: [Ordering], dataSources: [orderState], serves: [SalesApi], port: 3000 }
-  ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react  page About { route: "/about"  title: "About"  body: Text { "About us" } } }
-  deployable fe { platform: web, design: ${design}, targets: svc, ui: Web { SalesApi: svc }, port: 3001 }
-}`);
+  ui Web { framework: react  page About { route: "/"  title: "About"  body: Text { "About us" } } }
+  deployable fe { platform: web, design: ${design}, targets: svc, ui: Web, port: 3001 }
+}`;
 
 const catalogs = async (design: string) => {
   const files = await generateSystemFiles(system(design));

@@ -16,12 +16,8 @@
 // Angular is immune (it emits hoisted `interface`s, not `const` bindings), so
 // the three Zod-emitting frontends are the ones asserted here.
 //
-// The ordering fix landed in the SHARED `collectUsedTypes`, but react and vue
-// did not pick it up: `api-module.ts` carried a byte-identical PRIVATE copy of
-// that function which shadowed the shared one, so only svelte (which imports
-// the shared one) changed. The duplicate is deleted rather than patched twice —
-// that duplication is what let the two paths diverge in the first place, and it
-// is why this test asserts all three frontends rather than one.
+// `collectUsedTypes` orders the pool for all three, and each frontend emits its
+// api module for every served aggregate, whether or not a page reads it.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
@@ -36,14 +32,14 @@ system ZO {
       aggregate Thing has crud { spec: Outer }
     }
   }
-  ui U has scaffold(subdomains: [S]) { }
-  ui UV has scaffold(subdomains: [S]) { framework: vue }
-  ui US has scaffold(subdomains: [S]) { framework: svelte }
+  ui U has pages(of: [SApi]), home { }
+  ui UV { framework: vue page Start { route: "/" body: Heading { "Things" } } }
+  ui US { framework: svelte page Start { route: "/" body: Heading { "Things" } } }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   api SApi has routes(of: S)
   deployable api  { platform: node,   contexts: [C], dataSources: [st], port: 3000, serves: SApi }
-  deployable web  { platform: web design: mantine,  targets: api, ui: U,  port: 3001 }
+  deployable web  { platform: web design: shadcn,  targets: api, ui: U { SApi: api },  port: 3001 }
   deployable webV { platform: web design: vuetify,    targets: api, ui: UV, port: 3002 }
   deployable webS { platform: web design: shadcnSvelte, targets: api, ui: US, port: 3003 }
 }
@@ -94,12 +90,12 @@ describe("a value object nested in another is declared before its user", () => {
 system FeEnum {
   subdomain S1 { context Owner has handlers {
     published enum Grade { A, B }
-    aggregate Home is optimisticallyConcurrent, has crud { g: Grade }
+    aggregate House is optimisticallyConcurrent, has crud { g: Grade }
   } }
   subdomain S2 { context Consumer has handlers {
     aggregate Away is optimisticallyConcurrent, has crud { g: Owner.Grade }
   } }
-  ui U has scaffold(subdomains: [S1, S2]) { }
+  ui U has pages(of: [S1Api, S2Api]), home { }
   storage primary { type: postgres }
   resource s1 { for: Owner, kind: state, use: primary }
   resource s2 { for: Consumer, kind: state, use: primary }
@@ -107,7 +103,7 @@ system FeEnum {
   api S1Api has routes(of: S1)
   deployable api { platform: node, contexts: [Owner, Consumer], dataSources: [s1, s2], port: 3000, serves: [S1Api, S2Api]
 }
-  deployable web { platform: web design: mantine, targets: api, ui: U, port: 3001 }
+  deployable web { platform: web design: shadcn, targets: api, ui: U { S2Api: api, S1Api: api }, port: 3001 }
 }
 `);
     const key = [...files.keys()].find((k) => k.endsWith("web/src/api/away.ts"));

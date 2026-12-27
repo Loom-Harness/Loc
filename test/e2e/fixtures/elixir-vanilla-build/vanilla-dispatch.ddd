@@ -71,7 +71,9 @@ system FulfillmentSys {
     }
   }
   api FulfillmentApi has routes(of: Fulfillment)
-  ui FulfillmentAdmin has scaffold(subdomains: [Fulfillment], api: [FulfillmentApi]) { }
+  ui FulfillmentAdmin {
+    page Home { route: "/" body: Heading { "FulfillmentAdmin", level: 1 } }
+  }
   storage primary { type: postgres }
   resource fulfillmentState { for: Fulfillment, kind: state, use: primary }
   deployable phoenixApp {
@@ -80,7 +82,7 @@ system FulfillmentSys {
     contexts: [Fulfillment]
     dataSources: [fulfillmentState]
     serves: FulfillmentApi
-    ui: FulfillmentAdmin { FulfillmentApi: phoenixApp }
+    ui: FulfillmentAdmin
     port: 4000
   }
 }
