@@ -1,3 +1,1 @@
-can-permission-query.ddd d/sales-api/order.routes.ts repository ordering/order.repository
-can-permission-query.ddd d/sales-api/routes.ts host-schema host/schema
 can-permission-query.ddd d/sales-api/routes.ts repository ordering/order.repository

@@ -20,7 +20,7 @@ import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { aggregateIsAudited, stampImportLine } from "./emit/audit-stamp.js";
 import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
-import { insertAllMember, removeMethod, storedRowType } from "./marked-rows.js";
+import { insertAllMember, markAdmitted, removeMethod, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, raiseLine, workMember } from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { admittedTargets, type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
@@ -34,6 +34,8 @@ import {
   renderCriterionFn,
   repoTableName,
   runMethod,
+  storedRowMethod,
+  storedRowRead,
   withKind,
 } from "./repository-find-builder.js";
 import { scopeImportLine, writeScopeGuardLines } from "./repository-find-predicate.js";
@@ -186,6 +188,9 @@ export function buildRepositoryFile(
   // Hard delete — emitted only when the aggregate has a canonical `destroy`
   // (declared or via `crud`), so plain aggregates' repos are unchanged.
   const deleteM = canonicalDestroy(agg) ? deleteMethod(agg, ctx) : null;
+  // Only a delete the repository has reads the row it removes.
+  const showsStored = observesAt(agg, "update") || (deleteM !== null && observesAt(agg, "delete"));
+  const storedM = showsStored ? storedRowMethod(agg, ctx, emitTrace) : null;
   // Find queries — capability filter AND-ed into each read.
   const findMs = (repo?.finds ?? []).map((find) =>
     findQueryMethod(agg, find, ctx, filterPred, actorTenant),
@@ -223,12 +228,13 @@ export function buildRepositoryFile(
     saveM,
     "",
     ...writeAppendedMethodLines(agg, ctx),
+    ...(storedM ? [storedM, ""] : []),
     ...(deleteM ? [deleteM, ""] : []),
     removeMethod(agg, ctx),
     ...insertAllMember(
       agg,
       ctx,
-      `this.work.run((handle) => ${T.sqlOf}<${DB}>(handle).insert(schema.${repoTableName(agg, ctx)}).values(ROWS))`,
+      `this.#work.run((handle) => ${T.sqlOf}<${DB}>(handle).insert(schema.${repoTableName(agg, ctx)}).values(ROWS))`,
       rootProjection(agg, "entry", ctx),
     ),
     "",
@@ -336,7 +342,7 @@ function getByIdMethod(
     ...writeScopeGuardLines(agg, tableName, ctx, drizzleOps),
     `    const found = await this.findById(id);`,
     `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
-    `    return found;`,
+    markAdmitted(agg, ctx),
     `  }`,
   );
 }
@@ -358,7 +364,7 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   // repo a base id cast to that concrete's branded id, laundering the brand.
   // Non-TPH aggregates get `null` here, so their emission is byte-identical.
   const filter = withKind(`eq(schema.${tableName}.id, id)`, kindPredicate(agg, ctx));
-  const observe = deleteObserve(agg);
+  const observe = deleteObserve(agg, ctx);
   if (hasSavePreconditions(agg)) {
     return lines(
       ...savePreconditionDeleteMethod(agg, {
@@ -390,13 +396,16 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
 /** The `observe onDelete` step (src/ir/plan/observers.ts): the stored row is
  *  loaded before the transaction, its observers run after the DELETE, what
  *  they emit is recorded on the transaction and dispatched after commit. */
-function deleteObserve(agg: EnrichedAggregateIR): DeleteObserve | undefined {
+function deleteObserve(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+): DeleteObserve | undefined {
   if (!observesAt(agg, "delete")) return undefined;
-  const principal = `${T.userOf}(this.work.caller)`;
+  const principal = `${T.userOf}(this.#work.caller)`;
   return {
     before: [
       // The observers run on the class: a store may, on a row nobody else holds.
-      `    const persisted = (await this.findById(id)) as unknown as ${agg.name} | null;`,
+      `    const persisted = (await this.${storedRowRead(agg, ctx)}(id)) as unknown as ${agg.name} | null;`,
     ],
     inTx: [
       `      if (persisted !== null) {`,

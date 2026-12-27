@@ -43,6 +43,7 @@ import {
   serializeField,
 } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
+import { storedLocal } from "../repository-find-hydrate.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { implementedPorts, repoPortImportSlot } from "../repository-port-builder.js";
 import { projectFieldEntries } from "../repository-save-builder.js";
@@ -116,28 +117,30 @@ function embeddedHydrateLocals(
     if (!isRefCollectionType(f.type)) continue;
     const target = f.type.element.targetName;
     out.push(
-      `${indent}const ${f.name} = ((${rowVar}.${f.name} ?? []) as string[]).map((s) => ${T.Ids}.${target}Id(s));`,
+      `${indent}const ${storedLocal(f.name)} = ((${rowVar}.${f.name} ?? []) as string[]).map((s) => ${T.Ids}.${target}Id(s));`,
     );
   }
   // Value-object collections (`<VO>[]`) fold onto an inline jsonb column, so
   // deserialise each into its `<field>` local (the embedded analogue of the
   // relational `valueCollRowDeclLines`).
   for (const f of valueCollFieldsOf(agg)) {
-    out.push(`${indent}const ${f.name} = ${deserializeField(f.type, `${rowVar}.${f.name}`, ctx)};`);
+    out.push(
+      `${indent}const ${storedLocal(f.name)} = ${deserializeField(f.type, `${rowVar}.${f.name}`, ctx)};`,
+    );
   }
   for (const c of agg.contains) {
     const fromDoc = `${N.stem(c.partName)}FromDoc`;
     if (c.collection)
       out.push(
-        `${indent}const ${c.name} = ((${rowVar}.${c.name} ?? []) as ${docType(c.partName)}[]).map((x) => ${fromDoc}(x));`,
+        `${indent}const ${storedLocal(c.name)} = ((${rowVar}.${c.name} ?? []) as ${docType(c.partName)}[]).map((x) => ${fromDoc}(x));`,
       );
     else if (c.optional)
       out.push(
-        `${indent}const ${c.name} = ${rowVar}.${c.name} == null ? null : ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
+        `${indent}const ${storedLocal(c.name)} = ${rowVar}.${c.name} == null ? null : ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
       );
     else
       out.push(
-        `${indent}const ${c.name} = ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
+        `${indent}const ${storedLocal(c.name)} = ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
       );
   }
   return out;

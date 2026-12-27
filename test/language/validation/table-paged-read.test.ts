@@ -7,9 +7,9 @@
 // server) is `test/behavioral/paged-ui.ddd`, driven in a browser.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import type { JsonDiagnostic, ModelPatch } from "../../../src/diagnostics/contract.js";
 import { applyPatches } from "../../../src/language/model-patch.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const CODE = "loom.table-paged-read";
 

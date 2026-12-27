@@ -31,7 +31,6 @@
 
 import { AstUtils } from "langium";
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Property } from "../../../src/language/generated/ast.js";
@@ -40,6 +39,7 @@ import {
   GUARDED_SOFT_KEYWORDS,
   guardedKeywordsUsedBeforeColon,
 } from "../../../src/language/soft-keyword-colon-guard.js";
+import { parseHelper } from "../../_helpers/versioned.js";
 
 describe("soft keyword before `:` is an identifier, not a trailing modifier (F4)", () => {
   let parse: ReturnType<typeof parseHelper>;

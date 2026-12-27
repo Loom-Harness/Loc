@@ -17,6 +17,7 @@ export const segments = [
   "bindable",
   "a11y",
   "button",
+  "async",
 ] as const;
 
 export const messages = {
@@ -528,4 +529,9 @@ export const messages = {
     `compile error on React and Feliz, and nothing at all on Vue / Svelte / Angular / ` +
     `Flutter.  Move the shared markup into a \`component … { body: … Slot { } }\` and ` +
     `have the page call it with the content as extra positional arguments.`,
+  "loom.async-effect-subject-unsupported": (p: { uiName: unknown; reason: unknown }) =>
+    `\`match await …\` on ui '${p.uiName}' sends nothing: ${p.reason}.  Await a write an api ` +
+    `routes, \`match await <Api>.<operation>(…) { <Answer> a => … else => … }\`: a create, an ` +
+    `operation, a \`commandHandler\` or a workflow start.  Its success arm names what the route ` +
+    `answers, \`Ok\` when it answers nothing.  A read goes in a \`QueryView\`.`,
 } satisfies Record<string, MessageEntry>;

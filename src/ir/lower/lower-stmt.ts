@@ -64,6 +64,7 @@ import {
   isOkArm,
   lowerAtom,
   lowerType,
+  matchedType,
   withLocal,
 } from "./lower-types.js";
 import { originFor } from "./origin.js";
@@ -206,7 +207,10 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
     // the subject narrowed to the arm's variant (Env.refAliases), so backends
     // read the subject itself and no tagged carrier is bound.
     const subject = lowerExpr(stmt.subject, env);
-    const subjectType = subject.kind === "ref" ? subject.type : passType(stmt.subject, env);
+    const subjectType = matchedType(
+      subject.kind === "ref" ? subject.type : passType(stmt.subject, env),
+      env,
+    );
     const absenceSubject =
       // A page's subject is an awaited call: its arm binds what came back.
       (!env.ui && subjectType?.kind === "optional") ||

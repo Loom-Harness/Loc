@@ -33,9 +33,9 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import { GIVE_UP_RE } from "../../../src/generator/_walker/give-up.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { validate } from "../../_helpers/versioned.js";
 
 /** shape → the code its give-up must name.  Keyed by a fragment of the
  *  give-up's own text, so a reworded message fails here instead of silently

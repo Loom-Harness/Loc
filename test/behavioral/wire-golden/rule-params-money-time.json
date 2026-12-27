@@ -17,11 +17,11 @@
       "path": "/api/invoices/{id}/discount",
       "status": 422,
       "body": {
-        "code": "Billing.Invoice.rule.withinTotal",
+        "code": "Billing.Invoice.discount.rule.withinTotal",
         "detail": "Within total",
         "errors": [
           {
-            "code": "Billing.Invoice.rule.withinTotal",
+            "code": "Billing.Invoice.discount.rule.withinTotal",
             "message": "Within total",
             "params": {
               "by": "12.0000",
@@ -46,11 +46,11 @@
       "path": "/api/invoices/{id}/postpone",
       "status": 422,
       "body": {
-        "code": "Billing.Invoice.rule.later",
+        "code": "Billing.Invoice.postpone.rule.later",
         "detail": "Later",
         "errors": [
           {
-            "code": "Billing.Invoice.rule.later",
+            "code": "Billing.Invoice.postpone.rule.later",
             "message": "Later",
             "params": {
               "dueAt": "<timestamp>",

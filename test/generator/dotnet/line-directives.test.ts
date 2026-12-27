@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles, generateSystemFilesWithSourceText } from "../../_helpers/generate.js";
+import { asRoot } from "../../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // M7 phase 6a — .NET enhanced `#line` directives.  Reuses the exact fixture
@@ -11,7 +12,7 @@ import { generateSystemFiles, generateSystemFilesWithSourceText } from "../../_h
 // importing the implementation under test.
 // ---------------------------------------------------------------------------
 
-const SOURCE = `
+const SOURCE = asRoot(`
 system SourceMapDemo {
   subdomain Sales {
     context Orders has handlers {
@@ -49,7 +50,7 @@ system SourceMapDemo {
 }
 
 language Domain { term Order { plural: Orders } term Product { plural: Products } }
-`;
+`);
 
 const ORDER_CS_PATH = "dotnet_api/Orders/Domain/Orders/Order.cs";
 
