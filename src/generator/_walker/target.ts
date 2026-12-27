@@ -1735,6 +1735,15 @@ export interface WalkerTarget {
     renderedArgs: string,
   ): string;
 
+  /** The text a `<Store>.<member>` reference takes where no shell binds a
+   *  local for it: a store module's own actions read and call another store
+   *  (or their own) directly. */
+  renderStoreMember?(storeName: string, member: string): string;
+
+  /** The callee of a call to a sibling `action` where the enclosing module
+   *  declares no handler of that name (a store module's own actions). */
+  renderSiblingAction?(name: string): string;
+
   // --- Interactive-table seam ---------------------------------------------
   //
   // A `Table` gains client-side column sort when it carries `sortKey:` /

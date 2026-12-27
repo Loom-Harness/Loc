@@ -1,0 +1,72 @@
+// Shapes whose node code must type-check as well as answer:
+//
+//   * a rule over a list (`sum` / `all` / `where`) is judged on the request
+//     body, where a callback has no inferred parameter type;
+//   * an ordering of an optional enum is false while the value is absent;
+//   * an event with no field is stored by the outbox and read back before its
+//     listener runs.
+system ListRules {
+  subdomain Stock {
+    context Shelf has handlers {
+      enum Grade { Alpha, Omega }
+
+      aggregate Box is optimisticallyConcurrent, has crud {
+        marks: int[]
+        grade: Grade?
+        derived belowOmega: bool = grade < Omega
+        invariant marksSum: marks.sum(m => m) != 7
+        invariant marksPositive: marks.all(m => m > 0)
+        invariant marksBounded: marks.where(m => m > 100).count < 2
+      }
+
+      aggregate Sweep is optimisticallyConcurrent, has crud { label: string }
+      event Tick { }
+
+      command RecordSweep { label: string }
+      commandHandler RecordSweep(cmd: RecordSweep) {
+        let s = Sweep.create(label: cmd.label)
+      }
+      workflow SweepRun {
+        on(t: Tick) { send RecordSweep { label: "tick" } }
+      }
+    }
+  }
+
+  storage pg { type: postgres }
+  resource st { for: Shelf, kind: state, use: pg }
+  api StockApi has routes(of: Stock)
+
+  timerSource beat { for: Tick, every: 7m }
+
+  deployable api {
+    platform: __PLATFORM__
+    contexts: [Shelf]
+    dataSources: [st]
+    serves: StockApi
+    port: 4000
+  }
+
+  test e2e "a list rule refuses and admits" against api {
+    expect(StockApi.createBox(marks: [3, 4], grade: Alpha)).toThrow(422)
+    expect(StockApi.createBox(marks: [0, 1], grade: Alpha)).toThrow(422)
+    expect(StockApi.createBox(marks: [200, 300], grade: Alpha)).toThrow(422)
+    let low = StockApi.createBox(marks: [1, 2], grade: Alpha)
+    let lowRead = StockApi.getBoxById(id: low.id)
+    expect(lowRead.belowOmega).toBe(true)
+    let none = StockApi.createBox(marks: [200], grade: null)
+    let noneRead = StockApi.getBoxById(id: none.id)
+    expect(noneRead.belowOmega).toBe(false)
+  }
+
+  test e2e "a tick with no field reaches its listener" against api {
+    let before = StockApi.listSweeps()
+    advance 8m
+    let after = StockApi.listSweeps()
+    expect(after.total).toBe(before.total + 1)
+  }
+}
+
+language Domain {
+  term Box { plural: Boxes }
+  term Sweep { plural: Sweeps }
+}

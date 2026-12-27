@@ -1,7 +1,7 @@
 // -------------------------------------------------------------------------
 // Store checks (named-actions-and-stores.md §3, Stage 5) — gates on the
 // fully-resolved `StoreIR` + the page/component action bodies that reference
-// stores.  Four codes:
+// stores:
 //
 //   loom.store-action-view-effect    — a store action calls a view-scoped
 //        effect (`navigate`/`toast`); those need a router/socket only a
@@ -12,6 +12,9 @@
 //   loom.store-state-inline-write     — a page/component action writes a store
 //        field inline (`Cart.lines := …`); store state changes only inside
 //        store actions (§3.1, encapsulation).
+//   loom.store-current-user-unbound   — a store action reads `currentUser` on a
+//        frontend whose store module binds no session (react / vue / svelte /
+//        angular / flutter); the page passes the value as a parameter.
 //   (The former loom.store-lifetime-unsupported gate is retired — the
 //        `persist: memory|local|session|url` ladder now ships on every
 //        frontend; a bad value is caught at the AST tier as
@@ -51,6 +54,7 @@ import type {
   StmtIR,
   StoreIR,
 } from "../../types/loom-ir.js";
+import { stmtUsesCurrentUser } from "../../types/loom-ir.js";
 import { allHostBodies } from "../../util/bodies.js";
 import { classifyFelizAsyncEffect } from "../../util/feliz-async-effect.js";
 import { felizPersistCodec } from "../../util/feliz-persist-codec.js";
@@ -75,6 +79,10 @@ const SERVER_PROCESS_STORES = frameworksWithScope("stores:server-process");
  *  renderer (`_frontend/store-field-init.ts`); Feliz, Flutter and LiveView
  *  render a store initializer through their own expression emitters. */
 const JS_STORE_FRAMEWORKS = new Set(["react", "vue", "svelte", "angular"]);
+
+/** The frontends whose store module has no session in scope: Feliz reads it off
+ *  the program's one model, so it is not among them. */
+const SESSIONLESS_STORE_FRAMEWORKS = new Set([...JS_STORE_FRAMEWORKS, "flutter"]);
 
 // View-scoped effect builtins — illegal inside a store action (§3.2).  Mirrors
 // `VIEW_EFFECT_BUILTINS` in ui-checks.ts (a store has no router/socket).
@@ -138,6 +146,30 @@ export function validateStores(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
             message: diagMessage("loom.store-init-not-constant", {
               name: f.name,
               kind: bad.kind,
+            }),
+            source: where,
+          });
+        }
+      }
+    }
+
+    // loom.store-current-user-unbound
+    const sessionless = new Set<string>();
+    for (const d of sys.deployables)
+      for (const { ui, fw } of mountedUis(sys, d))
+        if (SESSIONLESS_STORE_FRAMEWORKS.has(fw)) sessionless.add(ui.name);
+    for (const ui of sys.uis) {
+      if (!sessionless.has(ui.name)) continue;
+      for (const store of ui.stores) {
+        for (const action of actionsOf(store)) {
+          if (!action.body.some(stmtUsesCurrentUser)) continue;
+          const where = `store '${store.name}'`;
+          diags.push({
+            severity: "error",
+            code: "loom.store-current-user-unbound",
+            message: diagMessage("loom.store-current-user-unbound", {
+              where,
+              name: action.name,
             }),
             source: where,
           });

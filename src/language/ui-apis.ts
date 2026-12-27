@@ -6,7 +6,7 @@
 // the backend that serves it (`ui: Web { SalesApi: api }`).  Every reader of
 // "which apis does this ui use" asks here.
 
-import { AstUtils } from "langium";
+import { type AstNode, AstUtils } from "langium";
 import { projectSystemMembers } from "./composed-roots.js";
 import {
   type Api,
@@ -15,9 +15,22 @@ import {
   isLValue,
   isMacroArgRef,
   isMacroArgRefList,
+  isMemberSuffix,
   isNameRef,
+  isPostfixChain,
   type Ui,
 } from "./generated/ast.js";
+
+/** `Api.listItem()`, `CreateForm { Api.createItem }`: `node` heads a member
+ *  access and `name` names an api in scope.  It is the api, whatever enum
+ *  declares a value of the same name (an enum value has no members). */
+export function headsApiMember(name: string, node: AstNode | undefined): boolean {
+  const chain = node?.$container;
+  if (!chain || !isPostfixChain(chain) || chain.head !== node) return false;
+  const first = chain.suffixes[0];
+  if (!first || !isMemberSuffix(first)) return false;
+  return projectSystemMembers(chain).some((n) => isApi(n) && n.name === name);
+}
 
 /** The apis of the project `ui` belongs to, in declaration order. */
 export function apisInScope(ui: Ui): Api[] {

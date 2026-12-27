@@ -91,6 +91,7 @@ import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";
 import { changeableDecl } from "../../language/typing/ty.js";
+import { headsApiMember } from "../../language/ui-apis.js";
 import { AUDIT_FIELD_CHANGE_TYPE } from "../../util/audit-names.js";
 import { CURRENCY, MONEY } from "../../util/builtin-type-names.js";
 import {
@@ -3649,7 +3650,8 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // declares one (a store's own state inits lower before `actions` binds).
   if (
     !env.ctx &&
-    (env.actions !== undefined || env.stores !== undefined || env.wireValues === true)
+    (env.actions !== undefined || env.stores !== undefined || env.wireValues === true) &&
+    !headsApiMember(name, node)
   ) {
     const ref = enumValueRef(name, enumCandidatesFor(name, env, node));
     if (ref) return ref;

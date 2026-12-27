@@ -31,9 +31,9 @@
 // ---------------------------------------------------------------------------
 
 import type { ActionIR, StateFieldIR, StoreIR, TypeIR } from "../../ir/types/loom-ir.js";
-import { walkStmtExprsDeep } from "../../ir/util/walk.js";
+import { walkStmtDeep, walkStmtExprsDeep } from "../../ir/util/walk.js";
 import { lines } from "../../util/code-builder.js";
-import { upperFirst } from "../../util/naming.js";
+import { kebabFile, snake, upperFirst } from "../../util/naming.js";
 import { storeStorageKey } from "../../util/system-namespace.js";
 import { storeFieldInitJs } from "../_frontend/store-field-init.js";
 import type { LoadedPack } from "../_packs/loader.js";
@@ -75,22 +75,36 @@ function initIsTypeZero(field: StateFieldIR): boolean {
  *  `s.lines` (the `set` callback's draft).  Everything else throws — a store
  *  action body is restricted (state writes + store-action calls + lets), so
  *  the markup / api / match seams are unreachable. */
+/** Stands for the object a store's own field is read off until the statement
+ *  is placed: the `set` callback's draft `s` in a write, the store's current
+ *  state (`get()`) everywhere else.  A NUL can appear in no rendered source
+ *  text. */
+const OWN_STATE = "\u0000state";
+
 function zustandTarget(): LiveWalkerTarget {
   // Spread the real TSX target and override ONLY the state seam, so the store
   // action body lowers byte-for-byte like a page action everywhere else (lets,
   // store-action calls, expressions) and diverges solely at the write.
   return {
     ...tsxTarget,
+    // A store module binds no selector locals: another action (of this store
+    // or another) and a store field are read off that store's current state.
+    renderStoreMember(storeName: string, member: string): string {
+      return `${storeHookName(storeName)}.getState().${member}`;
+    },
+    renderSiblingAction(name: string): string {
+      return `${OWN_STATE}.${name}`;
+    },
     // Inside a `set((s) => ({ … }))` callback the current value reads off the
     // draft `s`; `emitStmt` only reads state in the `+=`/`-=` compound path.
     renderStateRead(ref: StateRef): string {
-      return `s.${ref.name}`;
+      return `${OWN_STATE}.${ref.name}`;
     },
     renderStateWrite(ref: StateRef, value: string): string {
       // Reference `s` only when the value does (a plain `:=` ignores the draft);
       // an unused arrow param would trip lint, so pick `() =>` vs `(s) =>`.
-      const param = value.includes("s.") ? "(s)" : "()";
-      return `set(${param} => ({ ${ref.name}: ${value} }))`;
+      const param = value.includes(OWN_STATE) ? "(s)" : "()";
+      return `set(${param} => ({ ${ref.name}: ${value.replaceAll(OWN_STATE, "s")} }))`;
     },
   };
 }
@@ -150,7 +164,8 @@ function renderStoreAction(
   const ctx = storeActionCtx(fieldNames, paramNames);
   if (i18nPrefix !== undefined) ctx.i18nPrefix = i18nPrefix;
   const param = action.params[0]?.name ?? "";
-  const stmts = action.body.map((s) => emitStmt(s, ctx));
+  // What is left outside a `set` callback: a `let`, a call and its arguments.
+  const stmts = action.body.map((s) => emitStmt(s, ctx).replaceAll(OWN_STATE, "get()"));
   if (stmts.length === 1) {
     // Single write/call — drop the trailing `;` so it reads as an arrow value.
     const single = stmts[0]!.replace(/;\s*$/, "");
@@ -194,6 +209,7 @@ function decodeFieldFromParam(field: StateFieldIR): string {
   // it gains `persist: url`.
   const init = storeFieldInit(field);
   const zero = initIsTypeZero(field);
+  if (t.kind === "optional") return decodeOptionalFromParam(field, t.inner, key, init);
   if (t.kind === "primitive") {
     switch (t.name) {
       case "int":
@@ -221,6 +237,55 @@ function decodeFieldFromParam(field: StateFieldIR): string {
   return init;
 }
 
+/** True when an optional field's declared default is a value, so "absent" has
+ *  to be written into the address (`?key=`) to differ from "not said". */
+function defaultsToValue(init: string): boolean {
+  return init !== "null" && init !== "undefined";
+}
+
+/** An optional field from its query param: an address without the key reads as
+ *  the declared default (absent unless the field declares a value). */
+function decodeOptionalFromParam(
+  field: StateFieldIR,
+  inner: TypeIR,
+  key: string,
+  init: string,
+): string {
+  const raw = `p.get(${key})`;
+  let read: string;
+  if (inner.kind === "primitive" && ["int", "long", "decimal"].includes(inner.name)) {
+    read = `${raw} && Number.isFinite(Number(${raw})) ? Number(${raw}) : ${init}`;
+  } else if (inner.kind === "primitive" && inner.name === "money") {
+    read = `${raw}?.match(/^-?\\d+(\\.\\d+)?$/) ? new Decimal(${raw}!) : ${init}`;
+  } else if (inner.kind === "primitive" && inner.name === "bool") {
+    read = `p.has(${key}) ? ${raw} === "true" : ${init}`;
+  } else if (
+    inner.kind === "id" ||
+    inner.kind === "enum" ||
+    (inner.kind === "primitive" && !["json", "File"].includes(inner.name))
+  ) {
+    read = `${raw} ?? ${init}`;
+  } else {
+    return init;
+  }
+  return defaultsToValue(storeFieldInit(field)) ? `${raw} === "" ? null : (${read})` : read;
+}
+
+/** Write an optional field: an absent value is left out of the address, or
+ *  written empty where leaving it out would read back as a declared default. */
+function encodeOptionalToParam(field: StateFieldIR, key: string): string {
+  const ref = `s.${field.name}`;
+  const init = storeFieldInit(field);
+  const write = `p.set(${key}, String(${ref}))`;
+  if (!defaultsToValue(init)) {
+    return `if (${ref} != null) ${write}; else p.delete(${key});`;
+  }
+  const t = field.type.kind === "optional" ? field.type.inner : field.type;
+  const isDefault =
+    t.kind === "primitive" && t.name === "money" ? `${ref}.eq(${init})` : `${ref} === ${init}`;
+  return `if (${ref} == null) p.set(${key}, ""); else if (${isDefault}) p.delete(${key}); else ${write};`;
+}
+
 /** Serialise a field back into the query string (`p.set` / `p.delete`), keyed
  *  by the field name; empty/default values are dropped so the URL stays clean. */
 function encodeFieldToParam(field: StateFieldIR): string {
@@ -232,6 +297,7 @@ function encodeFieldToParam(field: StateFieldIR): string {
   // otherwise `mode: string = "dark"` writes `?mode=dark` on every load and
   // `?mode=` (cleared) decodes back to "dark".
   const init = storeFieldInit(field);
+  if (t.kind === "optional") return encodeOptionalToParam(field, key);
   if (!initIsTypeZero(field) && t.kind === "primitive" && t.name !== "money") {
     return `if (${ref} !== ${init}) p.set(${key}, String(${ref})); else p.delete(${key});`;
   }
@@ -302,6 +368,7 @@ export function renderZustandStoreModule(
       recordImports,
       interfaceLines,
       actionEntries,
+      otherStoreImports(store),
     );
   }
 
@@ -328,6 +395,7 @@ export function renderZustandStoreModule(
       `import { persist, createJSONStorage } from "zustand/middleware";`,
       needsDecimal ? `import Decimal from "decimal.js";` : undefined,
       recordImports,
+      ...otherStoreImports(store),
       "",
       `// Shared client-side state container generated from \`store ${store.name}\`.`,
       `// Persisted to ${backing} (\`persist: ${store.lifetime === "persistLocal" ? "local" : "session"}\`) — survives ${store.lifetime === "persistLocal" ? "a browser restart" : "reload, cleared with the tab"}.`,
@@ -337,7 +405,7 @@ export function renderZustandStoreModule(
       "",
       `export const ${hook} = create<${stateType}>()(`,
       `  persist(`,
-      `    (set) => ({`,
+      `    ${accessorsOf(actionEntries)} => ({`,
       ...bodyEntries.map((l) => `    ${l}`),
       `    }),`,
       `    {`,
@@ -354,6 +422,7 @@ export function renderZustandStoreModule(
     `import { create } from "zustand";`,
     needsDecimal ? `import Decimal from "decimal.js";` : undefined,
     recordImports,
+    ...otherStoreImports(store),
     "",
     `// Shared client-side state container generated from \`store ${store.name}\`.`,
     `// In-memory (\`persist: memory\`, the default) — survives navigation, dies on reload.`,
@@ -361,7 +430,7 @@ export function renderZustandStoreModule(
     ...interfaceLines,
     `}`,
     "",
-    `export const ${hook} = create<${stateType}>((set) => ({`,
+    `export const ${hook} = create<${stateType}>(${accessorsOf(actionEntries)} => ({`,
     ...bodyEntries,
     `}));`,
     "",
@@ -378,6 +447,7 @@ function renderUrlStoreModule(
   recordImports: string | undefined,
   interfaceLines: string[],
   actionEntries: string[],
+  storeImports: readonly string[],
 ): string {
   const stateFieldNames = store.state.map((f) => f.name);
   const stateSlice = `Pick<${stateType}, ${stateFieldNames.map((n) => JSON.stringify(n)).join(" | ")}>`;
@@ -385,6 +455,7 @@ function renderUrlStoreModule(
     `import { create } from "zustand";`,
     needsDecimal ? `import Decimal from "decimal.js";` : undefined,
     recordImports,
+    ...storeImports,
     "",
     `// Shared client-side state container generated from \`store ${store.name}\`.`,
     `// Synced to the URL query string (\`persist: url\`) — shareable, deep-linkable,`,
@@ -409,7 +480,7 @@ function renderUrlStoreModule(
     `  window.history.replaceState(null, "", qs ? \`?\${qs}\` : window.location.pathname);`,
     `}`,
     "",
-    `export const ${hook} = create<${stateType}>((set) => ({`,
+    `export const ${hook} = create<${stateType}>(${accessorsOf(actionEntries)} => ({`,
     `  ...decodeFromUrl(),`,
     ...actionEntries,
     `}));`,
@@ -422,4 +493,31 @@ function renderUrlStoreModule(
     `}`,
     "",
   );
+}
+
+/** The imports of the other stores an action calls or reads; this store's own
+ *  state is in scope already. */
+function otherStoreImports(store: StoreIR): string[] {
+  const names = new Set<string>();
+  for (const action of store.actions) {
+    for (const stmt of action.body) {
+      walkStmtDeep(stmt, (s) => {
+        if (s.kind === "call" && s.target === "store-action" && s.store) names.add(s.store);
+      });
+      walkStmtExprsDeep(stmt, (e) => {
+        if (e.kind === "ref" && e.refKind === "store-field" && e.storeName) names.add(e.storeName);
+        if (e.kind === "call" && e.callKind === "store-action") names.add(e.storeAction.store);
+      });
+    }
+  }
+  names.delete(store.name);
+  return [...names]
+    .sort()
+    .map((name) => `import { ${storeHookName(name)} } from "./${kebabFile(snake(name))}";`);
+}
+
+/** The parameters of the store's initializer: `get` is bound only where an
+ *  action reads it (`noUnusedParameters`). */
+function accessorsOf(actionEntries: readonly string[]): string {
+  return actionEntries.some((e) => /(^|[^\w.])get\(\)\./.test(e)) ? "(set, get)" : "(set)";
 }

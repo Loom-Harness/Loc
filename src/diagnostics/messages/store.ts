@@ -22,6 +22,11 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/store-checks.ts
   // ----------------------------------------------------------------------
+  "loom.store-current-user-unbound": (p: { where: unknown; name: unknown }) =>
+    `${p.where} action '${p.name}' reads \`currentUser\`, but a store holds no session, so the ` +
+    `generated store module would name an undeclared \`currentUser\`.  Read it in the page and ` +
+    `pass the value in: \`action ${p.name}(value: string) { … }\`, called as ` +
+    `\`<Store>.${p.name}(currentUser.<claim>)\`.`,
   "loom.store-url-field-invalid": (p: { where: unknown; name: unknown; k: unknown }) =>
     `field '${p.name}' (${p.k}) cannot be URL-synced — ` +
     `\`persist: url\` fields must be scalar (string/number/bool/enum/id). ` +
