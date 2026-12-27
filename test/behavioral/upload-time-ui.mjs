@@ -59,7 +59,7 @@ export async function uploadTimeProbe(browser, origin) {
   const stamped = "2027-03-01T10:30:45.678Z";
   const { id: other } = await (
     await page.request.post(`${origin}/api/shows`, {
-      data: { title: "Lear", startsAt: stamped, listedAt: stamped },
+      data: { title: "Lear", startsAt: stamped, listedAt: stamped, saleOpens: "2027-01-05" },
     })
   ).json();
   await page.goto(`${origin}/shows/${other}`);
@@ -76,6 +76,21 @@ export async function uploadTimeProbe(browser, origin) {
       why.push(`editing the title changed ${at} from ${stamped} to ${edited[at]}`);
     }
   }
+  // A calendar day is that day in every zone, and a moment is not.
+  for (const [timezoneId, starts] of [
+    [ZONE, "Mar 01, 2027, 07:30 PM"],
+    ["America/New_York", "Mar 01, 2027, 05:30 AM"],
+  ]) {
+    const there = await browser.newContext({ timezoneId, locale: "en-US" });
+    const p = await there.newPage();
+    await p.goto(`${origin}/programme/${other}`);
+    for (const [testid, want] of [["sale", "Jan 05, 2027"], ["starts", starts]]) {
+      const got = await p.getByTestId(testid).innerText({ timeout: 10_000 }).catch((e) => String(e));
+      if (got !== want) why.push(`${timezoneId}: ${testid} reads ${JSON.stringify(got)}, not ${want}`);
+    }
+    await there.close();
+  }
+
   // `label:` replaces the name; a file stored without a name reads "Download".
   const reads = async (testid) => page.getByTestId(testid).innerText({ timeout: 10_000 }).catch((e) => String(e));
   await page.goto(`${origin}/programme/${id}`);

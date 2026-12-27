@@ -32,12 +32,43 @@ const isPart = (t: TypeIR | undefined): boolean =>
 /** True when `e` names a part that is there already: a value object is no part,
  *  and a part made here, or bound by a `let` that makes it, is new. */
 function isStoredPart(e: ExprIR, lets: Lets): boolean {
-  if (e.kind === "paren") return isStoredPart(e.inner, lets);
-  if (e.kind === "member") return isPart(e.memberType);
-  if (e.kind === "method-call") return e.isCollectionOp === true && isPartList(e.receiverType);
-  if (e.kind !== "ref") return false;
-  const bound = lets.get(e.name);
-  return bound ? bound !== e && isStoredPart(bound, lets) : isPart(e.type);
+  switch (e.kind) {
+    case "paren":
+      return isStoredPart(e.inner, lets);
+    case "member":
+      return isPart(e.memberType);
+    case "method-call":
+      return e.isCollectionOp === true && isPartList(e.receiverType);
+    case "ref": {
+      const bound = lets.get(e.name);
+      return bound ? bound !== e && isStoredPart(bound, lets) : isPart(e.type);
+    }
+    case "literal":
+    case "this":
+    case "id":
+    case "action-ref":
+    case "modelText":
+    case "call":
+    case "lambda":
+    case "new":
+    case "object":
+    case "list":
+    case "authz-filter":
+    case "exists":
+    case "unary":
+    case "binary":
+    case "ternary":
+    case "coalesce":
+    case "convert":
+    case "duration":
+    case "i18nFormat":
+    case "match":
+      return false;
+    default: {
+      const unhandled: never = e;
+      return unhandled;
+    }
+  }
 }
 
 /** True when `e` is a list of parts in an order that is not the one they were

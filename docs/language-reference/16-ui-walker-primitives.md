@@ -53,7 +53,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Display | `OrgSwitch` | 0 | `mine`, `others` | the tenant switcher over the two routes its arguments name (see [The tenant switcher](15-ui-pages-structure.md#the-tenant-switcher)); React with `shadcn` only, every other target refuses it |
 | Display | `Apps` | 0 | — | After version 1, with the gateway; refused until then (`loom.gateway-after-v1`): the apps the gateway in front of this ui serves: a `<nav>` of same-tab links, fetched at run time from the gateway's hand-written `apps { … }` list (`/_gateway/apps`), each label in the page's language, so no ui names another and changing the list regenerates only the gateway. Renders nothing outside a gateway or behind one that lists no apps. Every frontend renders it; on LiveView, which no gateway gathers, it renders nothing |
 | Formatters | `Money` | 1 — value | `value`, `currency`, `decimals` | verbatim digits, see below |
-| Formatters | `DateDisplay` | 1 — value | `value` | |
+| Formatters | `DateDisplay` | 1 — value | `value` | a `datetime` in the reader's time zone; on React with `shadcn` a `date` is its calendar day, without a time |
 | Formatters | `EnumBadge` | 1 — value | `value`, `color` | |
 | Formatters | `IdLink` | 1 — id | `of`, `id` | link to the aggregate's detail route |
 | Formatters | `FileLink` | 1 — value | `value` | `<a href download>` over a `File` value |
