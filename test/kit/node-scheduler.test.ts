@@ -99,4 +99,12 @@ describe("node kit: cron tick", () => {
     expect(claim).toHaveBeenCalledTimes(2);
     expect(dispatch).toHaveBeenCalledTimes(1);
   });
+
+  it("asks for an earlier time after the clock was put back", async () => {
+    const claim = vi.fn(async () => undefined);
+    const tick = createCronTick("t", "0 * * * *", claim, vi.fn());
+    await tick(at("2026-02-01T00:00:00Z"));
+    await tick(at("2026-01-01T00:00:00Z"));
+    expect(claim).toHaveBeenCalledTimes(2);
+  });
 });

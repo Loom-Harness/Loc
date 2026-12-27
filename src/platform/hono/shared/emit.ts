@@ -1157,16 +1157,20 @@ function ownsIntervalTimers(system: { deployable: DeployableIR; sys: SystemIR })
   return ownedTimerSources(system).some((ts) => ts.cadence.kind === "every");
 }
 
-/** The timer bookkeeping tables a clock reset clears: a period claimed in the
- *  moved clock's future would otherwise hold the timer back. */
-function claimedTimerTables(
+/** What a clock reset does to the timers' bookkeeping: a period or a scheduled
+ *  time claimed in the moved clock's future would otherwise hold the timer
+ *  back.  An `every:` claim is dropped, so the current period fires; a `cron:`
+ *  mark comes back to the wall clock, so no past time fires. */
+function timerClockResets(
   system: { deployable: DeployableIR; sys: SystemIR },
   tables: SystemTables,
 ): string[] {
   const timers = ownedTimerSources(system);
   return [
-    ...(timers.some((t) => t.cadence.kind !== "cron") ? [tables.ref("timer")] : []),
-    ...(anyTimerUsesCron(timers) ? [tables.ref("timerRuns")] : []),
+    ...(timers.some((t) => t.cadence.kind !== "cron") ? [`delete from ${tables.ref("timer")}`] : []),
+    ...(anyTimerUsesCron(timers)
+      ? [`update ${tables.ref("timerRuns")} set last_fired_at = now()`]
+      : []),
   ];
 }
 
@@ -1959,7 +1963,7 @@ export function generateTypeScriptForContexts(
       ...(usesWork ? { opensWork: true } : {}),
       ...(system && !system.migrations?.length ? { noMigrator: true } : {}),
       ...(system && usesTestClock(system.sys)
-        ? { testClock: { timerTables: claimedTimerTables(system, systemTables) } }
+        ? { testClock: { timerResets: timerClockResets(system, systemTables) } }
         : {}),
       ...(system && (usesSettle(system.sys) || usesSendFaults(system.sys))
         ? {

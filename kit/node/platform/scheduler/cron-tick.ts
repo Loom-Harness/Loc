@@ -36,7 +36,9 @@ export function createCronTick<E>(
   };
   const run = async (nowMs: number): Promise<void> => {
     const at = scheduledAtOrBefore(cron, nowMs);
-    if (at.getTime() <= settled) return;
+    // The same time as last poll is already decided.  A different one is asked
+    // even when it is earlier: a clock can be put back.
+    if (at.getTime() === settled) return;
     let pending: E[] | undefined;
     try {
       pending = await claim(at);
