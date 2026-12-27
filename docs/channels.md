@@ -341,7 +341,8 @@ delivery row at a time, above):
   published again, and the consumer's inbox drops the copy.
 - **A broker that is down at start.** On `platform: node` an app starts without
   its RabbitMQ or Kafka broker and connects once the broker is there; events
-  wait in the outbox meanwhile. Each failed try logs `channel_consume_failed`.
+  wait in the outbox meanwhile. The first try comes before the port opens, and
+  Kafka's takes about 10 seconds to fail. Each failed try logs `channel_consume_failed`.
 - **Poll.** The relay drains the *pending* rows, `WHERE dispatched_at IS NULL
   AND dead_at IS NULL ORDER BY occurred_at`, 50 per pass every 500 ms. The
   partial index `_outbox_pending_idx` carries the same predicate, so the

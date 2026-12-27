@@ -3986,7 +3986,8 @@ ${
   hasChannelConsumers
     ? // Awaited before `bootApp` resolves, so before `serve()`: the port
       // opens — and /ready answers 200 — only once every binding is
-      // subscribed.  An envelope published into the gap is dropped by the
+      // subscribed, or its broker found to be away (it is then subscribed when
+      // the broker is back).  An envelope published into the gap is dropped by the
       // broker on an ephemeral channel and never redelivered.
       `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar});\n`
     : ""

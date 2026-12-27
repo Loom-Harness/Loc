@@ -30,6 +30,7 @@ type Crash = (event: { payload: { restart: boolean } }) => void;
 function fakeKafka() {
   const broker = {
     up: true,
+    joinMs: 0,
     sent: [] as string[],
     consumers: [] as { each: Each; crash: Crash; gone: boolean }[],
   };
@@ -53,6 +54,7 @@ function fakeKafka() {
         connect: dial,
         subscribe: async () => {},
         run: async (o: { eachMessage: Each }) => {
+          if (broker.joinMs > 0) await new Promise((r) => setTimeout(r, broker.joinMs));
           own.each = o.eachMessage;
           broker.consumers.push(own);
         },
@@ -107,7 +109,7 @@ describe("kafka transport: a broker that is down when the app starts", () => {
     const subscribed = transport.subscribe("orders", "api", async (e: unknown) => {
       seen.push(e);
     });
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(0);
     await subscribed;
     expect(broker.consumers).toHaveLength(0);
     broker.up = true;
@@ -116,6 +118,37 @@ describe("kafka transport: a broker that is down when the app starts", () => {
     await broker.consumers[0]!.each(message);
     expect(seen).toEqual([{}]);
     await transport.close();
+  });
+
+  it("holds up the start while a healthy broker is slow to let it join", async () => {
+    const { broker, Kafka } = fakeKafka();
+    const transport = await transportOver(Kafka);
+    broker.joinMs = 20_000;
+    let started = false;
+    void transport
+      .subscribe("orders", "api", async () => {})
+      .then(() => {
+        started = true;
+      });
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(started).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(started).toBe(true);
+    expect(broker.consumers).toHaveLength(1);
+  });
+
+  it("starts after a minute when the broker does not answer at all", async () => {
+    const { broker, Kafka } = fakeKafka();
+    const transport = await transportOver(Kafka);
+    broker.joinMs = 3_600_000;
+    let started = false;
+    void transport
+      .subscribe("orders", "api", async () => {})
+      .then(() => {
+        started = true;
+      });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(started).toBe(true);
   });
 
   it("replaces a consumer that kafkajs has given up, and only that one", async () => {
@@ -136,7 +169,7 @@ describe("kafka transport: a broker that is down when the app starts", () => {
     const transport = await transportOver(Kafka);
     broker.up = false;
     const subscribed = transport.subscribe("orders", "api", async () => {});
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(0);
     await subscribed;
     await transport.close();
     broker.up = true;
