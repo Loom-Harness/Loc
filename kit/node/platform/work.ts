@@ -162,6 +162,8 @@ class Work<out Caller> extends Handed<Caller> {
   readonly #stands: Unit;
   readonly #within: Unit;
   readonly #delivery: Delivery;
+  /** Whoever holds it may catch what a body on it throws, so each gets a savepoint. */
+  #caught = false;
 
   constructor(
     connections: Connections,
@@ -272,6 +274,19 @@ class Work<out Caller> extends Handed<Caller> {
     return this.#body(body, at, true);
   }
 
+  /** Run `body`, which calls hand-written code with its `work`.  That code may catch what
+   *  a store or a generated function throws and go on, so inside `body` each of them runs in
+   *  a savepoint, whether it asks to `join` or not. */
+  calling<T>(
+    body: (work: Work<Caller>) => Promise<T>,
+    at?: string | { readonly unlessOpen: string },
+  ): Promise<T> {
+    return this.join((work) => {
+      work.#caught = true;
+      return body(work);
+    }, at);
+  }
+
   /** `transaction`, without a savepoint when one is open already: for a body whose
    *  failure nobody catches.  It is a body of its own all the same: a row it loads is its
    *  own copy.
@@ -283,7 +298,7 @@ class Work<out Caller> extends Handed<Caller> {
     body: (work: Work<Caller>) => Promise<T>,
     at?: string | { readonly unlessOpen: string },
   ): Promise<T> {
-    return this.#body(body, at, this.#unit.level === undefined);
+    return this.#body(body, at, this.#caught || this.#unit.level === undefined);
   }
 
   async #body<T>(
@@ -516,7 +531,9 @@ class Work<out Caller> extends Handed<Caller> {
   /** The same work for another caller.  Making a caller is what is restricted:
    *  only the entry modules and the auth module may import the makers. */
   as<Other>(caller: Other): Work<Other> {
-    return new Work(this.#connections, caller, this.#delivery, this.#unit, this.#at);
+    const same = new Work(this.#connections, caller, this.#delivery, this.#unit, this.#at);
+    same.#caught = this.#caught;
+    return same;
   }
 
   /** The same work on database `name`: a store, and a body of a context, says
@@ -813,6 +830,13 @@ class Unbounded<out Caller> extends Work<Caller> {
     at?: string | { readonly unlessOpen: string },
   ): Promise<T> {
     return this.transaction(body, at);
+  }
+
+  override calling<T>(
+    body: (work: Work<Caller>) => Promise<T>,
+    at?: string | { readonly unlessOpen: string },
+  ): Promise<T> {
+    return this.#open(this.#caller()).calling(body, at);
   }
 
   override async request(): Promise<never> {

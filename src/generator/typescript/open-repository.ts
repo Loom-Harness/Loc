@@ -82,7 +82,7 @@ export function inWork(
 ): string[] {
   const text = (ls: Lines): string[] => ls.filter((l): l is string => typeof l === "string");
   return [
-    `${pad}${head}await this.#work.transaction(async (work) => {`,
+    `${pad}${head}await this.#work.join(async (work) => {`,
     `${pad}  ${then.length > 0 ? "await" : "return"} work.run(async (handle) => {`,
     `${pad}    const tx = ${T.sqlOf}<${handle}>(handle);`,
     ...text(body),
