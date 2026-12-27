@@ -2,11 +2,12 @@
 // built app (`state-now-ui.mjs`, `textProbe: "state-now"`): the value the state
 // has at that moment, in pages, components and stores.
 valueObject Place { row: string  number: int }
-valueObject Trip { from: Place  stops: int }
 system StateNowUi {
   subdomain Core {
     context Desk has handlers {
       error Busy { why: string }
+      // Declared in a context; the ui below builds it by either name.
+      valueObject Trip { from: Place  stops: int }
       aggregate Seat has crud {
         name: string
         operation take(): Seat or Busy {
@@ -22,7 +23,7 @@ system StateNowUi {
   ui WebApp has pages(of: [DeskApi]) {
     store Till {
       state { sum: int = 1, before: int = 0, log: string[] = [], cash: money = 1,
-        trip: Trip = Trip { from: Place { row: "A", number: 1 }, stops: 1 } }
+        trip: Trip = Desk.Trip { from: Place { row: "A", number: 1 }, stops: 1 } }
       action twice() { sum += 10  sum += 1 }
       action copy() { sum += 1  let held = sum  before := held  sum := sum * 2 }
       action both() { twice()  before := sum }
