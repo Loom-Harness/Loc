@@ -117,6 +117,73 @@ describe("cache plan", () => {
     );
   });
 
+  it("answers one prefix however the backend renders the row scope", async () => {
+    const sys = theSystem(await buildLoomModel(SRC));
+    const ctx = sys.subdomains[0]!.contexts[0]!;
+    const prefixes = (opts: { split?: boolean }) =>
+      cachePlanFor(sys, ctx, sys.deployables[0], opts).cached.map((c) => c.entryPrefix);
+    expect(prefixes({ split: true })).toEqual(prefixes({}));
+  });
+
+  it("shares no entry with a build whose rule, mask or derived field differs", async () => {
+    const prefixOf = async (src: string) =>
+      (await plan(src)).cached.find((c) => c.aggregate === "Plan")!.entryPrefix;
+    const withPlan = (members: string, more = "") =>
+      SRC.replace("role: string }", "role: string  level: int }").replace(
+        "{ code: string }",
+        `{ code: string  cost: int  ${members} }  ${more}`,
+      );
+    const pairs: [string, string][] = [
+      [
+        withPlan(
+          "d: int mask unless Sees(3)",
+          "policy Sees(n: int): bool = currentUser.level >= n",
+        ),
+        withPlan(
+          "d: int mask unless Sees(5)",
+          "policy Sees(n: int): bool = currentUser.level >= n",
+        ),
+      ],
+      [
+        withPlan(
+          "d: int mask unless Sees(3)",
+          "policy Sees(n: int): bool = currentUser.level >= n",
+        ),
+        withPlan("d: int mask unless Sees(3)", "policy Sees(n: int): bool = currentUser.level > n"),
+      ],
+      [withPlan("filter this.cost > 3"), withPlan("filter this.cost > 5")],
+      [
+        withPlan("derived dear: bool = this.cost > 3"),
+        withPlan("derived dear: bool = this.cost > 5"),
+      ],
+      [
+        withPlan("function big(): bool = this.cost > 3  derived dear: bool = big()"),
+        withPlan("function big(): bool = this.cost > 5  derived dear: bool = big()"),
+      ],
+      // A value object the answer holds loses a field.
+      [
+        withPlan("size: Size", "valueObject Size { w: int  h: int }"),
+        withPlan("size: Size", "valueObject Size { w: int }"),
+      ],
+    ];
+    for (const [before, after] of pairs)
+      expect(await prefixOf(before), after).not.toBe(await prefixOf(after));
+    // Where the model says it changes nothing.
+    const [same] = pairs[0]!;
+    expect(await prefixOf(same)).toBe(await prefixOf(`\n\n${same}`));
+  });
+
+  it("does not cache a read that holds a list of ids, whose targets can go", async () => {
+    const reasonFor = async (field: string) =>
+      (
+        await plan(SRC.replace("{ code: string }", `{ code: string  docs: ${field} }`))
+      ).uncached.find((u) => u.aggregate === "Plan")?.reason;
+    expect(await reasonFor("Org id[]")).toBe("holds-a-list-of-ids");
+    // A target that is referenced cannot go, and an unchecked list keeps its ids.
+    expect(await reasonFor("Org id")).toBeUndefined();
+    expect(await reasonFor("Org id[] unchecked")).toBeUndefined();
+  });
+
   it("does not cache a read that reaches other rows through a function", async () => {
     const { uncached } = await plan(
       SRC.replace(

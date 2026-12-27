@@ -82,6 +82,14 @@ system Mem {
         person: string
         amount: int mask unless currentUser.role == admin
       }
+      aggregate Topic is optimisticallyConcurrent has crud {
+        name: string
+      }
+      // Not read from the cache: deleting a `Topic` takes its id out of the list.
+      aggregate Post is optimisticallyConcurrent has crud {
+        title: string
+        topics: Topic id[]
+      }
       policy {
         allow share on Doc when currentUser.role == admin
         allow local on Doc when currentUser.role == admin
@@ -436,6 +444,16 @@ system Mem {
     as { id: "anon", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "anon@acme.test" }
     expect(MemApi.trail(row: ours.id)).toThrow(403)
   }
+
+  test e2e "a deleted row leaves the lists that named it" against d {
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    let hiring = MemApi.createTopic(name: "Hiring")
+    let news = MemApi.createTopic(name: "News")
+    let post = MemApi.createPost(title: "We grow", topics: [hiring.id, news.id])
+    expect(MemApi.getPostById(id: post.id).topics.count).toBe(2)
+    MemApi.destroyTopic(id: hiring.id)
+    expect(MemApi.getPostById(id: post.id).topics.count).toBe(1)
+  }
 }
 
 language Domain {
@@ -443,6 +461,8 @@ language Domain {
   term Member { plural: Members }
   term Doc { plural: Docs }
   term Payslip { plural: Payslips }
+  term Topic { plural: Topics }
+  term Post { plural: Posts }
   term MemberErasure { plural: MemberErasures }
   term MemberEraseEverywhere { plural: MemberEraseEverywheres }
   term DocShare { plural: DocShares }

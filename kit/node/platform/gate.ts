@@ -20,7 +20,11 @@
 //
 // One entry can work in several tenants (`with currentTenant = …`), so a row that belongs
 // to a tenant is changed and stored by a caller of that tenant only (`ownRow`).
-import { afterwards, entryOf, type HandedWork } from "./work";
+import {
+  afterwards,
+  entryOf,
+  type HandedWork,
+} from "./work";
 
 /** What a store may do with a row: `insert`, `save` or `remove` it. */
 export type Passed = "new" | "changed" | "removed";
