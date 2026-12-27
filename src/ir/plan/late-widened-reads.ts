@@ -21,6 +21,7 @@ import type { BoundedContextIR, CreateIR, ExprIR, WorkflowStmtIR } from "../type
 import { walkExprDeep, walkStmtExprsDeep, walkWorkflowStmtOwnExprsDeep } from "../util/walk.js";
 import { handlerFor } from "./command-bus.js";
 import { readsAcrossTenants } from "./cross-tenant-writes.js";
+import { lookupOp } from "./operation-lookup.js";
 import type { SendIR } from "./workflow-sends.js";
 
 /** A body as the rule reads it: its statements, then the value it answers. */
@@ -47,8 +48,10 @@ export interface LateWidenedRead {
 export interface WriteOrderWorld {
   /** Every context a send can reach. */
   readonly contexts: readonly BoundedContextIR[];
-  /** Whether the sent command's handler joins the sender's transaction. */
-  readonly joins: (send: SendIR, sender: BoundedContextIR) => boolean;
+  /** Whether the context of this name keeps its state in the body's own database:
+   *  a handler there stands in the body's transaction, also when a send to another
+   *  database lies between them. */
+  readonly shares: (context: string) => boolean;
 }
 
 /** The first write so far; undefined before it. */
@@ -57,6 +60,8 @@ type Written = { readonly what: string; readonly round: number } | undefined;
 interface Frame {
   readonly ctx: BoundedContextIR;
   readonly via: readonly string[];
+  /** It stands in the body's own transaction, not in one on another database. */
+  readonly here: boolean;
   /** The handlers being followed, so that a cycle of sends ends. */
   readonly active: ReadonlySet<object>;
 }
@@ -72,7 +77,7 @@ export function lateWidenedReads(
   let site: WorkflowStmtIR["origin"];
 
   const read = (aggName: string, written: Written, at: Frame): void => {
-    if (!written) return;
+    if (!written || !at.here) return;
     const key = [aggName, ...at.via].join(" ");
     if (found.has(key)) return;
     found.set(key, {
@@ -83,6 +88,9 @@ export function lateWidenedReads(
       loop: written.round < round,
     });
   };
+
+  const write = (what: string, written: Written, at: Frame): Written =>
+    written ?? (at.here ? { what, round } : undefined);
 
   const inExpr = (e: ExprIR, written: Written, at: Frame): void => {
     if (e.kind !== "call") return;
@@ -107,6 +115,7 @@ export function lateWidenedReads(
     if (!operation || at.active.has(operation)) return;
     const inside: Frame = {
       ctx: at.ctx,
+      here: at.here,
       via: [...at.via, `${name}.${op}`],
       active: new Set([...at.active, operation]),
     };
@@ -145,22 +154,25 @@ export function lateWidenedReads(
   };
 
   const send = (s: SendIR, written: Written, at: Frame): Written => {
-    if (!world.joins(s, at.ctx)) return written;
+    const here = world.shares(s.context);
     const target = world.contexts.find((c) => c.name === s.context);
     const handler = target && handlerFor(target, s.record);
     const callee = target && handler && calleeOf(target, handler.handler);
     // Nothing to follow: it may write.
-    if (!callee) return written ?? { what: `send ${s.record}`, round };
+    if (!callee) return write(`send ${s.record}`, written, { ...at, here });
     if (at.active.has(callee)) return written;
     const inside: Frame = {
       ctx: target,
+      here,
       via: [...at.via, `send ${s.record}`],
       active: new Set([...at.active, callee]),
     };
     const after = body_(callee, written, inside);
-    if (written) return written;
-    const mayWrite = after !== undefined || ("extern" in callee && callee.extern);
-    return mayWrite && handler.kind === "command" ? { what: `send ${s.record}`, round } : undefined;
+    if (written || handler.kind !== "command") return written;
+    if (after) return { what: `send ${s.record}`, round };
+    return "extern" in callee && callee.extern
+      ? write(`send ${s.record}`, written, inside)
+      : undefined;
   };
 
   const body_ = (b: OrderedBody, written: Written, at: Frame): Written => {
@@ -177,11 +189,16 @@ export function lateWidenedReads(
     written: Written,
     at: Frame,
   ) => Written;
-  const exprs = (s: WorkflowStmtIR, written: Written, at: Frame): void =>
-    walkWorkflowStmtOwnExprsDeep(s, (e) => inExpr(e, written, at));
+  /** The reads of a statement's own expressions, and the operation one calls. */
   const plain = (s: WorkflowStmtIR, written: Written, at: Frame): Written => {
-    exprs(s, written, at);
-    return written;
+    let after = written;
+    walkWorkflowStmtOwnExprsDeep(s, (e) => {
+      inExpr(e, written, at);
+      if (e.kind !== "method-call" || e.receiverType.kind !== "entity") return;
+      const agg = e.receiverType.name;
+      if (lookupOp(at.ctx, agg, e.member)) after = write(`${agg}.${e.member}()`, after, at);
+    });
+    return after;
   };
   const STMT: { [K in WorkflowStmtIR["kind"]]: Step<K> } = {
     precondition: plain,
@@ -196,8 +213,8 @@ export function lateWidenedReads(
     "domain-service-call": plain,
     fail: plain,
     "not-found": plain,
-    "repo-let": (s, written, at) => {
-      exprs(s, written, at);
+    "repo-let": (s, before, at) => {
+      const written = plain(s, before, at);
       const stance = {
         own: [s.key, s.bypassRead],
         method: s.method,
@@ -206,38 +223,38 @@ export function lateWidenedReads(
       if (readsAcrossTenants(at.ctx, s.aggName, stance)) read(s.aggName, written, at);
       return written;
     },
-    "repo-run": (s, written, at) => {
-      exprs(s, written, at);
+    "repo-run": (s, before, at) => {
+      const written = plain(s, before, at);
       const stance = { own: [s], retrievalName: s.retrievalName };
       if (readsAcrossTenants(at.ctx, s.aggName, stance)) read(s.aggName, written, at);
       return written;
     },
-    "projection-let": (s, written, at) => {
-      exprs(s, written, at);
+    "projection-let": (s, before, at) => {
+      const written = plain(s, before, at);
       const q = at.ctx.projections.find((p) => p.name === s.projectionName)?.query;
       const home = world.contexts.find((c) => c.aggregates.some((a) => a.name === q?.source));
       if (q?.source && home && readsAcrossTenants(home, q.source, { own: [q] }))
         read(q.source, written, at);
       return written;
     },
-    "factory-let": (s, written, at) => {
-      exprs(s, written, at);
-      return written ?? { what: `${s.aggName}.create(…)`, round };
+    "factory-let": (s, before, at) => {
+      const written = plain(s, before, at);
+      return write(`${s.aggName}.create(…)`, written, at);
     },
-    "op-call": (s, written, at) => {
-      exprs(s, written, at);
-      return written ?? { what: `${s.aggName}.${s.op}()`, round };
+    "op-call": (s, before, at) => {
+      const written = plain(s, before, at);
+      return write(`${s.aggName}.${s.op}()`, written, at);
     },
-    "repo-delete": (s, written, at) => {
-      exprs(s, written, at);
-      return written ?? { what: `${s.aggName}.remove(…)`, round };
+    "repo-delete": (s, before, at) => {
+      const written = plain(s, before, at);
+      return write(`${s.aggName}.remove(…)`, written, at);
     },
-    send: (s, written, at) => {
-      exprs(s, written, at);
+    send: (s, before, at) => {
+      const written = plain(s, before, at);
       return send(s, written, at);
     },
-    "for-each": (s, written, at) => {
-      exprs(s, written, at);
+    "for-each": (s, before, at) => {
+      const written = plain(s, before, at);
       const after = block(s.body, written, at);
       if (after && !written) {
         round += 1;
@@ -246,8 +263,8 @@ export function lateWidenedReads(
       }
       return after;
     },
-    "if-let": (s, written, at) => {
-      exprs(s, written, at);
+    "if-let": (s, before, at) => {
+      const written = plain(s, before, at);
       const stance = {
         own: [s.key, s.bypassRead],
         method: s.findMethod,
@@ -257,25 +274,25 @@ export function lateWidenedReads(
         read(s.aggName, written, at);
       return branches([s.thenBody, s.elseBody ?? []], written, at);
     },
-    if: (s, written, at) => {
-      exprs(s, written, at);
+    if: (s, before, at) => {
+      const written = plain(s, before, at);
       return branches([s.thenBody, s.elseBody ?? []], written, at);
     },
-    "variant-match": (s, written, at) => {
-      exprs(s, written, at);
+    "variant-match": (s, before, at) => {
+      const written = plain(s, before, at);
       return branches([...s.arms.map((a) => a.body), s.elseBody ?? []], written, at);
     },
-    "with-tenant": (s, written, at) => {
-      exprs(s, written, at);
+    "with-tenant": (s, before, at) => {
+      const written = plain(s, before, at);
       return block(s.body, written, at);
     },
-    "with-user": (s, written, at) => {
-      exprs(s, written, at);
+    "with-user": (s, before, at) => {
+      const written = plain(s, before, at);
       return block(s.body, written, at);
     },
   };
 
-  body_(body, undefined, { ctx, via: [], active: new Set([body]) });
+  body_(body, undefined, { ctx, here: true, via: [], active: new Set([body]) });
   return [...found.values()];
 }
 

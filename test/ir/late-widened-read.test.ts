@@ -43,7 +43,7 @@ system S {
       }
       projection JobCount { jobs: int  from Job as j ignoring tenantOwned  select jobs = count }
       event JobSeen is tenantOwned { job: Job id }
-      command Add { c: string }
+      published command Add { c: string }
       commandHandler Add(cmd: Add) { let j = Job.create(code: cmd.c) }
       command Look { c: string }
       commandHandler Look(cmd: Look) { let c = cmd.c  let js = ${WIDE} }
@@ -74,6 +74,7 @@ system S {
       aggregate Tally is optimisticallyConcurrent { n: int  create(n: int) { n := n } }
       published command Count { n: int }
       commandHandler Count(cmd: Count) { let t = Tally.create(n: cmd.n) }
+      workflow Relay { create(c: string) { send C.Add { c: c } } }
     }
   }
   storage primary { type: postgres }
@@ -240,6 +241,19 @@ describe(CODE, () => {
     const loom = await buildLoomModelUnchecked(src, "the refused order is this test's subject");
     const at = irDiagnosticSourceRef(validateLoomModel(loom).find((d) => d.code === CODE)!)!;
     expect(src.slice(at.span.start, at.span.end)).toBe(calls);
+  });
+
+  it("refuses a send back into this database through another one", async () => {
+    // `Add` is reached from the other database, and joins the transaction open here.
+    const back = { workflow: `send Far.StartRelay { c: c }  ${READ}`, split: true };
+    expect(await messages(back)).toEqual([expect.stringContaining("('send StartRelay')")]);
+  });
+
+  it("counts an operation called inside an expression", async () => {
+    for (const call of ['let q = c == "a" ? j.rename(c) : 0', "precondition j.rename(c) > 0"]) {
+      const body = { handler: `let j = Job.get(cmd.id)  ${call}  ${READ}  j.close()` };
+      expect(await messages(body)).toEqual([expect.stringContaining("('Job.rename()')")]);
+    }
   });
 
   it("refuses the same send where the handler shares the database", async () => {

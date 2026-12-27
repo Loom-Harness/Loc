@@ -2,8 +2,8 @@
 // `ignoring *`) after its transaction has written (`plan/late-widened-reads.ts`).
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { sharesStorage } from "../../plan/gathered-read.js";
 import { lateWidenedReads, type OrderedBody } from "../../plan/late-widened-reads.js";
-import { type SendIR, sendDelivery } from "../../plan/workflow-sends.js";
 import type { BoundedContextIR, ExprIR, SystemIR } from "../../types/loom-ir.js";
 import { type Body, eachContextBody } from "../../util/bodies.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -16,12 +16,15 @@ export function validateLateWidenedReads(
   const contexts = sys?.subdomains.flatMap((s) => s.contexts) ?? [ctx];
   const world = {
     contexts,
-    // A handler on another database commits by itself.  Hosted nowhere, or here
-    // in one deployable and there in another, it may share the transaction.
-    joins: (send: SendIR, sender: BoundedContextIR) => {
-      const hosts = sys?.deployables.filter((d) => d.contextNames.includes(sender.name)) ?? [];
+    // Shared in one deployable and split in another is shared.
+    shares: (context: string) => {
+      const hosts = sys?.deployables.filter((d) => d.contextNames.includes(ctx.name)) ?? [];
       return (
-        hosts.length === 0 || hosts.some((d) => sendDelivery(send, sender, d, sys!).kind === "now")
+        hosts.length === 0 ||
+        hosts.some(
+          (d) =>
+            d.contextNames.includes(context) && sharesStorage(d, sys!, ctx.name, context) !== false,
+        )
       );
     },
   };
