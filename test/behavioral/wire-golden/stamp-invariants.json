@@ -1,0 +1,200 @@
+{
+  "case": "stamp-invariants",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/tickets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/tickets/{id}",
+      "status": 200,
+      "body": {
+        "desk": "north",
+        "dueAt": "<timestamp>",
+        "hours": 4,
+        "id": "<volatile:key>",
+        "openedAt": "<timestamp>",
+        "rowVersion": 1,
+        "runsOut": "<timestamp>",
+        "title": "Printer"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/tickets/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/tickets/{id}",
+      "status": 200,
+      "body": {
+        "desk": "north",
+        "dueAt": "<timestamp>",
+        "hours": 5,
+        "id": "<volatile:key>",
+        "openedAt": "<timestamp>",
+        "rowVersion": 2,
+        "runsOut": "<timestamp>",
+        "title": "Printer 2"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/tickets",
+      "status": 422,
+      "body": {
+        "code": "Desk.Ticket.rule.inTime",
+        "detail": "In time",
+        "errors": [
+          {
+            "code": "Desk.Ticket.rule.inTime",
+            "message": "In time",
+            "params": {
+              "openedAt": "<timestamp>",
+              "runsOut": "<timestamp>"
+            },
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/tickets",
+        "params": {
+          "openedAt": "<timestamp>",
+          "runsOut": "<timestamp>"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/tickets",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "desk": "north",
+            "dueAt": "<timestamp>",
+            "hours": 5,
+            "id": "<volatile:key>",
+            "openedAt": "<timestamp>",
+            "rowVersion": 2,
+            "runsOut": "<timestamp>",
+            "title": "Printer 2"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/tickets",
+      "status": 422,
+      "body": {
+        "code": "Desk.Ticket.rule.deskIsKnown",
+        "detail": "Desk is known",
+        "errors": [
+          {
+            "code": "Desk.Ticket.rule.deskIsKnown",
+            "message": "Desk is known",
+            "params": {
+              "desk": "west"
+            },
+            "pointer": "/desk"
+          }
+        ],
+        "instance": "/api/tickets",
+        "params": {
+          "desk": "west"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "PATCH",
+      "path": "/api/tickets",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/tickets",
+        "instance": "/api/tickets",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/tickets",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/tickets",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "desk": "desk",
+        "id": "<volatile:key>"
+      }
+    }
+  ]
+}
