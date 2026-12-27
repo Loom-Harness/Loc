@@ -131,7 +131,7 @@ function UpdateProductDialog({ mutation, record }: { mutation: ReturnType<typeof
               <FormFailure error={form.formState.errors.root?.submit} testid="products-op-update-error" />
               <div className="mt-4 flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("chrome.cancel", "Cancel")}</Button>
-                <Button type="submit" disabled={mutation.isPending} data-testid="products-op-update-submit">{t("Products.Product.op.update", "Update")}</Button>
+                <Button type="submit" disabled={mutation.isPending || form.formState.isSubmitting} data-testid="products-op-update-submit">{t("Products.Product.op.update", "Update")}</Button>
               </div>
             </div>
           </form>
@@ -184,7 +184,7 @@ export default function ProductDetail() {
               <UpdateProductDialog mutation={ update } record={ product.data! } />
     
             </div>
-            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Product", "Delete this product?"))) void deleteProduct.mutateAsync(id ?? "").then(() => { navigate("/products"); }, showRefusalToast); }} disabled={deleteProduct.isPending} data-testid="products-destroy">{t("chrome.deleteEntity.Product", "Delete Product")}</Button>
+            <Button onClick={() => { if (!window.confirm(t("chrome.deleteConfirm.Product", "Delete this product?"))) return; const visit = window.history.state?.key; void deleteProduct.mutateAsync(id ?? "").then(() => { if (window.history.state?.key === visit) { navigate("/products"); } }, showRefusalToast); }} disabled={deleteProduct.isPending} data-testid="products-destroy">{t("chrome.deleteEntity.Product", "Delete Product")}</Button>
           </div>
         ) }
       </>

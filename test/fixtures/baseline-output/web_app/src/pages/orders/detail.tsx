@@ -114,7 +114,7 @@ function AddLineDialog({ mutation }: { mutation: ReturnType<typeof useAddLine> }
               <FormFailure error={form.formState.errors.root?.submit} testid="orders-op-addLine-error" />
               <div className="mt-4 flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("chrome.cancel", "Cancel")}</Button>
-                <Button type="submit" disabled={mutation.isPending} data-testid="orders-op-addLine-submit">{t("Orders.Order.op.addLine", "Add Line")}</Button>
+                <Button type="submit" disabled={mutation.isPending || form.formState.isSubmitting} data-testid="orders-op-addLine-submit">{t("Orders.Order.op.addLine", "Add Line")}</Button>
               </div>
             </div>
           </form>
@@ -163,7 +163,7 @@ function ConfirmOrderDialog({ mutation }: { mutation: ReturnType<typeof useConfi
               <FormFailure error={form.formState.errors.root?.submit} testid="orders-op-confirm-error" />
               <div className="mt-4 flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("chrome.cancel", "Cancel")}</Button>
-                <Button type="submit" disabled={mutation.isPending} data-testid="orders-op-confirm-submit">{t("Orders.Order.op.confirm", "Confirm")}</Button>
+                <Button type="submit" disabled={mutation.isPending || form.formState.isSubmitting} data-testid="orders-op-confirm-submit">{t("Orders.Order.op.confirm", "Confirm")}</Button>
               </div>
             </div>
           </form>
@@ -267,7 +267,7 @@ function UpdateOrderDialog({ mutation, record }: { mutation: ReturnType<typeof u
               <FormFailure error={form.formState.errors.root?.submit} testid="orders-op-update-error" />
               <div className="mt-4 flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("chrome.cancel", "Cancel")}</Button>
-                <Button type="submit" disabled={mutation.isPending} data-testid="orders-op-update-submit">{t("Orders.Order.op.update", "Update")}</Button>
+                <Button type="submit" disabled={mutation.isPending || form.formState.isSubmitting} data-testid="orders-op-update-submit">{t("Orders.Order.op.update", "Update")}</Button>
               </div>
             </div>
           </form>
@@ -347,7 +347,7 @@ export default function OrderDetail() {
               <UpdateOrderDialog mutation={ update } record={ order.data! } />
     
             </div>
-            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Order", "Delete this order?"))) void deleteOrder.mutateAsync(id ?? "").then(() => { navigate("/orders"); }, showRefusalToast); }} disabled={deleteOrder.isPending} data-testid="orders-destroy">{t("chrome.deleteEntity.Order", "Delete Order")}</Button>
+            <Button onClick={() => { if (!window.confirm(t("chrome.deleteConfirm.Order", "Delete this order?"))) return; const visit = window.history.state?.key; void deleteOrder.mutateAsync(id ?? "").then(() => { if (window.history.state?.key === visit) { navigate("/orders"); } }, showRefusalToast); }} disabled={deleteOrder.isPending} data-testid="orders-destroy">{t("chrome.deleteEntity.Order", "Delete Order")}</Button>
           </div>
         ) }
       </>

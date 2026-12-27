@@ -35,10 +35,15 @@ export default function PlaceOrderWorkflow() {
       <Card>
         <CardContent><Form {...form}>
           <form onSubmit={form.handleSubmit(async (values) => {
+                  // The router names every visit of a page: a slow save does not pull
+                  // the user off the one they have moved on to.
+                  const visit = window.history.state?.key;
                   try {
                     await run.mutateAsync(values);
                     sonnerToast.success(t("chrome.completed.placeOrder", "Place Order completed"));
-                    navigate("/workflows");
+                    if (window.history.state?.key === visit) {
+                      navigate("/workflows");
+                    }
                   } catch (e) {
                     applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
                   }
