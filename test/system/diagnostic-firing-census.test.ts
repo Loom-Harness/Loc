@@ -3317,7 +3317,6 @@ system P {
   // declared outside the subdomain that owns it, so the name does not resolve
   // and no frontend can evaluate the gate.  Before the check this reached
   // `renderGateExpr`, which threw a bare JS `Error` with no code and no page.
-  "loom.page-missing-body": uiMembers('page P { route: "/p"  title: "P" }'),
   "loom.page-gate-not-client-evaluable": `
 system S {
   user { id: string  role: string  permissions: string[] }
@@ -3353,6 +3352,7 @@ system S {
     port: 3001
   }
 }`,
+  "loom.page-missing-body": uiMembers('page P { route: "/p"  title: "P" }'),
   // `Stat(label, value)` is a fixed two-slot shape, not a children container —
   // a third positional is rendered by no design pack (A7's arity half).
   "loom.page-primitive-extra-children": `
