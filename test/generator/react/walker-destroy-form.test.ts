@@ -50,8 +50,8 @@ describe("DestroyForm — canonical destroy confirmation", () => {
     // and a FORM primitive must not flip it on (`FORM_CHROME`).  The prompt and
     // label therefore render as plain literals, byte-identical to pre-i18n.
     expect(page).toContain(
-      'if (window.confirm("Delete this order?")) ' +
-        'void deleteOrder.mutateAsync(id ?? "").then(() => { navigate("/orders"); }, showRefusalToast);',
+      'if (!window.confirm("Delete this order?")) return; const visit = window.history.state?.key; ' +
+        'void deleteOrder.mutateAsync(id ?? "").then(() => { if (window.history.state?.key === visit) { navigate("/orders"); } }, showRefusalToast);',
     );
     expect(page).toContain(">Delete Order</Button>");
     expect(page).toContain('data-testid="orders-destroy"');

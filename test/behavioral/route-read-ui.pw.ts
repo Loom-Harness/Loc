@@ -92,6 +92,29 @@ test("pressing Create again after a lost answer saves the record once", async ({
   expect(items.filter((t: { title: string }) => t.title === title)).toHaveLength(1);
 });
 
+test("a slow save leaves the user on the page they moved on to", async ({ page }) => {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/api/tickets", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  await page.goto("/tickets/new");
+  await page.getByTestId("tickets-new-input-title").fill("Slow");
+  await page.getByTestId("tickets-new-submit").click();
+  // Away and back to a fresh form while the first one saves.
+  await page.getByRole("link", { name: "Tickets", exact: true }).first().click();
+  await page.getByTestId("tickets-list-create").click();
+  await page.getByTestId("tickets-new-input-title").fill("Half typed");
+  answer();
+  await expect(page.getByText("Ticket created")).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(/\/tickets\/new$/);
+  await expect(page.getByTestId("tickets-new-input-title")).toHaveValue("Half typed");
+});
+
 test("an unwritten hand-written component renders a placeholder listing its props", async ({
   page,
 }) => {
