@@ -16,7 +16,9 @@ system Library {
       }
     }
   }
-  ui WebApp has scaffold(subdomains: [Core]) { }
+  ui WebApp {
+    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
+  }
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
   deployable app {

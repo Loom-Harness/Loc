@@ -24,11 +24,11 @@ system Helpdesk {
     page Admin {
       route: "/admin"
       requires currentUser.role == agent
-      body: Stack { Heading("Admin", level: 1) }
+      body: Stack { Heading { "Admin", level: 1 } }
     }
     page Public {
       route: "/public"
-      body: Stack { Heading("Public", level: 1) }
+      body: Stack { Heading { "Public", level: 1 } }
     }
   }
 

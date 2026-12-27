@@ -5,15 +5,7 @@ system Fl {
   } }
   ui App {
     framework: flutter
-    page ThingList { route: "/things" state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" } body: Stack {
-      QueryView { of: Thing.all(pageNum, 20, sortKey, sortDir), paged: true, data: rows => Table {
-        Column { "Id", r => IdLink { r.id, of: Thing }, sortable: true, field: "id" }, rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages
-      } }
-    } }
-    page ThingNew { route: "/things/new" body: Stack { CreateForm { of: Thing } } }
-    page ThingDetail { route: "/things/:id" body: Stack {
-      QueryView { of: Thing.byId(id), single: true, data: t => Text { t.name } }
-    } }
+    page Home { route: "/" body: Heading { "App", level: 1 } }
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

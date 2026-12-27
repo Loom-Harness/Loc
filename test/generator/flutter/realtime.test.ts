@@ -1,23 +1,14 @@
 // Realtime SSE consumption — Flutter (Dart/Riverpod) frontend (channels.md
 // Part I).
 //
-// Flutter had NO realtime path at all: `SSE_REALTIME_FRONTENDS` excluded it, so
-// `on <Context>.<Event>` handlers on a Flutter-hosted ui compiled clean, emitted
-// nothing, and warned (`loom.ui-realtime-unsupported`).
-// The port emits one subscription against `/realtime/events`, a transient
-// `SnackBar` per `toast(…)`, and a `ref.invalidate(<var>Provider)` per
-// `refetch(<Agg>)`.
+// One subscription against `/realtime/events` and a transient `SnackBar` per
+// `toast(…)`.  A `refetch(<Agg>)` invalidates the page's read provider; the frozen
+// target renders no page that reads, so there is none to invalidate here.
 //
-// Two things the assertions pin because they are the load-bearing Flutter
-// decisions:
-//
-//   * the TRANSPORT is a conditional import — the browser's own `EventSource`
-//     on the web (`package:http`'s browser client is XHR-backed and buffers the
-//     whole body, so a never-ending stream never yields a frame) and a line
-//     parser over a streamed `package:http` response natively;
-//   * the REFETCH is `ref.invalidate`, which on a `.family` provider refetches
-//     every live instance — so a server-paged table reloads the page the user is
-//     actually on, without the `Refetch<Field>` Msg hop Feliz needs.
+// The assertions pin the TRANSPORT, a conditional import: the browser's own
+// `EventSource` on the web (`package:http`'s browser client is XHR-backed and
+// buffers the whole body, so a never-ending stream never yields a frame) and a
+// line parser over a streamed `package:http` response natively.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
@@ -42,16 +33,11 @@ system RtFlutterShop {
   resource st { for: Fulfillment, kind: state, use: primary }
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp {
-    on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }
+    on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") }
     page Home {
       route: "/"
       body: Stack {
-        Heading { "Orders", level: 1 },
-        QueryView {
-          of: FulfillmentApi.Order.all,
-          loading: Text { "…" }, error: Text { "err" }, empty: Text { "none" },
-          data: rows => Stack { For { each: rows, o => Card { o.customerId } } }
-        }
+        Heading { "Orders", level: 1 }
       }
     }
   }
@@ -65,7 +51,7 @@ system RtFlutterShop {
   deployable webApp {
     platform: flutter
     targets: backend
-    ui: WebApp { FulfillmentApi: backend }
+    ui: WebApp
     port: 3001
   }
 }`;
@@ -86,12 +72,9 @@ describe("flutter realtime — the subscription", () => {
   it("toasts the message subset, reading the payload defensively", async () => {
     const dart = (await gen()).get("web_app/lib/realtime.dart")!;
     expect(dart).toContain("case 'OrderPlaced':");
-    // This was `'${payload['order']}'` until the subset grew MULTI-LEVEL member
-    // access (2026-09-02).  A chain needs the null-aware index (`?[]`) — a plain
-    // `[]` on a null link is a NoSuchMethodError — and the `?? ''` fallback came
-    // with it at every depth, deliberately: bare interpolation of a missing key
-    // printed the literal text "null" into user-visible toast copy, where the JS
-    // and LiveView renderers both printed "".  All four now answer "".
+    // A chain needs the null-aware index (`?[]`), and the `?? ''` fallback stands at
+    // every depth: bare interpolation of a missing key would print the literal
+    // text "null" into user-visible toast copy.
     expect(dart).toContain("_toast('Order ' + '${payload['order'] ?? ''}' + ' placed');");
     // An undecodable frame degrades to an empty map — it never tears the
     // subscription down.
@@ -100,12 +83,6 @@ describe("flutter realtime — the subscription", () => {
     expect(dart).toContain(
       "ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));",
     );
-  });
-
-  it("refetches by INVALIDATING the read provider, not by re-issuing the call", async () => {
-    const dart = (await gen()).get("web_app/lib/realtime.dart")!;
-    expect(dart).toContain("import 'providers.dart';");
-    expect(dart).toContain("ref.invalidate(orderAllProvider);");
   });
 
   it("rides MaterialApp.builder so a toast has a ScaffoldMessenger ancestor", async () => {

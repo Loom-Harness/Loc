@@ -10,11 +10,7 @@ system Shop {
   resource st { for: Sales, kind: state, use: pg }
   ui Web {
     framework: phoenixLiveView
-    page Home(id: Order id) {
-      route: "/:id"
-      
-      body: QueryView { of: SalesApi.Order.byId(id), single: true, data: o => Stack { Heading { "Orders" }, ProvenanceInfo(of: o, field: "total") } }
-    }
+    page Home { route: "/" body: Heading { "Web", level: 1 } }
   }
   deployable app {
     platform: elixir
@@ -22,7 +18,7 @@ system Shop {
     contexts: [Sales]
     dataSources: [st]
     serves: SalesApi
-    ui: Web { SalesApi: app }
+    ui: Web
     port: 4000
   }
 }

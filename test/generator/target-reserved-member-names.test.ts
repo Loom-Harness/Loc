@@ -420,11 +420,11 @@ const TS_RESERVED_SRC = `
     }
 
     api CoreApi has routes(of: Core)
-    ui Web has scaffold(subdomains: [Core], api: [CoreApi]) { }
+    ui Web has pages(of: [CoreApi]), home { }
     storage pg { type: postgres }
     resource thingState { for: Things, kind: state, use: pg }
     deployable api { platform: node contexts: [Things] dataSources: [thingState] serves: CoreApi port: 3000 }
-    deployable web { platform: web targets: api ui: Web { CoreApi: api } port: 3001 design: mantine }
+    deployable web { platform: web targets: api ui: Web { CoreApi: api } port: 3001 design: shadcn }
   }
 `;
 
