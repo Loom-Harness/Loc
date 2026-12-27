@@ -12,7 +12,9 @@
 // decimal.js instances (a computed sum has no stored scale to keep), and a form
 // value the money input built is passed through untouched.
 
+import { fieldCode } from "../../ir/util/wire-policy.js";
 import { MAX_NUMBER_DIGITS, MAX_PRECISION } from "../../util/exact-decimal.js";
+import { wireErrorMessage } from "../_i18n/wire-error-text.js";
 
 /** `src/lib/schemas.ts` money block — framework-neutral TypeScript. */
 export const MONEY_SCHEMA_TS = `// Auto-generated.  Do not edit by hand.
@@ -103,16 +105,18 @@ function keepScale(d: Decimal, wire: string): Decimal {
 /** The block of `src/lib/schemas.ts` a page with a `decimal(p, s)` adds: the same
  *  parse as `money`'s, held to the declared size, so a form refuses the digits the
  *  server would refuse.  A size a JSON number carries is sent as one. */
-export const EXACT_DECIMAL_SCHEMAS_TS = `
+const EXACT_DECIMAL_SCHEMAS_TS = `
 // A product of two exact decimals has up to ${2 * MAX_PRECISION} digits; decimal.js keeps 20 by default.
 Decimal.set({ precision: ${2 * MAX_PRECISION} });
 
-/** Why \`text\` is no \`decimal(precision, scale)\`, or undefined when it is one. */
-function misfit(text: string, precision: number, scale: number): string | undefined {
+/** Why \`text\` is no \`decimal(precision, scale)\`, as the server refuses it, or
+ *  undefined when it is one. */
+function misfit(text: string, precision: number, scale: number): FormTextRefusal | undefined {
   const [whole = "", fraction = ""] = text.replace(/^-/, "").split(".");
   if (whole.replace(/^0+/, "").length > precision - scale)
-    return \`At most \${precision - scale} digits before the point\`;
-  if (fraction.replace(/0+$/, "").length > scale) return \`At most \${scale} digits after the point\`;
+    return { code: ${JSON.stringify(fieldCode("decimal-range"))}, message: ${JSON.stringify(wireErrorMessage(fieldCode("decimal-range")))}, params: { value: text } };
+  if (fraction.replace(/0+$/, "").length > scale)
+    return { code: ${JSON.stringify(fieldCode("decimal-scale"))}, message: \`${wireErrorMessage(fieldCode("decimal-scale")).replace("{scale}", "${scale}")}\`, params: { value: text, scale } };
   return undefined;
 }
 
@@ -130,12 +134,14 @@ function asNumber(text: string): Decimal {
 
 /** A value a page sends for a \`decimal(precision, scale)\`, \`money\` included: a computed
  *  one is rounded half-even here, once, since the server refuses the digits the type
- *  does not hold.  Every other value goes as it is. */
+ *  does not hold.  An amount the user typed goes as typed, so too many decimals are
+ *  refused and never rounded; every other value goes as it is. */
 export function sentDecimal<T>(v: T, precision: number, scale: number): T {
   if (!(v instanceof Decimal)) return v;
   const own = v.toString();
-  const fits = v.decimalPlaces() <= scale && !/e/i.test(own);
-  return asSized(fits ? own : v.toFixed(scale, Decimal.ROUND_HALF_EVEN), precision) as T;
+  const keep = isTypedAmount(v) || v.decimalPlaces() <= scale;
+  const text = keep ? (/e/i.test(own) ? v.toFixed() : own) : v.toFixed(scale, Decimal.ROUND_HALF_EVEN);
+  return asSized(text, precision) as T;
 }
 
 function readSized(
@@ -150,8 +156,7 @@ function readSized(
   const text = parsed.value as string;
   const why = misfit(text, precision, scale);
   if (why === undefined) return asSized(text, precision);
-  ctx.addIssue({ code: z.ZodIssueCode.custom, message: why });
-  return z.NEVER;
+  return refuseFormText(ctx, why);
 }
 
 /** A form field of a \`decimal(precision, scale)\`: the text the user typed. */
@@ -173,3 +178,11 @@ export const exactTextOpt = (precision: number, scale: number) =>
 export const exactValue = (scale: number) =>
   z.number().transform((n) => asNumber(new Decimal(n).toFixed(scale)));
 `;
+
+/** `src/lib/schemas.ts` of a page that sends or reads a `decimal(p, s)`: `money`'s
+ *  block and the one for the declared sizes. */
+export const withExactSchemas = (moneyTs: string): string =>
+  `${moneyTs.replace(
+    'from "./form-text";\n',
+    'from "./form-text";\nimport type { FormTextRefusal } from "./form-text";\nimport { isTypedAmount } from "./typed-amount";\n',
+  )}${EXACT_DECIMAL_SCHEMAS_TS}`;

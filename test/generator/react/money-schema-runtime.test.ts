@@ -16,8 +16,9 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { formTextModuleTs } from "../../../src/generator/_frontend/form-text-runtime.js";
-import { EXACT_DECIMAL_SCHEMAS_TS } from "../../../src/generator/_frontend/money-schema.js";
+import { withExactSchemas } from "../../../src/generator/_frontend/money-schema.js";
 import { REACT_LIB_SCHEMAS_MONEY_TS } from "../../../src/generator/react/emit-templates.js";
+import { TYPED_AMOUNT_TS } from "../../../src/generator/react/money-draft.js";
 import { SVELTE_LIB_SCHEMAS_MONEY } from "../../../src/generator/svelte/emit-templates.js";
 import { FORM_TEXT_CASES, parseFormText } from "../../../src/ir/plan/form-text.js";
 
@@ -52,6 +53,9 @@ class FakeDecimal {
 
 type MoneySchema = z.ZodType<FakeDecimal, unknown>;
 
+/** The emitted `src/lib/typed-amount.ts`, one instance as in a page. */
+let typedAmounts: Record<string, unknown>;
+
 /** Transpile `src` to CommonJS and evaluate it with `zod`, the Decimal
  *  stand-in and the emitted form text module (`./form-text`) resolvable. */
 function loadModule(src: string): Record<string, unknown> {
@@ -61,6 +65,7 @@ function loadModule(src: string): Record<string, unknown> {
   const require = (id: string): unknown => {
     if (id === "zod") return { z };
     if (id === "decimal.js") return { default: FakeDecimal, __esModule: true };
+    if (id === "./typed-amount") return typedAmounts;
     if (id === "./form-text") return loadModule(formTextModuleTs("zod"));
     throw new Error(`unexpected import ${id}`);
   };
@@ -149,7 +154,8 @@ for (const [label, template] of [
 // A `decimal(p, s)` form field and the value the server answers for one.
 describe("the schemas of a decimal(p, s)", () => {
   type Sized = (precision: number, scale: number) => MoneySchema;
-  const mod = loadModule(REACT_LIB_SCHEMAS_MONEY_TS + EXACT_DECIMAL_SCHEMAS_TS);
+  typedAmounts = loadModule(TYPED_AMOUNT_TS);
+  const mod = loadModule(withExactSchemas(REACT_LIB_SCHEMAS_MONEY_TS));
   const text = mod.exactText as Sized;
   const optional = mod.exactTextOpt as Sized;
   const value = mod.exactValue as (scale: number) => MoneySchema;
@@ -162,9 +168,19 @@ describe("the schemas of a decimal(p, s)", () => {
   });
 
   it("refuses the digits the server would refuse, and none that say nothing", () => {
-    const why = (r: { error?: { issues: { message: string }[] } }) => r.error?.issues[0]?.message;
-    expect(why(text(5, 2).safeParse("0.255"))).toBe("At most 2 digits after the point");
-    expect(why(text(5, 2).safeParse("1234"))).toBe("At most 3 digits before the point");
+    // The server's own code, so the page shows its text in the visitor's language.
+    const why = (r: { error?: { issues: object[] } }) => {
+      const issue = r.error?.issues[0] as { message: string; params?: { code: string } };
+      return [issue.params?.code, issue.message];
+    };
+    expect(why(text(5, 2).safeParse("0.255"))).toEqual([
+      "field.decimal-scale",
+      "At most 2 digits after the point",
+    ]);
+    expect(why(text(5, 2).safeParse("1234"))).toEqual([
+      "field.decimal-range",
+      "Number out of range",
+    ]);
     expect(sent(text(5, 2).parse("-0123.4500"))).toBe(-123.45);
   });
 
@@ -185,6 +201,10 @@ describe("the schemas of a decimal(p, s)", () => {
     small.toString = () => "1e-10";
     expect(sent(send(small, 28, 10))).toBe("0.0000000001");
     expect(send("1.23456", 19, 4)).toBe("1.23456");
+    // What the user typed goes as typed: the server refuses it.
+    const typed = typedAmounts.typedAmount as (text: string) => FakeDecimal;
+    expect(sent(send(typed("0.123456"), 19, 4))).toBe("0.123456");
+    expect(sent(send(typed("0.255"), 5, 2))).toBe(0.255);
     expect(send(null, 19, 4)).toBeNull();
   });
 

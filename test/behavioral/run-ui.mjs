@@ -36,6 +36,7 @@
 // requirement is FAILING in the Definition-of-Done rollup.
 
 import { actionProbe } from "./action-ui.mjs";
+import { exactDecimalProbe } from "./exact-decimal-ui.mjs";
 import { applyFrontend } from "./frontend-fixture.mjs";
 import { build } from "esbuild";
 import { execFileSync, spawn } from "node:child_process";
@@ -442,6 +443,26 @@ async function actionUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "exact-decimal"` — what a page sends for an exact decimal, on the
+ *  built app (`exact-decimal-ui.mjs`). */
+async function exactDecimalUiProbe(origin) {
+  const name = "exact decimal probe: a typed amount is refused, never rounded, and a computed one is rounded";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const page = await (await browser.newContext()).newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    why.push(...(await exactDecimalProbe(page, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 /** `textProbe: "plain-page"` — how a page written without layout looks and
  *  whether it can be operated (`plain-page-ui.mjs`). */
 async function plainPageUiProbe(origin) {
@@ -833,6 +854,16 @@ async function runCase(c) {
           await actionUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "action probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "exact-decimal") {
+        results.push(
+          await exactDecimalUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "exact decimal probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),
