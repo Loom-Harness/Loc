@@ -149,6 +149,7 @@ export function renderByIdCacheModule(
     reads.some((r) => r.storage === s.storage),
   );
   const usesRedis = stores.some((s) => s.storageType === "redis");
+  const randomUUID = ref(tsNamed("node:crypto", "randomUUID"));
   const warn = (op: string) =>
     renderHonoStoreLogCall(
       "cacheUnavailable",
@@ -170,7 +171,6 @@ export function renderByIdCacheModule(
     "//",
     "// The by-id read cache: a `GET /{id}` answer per caller scope, evicted by",
     "// every write of the aggregate.",
-    ...(usesRedis ? ['import { randomUUID } from "node:crypto";'] : []),
     `import { requestLog } from "${obsModule("als")}";`,
     `import { onceSettled } from "${NODE_MODULES.gate}";`,
     "",
@@ -206,11 +206,11 @@ export function renderByIdCacheModule(
           "    const mark = await this.client.get(markKey);",
           "    if (mark !== null) return mark;",
           "    // Never written, expired, or dropped by the server: no answer may count.",
-          "    const fresh = randomUUID();",
+          `    const fresh = ${randomUUID}();`,
           `    return (await this.client.set(markKey, fresh, "EX", ttlSeconds * ${CACHE_MARK.ttlFactor}, "NX")) === "OK" ? fresh : undefined;`,
           "  }",
           "  async renew(key: string, ttlSeconds: number): Promise<void> {",
-          `    const marked = this.client.set(key + "${CACHE_MARK.suffix}", randomUUID(), "EX", ttlSeconds * ${CACHE_MARK.ttlFactor});`,
+          `    const marked = this.client.set(key + "${CACHE_MARK.suffix}", ${randomUUID}(), "EX", ttlSeconds * ${CACHE_MARK.ttlFactor});`,
           "    await Promise.all([marked, this.client.del(key)]);",
           "  }",
           "}",
