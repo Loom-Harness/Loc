@@ -33,10 +33,39 @@ const ISOLATION = new RegExp(
   "g",
 );
 
+/** Each form as `{ re, to }`: what follows the first group of a match becomes
+ *  `to(match)`.  `back` spells the settings as the grammar before them read them. */
+export const HEADER_FORMS = {
+  forth: [
+    { re: TRANSACTIONAL, to: (m) => `transactional: ${m[2] ?? "default"}` },
+    { re: KEYED, to: () => "key: " },
+    { re: ISOLATION, to: (m) => `isolationLevel: ${m[2]}` },
+  ],
+  back: [
+    {
+      re: new RegExp(
+        String.raw`(\bworkflow\s+${NAME}\s+(?:persistedAs:\s*\w+\s*,?\s*)?)transactional:\s*(${NAME})`,
+        "g",
+      ),
+      to: (m) => (m[2] === "default" ? "transactional" : `transactional(${m[2]})`),
+    },
+    {
+      re: new RegExp(String.raw`(\bprojection\s+${NAME}(?:${PARAMS})?\s+)key:\s*(?=${NAME})`, "g"),
+      to: () => "keyed by ",
+    },
+    {
+      re: new RegExp(
+        String.raw`(\bcommandHandler\s+${NAME}${PARAMS}(?:(?!isolationLevel|[{};\`]).)*?\s)isolationLevel:\s*(${NAME})`,
+        "g",
+      ),
+      to: (m) => `isolation(${m[2]})`,
+    },
+  ],
+};
+
 export const rewrite = (text) =>
-  text
-    .replace(TRANSACTIONAL, (_, head, level) => `${head}transactional: ${level ?? "default"}`)
-    .replace(KEYED, (_, head) => `${head}key: `)
+  HEADER_FORMS.forth
+    .reduce((s, { re, to }) => s.replace(re, (...m) => m[1] + to(m)), text)
     // The same words quoted as code in prose, and the anchor of the heading that does.
     .replace(/`transactional\(((?:\w|[<>…])+)\)`/g, "`transactional: $1`")
     .replace(/`isolation\(((?:\w|[<>…])+)\)`/g, "`isolationLevel: $1`")
@@ -46,8 +75,7 @@ export const rewrite = (text) =>
     // A header fragment a test hands to its template: `" transactional"`, `" isolation(L)"`.
     .replace(/(["'] )transactional(?=["'])/g, "$1transactional: default")
     .replace(/(["'] ?(?:\w+ )?)transactional\((\w+)\)(?=["'])/g, "$1transactional: $2")
-    .replace(/(["'] ?)isolation\((\w+)\)(?=["'])/g, "$1isolationLevel: $2")
-    .replace(ISOLATION, (_, head, level) => `${head}isolationLevel: ${level}`);
+    .replace(/(["'] ?)isolation\((\w+)\)(?=["'])/g, "$1isolationLevel: $2");
 
 const FRAGMENT =
   /\btransactional\s*\(\s*[\w<]+\s*\)|["']\s*transactional\s*["']|\bisolation\s*\(\s*\w+\s*\)|["']\s*keyed by\b|\bkeyed by \$\{/;
