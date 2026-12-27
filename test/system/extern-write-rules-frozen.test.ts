@@ -12,7 +12,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // live backend only: every frozen one refuses it.
 
 const RULE = "allow write own on Crate";
-const HANDLER = "commandHandler Touch(id: Crate id): int extern;";
+const HANDLER = "command Touch { id: Crate id }  commandHandler Touch(cmd: Touch): int extern;";
 
 const system = (platform: string, opts: { rule?: string; handler?: string; is?: string } = {}) => `
 system Post {
@@ -34,7 +34,7 @@ system Post {
       policy { ${opts.rule ?? RULE} }
     }
   }
-  api YardApi has routes(of: Core) { route POST "/touch" -> Yard.Touch }
+  api YardApi has routes(of: Core) { route POST "/touch" send Yard.Touch }
   storage pg { type: postgres }
   resource directoryState { for: Directory, kind: state, use: pg }
   resource yardState { for: Yard, kind: state, use: pg }
@@ -82,14 +82,23 @@ describe("a hand-written handler beside write rules", () => {
     ["a gate on every write", { rule: "write Crate requires currentUser.role == admin" }],
     ["a denied write", { rule: "deny write on Crate" }],
     ["a share", { rule: "allow share on Crate when currentUser.role == admin", is: "has sharing" }],
-    ["a query handler", { handler: "queryHandler Touch(id: Crate id): int extern;" }],
+    [
+      "a query handler",
+      { handler: "query Touch { id: Crate id }  queryHandler Touch(q: Touch): int extern;" },
+    ],
   ])("is refused for %s", async (_, opts) => {
     expect(await refused(system(frozen[0]!, opts))).toHaveLength(1);
   });
 
   it.each([
     ["no rule on a write", { rule: "allow own on Crate" }],
-    ["a generated body", { handler: "commandHandler Touch(id: Crate id): int { return 1 }" }],
+    [
+      "a generated body",
+      {
+        handler:
+          "command Touch { id: Crate id }  commandHandler Touch(cmd: Touch): int { return 1 }",
+      },
+    ],
   ])("is accepted with %s", async (_, opts) => {
     expect(await refused(system(frozen[0]!, opts))).toEqual([]);
   });
