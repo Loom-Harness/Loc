@@ -17,6 +17,7 @@ import { PRIMITIVES, type PrimitiveName } from "../../../../src/ir/types/loom-ir
 import {
   mkIdType,
   mkNamedType,
+  mkDecimalSize,
   mkPrimitiveType,
   mkTypeRef,
 } from "../../../../src/macros/api/index.js";
@@ -56,7 +57,12 @@ export type { FieldAccess };
 // ---------------------------------------------------------------------------
 
 export type BaseSpec =
-  | { kind: "primitive"; name: PrimitiveName }
+  | {
+      kind: "primitive";
+      name: PrimitiveName;
+      /** The digits of a `decimal(p, s)`, as written. */
+      size?: readonly { name?: string; value: number }[];
+    }
   | { kind: "id"; target: string }
   | { kind: "named"; target: string };
 
@@ -143,7 +149,9 @@ function propertyList(node: AstNode): { list: Property[]; container: AstNode[] }
 export function baseLabel(base: BaseSpec): string {
   switch (base.kind) {
     case "primitive":
-      return base.name;
+      return base.size
+        ? `${base.name}(${base.size.map((a) => (a.name ? `${a.name}: ${a.value}` : a.value)).join(", ")})`
+        : base.name;
     case "id":
       return `${base.target} id`;
     case "named":
@@ -155,7 +163,13 @@ export function baseSpecOf(type: TypeRef): BaseSpec {
   const base = type.base;
   switch (base.$type) {
     case "PrimitiveType":
-      return { kind: "primitive", name: base.name };
+      return base.size.length === 0
+        ? { kind: "primitive", name: base.name }
+        : {
+            kind: "primitive",
+            name: base.name,
+            size: base.size.map((a) => (a.name ? { name: a.name, value: a.value } : { value: a.value })),
+          };
     case "IdType":
       return { kind: "id", target: base.target.$refText };
     case "NamedType":
@@ -202,7 +216,11 @@ export function buildTypeRef(spec: TypeSpec): TypeRef {
       if (spec.base.name === "duration") {
         throw new Error("'duration' is not a storable primitive type (expression-only)");
       }
-      base = mkPrimitiveType({ $type: "PrimitiveType", name: spec.base.name });
+      base = mkPrimitiveType({
+        $type: "PrimitiveType",
+        name: spec.base.name,
+        size: (spec.base.size ?? []).map((a) => mkDecimalSize({ $type: "DecimalSize", ...a })),
+      });
       break;
     }
     case "id":

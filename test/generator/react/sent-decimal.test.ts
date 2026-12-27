@@ -6,9 +6,8 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
-import { withPlurals } from "../../_helpers/plurals.js";
 
-const SOURCE = withPlurals(`system Fx {
+const SOURCE = `system Fx {
   subdomain Trading { context Rates has handlers {
     aggregate Rate has crud {
       fx: decimal(28, 10)
@@ -38,7 +37,8 @@ const SOURCE = withPlurals(`system Fx {
     }
   }
   deployable w { platform: web design: shadcn targets: d ui: Web { RatesApi: d } port: 3001 }
-}`);
+}
+language Domain { term Rate { plural: Rates } }`;
 
 describe("an amount a page sends", () => {
   it("is cut to the parameter's size when the page computed it", async () => {

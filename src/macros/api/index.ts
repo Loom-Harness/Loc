@@ -33,6 +33,7 @@ export {
   mkIdType,
   mkNamedType,
   mkParameter,
+  mkDecimalSize,
   mkPrimitiveType,
   mkProperty,
   mkStateBlock,

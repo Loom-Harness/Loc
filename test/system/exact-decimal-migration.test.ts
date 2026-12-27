@@ -7,18 +7,18 @@ import { renderSystemOpenApi } from "../../src/system/openapi.js";
 import { diffOpenApi, type OpenApiDocument } from "../../src/system/openapi-diff.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { contextMigrations } from "../_helpers/migration-chains.js";
-import { withPlurals } from "../_helpers/plurals.js";
 
 const system = async (type: string) => {
   const loom = await buildLoomModel(
-    withPlurals(`system S { subdomain D { context C has handlers {
+    `system S { subdomain D { context C has handlers {
       aggregate Rate has crud { size: ${type} }
     } }
       api Api has routes(of: D)
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
       deployable d { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: Api }
-    }`),
+    }
+language Domain { term Rate { plural: Rates } }`,
   );
   return loom.systems[0]!;
 };
