@@ -272,23 +272,23 @@ system RowReadTwice {
 
   api StockApi has routes(of: Core) {
     httpStatus Overfull -> 409
-    route POST "/twice_bin" send Stock.TwiceBin
-    route POST "/listed_bin" send Stock.ListedBin
-    route POST "/found_bin" send Stock.FoundBin
-    route POST "/twice_rack" send Stock.TwiceRack
-    route POST "/listed_rack" send Stock.ListedRack
-    route POST "/found_rack" send Stock.FoundRack
-    route POST "/twice_sheet" send Stock.TwiceSheet
-    route POST "/listed_sheet" send Stock.ListedSheet
-    route POST "/found_sheet" send Stock.FoundSheet
-    route POST "/twice_crate" send Stock.TwiceCrate
-    route POST "/listed_crate" send Stock.ListedCrate
-    route POST "/found_crate" send Stock.FoundCrate
-    route POST "/removed_then_read" send Stock.RemovedThenRead
-    route POST "/twice_memo" send Stock.TwiceMemo
-    route POST "/in_block" send Stock.InBlock
-    route POST "/fill_refused" send Stock.FillRefused
-    route POST "/twice_account" send Ledger.TwiceAccount
+    route POST "/bins/twice" send Stock.TwiceBin
+    route POST "/bins/listed" send Stock.ListedBin
+    route POST "/bins/found" send Stock.FoundBin
+    route POST "/racks/twice" send Stock.TwiceRack
+    route POST "/racks/listed" send Stock.ListedRack
+    route POST "/racks/found" send Stock.FoundRack
+    route POST "/sheets/twice" send Stock.TwiceSheet
+    route POST "/sheets/listed" send Stock.ListedSheet
+    route POST "/sheets/found" send Stock.FoundSheet
+    route POST "/crates/twice" send Stock.TwiceCrate
+    route POST "/crates/listed" send Stock.ListedCrate
+    route POST "/crates/found" send Stock.FoundCrate
+    route POST "/bins/removed_then_read" send Stock.RemovedThenRead
+    route POST "/memos/twice" send Stock.TwiceMemo
+    route POST "/bins/in_block" send Stock.InBlock
+    route POST "/bins/fill_refused" send Stock.FillRefused
+    route POST "/accounts/twice" send Ledger.TwiceAccount
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }

@@ -1389,7 +1389,11 @@ describe("the unscoped read of a stored row", () => {
       const uses = text.join("\n").match(/^.*\bstored\(id.*$|^.*#stored\(.*$/gm) ?? [];
       const calls = uses.filter((l) => !/^ {2}async #stored\(id: /.test(l));
       expect(calls.length).toBeGreaterThan(0);
-      for (const l of calls) expect(l).toMatch(/^ {4}const persisted = .*this\.#stored\(/);
+      // Read aside: on the body's own work it would answer the changed copy.
+      for (const l of calls)
+        expect(l).toMatch(
+          /^ {4}const persisted = .*new \w+Repository\(readingAside\(this\.#work\)\)\.#stored\(/,
+        );
     },
     TIMEOUT,
   );

@@ -14,7 +14,7 @@
     {
       "seq": 1,
       "method": "POST",
-      "path": "/api/twice_bin",
+      "path": "/api/bins/twice",
       "status": 200,
       "body": 2
     },
@@ -63,7 +63,7 @@
     {
       "seq": 4,
       "method": "POST",
-      "path": "/api/listed_bin",
+      "path": "/api/bins/listed",
       "status": 200,
       "body": 4
     },
@@ -99,7 +99,7 @@
     {
       "seq": 6,
       "method": "POST",
-      "path": "/api/found_bin",
+      "path": "/api/bins/found",
       "status": 200,
       "body": 1
     },
@@ -173,7 +173,7 @@
     {
       "seq": 10,
       "method": "POST",
-      "path": "/api/twice_rack",
+      "path": "/api/racks/twice",
       "status": 200,
       "body": 2
     },
@@ -224,7 +224,7 @@
     {
       "seq": 13,
       "method": "POST",
-      "path": "/api/listed_rack",
+      "path": "/api/racks/listed",
       "status": 200,
       "body": 4
     },
@@ -261,7 +261,7 @@
     {
       "seq": 15,
       "method": "POST",
-      "path": "/api/found_rack",
+      "path": "/api/racks/found",
       "status": 200,
       "body": 1
     },
@@ -337,7 +337,7 @@
     {
       "seq": 19,
       "method": "POST",
-      "path": "/api/twice_sheet",
+      "path": "/api/sheets/twice",
       "status": 200,
       "body": 2
     },
@@ -386,7 +386,7 @@
     {
       "seq": 22,
       "method": "POST",
-      "path": "/api/listed_sheet",
+      "path": "/api/sheets/listed",
       "status": 200,
       "body": 4
     },
@@ -422,7 +422,7 @@
     {
       "seq": 24,
       "method": "POST",
-      "path": "/api/found_sheet",
+      "path": "/api/sheets/found",
       "status": 200,
       "body": 1
     },
@@ -496,7 +496,7 @@
     {
       "seq": 28,
       "method": "POST",
-      "path": "/api/twice_crate",
+      "path": "/api/crates/twice",
       "status": 200,
       "body": 2
     },
@@ -545,7 +545,7 @@
     {
       "seq": 31,
       "method": "POST",
-      "path": "/api/listed_crate",
+      "path": "/api/crates/listed",
       "status": 200,
       "body": 4
     },
@@ -581,7 +581,7 @@
     {
       "seq": 33,
       "method": "POST",
-      "path": "/api/found_crate",
+      "path": "/api/crates/found",
       "status": 200,
       "body": 1
     },
@@ -655,7 +655,7 @@
     {
       "seq": 37,
       "method": "POST",
-      "path": "/api/in_block",
+      "path": "/api/bins/in_block",
       "status": 200,
       "body": 2
     },
@@ -683,12 +683,15 @@
     {
       "seq": 39,
       "method": "POST",
-      "path": "/api/in_block",
+      "path": "/api/bins/in_block",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Bin {id} not found",
-        "instance": "/api/in_block",
+        "instance": "/api/bins/in_block",
+        "params": {
+          "type": "Stock.Bin"
+        },
         "status": 404,
         "title": "Not Found",
         "type": "about:blank"
@@ -727,7 +730,7 @@
     {
       "seq": 42,
       "method": "POST",
-      "path": "/api/fill_refused",
+      "path": "/api/bins/fill_refused",
       "status": 200,
       "body": 0
     },
@@ -801,12 +804,15 @@
     {
       "seq": 48,
       "method": "POST",
-      "path": "/api/removed_then_read",
+      "path": "/api/bins/removed_then_read",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Bin {id} not found",
-        "instance": "/api/removed_then_read",
+        "instance": "/api/bins/removed_then_read",
+        "params": {
+          "type": "Stock.Bin"
+        },
         "status": 404,
         "title": "Not Found",
         "type": "about:blank"
@@ -853,12 +859,15 @@
     {
       "seq": 52,
       "method": "POST",
-      "path": "/api/twice_memo",
+      "path": "/api/memos/twice",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Memo {id} not found",
-        "instance": "/api/twice_memo",
+        "instance": "/api/memos/twice",
+        "params": {
+          "type": "Stock.Memo"
+        },
         "status": 404,
         "title": "Not Found",
         "type": "about:blank"
@@ -879,7 +888,7 @@
     {
       "seq": 54,
       "method": "POST",
-      "path": "/api/twice_memo",
+      "path": "/api/memos/twice",
       "status": 200,
       "body": 1
     },
@@ -895,7 +904,7 @@
     {
       "seq": 56,
       "method": "POST",
-      "path": "/api/twice_account",
+      "path": "/api/accounts/twice",
       "status": 200,
       "body": 2
     },
