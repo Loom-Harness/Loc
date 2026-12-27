@@ -1,0 +1,5 @@
+d DELETE /api/letters/{id} (no row)
+d POST /api/drop-crate (failed)
+d POST /api/orgs (refused)
+d POST /api/touch-crate (failed)
+d POST /api/touch-letter (failed)

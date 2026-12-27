@@ -42,5 +42,12 @@
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "operation POST /api/jobs/{id}/close": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 3,
+      "why": "the 3 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }

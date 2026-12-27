@@ -28,9 +28,9 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "HandedWork",
     "Loaded",
     "New",
+    "OpenHandles",
     "ReadOnlyRow",
     "Removed",
-    "RequestTransaction",
     "ResultOf",
     "StoredAnswer",
     "TenantScope",
@@ -41,6 +41,12 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Logger",
     "ProblemParams",
     "RequestContext",
+    // Where a `work` sends its events (`platform/delivery.ts`): binds no model name.
+    "Dispatcher",
+    // The kit's refusal of a late store call (`platform/work.ts`) binds none either.
+    "LateStoreCall",
+    // Nor does its record of a row (`platform/gate.ts`), which names the `work` it is for.
+    "HandedWork",
     // The kit's reply writer (`platform/reply.ts`) binds no model name.
     "AnswerContext",
     "Wire",
@@ -239,7 +245,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Omit",
     "OpenAPIHono",
     "Option",
-    "OrmTransactionContext",
     "Page",
     "Parameters",
     "Partial",

@@ -60,7 +60,7 @@ describe("validation-message catalog — what it collects", () => {
     expect(catalog).toEqual({
       "Cat.Product.rule.skuRequired": "Sku required",
       "Cat.Product.rule.nameMinLength": "Name min length",
-      "Cat.Product.rule.amountPositive": "Amount positive",
+      "Cat.Product.restock.rule.amountPositive": "Amount positive",
     });
   });
 
@@ -98,7 +98,7 @@ describe("validation-message catalog — what it collects", () => {
     expect(Object.fromEntries(messages.map((m) => [m.code, m.params]))).toEqual({
       "Cat.Product.rule.underCap": ["cap", "qty"],
       // A lambda binding is not a placeholder; the param and the field are.
-      "Cat.Product.rule.enough": ["n", "qty"],
+      "Cat.Product.take.rule.enough": ["n", "qty"],
     });
   });
 

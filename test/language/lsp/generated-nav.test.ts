@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { constructIdAt, regionsForConstruct } from "../../../src/language/lsp/generated-nav.js";
 import type { SourceMap } from "../../../src/trace/index.js";
 import { parseString } from "../../_helpers/index.js";
+import { asRoot } from "../../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // Unit coverage for the pure half of "go to generated code" — the provider
@@ -12,7 +13,7 @@ import { parseString } from "../../_helpers/index.js";
 // pinned here.
 // ---------------------------------------------------------------------------
 
-const SOURCE = `
+const SOURCE = asRoot(`
 context Sales {
   event OrderPlaced { order: Order id }
   aggregate Order {
@@ -32,12 +33,12 @@ context Sales {
     }
   }
 }
-`;
+`);
 
 // A ui with a HAND-WRITTEN nested-area page and component — the arms M9
 // added (a scaffolded ui's synthesized pages have no CST, so only
 // hand-written declarations are cursor-reachable).
-const UI_SOURCE = `
+const UI_SOURCE = asRoot(`
 system Shop {
   subdomain Sales {
     context Orders has handlers {
@@ -65,7 +66,7 @@ system Shop {
   deployable api { platform: node, contexts: [Orders], dataSources: [salesState], serves: ShopApi, port: 3000 }
   deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 }
-`;
+`);
 
 async function idsIn(source: string, marker: string): Promise<string[] | undefined> {
   const { model, doc, errors } = await parseString(source, { validate: true });

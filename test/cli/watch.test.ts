@@ -8,6 +8,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { scanInputs } from "../../src/cli/watch.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 const bin = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../bin/cli.js");
 
@@ -36,7 +37,7 @@ afterEach(() => {
 describe("generate system --watch", () => {
   it("regenerates on an imported file and on a new migrations/ directory", async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-watch-"));
-    fs.writeFileSync(path.join(tmp, "main.ddd"), MAIN);
+    fs.writeFileSync(path.join(tmp, "main.ddd"), asRoot(MAIN));
     fs.writeFileSync(path.join(tmp, "orders.ddd"), orders("First"));
     let output = "";
     child = spawn("node", [bin, "generate", "system", "main.ddd", "-o", "out", "-w"], { cwd: tmp });

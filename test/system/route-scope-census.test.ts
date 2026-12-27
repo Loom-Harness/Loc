@@ -92,8 +92,8 @@ const RENDERERS: Readonly<
   },
   workflowInstance: {
     readers: [
-      "src/platform/hono/shared/workflow/instances.ts",
-      "src/platform/hono/shared/workflow/state.ts",
+      "src/platform/hono/shared/workflow-store-builder.ts",
+      "src/platform/hono/shared/workflow-eventsourced-builder.ts",
     ],
     call: /\bworkflowInstanceRowScope\s*\(/,
   },
