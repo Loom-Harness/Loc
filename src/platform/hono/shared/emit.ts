@@ -642,8 +642,13 @@ export class ForbiddenError extends Error {
  *  HTTP 409 (Conflict — the request is well-formed and authorized,
  *  but the aggregate's current state disallows it). */
 export class DisallowedError extends Error {
+  /** The refusal's wire code: the state gate's, or a more exact one. */
   readonly problemCode: string;
-  constructor(message: string, problemCode = ${JSON.stringify(wireCode("state-gate"))}) { super(message); this.name = "DisallowedError"; this.problemCode = problemCode; }
+  constructor(message: string, problemCode: string = ${JSON.stringify(wireCode("state-gate"))}) {
+    super(message);
+    this.name = "DisallowedError";
+    this.problemCode = problemCode;
+  }
 }
 ${
   emitNotImplemented
