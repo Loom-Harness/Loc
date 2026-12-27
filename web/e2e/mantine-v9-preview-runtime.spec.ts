@@ -18,7 +18,7 @@ import {
   browserCanReachNetwork,
   dumpPreviewDiagnostics,
   fatalConsoleErrors,
-  recordAndGenerate,
+  generateOk,
   startFromExample,
   waitForBundle,
 } from "./_helpers";
@@ -61,9 +61,9 @@ test("mantine@v9 preview boots without runtime errors", async ({ page }) => {
 
   // Bundle the React frontend.  The in-browser npm install fetches the
   // React 19 runtime and Mantine 9 — ~140 modules; first cold run ~30 s.
-  // The database is created only from recorded migrations — record the
-  // example's initial migration before the first Boot.
-  await recordAndGenerate(page);
+  // The storybook declares no aggregate, so there is no table and no migration
+  // to record: Generate, then Bundle.
+  await generateOk(page, "mantine-v9 storybook");
   await page.getByTestId("btn-bundle").click();
   await waitForBundle(page);
 
@@ -88,7 +88,7 @@ test("mantine@v9 preview boots without runtime errors", async ({ page }) => {
   // (mui/shadcn/chakra) keep in a collapsed sidebar — present in the DOM but
   // not visible — so it timed out despite a fully-rendered landing page.
   try {
-    await expect(iframe.getByText("Loom UI Storybook").first()).toBeVisible({
+    await expect(iframe.getByRole("heading", { name: "Loom UI Storybook" })).toBeVisible({
       timeout: 60_000,
     });
   } catch (e) {

@@ -458,6 +458,19 @@ export async function recordInitialMigration(page: Page): Promise<void> {
   }
 }
 
+/** How many entries the workspace's migration chain holds, read off the
+ *  Migrations tab.  A model records one entry per chain (each backend database,
+ *  each context), so the count follows the model: compare with this instead of
+ *  writing a number down. */
+export async function recordedEntries(page: Page): Promise<number> {
+  await page.getByTestId("devtools-tab-migrations").click();
+  const status = page.getByTestId("migration-chain-status");
+  await expect(status).toContainText(/\d+ recorded · head .* nothing unrecorded/, {
+    timeout: 60_000,
+  });
+  return Number(/(\d+) recorded/.exec((await status.textContent()) ?? "")?.[1]);
+}
+
 /** Record the initial migration and leave the workspace generated.
  *
  *  Recording kicks a Generate and `recordInitialMigration` waits for it to
@@ -471,8 +484,8 @@ export async function recordAndGenerate(page: Page): Promise<void> {
 }
 
 /** How each storage's PGlite came up in this page so far — the notes on the
- *  `loom:boot:pglite-construct` marks, e.g. `"primary: snapshot"` or
- *  `"primary: initdb"` (see `src/runtime/storage-host.worker.ts`). */
+ *  `loom:boot:pglite-construct` marks, e.g. `"api: snapshot"` or
+ *  `"api: initdb"` (see `src/runtime/storage-host.worker.ts`). */
 export async function pgliteStarts(page: Page): Promise<string[]> {
   return page.evaluate(() =>
     performance

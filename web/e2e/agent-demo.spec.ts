@@ -9,7 +9,7 @@
 // the build worker) — no network, no backend boot.
 
 import { expect, test } from "./_test";
-import { waitForPlaygroundReady } from "./_helpers";
+import { recordedEntries, waitForPlaygroundReady } from "./_helpers";
 
 test("Agent tab plays the prose → .ddd → generate → green demo", async ({ page }) => {
   await page.goto("/");
@@ -43,11 +43,19 @@ test("Agent tab plays the prose → .ddd → generate → green demo", async ({ 
   ).toContainText("unrecorded", { timeout: 20_000 });
   await expect(
     page.getByTestId("agent-tool-call").filter({ hasText: "loom_migration_record" }),
-  ).toContainText("recorded 1", { timeout: 20_000 });
+  ).toContainText(/recorded \d+$/, { timeout: 20_000 });
   await expect(page.getByTestId("migration-pending")).toHaveCount(0, { timeout: 60_000 });
 
   // The loop concludes green.
   await expect(page.getByTestId("agent-chat")).toContainText("Done", { timeout: 20_000 });
+
+  // The card counts what the workspace's chain really holds.
+  const entries = await recordedEntries(page);
+  expect(entries).toBeGreaterThan(0);
+  await page.getByTestId("devtools-tab-agent").click();
+  await expect(
+    page.getByTestId("agent-tool-call").filter({ hasText: "loom_migration_record" }),
+  ).toContainText(new RegExp(`recorded ${entries}$`));
 
   // The tab's status dot goes green once concluded.
   await expect(

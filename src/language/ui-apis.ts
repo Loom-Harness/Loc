@@ -7,7 +7,7 @@
 // "which apis does this ui use" asks here.
 
 import { AstUtils } from "langium";
-import { projectNodes } from "./composed-roots.js";
+import { projectSystemMembers } from "./composed-roots.js";
 import {
   type Api,
   type Deployable,
@@ -21,7 +21,9 @@ import {
 
 /** The apis of the project `ui` belongs to, in declaration order. */
 export function apisInScope(ui: Ui): Api[] {
-  return projectNodes(ui).filter(isApi).toArray();
+  // An api is a member of the system or of the file, so the scan stays off the
+  // bodies: scoping and the link checks ask once per dotted call.
+  return projectSystemMembers(ui).filter(isApi);
 }
 
 /** The apis `ui` names, in declaration order. */
