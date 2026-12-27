@@ -1,0 +1,2 @@
+d: requires on POST /api/bookings/{id}/cancel :: a gate is outside what the generator evaluates: currentUser.role == "agent" ; currentUser.role == "auditor" || trial
+d: requires on POST /api/bookings/{id}/confirm :: a gate is outside what the generator evaluates: currentUser.permissions.contains("desk.bookingsConfirm") && amount > 0 ; currentUser.role == "agent"

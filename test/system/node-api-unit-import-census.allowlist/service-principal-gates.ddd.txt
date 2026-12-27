@@ -1,0 +1,3 @@
+service-principal-gates.ddd d/desk-api/booking.routes.ts repository desk/booking.repository
+service-principal-gates.ddd d/desk-api/routes.ts host-schema host/schema
+service-principal-gates.ddd d/desk-api/routes.ts repository desk/booking.repository

@@ -5022,6 +5022,20 @@ system S {
   ),
 
   // A write share whose record anyone in its tenant may create.
+  "loom.service-gate-unsatisfiable": `
+system S {
+  roles { booker  auditor }
+  user { id: string  role: string }
+  user Booker { role: booker }
+  subdomain D {
+    context C has handlers {
+      aggregate Booking { guest: string  create(guest: string) requires currentUser.role == auditor { guest := guest } }
+      commandHandler Book(guest: string) requires true {
+        with currentUser = Booker { let b = Booking.create(guest: guest) }
+      }
+    }
+  }
+}`,
   "loom.settle-fail-send-unknown": principalSys({
     e2e: `  test e2e "e" against d { fail send Nothing }`,
   }),
