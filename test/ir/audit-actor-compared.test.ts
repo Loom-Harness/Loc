@@ -34,7 +34,10 @@ describe("the stored actor in a predicate over AuditEntry", () => {
     ["a client's value", "criterion By(who: json) of AuditEntry = actor == who"],
     ["for difference", "criterion By(who: json) of AuditEntry = actor != who"],
     ["through `this`", "criterion By(who: json) of AuditEntry = this.actor != who"],
-    ["beside a null test", "criterion By(who: json) of AuditEntry = actor != null and actor == who"],
+    [
+      "beside a null test",
+      "criterion By(who: json) of AuditEntry = actor != null and actor == who",
+    ],
   ])("is refused compared with %s", async (_what, criterion) => {
     expect(await refusals(criterion)).toBe(1);
   });

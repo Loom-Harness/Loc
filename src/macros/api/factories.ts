@@ -1807,7 +1807,7 @@ export function workflowsIn(
 // lowers through `lowerExpr` after the linker runs.
 
 /** Boolean negation: `not operand`.  Builds a `UnaryExpr` matching
- * the grammar's `(op='!' | op='-') operand=Expression` shape. */
+ * the grammar's `(op='not' | op='-') operand=Expression` shape. */
 export function not(operand: Expression): UnaryExpr {
   const origin = currentOrigin();
   const u: UnaryExpr = tag(mkUnaryExpr({ $type: "UnaryExpr", op: "not", operand }), origin);

@@ -55,7 +55,9 @@ system Shop {
 
 describe("hono capability-filter support guard", () => {
   it("accepts a non-principal relational filter on hono", async () => {
-    expect(await honoFilterErrors(sys("node", { filter: "filter not this.isDeleted" }))).toEqual([]);
+    expect(await honoFilterErrors(sys("node", { filter: "filter not this.isDeleted" }))).toEqual(
+      [],
+    );
   });
 
   it("accepts a principal-referencing (tenancy) filter on a relational hono aggregate (DEBT-01)", async () => {
@@ -149,19 +151,25 @@ system Shop {
 
   it("accepts a non-principal capability filter on a node DOCUMENT aggregate (DEBT-02 — in-app)", async () => {
     expect(
-      await honoFilterErrors(sys("node", { shape: "document", filter: "filter not this.isDeleted" })),
+      await honoFilterErrors(
+        sys("node", { shape: "document", filter: "filter not this.isDeleted" }),
+      ),
     ).toEqual([]);
   });
 
   it("accepts a non-principal capability filter on a node EMBEDDED aggregate (DEBT-02 — SQL where)", async () => {
     expect(
-      await honoFilterErrors(sys("node", { shape: "embedded", filter: "filter not this.isDeleted" })),
+      await honoFilterErrors(
+        sys("node", { shape: "embedded", filter: "filter not this.isDeleted" }),
+      ),
     ).toEqual([]);
   });
 
   it("accepts a non-principal capability filter on a java DOCUMENT aggregate (DEBT-02 — in-app)", async () => {
     expect(
-      await honoFilterErrors(sys("java", { shape: "document", filter: "filter not this.isDeleted" })),
+      await honoFilterErrors(
+        sys("java", { shape: "document", filter: "filter not this.isDeleted" }),
+      ),
     ).toEqual([]);
   });
 
@@ -218,7 +226,9 @@ system Shop {
 
   it("accepts a non-principal capability filter on a java EMBEDDED aggregate (DEBT-02 — @SQLRestriction)", async () => {
     expect(
-      await honoFilterErrors(sys("java", { shape: "embedded", filter: "filter not this.isDeleted" })),
+      await honoFilterErrors(
+        sys("java", { shape: "embedded", filter: "filter not this.isDeleted" }),
+      ),
     ).toEqual([]);
   });
 
@@ -255,7 +265,9 @@ describe("python capability-filter support guard (W1a)", () => {
   it("accepts a NON-PRINCIPAL relational filter (W1a — now emitted)", async () => {
     // `sys("python", …)` declares `auth: required`, but a non-principal filter
     // doesn't need a principal to scope by, so that's immaterial here.
-    expect(await honoFilterErrors(sys("python", { filter: "filter not this.isDeleted" }))).toEqual([]);
+    expect(await honoFilterErrors(sys("python", { filter: "filter not this.isDeleted" }))).toEqual(
+      [],
+    );
   });
 
   it("accepts a PRINCIPAL/tenancy filter on a relational python aggregate (DEBT-02)", async () => {

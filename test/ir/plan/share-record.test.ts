@@ -46,7 +46,10 @@ async function errors(members: string, policy: string): Promise<string[]> {
 describe("share rules (row 698)", () => {
   it("admits a share anchored to the row's tenant and addressed to the caller", async () => {
     expect(
-      await errors(SHARE, `allow on Doc as d where ${SHARED} and s.grantee == currentUser.tenantId`),
+      await errors(
+        SHARE,
+        `allow on Doc as d where ${SHARED} and s.grantee == currentUser.tenantId`,
+      ),
     ).toEqual([]);
   });
 
@@ -118,7 +121,10 @@ describe("write shares guard their record's create (row 699)", () => {
 
   it("asks nothing of a read share's record", async () => {
     expect(
-      await errors(SHARE, `allow on Doc as d where ${SHARED} and s.grantee == currentUser.tenantId`),
+      await errors(
+        SHARE,
+        `allow on Doc as d where ${SHARED} and s.grantee == currentUser.tenantId`,
+      ),
     ).toEqual([]);
   });
 });
