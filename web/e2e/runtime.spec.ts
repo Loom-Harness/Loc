@@ -14,6 +14,7 @@ import {
   browserCanReachNetwork,
   pgliteStarts,
   fatalConsoleErrors,
+  readEditorSource,
   recordInitialMigration,
   selectExample,
   waitForBundle,
@@ -71,7 +72,11 @@ test("editor → generate → bundle → boot → dispatch", async ({ page }) =>
     await expect(page.getByTestId("backend-status")).toHaveText("booted", {
       timeout: 600_000,
     });
-    expect(await pgliteStarts(page), "an unseeded Boot runs initdb").toEqual(["primary: initdb"]);
+    // One database per backend deployable, under the deployable's name.
+    const backend = /deployable (\w+) \{\s*platform: node/.exec(await readEditorSource(page))?.[1];
+    expect(await pgliteStarts(page), "an unseeded Boot runs initdb").toEqual([
+      `${backend}: initdb`,
+    ]);
     // …and leaves the snapshot the next fresh storage starts from.
     const cached = await page.evaluate(
       () =>
@@ -149,7 +154,7 @@ test("editor → generate → bundle → boot → dispatch", async ({ page }) =>
         (window as unknown as { __loomSetRequestBody?: (t: string) => void }).__loomSetRequestBody?.(
           json,
         ),
-      JSON.stringify({ sku: "PW-1", price: { amount: 9.99, currency: "USD" } }),
+      JSON.stringify({ sku: "PW-1", price: { amount: "9.99", currency: "USD" } }),
     );
     // Confirm the model actually holds the new body (single-line compact JSON
     // renders fully in Monaco's DOM) before dispatching.
@@ -192,7 +197,8 @@ test("editor → generate → bundle → boot → dispatch", async ({ page }) =>
     expect(parsed.items).toHaveLength(1);
     expect(parsed.total).toBe(1);
     expect(parsed.items[0].sku).toBe("PW-1");
-    expect(parsed.items[0].price.amount).toBe(9.99);
+    // Money is a string on the wire, at a fixed scale of 4 (RS-12).
+    expect(parsed.items[0].price.amount).toBe("9.9900");
     expect(parsed.items[0].price.currency).toBe("USD");
   });
 

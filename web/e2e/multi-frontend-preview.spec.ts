@@ -47,7 +47,7 @@ async function expectMounted(page: Page, heading: string, signIn: boolean): Prom
     await expect(landed.or(button).first()).toBeVisible({ timeout: 60_000 });
     if (await button.isVisible()) {
       await button.click();
-      await app.getByTestId("loom-idp-persona-demo-admin").click();
+      await app.getByTestId(/^loom-idp-persona-/).first().click();
     }
   }
   await expect(app.getByRole("heading", { name: heading })).toBeVisible({ timeout: 60_000 });
