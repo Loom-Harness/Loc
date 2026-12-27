@@ -403,6 +403,19 @@ export const messages = {
     `optional field starts absent, and an absent value has no sum.  Make ` +
     `'${p.field}' required (it then starts at its type's zero), or give it a ` +
     `default.`,
+  "loom.projection-shared-field#both": (p: { name: unknown; field: unknown }) =>
+    `projection '${p.name}' field '${p.field}' is written by a tenant event and by a shared one, which ` +
+    `is stored once for every tenant.  Give each its own field, and combine them where you read the row.`,
+  "loom.projection-shared-field#read": (p: {
+    name: unknown;
+    event: unknown;
+    field: unknown;
+    writer: unknown;
+  }) =>
+    `projection '${p.name}' reads '${p.field}' in its fold of '${p.event}', and only ${p.writer} events write ` +
+    `it; '${p.event}' is not one, and the two are stored apart.  Combine them where you read the row.`,
+  "loom.projection-shared-field#start": (p: { name: unknown; field: unknown }) =>
+    `projection '${p.name}' field '${p.field}' is filled by shared events, so its default must be a constant: \`now()\` or a caller's claim would answer differently at each read.`,
   "loom.projection-field-no-start": (p: { name: unknown; field: unknown; type: unknown }) =>
     `projection '${p.name}' field '${p.field}' is required, but a new row has no ` +
     `value to start it at: '${p.type}' has no zero and the field declares no ` +
@@ -554,21 +567,8 @@ export const messages = {
     `'${p.homeName}', or aggregate it ('select n = count()', 'group by'), which reads the ` +
     `table directly.`,
 
-  // --------------------------------------------------------------------
-  // The BODY-WALKER GIVE-UP codes (M-T9.55).
-  //
-  // These four name the conditions under which the frontend body walker
-  // declines to render a construct.  They are unusual in this catalog:
-  // today they are attached at the EMISSION site (`giveUp()` in
-  // `src/generator/_walker/give-up.ts` renders the code into the
-  // `unrendered: [<code>] …` comment) rather than raised as a
-  // diagnostic, because codegen has no diagnostic channel.  The wording
-  // still lives here, for the one reason the catalog exists: the text a
-  // user reads about a `loom.*` code must have exactly one home, whichever
-  // phase puts it in front of them.  When `generate system` grows a
-  // give-up-reporting pass these become ordinary reported diagnostics with
-  // no change to the emitters.
-  // --------------------------------------------------------------------
+  // The body walker attaches this code where it emits (`giveUp()` in
+  // `src/generator/_walker/give-up.ts`), as codegen has no diagnostic channel.
   "loom.paged-envelope-unknown-member": (p: { member: unknown; known: unknown }) =>
     `A page body reads '.${p.member}' off a 'QueryView { paged: true }' binding.  That binding ` +
     `is the paged ENVELOPE, not a row and not a collection, and it carries only ${p.known} — ` +

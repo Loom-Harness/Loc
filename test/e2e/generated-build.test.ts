@@ -384,7 +384,7 @@ describe.skipIf(!ENABLED)(
           // Response schema, and stores as a JSONB column.
           const routesSrc = readGen(proj, "attachment.routes.ts");
           expect(routesSrc).toContain(
-            "z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int() })",
+            "z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int(), name: z.string().optional() })",
           );
           expect(readGen(proj, "schema.ts")).toContain('jsonb("blob")');
           await linkDependencies(proj);

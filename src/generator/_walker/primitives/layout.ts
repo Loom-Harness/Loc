@@ -14,7 +14,7 @@ import {
   localizedText,
 } from "../i18n-emit.js";
 import { renderPrimitive } from "../render-primitive.js";
-import { gridCols, positionalArgs, slugify, stringNamed } from "../shared/args.js";
+import { gridCols, namedArgValue, positionalArgs, slugify, stringNamed } from "../shared/args.js";
 import type { WalkContext } from "../walker-core.js";
 import {
   enterScope,
@@ -98,6 +98,8 @@ export function emitGrid(call: ExprIR & { kind: "call" }, ctx: WalkContext, dept
   return renderPrimitive(ctx, "primitive-grid", {
     hasChildren: children.length > 0,
     children,
+    // Which children are lists: their items are the cells, not the list.
+    listCells: positionalArgs(call).map(rendersList),
     // Grid was the ONE children-bearing container that never passed
     // `childrenBlock` — the pre-joined form every sibling container supplies
     // (`Stack`/`Group`/`Section`/`Sticky`/`Container`/`Toolbar`).  The `.hbs`
@@ -127,6 +129,32 @@ export function emitGrid(call: ExprIR & { kind: "call" }, ctx: WalkContext, dept
     spanMobile: cols ? spanFor(cols.mobile) : undefined,
   });
 }
+
+/** Whether a child renders one element per item: a `For`, or a `QueryView` whose
+ *  `data:` arm is one. */
+function rendersList(child: ExprIR): boolean {
+  if (child.kind !== "call") return false;
+  if (child.name === "For") return true;
+  const data = child.name === "QueryView" ? namedArgValue(child, "data") : undefined;
+  return data?.kind === "lambda" && data.body !== undefined && rendersList(data.body);
+}
+
+/** The primitives a visitor operates. */
+const CONTROLS: ReadonlySet<string> = new Set([
+  "Action",
+  "Button",
+  "DestroyForm",
+  "Dropdown",
+  "Field",
+  "FileUpload",
+  "LocaleSwitcher",
+  "Modal",
+  "MultilineField",
+  "NumberField",
+  "PasswordField",
+  "SelectField",
+  "Toggle",
+]);
 
 export function emitSection(
   call: ExprIR & { kind: "call" },
@@ -364,6 +392,8 @@ export function emitToolbar(
   const indent = "  ".repeat(depth + 1);
   const closeIndent = "  ".repeat(depth);
   return renderPrimitive(ctx, "primitive-toolbar", {
+    // A toolbar of controls alone has no title side to push them away from.
+    controlsOnly: positionalArgs(call).every((c) => c.kind === "call" && CONTROLS.has(c.name)),
     hasChildren: children.length > 0,
     childrenBlock: children.join(`${ctx.target.interChildSeparator ?? ""}\n${indent}`),
     indent,

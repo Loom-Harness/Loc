@@ -140,7 +140,7 @@ export const WALKER_PRIMITIVE_NAMED_ARGS: Record<string, readonly string[]> = {
   DateDisplay: ["value"],
   EnumBadge: ["value", "color"],
   IdLink: ["of", "id"],
-  FileLink: ["value"],
+  FileLink: ["value", "label"],
   ProvenanceInfo: ["of", "field"],
   Timeline: ["of"],
   Skeleton: ["count", "height"],

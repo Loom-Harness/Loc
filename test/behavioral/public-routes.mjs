@@ -18,6 +18,7 @@
 //
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -33,6 +34,7 @@ const J = JSON.stringify;
 function entrySource(deplDir) {
   return `
 ${MIGRATOR_IMPORT}
+import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
@@ -44,7 +46,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const A1 = "a0000000-0000-4000-8000-000000000001";
 const A2 = "a0000000-0000-4000-8000-000000000002";
 const claims = (id, tenantId) => ({ id, tenantId, permissions: [] });
-const header = (who) => ({ "x-dev-claims": Buffer.from(JSON.stringify(who)).toString("base64") });
+const header = (who) => ({ authorization: bearer(who) });
 
 export async function run() {
   const pglite = new PGlite();
@@ -54,7 +56,7 @@ export async function run() {
   try {
     const db = drizzle(pglite, { schema });
     ${applyMigrationsStmt(deplDir)}
-    booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
+    booted = await bootApp(db, { infra: "in-process" });
     const send = async (method, path, headers = {}, body) => {
       const r = await booted.app.fetch(new Request("http://x" + path, {
         method,
@@ -129,9 +131,9 @@ export async function run() {
       first.status === 201 && !other.text.includes(first.body?.id), { first: first.status, other });
 
     // ---- what a caller sends ------------------------------------------------------
-    const malformed = await get(HELLO, { "x-dev-claims": "not base64 json" });
-    check("dev stub: malformed claims are refused, not read as nobody", malformed.status === 401, malformed);
-    const hook = await send("POST", "/api/hook", { "x-dev-claims": "not base64 json", "x-source": "shop", "content-type": "application/octet-stream" }, "raw");
+    const forged = await get(HELLO, { authorization: "Bearer not.a.token" });
+    check("a token nobody signed is refused, not read as nobody", forged.status === 401, forged);
+    const hook = await send("POST", "/api/hook", { authorization: "Bearer not.a.token", "x-source": "shop", "content-type": "application/octet-stream" }, "raw");
     check("webhook: a route that takes the raw body does not judge the sender's credential", hook.status === 200, hook);
     const traced = await get("/api/traced", { ...ann, "x-trace": "t-1" });
     check("a route that binds another header still knows its caller", traced.body?.text === "ann", traced);
@@ -171,18 +173,18 @@ export async function run() {
       if (token === "down") throw providerUnavailable("http://idp.test", new Error("unreachable"));
       return token === "ann" ? { ...claims("ann", A1), email: null, emailVerified: null } : null;
     });
-    const bearer = (t) => ({ authorization: "Bearer " + t });
-    check("token: a valid one is known", (await hello(bearer("ann"))) === "200 ann", await hello(bearer("ann")));
-    const bad = await get(HELLO, bearer("expired"));
+    const token = (t) => ({ authorization: "Bearer " + t });
+    check("token: a valid one is known", (await hello(token("ann"))) === "200 ann", await hello(token("ann")));
+    const bad = await get(HELLO, token("expired"));
     check("token: one that does not verify answers 401, not as nobody",
       bad.status === 401 && /Bearer/.test(bad.headers["www-authenticate"] ?? ""), bad);
     const near = await get("/api/notices/private");
-    const nearAnn = await get("/api/notices/private", bearer("ann"));
+    const nearAnn = await get("/api/notices/private", token("ann"));
     check("neighbours: a closed route under a public route's path answers nobody 401",
       near.status === 401 && nearAnn.status === 200, { near, nearAnn: nearAnn.status });
     const badCookie = await get(HELLO, { cookie: "session=expired" });
     check("token: so does a dead session cookie", badCookie.status === 401, badCookie);
-    const down = await get(HELLO, bearer("down"));
+    const down = await get(HELLO, token("down"));
     check("token: one that cannot be checked answers 503", down.status === 503, down);
     const around = [];
     for (const path of ["/health", "/ready", "/api/auth/logout"]) around.push((await get(path, { cookie: "session=down" })).status);
@@ -236,6 +238,7 @@ export async function runPublicRoutesChecks() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runPublicRoutesChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;

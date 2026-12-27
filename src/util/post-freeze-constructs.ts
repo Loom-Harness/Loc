@@ -12,6 +12,9 @@ const SORTED = [
   /** `CreateForm { of: …, then: … }`: what the page does after a create,
    *  in place of opening the new record. */
   "arg:createFormThen@ui",
+  /** `FileLink { …, label: … }`: the link's text, in place of the file's own
+   *  name. */
+  "arg:fileLinkLabel@ui",
   /** A `QueryView`'s `forbidden:` arm: what the page shows, in place of
    *  `error:`, when the server refuses the read (403). */
   "arm:forbidden@QueryView",
@@ -96,6 +99,9 @@ const SORTED = [
    *  { page: int  pageSize: int }`): it declares the route's paging parameter
    *  (`pagingControls`, `src/ir/util/paged-run.ts`). */
   "field:pagingControl@queryRecord",
+  /** A folded projection over shared and tenant events: what the shared ones
+   *  write is kept in a table of its own (`src/ir/plan/fold-parts.ts`). */
+  "fold:sharedEvents@projection",
   /** A command a workflow sends whose handler creates or removes a row behind
    *  the aggregate's own `requires`: the handler, and the route it answers,
    *  run that gate (`callGates` at the `request` door,

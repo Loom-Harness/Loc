@@ -10,6 +10,7 @@
 // The deployable platform is substituted per leg.
 system TimerEachTenant {
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org

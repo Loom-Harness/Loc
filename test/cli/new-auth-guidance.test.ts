@@ -103,9 +103,7 @@ describe("ddd new — auth guidance under the denyByDefault language default", (
 
   it("the README's `enforcement: opt` block, pasted as instructed, raises no warning at all", async () => {
     // The onboarding snippet is the first auth config an adopter writes, so it
-    // must be one the compiler accepts silently — in particular it declares an
-    // `audience:`, without which the verifier skips the `aud` check
-    // (`loom.auth-oidc-no-audience`).
+    // must be one the compiler accepts silently.
     const userBlock = (fences[0] ?? "").split("auth {")[0] ?? "";
     const source = withAuth(`${userBlock}${fences[1] ?? ""}`);
     const { model, errors, warnings } = await parseString(source);
