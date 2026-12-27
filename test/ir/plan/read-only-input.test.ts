@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { entrySurface } from "../../../src/ir/plan/entry-surface.js";
-import { readOnlyInputFields } from "../../../src/ir/plan/unknown-input.js";
+import { readOnlyInputFields } from "../../../src/ir/plan/read-only-input.js";
 import { buildLoomModel } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 import { theSystem } from "../../_helpers/system-view.js";

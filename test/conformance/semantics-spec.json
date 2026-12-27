@@ -1447,7 +1447,7 @@
       ],
       "gates": [
         "test/kit/node-known-input.test.ts",
-        "test/ir/plan/unknown-input.test.ts"
+        "test/ir/plan/read-only-input.test.ts"
       ]
     }
   ]

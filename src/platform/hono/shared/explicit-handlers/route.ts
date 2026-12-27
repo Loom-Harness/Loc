@@ -29,9 +29,9 @@ import { aggregateWireMasked } from "../../../../ir/plan/mask-points.js";
 import { outsideEffects } from "../../../../ir/plan/outside-effects.js";
 import { pageMethodName } from "../../../../ir/plan/query-method.js";
 import { entryLimits } from "../../../../ir/plan/rate-limit.js";
+import { readOnlyInputFields } from "../../../../ir/plan/read-only-input.js";
 import { readCall } from "../../../../ir/plan/read-signature.js";
 import { tenantSourceOf } from "../../../../ir/plan/tenant-source.js";
-import { readOnlyInputFields } from "../../../../ir/plan/unknown-input.js";
 import { commitsApart } from "../../../../ir/plan/workflow-sends.js";
 import { pagedReturn } from "../../../../ir/stdlib/generics.js";
 import {

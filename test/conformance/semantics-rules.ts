@@ -1948,7 +1948,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
       "#3868 (owner, 2026-12-27); test/behavioral/unknown-input.mjs asks the booted node app; the frozen backends drop the key",
     ],
     observedBy: ["wire"],
-    gates: ["test/kit/node-known-input.test.ts", "test/ir/plan/unknown-input.test.ts"],
+    gates: ["test/kit/node-known-input.test.ts", "test/ir/plan/read-only-input.test.ts"],
     tier: "behavioral",
   },
 ];
