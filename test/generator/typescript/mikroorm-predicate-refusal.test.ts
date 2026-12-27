@@ -19,6 +19,7 @@ import type {
   ExprIR,
   RetrievalIR,
 } from "../../../src/ir/types/loom-ir.js";
+import { withColumnNaming } from "../../../src/ir/util/column-name.js";
 import { BOOL_T, INT_T, paramRef, thisPropRef } from "../../_helpers/ir-builders.js";
 import { parseString } from "../../_helpers/parse.js";
 
@@ -44,6 +45,11 @@ const retrieval = (where: ExprIR): RetrievalIR => ({
   loadPlan: { kind: "whole" },
 });
 const shopWith = (r: RetrievalIR): EnrichedBoundedContextIR => ({ ...shop, retrievals: [r] });
+/** The body as the emitter of a node deployable writes it. */
+const method = (r: RetrievalIR): string =>
+  withColumnNaming("reference-id", () =>
+    mikroRetrievalMethod(agg, shopWith(r), r, "ItemRow", tail),
+  );
 const tail = () => ["    return [];"];
 
 let agg: EnrichedAggregateIR;
@@ -64,13 +70,7 @@ beforeAll(async () => {
 
 describe("mikroorm: an out-of-subset predicate is refused, never stubbed", () => {
   it("renders an in-subset retrieval as a real query", () => {
-    const m = mikroRetrievalMethod(
-      agg,
-      shopWith(retrieval(inSubset)),
-      retrieval(inSubset),
-      "ItemRow",
-      tail,
-    );
+    const m = method(retrieval(inSubset));
     expect(m).toContain("{ qty: { $gt: n } }");
     expect(m).not.toContain("not yet supported");
   });
@@ -78,13 +78,7 @@ describe("mikroorm: an out-of-subset predicate is refused, never stubbed", () =>
   it("refuses an out-of-subset retrieval as loom.query-emission-invalid", () => {
     let thrown: unknown;
     try {
-      mikroRetrievalMethod(
-        agg,
-        shopWith(retrieval(outOfSubset)),
-        retrieval(outOfSubset),
-        "ItemRow",
-        tail,
-      );
+      method(retrieval(outOfSubset));
     } catch (e) {
       thrown = e;
     }
@@ -94,8 +88,8 @@ describe("mikroorm: an out-of-subset predicate is refused, never stubbed", () =>
   });
 
   it("names the lowering's reason in the refusal", () => {
-    expect(() => mikroFilterOrRefuse(outOfSubset, "currentUser", [])).toThrow(
-      /mikroorm-filter: predicate \(mikroorm: unsupported value 'list' in find\)/,
-    );
+    expect(() =>
+      withColumnNaming("reference-id", () => mikroFilterOrRefuse(outOfSubset, "currentUser", [])),
+    ).toThrow(/mikroorm-filter: predicate \(mikroorm: unsupported value 'list' in find\)/);
   });
 });

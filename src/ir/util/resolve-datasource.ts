@@ -4,7 +4,7 @@
 // Each system declares `dataSource X { for: <ctx>, kind: <state |
 // eventLog | cache>, use: <storage>, … }`.  The
 // emit-time question is: given an aggregate, WHICH dataSource binding
-// carries its per-(context, kind) config (schema, tablePrefix, ttl,
+// carries its per-(context, kind) config (schema, ttl,
 // isolationLevel, readonly)?
 //
 // Rule:
@@ -93,7 +93,8 @@ export interface ResolvedDataSource {
    *  configuration is returned at all.  Either the DSL `schema:` value
    *  verbatim, or `snake(context.name)` when DSL omitted it. */
   schema: string;
-  tablePrefix?: string;
+  /** Never set: a frozen emitter still asks for it. */
+  tablePrefix?: undefined;
   /** The binding's manual `index: [...]` entries — the migration creates each,
    *  so an ORM schema that declares indexes declares them too. */
   manualIndexes?: readonly ManualIndexIR[];
@@ -115,8 +116,7 @@ export function resolveDataSourceConfig(
   return {
     name: ds.name,
     kind: ds.kind,
-    schema: ds.schema ?? snake(ctx.name),
-    tablePrefix: ds.tablePrefix,
+    schema: resolveContextSchema(ctx, sys),
     manualIndexes: ds.manualIndexes,
   };
 }
@@ -137,9 +137,8 @@ export function resolveDataSourceConfig(
  *  the migration DDL and each ORM mapping agree on the qualifier (a
  *  divergence here is a boot break, not a compile error). */
 export function resolveContextSchema(ctx: BoundedContextIR, sys: DeclaredSystemIR): string {
-  const forCtx = sys.dataSources.filter((d) => d.contextName === ctx.name);
-  const ds = forCtx.find((d) => d.kind === "state") ?? forCtx[0];
-  return ds?.schema ?? snake(ctx.name);
+  const state = sys.dataSources.find((d) => d.contextName === ctx.name && d.kind === "state");
+  return state?.schema ?? snake(ctx.name);
 }
 
 /** Effective saving shape for an aggregate's primary read model: the shape its

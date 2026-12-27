@@ -95,7 +95,7 @@ import {
 } from "./history-tables.js";
 import { storedEventReader } from "./stored-event.js";
 /** Per-aggregate dataSource lookup the orchestrator passes in.  Lets
- *  the schema emitter ask "what schema / tablePrefix does THIS
+ *  the schema emitter ask "what schema does THIS
  *  aggregate's storage binding say?" without coupling to the
  *  resolver internals.  Returns `undefined` when the system has no
  *  matching dataSource — the table emits as a plain `pgTable(...)`
@@ -122,8 +122,7 @@ export function renderSchema(
     systemTables: SystemTables;
     /** Per-aggregate dataSource lookup — when present, the schema
      *  emitter routes each table through `pgSchema(...)` (when
-     *  `schema` is set) and prepends `tablePrefix` to the table
-     *  name.  Absent / returns undefined → byte-identical with the
+     *  `schema` is set).  Absent / returns undefined → byte-identical with the
      *  pre-dataSource single-`pgTable(...)` shape.  Join tables and
      *  the audit / provenance tables inherit the schema of the
      *  aggregate they belong to (or stay schemaless when there's no
@@ -171,7 +170,6 @@ export function renderSchema(
     return name;
   };
   const schemaFor = (agg: AggregateIR): string | undefined => registerSchema(lookup?.(agg)?.schema);
-  const prefixFor = (agg: AggregateIR): string | undefined => lookup?.(agg)?.tablePrefix;
   const manualOf = (agg: AggregateIR): ManualIndexIR[] => [
     ...onStoringEntities(lookup?.(agg)?.manualIndexes ?? [], ctx.aggregates),
     ...builtinIndexesOf(agg),
@@ -195,7 +193,6 @@ export function renderSchema(
       continue;
     }
     const schema = schemaFor(agg);
-    const prefix = prefixFor(agg);
     // An abstract base that is NOT a TPH base owns no table.  A TPC
     // (`ownTable`) base is kept in the generation view only so the base-reader
     // pass can emit its polymorphic `find all <Base>` reader — it must not emit
@@ -224,7 +221,7 @@ export function renderSchema(
             ctx,
             enumValues,
             idColumnKeys(part.fields, ctx),
-            { table: partTableName(part), schema, prefix, manual: manualOf(agg) },
+            { table: partTableName(part), schema, manual: manualOf(agg) },
           ),
         );
       }
@@ -232,17 +229,17 @@ export function renderSchema(
       // the shared base table like the parts (the migration builder's TPH
       // branch derives the same tables).
       for (const vc of valueCollectionsFor(agg)) {
-        tables.push(emitValueCollectionTable(vc, owner, ctx, enumValues, { schema, prefix }));
+        tables.push(emitValueCollectionTable(vc, owner, ctx, enumValues, { schema }));
       }
       for (const part of agg.parts) {
         for (const vc of valueCollectionsFor(part)) {
-          tables.push(emitValueCollectionTable(vc, part.name, ctx, enumValues, { schema, prefix }));
+          tables.push(emitValueCollectionTable(vc, part.name, ctx, enumValues, { schema }));
         }
       }
       continue;
     }
     if (isTphBase(agg, ctx.aggregates)) {
-      tables.push(emitTphTable(agg, ctx, enumValues, { schema, prefix, manual: manualOf(agg) }));
+      tables.push(emitTphTable(agg, ctx, enumValues, { schema, manual: manualOf(agg) }));
       continue;
     }
     // Event-sourced (`persistedAs: eventLog`): the aggregate's truth is its
@@ -261,7 +258,6 @@ export function renderSchema(
         emitDocumentTable(agg.name, {
           table: aggregateTableName(agg, ctx.aggregates),
           schema,
-          prefix,
         }),
       );
       continue;
@@ -272,7 +268,6 @@ export function renderSchema(
       tables.push(
         emitEmbeddedTable(agg, ctx, enumValues, indexedColumnsFor(agg, false, ctx), {
           schema,
-          prefix,
           manual: manualOf(agg),
         }),
       );
@@ -284,7 +279,6 @@ export function renderSchema(
         table: aggregateTableName(agg, ctx.aggregates),
         constant: tsHeldTableConst(agg, ctx),
         schema,
-        prefix,
         uniqueOf: agg,
         manual: manualOf(agg),
       }),
@@ -298,7 +292,7 @@ export function renderSchema(
           ctx,
           enumValues,
           idColumnKeys(part.fields, ctx),
-          { table: partTableName(part), schema, prefix, manual: manualOf(agg) },
+          { table: partTableName(part), schema, manual: manualOf(agg) },
         ),
       );
     }
@@ -306,19 +300,19 @@ export function renderSchema(
     // Live in the same schema as the owning aggregate so cross-table
     // FKs stay valid.
     for (const assoc of agg.associations) {
-      tables.push(emitJoinTable(assoc, { schema, prefix }));
+      tables.push(emitJoinTable(assoc, { schema }));
     }
     // Id-less child tables for `<VO>[]` value-object collections — one
     // row per element keyed by (parent_id, ordinal), columns flattened
     // from the value object.  Plain relational shape (portable).
     for (const vc of valueCollectionsFor(agg)) {
-      tables.push(emitValueCollectionTable(vc, agg.name, ctx, enumValues, { schema, prefix }));
+      tables.push(emitValueCollectionTable(vc, agg.name, ctx, enumValues, { schema }));
     }
     for (const part of agg.parts) {
       for (const vc of valueCollectionsFor(part)) {
         // Owner is the PART, not the aggregate — the child table's FK points at
         // the part row (`valueCollectionTableShape(..., partName)` agrees).
-        tables.push(emitValueCollectionTable(vc, part.name, ctx, enumValues, { schema, prefix }));
+        tables.push(emitValueCollectionTable(vc, part.name, ctx, enumValues, { schema }));
       }
     }
   }
@@ -326,12 +320,10 @@ export function renderSchema(
   // table shared by every `persistedAs: eventLog` aggregate and every
   // `eventSourced` workflow of the context, discriminated by `stream_type`.
   // An aggregate's binding fixes the schema, else the workflow schema resolver.
-  let eventLog:
-    | { schema?: string; prefix?: string; tenant?: readonly StreamTenantMetadataField[] }
-    | undefined;
+  let eventLog: { schema?: string; tenant?: readonly StreamTenantMetadataField[] } | undefined;
   for (const agg of ctx.aggregates) {
     if (agg.persistedAs !== "eventLog") continue;
-    eventLog ??= { schema: schemaFor(agg), prefix: prefixFor(agg) };
+    eventLog ??= { schema: schemaFor(agg) };
     // A tenant-scoped stream puts the tenant metadata columns on its log.
     if (isTenantScopedStream(agg)) eventLog.tenant = eventLogTenantMetadata(ctx);
   }
@@ -518,16 +510,12 @@ function emitProjectionTable(
  * only, no order) — and an index on the target FK for the reverse
  * membership query.  No `ordinal` column: deterministic read-back order is
  * a read-time projection (ORDER BY the target FK id), not stored state. */
-function emitJoinTable(
-  assoc: AssociationIR,
-  options: { schema?: string; prefix?: string } = {},
-): string {
+function emitJoinTable(assoc: AssociationIR, options: { schema?: string } = {}): string {
   const tableConst = joinTableConstName(assoc);
   const ownerKey = joinColumnName(assoc.ownerFk);
   const targetKey = joinColumnName(assoc.targetFk);
   const lines: string[] = [];
-  const baseTable = assoc.joinTable;
-  const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
+  const tableName = assoc.joinTable;
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
   lines.push(`export const ${tableConst} = ${tableFactory}("${tableName}", {`);
   lines.push(`  ${ownerKey}: ${drizzleIdColumn(assoc.ownerFk)}.notNull(),`);
@@ -783,12 +771,10 @@ function emitEmbeddedTable(
   indexedColumns: Set<string>,
   options: {
     schema?: string;
-    prefix?: string;
     manual?: readonly ManualIndexIR[];
   } = {},
 ): string {
-  const baseTable = aggregateTableName(agg, ctx.aggregates);
-  const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
+  const tableName = aggregateTableName(agg, ctx.aggregates);
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
   const lines: string[] = [];
   lines.push(`export const ${tsTableConst(agg.name)} = ${tableFactory}("${tableName}", {`);
@@ -894,10 +880,9 @@ function emitWorkflowStateTable(
  *  the MVP — `(stream_id, version)` ordering is all fold-from-zero needs. */
 function emitEventLogTable(
   name: string,
-  options: { schema?: string; prefix?: string; tenant?: readonly StreamTenantMetadataField[] } = {},
+  options: { schema?: string; tenant?: readonly StreamTenantMetadataField[] } = {},
 ): string {
-  const baseTable = eventLogTable(name);
-  const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
+  const tableName = eventLogTable(name);
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
   const constName = `${lowerFirst(name)}Events`;
   return [
@@ -929,10 +914,9 @@ function emitEventLogTable(
 function emitDocumentTable(
   name: string,
   /** `table` is the aggregate's table (`aggregateTableName`). */
-  options: { table: string; schema?: string; prefix?: string },
+  options: { table: string; schema?: string },
 ): string {
-  const baseTable = options.table;
-  const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
+  const tableName = options.table;
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
   return [
     `export const ${tsTableConst(name)} = ${tableFactory}("${tableName}", {`,
@@ -956,10 +940,9 @@ function emitTphTable(
   base: AggregateIR,
   ctx: BoundedContextIR,
   enums: EnumValues,
-  options: { schema?: string; prefix?: string; manual?: readonly ManualIndexIR[] } = {},
+  options: { schema?: string; manual?: readonly ManualIndexIR[] } = {},
 ): string {
-  const baseTable = aggregateTableName(base, ctx.aggregates);
-  const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
+  const tableName = aggregateTableName(base, ctx.aggregates);
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
   const lines: string[] = [];
   lines.push(`export const ${tsTableConst(base.name)} = ${tableFactory}("${tableName}", {`);
@@ -1026,10 +1009,10 @@ function emitValueCollectionTable(
   ownerName: string,
   ctx: BoundedContextIR,
   enums: EnumValues,
-  options: { schema?: string; prefix?: string } = {},
+  options: { schema?: string } = {},
 ): string {
   const vo = findValueObjectInScope(ctx, vc.voName);
-  const tableName = options.prefix ? `${options.prefix}${vc.childTable}` : vc.childTable;
+  const tableName = vc.childTable;
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
   const ownerTableConst = tsTableConst(ownerName);
   const lines: string[] = [];
@@ -1072,13 +1055,11 @@ function emitTable(
     table: string;
     constant?: string;
     schema?: string;
-    prefix?: string;
     uniqueOf?: AggregateIR;
     manual?: readonly ManualIndexIR[];
   },
 ): string {
-  const baseTable = options.table;
-  const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
+  const tableName = options.table;
   const lines: string[] = [];
   // dataSource-driven schema routing: when the owning aggregate's
   // dataSource declares `schema: "tenant_a"`, the table goes through

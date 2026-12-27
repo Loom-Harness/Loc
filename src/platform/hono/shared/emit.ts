@@ -1398,7 +1398,7 @@ export function generateTypeScriptForContexts(
   out.set(NODE_FILES.probeWires, kitFile("node", NODE_FILES.probeWires));
   if (emitProvenance) out.set(NODE_FILES.provenance, PROVENANCE_TS);
   // Per-aggregate dataSource lookup — feeds `pgSchema(...)` /
-  // `<schema>.table(...)` / `tablePrefix` routing in `renderSchema`.
+  // `<schema>.table(...)` routing in `renderSchema`.
   // Returns `undefined` for systems without a matching binding, which
   // falls back to the existing plain `pgTable(...)` shape.
   const resolveDataSource = (agg: import("../../../ir/types/loom-ir.js").AggregateIR) => {

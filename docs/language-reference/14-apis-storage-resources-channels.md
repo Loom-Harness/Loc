@@ -564,7 +564,7 @@ Each optional knob is gated to the kinds / storage types where it's meaningful (
 
 | knob | meaning | guard |
 |---|---|---|
-| `schema` / `tablePrefix` | relational namespace / table-name prefix | relational storage only |
+| `schema` | the database schema of everything the context stores, its event log included; the context's name when omitted | `kind: state`, relational storage only |
 | `keyPrefix` | key-value namespace | redis / inMemory only |
 | `ttl` | cache expiry, a duration literal (`60s`, `5m`, `1h`, `1d`) | `kind: cache` only |
 | `isolationLevel` | `readUncommitted` … `serializable` | relational, non-`cache` |
@@ -609,20 +609,43 @@ resource shopState {
 - The layout can change the API. A `document` or `embedded` aggregate's list read answers a bare array, where a relational one answers the `paged` envelope ([payloads → the implicit list read](../payloads.md#the-implicit-list-read-follows-the-bindings-shape)).
 - The old spellings — `aggregate Cart shape: document { … }`, `abstract aggregate Payment inheritanceUsing: ownTable { … }` and a bare `shape: document` on a binding — are refused (`loom.removed-aggregate-layout-header`, `loom.removed-binding-shape-scalar`). `node scripts/codemod-binding-layout.mjs <files…>` rewrites them: it removes each header clause and adds it to the context's `kind: state` binding (adding the binding when the source has none).
 
+### Column names
+
+A field is stored in a column named after it, in snake case. A field that holds the id of another row (`X id`) is `<name>_id`, with a trailing `Id` of the field name dropped, so `customer: Customer id` and `customerId: Customer id` are both `customer_id`. A value object is one column per member (`price_amount`), and a member that holds an id follows the same rule. A frozen backend keeps the field's name alone (`customer`).
+
+```ddd
+aggregate Order is optimisticallyConcurrent, has crud { customer: Customer id  placedAt: datetime }
+```
+
+```sql
+CREATE TABLE "sales"."orders" (
+  "id" UUID NOT NULL,
+  "customer_id" UUID NOT NULL,
+  "placed_at" TIMESTAMPTZ NOT NULL,
+```
+
+Two members on one column are refused, a field beside a column no field declares included (a part's key to its owner, the tenant of a workflow run):
+
+```ddd
+aggregate Order is optimisticallyConcurrent, has crud { customer: Customer id  customerId: string }
+```
+
+```text
+error loom.column-name-collision: aggregate 'Order': 'customer' and 'customerId' are both stored in column 'customer_id' of 'orders' — …
+```
+
 ### Reserved table names
 
-Table names starting with `_` belong to the generated runtime — its outbox, inbox, timer, migration, seed and idempotency tables. On `platform: node` they carry a `__` prefix and live in a schema named after the deployable (`"api"."__outbox"`), apart from the context's own tables; a frozen backend keeps `_outbox`, `_inbox` and the rest unqualified in `public` ([system tables](../migrations.md#system-tables)). A declaration whose derived table would start with `_`, or a `tablePrefix:` starting with `_`, is refused as `loom.persisted-table-reserved`.
+Table names starting with `_` belong to the generated runtime — its outbox, inbox, timer, migration, seed and idempotency tables. On `platform: node` they carry a `__` prefix and live in a schema named after the deployable (`"api"."__outbox"`), apart from the context's own tables; a frozen backend keeps `_outbox`, `_inbox` and the rest unqualified in `public` ([system tables](../migrations.md#system-tables)). A declaration whose derived table would start with `_` is refused as `loom.persisted-table-reserved`.
 
 ```ddd
 context Billing {
   aggregate _Ledger is optimisticallyConcurrent, has crud { label: string }   // table `_ledgers`
 }
-resource billingState { for: Billing, kind: state, use: primary, tablePrefix: "_b" }
 ```
 
 ```text
 error loom.persisted-table-reserved: context 'Billing': aggregate '_Ledger' persists to table '_ledgers', and table names starting with '_' are reserved for the tables the generated runtime owns (outbox, inbox, timers, migration and seed ledgers). Rename the declaration so its name does not start with '_'.
-error loom.persisted-table-reserved: resource 'billingState': tablePrefix "_b" starts with '_', …
 ```
 
 ### Manual indexes

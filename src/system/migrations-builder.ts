@@ -106,10 +106,12 @@ import type {
 } from "../ir/types/migrations-ir.js";
 import {
   columnNamed,
+  columnNamingOf,
   columnOf,
   leafColumn,
   ownerKeyColumn,
   valueColumn,
+  withColumnNaming,
 } from "../ir/util/column-name.js";
 import { directParentOf } from "../ir/util/containment-parent.js";
 import { contextDatabase, databasesOf } from "../ir/util/databases.js";
@@ -3681,6 +3683,10 @@ function buildMigrationsIn(
   // Chains are keyed by `chainKey` (kind + name): a context and a deployable
   // may share a name.
   const keyOf = (u: MigrationChainUnit): string => chainKey(u.kind, u.name);
+  // A chain's columns are named as the deployable that runs it names them.  One
+  // chain's steps read only tables of its own database, so of its own naming.
+  const inNamingOf = <T>(u: MigrationChainUnit, derive: () => T): T =>
+    withColumnNaming(columnNamingOf(sys.deployables.find((d) => d.name === u.host)), derive);
   const nameOfKey = new Map(chains.map((u) => [keyOf(u), u.name]));
   const ctxModule = new Map<string, string>();
   for (const u of chains) if (u.kind === "context") ctxModule.set(u.name, keyOf(u));
@@ -3816,23 +3822,25 @@ function buildMigrationsIn(
       );
     nextOf.set(
       key,
-      schemaFromModule(
-        u.module,
-        shapeOf,
-        schemaOf,
-        manualIndexesOf,
-        contextSchemaOf,
-        receivesDurable,
-        ownsIntervalTimer,
-        u.kind === "context" ? "context" : "runtime",
-        u.kind === "deployable" && keepsIdempotencyHost(u.host),
-        (ctx) => contextHasOutbox(ctx, hostViewOf(ctx)),
-        systemTablesOfHost(sys, u.host),
-        crossContextRefs,
-        u.kind === "deployable" && keepsSendResultHost(u.host),
-        u.kind === "deployable" && keepsRateLimitHost(u.host),
-        u.kind === "deployable" && keepsUploadHost(u.host),
-        fileIndexesOf,
+      inNamingOf(u, () =>
+        schemaFromModule(
+          u.module,
+          shapeOf,
+          schemaOf,
+          manualIndexesOf,
+          contextSchemaOf,
+          receivesDurable,
+          ownsIntervalTimer,
+          u.kind === "context" ? "context" : "runtime",
+          u.kind === "deployable" && keepsIdempotencyHost(u.host),
+          (ctx) => contextHasOutbox(ctx, hostViewOf(ctx)),
+          systemTablesOfHost(sys, u.host),
+          crossContextRefs,
+          u.kind === "deployable" && keepsSendResultHost(u.host),
+          u.kind === "deployable" && keepsRateLimitHost(u.host),
+          u.kind === "deployable" && keepsUploadHost(u.host),
+          fileIndexesOf,
+        ),
       ),
     );
   }
@@ -3849,7 +3857,9 @@ function buildMigrationsIn(
     const key = keyOf(u);
     const touching: { intent: EnumValueRenameIntentIR; jsonPlaces: string[] }[] = [];
     for (const intent of options.enumValueRenameIntents ?? []) {
-      const jsonPlaces = enumJsonPlaces(u.module, intent.enum, shapeOf, schemaOf, contextSchemaOf);
+      const jsonPlaces = inNamingOf(u, () =>
+        enumJsonPlaces(u.module, intent.enum, shapeOf, schemaOf, contextSchemaOf),
+      );
       if (!moduleStoresEnum(nextOf.get(key)!, intent.enum) && jsonPlaces.length === 0) continue;
       touching.push({ intent, jsonPlaces });
       (
@@ -3880,12 +3890,14 @@ function buildMigrationsIn(
   const tableStepPlans = new Map(
     chains.map((u) => [
       keyOf(u),
-      resolveTableRenames(
-        intentView(u),
-        options.tableRenameIntents ?? [],
-        schemaOf,
-        contextSchemaOf,
-        tableStepEnv,
+      inNamingOf(u, () =>
+        resolveTableRenames(
+          intentView(u),
+          options.tableRenameIntents ?? [],
+          schemaOf,
+          contextSchemaOf,
+          tableStepEnv,
+        ),
       ),
     ]),
   );
@@ -3968,451 +3980,464 @@ function buildMigrationsIn(
     ),
     options.tableRenameIntents ?? [],
   );
-  for (const unit of chains) {
-    const key = keyOf(unit);
-    const m = intentView(unit);
-    let next = nextOf.get(key)!;
-    const baseline = baselineOf.get(key) ?? null;
-    // The baseline this chain's diff runs against: less the tables a move
-    // hands to another chain, plus the ones a move brings in.
-    const leaving = handedOff.get(key);
-    const arriving = received.get(key) ?? [];
-    const staying = (baseline?.tables ?? []).filter((t) => !leaving?.has(qkey(t.schema, t.name)));
-    const following = followRelocations([...staying, ...arriving], relocated);
-    const diffBaseline: SchemaSnapshot | null =
-      leaving === undefined && arriving.length === 0 && !following.changed
-        ? baseline
-        : { ...(baseline ?? { schemaVersion: 1 }), tables: following.tables };
-    // Reshape detection (M-T2.4): a saving-shape or inheritance-strategy flip
-    // is a full-table data move the column diff can't express.  Detect it up
-    // front so it raises the dedicated `loom.migration-shape-change` error (or
-    // takes the safe backup path under --allow-destructive) instead of diffing
-    // as a pile of dropColumn/dropTable under the generic destructive gate.
-    const reshapes = detectReshapes(diffBaseline, next);
-    if (options.holdReshapeBackups) {
-      const held = (diffBaseline?.tables ?? []).filter((t) => isReshapeBackup(t.name));
-      if (held.length > 0) {
-        next = {
-          ...next,
-          tables: [...next.tables, ...held].sort((a, b) => a.name.localeCompare(b.name)),
-        };
+  for (const unit of chains)
+    inNamingOf(unit, () => {
+      const key = keyOf(unit);
+      const m = intentView(unit);
+      let next = nextOf.get(key)!;
+      const baseline = baselineOf.get(key) ?? null;
+      // The baseline this chain's diff runs against: less the tables a move
+      // hands to another chain, plus the ones a move brings in.
+      const leaving = handedOff.get(key);
+      const arriving = received.get(key) ?? [];
+      const staying = (baseline?.tables ?? []).filter((t) => !leaving?.has(qkey(t.schema, t.name)));
+      const following = followRelocations([...staying, ...arriving], relocated);
+      const diffBaseline: SchemaSnapshot | null =
+        leaving === undefined && arriving.length === 0 && !following.changed
+          ? baseline
+          : { ...(baseline ?? { schemaVersion: 1 }), tables: following.tables };
+      // Reshape detection (M-T2.4): a saving-shape or inheritance-strategy flip
+      // is a full-table data move the column diff can't express.  Detect it up
+      // front so it raises the dedicated `loom.migration-shape-change` error (or
+      // takes the safe backup path under --allow-destructive) instead of diffing
+      // as a pile of dropColumn/dropTable under the generic destructive gate.
+      const reshapes = detectReshapes(diffBaseline, next);
+      if (options.holdReshapeBackups) {
+        const held = (diffBaseline?.tables ?? []).filter((t) => isReshapeBackup(t.name));
+        if (held.length > 0) {
+          next = {
+            ...next,
+            tables: [...next.tables, ...held].sort((a, b) => a.name.localeCompare(b.name)),
+          };
+        }
       }
-    }
-    const reshapeTableRenames: ResolvedTableRename[] = [];
-    const reshapeComments: MigrationStep[] = [];
-    const repointedKeys = new Set<string>();
-    // Per-module, because a `destructiveRefusals` sink records a refusal and
-    // derives just that module as if the flag were on.
-    let moduleAllowDestructive = allowDestructive;
-    if (reshapes.length > 0) {
-      if (!moduleAllowDestructive) {
-        const refusal = new MigrationShapeChangeError(
-          m.name,
-          reshapes.map((r) => r.description),
-        );
-        if (!options.destructiveRefusals) throw refusal;
-        options.destructiveRefusals.push(refusal);
-        moduleAllowDestructive = true;
-      }
-      // --allow-destructive: rename each old table to a `__pre_reshape` backup
-      // (kept, NOT dropped) + inject it into `next` so it pairs with its renamed
-      // self instead of dropping; the new shape is created fresh.  The backup
-      // carries no indexes (frees the names the new shape reuses) and no reshape
-      // stamp, so next generation it is a plain dropTable — its cleanup is
-      // destructive-gated.  A TODO recipe marks the data move the operator runs.
-      //
-      // A backed-up child's FK keeps pointing at its (renamed) owner — Postgres
-      // and Ecto carry an FK across a table rename — so the injected copy's
-      // `refTable` names the owner's backup: the snapshot then says what the
-      // database holds, and next generation's FK-ordered cleanup drops the
-      // children before the root backup they reference.
-      const injected: TableShape[] = [];
-      for (const r of reshapes) {
-        const backupOf = new Map(
-          r.backups.map((b) => [qkey(b.schema, b.name), reshapeBackupName(b, diffBaseline)]),
-        );
-        // A backup keeps no key into a live table: it stays until its rows are
-        // copied, and would refuse a delete the running app makes meanwhile.
-        for (const b of r.backups) {
-          const withinBackups = (fk: FKShape): boolean =>
-            backupOf.has(qkey(fk.refSchema ?? b.schema, fk.refTable));
-          const backupName = backupOf.get(qkey(b.schema, b.name))!;
-          reshapeTableRenames.push({ from: b.name, to: backupName, schema: b.schema });
-          for (const fk of b.foreignKeys) {
-            if (withinBackups(fk)) continue;
-            repointedKeys.add(repointKey(b.schema, backupName, fk.column));
+      const reshapeTableRenames: ResolvedTableRename[] = [];
+      const reshapeComments: MigrationStep[] = [];
+      const repointedKeys = new Set<string>();
+      // Per-module, because a `destructiveRefusals` sink records a refusal and
+      // derives just that module as if the flag were on.
+      let moduleAllowDestructive = allowDestructive;
+      if (reshapes.length > 0) {
+        if (!moduleAllowDestructive) {
+          const refusal = new MigrationShapeChangeError(
+            m.name,
+            reshapes.map((r) => r.description),
+          );
+          if (!options.destructiveRefusals) throw refusal;
+          options.destructiveRefusals.push(refusal);
+          moduleAllowDestructive = true;
+        }
+        // --allow-destructive: rename each old table to a `__pre_reshape` backup
+        // (kept, NOT dropped) + inject it into `next` so it pairs with its renamed
+        // self instead of dropping; the new shape is created fresh.  The backup
+        // carries no indexes (frees the names the new shape reuses) and no reshape
+        // stamp, so next generation it is a plain dropTable — its cleanup is
+        // destructive-gated.  A TODO recipe marks the data move the operator runs.
+        //
+        // A backed-up child's FK keeps pointing at its (renamed) owner — Postgres
+        // and Ecto carry an FK across a table rename — so the injected copy's
+        // `refTable` names the owner's backup: the snapshot then says what the
+        // database holds, and next generation's FK-ordered cleanup drops the
+        // children before the root backup they reference.
+        const injected: TableShape[] = [];
+        for (const r of reshapes) {
+          const backupOf = new Map(
+            r.backups.map((b) => [qkey(b.schema, b.name), reshapeBackupName(b, diffBaseline)]),
+          );
+          // A backup keeps no key into a live table: it stays until its rows are
+          // copied, and would refuse a delete the running app makes meanwhile.
+          for (const b of r.backups) {
+            const withinBackups = (fk: FKShape): boolean =>
+              backupOf.has(qkey(fk.refSchema ?? b.schema, fk.refTable));
+            const backupName = backupOf.get(qkey(b.schema, b.name))!;
+            reshapeTableRenames.push({ from: b.name, to: backupName, schema: b.schema });
+            for (const fk of b.foreignKeys) {
+              if (withinBackups(fk)) continue;
+              repointedKeys.add(repointKey(b.schema, backupName, fk.column));
+              reshapeComments.push({
+                op: "sqlExec",
+                sql: renderDropForeignKey(backupName, b.schema, fk.column),
+              });
+            }
+            injected.push({
+              ...b,
+              name: backupName,
+              foreignKeys: b.foreignKeys.filter(withinBackups).map((fk) => ({
+                ...fk,
+                refTable: backupOf.get(qkey(b.schema, fk.refTable))!,
+              })),
+              indexes: [],
+              savingShape: undefined,
+              inheritance: undefined,
+            });
             reshapeComments.push({
-              op: "sqlExec",
-              sql: renderDropForeignKey(backupName, b.schema, fk.column),
+              op: "sqlComment",
+              comment: `TODO reshape (${r.summary}): copy data from ${qualifiedName(b.schema, backupName)} into the new shape (e.g. INSERT … SELECT), then drop the backup with a \`ddd migrate add <name> <file.ddd> --allow-destructive\` of its own`,
             });
           }
-          injected.push({
-            ...b,
-            name: backupName,
-            foreignKeys: b.foreignKeys.filter(withinBackups).map((fk) => ({
-              ...fk,
-              refTable: backupOf.get(qkey(b.schema, fk.refTable))!,
-            })),
-            indexes: [],
-            savingShape: undefined,
-            inheritance: undefined,
-          });
-          reshapeComments.push({
-            op: "sqlComment",
-            comment: `TODO reshape (${r.summary}): copy data from ${qualifiedName(b.schema, backupName)} into the new shape (e.g. INSERT … SELECT), then drop the backup with a \`ddd migrate add <name> <file.ddd> --allow-destructive\` of its own`,
-          });
         }
+        // A SURVIVING table's FK into a reshaped table follows the rename to the
+        // backup too (Postgres and Ecto carry an FK across a table rename), so
+        // every new row it writes would have to reference the backup.  Re-point
+        // it at the new shape's table: drop the constraint by the name Postgres
+        // gives an inline FK (`<table>_<column>_fkey`, every backend's DDL) and
+        // re-add it `NOT VALID` — the stored rows still reference ids the data
+        // move has not copied yet, while every new write is checked against the
+        // new table.  Runs after the new shape is created.
+        const repoints = reshapeFkRepoints(diffBaseline, next, reshapes);
+        reshapeComments.push(...repoints.steps);
+        for (const k of repoints.repointed) repointedKeys.add(k);
+        next = {
+          ...next,
+          tables: [...next.tables, ...injected].sort((a, b) => a.name.localeCompare(b.name)),
+        };
       }
-      // A SURVIVING table's FK into a reshaped table follows the rename to the
-      // backup too (Postgres and Ecto carry an FK across a table rename), so
-      // every new row it writes would have to reference the backup.  Re-point
-      // it at the new shape's table: drop the constraint by the name Postgres
-      // gives an inline FK (`<table>_<column>_fkey`, every backend's DDL) and
-      // re-add it `NOT VALID` — the stored rows still reference ids the data
-      // move has not copied yet, while every new write is checked against the
-      // new table.  Runs after the new shape is created.
-      const repoints = reshapeFkRepoints(diffBaseline, next, reshapes);
-      reshapeComments.push(...repoints.steps);
-      for (const k of repoints.repointed) repointedKeys.add(k);
-      next = {
-        ...next,
-        tables: [...next.tables, ...injected].sort((a, b) => a.name.localeCompare(b.name)),
-      };
-    }
-    // Resolve this module's rename intents to per-table column renames, keyed
-    // by the table's schema-qualified key so the diff can fold them in.  A
-    // rename whose aggregate/context isn't in THIS module is skipped here and
-    // picked up on its owning module's iteration.
-    const renames = resolveRenames(m, options.renameIntents ?? [], schemaOf);
-    // Table steps (renames and moves): a `renameTable` for each of the
-    // target's tables, plus the FK-column renames the cascade implies.  The
-    // column renames join the column-rename list; the table renames feed
-    // `diffSchema` so a renamed or moved table pairs with its new self.
-    const tableRenamePlan = tableStepPlans.get(key)!;
-    const partRenames = partRenamePlan(
-      m,
-      options.renameIntents ?? [],
-      schemaOf,
-      tableStepEnv.recorded,
-    );
-    const allRenames = [...renames, ...tableRenamePlan.columnRenames, ...partRenames.columnRenames];
-    // Backfills (M-T2.3): woven into the policy pass so a NOT-NULL add /
-    // flip with a declared backfill is the safe sequence, not a gate trip.
-    const backfills = resolveBackfills(m, options.backfillIntents ?? [], schemaOf);
-    const rawSteps = withoutRepointedKeys(
-      diffSchema(diffBaseline, next, allRenames, [
-        ...tableRenamePlan.tableRenames,
-        ...reshapeTableRenames,
-        ...listFieldTableRenames(m, options.renameIntents ?? [], schemaOf),
-        ...partRenames.tableRenames,
-        ...namingFixTableRenames(m, next),
-        ...respelledTableRenames(diffBaseline, next),
-      ]),
-      repointedKeys,
-    );
-    const fieldOf = (schema: string | undefined, table: string, column: string) => {
-      for (const ctx of m.contexts) {
-        for (const agg of ctx.aggregates) {
-          if (aggregateTableName(agg, ctx.aggregates) !== table) continue;
-          if (schemaOf(agg, ctx) !== schema) continue;
-          const field = agg.fields.find((f) => columnOf(f) === column);
-          if (field) return `${agg.name}.${field.name}`;
-        }
-      }
-      return undefined;
-    };
-    const sqlOfModule = () =>
-      (options.sqlSteps ?? []).filter((step) => {
-        const mods = blockModules.get(step.migration);
-        if (mods && mods.size > 0) {
-          if (mods.size > 1) {
-            throw new MigrationSqlScopeError(
-              step.migration,
-              [...mods].map((k) => nameOfKey.get(k) ?? k),
-            );
-          }
-          return mods.has(key);
-        }
-        if (contextKeys.length === 1) return contextKeys[0] === key;
-        throw new MigrationSqlScopeError(step.migration, []);
-      });
-    const policy = (allow: boolean, warnings: MigrationWarning[] | undefined) =>
-      applyDestructivePolicy(rawSteps, diffBaseline, {
-        allowDestructive: allow,
-        fieldOf,
-        sqlBefore: () =>
-          sqlOfModule()
-            .filter(
-              (step) =>
-                step.before === true &&
-                !baseline?.appliedDataMigrations?.includes(`${step.migration}#${step.index}`),
-            )
-            .map((step) => step.sql),
-        classifyOnly: options.destructiveRefusals !== undefined,
-        module: m.name,
-        backfills,
-        warnings,
-      });
-    let structuralSteps: MigrationStep[];
-    try {
-      structuralSteps = policy(moduleAllowDestructive, options.warnings);
-    } catch (err) {
-      if (!(err instanceof MigrationDestructiveError) || !options.destructiveRefusals) throw err;
-      options.destructiveRefusals.push(err);
-      // The refused pass already announced its warnings; the re-derivation
-      // would repeat them.
-      structuralSteps = policy(true, undefined);
-    }
-    // After the policy pass: a key between two tables this generation creates
-    // is no change to stored rows.  The frozen backends' renderers have no
-    // `addForeignKey` for one, so their chains keep the inline key.
-    const host = sys.deployables.find((d) => d.name === unit.host);
-    if (host && factsFor(host.platform)?.frozen === false) {
-      structuralSteps = closeForeignKeyCycles(structuralSteps);
-    }
-    // Raw sql steps + ledgered data fix-ups (M-T2.3): emitted exactly once —
-    // the baseline's `appliedDataMigrations` records each emitted key — after
-    // the generation's structural steps, in declaration order.  A
-    // `sql before "…"` step (B-20) is emitted AHEAD of the structural steps
-    // instead — the dedupe a new `unique (…)` index needs to run first.  On a
-    // module's Initial generation there is nothing to precede (none of its
-    // tables exist yet), so `before` keeps the trailing position there — one
-    // rule for every backend, including Ecto's per-table initial layout.
-    const applied = new Set(baseline?.appliedDataMigrations ?? []);
-    const sqlForModule = sqlOfModule();
-    const newData: { key: string; sql: string; before?: boolean }[] = [
-      ...sqlForModule.map((step) => ({
-        key: `${step.migration}#${step.index}`,
-        sql: step.sql,
-        before: step.before === true && baseline !== null,
-      })),
-      ...(routedFixups.get(key) ?? []).map((f) => ({
-        key: f.key,
-        sql: f.sql,
-        before: f.before === true && diffBaseline !== null,
-      })),
-      ...swappedFieldFixups(m, options.renameIntents ?? [], baseline, next, schemaOf),
-    ].filter((d) => !applied.has(d.key));
-    // Enum value renames not yet applied to this module.  On its Initial
-    // generation no row exists to remap, so the step is recorded as applied
-    // with no UPDATE; afterwards it runs ahead of the trailing `sql` steps, so
-    // a raw statement of the same generation already sees the new spelling.
-    const enumRenames = (enumRenamesOf.get(key) ?? []).filter(
-      (r) => !applied.has(enumRenameKey(r.intent)),
-    );
-    const enumKeys = enumRenames.map((r) => enumRenameKey(r.intent));
-    if (baseline !== null) {
-      const firstTrailing = newData.findIndex((d) => !d.before);
-      newData.splice(
-        firstTrailing === -1 ? newData.length : firstTrailing,
-        0,
-        ...enumValueRenameUpdates(
-          next,
-          enumRenames.map((r) => r.intent),
-          applied,
-        ),
-      );
-      for (const { intent, jsonPlaces } of enumRenames) {
-        if (jsonPlaces.length === 0) continue;
-        options.warnings?.push({
-          code: "loom.migration-enum-value-unmigrated",
-          module: m.name,
-          message: diagMessage("loom.migration-enum-value-unmigrated", {
-            module: m.name,
-            enumName: intent.enum,
-            from: intent.from,
-            to: intent.to,
-            where: jsonPlaces.join("\n"),
-          }),
-        });
-      }
-    }
-    const callerCopies =
-      host && factsFor(host.platform)?.frozen === false
-        ? callerCopyRenames(baseline, next)
-        : { steps: [], settled: [] };
-    newData.push(...callerCopies.steps);
-    const toExec = (d: { sql: string }): MigrationStep => ({ op: "sqlExec", sql: d.sql });
-    judgeBlocksAgainstBaseline(
-      m,
-      baseline,
-      options,
-      sqlForModule,
-      (enumRenamesOf.get(key) ?? []).map((r) => r.intent),
-      structuralSteps,
-      markBlock,
-      {
+      // Resolve this module's rename intents to per-table column renames, keyed
+      // by the table's schema-qualified key so the diff can fold them in.  A
+      // rename whose aggregate/context isn't in THIS module is skipped here and
+      // picked up on its owning module's iteration.
+      const renames = resolveRenames(m, options.renameIntents ?? [], schemaOf);
+      // Table steps (renames and moves): a `renameTable` for each of the
+      // target's tables, plus the FK-column renames the cascade implies.  The
+      // column renames join the column-rename list; the table renames feed
+      // `diffSchema` so a renamed or moved table pairs with its new self.
+      const tableRenamePlan = tableStepPlans.get(key)!;
+      const partRenames = partRenamePlan(
+        m,
+        options.renameIntents ?? [],
         schemaOf,
-        contextSchemaOf,
-        tableStepEnv,
-      },
-    );
-    // B-20b — announce a `unique (…)` landing on a populated table, unless the
-    // author already declared a `sql before` step for this generation.
-    if (options.warnings && !newData.some((d) => d.before)) {
-      options.warnings.push(...uniqueOnExistingTableWarnings(structuralSteps, baseline, m.name));
-    }
-    // An enum CHECK losing a member on a populated table is breaking-for-data
-    // unless something says what the stored values become: a not-yet-applied
-    // rename of that value, or any `sql` step of this generation (before the
-    // check or after it — the remapped row satisfies the new check either
-    // way).
-    const remapsBySql = sqlForModule.some((st) => !applied.has(`${st.migration}#${st.index}`));
-    const memberChanges = uncheckedEnumChanges(baseline, next);
-    const uncovered = remapsBySql
-      ? []
-      : [
-          ...enumNarrowings(structuralSteps, baseline, next),
-          ...memberChanges
-            .filter((c) => c.removed.length > 0)
-            .map(
-              (c): EnumNarrowing => ({
-                table: qualifiedName(c.schema, c.table),
-                column: c.column,
-                enumOf: c.enumOf,
-                removed: c.removed,
-                kept: c.kept,
-              }),
-            ),
-        ]
-          .map((n) => ({
-            ...n,
-            removed: n.removed.filter(
-              (v) => !enumRenames.some((r) => r.intent.enum === n.enumOf && r.intent.from === v),
-            ),
-          }))
-          .filter((n) => n.removed.length > 0);
-    if (uncovered.length > 0 && !moduleAllowDestructive) {
-      const offending = structuralSteps.filter(
-        (st) =>
-          st.op === "addCheck" &&
-          uncovered.some(
-            (n) =>
-              n.check === st.check.name && n.table === qualifiedName(st.schema, st.check.table),
-          ),
+        tableStepEnv.recorded,
       );
-      const refusal = new MigrationEnumNarrowedError(m.name, offending, uncovered);
-      if (!options.destructiveRefusals) throw refusal;
-      options.destructiveRefusals.push(refusal);
-    }
-    const pendingSql = sqlForModule
-      .filter((st) => !applied.has(`${st.migration}#${st.index}`))
-      .map((st) => st.sql);
-    const jsonPlan = storedJsonPlan(
-      diffBaseline,
-      next,
-      structuralSteps,
-      resolveRenames(m, options.renameIntents ?? [], schemaOf),
-      enumRenames.map((r) => r.intent),
-      pendingSql,
-    );
-    const sharedPlan = sharedTablePlan(
-      diffBaseline,
-      next,
-      structuralSteps,
-      backfills,
-      (options.tableRenameIntents ?? []).map((ri) => ({ from: ri.from, to: ri.to })),
-      pendingSql,
-    );
-    const steps: MigrationStep[] = stampMembershipTimes(
-      guardActiveMemberships(
-        markConcurrentIndexes(
-          [
-            ...newData.filter((d) => d.before).map(toExec),
-            ...structuralSteps,
-            // A projection new to a recorded chain is filled from current rows.
-            ...(baseline === null || unit.kind !== "context"
-              ? []
-              : [
-                  ...projectionFillSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
-                  ...projectionColumnSteps(
-                    m,
-                    structuralSteps,
-                    options,
-                    allSystemContexts,
-                    schemaOf,
-                  ),
-                ]),
-            ...sharedPlan.steps,
-            ...jsonPlan.steps,
-            ...reshapeComments,
-            ...memberChanges.map(enumMemberComment),
-            ...[...(leaving?.values() ?? [])].map(
-              (comment): MigrationStep => ({ op: "sqlComment", comment }),
+      const allRenames = [
+        ...renames,
+        ...tableRenamePlan.columnRenames,
+        ...partRenames.columnRenames,
+      ];
+      // Backfills (M-T2.3): woven into the policy pass so a NOT-NULL add /
+      // flip with a declared backfill is the safe sequence, not a gate trip.
+      const backfills = resolveBackfills(m, options.backfillIntents ?? [], schemaOf);
+      const rawSteps = withoutRepointedKeys(
+        diffSchema(diffBaseline, next, allRenames, [
+          ...tableRenamePlan.tableRenames,
+          ...reshapeTableRenames,
+          ...listFieldTableRenames(m, options.renameIntents ?? [], schemaOf),
+          ...partRenames.tableRenames,
+          ...namingFixTableRenames(m, next),
+          ...respelledTableRenames(diffBaseline, next),
+        ]),
+        repointedKeys,
+      );
+      const fieldOf = (schema: string | undefined, table: string, column: string) => {
+        for (const ctx of m.contexts) {
+          for (const agg of ctx.aggregates) {
+            if (aggregateTableName(agg, ctx.aggregates) !== table) continue;
+            if (schemaOf(agg, ctx) !== schema) continue;
+            const field = agg.fields.find((f) => columnOf(f) === column);
+            if (field) return `${agg.name}.${field.name}`;
+          }
+        }
+        return undefined;
+      };
+      const sqlOfModule = () =>
+        (options.sqlSteps ?? []).filter((step) => {
+          const mods = blockModules.get(step.migration);
+          if (mods && mods.size > 0) {
+            if (mods.size > 1) {
+              throw new MigrationSqlScopeError(
+                step.migration,
+                [...mods].map((k) => nameOfKey.get(k) ?? k),
+              );
+            }
+            return mods.has(key);
+          }
+          if (contextKeys.length === 1) return contextKeys[0] === key;
+          throw new MigrationSqlScopeError(step.migration, []);
+        });
+      const policy = (allow: boolean, warnings: MigrationWarning[] | undefined) =>
+        applyDestructivePolicy(rawSteps, diffBaseline, {
+          allowDestructive: allow,
+          fieldOf,
+          sqlBefore: () =>
+            sqlOfModule()
+              .filter(
+                (step) =>
+                  step.before === true &&
+                  !baseline?.appliedDataMigrations?.includes(`${step.migration}#${step.index}`),
+              )
+              .map((step) => step.sql),
+          classifyOnly: options.destructiveRefusals !== undefined,
+          module: m.name,
+          backfills,
+          warnings,
+        });
+      let structuralSteps: MigrationStep[];
+      try {
+        structuralSteps = policy(moduleAllowDestructive, options.warnings);
+      } catch (err) {
+        if (!(err instanceof MigrationDestructiveError) || !options.destructiveRefusals) throw err;
+        options.destructiveRefusals.push(err);
+        // The refused pass already announced its warnings; the re-derivation
+        // would repeat them.
+        structuralSteps = policy(true, undefined);
+      }
+      // After the policy pass: a key between two tables this generation creates
+      // is no change to stored rows.  The frozen backends' renderers have no
+      // `addForeignKey` for one, so their chains keep the inline key.
+      const host = sys.deployables.find((d) => d.name === unit.host);
+      if (host && factsFor(host.platform)?.frozen === false) {
+        structuralSteps = closeForeignKeyCycles(structuralSteps);
+      }
+      // Raw sql steps + ledgered data fix-ups (M-T2.3): emitted exactly once —
+      // the baseline's `appliedDataMigrations` records each emitted key — after
+      // the generation's structural steps, in declaration order.  A
+      // `sql before "…"` step (B-20) is emitted AHEAD of the structural steps
+      // instead — the dedupe a new `unique (…)` index needs to run first.  On a
+      // module's Initial generation there is nothing to precede (none of its
+      // tables exist yet), so `before` keeps the trailing position there — one
+      // rule for every backend, including Ecto's per-table initial layout.
+      const applied = new Set(baseline?.appliedDataMigrations ?? []);
+      const sqlForModule = sqlOfModule();
+      const newData: { key: string; sql: string; before?: boolean }[] = [
+        ...sqlForModule.map((step) => ({
+          key: `${step.migration}#${step.index}`,
+          sql: step.sql,
+          before: step.before === true && baseline !== null,
+        })),
+        ...(routedFixups.get(key) ?? []).map((f) => ({
+          key: f.key,
+          sql: f.sql,
+          before: f.before === true && diffBaseline !== null,
+        })),
+        ...swappedFieldFixups(m, options.renameIntents ?? [], baseline, next, schemaOf),
+      ].filter((d) => !applied.has(d.key));
+      // Enum value renames not yet applied to this module.  On its Initial
+      // generation no row exists to remap, so the step is recorded as applied
+      // with no UPDATE; afterwards it runs ahead of the trailing `sql` steps, so
+      // a raw statement of the same generation already sees the new spelling.
+      const enumRenames = (enumRenamesOf.get(key) ?? []).filter(
+        (r) => !applied.has(enumRenameKey(r.intent)),
+      );
+      const enumKeys = enumRenames.map((r) => enumRenameKey(r.intent));
+      if (baseline !== null) {
+        const firstTrailing = newData.findIndex((d) => !d.before);
+        newData.splice(
+          firstTrailing === -1 ? newData.length : firstTrailing,
+          0,
+          ...enumValueRenameUpdates(
+            next,
+            enumRenames.map((r) => r.intent),
+            applied,
+          ),
+        );
+        for (const { intent, jsonPlaces } of enumRenames) {
+          if (jsonPlaces.length === 0) continue;
+          options.warnings?.push({
+            code: "loom.migration-enum-value-unmigrated",
+            module: m.name,
+            message: diagMessage("loom.migration-enum-value-unmigrated", {
+              module: m.name,
+              enumName: intent.enum,
+              from: intent.from,
+              to: intent.to,
+              where: jsonPlaces.join("\n"),
+            }),
+          });
+        }
+      }
+      const callerCopies =
+        host && factsFor(host.platform)?.frozen === false
+          ? callerCopyRenames(baseline, next)
+          : { steps: [], settled: [] };
+      newData.push(...callerCopies.steps);
+      const toExec = (d: { sql: string }): MigrationStep => ({ op: "sqlExec", sql: d.sql });
+      judgeBlocksAgainstBaseline(
+        m,
+        baseline,
+        options,
+        sqlForModule,
+        (enumRenamesOf.get(key) ?? []).map((r) => r.intent),
+        structuralSteps,
+        markBlock,
+        {
+          schemaOf,
+          contextSchemaOf,
+          tableStepEnv,
+        },
+      );
+      // B-20b — announce a `unique (…)` landing on a populated table, unless the
+      // author already declared a `sql before` step for this generation.
+      if (options.warnings && !newData.some((d) => d.before)) {
+        options.warnings.push(...uniqueOnExistingTableWarnings(structuralSteps, baseline, m.name));
+      }
+      // An enum CHECK losing a member on a populated table is breaking-for-data
+      // unless something says what the stored values become: a not-yet-applied
+      // rename of that value, or any `sql` step of this generation (before the
+      // check or after it — the remapped row satisfies the new check either
+      // way).
+      const remapsBySql = sqlForModule.some((st) => !applied.has(`${st.migration}#${st.index}`));
+      const memberChanges = uncheckedEnumChanges(baseline, next);
+      const uncovered = remapsBySql
+        ? []
+        : [
+            ...enumNarrowings(structuralSteps, baseline, next),
+            ...memberChanges
+              .filter((c) => c.removed.length > 0)
+              .map(
+                (c): EnumNarrowing => ({
+                  table: qualifiedName(c.schema, c.table),
+                  column: c.column,
+                  enumOf: c.enumOf,
+                  removed: c.removed,
+                  kept: c.kept,
+                }),
+              ),
+          ]
+            .map((n) => ({
+              ...n,
+              removed: n.removed.filter(
+                (v) => !enumRenames.some((r) => r.intent.enum === n.enumOf && r.intent.from === v),
+              ),
+            }))
+            .filter((n) => n.removed.length > 0);
+      if (uncovered.length > 0 && !moduleAllowDestructive) {
+        const offending = structuralSteps.filter(
+          (st) =>
+            st.op === "addCheck" &&
+            uncovered.some(
+              (n) =>
+                n.check === st.check.name && n.table === qualifiedName(st.schema, st.check.table),
             ),
-            // Recorded so the chain's schema names the key's target where it
-            // now is; without a generation the next diff would replace the key.
-            ...following.comments.map((comment): MigrationStep => ({ op: "sqlComment", comment })),
-            ...newData.filter((d) => !d.before).map(toExec),
-          ],
-          baseline,
+        );
+        const refusal = new MigrationEnumNarrowedError(m.name, offending, uncovered);
+        if (!options.destructiveRefusals) throw refusal;
+        options.destructiveRefusals.push(refusal);
+      }
+      const pendingSql = sqlForModule
+        .filter((st) => !applied.has(`${st.migration}#${st.index}`))
+        .map((st) => st.sql);
+      const jsonPlan = storedJsonPlan(
+        diffBaseline,
+        next,
+        structuralSteps,
+        resolveRenames(m, options.renameIntents ?? [], schemaOf),
+        enumRenames.map((r) => r.intent),
+        pendingSql,
+      );
+      const sharedPlan = sharedTablePlan(
+        diffBaseline,
+        next,
+        structuralSteps,
+        backfills,
+        (options.tableRenameIntents ?? []).map((ri) => ({ from: ri.from, to: ri.to })),
+        pendingSql,
+      );
+      const steps: MigrationStep[] = stampMembershipTimes(
+        guardActiveMemberships(
+          markConcurrentIndexes(
+            [
+              ...newData.filter((d) => d.before).map(toExec),
+              ...structuralSteps,
+              // A projection new to a recorded chain is filled from current rows.
+              ...(baseline === null || unit.kind !== "context"
+                ? []
+                : [
+                    ...projectionFillSteps(
+                      m,
+                      structuralSteps,
+                      options,
+                      allSystemContexts,
+                      schemaOf,
+                    ),
+                    ...projectionColumnSteps(
+                      m,
+                      structuralSteps,
+                      options,
+                      allSystemContexts,
+                      schemaOf,
+                    ),
+                  ]),
+              ...sharedPlan.steps,
+              ...jsonPlan.steps,
+              ...reshapeComments,
+              ...memberChanges.map(enumMemberComment),
+              ...[...(leaving?.values() ?? [])].map(
+                (comment): MigrationStep => ({ op: "sqlComment", comment }),
+              ),
+              // Recorded so the chain's schema names the key's target where it
+              // now is; without a generation the next diff would replace the key.
+              ...following.comments.map(
+                (comment): MigrationStep => ({ op: "sqlComment", comment }),
+              ),
+              ...newData.filter((d) => !d.before).map(toExec),
+            ],
+            baseline,
+          ),
         ),
-      ),
-    );
-    const storageName = findPrimaryStorageBinding(sys, unit.module, unit.host) ?? "";
-    // The version is NOT decided here: it belongs to the migration chain,
-    // which numbers a generation when it is recorded (`migration-chain.ts`).
-    // The derivation only says what changed.
-    const name = baseline === null ? "Initial" : describeMigration(steps);
-    // Applied-data ledger (M-T2.3): carry the baseline's keys and record the
-    // ones this generation emits, so a `sql` step / TPH fix-up runs exactly
-    // once across the chain.
-    const appliedOut = [
-      ...new Set([
-        ...(baseline?.appliedDataMigrations ?? []),
-        ...newData.map((d) => d.key),
-        ...enumKeys,
-        ...callerCopies.settled,
-      ]),
-    ];
-    // Stored events: the log's rows are never rewritten, so a shape under
-    // which an old payload no longer reads is breaking-for-data.
-    const storedNow =
-      unit.kind === "context" ? unit.module.contexts.flatMap(storedEventShapes) : [];
-    const storedWas = (unit.kind === "context" && storedBefore.get(unit.name)) || [];
-    const unreadable = [
-      ...eventCompatibility(storedWas, storedNow),
-      ...((unit.kind === "context" && orphaned.get(unit.name)) || []).map(
-        (s) =>
-          `${s}: its events are in the log, and nothing declared reads them. If it was renamed, add the step \`${s} -> <new name>\` to a migration block`,
-      ),
-    ];
-    if (unreadable.length > 0 && !moduleAllowDestructive) {
-      const refusal = new MigrationStoredEventError(m.name, unreadable);
-      if (!options.destructiveRefusals) throw refusal;
-      options.destructiveRefusals.push(refusal);
-    }
-    const refuse = (
-      code: "loom.migration-stored-json" | "loom.migration-shared-table-rows",
-      changes: readonly string[],
-    ): void => {
-      if (changes.length === 0 || moduleAllowDestructive) return;
-      const refusal = new MigrationStoredRowsError(m.name, code, changes);
-      if (!options.destructiveRefusals) throw refusal;
-      options.destructiveRefusals.push(refusal);
-    };
-    refuse("loom.migration-stored-json", jsonPlan.refusals);
-    refuse("loom.migration-shared-table-rows", sharedPlan.refusals);
-    const stored = recordedStoredEvents(storedWas, storedNow);
-    const streams = unit.kind === "context" ? unit.module.contexts.flatMap(eventStreams) : [];
-    const stamped: SchemaSnapshot = {
-      ...next,
-      ...(appliedOut.length > 0 ? { appliedDataMigrations: appliedOut } : {}),
-      ...(stored.length > 0 ? { storedEvents: stored } : {}),
-      ...(streams.length > 0 ? { eventStreams: streams } : {}),
-    };
-    out.push({
-      chain: unit.kind,
-      module: unit.name,
-      storageName,
-      ...(unit.kind === "context" ? { host: unit.host } : {}),
-      ...(unit.kind === "context" ? contextDatabaseField(sys, unit.host, unit.name) : {}),
-      baseline,
-      next: stamped,
-      steps,
-      name,
+      );
+      const storageName = findPrimaryStorageBinding(sys, unit.module, unit.host) ?? "";
+      // The version is NOT decided here: it belongs to the migration chain,
+      // which numbers a generation when it is recorded (`migration-chain.ts`).
+      // The derivation only says what changed.
+      const name = baseline === null ? "Initial" : describeMigration(steps);
+      // Applied-data ledger (M-T2.3): carry the baseline's keys and record the
+      // ones this generation emits, so a `sql` step / TPH fix-up runs exactly
+      // once across the chain.
+      const appliedOut = [
+        ...new Set([
+          ...(baseline?.appliedDataMigrations ?? []),
+          ...newData.map((d) => d.key),
+          ...enumKeys,
+          ...callerCopies.settled,
+        ]),
+      ];
+      // Stored events: the log's rows are never rewritten, so a shape under
+      // which an old payload no longer reads is breaking-for-data.
+      const storedNow =
+        unit.kind === "context" ? unit.module.contexts.flatMap(storedEventShapes) : [];
+      const storedWas = (unit.kind === "context" && storedBefore.get(unit.name)) || [];
+      const unreadable = [
+        ...eventCompatibility(storedWas, storedNow),
+        ...((unit.kind === "context" && orphaned.get(unit.name)) || []).map(
+          (s) =>
+            `${s}: its events are in the log, and nothing declared reads them. If it was renamed, add the step \`${s} -> <new name>\` to a migration block`,
+        ),
+      ];
+      if (unreadable.length > 0 && !moduleAllowDestructive) {
+        const refusal = new MigrationStoredEventError(m.name, unreadable);
+        if (!options.destructiveRefusals) throw refusal;
+        options.destructiveRefusals.push(refusal);
+      }
+      const refuse = (
+        code: "loom.migration-stored-json" | "loom.migration-shared-table-rows",
+        changes: readonly string[],
+      ): void => {
+        if (changes.length === 0 || moduleAllowDestructive) return;
+        const refusal = new MigrationStoredRowsError(m.name, code, changes);
+        if (!options.destructiveRefusals) throw refusal;
+        options.destructiveRefusals.push(refusal);
+      };
+      refuse("loom.migration-stored-json", jsonPlan.refusals);
+      refuse("loom.migration-shared-table-rows", sharedPlan.refusals);
+      const stored = recordedStoredEvents(storedWas, storedNow);
+      const streams = unit.kind === "context" ? unit.module.contexts.flatMap(eventStreams) : [];
+      const stamped: SchemaSnapshot = {
+        ...next,
+        ...(appliedOut.length > 0 ? { appliedDataMigrations: appliedOut } : {}),
+        ...(stored.length > 0 ? { storedEvents: stored } : {}),
+        ...(streams.length > 0 ? { eventStreams: streams } : {}),
+      };
+      out.push({
+        chain: unit.kind,
+        module: unit.name,
+        storageName,
+        ...(unit.kind === "context" ? { host: unit.host } : {}),
+        ...(unit.kind === "context" ? contextDatabaseField(sys, unit.host, unit.name) : {}),
+        baseline,
+        next: stamped,
+        steps,
+        name,
+      });
     });
-  }
   for (const [block, e] of blockSpent) {
     if (!e.judged || e.live) continue;
     options.warnings?.push({

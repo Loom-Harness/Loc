@@ -69,6 +69,15 @@ describe("loom.datasource-unused in a context with no aggregate", () => {
     expect(await raised(model(fold, "st"), UNUSED)).toEqual([]);
   });
 
+  it("does not call the resource that names the context's schema unused", async () => {
+    const named = model(NOTIFY, "st, mail").replace(
+      /(resource st \{[^}]*?)\s*\}/,
+      '$1, schema: "zz" }',
+    );
+    expect(named).toContain('schema: "zz"');
+    expect(await raised(named, UNUSED)).toEqual([]);
+  });
+
   it("does not call the event log of an event-sourced workflow unused", async () => {
     const es = `${TICK} event Kept { key: O.A id } workflow W persistedAs: eventLog { key: O.A id  n: int  create(e: Tick) by e.key { emit Kept { key: e.key } } apply(k: Kept) { n := 1 } }`;
     const got = await raised(model(es, "st, log"), UNUSED);

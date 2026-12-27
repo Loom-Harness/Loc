@@ -344,7 +344,7 @@ describe.skipIf(!ENABLED)("migration-chain gate — a model's changes over store
         {
           name: "reference-and-unique",
           edit: [["label: string }", "label: string  owner: Shopper id?  unique (label) }"]],
-          insert: `UPDATE shop.baskets SET owner = '${ID(1)}'`,
+          insert: `UPDATE shop.baskets SET owner_id = '${ID(1)}'`,
           holds: [["SELECT count(*) FROM pg_index WHERE NOT indisvalid", "0"]],
         },
         {
@@ -357,7 +357,7 @@ describe.skipIf(!ENABLED)("migration-chain gate — a model's changes over store
           ],
           refused: { message: /DROP COLUMN shop\.baskets\.label/, answer: "--allow-destructive" },
           holds: [
-            ["SELECT c.first FROM shop.baskets b JOIN shop.clients c ON c.id = b.owner", "Lee"],
+            ["SELECT c.first FROM shop.baskets b JOIN shop.clients c ON c.id = b.owner_id", "Lee"],
           ],
         },
       ],

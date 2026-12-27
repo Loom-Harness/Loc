@@ -1589,7 +1589,7 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
     const entities = files.get("api/host/entities.ts")!;
     expect(entities).toContain("export class OrderFulfillmentRow {");
     expect(entities).toContain('tableName: "order_fulfillments"');
-    expect(entities).toContain('orderId: { type: "string", primary: true }');
+    expect(entities).toContain('orderId: { type: "string", primary: true, fieldName: "order_id" }');
     expect(entities).toContain('attempts: { type: "integer" }');
   });
 

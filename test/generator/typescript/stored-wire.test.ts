@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { storedWire } from "../../../src/generator/typescript/instance-wire.js";
 import type { BoundedContextIR, TypeIR } from "../../../src/ir/types/loom-ir.js";
+import { withColumnNaming } from "../../../src/ir/util/column-name.js";
 
 const prim = (name: string): TypeIR => ({ kind: "primitive", name }) as TypeIR;
 const ctx = {
@@ -26,7 +27,9 @@ const box = { kind: "valueobject", name: "Box" } as TypeIR;
 
 /** What the emitted expression answers for `row`. */
 function read(type: TypeIR, optional: boolean, row: Record<string, unknown>): unknown {
-  const js = storedWire("f", type, optional, true, ctx, 'unset("f")').replaceAll(" as Date", "");
+  const js = withColumnNaming("reference-id", () =>
+    storedWire("f", type, optional, true, ctx, 'unset("f")'),
+  ).replaceAll(" as Date", "");
   const unset = (member: string): never => {
     throw new Error(`no ${member}`);
   };

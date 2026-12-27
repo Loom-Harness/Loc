@@ -1238,8 +1238,8 @@ export async function runReshapeFkGate(): Promise<void> {
       pg,
       "reshapefk",
       `INSERT INTO "ord"."owners" ("id", "name") VALUES ('${owner}', 'Ann'); ` +
-        `INSERT INTO "ord"."carts" ("id", "label", "owner", "row_version") VALUES ('${oldCart}', 'old', '${owner}', 1); ` +
-        `INSERT INTO "ord"."orders" ("id", "code", "cart", "row_version") ` +
+        `INSERT INTO "ord"."carts" ("id", "label", "owner_id", "row_version") VALUES ('${oldCart}', 'old', '${owner}', 1); ` +
+        `INSERT INTO "ord"."orders" ("id", "code", "cart_id", "row_version") ` +
         `VALUES ('22222222-2222-4222-8222-222222222222', 'O-1', '${oldCart}', 1)`,
     );
 
@@ -1277,7 +1277,7 @@ export async function runReshapeFkGate(): Promise<void> {
       pg,
       "reshapefk",
       `INSERT INTO "ord"."carts" ("id", "data", "row_version") VALUES ('${newCart}', '{"label":"new"}', 1); ` +
-        `INSERT INTO "ord"."orders" ("id", "code", "cart", "spare", "row_version") ` +
+        `INSERT INTO "ord"."orders" ("id", "code", "cart_id", "spare_id", "row_version") ` +
         `VALUES ('44444444-4444-4444-8444-444444444444', 'O-2', '${newCart}', '${newCart}', 1)`,
     );
     expect(psql(pg, "reshapefk", `SELECT count(*) FROM "ord"."orders"`)).toBe("2");
@@ -1296,7 +1296,7 @@ export async function runReshapeFkGate(): Promise<void> {
       pg,
       "reshapefk",
       `INSERT INTO "ord"."carts" ("id", "data", "row_version") ` +
-        `SELECT "id", jsonb_build_object('label', "label", 'owner', "owner"), "row_version" FROM "ord"."carts__pre_reshape"`,
+        `SELECT "id", jsonb_build_object('label', "label", 'owner', "owner_id"), "row_version" FROM "ord"."carts__pre_reshape"`,
     );
     release(v2, "drop-backup");
     expect(psql(pg, "reshapefk", `SELECT to_regclass('"ord"."carts__pre_reshape"') IS NULL`)).toBe(
@@ -1326,7 +1326,7 @@ export async function runFkToggleGate(): Promise<void> {
     psql(
       pg,
       "fktoggle",
-      `SELECT count(*) FROM pg_constraint WHERE conname IN ('orders_product_fkey', 'orders_depot_fkey')`,
+      `SELECT count(*) FROM pg_constraint WHERE conname IN ('orders_product_id_fkey', 'orders_depot_id_fkey')`,
     );
   const record = (name: string, src: string, flags = ""): string => {
     const dddPath = path.join(tree, "app.ddd");
@@ -1372,7 +1372,7 @@ export async function runFkToggleGate(): Promise<void> {
       "fktoggle",
       `INSERT INTO "catalog"."products" ("id", "name", "row_version") VALUES ('${lamp}', 'Lamp', 1); ` +
         `INSERT INTO "ordering"."depots" ("id", "name", "row_version") VALUES ('${lamp}', 'Hull', 1); ` +
-        `INSERT INTO "ordering"."orders" ("id", "item", "product", "depot", "row_version") ` +
+        `INSERT INTO "ordering"."orders" ("id", "item", "product_id", "depot_id", "row_version") ` +
         `VALUES ('22222222-2222-4222-8222-222222222222', 'o1', '${lamp}', '${lamp}', 1)`,
     );
 
@@ -1389,7 +1389,7 @@ export async function runFkToggleGate(): Promise<void> {
     psql(
       pg,
       "fktoggle",
-      `INSERT INTO "ordering"."orders" ("id", "item", "product", "depot", "row_version") VALUES ` +
+      `INSERT INTO "ordering"."orders" ("id", "item", "product_id", "depot_id", "row_version") VALUES ` +
         `('33333333-3333-4333-8333-333333333333', 'o2', '99999999-9999-4999-8999-999999999999', '${lamp}', 1), ` +
         `('44444444-4444-4444-8444-444444444444', 'o3', '${lamp}', '99999999-9999-4999-8999-999999999999', 1)`,
     );

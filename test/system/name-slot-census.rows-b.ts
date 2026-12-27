@@ -75,7 +75,6 @@ export const ROWS_B: Record<string, SlotRow> = {
   "Resource.schema": {
     free: "the database schema name a resource lives in, a literal for the driver",
   },
-  "Resource.tablePrefix": { free: "a table-name prefix string a resource prepends to its tables" },
 
   "OnDecl.param": { binds: "the reactor's event parameter, a local name for the body" },
   "ProjectionOn.param": { binds: "the fold's event parameter, a local name for the body" },

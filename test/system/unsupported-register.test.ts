@@ -536,8 +536,11 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  would hide a disclosure the model is refused (#8376).
  *  `loom.audit-store-persistence-unsupported`: Drizzle keeps two contexts' audit
  *  stores apart by schema, and MikroORM's entities name no schema (#4551).
+ *
+ *  15 -> 14: `loom.mikroorm-unsupported` left.  Its last refusal was a table
+ *  prefix, which the language no longer has.
  */
-const MAX_OPEN_GAPS = 15;
+const MAX_OPEN_GAPS = 14;
 
 /** Exact count of `seam` rows.  Changes only for a reviewed reason: a gate
  *  deleted (down), a new target registered that turns a seam back into a live

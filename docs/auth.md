@@ -1237,7 +1237,7 @@ policy { allow share on Category when currentUser.role == manager }
 -- sits in the category's own tenant, read while the grantee operates in that tenant
 WHERE c.tenant_id = $tenant
    OR EXISTS (SELECT 1 FROM category_shares s
-              WHERE s.category = c.id AND s.tenant_id = c.tenant_id AND NOT s.revoked
+              WHERE s.category_id = c.id AND s.tenant_id = c.tenant_id AND NOT s.revoked
                 AND s.user = $user AND s.tenant_id = $tenant
                 AND <CategoryShare's own read scope>)
 ```

@@ -68,7 +68,7 @@ describe("a folded projection added to a recorded chain", () => {
   it("is recorded with the copy of the source's rows", async () => {
     const chain = await record(await v1(), model({ projection: BOARD, step: FILL }), "board");
     expect(sqlOf(chain)).toEqual([
-      'INSERT INTO "sales"."order_board" ("order", "total") SELECT "id", ("total" * 2) FROM "sales"."order" WHERE ("total" > 0)',
+      'INSERT INTO "sales"."order_board" ("order_id", "total") SELECT "id", ("total" * 2) FROM "sales"."order" WHERE ("total" > 0)',
     ]);
   });
 
@@ -91,7 +91,7 @@ describe("a folded projection added to a recorded chain", () => {
     const tenant = { tenancy: true } as const;
     const base = await record(EMPTY_CHAIN, model(tenant), "initial");
     const chain = await record(base, model({ ...tenant, projection: BOARD, step: FILL }), "board");
-    expect(sqlOf(chain)[0]).toContain('("order", "total", "tenant_id") SELECT');
+    expect(sqlOf(chain)[0]).toContain('("order_id", "total", "tenant_id") SELECT');
     expect(sqlOf(chain)[0]).toContain('"tenant_id" FROM "sales"."order"');
   });
 });
@@ -185,7 +185,7 @@ describe("a field added to a folded projection a chain already records", () => {
       "OrderBoard := from Order as o where o.total > 0 select order = o.id, total = o.total, label = null, seen = o.total * 2, ref = o.ref, stamped = now(), note = o.ref",
     );
     const from =
-      'FROM "sales"."order" AS "__src" WHERE ("id") = "sales"."order_board"."order" AND (("total" > 0))';
+      'FROM "sales"."order" AS "__src" WHERE ("id") = "sales"."order_board"."order_id" AND (("total" > 0))';
     expect(sql).toContain(
       `UPDATE "sales"."order_board" SET "seen" = (SELECT ("total" * 2) ${from} LIMIT 1) WHERE EXISTS (SELECT 1 ${from})`,
     );

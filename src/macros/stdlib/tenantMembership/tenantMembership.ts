@@ -609,7 +609,7 @@ export default defineMacro({
         workflowDecl(
           n.founding,
           [
-            field("tenant", idRef(ctx.facts.tenancyRegistry)),
+            field("founded", idRef(ctx.facts.tenancyRegistry)),
             workflowCreate(
               [param("e", namedType(event))],
               [

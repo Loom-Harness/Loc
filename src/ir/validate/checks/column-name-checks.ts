@@ -1,0 +1,212 @@
+// -------------------------------------------------------------------------
+// Column name collisions (`loom.column-name-collision`).
+//
+// A field's column is derived from its name and type (`column-name.ts`): a
+// reference `customer: Customer id` is `customer_id`, and so is `customerId`,
+// whatever its type.  Beside the fields a table holds columns no field declares:
+// the row's `id`, a part's key to the row that contains it, the tenant of a
+// workflow run or of a fold's row.  Two members on one column make a migration
+// that creates it twice, or one member that reads the other's value, so the pair
+// is refused and both are named.
+//
+// The names are asked for as the deployable that hosts the context names them.
+// `test/ir/column-name-collision.test.ts` holds the columns listed here against
+// the ones the migration builder derives.
+// -------------------------------------------------------------------------
+
+import { diagMessage } from "../../../diagnostics/messages.js";
+import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
+import { workflowStateTableName } from "../../../util/naming.js";
+import { tableNameFor } from "../../../util/storage-names.js";
+import { foldTenancyFor } from "../../enrich/fold-tenancy.js";
+import { contextHosts } from "../../plan/migration-chains.js";
+import { workflowInstanceRowScope } from "../../plan/route-scope.js";
+import { voLeaves } from "../../plan/value-object-columns.js";
+import { hasStateRow } from "../../plan/workflow-sets.js";
+import type {
+  EnrichedAggregateIR,
+  EnrichedBoundedContextIR,
+  EnrichedLoomModel,
+  FieldIR,
+} from "../../types/loom-ir.js";
+import { isMaterializedProjection } from "../../types/loom-ir.js";
+import type { OriginRef } from "../../types/origin.js";
+import {
+  columnNamingOf,
+  columnOf,
+  ownerKeyColumn,
+  valueColumn,
+  withColumnNaming,
+} from "../../util/column-name.js";
+import { directParentName } from "../../util/containment-parent.js";
+import { isTphBase, isTphConcrete, tphConcretesOf } from "../../util/inheritance.js";
+import { isRefCollectionType } from "../../util/ref-collection.js";
+import { isValueCollectionType, valueCollectionsFor } from "../../util/value-collections.js";
+import type { LoomDiagnostic } from "./diagnostic.js";
+
+/** A column of a table and what puts it there (`'customer'`, `the row's id`). */
+interface Column {
+  readonly column: string;
+  readonly member: string;
+}
+
+export interface TableColumns {
+  readonly table: string;
+  /** The declaration in the message: `aggregate 'Order'`. */
+  readonly owner: string;
+  readonly declaredName: string;
+  readonly columns: readonly Column[];
+  readonly origin?: OriginRef;
+}
+
+const ROW_ID: Column = { column: "id", member: "the row's own id" };
+
+/** The columns the tables of `ctx` hold, a table each. */
+export function tableColumnsOf(ctx: EnrichedBoundedContextIR): TableColumns[] {
+  const pool = ctx.aggregates;
+  const out: TableColumns[] = [];
+  /** The columns of `fields`; `lists` are stored on the row in the embedded shape. */
+  const fieldColumns = (fields: readonly FieldIR[], lists: boolean): Column[] =>
+    fields.flatMap((f): Column[] => {
+      if (!lists && (isRefCollectionType(f.type) || isValueCollectionType(f.type))) return [];
+      const lineage = f.provenanced
+        ? [{ column: `${valueColumn(f.name)}_provenance`, member: `the lineage of '${f.name}'` }]
+        : [];
+      const leaves = voLeaves(f.name, f.type, ctx);
+      const own =
+        leaves.length > 0
+          ? leaves.map((l) => ({ column: l.column, member: `'${[f.name, ...l.path].join(".")}'` }))
+          : [{ column: columnOf(f), member: `'${f.name}'` }];
+      return [...own, ...lineage];
+    });
+  const lists = (agg: EnrichedAggregateIR, owner: { name: string; fields: readonly FieldIR[] }) => {
+    for (const vc of valueCollectionsFor(owner)) {
+      out.push({
+        table: vc.childTable,
+        owner: `the rows of '${owner.name}.${vc.fieldName}'`,
+        declaredName: `${owner.name}.${vc.fieldName}`,
+        columns: [
+          { column: vc.parentFk, member: `the key of its '${owner.name}'` },
+          { column: "ordinal", member: "its place in the list" },
+          ...voLeaves("", { kind: "valueobject", name: vc.voName }, ctx).map((l) => ({
+            column: l.column,
+            member: `'${l.path.join(".")}'`,
+          })),
+        ],
+        origin: agg.origin,
+      });
+    }
+  };
+  for (const agg of pool) {
+    if (keepsRowsInRuntimeTable(agg) || agg.persistedAs === "eventLog") continue;
+    const shape = agg.savingShape ?? "relational";
+    if (shape === "document" || (agg.isAbstract && !isTphBase(agg, pool))) continue;
+    if (!isTphConcrete(agg, pool)) {
+      const shared = isTphBase(agg, pool);
+      // A subtype's fields sit in its root's table.  Two subtypes that declare the
+      // same name share its column by design.
+      const fields = [agg, ...(shared ? tphConcretesOf(agg, pool) : [])].flatMap((a) => a.fields);
+      const own = fields.filter((f, i) => fields.findIndex((g) => g.name === f.name) === i);
+      out.push({
+        table: tableNameFor(agg.name),
+        owner: `aggregate '${agg.name}'`,
+        declaredName: agg.name,
+        columns: [
+          ROW_ID,
+          ...(shared ? [{ column: "kind", member: "the row's subtype" }] : []),
+          ...fieldColumns(own, shape === "embedded"),
+          ...(shape === "embedded"
+            ? agg.contains.map((c) => ({ column: valueColumn(c.name), member: `'${c.name}'` }))
+            : []),
+        ],
+        origin: agg.origin,
+      });
+    }
+    if (shape === "embedded" || agg.isAbstract) continue;
+    lists(agg, agg);
+    const root = isTphConcrete(agg, pool)
+      ? (pool.find((b) => isTphBase(b, pool) && tphConcretesOf(b, pool).includes(agg)) ?? agg)
+      : agg;
+    for (const part of agg.parts) {
+      const parent = directParentName(agg, part.name, root.name);
+      out.push({
+        table: tableNameFor(part.name),
+        owner: `entity '${part.name}' of aggregate '${agg.name}'`,
+        declaredName: part.name,
+        columns: [
+          ROW_ID,
+          { column: ownerKeyColumn(parent), member: `the key of its '${parent}'` },
+          ...fieldColumns(part.fields, false),
+        ],
+        origin: agg.origin,
+      });
+      lists(agg, part);
+    }
+  }
+  for (const wf of ctx.workflows) {
+    if (!hasStateRow(wf)) continue;
+    const scope = workflowInstanceRowScope(wf);
+    out.push({
+      table: workflowStateTableName(wf.name),
+      owner: `workflow '${wf.name}'`,
+      declaredName: wf.name,
+      columns: [
+        ...(scope ? [{ column: scope.column, member: "the tenant the run belongs to" }] : []),
+        ...fieldColumns(wf.stateFields ?? [], true),
+      ],
+      origin: wf.origin,
+    });
+  }
+  for (const proj of ctx.projections) {
+    if (!isMaterializedProjection(proj)) continue;
+    out.push({
+      table: tableNameFor(proj.name),
+      owner: `projection '${proj.name}'`,
+      declaredName: proj.name,
+      columns: [
+        ...(foldTenancyFor(proj)?.metadata ?? []).map((m) => ({
+          column: m.column,
+          member: "the tenant the row belongs to",
+        })),
+        ...fieldColumns(proj.stateFields, true),
+      ],
+      origin: proj.origin,
+    });
+  }
+  return out;
+}
+
+export function validateColumnNameCollisions(
+  loom: EnrichedLoomModel,
+  diags: LoomDiagnostic[],
+): void {
+  for (const sys of loom.systems) {
+    const hosts = contextHosts(sys);
+    for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {
+      const host = sys.deployables.find((d) => d.name === hosts.get(ctx.name));
+      for (const t of withColumnNaming(columnNamingOf(host), () => tableColumnsOf(ctx))) {
+        const first = new Map<string, string>();
+        for (const { column, member } of t.columns) {
+          const taken = first.get(column);
+          if (taken === undefined) {
+            first.set(column, member);
+            continue;
+          }
+          diags.push({
+            severity: "error",
+            code: "loom.column-name-collision",
+            message: diagMessage("loom.column-name-collision", {
+              owner: t.owner,
+              first: taken,
+              second: member,
+              column,
+              table: t.table,
+            }),
+            source: `${ctx.name}/${t.declaredName}`,
+            origin: t.origin,
+          });
+        }
+      }
+    }
+  }
+}

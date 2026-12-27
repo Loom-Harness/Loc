@@ -7,8 +7,8 @@
 
 import { describe, expect, it } from "vitest";
 import { loweredEvent } from "../../src/ir/types/lowered.js";
-import { schemaFromModule } from "../../src/system/migrations-builder.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { schemaFromModule } from "../_helpers/live-schema.js";
 import { theSystem } from "../_helpers/system-view.js";
 
 const TENANCY_SOURCE = `

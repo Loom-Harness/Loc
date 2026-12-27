@@ -7,7 +7,7 @@
 //
 // Generated code carries no tool name (docs/decisions/D-NO-TOOL-NAME.md).  A
 // runtime-owned table takes the reserved `_` prefix; a user declaration whose
-// derived table (or `tablePrefix:`) starts with `_` is refused as
+// derived table starts with `_` is refused as
 // `loom.persisted-table-reserved`, so none of these can collide with a model's
 // own table.  Every emitter, the migration builder and the test-reset handler
 // read the names from here; `test/system/runtime-table-name-census.test.ts`

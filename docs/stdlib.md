@@ -206,7 +206,7 @@ language: an authored declaration with one of them is refused with
 
 - Built-in types: `File`, `AuditEntry`, `bytes`, `ParseError`.
 - Built-in declarations: `ParseTarget`, `ParseFailure`, `TextParser` (the text parse service, seen by a
-  context that parses text), `ShareGranteeKind` (`enum { Org, User }`,
+  context that parses text), `ShareGranteeKind` (`enum { Partner, User }`,
   a share's grantee kind, seen by a context holding an aggregate `has sharing`),
   `CanResult` (`payload { allowed: bool }`, what a permission query answers) and
   `QueueStats` (`payload { depth: int, consumers: int }`, what a queue's `stats()` answers).

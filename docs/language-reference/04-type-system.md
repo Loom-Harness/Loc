@@ -608,10 +608,10 @@ aggregate Order is optimisticallyConcurrent {
 The reference is a `UUID` column with an FK constraint and an index:
 
 ```sql
-"customer" UUID NOT NULL,
-FOREIGN KEY ("customer") REFERENCES "orders"."customers" ON DELETE RESTRICT
+"customer_id" UUID NOT NULL,
+FOREIGN KEY ("customer_id") REFERENCES "orders"."customers" ON DELETE RESTRICT
 -- …
-CREATE INDEX "orders_customer_idx" ON "orders"."orders" ("customer");
+CREATE INDEX "orders_customer_id_idx" ON "orders"."orders" ("customer_id");
 ```
 
 The host member is a wrapped id, not a raw `Guid`/`UUID`:
@@ -620,7 +620,7 @@ The host member is a wrapped id, not a raw `Guid`/`UUID`:
 == node
 ```ts
 // <context>/schema.ts — plain uuid column; the id branding lives in the domain layer
-customer: uuid("customer").notNull(),
+customer: uuid("customer_id").notNull(),
 // <context>/order.repository.ts rehydrates it: customer: Ids.CustomerId(root.customer)
 ```
 == dotnet

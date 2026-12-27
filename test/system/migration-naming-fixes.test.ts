@@ -107,7 +107,7 @@ describe("D13a — saga table name for an already-plural `-ies` workflow", () =>
 describe("D13b — no plain index beside a unique one on the same columns", () => {
   it("a fresh project emits only the unique index on `r2s(p)`", async () => {
     const [m] = contextDeltas(await sys(), chainStore(await sys()));
-    expect(indexNames(m!.next, "r2s")).toEqual(["r2s_p_uq"]);
+    expect(indexNames(m!.next, "r2s")).toEqual(["r2s_p_id_uq"]);
   });
 });
 

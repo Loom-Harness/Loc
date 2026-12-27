@@ -204,7 +204,16 @@ function columnsForType(
       return [{ prop, mikroType: "string", tsType, nullable, primary: false }];
     }
     case "id":
-      return [{ prop, mikroType: "string", tsType: "string", nullable, primary: false }];
+      return [
+        {
+          prop,
+          mikroType: "string",
+          tsType: "string",
+          nullable,
+          primary: false,
+          fieldName: columnOf({ name: prop, type }),
+        },
+      ];
     case "valueobject": {
       const vo = findValueObjectInScope(ctx, type.name);
       if (!vo) return [{ prop, mikroType: "string", tsType: "string", nullable, primary: false }];
@@ -1044,7 +1053,16 @@ function workflowStateColumns(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): Mi
   const corr = wf.correlationField;
   const cols: MikroColumn[] = (wf.stateFields ?? []).flatMap((f) =>
     f.name === corr
-      ? [{ prop: f.name, mikroType: "string", tsType: "string", nullable: false, primary: true }]
+      ? [
+          {
+            prop: f.name,
+            mikroType: "string",
+            tsType: "string",
+            nullable: false,
+            primary: true,
+            fieldName: columnOf(f),
+          },
+        ]
       : stateFieldColumns(f, ctx),
   );
   // The instance's tenant, which leads its key (`workflowInstanceRowScope`).
@@ -1069,7 +1087,16 @@ function projectionStateColumns(proj: ProjectionIR, ctx: EnrichedBoundedContextI
   const corr = proj.correlationField;
   const cols = proj.stateFields.flatMap((f): MikroColumn[] =>
     f.name === corr
-      ? [{ prop: f.name, mikroType: "string", tsType: "string", nullable: false, primary: true }]
+      ? [
+          {
+            prop: f.name,
+            mikroType: "string",
+            tsType: "string",
+            nullable: false,
+            primary: true,
+            fieldName: columnOf(f),
+          },
+        ]
       : stateFieldColumns(f, ctx).map((c) => ({ ...c, nullable: true })),
   );
   // A tenant-scoped fold (`fold-tenancy.ts`): the row carries the tenant

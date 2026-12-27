@@ -21,8 +21,9 @@ import { describe, expect, it } from "vitest";
 import { renderEctoStep } from "../../src/generator/elixir/migrations-emit.js";
 import { renderPgStep } from "../../src/generator/sql-pg.js";
 import type { TableShape } from "../../src/ir/types/migrations-ir.js";
-import { diffSchema, schemaFromModule } from "../../src/system/migrations-builder.js";
+import { diffSchema } from "../../src/system/migrations-builder.js";
 import { buildLoomModel, generateSystemFilesOnBackends } from "../_helpers/index.js";
+import { schemaFromModule } from "../_helpers/live-schema.js";
 
 /** `Addr` carries every shape the grouping rule has to separate:
  *   - `line1` / `city` — plainly required, so they ARE the group;

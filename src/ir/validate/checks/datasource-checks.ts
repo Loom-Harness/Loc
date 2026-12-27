@@ -122,6 +122,8 @@ export function validateDataSourceCoverage(sys: DeclaredSystemIR, diags: LoomDia
       // the user gets one diagnostic per mistake, not two.
       const ctx = ctxByName.get(ds.contextName);
       if (!ctx) continue;
+      // It says the schema of everything the context stores (`resolveContextSchema`).
+      if (ds.kind === "state" && ds.schema !== undefined) continue;
       const reason = coverageGapReason(ds.kind, ctx);
       if (!reason) continue;
       diags.push({

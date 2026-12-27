@@ -346,26 +346,4 @@ export const messages = {
     `The Dapper adapter is at full parity with EF Core; the only shapes it now ` +
     `rejects have no relational persistence mapping at all (efcore included) — restructure ` +
     `the model as the message suggests.`,
-  // Dapper and MikroORM honour a `schema:` (the migrations create the tables
-  // there and the connection's `search_path` names the schema), so their only
-  // dropped request is a `tablePrefix:` — a rename their unqualified SQL never
-  // applies.
-  "loom.dapper-unsupported#schema-ignored": (p: {
-    name: unknown;
-    binding: unknown;
-    asked: unknown;
-  }) =>
-    `Deployable '${p.name}' selects 'persistence: dapper', but its dataSource binding ` +
-    `'${p.binding}' declares '${p.asked}'. The Dapper repositories name every table ` +
-    `UNQUALIFIED and unprefixed, so the migrations would create prefixed tables that no ` +
-    `statement ever reads. Use 'persistence: efcore' on this deployable, or drop the clause.`,
-  "loom.mikroorm-unsupported#schema-ignored": (p: {
-    name: unknown;
-    binding: unknown;
-    asked: unknown;
-  }) =>
-    `Deployable '${p.name}' selects 'persistence: mikroorm', but its dataSource binding ` +
-    `'${p.binding}' declares '${p.asked}'. The MikroORM entities name every table ` +
-    `UNQUALIFIED and unprefixed, so the migrations would create prefixed tables that no ` +
-    `statement ever reads. Use 'persistence: drizzle' on this deployable, or drop the clause.`,
 } satisfies Record<string, MessageEntry>;

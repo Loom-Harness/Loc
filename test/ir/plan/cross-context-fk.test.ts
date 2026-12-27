@@ -109,7 +109,7 @@ describe("cross-context foreign keys", () => {
       .map(([, c]) => c)
       .join("\n");
     expect(sql).toContain(
-      'FOREIGN KEY ("product") REFERENCES "catalog"."products" ON DELETE RESTRICT',
+      'FOREIGN KEY ("product_id") REFERENCES "catalog"."products" ON DELETE RESTRICT',
     );
     const order = [...files.keys()].filter((f) => /migrations.*\.(sql|ts)$/.test(f));
     expect(order.length).toBeGreaterThan(0);

@@ -396,7 +396,7 @@ criterion SharedWith(g: guid) of Product = exists CategoryShare as s where s.cat
 ```sql
 SELECT … FROM products
 WHERE EXISTS (SELECT 1 FROM category_shares q_s
-              WHERE q_s.category = products.category AND q_s.grantee = $1
+              WHERE q_s.category_id = products.category_id AND q_s.grantee = $1
                 AND NOT q_s.revoked)
 ```
 

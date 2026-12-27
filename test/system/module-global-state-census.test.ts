@@ -231,6 +231,11 @@ const PINNED: Record<string, Pin> = {
     discipline: "scoped-restore",
     reason: "`lowerOver` saves the prior scope and restores it in a `finally`.",
   },
+  "src/ir/util/column-name.ts:naming": {
+    discipline: "scoped-restore",
+    reason:
+      "`withColumnNaming` saves the outer naming and restores it in a `finally`; it refuses an asynchronous derivation, and a column asked for outside a scope throws.",
+  },
   "src/language/print/print-expr.ts:currentCol": {
     discipline: "scoped-restore",
     reason: "`withColumn` and `atColumn` both restore the prior column in a `finally`.",

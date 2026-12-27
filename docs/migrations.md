@@ -1024,7 +1024,7 @@ The fill is one row per source row, copied once, in the migration that creates
 the projection's table:
 
 ```sql
-INSERT INTO "sales"."order_boards" ("order", "total")
+INSERT INTO "sales"."order_boards" ("order_id", "total")
   SELECT "id", "total" FROM "sales"."orders" WHERE ("total" > 0)
 ```
 
@@ -1058,7 +1058,7 @@ migration "add-board" {
 ```sql
 ALTER TABLE "sales"."order_board" ADD COLUMN "doubled" INTEGER NULL;
 UPDATE "sales"."order_board" SET "doubled" = (SELECT ("total" * 2) FROM "sales"."order" AS "__src"
-  WHERE ("id") = "sales"."order_board"."order" LIMIT 1) WHERE EXISTS (…);
+  WHERE ("id") = "sales"."order_board"."order_id" LIMIT 1) WHERE EXISTS (…);
 UPDATE "sales"."order_board" SET "doubled" = 0 WHERE "doubled" IS NULL;
 ```
 
@@ -1383,6 +1383,9 @@ carries the backend-neutral `steps` **and** its chain's schema after them, so
 `migrations/` alone. The output tree holds no migration state, can be deleted,
 and regenerates byte-identically anywhere: CI, a fresh clone, a second
 environment.
+
+A chain starts at `version 1`: a database created by an earlier compiler is not
+migrated, it is created anew.
 
 The chains are the plan fact `migrationChains`
 ([`src/ir/plan/migration-chains.ts`](../src/ir/plan/migration-chains.ts)):
@@ -1894,6 +1897,19 @@ event continues it. An event that would have continued it is dropped, or starts
 a new instance, and logs `workflow_instance_unresumed`. Drain the sagas that
 matter before upgrading.
 
+## A context that changes to or from a frozen backend
+
+A reference column is `<name>_id` in a schema a live backend owns, and keeps the
+field's name in one a frozen backend owns
+([Column names](language-reference/14-apis-storage-resources-channels.md#column-names)).
+Moving a recorded context between the two therefore renames its reference
+columns. `ddd migrate add` infers the rename where a table has one such column
+and stops with `loom.migration-ambiguous-rename` where it has several. From a
+live to a frozen backend, name the old column's spelling and the data stays
+(`migration "to-frozen" { Order.customerId -> customer  Order.payerId -> payer }`).
+In the other direction such a table has no rename the language can write, and the
+move is not supported.
+
 ## Renamed fields of the stored caller copy
 
 The [copy of the caller](auth.md#the-copy-of-the-caller--principalcopy) is
@@ -2091,8 +2107,7 @@ applies, step for step
   (`snake(<context>)` by default). The repositories keep naming tables
   unqualified; the Npgsql data source sets `SearchPath = public,<schemas>`.
   `public` first, so `_migrations`, `_seed` and `_outbox` stay
-  where an unqualified `CREATE` puts them. A `schema:` is therefore honoured; a
-  `tablePrefix:` is refused (`loom.dapper-unsupported#schema-ignored`).
+  where an unqualified `CREATE` puts them. A `schema:` is therefore honoured.
 - **Runner.** `DbSchema.EnsureAsync` takes a session advisory lock (so
   concurrent replicas or restarts serialise), reads each chain's applied set
   from its `"<schema>"._migrations` (the table python keeps too, reset-preserved

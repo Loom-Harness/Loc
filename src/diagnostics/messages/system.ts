@@ -199,15 +199,15 @@ export const messages = {
     `kind '${p.kind}' requires a storage of type ${p.requires}.`,
   "loom.resource-knob-kind-mismatch#ttl": (p: { name: unknown; kind: unknown }) =>
     `resource '${p.name}': 'ttl' is only meaningful on kind: cache. Got kind: ${p.kind}.`,
+  "loom.resource-knob-kind-mismatch#schema": (p: { name: unknown; kind: unknown }) =>
+    `resource '${p.name}': 'schema' is set on the context's kind: state resource, and everything ` +
+    `the context stores follows it. Got kind: ${p.kind}. Move the clause there (a context whose ` +
+    `aggregates are all event-sourced declares one for it), or drop it: the default is the ` +
+    `context's name.`,
   "loom.resource-knob-kind-mismatch#isolation-on-cache": (p: { name: unknown }) =>
     `resource '${p.name}': 'isolationLevel' is not meaningful on kind: cache (no transactional semantics).`,
   "loom.resource-knob-storage-mismatch#schema": (p: { name: unknown; storageType: unknown }) =>
     `resource '${p.name}': 'schema' is only meaningful on a relational storage (postgres / mysql / sqlite / inMemory). Got '${p.storageType}'.`,
-  "loom.resource-knob-storage-mismatch#table-prefix": (p: {
-    name: unknown;
-    storageType: unknown;
-  }) =>
-    `resource '${p.name}': 'tablePrefix' is only meaningful on a relational storage (postgres / mysql / sqlite / inMemory). Got '${p.storageType}'.`,
   "loom.resource-knob-storage-mismatch#key-prefix": (p: { name: unknown; storageType: unknown }) =>
     `resource '${p.name}': 'keyPrefix' is only meaningful on a key-value storage (redis / inMemory). Got '${p.storageType}'.`,
   "loom.resource-knob-storage-mismatch#isolation": (p: { name: unknown; storageType: unknown }) =>
@@ -388,19 +388,6 @@ export const messages = {
     `Deployable '${p.name}' lists resource '${p.dsName}' (kind: ${p.kind}) for ` +
     `context '${p.contextName}', but ${p.reason}.  This binding routes no data — ` +
     `remove it, or add an aggregate whose persistedAs needs kind: ${p.kind}.`,
-  // (The generic `loom.mikroorm-unsupported` tail lived here — the one
-  // `validateMikroOrmSupport` used for its SHAPE rejects.  Its last two
-  // callers: the abstract-inheritance-base-with-`contains` shape, impossible
-  // on every target and so promoted to the target-neutral
-  // `loom.abstract-aggregate-contains` above; and the root SCALAR/ENUM
-  // collection field (`#scalar-array`) — the one shape mikroorm was genuinely
-  // behind drizzle on — drained when `columnsForType` (typescript/emit/
-  // mikroorm.ts) grew an `"array"` arm mirroring drizzle's native Postgres
-  // array column (M-T6.23).  The CODE stays live through the three
-  // migration-checks.ts variants above (`#migrations`, `#schema-split`,
-  // `#schema-ignored`) — the self-provisioning limits this adapter's
-  // `orm.schema.update()` boot-time schema owner genuinely cannot
-  // express.)
   "loom.resource-missing-capability": (p: {
     name: unknown;
     sourceType: unknown;

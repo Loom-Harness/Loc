@@ -118,14 +118,14 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
   // tenant, so its `user` is absent on a tenant share.
   (userType as { optional: boolean }).optional = partners !== undefined;
   const userParamType = cloneTypeRef(userType);
-  const orgKind = () => memberAccess(nameRef(SHARE_GRANTEE_KIND), "Org");
+  const partnerKind = () => memberAccess(nameRef(SHARE_GRANTEE_KIND), "Partner");
   const userKind = () => memberAccess(nameRef(SHARE_GRANTEE_KIND), "User");
 
   const createParams = partners
     ? [
         param(n.field, idRef(aggName)),
         param("granteeKind", namedType(SHARE_GRANTEE_KIND)),
-        param("tenant", idRef(opts.registry, { optional: true })),
+        param("partner", idRef(opts.registry, { optional: true })),
         param("user", userParamType),
         param("write", primType("bool")),
       ]
@@ -158,18 +158,18 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
   const granteeFields: AggregateMember[] = partners
     ? [
         field("granteeKind", namedType(SHARE_GRANTEE_KIND)),
-        field("tenant", idRef(opts.registry, { optional: true })),
+        field("partner", idRef(opts.registry, { optional: true })),
         field("user", userType),
       ]
     : [field("user", userType)];
   const granteeInvariants: AggregateMember[] = partners
     ? [
         invariant(
-          "tenantGrantee",
+          "partnerGrantee",
           binaryExpr(
             binaryExpr(nameRef("granteeKind"), "==", userKind()),
             "||",
-            binaryExpr(nameRef("tenant"), "!=", nullLit()),
+            binaryExpr(nameRef("partner"), "!=", nullLit()),
           ),
         ),
         invariant(
@@ -217,9 +217,9 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
         ? [
             requiresStmt(
               binaryExpr(
-                binaryExpr(nameRef("granteeKind"), "!=", orgKind()),
+                binaryExpr(nameRef("granteeKind"), "!=", partnerKind()),
                 "||",
-                partnerOf(partners, nameRef("tenant")),
+                partnerOf(partners, nameRef("partner")),
               ),
             ),
           ]
@@ -256,9 +256,9 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
   const orgArm = (): Expression =>
     binaryExpr(
       binaryExpr(
-        kindIs("s", "Org"),
+        kindIs("s", "Partner"),
         "&&",
-        binaryExpr(memberAccess(nameRef("s"), "tenant"), "==", nameRef("currentTenant")),
+        binaryExpr(memberAccess(nameRef("s"), "partner"), "==", nameRef("currentTenant")),
       ),
       "&&",
       partnerOf(partners as string, memberAccess(nameRef("s"), TENANT_FIELD)),
