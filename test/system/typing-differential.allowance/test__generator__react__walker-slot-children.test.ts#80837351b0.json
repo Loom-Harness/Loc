@@ -1,3 +1,0 @@
-{
-  "test/generator/react/walker-slot-children.test.ts#80837351b0 :: ir-differs": {"n": 5, "why": "re-keyed after the window-1A merge"}
-}

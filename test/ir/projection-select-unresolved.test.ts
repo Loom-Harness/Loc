@@ -234,7 +234,7 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
     page Dash {
       route: "/dash"
       title: "Dash"
@@ -243,7 +243,7 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
   }
 
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3002 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3002 }
 }`);
 
   const SINGLETON = `projection SalesTotals { orders: int
@@ -307,7 +307,7 @@ describe("loom.ui-projection-read-unsupported — the FRAMEWORK half", () => {
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
     ${isWeb(framework) ? `framework: ${framework}` : ""}
     page Dash {
       route: "/dash"

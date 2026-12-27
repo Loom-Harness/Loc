@@ -9,9 +9,8 @@ import { ifParses } from "../edit-engine";
 // Scaffold awareness for the page builder (M-T8.21 slice 1, audit H6).
 //
 // The Builder parses the source with the bare Langium parser (`parse.ts`) —
-// no macro expansion — so a `ui WebApp has scaffold(...)` contributes NO
-// pages to `collectBodies`, and the Sales System example opened on an empty
-// canvas that told the user to write a `ui { page }` block.  The pages exist;
+// no macro expansion — so a `ui WebApp has pages(...)` contributes NO
+// pages to `collectBodies`.  The pages exist;
 // they are synthesised by the macro in phase ② and the canvas can't edit a
 // node with no source range.
 //

@@ -169,6 +169,7 @@ export function buildExplicitRoutesFile(
           : undefined,
         sentRecords,
         databaseOf(ctx.name),
+        contexts,
       ).map((l) => inContext(l, ctx.name)),
     );
   }

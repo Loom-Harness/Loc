@@ -18,7 +18,7 @@
 //
 // WHAT IT MEASURES, precisely: the surface fixtures AUTHOR, from a raw parse —
 // not the surface the pipeline eventually sees. A macro-expanded model contains
-// far more (every `has scaffold(...)` synthesizes pages, areas and menus), and
+// far more (every `has pages(…)` synthesizes pages, areas and menus), and
 // that is the point: a clause reachable ONLY through expansion has no
 // hand-written witness, so the emit path a human would take is unexercised.
 //

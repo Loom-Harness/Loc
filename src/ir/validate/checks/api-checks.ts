@@ -42,6 +42,7 @@ import {
   routeFormBody,
 } from "../../util/routed-handler.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { writtenName } from "../../util/written-name.js";
 import { handlerWrites, validateHandlerEffectVocabulary } from "./body-effect-vocabulary.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { isBadIfLetSource } from "./optional-binding-checks.js";
@@ -150,7 +151,7 @@ export function validateApplicationHandlers(ctx: BoundedContextIR, diags: LoomDi
             message: diagMessage("loom.iflet-bad-source#handler", {
               kind,
               name: h.name,
-              var: s.var,
+              var: writtenName(s),
             }),
             source: `${ctx.name}/${h.name}`,
             origin: ctx.origin,

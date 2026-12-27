@@ -17,8 +17,8 @@ async function codes(o: { component?: string; body?: string }): Promise<string[]
   subdomain M { context C { } }
   ui Web {
     ${o.component ?? ""}
-    component Pick(cb: action(int)) { body: Button("go", onClick: cb(1)) }
-    component Fire(cb: action) { body: Button("go", onClick: cb()) }
+    component Pick(cb: action(int)) { body: Button { "go", onClick: cb(1) } }
+    component Fire(cb: action) { body: Button { "go", onClick: cb() } }
     page Home {
       route: "/"
       state { n: int = 0  t: string = "" }
@@ -43,19 +43,19 @@ const component = (params: string, rest: string) => ({
 
 describe("firing a component's action parameter", () => {
   it.each([
-    ["the wrong type", "cb: action(int), s: string", 'body: Button("go", onClick: cb(s))', TYPE],
-    ["no value", "cb: action(int)", 'body: Button("go", onClick: cb())', COUNT],
-    ["a value for a bare action", "cb: action", 'body: Button("go", onClick: cb(1))', COUNT],
+    ["the wrong type", "cb: action(int), s: string", 'body: Button { "go", onClick: cb(s) }', TYPE],
+    ["no value", "cb: action(int)", 'body: Button { "go", onClick: cb() }', COUNT],
+    ["a value for a bare action", "cb: action", 'body: Button { "go", onClick: cb(1) }', COUNT],
     [
       "the wrong type in a lambda",
       "cb: action(int), s: string",
-      'body: Button("go", onClick: _ => { cb(s) })',
+      'body: Button { "go", onClick: _ => { cb(s) } }',
       TYPE,
     ],
     [
       "the wrong type in an action body",
       "cb: action(int), s: string",
-      'action go() { cb(s) }  body: Button("go", onClick: go)',
+      'action go() { cb(s) }  body: Button { "go", onClick: go }',
       TYPE,
     ],
   ])("refuses %s", async (_name, params, rest, code) => {
@@ -64,11 +64,14 @@ describe("firing a component's action parameter", () => {
 
   it("accepts a value that fits", async () => {
     expect(
-      await codes(component("cb: action(decimal)", 'body: Button("go", onClick: cb(1))')),
+      await codes(component("cb: action(decimal)", 'body: Button { "go", onClick: cb(1) }')),
     ).toEqual([]);
     expect(
       await codes(
-        component("cb: action(string), s: string", 'body: Button("go", onClick: _ => { cb(s) })'),
+        component(
+          "cb: action(string), s: string",
+          'body: Button { "go", onClick: _ => { cb(s) } }',
+        ),
       ),
     ).toEqual([]);
   });
@@ -96,7 +99,9 @@ describe("passing an action to a component", () => {
 
 describe("a page's own action", () => {
   it("has its arguments checked in a statement call too", async () => {
-    expect(await codes({ body: 'Button("k", onClick: _ => { takesInt("no") })' })).toEqual([TYPE]);
-    expect(await codes({ body: 'Button("k", onClick: _ => { takesInt(3) })' })).toEqual([]);
+    expect(await codes({ body: 'Button { "k", onClick: _ => { takesInt("no") } }' })).toEqual([
+      TYPE,
+    ]);
+    expect(await codes({ body: 'Button { "k", onClick: _ => { takesInt(3) } }' })).toEqual([]);
   });
 });

@@ -2888,8 +2888,14 @@ export function generateTypeScriptForContexts(
     out.set(NODE_FILES.routeIsolation, kitFile("node", NODE_FILES.routeIsolation));
 
   // The write-only marks ship where a schema has such a member, the reply writer
-  // where a route has a `reply { … }` block, and `serve()` where there is a route.
-  for (const file of [NODE_FILES.writeOnly, NODE_FILES.reply, NODE_FILES.route]) {
+  // where a route has a `reply { … }` block, `serve()` where there is a route, and the
+  // refused commit's answer where an `app.onError` gives it.
+  for (const file of [
+    NODE_FILES.writeOnly,
+    NODE_FILES.reply,
+    NODE_FILES.route,
+    NODE_FILES.refusedCommit,
+  ]) {
     const module = `/${file.replace(/\.ts$/, "")}"`;
     if ([...out.values()].some((text) => text.includes(module)))
       out.set(file, kitFile("node", file));
@@ -2921,6 +2927,7 @@ export function generateTypeScriptForContexts(
         systemTables,
         usesTestClock(system.sys),
         authRequired,
+        usingMikro,
       ),
     );
     writeStore(NODE_FILES.timerStore, renderTimerStore(ownedTimers, usingMikro, systemTables));
@@ -3543,12 +3550,25 @@ function renderHonoBootMigrate(
         )
     : databases === undefined
       ? [
-          `    await ${T.asMigrator}(db, (owner) => ${T.migrate}(owner, { migrationsFolder: "./${NODE_FILES.migrations}" }));`,
+          `    await ${T.asMigrator}(db, (owner) => ${T.migrate}(owner, { migrationsFolder: ${folder}, runtime: db }));`,
         ]
       : databases.map(
           (dbase, i) =>
-            `    await ${T.asMigrator}(${i === 0 ? "db" : `db${i}`}, (owner) => ${T.migrate}(owner, { migrationsFolder: ${folder}, database: ${JSON.stringify(dbase.name)} }), ${JSON.stringify(databaseEnvs(dbase).migratorUrl)});`,
+            `    await ${T.asMigrator}(${i === 0 ? "db" : `db${i}`}, (owner) => ${T.migrate}(owner, { migrationsFolder: ${folder}, database: ${JSON.stringify(dbase.name)}, runtime: ${i === 0 ? "db" : `db${i}`} }), ${JSON.stringify(databaseEnvs(dbase).migratorUrl)});`,
         );
+  // Outside the loop's retry: no later attempt changes the role.
+  const roleChecks = usingMikro
+    ? []
+    : [
+        "// The database keeps the append-only tables only against a role that owns nothing.",
+        ...(databases ?? [undefined]).map((dbase, i) => {
+          const envs = dbase && i > 0 ? databaseEnvs(dbase) : undefined;
+          const named = envs
+            ? `, url: ${JSON.stringify(envs.url)}, migratorUrl: ${JSON.stringify(envs.migratorUrl)}`
+            : "";
+          return `await ${T.requireRuntimeRole}(${i === 0 ? "db" : `db${i}`}, { migrationsFolder: ${folder}${named} });`;
+        }),
+      ];
   return lines(
     "",
     "// Apply pending schema migrations before serving traffic.  The runtime",
@@ -3616,6 +3636,7 @@ function renderHonoBootMigrate(
     "    throw err;",
     "  }",
     "}",
+    ...roleChecks,
     "",
   );
 }

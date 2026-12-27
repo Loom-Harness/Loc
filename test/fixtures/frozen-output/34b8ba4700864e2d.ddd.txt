@@ -6,10 +6,7 @@
     api A has routes(of: M)
     ui WebApp {
       framework: vue
-      page OrderAdmin {
-        route: "/orders/:id/admin"
-        body: Stack { DestroyForm { of: Order } }
-      }
+      page Home { route: "/" body: Heading { "WebApp", level: 1 } }
     }
     storage pg { type: postgres }
     resource s { for: C, kind: state, use: pg }

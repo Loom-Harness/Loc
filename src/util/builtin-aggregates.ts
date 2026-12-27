@@ -112,6 +112,9 @@ export interface BuiltinAggregate {
   /** Capabilities its declaration carries (prelude names): `appendOnly` makes
    *  its save refuse every update and delete. */
   readonly capabilities: readonly string[];
+  /** Set where a stored row is a record nobody may alter, yet the runtime moves some
+   *  of its fields: these, and nothing else of the row.  The database holds it. */
+  readonly movedFields?: readonly string[];
   readonly fields: readonly BuiltinField[];
   readonly operations: readonly BuiltinOperation[];
 }
@@ -337,6 +340,7 @@ export const ACCESS_RECORD_AGGREGATE: BuiltinAggregate = {
   store: { kind: "context", indexes: [["actor", "reason"]] },
   perContext: false,
   capabilities: [],
+  movedFields: ["lastSeen", "count"],
   fields: [
     {
       name: "actor",

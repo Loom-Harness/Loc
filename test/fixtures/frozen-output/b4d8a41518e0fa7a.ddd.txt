@@ -13,7 +13,7 @@ system Shop {
     page Home {
       route: "/"
       state { count: int = 3 }
-      body: match { count > 1 => Card { Text("many") }, else => "none" }
+      body: match { count > 1 => Card { Text { "many" } }, else => "none" }
     }
   }
   deployable app {

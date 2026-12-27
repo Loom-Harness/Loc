@@ -1991,6 +1991,14 @@ if (operatingTenant !== homeTenant) {
 }
 ```
 
+On node with the default Drizzle persistence the database keeps the record too: the
+app's role may insert one, and may neither change who, why, when first and in which
+tenant, nor delete it. `lastSeen` and `count` stay writable, because every further entry
+of the day moves them, so read those two as the app's own word. The app therefore
+[refuses to start](kubernetes.md#the-two-database-roles) as the owner of the table.
+Only the retention purge, which runs as the owner, removes records, once both
+`firstSeen` and `lastSeen` are past the cutoff.
+
 The write is one transaction: an advisory lock on the (tenant, actor, reason, UTC
 day) key, an `UPDATE` of the day's row, and an `INSERT` only when the `UPDATE`
 found none. The row has no unique index to arbitrate on, so the lock is what
