@@ -23,6 +23,8 @@
 // (test/conformance) pins each emitter's output against this list, the same
 // pure-data-mirror + consistency-test pattern `adapter-metadata.ts` uses.
 
+import { RUNTIME_ROW_TENANT } from "./tenant-names.js";
+
 /** Logical column type.  Each backend maps it to its own vocabulary: `text` →
  *  `text`/`string`/`String`, `json` → `jsonb`/`Object`, `datetime` →
  *  `timestamptz`/`DateTime`/`OffsetDateTime`. */
@@ -70,7 +72,7 @@ export const AUDIT_RECORD_COLUMNS: readonly AuditRecordColumn[] = [
   { column: "parent_id", prop: "parentId", type: "text", nullable: true },
   // The audited row's owner (the shard key) and the tenant the command ran in
   // (ruling 249).  Null for a row outside tenancy.
-  { column: "tenant_id", prop: "tenantId", type: "text", nullable: true, liveOnly: true },
+  { column: "tenant_id", prop: RUNTIME_ROW_TENANT, type: "text", nullable: true, liveOnly: true },
   {
     column: "operating_tenant",
     prop: "operatingTenant",

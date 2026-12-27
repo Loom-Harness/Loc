@@ -29,11 +29,6 @@ const REGEX_SCAN = /\/\\b[A-Za-z_.]+\\\(\/g?/g;
 
 const ALLOWANCE: Record<string, number> = {
   "src/generator/react/walker/page-shell.ts": 1,
-  "src/generator/typescript/emit/mikroorm-document.ts": 1,
-  "src/generator/typescript/emit/mikroorm-embedded.ts": 1,
-  "src/generator/typescript/emit/mikroorm-entities.ts": 1,
-  "src/generator/typescript/emit/mikroorm-event-sourced.ts": 1,
-  "src/generator/typescript/emit/mikroorm-relational.ts": 1,
 };
 
 function scan(): Map<string, number> {

@@ -17,7 +17,8 @@ import React, { useState } from "react";
 {{/if}}{{#if authUi}}import { signOut } from "./auth/session";
 {{/if}}{{#each imports}}import {{specifier}} from "{{from}}";
 {{/each}}{{#if hasRealtimeHandlers}}import { RealtimeHandlers } from "./components/RealtimeHandlers";
-{{/if}}{{#each lazyPages}}const {{specifier}} = React.lazy(() => import("{{from}}"));
+{{/if}}{{#if importsPagePerPath}}import { pagePerPath } from "./lib/page-per-path";
+{{/if}}{{#each lazyPages}}const {{specifier}} = {{#if perPath}}pagePerPath({{/if}}React.lazy(() => import("{{from}}")){{#if perPath}}){{/if}};
 {{/each}}
 
 // App-level error boundary catches render-time crashes from any

@@ -7,7 +7,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { routeOperationsOf } from "../../src/ir/util/route-operations.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { buildLoomModel } from "../_helpers/ir.js";
 import { memberGateSource } from "../conformance/member-model.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -253,6 +255,53 @@ language Domain { term Flow { plural: Flows } }
     expect(Object.keys((JSON.parse(doc) as Doc).paths)).toEqual(["/api/workflows/publish_flow"]);
     const routes = [...files].find(([p]) => p.endsWith("routes.ts"))![1];
     expect(routes).toContain('path: "/workflows/publish_flow"');
+  });
+});
+
+describe("a workflow start's operationId", () => {
+  const source = `
+system S {
+  subdomain D {
+    context Flows has handlers {
+      aggregate Flow has crud { name: string }
+      command OpenTicket { flowId: Flow id }
+      workflow Twice { create(flowId: Flow id) { let f = Flow.get(flowId) } }
+      workflow Ticket {
+        create(c: OpenTicket) { let f = Flow.get(c.flowId) }
+        create raise(flowId: Flow id) { let f = Flow.get(flowId) }
+      }
+    }
+  }
+  api EngineApi has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: Flows, kind: state, use: pg }
+  deployable d { platform: node contexts: [Flows] dataSources: [st] serves: EngineApi port: 4000 }
+}
+
+language Domain { term Flow { plural: Flows } }
+`;
+
+  it("is the name a page and a test call it by, in the contract and the served route", async () => {
+    const model = await buildLoomModel(source);
+    const sys = model.systems[0]!;
+    const contexts = sys.subdomains.flatMap((m) => m.contexts);
+    const called = routeOperationsOf(sys.apis[0]!.routes, contexts)
+      .filter((o) => o.startsWorkflow !== undefined)
+      .map((o) => [`POST ${o.path}`, o.id]);
+    expect(called).toEqual([
+      ["POST /api/workflows/twice", "startTwice"],
+      ["POST /api/workflows/ticket", "openTicket"],
+      ["POST /api/workflows/ticket/raise", "raiseTicket"],
+    ]);
+
+    const files = await generateSystemFiles(source);
+    const doc = JSON.parse([...files].find(([p]) => p.endsWith("d.openapi.json"))![1]) as Doc;
+    const ids = new Map(operations(doc).map(({ id, op }) => [id, op.operationId]));
+    const served = [...files].find(([p]) => p.endsWith("host/workflows.ts"))![1];
+    for (const [route, id] of called) {
+      expect(ids.get(route!), route).toBe(id);
+      expect(served).toContain(`operationId: "${id}"`);
+    }
   });
 });
 

@@ -6,7 +6,7 @@ import { renderCsExpr } from "../../src/generator/dotnet/render-expr.js";
 import { renderExpr as renderExUnit } from "../../src/generator/elixir/render-expr.js";
 import { renderJavaExpr } from "../../src/generator/java/render-expr.js";
 import { renderPyExpr } from "../../src/generator/python/render-expr.js";
-import { renderTsExpr } from "../../src/generator/typescript/render-expr.js";
+import { renderModuleExpr } from "../../src/generator/typescript/render-expr.js";
 import type { ExprIR, StmtIR } from "../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 
@@ -85,7 +85,7 @@ describe("permission implies — IR closure + gate expansion", () => {
     // Every backend renders the group: the `||` chain sits inside parentheses
     // that close before the `&&` / `and`.
     const rendered = {
-      ts: renderTsExpr(gate),
+      ts: renderModuleExpr(gate),
       cs: renderCsExpr(gate),
       py: renderPyExpr(gate),
       java: renderJavaExpr(gate),

@@ -1,5 +1,6 @@
 import { foldTenancyFor } from "../../ir/enrich/fold-tenancy.js";
 import { createInputFields, createOmissionValue } from "../../ir/enrich/wire-projection.js";
+import { workflowStartOperation } from "../../ir/plan/command-bus.js";
 import { instanceLadder, ladderPredicates } from "../../ir/plan/gate-ladder.js";
 import {
   auditedOpCallAggregates,
@@ -43,7 +44,6 @@ import { spellMarkers } from "../_imports/symbol.js";
 import {
   camelId,
   DOMAIN_NAMES,
-  opWorkflow,
   opWorkflowInstanceById,
   opWorkflowInstances,
   SCHEMA_NAMES,
@@ -2692,7 +2692,7 @@ function renderController(
       `    [HttpPost("${snake(wf.name)}")]\n` +
         success +
         errorAttrs +
-        `    public async Task<IActionResult> ${DOMAIN_NAMES.csharp.type(camelId(opWorkflow(wf.name)))}([FromBody] ${DOMAIN_NAMES.csharp.type(wf.name)}Request request)\n` +
+        `    public async Task<IActionResult> ${DOMAIN_NAMES.csharp.type(camelId(workflowStartOperation(wf)))}([FromBody] ${DOMAIN_NAMES.csharp.type(wf.name)}Request request)\n` +
         `    {\n` +
         (wireValidator ? `        new ${wireValidator}().ValidateAndThrow(request);\n` : "") +
         `        var __command = new ${DOMAIN_NAMES.csharp.type(wf.name)}Command(\n            ${cmdArgs});\n` +

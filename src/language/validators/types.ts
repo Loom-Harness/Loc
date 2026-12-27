@@ -17,6 +17,7 @@ import { isMoneyZeroCall } from "../../util/money-algebra.js";
 import { PRINCIPAL_COPY_MEMBER } from "../../util/observe-ambient.js";
 import { parseMethod } from "../../util/parse-methods.js";
 import { CURRENT_TENANT_ACCESSOR } from "../../util/principal.js";
+import { TENANT_FIELD } from "../../util/tenant-names.js";
 import {
   isValueObjectEqualsIntrinsic,
   valueObjectEqualsSignature,
@@ -1013,7 +1014,7 @@ export function isCurrentTenantRead(e: Expression | undefined): boolean {
 export function isRowTenantId(e: Expression | undefined): boolean {
   if (!e || !isPostfixChain(e) || e.suffixes.length === 0) return false;
   const last = e.suffixes[e.suffixes.length - 1]!;
-  return isMemberSuffix(last) && !last.call && last.member === "tenantId";
+  return isMemberSuffix(last) && !last.call && last.member === TENANT_FIELD;
 }
 
 /** Is `t` (optionally) the `id` of the `tenancy using <Registry>` aggregate? */
