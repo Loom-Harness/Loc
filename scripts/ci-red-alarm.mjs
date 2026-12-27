@@ -13,8 +13,13 @@
 // half is always red would hide a new failure of its node half.  A job that
 // names no frozen target counts as shared.
 //
-//   red        comment on the open issue of each kind that failed, or open one
+//   red        report the failed run on the issue of each kind that failed
 //   recovered  close an issue once no workflow's latest run on `main` fails in it
+//
+// Both then CATCH UP: GitHub does not deliver every `workflow_run` event, and a job
+// cut off by its own time limit ends `cancelled`, which wakes neither mode.  So each
+// run also reports every workflow whose latest run on `main` is red and is on no
+// issue yet.
 //
 // The pure half is pinned by test/system/ci-red-alarm.test.ts.
 //
@@ -29,6 +34,13 @@ const FROZEN =
 
 /** Jobs that only repeat another job's result. */
 const ECHO = /(-passed|^tests passed|^pr-gate)$/;
+
+/** Workflows whose runs on `main` say nothing about `main`: the scheduled sweeps the
+ *  watchlist leaves out (test/system/main-red-alarm-coverage.test.ts has the reasons). */
+export const UNWATCHED = ["pr-gate.yml", "cancel-dead-queue-runs.yml"];
+
+/** How long the run's own event has to report it before the catch-up does. */
+const GRACE_MS = 10 * 60_000;
 
 /** @typedef {"reference" | "frozen"} Kind */
 
@@ -92,69 +104,80 @@ export function latestPerWorkflow(runs) {
   return [...latest.values()];
 }
 
-const DRY = process.argv.includes("--dry-run");
-
-/** @param {string} path @param {RequestInit & { json?: unknown }} [init] */
-async function api(path, init = {}) {
-  const method = init.method ?? "GET";
-  if (DRY && method !== "GET") {
-    console.log(`[dry run] ${method} ${path} ${JSON.stringify(init.json)}`);
-    return {};
-  }
-  const res = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}${path}`, {
-    method,
-    headers: {
-      accept: "application/vnd.github+json",
-      "x-github-api-version": "2022-11-28",
-      authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
-    },
-    body: init.json === undefined ? undefined : JSON.stringify(init.json),
+/**
+ * The jobs of a run, with a job that its own time limit cut off as `timed_out`.
+ * GitHub ends such a job `cancelled`, like one a newer run or a person stopped; it
+ * is told apart by having run for exactly a `timeout-minutes` of its workflow.
+ * @template {{ name: string, conclusion: string | null, started_at?: string | null, completed_at?: string | null }} J
+ * @param {readonly J[]} jobs
+ * @param {string} workflow  the workflow file's text
+ * @returns {J[]}
+ */
+export function withTimeouts(jobs, workflow) {
+  const limits = [...workflow.matchAll(/^\s*timeout-minutes:\s*(\d+)\s*(?:#.*)?$/gm)].map(
+    (m) => Number(m[1]) * 60,
+  );
+  return jobs.map((job) => {
+    if (job.conclusion !== "cancelled" || !job.started_at || !job.completed_at) return job;
+    const ran = (Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000;
+    return limits.some((limit) => ran >= limit && ran < limit + 90)
+      ? { ...job, conclusion: "timed_out" }
+      : job;
   });
-  if (!res.ok) throw new Error(`${res.status} ${method} ${path}`);
-  return res.json();
 }
 
-/** @param {number} runId */
-async function jobsOf(runId) {
-  const jobs = [];
-  for (let page = 1; ; page++) {
-    const batch = (await api(`/actions/runs/${runId}/jobs?per_page=100&page=${page}`)).jobs;
-    jobs.push(...batch);
-    if (batch.length < 100) return jobs;
-  }
-}
+/**
+ * Runs one mode.  `call(path, { method, json })` is the GitHub API below the repo.
+ * @param {"red" | "recovered"} mode
+ * @param {any} run  the finished run that woke the alarm
+ * @param {{ call: (path: string, init?: { method: string, json: unknown }) => Promise<any>, now?: number }} io
+ */
+export async function alarm(mode, run, { call, now = Date.now() }) {
+  /** @param {Kind} kind */
+  const openIssue = async (kind) =>
+    (await call(`/issues?state=open&labels=${ISSUES[kind].label}&per_page=1`))[0];
 
-/** @param {Kind} kind */
-const openIssue = async (kind) =>
-  (await api(`/issues?state=open&labels=${ISSUES[kind].label}&per_page=1`))[0];
-
-/** @param {any} run */
-async function red(run) {
-  for (const [kind, jobs] of kindsOfFailure(run.name, await jobsOf(run.id))) {
-    const which = jobs.length ? `: ${jobs.map((j) => `\`${j}\``).join(", ")}` : "";
-    const line = `- **${run.name}** failed on \`${run.head_sha.slice(0, 8)}\` — [run](${run.html_url})${which}`;
-    const issue = await openIssue(kind);
-    if (issue) {
-      await api(`/issues/${issue.number}/comments`, { method: "POST", json: { body: line } });
-    } else {
-      const { label, title, body } = ISSUES[kind];
-      await api("/issues", {
-        method: "POST",
-        json: { title, body: `${body}\n\n${line}`, labels: [label] },
-      });
+  /** @param {any} r */
+  const jobsOf = async (r) => {
+    const jobs = [];
+    for (let page = 1; ; page++) {
+      const batch = (await call(`/actions/runs/${r.id}/jobs?per_page=100&page=${page}`)).jobs;
+      jobs.push(...batch);
+      if (batch.length < 100) break;
     }
-  }
-}
+    if (!jobs.some((j) => j.conclusion === "cancelled")) return jobs;
+    const file = await call(`/contents/${r.path.split("@")[0]}?ref=${r.head_sha}`);
+    return withTimeouts(jobs, Buffer.from(file.content, "base64").toString("utf8"));
+  };
 
-/** @param {any} run  the green run that woke the job */
-async function recovered(run) {
-  /** @type {[Kind, any][]} */
-  const open = [];
-  for (const kind of /** @type {Kind[]} */ (Object.keys(ISSUES))) {
-    const issue = await openIssue(kind);
-    if (issue) open.push([kind, issue]);
-  }
-  if (!open.length) return;
+  /** The kinds a run is red in; none for one that was only cancelled. @param {any} r */
+  const kindsOf = async (r) => {
+    const jobs = await jobsOf(r);
+    const cutOff = jobs.some((j) => j.conclusion === "timed_out");
+    return r.conclusion === "cancelled" && !cutOff ? new Map() : kindsOfFailure(r.name, jobs);
+  };
+
+  /** @param {any} r @param {Map<Kind, string[]>} kinds */
+  const report = async (r, kinds) => {
+    // The reference pair's first: it must not be lost if the second write fails.
+    for (const kind of /** @type {Kind[]} */ (Object.keys(ISSUES))) {
+      const jobs = kinds.get(kind);
+      if (!jobs) continue;
+      const which = jobs.length ? `: ${jobs.map((j) => `\`${j}\``).join(", ")}` : "";
+      const how = r.conclusion === "cancelled" ? "ran into its time limit" : "failed";
+      const line = `- **${r.name}** ${how} on \`${r.head_sha.slice(0, 8)}\` — [run](${r.html_url})${which}`;
+      const issue = await openIssue(kind);
+      if (issue) {
+        await call(`/issues/${issue.number}/comments`, { method: "POST", json: { body: line } });
+      } else {
+        const { label, title, body } = ISSUES[kind];
+        const json = { title, body: `${body}\n\n${line}`, labels: [label] };
+        await call("/issues", { method: "POST", json });
+      }
+    }
+  };
+
+  if (mode === "red") await report(run, await kindsOf(run));
 
   // Read per UNATTENDED event.  `workflow_run` runs (PR gate's re-evaluations and
   // this alarm's own) also carry head_branch=main and arrive by the hundred: an
@@ -164,7 +187,7 @@ async function recovered(run) {
   for (const event of ["push", "schedule", "workflow_dispatch"]) {
     for (let page = 1; page <= 3; page++) {
       const batch = (
-        await api(
+        await call(
           `/actions/runs?branch=main&status=completed&event=${event}&per_page=100&page=${page}`,
         )
       ).workflow_runs;
@@ -172,24 +195,56 @@ async function recovered(run) {
       if (batch.length < 100) break;
     }
   }
-  const latest = latestPerWorkflow(runs);
-  /** @type {Map<Kind, string[]>} */
-  const stillRed = new Map();
-  for (const r of latest.filter((x) => x.conclusion === "failure")) {
-    for (const kind of kindsOfFailure(r.name, await jobsOf(r.id)).keys()) {
-      stillRed.set(kind, [...(stillRed.get(kind) ?? []), r.name]);
+  const latest = latestPerWorkflow(runs).filter(
+    (r) => !UNWATCHED.includes(r.path.split("@")[0].split("/").at(-1)),
+  );
+  const suspects = latest.filter((r) =>
+    ["failure", "cancelled", "timed_out", "startup_failure"].includes(r.conclusion),
+  );
+
+  // What each open issue already names.  A run on an issue is red in that kind, so
+  // its jobs need no reading: the token's hourly calls are shared with `pr-gate`.
+  /** @type {Map<Kind, { issue: any, text: string }>} */
+  const open = new Map();
+  const since = suspects.map((r) => r.created_at).sort()[0];
+  for (const kind of /** @type {Kind[]} */ (Object.keys(ISSUES))) {
+    const issue = await openIssue(kind);
+    if (!issue) continue;
+    let text = issue.body ?? "";
+    for (let page = 1; since; page++) {
+      const batch = await call(
+        `/issues/${issue.number}/comments?since=${since}&per_page=100&page=${page}`,
+      );
+      text += batch.map((/** @type {any} */ c) => `\n${c.body}`).join("");
+      if (batch.length < 100) break;
     }
+    open.set(kind, { issue, text });
   }
 
-  for (const [kind, issue] of open) {
+  /** @type {Map<Kind, string[]>} */
+  const stillRed = new Map();
+  for (const r of suspects) {
+    const named = [...open]
+      .filter(([, { text }]) => new RegExp(`/actions/runs/${r.id}\\b`).test(text))
+      .map(([kind]) => kind);
+    const kinds = named.length ? undefined : await kindsOf(r);
+    for (const kind of kinds?.keys() ?? named) {
+      stillRed.set(kind, [...(stillRed.get(kind) ?? []), r.name]);
+    }
+    const settled = now - Date.parse(r.updated_at) > GRACE_MS;
+    if (kinds?.size && settled) await report(r, kinds);
+  }
+  if (mode === "red") return;
+
+  for (const [kind, { issue }] of open) {
     const names = stillRed.get(kind);
     if (names) {
       console.log(`#${issue.number} stays open, still red: ${names.join(", ")}`);
       continue;
     }
-    const hours = Math.round((Date.now() - Date.parse(issue.created_at)) / 36e5);
+    const hours = Math.round((now - Date.parse(issue.created_at)) / 36e5);
     const span = hours >= 48 ? `${Math.round(hours / 24)}d` : `${hours}h`;
-    await api(`/issues/${issue.number}/comments`, {
+    await call(`/issues/${issue.number}/comments`, {
       method: "POST",
       json: {
         body:
@@ -198,11 +253,32 @@ async function recovered(run) {
           `Red for **${span}** (opened ${issue.created_at}, ${latest.length} workflows checked).`,
       },
     });
-    await api(`/issues/${issue.number}`, {
+    await call(`/issues/${issue.number}`, {
       method: "PATCH",
       json: { state: "closed", state_reason: "completed" },
     });
   }
+}
+
+/** The GitHub API; with `--dry-run` a write is printed instead.
+ *  @param {string} path @param {{ method: string, json: unknown }} [init] */
+async function github(path, init) {
+  const method = init?.method ?? "GET";
+  if (process.argv.includes("--dry-run") && method !== "GET") {
+    console.log(`[dry run] ${method} ${path} ${JSON.stringify(init?.json)}`);
+    return {};
+  }
+  const res = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}${path}`, {
+    method,
+    headers: {
+      accept: "application/vnd.github+json",
+      "x-github-api-version": "2022-11-28",
+      authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+    },
+    body: init && JSON.stringify(init.json),
+  });
+  if (!res.ok) throw new Error(`${res.status} ${method} ${path}`);
+  return res.json();
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
@@ -211,5 +287,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   if (!run || (mode !== "red" && mode !== "recovered")) {
     throw new Error("usage: RUN='<workflow_run JSON>' ci-red-alarm.mjs <red|recovered>");
   }
-  await (mode === "red" ? red(run) : recovered(run));
+  await alarm(mode, run, { call: github });
 }
