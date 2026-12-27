@@ -139,7 +139,7 @@ Every probe uses its own tenant claims and principal ids, so probes never see ea
 | model | yes | the model's own rules: the probes above except the oracle ones |
 | oracle | yes | behaviour beyond the model the owner made binding: optimistic concurrency and merge-patch updates |
 | contract | yes | every answer the probes received against the reference OpenAPI document: a declared status, a body matching its schema (id formats, required fields) |
-| convention | no, reported | Loom conventions a foreign server need not follow: the rule's key in a 422 body, `application/problem+json` on every refusal |
+| convention | no, reported | Loom conventions a foreign server need not follow: the rule's key in a 422 body, `application/problem+json` on every refusal, an OpenAPI document of its own that describes every success answer as the reference does (a `served document:` note names each place it falls short) |
 
 ### Known failures
 
@@ -162,7 +162,7 @@ npm run test:conform-corpus                              # every model
 npm run test:conform-corpus -- field-mask path/to/model.ddd   # by name or file
 ```
 
-A generated server is taken to be correct, so each failure is a fault of the gate or a bug of the server. What is known to fail is in `test/behavioral/known-conform.json`: a server or contract bug with the issue that tracks it, or an opening the model declares with the reason. The list may only shrink: a failure outside it fails the run, and so does an entry that no longer fails. Findings the attack sweep already lists in `known-leaks.json` are not repeated there.
+A generated server is taken to be correct, so each failure is a fault of the gate or a bug of the server. A `served document:` note counts as a failure here, because the document of a generated server is the compiler's. What is known to fail is in `test/behavioral/known-conform.json`: a server or contract bug with the issue that tracks it, or an opening the model declares with the reason. The list may only shrink: a failure outside it fails the run, and so does an entry that no longer fails. Findings the attack sweep already lists in `known-leaks.json` are not repeated there.
 
 ### The attack sweep
 
