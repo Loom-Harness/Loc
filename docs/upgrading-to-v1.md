@@ -228,3 +228,22 @@ The registry is flat: there is no `parent` and no organisation tree.
   `sortDir`. In hand-written code, the request of a `T paged extern` handler carries
   `request.sortKey` and `request.sortDir`: rename them in existing bodies. The HTTP request is
   unchanged (`?sort=…&dir=…`).
+- An `ignoring tenantOwned` read sees only committed rows, not rows the same request has written and
+  not yet committed. Code that writes a row and then reads it back that way no longer finds it.
+
+## An existing database
+
+**Pending: this schema change is not in a build yet, and the steps for moving a database across it
+are not written yet.** Do not upgrade a database you need to keep until they are.
+
+What changes:
+
+- The tenant field is `tenant: <Registry> id`, and the column `tenant_id` has the type of the
+  registry's id.
+- Every column that holds the id of another row is named `<name>_id` (`invoice: Invoice id` is the
+  column `invoice_id`), in every model, with or without tenancy. The wire does not change.
+- "No tenant" is `NULL` everywhere.
+
+SQL that you wrote yourself against these tables (reports, views, `migration` blocks with raw SQL)
+needs the new column names.
+
