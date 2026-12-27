@@ -11,7 +11,7 @@ import { walkStmtExprsDeep } from "../../src/ir/util/walk.js";
 import { PART_COPY } from "../../src/util/collection-ops.js";
 import { buildLoomModel } from "../_helpers/index.js";
 
-async function copies(op: string): Promise<number> {
+async function copies(op: string, first = "let r = lines.get(line)"): Promise<number> {
   const loom = await buildLoomModel(`
 system S { subdomain D { context C {
   event Added { order: Order id  line: Line id }
@@ -22,7 +22,7 @@ system S { subdomain D { context C {
     entity Box { contains inner: Line? }
     function made(q: int): Line = Line { qty: q }
     function spare(): Line = others.first
-    operation go(line: Line id, n: int) { let r = lines.get(line)  ${op} }
+    operation go(line: Line id, n: int) { ${first}  ${op} }
   }
 } } }`);
   const agg = allContexts(loom)[0]!.aggregates[0]!;
@@ -77,5 +77,14 @@ describe("a store of a part takes a copy", () => {
     ],
   ])("%s", async (_, op, n) => {
     expect(await copies(op)).toBe(n);
+  });
+
+  // Two rows of one table cannot have one id, whether or not a body changes the part.
+  it.each([
+    ["put in a second place", "main := others.first", 1],
+    ["in a part built around it", "box := Box { inner: main }", 1],
+    ["what stays where it is: none", "lines := lines.where(x => x.qty > 0)", 0],
+  ])("where no body changes or selects a part: %s", async (_, op, n) => {
+    expect(await copies(op, "")).toBe(n);
   });
 });

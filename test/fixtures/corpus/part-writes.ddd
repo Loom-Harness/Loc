@@ -262,6 +262,20 @@ system PartWrites {
 
       // One part type in several places: what is put in a second place is a part of
       // its own, so a later write reaches only the one it names.
+      // Nothing here changes or selects a part, and still two rows cannot share one tag.
+      aggregate Depot has crud {
+        name: string
+        contains crates: Crate[]
+        entity Crate { code: string  contains label: Sticker? }
+        entity Sticker { text: string }
+        operation fill() {
+          crates += Crate { code: "a", label: Sticker { text: "x" } }
+        }
+        operation double() {
+          crates := crates + Crate { code: "b", label: crates.first.label }
+        }
+      }
+
       aggregate Swap has crud {
         name: string
         contains quote: Offer?
@@ -618,5 +632,14 @@ system PartWrites {
     let t = A.getSwapById(id: e.id)
     expect(t.lines.map(x => `{x.cost}`).join("|")).toBe("5")
     expect(t.others.map(x => `{x.cost}`).join("|")).toBe("8|6")
+  }
+
+  test e2e "a part no body changes is stored in each place it is put" against d {
+    let e = A.createDepot(name: "D")
+    A.fillDepot(id: e.id)
+    A.doubleDepot(id: e.id)
+    let r = A.getDepotById(id: e.id)
+    expect(r.crates.count()).toBe(2)
+    expect(r.crates.where(x => x.label != null).count()).toBe(2)
   }
 }
