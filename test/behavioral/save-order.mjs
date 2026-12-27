@@ -13,6 +13,9 @@
 //   effects   one that may have changed a stored file before that says so
 //   forms     two rows are written together however the aggregate is stored: as a row,
 //             with its parts embedded, as a document, as its events
+//   tenant    rows changed inside a `with currentTenant` block are written together as
+//             the block's caller: they are stored, and their events are raised, in its
+//             tenant; a row of the caller's own tenant is not found there
 //   databases with two databases, two rows of either are written together
 //   apart     a refused workflow whose command to the other database has already
 //             committed says so, and does not say that it can be sent again (drizzle)
@@ -24,6 +27,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { startTestIssuer } from "../support/bearer.mjs";
 import { booted, idOf, query } from "./keyed-isolation.mjs";
 
 const MODEL = join(dirname(fileURLToPath(import.meta.url)), "save-order.ddd");
@@ -154,6 +158,86 @@ const checkForms = (databaseUrl, persistence) =>
     check("forms: two rows are written together however they are stored", Object.values(moved).every((m) => m === "204,-1,1"), { moved, log: log() });
   });
 
+const HOME = "00000000-0000-4000-8000-0000000000a1";
+const AWAY = "00000000-0000-4000-8000-0000000000b2";
+const TENANTS = `
+system SaveOrderTenants {
+  user { id: string  tenantId: string }
+  subdomain Bank {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      policy { write Org requires currentUser.id == "root" }
+      seed default raw {
+        Org { id: "${HOME}", name: "Home" }
+        Org { id: "${AWAY}", name: "Away" }
+      }
+    }
+    context Ledger has handlers, multitenancy {
+      aggregate Wallet is optimisticallyConcurrent, has crud {
+        name: string
+        bal: int
+        operation put(n: int) { bal := bal + n  emit Moved { name: name } }
+      }
+      aggregate Heard is optimisticallyConcurrent, has crud { name: string }
+      event Moved { name: string }
+      workflow hear {
+        on(e: Moved) { send CreateHeard { name: e.name } }
+      }
+      command Open { org: string, name: string }
+      commandHandler Open(cmd: Open) {
+        with currentTenant = cmd.org { let w = Wallet.create(name: cmd.name, bal: 0) }
+      }
+      command MoveIn { org: string, a: Wallet id, b: Wallet id }
+      commandHandler MoveIn(cmd: MoveIn) {
+        with currentTenant = cmd.org {
+          let x = Wallet.get(cmd.a)
+          let y = Wallet.get(cmd.b)
+          x.put(0 - 1)
+          y.put(1)
+        }
+      }
+    }
+  }
+  api BankApi has routes(of: Bank) {
+    route POST "/open" send Ledger.Open
+    route POST "/move-in" send Ledger.MoveIn
+  }
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource state { for: Ledger, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__ contexts: [Directory, Ledger] dataSources: [directoryState, state] serves: BankApi port: 4000
+    auth: required tenant: user.tenantId
+  }
+}
+language Domain { term Org { plural: Orgs } term Wallet { plural: Wallets } term Heard { plural: Heards } term hear { plural: hears } }
+`;
+
+const checkTenantBlock = (databaseUrl, persistence) =>
+  booted(databaseUrl, persistence, TENANTS, { dir: "d", name: "save_order_tenants", claims: { id: "ann", tenantId: HOME } }, async ({ url, post, check, log }) => {
+    const opened = [];
+    for (const [org, name] of [[AWAY, "low"], [AWAY, "high"], [HOME, "own"]]) opened.push((await post("/open", { org, name })).status);
+    const rows = () => query(url, "select id, name, bal, tenant_id::text as tenant from ledger.wallets order by name");
+    const id = Object.fromEntries((await rows()).map((w) => [w.name, w.id]));
+    // Ids grow with time, so the body names the higher one first.
+    const moved = await post("/move-in", { org: AWAY, a: id.high, b: id.low });
+    const stored = (await rows()).map((w) => `${w.name} ${w.bal} ${w.tenant === AWAY ? "away" : "home"}`).join();
+    let heard = [];
+    for (let i = 0; i < 50 && heard.length < 2; i++) {
+      heard = (await query(url, "select name, tenant_id::text as tenant from ledger.heards order by id")).map((h) => `${h.name} ${h.tenant === AWAY}`);
+      if (heard.length < 2) await new Promise((r) => setTimeout(r, 200));
+    }
+    check(
+      "tenant: rows changed inside a tenant block are written together as the block's caller",
+      moved.status === 204 && stored === "high -1 away,low 1 away,own 0 home" && heard.sort().join() === "high true,low true",
+      { opened, moved, stored, heard, log: log() },
+    );
+    const foreign = await post("/move-in", { org: AWAY, a: id.low, b: id.own });
+    const after = (await rows()).map((w) => w.bal).join();
+    check("tenant: a row of the caller's own tenant is not found there, and nothing is stored", foreign.status === 404 && after === "-1,1,0", { foreign, after, log: log() });
+  });
+
 /** The context `name` with two rows to change at once, on a deployable with two databases. */
 const accounts = (name, more = "") => `
     context ${name} has handlers {
@@ -254,7 +338,7 @@ export async function reportSaveOrder(databaseUrl) {
   process.stdout.write("\n▶ save-order  [drizzle and mikroorm]\n");
   let failed = 0;
   for (const persistence of ["drizzle", "mikroorm"])
-    for (const c of [...(await checkSaves(databaseUrl, persistence)), ...(await checkForms(databaseUrl, persistence)), ...(await checkTwoDatabases(databaseUrl, persistence))]) {
+    for (const c of [...(await checkSaves(databaseUrl, persistence)), ...(await checkForms(databaseUrl, persistence)), ...(await checkTenantBlock(databaseUrl, persistence)), ...(await checkTwoDatabases(databaseUrl, persistence))]) {
       if (!c.ok) failed++;
       process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}\n`);
     }
@@ -262,6 +346,7 @@ export async function reportSaveOrder(databaseUrl) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startTestIssuer();
   const url = process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/app";
   process.exit((await reportSaveOrder(url)) === 0 ? 0 : 1);
 }
