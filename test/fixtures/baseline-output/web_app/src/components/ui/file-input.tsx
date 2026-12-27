@@ -1,19 +1,20 @@
 // Auto-generated.  Do not edit by hand.
 import * as React from "react";
 
+import type { api, FileRef } from "@/api/client";
 import { Input } from "@/components/ui/input";
 
-type FileInputProps<T> = Omit<React.ComponentProps<typeof Input>, "type" | "value" | "onChange"> & {
-  upload: (file: File) => Promise<T>;
+type FileInputProps = Omit<React.ComponentProps<typeof Input>, "type" | "value" | "onChange"> & {
+  upload: typeof api.uploadFile;
   /** The stored file, or `null` while there is none. */
-  onChange: (stored: T | null) => void;
+  onChange: (stored: FileRef | null) => void;
   onRefused: (err: unknown) => void;
 };
 
 /** Uploads a file as it is picked.  The file picked last counts, however long an
  *  earlier one takes, and the form around the input is submitted once the upload
  *  has answered: not at all when it failed. */
-export function FileInput<T>({ upload, onChange, onRefused, ...props }: FileInputProps<T>) {
+export function FileInput({ upload, onChange, onRefused, ...props }: FileInputProps) {
   const box = React.useRef<HTMLInputElement>(null);
   const pick = React.useRef(0);
   const running = React.useRef<Promise<boolean> | null>(null);
