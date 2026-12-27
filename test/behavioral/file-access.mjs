@@ -301,9 +301,9 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
         answers.every((s) => s >= 400 && s < 500) && before === J(await told(at, (r) => r)), { answers });
     }
     // A key the row holds where the caller may not see it is not theirs to show elsewhere.
-    const sealed = await upload(ann);
-    const hides = "/api/docs/" + (await create(ann, "/api/docs", { title: "s", sealed }));
-    const moved = await send({ ...ann, id: "una", cleared: false }, "POST", hides + "/put_body", { file: sealed });
+    const salary = await upload(ann);
+    const hides = "/api/docs/" + (await create(ann, "/api/docs", { title: "s", sealed: salary }));
+    const moved = await send({ ...ann, id: "una", cleared: false }, "POST", hides + "/put_body", { file: salary });
     check("attach: a key the row hides from the writer is not taken into another field",
       moved.status >= 400 && moved.status < 500 && !(await told(hides, (r) => r.body)), { moved });
 

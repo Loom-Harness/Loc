@@ -6,6 +6,7 @@
 // that reads the row back.
 system RowReadTwice {
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org

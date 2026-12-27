@@ -35,7 +35,6 @@ system FileAccess {
         body: File?
         sealed: File? mask unless currentUser.cleared
         att: Attach?
-        sealed: File? mask unless currentUser.cleared
         contains pages: DocPage[]
         operation putBody(file: File) { body := file }
         operation addPage(scan: File) { pages += DocPage { scan: scan } }
