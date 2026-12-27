@@ -3,7 +3,8 @@
 //
 //   node scripts/rewrite-pass.mjs list <step>      the files it would change
 //   node scripts/rewrite-pass.mjs dry-run <step>   its full report, writes nothing
-//   node scripts/rewrite-pass.mjs apply <step|all>
+//   node scripts/rewrite-pass.mjs apply <step|all>    `all` leaves out the steps
+//                                                  marked `alone`
 //   node scripts/rewrite-pass.mjs check-order [n] [file…]  apply every step to n files in
 //                                                  two orders and compare
 //
@@ -51,6 +52,8 @@ export const STEPS = [
   },
   {
     id: "header-settings",
+    // Lands on its own, ahead of the pass; a lane runs it when it rebases.
+    alone: true,
     script: "scripts/codemod-header-settings.mjs",
     files: () =>
       mentions(
@@ -88,7 +91,8 @@ export const STEPS = [
   },
 ];
 
-const ready = () => STEPS.filter((s) => s.script);
+/** The steps of the pass: what `all` and the order check run. */
+const ready = () => STEPS.filter((s) => s.script && !s.alone);
 
 /** A line two steps write: the order check always reads the files that hold one. */
 const SHARED_LINE =
