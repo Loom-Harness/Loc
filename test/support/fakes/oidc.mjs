@@ -35,6 +35,8 @@ function readBody(req) {
  * @param {string|null} [opts.autoLogin] persona the authorization endpoint signs
  *        in without a login page (default: none — the page is shown)
  * @param {import("../../../out/emulation/oidc.js").OidcRoutes} [opts.routes]
+ * @param {JsonWebKey} [opts.key]       the realm's private RSA key (default: a fresh one)
+ * @param {boolean} [opts.unref]        do not keep the process open for it
  * @param {string} [opts.host]          bind address (default 127.0.0.1)
  * @param {number} [opts.port]
  */
@@ -42,7 +44,10 @@ export async function start(opts) {
   const host = opts.host ?? "127.0.0.1";
   const clientId = opts.clientId ?? "loom-behavioural";
   const audience = opts.audience ?? "";
-  const provider = createOidcProvider(opts.routes ? { routes: opts.routes } : {});
+  const provider = createOidcProvider({
+    ...(opts.routes ? { routes: opts.routes } : {}),
+    ...(opts.key ? { key: opts.key } : {}),
+  });
 
   const server = createServer(async (req, res) => {
     try {
@@ -64,6 +69,7 @@ export async function start(opts) {
     }
   });
   await new Promise((resolve) => server.listen(opts.port ?? 0, host, resolve));
+  if (opts.unref) server.unref();
   const port = server.address().port;
   const issuer = `http://${host === "0.0.0.0" ? "127.0.0.1" : host}:${port}`;
 

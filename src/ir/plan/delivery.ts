@@ -136,6 +136,9 @@ export interface DeliveryRow {
   subscription?: EventSubscriptionIR;
   /** The broker binding a `channel` row is published on. */
   binding?: BrokerBinding;
+  /** The browsers hear this event from the deployable's broker consumer
+   *  (`streamedFromBroker`), so no row of it streams a frame. */
+  browsersFromBroker?: true;
 }
 
 /** The hosted context that declares the listener `sub`, or the first hosted
@@ -176,7 +179,7 @@ export function listenerDestination(
  *  claims.  Listener rows come in subscription order, then channel rows in
  *  binding order. */
 export function deliveryRows(
-  plan: Pick<ChannelPlan, "outboxEvents" | "subscriptions" | "bindings">,
+  plan: Pick<ChannelPlan, "outboxEvents" | "subscriptions" | "bindings" | "streamedFromBroker">,
   contexts: readonly BoundedContextIR[],
   sys: SystemIR | undefined,
   event: string,
@@ -211,6 +214,9 @@ export function deliveryRows(
       tenant: { from: "origin" },
       binding: b,
     });
+  }
+  if (plan.streamedFromBroker.has(event)) {
+    return rows.map((r) => ({ ...r, browsersFromBroker: true }));
   }
   return rows;
 }
@@ -359,9 +365,10 @@ export const DELIVERY_ENVELOPE = {
 } as const;
 
 /** The destination of the row of `event` that also streams the browser
- *  frame: the first of its rows. */
+ *  frame: the first of its rows.  None where the deployable's broker consumer
+ *  streams the event: one path streams it, or each browser gets it twice. */
 export function frameDestination(rows: readonly DeliveryRow[]): string | undefined {
-  return rows[0]?.destination;
+  return rows[0]?.browsersFromBroker ? undefined : rows[0]?.destination;
 }
 
 /** Where a NEW broker consumer group starts reading.  Kafka: a work-queue

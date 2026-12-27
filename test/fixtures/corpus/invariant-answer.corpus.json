@@ -1,0 +1,50 @@
+{
+  "title": "what a broken aggregate `invariant` answers: 422 for a create's or an update's own values, 500 for a state an operation body computed, and a returned `error` that no rule overrides",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "node alone: the frozen backends answer 422 for an operation body too (#8638)",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8638",
+        "expect": "fail",
+        "tests": {
+          "input that breaks a rule is refused, a body that breaks one is a bug": "422 Unprocessable"
+        },
+        "reason": "frozen backend: an operation body that breaks an invariant answers 422"
+      },
+      "dapper": {
+        "issue": "#8638",
+        "expect": "fail",
+        "tests": {
+          "input that breaks a rule is refused, a body that breaks one is a bug": "422 Unprocessable"
+        },
+        "reason": "frozen backend: an operation body that breaks an invariant answers 422"
+      },
+      "java": {
+        "issue": "#8698",
+        "expect": "error",
+        "match": "<identifier> expected",
+        "reason": "frozen backend: an operation that returns `int or E` does not compile"
+      },
+      "python": {
+        "issue": "#8638",
+        "expect": "fail",
+        "tests": {
+          "input that breaks a rule is refused, a body that breaks one is a bug": "422 Unprocessable"
+        },
+        "reason": "frozen backend: an operation body that breaks an invariant answers 422"
+      },
+      "elixir": {
+        "issue": "#8638",
+        "expect": "fail",
+        "tests": {
+          "input that breaks a rule is refused, a body that breaks one is a bug": "422 Unprocessable"
+        },
+        "reason": "frozen backend: an operation body that breaks an invariant answers 422"
+      }
+    }
+  }
+}

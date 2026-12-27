@@ -4,6 +4,7 @@
 // listen to.
 system TwoTenancies {
   user { id: string  email: string  emailVerified: bool  permissions: string[]  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { doctor technician }
 
   subdomain Clinics {

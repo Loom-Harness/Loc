@@ -1,5 +1,3 @@
-extern-handlers.ddd d/sales-api/order.routes.ts repository sales/order.repository
 extern-handlers.ddd d/sales-api/routes.ts handler-impl sales/get-quote-handler-impl
 extern-handlers.ddd d/sales-api/routes.ts handler-impl sales/place-order-handler-impl
-extern-handlers.ddd d/sales-api/routes.ts host-schema host/schema
 extern-handlers.ddd d/sales-api/routes.ts repository sales/order.repository

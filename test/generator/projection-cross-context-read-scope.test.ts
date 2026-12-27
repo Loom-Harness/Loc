@@ -38,8 +38,8 @@ function file(files: Map<string, string>, suffix: string): string {
 
 describe("cross-context query-time projection — merged-context backends", () => {
   it("node applies the source's read scope to every direct-table read", async () => {
-    const qp = file(await generate("node"), "host/query-projections.ts");
-    expect(qp).toContain(".from(schema.orders).where(orderScope())");
-    expect(qp).toContain('.where(orderScope({ ignoring: ["softDeletable"] }))');
+    const qp = file(await generate("node"), "host/query-projections.store.ts");
+    expect(qp).toContain(".from(schema.orders).where(orderScope({ by: work.caller }))");
+    expect(qp).toContain('.where(orderScope({ ignoring: ["softDeletable"], by: work.caller }))');
   });
 });

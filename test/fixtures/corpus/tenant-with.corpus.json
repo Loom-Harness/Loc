@@ -93,5 +93,12 @@
     "operation POST /api/reminders/{id}/settle": "sharedTenancyIdentity",
     "explicitHandler POST /api/dead_letters/{id}/retry": "sharedTenancyIdentity",
     "explicitHandler POST /api/dead_letters/{id}/discard": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 6,
+      "why": "the 6 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }

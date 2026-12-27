@@ -235,29 +235,26 @@
       "seq": 20,
       "method": "GET",
       "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/auth/me",
       "status": 200,
       "body": {
         "customerId": null,
         "id": "<volatile:key>",
         "regions": null,
-        "role": "admin"
-      }
-    },
-    {
-      "seq": 21,
-      "method": "POST",
-      "path": "/api/quotes/{id}/approve",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Quote {id} not found",
-        "instance": "/api/quotes/{id}/approve",
-        "params": {
-          "type": "Quoting.Quote"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "role": "agent"
       }
     },
     {
@@ -297,6 +294,23 @@
     {
       "seq": 24,
       "method": "POST",
+      "path": "/api/quotes/{id}/approve",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Quote {id} not found",
+        "instance": "/api/quotes/{id}/approve",
+        "params": {
+          "type": "Quoting.Quote"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
       "path": "/api/quotes",
       "status": 201,
       "body": {
@@ -304,42 +318,28 @@
       }
     },
     {
-      "seq": 25,
-      "method": "POST",
-      "path": "/api/quotes/{id}/approve",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/quotes/{id}/approve",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 26,
       "method": "POST",
       "path": "/api/quotes/{id}/approve",
-      "status": 403,
+      "status": 401,
       "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/quotes/{id}/approve",
         "instance": "/api/quotes/{id}/approve",
-        "status": 403,
-        "title": "Forbidden",
+        "status": 401,
+        "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
       "seq": 27,
       "method": "POST",
-      "path": "/api/quotes/{id}/claim",
+      "path": "/api/quotes/{id}/approve",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/quotes/{id}/claim",
+        "instance": "/api/quotes/{id}/approve",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -348,6 +348,34 @@
     {
       "seq": 28,
       "method": "POST",
+      "path": "/api/quotes/{id}/approve",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/quotes/{id}/approve",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/quotes/{id}/claim",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/quotes/{id}/claim",
+        "instance": "/api/quotes/{id}/claim",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
       "path": "/api/quotes/{id}/claim",
       "status": 403,
       "body": {
@@ -360,7 +388,35 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/quotes/{id}/claim",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/quotes/{id}/claim",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/quotes/{id}/dispatch",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/quotes/{id}/dispatch",
+        "instance": "/api/quotes/{id}/dispatch",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
       "method": "POST",
       "path": "/api/quotes/{id}/dispatch",
       "status": 403,
@@ -374,7 +430,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 34,
       "method": "POST",
       "path": "/api/quotes/{id}/dispatch",
       "status": 403,

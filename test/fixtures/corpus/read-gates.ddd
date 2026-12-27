@@ -29,14 +29,14 @@
 //   over the generated text and fatal to the generated project.
 //
 //   RUNTIME — the `test e2e` below drives every gated surface with the
-//   AUTHORIZED principal (`role: "agent"`, cases.mjs `DEV_CLAIMS`), and the
+//   AUTHORIZED principal (`role: "agent"`, principals.mjs `RUNNER_CLAIMS`), and the
 //   authz ladder (cases.mjs `AUTHZ_LADDERS["read-gates"]`) drives the SAME
 //   three surfaces with the authenticated-but-UNAUTHORIZED one and demands 403.
 //   Neither half is sufficient alone: a gate emitted as a no-op passes the e2e
 //   identically, and a route that 403s everything passes the ladder's denial
 //   arms identically.  The gates below therefore accept exactly the principal
 //   the e2e authenticates as — do not change `"agent"` to a value
-//   `DEV_CLAIMS_UNAUTHORIZED` also carries, or both halves stop measuring.
+//   `UNAUTHORIZED_CLAIMS` also carries, or both halves stop measuring.
 system ReadGates {
   roles { agent }
   user { id: guid  role: string }

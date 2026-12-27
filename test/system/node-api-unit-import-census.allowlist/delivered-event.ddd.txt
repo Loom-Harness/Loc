@@ -1,5 +1,2 @@
-delivered-event.ddd d/shop-api/deadLetter.routes.ts repository orders/deadLetter.repository
-delivered-event.ddd d/shop-api/order.routes.ts repository orders/order.repository
-delivered-event.ddd d/shop-api/routes.ts host-schema host/schema
 delivered-event.ddd d/shop-api/routes.ts repository orders/deadLetter.repository
 delivered-event.ddd d/shop-api/routes.ts repository orders/order.repository

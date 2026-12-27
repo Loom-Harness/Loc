@@ -496,7 +496,7 @@ export function pageCells(): Cell[] {
       ...(more.routes ? { routes: more.routes } : {}),
     })}\nlanguage L { term H { plural: Hs } }`,
   });
-  const at = (body: string): string => `page P { route: "/p/:id" ${body} }`;
+  const at = (body: string): string => `page P(id: H id) { route: "/p/:id" ${body} }`;
   const slots = Object.entries(PAGE_SLOTS).flatMap(([slot, body]) =>
     Object.entries({ text: '"plain"', read: "a" }).map(([what, x]) =>
       cell(

@@ -78,7 +78,7 @@ const MIKROORM = "node { persistence: mikroorm }";
 
 describe("node — query-time projection over a `shape: document` source", () => {
   it("the projection route calls `repo.articleTitles()`", async () => {
-    const routes = await file(DRIZZLE, "host/query-projections.ts");
+    const routes = await file(DRIZZLE, "host/query-projections.store.ts");
     expect(routes).toContain("const rows = await repo.articleTitles();");
   });
 
@@ -87,7 +87,7 @@ describe("node — query-time projection over a `shape: document` source", () =>
     expect(repo).toContain("async articleTitles(): Promise<LoadedArticle[]> {");
     // Hydrate-then-filter over the rehydrated blob — the document read shape.
     expect(repo).toContain(
-      "const all = rows.map((row) => articleFromDoc(row.data as ArticleDoc, row.rowVersion));",
+      "const all = rows.map((row) => articleFromDoc(this.#work, row.data as ArticleDoc, row.rowVersion));",
     );
   });
 

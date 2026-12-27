@@ -1,5 +1,6 @@
 // Runtime fixture for save-outbox-atomic.mjs: a document-shaped and an
-// embedded-shaped aggregate raising durable events.  The broker is stood in by
+// embedded-shaped aggregate raising durable events, and two handlers that raise one
+// themselves, `Stocked` in a generated body and `Imported` in a hand-written one.  The broker is stood in by
 // a loopback transport, so no `test e2e` block.
 system SaveOutboxSys {
   subdomain Sales {
@@ -22,10 +23,19 @@ system SaveOutboxSys {
       }
       published event CartTouched { cart: Cart id }
       published event WishlistTouched { wishlist: Wishlist id }
+      commandHandler Stocked(): Cart id {
+        let cart = Cart.create()
+        emit CartTouched { cart: cart.id }
+        return cart.id
+      }
+      commandHandler Imported(): Cart id extern;
       channel Lifecycle { carries: [CartTouched, WishlistTouched]  delivery: queue  retention: work }
     }
   }
-  api ShoppingApi has routes(of: Sales)
+  api ShoppingApi has routes(of: Sales) {
+    route POST "/stocked"  -> Shopping.Stocked
+    route POST "/imported" -> Shopping.Imported
+  }
   storage pg { type: postgres }
   storage rabbit { type: rabbitmq }
   resource shoppingState { for: Shopping, kind: state, use: pg, shape: { Cart: document, Wishlist: embedded } }

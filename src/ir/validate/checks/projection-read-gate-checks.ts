@@ -13,16 +13,21 @@
 // own header `requires` is asked for in the same way, in whichever context it
 // lives.
 //
-// A folded projection reads no aggregate: it keeps what its events carry.
+// A folded projection reads no aggregate: it keeps what its events carry, which
+// the author chose.  Where those events come from read-gated aggregates alone,
+// `loom.projection-folds-gated-events` warns that it serves them to everyone.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { gatheredRead } from "../../plan/gathered-read.js";
+import { gatedRaiser } from "../../plan/row-ruled-events.js";
 import type {
   BoundedContextIR,
   DeclaredSystemIR,
   ExprIR,
+  PolicyReadGateIR,
   ProjectionIR,
 } from "../../types/loom-ir.js";
+import { isMaterializedProjection } from "../../types/loom-ir.js";
 import { projectionSourceContext } from "../../util/projection-source.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -67,10 +72,35 @@ export function skippedReadGate(
 /** `read Booking requires <gate>` → `<gate>`. */
 const gateText = (rule: string): string => rule.replace(/^[\s\S]*?\brequires\s+/, "").trim();
 
+/** The read gate of the aggregates `p`, a folded projection with no `requires`,
+ *  takes every row from. */
+function foldedPastGate(
+  p: ProjectionIR,
+  contexts: readonly BoundedContextIR[],
+): PolicyReadGateIR | undefined {
+  if (!isMaterializedProjection(p) || p.query?.requires) return undefined;
+  const gates = p.handlers.map((h) => gatedRaiser(h.event, contexts));
+  return gates.every((g) => g !== undefined && !admitsAll(g.gate)) ? gates[0] : undefined;
+}
+
 export function validateProjectionReadGates(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   for (const ctx of contexts) {
     for (const p of ctx.projections) {
+      const folded = foldedPastGate(p, contexts);
+      if (folded) {
+        diags.push({
+          severity: "warning",
+          code: "loom.projection-folds-gated-events",
+          message: diagMessage("loom.projection-folds-gated-events", {
+            name: p.name,
+            aggregate: folded.aggregate,
+            gate: gateText(folded.source),
+          }),
+          source: `projection/${p.name}`,
+          origin: p.origin,
+        });
+      }
       const skipped = skippedReadGate(p, ctx, contexts);
       if (!skipped) continue;
       diags.push({

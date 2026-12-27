@@ -43,11 +43,11 @@
       "path": "/api/raise-in",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.above",
+        "code": "Shop.Product.raise.rule.above",
         "detail": "Above",
         "errors": [
           {
-            "code": "Shop.Product.rule.above",
+            "code": "Shop.Product.raise.rule.above",
             "message": "Above",
             "pointer": ""
           }
@@ -64,11 +64,11 @@
       "path": "/api/match-in",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.above",
+        "code": "Shop.Product.raise.rule.above",
         "detail": "Above",
         "errors": [
           {
-            "code": "Shop.Product.rule.above",
+            "code": "Shop.Product.raise.rule.above",
             "message": "Above",
             "pointer": ""
           }
@@ -141,11 +141,11 @@
       "path": "/api/workflows/relay",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.above",
+        "code": "Shop.Product.raise.rule.above",
         "detail": "Above",
         "errors": [
           {
-            "code": "Shop.Product.rule.above",
+            "code": "Shop.Product.raise.rule.above",
             "message": "Above",
             "pointer": ""
           }
@@ -171,11 +171,11 @@
       "path": "/api/raise",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.above",
+        "code": "Shop.Product.raise.rule.above",
         "detail": "Above",
         "errors": [
           {
-            "code": "Shop.Product.rule.above",
+            "code": "Shop.Product.raise.rule.above",
             "message": "Above",
             "params": {
               "price": 40,
@@ -200,11 +200,11 @@
       "path": "/api/raise-around",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.above",
+        "code": "Shop.Product.raise.rule.above",
         "detail": "Above",
         "errors": [
           {
-            "code": "Shop.Product.rule.above",
+            "code": "Shop.Product.raise.rule.above",
             "message": "Above",
             "params": {
               "price": 40,
@@ -229,11 +229,11 @@
       "path": "/api/raise-around",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.above",
+        "code": "Shop.Product.raise.rule.above",
         "detail": "Above",
         "errors": [
           {
-            "code": "Shop.Product.rule.above",
+            "code": "Shop.Product.raise.rule.above",
             "message": "Above",
             "params": {
               "price": 50,
@@ -317,10 +317,24 @@
       "seq": 18,
       "method": "GET",
       "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "role": "admin",
+        "role": "agent",
         "tenantId": "<volatile:key>"
       }
     }

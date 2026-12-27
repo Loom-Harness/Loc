@@ -1,4 +1,4 @@
-// `openOrgs(…).openTenants()`, run as emitted: the ids a job for every tenant
+// `everyTenant(work)` over `openOrgs(…).openTenants()`, run as emitted: the ids a job for every tenant
 // loops over.  The database is a stand-in that answers the emitted SQL over a
 // list; the fixture `per-tenant-job` runs the real one.
 
@@ -39,7 +39,7 @@ async function store(closable: boolean, usingMikro: boolean, rows: Row[]) {
     renderOrgsStore({
       sys,
       usingMikro,
-      closable: closableRegistry(sys),
+      asked: closableRegistry(sys),
       admission: undefined,
       listsTenants: true,
     }),
@@ -64,13 +64,25 @@ async function store(closable: boolean, usingMikro: boolean, rows: Row[]) {
     : {
         execute: async (q: { text: string; after?: string }) => ({ rows: answer(q.text, q.after) }),
       };
+  const openOrgs = run(source, "openOrgs", { sql, sqlOf: (db: unknown) => db });
+  const everyTenant = run(spellMarkers(renderEveryTenant(undefined)), "everyTenant", {
+    openOrgs,
+    systemScope: () => ({}),
+  });
+  const work = { run: (body: (db: unknown) => unknown) => body(conn) };
+  const ids: string[] = [];
+  for await (const o of everyTenant(work) as AsyncGenerator<{ id: string }>) ids.push(o.id);
+  return { ids, pages };
+}
+
+/** The function `name` of `source`, with what the module imports. */
+function run(source: string, name: string, imports: Record<string, unknown>) {
   const js = ts
     .transpile(source, { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext })
-    .replaceAll("export function", "function");
-  const open = new Function("sql", "sqlOf", `${js}\nreturn openOrgs;`)(sql, (db: unknown) => db);
-  const ids: string[] = [];
-  for await (const o of open(conn, {}).openTenants()) ids.push(o.id);
-  return { ids, pages };
+    .replaceAll(/^export /gm, "");
+  return new Function(...Object.keys(imports), `${js}\nreturn ${name};`)(
+    ...Object.values(imports),
+  ) as (...args: unknown[]) => unknown;
 }
 
 const many = (n: number): Row[] =>
@@ -104,33 +116,30 @@ describe.each([
   });
 });
 
-/** What `everyTenant(handle)` reads through, run as emitted. */
-function handleRead(database: string | undefined): unknown {
-  const js = ts
-    .transpile(spellMarkers(renderEveryTenant(database)), {
-      target: ts.ScriptTarget.ES2022,
-      module: ts.ModuleKind.ESNext,
-    })
-    .replaceAll("export function", "function");
-  const everyTenant = new Function(
-    "openOrgs",
-    "systemScope",
-    "readingOn",
-    `${js}\nreturn everyTenant;`,
-  )(
-    (db: unknown) => ({ openTenants: () => db }),
-    () => ({}),
-    (name: string, handle: unknown) => ({ name, handle }),
-  );
-  return everyTenant("the body's handle");
+/** The databases `everyTenant(work)` asks for. */
+async function asks(database: string | undefined): Promise<string[]> {
+  const asked: string[] = [];
+  const everyTenant = run(spellMarkers(renderEveryTenant(database)), "everyTenant", {
+    openOrgs: () => ({ openTenants: async () => [] }),
+    systemScope: () => ({}),
+  });
+  const work = (name: string): object => ({
+    on: work,
+    run: (body: (db: unknown) => unknown) => {
+      asked.push(name);
+      return body({});
+    },
+  });
+  await (everyTenant(work("the body's own")) as AsyncGenerator).next();
+  return asked;
 }
 
-describe("the handle the tenants are read through", () => {
-  it("is the body's own on a deployable with one database", () => {
-    expect(handleRead(undefined)).toBe("the body's handle");
+describe("the database the tenants are read on", () => {
+  it("is the body's own on a deployable with one database", async () => {
+    expect(await asks(undefined)).toEqual(["the body's own"]);
   });
 
-  it("is the registry's database on a deployable with several", () => {
-    expect(handleRead("directory")).toEqual({ name: "directory", handle: "the body's handle" });
+  it("is the registry's on a deployable with several", async () => {
+    expect(await asks("directory")).toEqual(["directory"]);
   });
 });

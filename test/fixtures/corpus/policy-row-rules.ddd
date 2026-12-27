@@ -63,6 +63,25 @@ system PolicyRowRules {
         body: string
       }
 
+      // Caller filters over the very columns the scopes name: the tenant column,
+      // a row rule's column, and an `or` beside the row rules' own `or`.  The
+      // filter narrows the caller's scope; it never stands in for it.
+      criterion NotesOfTenant(tenant: string) of Note = this.tenantId == tenant
+      queryHandler ListNotesOfTenant(tenant: string): Note[] {
+        let r = Note.all(NotesOfTenant(tenant))
+        return r
+      }
+      criterion SharesTo(grantee: string) of CategoryShare = this.grantee == grantee
+      queryHandler ListSharesTo(grantee: string): CategoryShare[] {
+        let r = CategoryShare.all(SharesTo(grantee))
+        return r
+      }
+      criterion CategoriesAbout(text: string) of Category = this.tenantId == text || this.name == text
+      queryHandler ListCategoriesAbout(text: string): Category[] {
+        let r = Category.all(CategoriesAbout(text))
+        return r
+      }
+
       policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
       policy SharedWithMe(p: Product): bool =
         exists CategoryShare as s where s.category == p.category && s.tenantId == p.tenantId && GranteeIsMe(s)
@@ -83,7 +102,11 @@ system PolicyRowRules {
       }
     }
   }
-  api CatalogApi has routes(of: Core)
+  api CatalogApi has routes(of: Core) {
+    route GET "/categories/about/{text}" -> Catalog.ListCategoriesAbout
+    route GET "/category_shares/to/{grantee}" -> Catalog.ListSharesTo
+    route GET "/notes/of_tenant/{tenant}" -> Catalog.ListNotesOfTenant
+  }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
   resource catalogState { for: Catalog, kind: state, use: primary }
@@ -267,6 +290,25 @@ system PolicyRowRules {
     as { id: "carol", tenantId: "globex", role: "clerk" }
     expect(CatalogApi.listNotes().total).toBe(0)
     expect(CatalogApi.getNoteById(id: draft.id)).toThrow(404)
+  }
+
+  test e2e "a caller's filter naming a scope's own column never widens the scope" against d {
+    // Tenants of its own: the tests share one database.
+    as { id: "nora", tenantId: "umbrella", role: "manager" }
+    let tools = CatalogApi.createCategory(name: "Tools")
+    CatalogApi.createCategoryShare(category: tools.id, grantee: "wayne", write: false)
+    CatalogApi.createNote(body: "memo")
+
+    // The caller's own rows answer, so the refusals below are the scope's.
+    expect(CatalogApi.listNotesOfTenant(tenant: "umbrella").count()).toBe(1)
+    expect(CatalogApi.listSharesTo(grantee: "wayne").count()).toBe(1)
+    expect(CatalogApi.listCategoriesAbout(text: "umbrella").count()).toBe(1)
+
+    // Another tenant's caller asks for exactly those rows.
+    as { id: "otto", tenantId: "hooli", role: "manager" }
+    expect(CatalogApi.listNotesOfTenant(tenant: "umbrella").count()).toBe(0)
+    expect(CatalogApi.listSharesTo(grantee: "wayne").count()).toBe(0)
+    expect(CatalogApi.listCategoriesAbout(text: "umbrella").count()).toBe(0)
   }
 }
 

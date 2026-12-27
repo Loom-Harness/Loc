@@ -1,7 +1,7 @@
 // A ui renders in one framework, and a `function` reads no `currentUser`.
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
+import { validate } from "../_helpers/versioned.js";
 
 const raised = async (source: string, code: string): Promise<string[]> =>
   (await validate(source)).diagnostics.filter((d) => d.code === code).map((d) => d.message);

@@ -17,12 +17,13 @@ import { afterAll, describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
 import { generateSystemFilesFromProject } from "../../_helpers/generate.js";
+import { asRoot } from "../../_helpers/versioned.js";
 
 // Small fixture (copied from test/cli/generate-sourcemap.test.ts): single
 // node deployable, `Order.confirm()` with 2 statements. A `Cost`
 // valueobject is added so there's a construct-free node to click on for
 // the negative case below.
-const SOURCE = `
+const SOURCE = asRoot(`
 system SmokeMap {
   subdomain Sales {
     context Orders has handlers {
@@ -54,7 +55,7 @@ system SmokeMap {
   deployable honoApi { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }
   deployable webApp { platform: web design: mantine targets: honoApi ui: WebApp port: 3001 }
 }
-`;
+`);
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-lsp-implementation-"));
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
