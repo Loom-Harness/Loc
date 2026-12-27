@@ -35,8 +35,9 @@ const AGG = `
         apply(e: Deposited) { balance := balance + e.amount }
       }
       criterion AccountsByOwner(owner: string) of Account = this.owner == owner
-      queryHandler ListByOwner(owner: string): Account[] {
-        let r = Account.all(AccountsByOwner(owner))
+      query ListByOwner { owner: string }
+      queryHandler ListByOwner(q: ListByOwner): Account[] {
+        let r = Account.all(AccountsByOwner(q.owner))
         return r
       }`;
 

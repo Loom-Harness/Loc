@@ -21,7 +21,8 @@ system S { subdomain D { context C {
     destroy { }
   }
   criterion Texted(t: string) of Note = text == t
-  commandHandler H(t: string, id: Note id): int { ${body}  return 1 }
+  command H { t: string  id: Note id }
+  commandHandler H(cmd: H): int { ${body}  return 1 }
 } } }
 language Domain { term Note { plural: Notes } }`;
 
@@ -69,28 +70,28 @@ describe("the IR names of a body's bindings", () => {
   it.each([
     [
       "a narrowed row takes a name beside the optional one",
-      `let n = Note.find(Texted(t))  if let n = n { n.mark(1) }`,
+      `let n = Note.find(Texted(cmd.t))  if let n = n { n.mark(1) }`,
       ["let n", "if let n2", "= n", "n2.mark", "saves [n2]"],
     ],
     [
       "two lookups of one block do not share a name",
-      `if let n = Note.find(Texted(t)) { n.mark(1) }  if let n = Note.find(Texted("b")) { n.destroy() }`,
+      `if let n = Note.find(Texted(cmd.t)) { n.mark(1) }  if let n = Note.find(Texted("b")) { n.destroy() }`,
       ["if let n", "n.mark", "saves [n]", "if let n2", "remove n2", "saves []"],
     ],
     [
       "a row bound after a loop is not the one the loop binds",
-      `for i in Note.all(Texted(t), page: { offset: 0, limit: 5 }) { let n = Note.get(i.id)  n.mark(1) }
-       let n = Note.get(id)  n.mark(2)`,
+      `for i in Note.all(Texted(cmd.t), page: { offset: 0, limit: 5 }) { let n = Note.get(i.id)  n.mark(1) }
+       let n = Note.get(cmd.id)  n.mark(2)`,
       ["let n", "n.mark", "saves [n]", "let n2", "n2.mark"],
     ],
     [
       "a loop variable that hides a row, and the row after the loop",
-      `let n = Note.get(id)  for n in Note.all(Texted(t), page: { offset: 0, limit: 5 }) { n.mark(1) }  n.mark(2)`,
+      `let n = Note.get(cmd.id)  for n in Note.all(Texted(cmd.t), page: { offset: 0, limit: 5 }) { n.mark(1) }  n.mark(2)`,
       ["let n", "for n2", "n2.mark", "saves [n2]", "n.mark"],
     ],
     [
       "a chosen name is one the body does not spell",
-      `let n2 = Note.get(id)  if let n = Note.find(Texted(t)) { n.mark(1) }  let n = Note.get(id)  n.mark(1)  n2.mark(1)`,
+      `let n2 = Note.get(cmd.id)  if let n = Note.find(Texted(cmd.t)) { n.mark(1) }  let n = Note.get(cmd.id)  n.mark(1)  n2.mark(1)`,
       ["let n2", "if let n", "n.mark", "saves [n]", "let n3", "n3.mark", "n2.mark"],
     ],
   ])("%s", async (_name, body, want) => {
@@ -104,14 +105,14 @@ describe("the IR names of a body's bindings", () => {
   it("keeps the source name of a loop variable that hides a parameter", async () => {
     const got = acts(
       await bodyOf(
-        `for t in Note.all(Texted("a"), page: { offset: 0, limit: 5 }) { t.mark(1) }  let n = Note.get(id)`,
+        `for cmd in Note.all(Texted("a"), page: { offset: 0, limit: 5 }) { cmd.mark(1) }  let n = Note.get(cmd.id)`,
       ),
     );
-    expect(got.filter((l) => /^(for t|t)/.test(l))).toEqual(["for t", "t.mark"]);
+    expect(got.filter((l) => /^(for cmd|cmd)/.test(l))).toEqual(["for cmd", "cmd.mark"]);
   });
 
   it("keeps the source name of loops side by side", async () => {
-    const loop = `for n in Note.all(Texted(t), page: { offset: 0, limit: 5 }) { n.mark(1) }`;
+    const loop = `for n in Note.all(Texted(cmd.t), page: { offset: 0, limit: 5 }) { n.mark(1) }`;
     const got = acts(await bodyOf(`${loop}  ${loop}`));
     expect(got.filter((l) => l.startsWith("for "))).toEqual(["for n", "for n"]);
   });
@@ -120,17 +121,17 @@ describe("the IR names of a body's bindings", () => {
     ["a lambda parameter", "let k = [1, 2].where(n2 => n2 > 1).count"],
     [
       "a loop variable",
-      "for n2 in Note.all(Texted(t), page: { offset: 0, limit: 5 }) { n2.mark(1) }",
+      "for n2 in Note.all(Texted(cmd.t), page: { offset: 0, limit: 5 }) { n2.mark(1) }",
     ],
-    ["an `if let` variable", "if let n2 = Note.find(Texted(t)) { n2.mark(1) }"],
+    ["an `if let` variable", "if let n2 = Note.find(Texted(cmd.t)) { n2.mark(1) }"],
     [
       "the binding of a `match` expression",
-      "let r = Note.find(Texted(t))  let k = match r { Note n2 => n2.marks  else => 0 }",
+      "let r = Note.find(Texted(cmd.t))  let k = match r { Note n2 => n2.marks  else => 0 }",
     ],
     ["a word nothing binds", 'let k = "n2"'],
   ])("chooses past %s", async (_name, other) => {
     const got = acts(
-      await bodyOf(`${other}  let n = Note.find(Texted(t))  if let n = n { n.mark(1) }`),
+      await bodyOf(`${other}  let n = Note.find(Texted(cmd.t))  if let n = n { n.mark(1) }`),
     );
     expect(got).toContain("if let n3");
   });
@@ -143,22 +144,22 @@ describe("what a person reads names a binding as its author did", () => {
   it.each([
     [
       "loom.nullable-receiver",
-      "if let n = Note.find(Texted(t)) { n.mark(1) }  let n = Note.find(Texted(t))  n.mark(1)",
+      "if let n = Note.find(Texted(cmd.t)) { n.mark(1) }  let n = Note.find(Texted(cmd.t))  n.mark(1)",
       /['`](if )?(let )?n\b/,
     ],
     [
       "loom.nullable-receiver",
-      "if let n = Note.find(Texted(t)) { n.mark(1) }  let n = Note.find(Texted(t))  n.destroy()",
+      "if let n = Note.find(Texted(cmd.t)) { n.mark(1) }  let n = Note.find(Texted(cmd.t))  n.destroy()",
       /['`](if )?(let )?n\b/,
     ],
     [
       "loom.unused-let",
-      "if let n = Note.find(Texted(t)) { n.mark(1) }  let n = Note.find(Texted(t))",
+      "if let n = Note.find(Texted(cmd.t)) { n.mark(1) }  let n = Note.find(Texted(cmd.t))",
       /['`](if )?(let )?n\b/,
     ],
     [
       "loom.iflet-bad-source",
-      "let n = Note.get(id)  if let n = n { n.mark(1) }",
+      "let n = Note.get(cmd.id)  if let n = n { n.mark(1) }",
       /['`](if )?(let )?n\b/,
     ],
   ])("%s", async (code, body, name) => {

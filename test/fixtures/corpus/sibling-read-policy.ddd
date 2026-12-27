@@ -143,15 +143,16 @@ system SiblingReadPolicy {
         where d.pages >= min
         select title = d.title, pages = d.pages
       }
-      queryHandler LongDossiers(min: int): DossierTitle paged {
-        let r = DossierTitle(min).all()
+      query LongDossiers { min: int }
+      queryHandler LongDossiers(q: LongDossiers): DossierTitle paged {
+        let r = DossierTitle(q.min).all()
         return r
       }
     }
   }
 
   api SalesApi has routes(of: Sales) {
-    route GET "/reports/long_dossiers" -> Orders.LongDossiers
+    route GET "/reports/long_dossiers" send Orders.LongDossiers
   }
 
   storage pg { type: postgres }

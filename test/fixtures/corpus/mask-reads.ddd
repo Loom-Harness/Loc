@@ -46,7 +46,8 @@ system MaskReads {
           count := count + 1
         }
       }
-      queryHandler AllPayments(): Payments paged {
+      query AllPayments { }
+      queryHandler AllPayments(q: AllPayments): Payments paged {
         let rows = Payments.all()
         return rows
       }
@@ -60,20 +61,22 @@ system MaskReads {
         select spot = t.code == "a" ? t.first : t.second
       }
       criterion Named(name: string) of Employee = this.name == name
-      queryHandler SomeEmployees(name: string, all: bool): Employee[] {
-        let found = Employee.all(Named(name))
-        return all ? found : found.take(1)
+      query SomeEmployees { name: string  all: bool }
+      queryHandler SomeEmployees(q: SomeEmployees): Employee[] {
+        let found = Employee.all(Named(q.name))
+        return q.all ? found : found.take(1)
       }
-      queryHandler OnePayment(employee: Employee id): Payments {
-        let row = Payments.get(employee)
+      query OnePayment { employee: Employee id }
+      queryHandler OnePayment(q: OnePayment): Payments {
+        let row = Payments.get(q.employee)
         return row
       }
     }
   }
   api PeopleApi has routes(of: People) {
-    route GET "/all-payments" -> Staff.AllPayments
-    route GET "/some-employees" -> Staff.SomeEmployees
-    route GET "/one-payment/{employee}" -> Staff.OnePayment
+    route GET "/all-payments" send Staff.AllPayments
+    route GET "/some-employees" send Staff.SomeEmployees
+    route GET "/one-payment/{employee}" send Staff.OnePayment
   }
   storage primary { type: postgres }
   resource staffState { for: Staff, kind: state, use: primary }

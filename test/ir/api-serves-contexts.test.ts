@@ -15,7 +15,8 @@ system S {
   subdomain A {
     context Ca has handlers {
       aggregate Foo has crud { name: string }
-      commandHandler Echo(text: string): string { return text }
+      command Echo { text: string }
+      commandHandler Echo(cmd: Echo): string { return cmd.text }
     }
     context Ca2 has handlers { aggregate Baz has crud { name: string } }
   }
@@ -70,7 +71,7 @@ describe("loom.serves-context-unhosted", () => {
       sys(
         `deployable be { platform: node, contexts: [Cb], dataSources: [cbState], serves: RApi, port: 3000 }
   deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], port: 3001, serves: none }`,
-        `api RApi { route POST "/echo/{text}" -> Ca.Echo }`,
+        `api RApi { route POST "/echo/{text}" send Ca.Echo }`,
       ),
     );
     expect(hits).toHaveLength(1);
@@ -96,7 +97,7 @@ describe("loom.serves-context-unhosted", () => {
       await irDiags(
         sys(
           `deployable ab { platform: node, contexts: [Ca, Ca2, Cb], dataSources: [caState, ca2State, cbState], serves: RApi, port: 3000 }`,
-          `api RApi { route POST "/echo/{text}" -> Ca.Echo }`,
+          `api RApi { route POST "/echo/{text}" send Ca.Echo }`,
         ),
       ),
     ).toEqual([]);
@@ -161,8 +162,8 @@ describe("loom.serves-route-duplicate", () => {
       sys(
         `deployable ab { platform: node, contexts: [Ca, Ca2, Cb], dataSources: [caState, ca2State, cbState], serves: RApi, port: 3000 }`,
         `api RApi {
-    route POST "/echo/{text}" -> Ca.Echo
-    route POST "/echo/{other}" -> Ca.Echo
+    route POST "/echo/{text}" send Ca.Echo
+    route POST "/echo/{other}" send Ca.Echo
   }`,
       ),
     );
@@ -211,7 +212,7 @@ describe("loom.api-no-surface", () => {
     for (const api of [
       "api AApi has routes(of: A)",
       "api AApi has routes(of: A)",
-      'api AApi { route POST "/echo/{text}" -> Ca.Echo }',
+      'api AApi { route POST "/echo/{text}" send Ca.Echo }',
     ]) {
       const { diagnostics } = await parseString(sys(deployable, api));
       expect(

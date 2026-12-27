@@ -76,15 +76,16 @@ system Catalog {
 
       // Explicit handler: `label`'s only reader is the `return`, which is not a
       // statement.  It must stay bare.
-      queryHandler DescribeOrder(ref: string): string {
-        let found = Order.find(Locate(ref))
+      query DescribeOrder { ref: string }
+      queryHandler DescribeOrder(q: DescribeOrder): string {
+        let found = Order.find(Locate(q.ref))
         let label = found != null ? found.customerId : "missing"
         return label
       }
     }
   }
   api CatalogApi has routes(of: Core) {
-    route GET "/orders/describe" -> Shop.DescribeOrder
+    route GET "/orders/describe" send Shop.DescribeOrder
   }
   storage pg { type: postgres }
   resource orderState { for: Shop, kind: state, use: pg }

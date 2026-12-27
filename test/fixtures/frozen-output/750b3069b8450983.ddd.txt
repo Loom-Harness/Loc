@@ -8,8 +8,9 @@ system Shop {
       }
       criterion NamedCi(q: string) of Product = name.toLower() == q
       criterion ProductsByNameCi(q: string) of Product = this.name.toLower() == q
-      queryHandler ListByNameCi(q: string): Product paged {
-        let r = Product.all(ProductsByNameCi(q))
+      query ListByNameCi { q: string }
+      queryHandler ListByNameCi(request: ListByNameCi): Product paged {
+        let r = Product.all(ProductsByNameCi(request.q))
         return r
       }
     }
