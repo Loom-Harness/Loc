@@ -18,6 +18,7 @@ import {
   type ListenerOrderKey,
   parkedCountSql,
   parkUndestinedSql,
+  tenantBoundDestinations,
 } from "../../../../ir/plan/delivery.js";
 import { orglessEventNames } from "../../../../ir/plan/event-org.js";
 import { bodyIsolation } from "../../../../ir/plan/index.js";
@@ -294,6 +295,9 @@ export function emitOutboxMachinery(
       relayIsolations(delivery, contexts, sys),
       settles,
       carriesOrigin && !!sys?.tenancy,
+      // The delivery plan's rows name their listeners, so the plan says which of
+      // them a closed tenant may be handed.
+      tenantBoundDestinations(delivery, contexts),
     ),
   );
   return out;
@@ -432,6 +436,8 @@ function emitDeliveryRelay(
   settles: boolean,
   /** Under a tenancy: a delivery can be refused entry to a tenant. */
   entersTenants: boolean,
+  /** The destinations a closed tenant may be handed (`tenantBoundDestinations`). */
+  tenantBound: ReadonlySet<string>,
 ): string[] {
   const out: string[] = [];
   out.push(`type OutboxClaim = {`);
@@ -457,6 +463,12 @@ function emitDeliveryRelay(
     for (const [dest, level] of pinned)
       out.push(`  ${JSON.stringify(dest)}: ${JSON.stringify(level)},`);
     out.push(`};`);
+  }
+  if (entersTenants && tenantBound.size > 0) {
+    out.push(
+      `/** The listeners whose whole reaction works in the tenant their event names. */`,
+      `const TENANT_BOUND: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify([...tenantBound].sort())});`,
+    );
   }
   out.push(``);
   out.push(`export function startOutboxRelay(`);
@@ -510,16 +522,23 @@ function emitDeliveryRelay(
   out.push(`      const dead = attempts >= maxAttempts;`);
   out.push(`      const retryDelayMs = ${T.backoffMs}(intervalMs, attempts);`);
   out.push(`      const error = err instanceof Error ? err.message : String(err);`);
-  // A tenant-less delivery refused entry to a tenant parks as that tenant's
-  // dead letter; one that has a tenant keeps it.
+  // A tenant-less delivery that is one closed tenant's alone parks as that
+  // tenant's dead letter; one that has a tenant keeps it.  Never for a tenant
+  // with no registry row, or a listener that does more than work in one tenant:
+  // the raiser of the event would choose who reads it.
+  const stamps = entersTenants && tenantBound.size > 0;
   if (entersTenants) {
     out.push(
-      `      const refused = (err as { refusedTenant?: string } | null)?.refusedTenant;`,
-      `      const parkedUnder = dead && refused !== undefined ? { tenant: ${T.sql}\`coalesce(\${${T.schema}.${OUTBOX}.tenant}, \${refused})\` } : {};`,
+      `      const refused = err as { refusedTenant?: string; refusedState?: string } | null;`,
+    );
+  }
+  if (stamps) {
+    out.push(
+      `      const parkedUnder = dead && refused?.refusedState === "closed" && TENANT_BOUND.has(row.destination) ? { tenant: ${T.sql}\`coalesce(\${${T.schema}.${OUTBOX}.tenant}, \${refused.refusedTenant})\` } : {};`,
     );
   }
   out.push(
-    `      await tx.update(${T.schema}.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + retryDelayMs), lastError: error${entersTenants ? ", ...parkedUnder" : ""} }).where(${T.eq}(${T.schema}.${OUTBOX}.id, row.id));`,
+    `      await tx.update(${T.schema}.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + retryDelayMs), lastError: error${stamps ? ", ...parkedUnder" : ""} }).where(${T.eq}(${T.schema}.${OUTBOX}.id, row.id));`,
   );
   out.push(`      if (dead) {`);
   out.push(
@@ -528,7 +547,7 @@ function emitDeliveryRelay(
   if (entersTenants) {
     const e = LogEvents.deliveryTenantBlocked;
     out.push(
-      `        if (refused !== undefined) ${T.baseLogger}.${e.level}({ event: "${e.event}", tenant_context: refused, delivery_id: row.id, event_type: row.type });`,
+      `        if (refused?.refusedTenant !== undefined) ${T.baseLogger}.${e.level}({ event: "${e.event}", tenant_context: refused.refusedTenant, delivery_id: row.id, event_type: row.type });`,
     );
   }
   out.push(`      }`);

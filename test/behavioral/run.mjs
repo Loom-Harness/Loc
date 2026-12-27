@@ -71,6 +71,7 @@ import { runEventlogDestroyChecks } from "./eventlog-destroy.mjs";
 import { runTimerPrincipalChecks } from "./timer-principal.mjs";
 import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
 import { runEraseClosedTenantChecks } from "./erase-closed-tenant.mjs";
+import { runParkStampChecks } from "./park-stamp.mjs";
 import { runSaveOutboxChecks } from "./save-outbox-atomic.mjs";
 import { runReactorEmitChecks } from "./reactor-emits.mjs";
 import { runRedisPublishReadyChecks } from "./redis-publish-ready.mjs";
@@ -770,6 +771,17 @@ if (runsCheck("mixed-durability")) {
 if (runsCheck("erase-closed-tenant-retry")) {
   process.stdout.write("\n▶ erase-closed-tenant-retry\n");
   const checks = await runEraseClosedTenantChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// Which parked deliveries a closed tenant is handed (park-stamp.mjs).
+if (runsCheck("park-stamp")) {
+  process.stdout.write("\n▶ park-stamp\n");
+  const checks = await runParkStampChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

@@ -392,3 +392,36 @@ export function brokerStartPosition(
 export function claimsReadRows(agg: { name: string; builtin?: true }): boolean {
   return !!agg.builtin && runtimeTableStore(agg.name) !== undefined;
 }
+
+/** The listener destinations whose delivery is one tenant's alone: the whole
+ *  reaction is one `with currentTenant = <field of the event> { … }` block.
+ *  A delivery to one of them that a closed tenant refuses may park under that
+ *  tenant, which would have been handed exactly this had it been open.  A
+ *  reaction that does anything besides, or enters another value, is not. */
+export function tenantBoundDestinations(
+  rows: ReadonlyMap<string, readonly DeliveryRow[]>,
+  contexts: readonly BoundedContextIR[],
+): ReadonlySet<string> {
+  const bound = new Set<string>();
+  for (const list of rows.values()) {
+    for (const row of list) {
+      const sub = row.subscription;
+      if (row.kind !== "listener" || !sub || sub.projection) continue;
+      const wf = contexts.flatMap((c) => c.workflows).find((w) => w.name === sub.workflow);
+      if (!wf) continue;
+      // A starter runs the workflow's `on` reactors of its event too.
+      const reactors = (wf.subscriptions ?? []).filter((o) => o.event === sub.event);
+      if (sub.trigger === "create" && reactors.length > 0) continue;
+      // Two handlers for one event are two listeners: neither is read here.
+      if (sub.trigger === "on" && reactors.length > 1) continue;
+      const statements = subscriptionHandler(wf, sub)?.statements;
+      const only = statements?.length === 1 ? statements[0] : undefined;
+      if (only?.kind !== "with-tenant") continue;
+      const org = only.org;
+      if (org.kind !== "member" || org.receiver.kind !== "ref" || org.receiver.name !== sub.param)
+        continue;
+      bound.add(row.destination);
+    }
+  }
+  return bound;
+}
