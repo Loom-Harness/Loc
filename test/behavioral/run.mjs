@@ -86,7 +86,7 @@ import { runFileLinkChecks } from "./file-link.mjs";
 import { runMaskedReaderChecks } from "./masked-readers.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
 import { closeFastHost, compareFastRun, comparesFast, FAST_CASES, runFastRunChecks } from "./fast-run.mjs";
-import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
+import { checkDealer, coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
 // this leg relied on it being on by default, so it now opts in explicitly.
@@ -587,8 +587,8 @@ if (splitProblems.length) {
 const corpus = slices[SHARD.index].filter((c) => only.length === 0 || only.includes(c.name));
 if (SHARD.count > 1) {
   process.stdout.write(
-    `shard ${SHARD.index}/${SHARD.count}: ${corpus.length} of ${allCases.length} case(s)` +
-      `${SHARD.index === 0 ? ", plus the run-level checks" : ""}\n`,
+    `shard ${SHARD.index}/${SHARD.count}: ${corpus.length} of ${allCases.length} case(s), ` +
+      `plus its share of the run-level checks\n`,
   );
 }
 // `--list` prints this slice's case names and stops (the split's local check).
@@ -596,8 +596,10 @@ if (process.argv.includes("--list")) {
   process.stdout.write(`${corpus.map((c) => c.name).join("\n")}\n`);
   process.exit(0);
 }
-/** The run-level checks below boot their own systems; the first shard owns them. */
-const runsCheck = (name) => SHARD.index === 0 && (only.length === 0 || only.includes(name));
+const dealt = checkDealer(SHARD);
+/** Whether this shard runs the run-level check `name`.  Asked once per check, at top
+ *  level, on every shard: the shards share the checks by the order of asking. */
+const runsCheck = (name) => dealt() && (only.length === 0 || only.includes(name));
 
 // One issuer for the whole run.  Its address is in the environment before any
 // generated `auth/oidc.ts` module is imported, which reads it as it loads.

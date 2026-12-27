@@ -43,6 +43,11 @@ export const LIVE_STATUS_PROBLEM_CODE: Readonly<Record<number, string>> = {
   [DATABASE_UNAVAILABLE.status]: DATABASE_UNAVAILABLE.code,
 };
 
+/** The statuses a proxy answers for a server it cannot reach.  With no problem
+ *  code of the server's own in the body, a live design pack shows them as
+ *  `unreachable`. */
+export const PROXY_OUTAGE_STATUSES: readonly number[] = [502, 504];
+
 /** The code of a status no row above names (every other 5xx and the rest). */
 export const FALLBACK_PROBLEM_CODE = wireCode("internal");
 

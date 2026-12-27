@@ -54,9 +54,9 @@ describe("Table client-side pagination (React)", () => {
     expect(content).toContain(".slice((pageNum - 1) * 25, pageNum * 25)");
     // A pager control below the table, wired to the page state.
     expect(content).toContain('data-testid="pager"');
-    expect(content).toContain("disabled={pageNum <= 1}");
-    expect(content).toContain("onClick={() => setPageNum(pageNum - 1)}");
-    expect(content).toContain("onClick={() => setPageNum(pageNum + 1)}");
+    expect(content).toContain("disabled={ pageNum <= 1 }");
+    expect(content).toContain("onClick={() => { setPageNum(pageNum - 1); }}");
+    expect(content).toContain("onClick={() => { setPageNum(pageNum + 1); }}");
     // "Page N of M" label + last-page disable off the total row count.
     // The counter is ONE ICU chrome message (`chrome.pageOf`) rather than a
     // hand-assembled sentence — this fixture now carries translatable text (its
@@ -65,7 +65,7 @@ describe("Table client-side pagination (React)", () => {
       `t("chrome.pageOf", "Page {page} of {pages}", { page: pageNum, pages: Math.max(1, Math.ceil(`,
     );
     expect(content).toContain(
-      "disabled={pageNum >= Math.max(1, Math.ceil(((customer.data) ?? []).length / 25))}",
+      "disabled={ pageNum >= Math.max(1, Math.ceil(((customer.data) ?? []).length / 25)) }",
     );
     // The page state is declared via useState<number>.
     expect(content).toMatch(/const \[pageNum, setPageNum\] = useState<number>\(1\)/);

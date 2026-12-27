@@ -12,10 +12,19 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import "./globals.css";
 import App from "./App";
+import { ApiError } from "./api/client";
 import { ErrorBoundary } from "./ErrorBoundary";
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 5_000, retry: 1 } },
+  defaultOptions: {
+    queries: {
+      staleTime: 5_000,
+      // Once more on a failure; a record that is not there will not be there
+      // on the second ask either.
+      retry: (failures, error) =>
+        failures < 1 && !(error instanceof ApiError && error.status === 404),
+    },
+  },
 });
 
 // Optional basename hook the host page can set before the bundle

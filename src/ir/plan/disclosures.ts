@@ -44,7 +44,7 @@ import { ENTRY_KINDS, type Entry, entryCommand } from "./entry-surface.js";
 import { gatheredRead, type JoinedMember } from "./gathered-read.js";
 import { labelledAnswers } from "./mask-answers.js";
 import { type MaskPoint, readMasks } from "./mask-points.js";
-import { type MaskScope, maskScope } from "./mask-scope.js";
+import { homeOf, type MaskScope, maskScope } from "./mask-scope.js";
 import { readObserversAt, type ServedShape } from "./read-observers.js";
 import { sensitivePaths } from "./sensitive-paths.js";
 
@@ -141,15 +141,19 @@ const isTagged = (f: FieldIR): boolean => (f.sensitivity?.length ?? 0) > 0;
 
 /** The label flow of `ctx`, following the tags instead of the masks, and through
  *  `exposed(…)`: a value a waiver lets out is disclosed all the same. */
+const followTags = (ctx: BoundedContextIR, contexts: readonly BoundedContextIR[]): MaskScope =>
+  maskScope(ctx, contexts, {
+    forOthers: true,
+    unwaived: true,
+    hides: (f) => (isTagged(f) ? TAGGED : undefined),
+  });
+
+/** The tags the rows of `ctx` carry themselves. */
 const tagScopes = new WeakMap<BoundedContextIR, MaskScope>();
 function tagScope(ctx: BoundedContextIR): MaskScope {
   let scope = tagScopes.get(ctx);
   if (!scope) {
-    scope = maskScope(ctx, {
-      forOthers: true,
-      unwaived: true,
-      hides: (f) => (isTagged(f) ? TAGGED : undefined),
-    });
+    scope = followTags(ctx, [ctx]);
     tagScopes.set(ctx, scope);
   }
   return scope;
@@ -940,10 +944,13 @@ export interface CopiedDisclosure {
 /** Every such copy the bodies of `ctx` answer, whether `exposed(…)` accepts it
  *  or a gate admits only callers the mask admits: the value reaches a caller
  *  either way, and no row can be named for it. */
-export function copiedDisclosures(ctx: BoundedContextIR): CopiedDisclosure[] {
+export function copiedDisclosures(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): CopiedDisclosure[] {
   const out = new Map<string, CopiedDisclosure>();
-  for (const a of labelledAnswers(ctx, tagScope(ctx))) {
-    const found = declared(a.via, undefined, [ctx]);
+  for (const a of labelledAnswers(ctx, followTags(ctx, contexts))) {
+    const found = declared(a.via, undefined, [homeOf(a.via.split(".")[0] ?? "", ctx, contexts)]);
     const [owner, field] = a.via.split(".") as [string, string];
     if (found)
       out.set(`${a.unit}<${a.via}`, {

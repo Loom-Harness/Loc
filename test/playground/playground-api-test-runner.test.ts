@@ -200,4 +200,23 @@ describe("Demo e2e", () => {
     ]);
     expect(results.every((r) => r.suite === "Demo e2e")).toBe(true);
   });
+
+  it("hands the suite one minted token per caller", async () => {
+    const results = await runApiTests({
+      source: `
+describe("signed in", () => {
+  it("has its tokens", () => {
+    expect(process.env.E2E_BEARER_TOKEN).toBe("ada");
+    expect(JSON.parse(process.env.E2E_PRINCIPAL_TOKENS)).toEqual({ k: "bob" });
+  });
+});`,
+      compile: async (s) => s,
+      dispatch: fakeBackend(),
+      signIn: {
+        callers: { runner: { sub: "ada" }, principals: { k: { sub: "bob" } } },
+        mint: async (claims) => String(claims.sub),
+      },
+    });
+    expect(results.map((r) => r.status)).toEqual(["pass"]);
+  });
 });

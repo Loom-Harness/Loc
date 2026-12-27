@@ -19,8 +19,13 @@ import type { Catalog } from "../../i18n/merge.js";
 import { namespaceNamesOf } from "../../i18n/namespace.js";
 import type { DeclaredRenames } from "../../i18n/renames.js";
 import { DEFAULT_SOURCE_LOCALE, sourceLocaleOf } from "../../ir/types/loom-ir.js";
+import type { SourceRef } from "../../ir/types/origin.js";
 import { aggregateProblemKeys } from "../../ir/util/wire-policy.js";
-import { buildMessageCatalog, buildMessageSites } from "../../system/i18n-catalog.js";
+import {
+  buildMessageCatalog,
+  buildMessageSites,
+  untranslatedTexts,
+} from "../../system/i18n-catalog.js";
 import { InvalidModelError, loadValidProject } from "../project.js";
 import { type DirOption, loadSourceOverrides } from "./tree.js";
 
@@ -46,6 +51,8 @@ export interface ProjectCatalog {
   /** Where each key was written, as `.ddd` paths (relative to the entry file's
    *  directory) and 1-based lines.  A key no source construct wrote has none. */
   locations: Map<string, SourceLocation[]>;
+  /** The literals the app shows and uses as values, which stay as written. */
+  untranslated: { text: string; name: string; where: string; at?: SourceLocation }[];
 }
 
 /** A `.ddd` file and line. */
@@ -99,6 +106,13 @@ export async function extractProject(
   const locations = new Map<string, SourceLocation[]>();
   const baseDir = path.dirname(absolute);
   const lineCache = new Map<string, string | undefined>();
+  const locate = (ref: SourceRef): SourceLocation | undefined => {
+    const file = path.resolve(ref.path);
+    const line = lineAt(file, ref.span.start, lineCache);
+    if (line === undefined) return undefined;
+    return { file: path.relative(baseDir, file).split(path.sep).join("/"), line };
+  };
+  const untranslated: ProjectCatalog["untranslated"] = [];
   withSourceOverrides(overrides, () => {
     for (const sys of loom.systems) {
       for (const name of namespaceNamesOf(sys)) names.add(name);
@@ -106,13 +120,15 @@ export async function extractProject(
       for (const [key, message] of Object.entries(buildMessageCatalog(sys))) {
         merged[key] = message;
       }
+      for (const { text, name, where, source: ref } of untranslatedTexts(sys)) {
+        const at = ref && locate(ref);
+        untranslated.push({ text, name, where, ...(at ? { at } : {}) });
+      }
       for (const [key, refs] of buildMessageSites(sys)) {
         for (const ref of refs) {
-          const file = path.resolve(ref.path);
-          const line = lineAt(file, ref.span.start, lineCache);
-          if (line === undefined) continue;
+          const loc = locate(ref);
+          if (loc === undefined) continue;
           const list = locations.get(key) ?? [];
-          const loc = { file: path.relative(baseDir, file).split(path.sep).join("/"), line };
           if (!list.some((l) => l.file === loc.file && l.line === loc.line)) list.push(loc);
           locations.set(key, list);
         }
@@ -152,7 +168,7 @@ export async function extractProject(
       to: r.to,
     })),
   };
-  return { catalog, names, uiNames, source, optional, renames, locations };
+  return { catalog, names, uiNames, source, optional, renames, locations, untranslated };
 }
 
 /** The flat source catalog alone (see {@link extractProject}). */

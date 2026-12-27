@@ -444,10 +444,8 @@ export const RUNTIME_VIEW = {
 
 export const RUNTIME_USERS = {
   heading: "Users",
-  builtIn: "Built-in dev identity",
-  override: "Override (Auth tab)",
-  none: "No dev identities — this system declares no user block, so requests carry no identity.",
-  oidc: "OIDC verifier active — requests carry the token minted under Auth for a persona of the dev realm, not a stub.",
+  none: "This system signs nobody in, so requests carry no identity.",
+  signedOut: "Signed out. Pick a persona under Auth to send its token with every request.",
 } as const;
 
 export const REQUESTS = {

@@ -1,6 +1,6 @@
 # Harness contract — what the conformance gate needs from your server
 
-**Version 4.** A config may name version 1, 2, 3 or 4: the later versions only add optional entries (`H6-clock` in 2, `H7-delivery` in 3, `H8-member` in 4). The machine-readable form is [`harness-contract.json`](harness-contract.json); a harness config names the version it implements in `harnessContract`.
+**Version 5.** A config names version 5: it asks every server to check a token's audience, so a server built against an earlier version is not judged against it. The machine-readable form is [`harness-contract.json`](harness-contract.json); a harness config names the version it implements in `harnessContract`.
 
 The conformance gate ([`conformance.md`](conformance.md#the-conformance-gate)) judges a server against a Loom model. What the server must answer is already in the model's contract: the reference OpenAPI document `contracts/<deployable>.openapi.json`, whose `x-rules` state the rules each operation checks. This page lists the little more the gate needs to drive the server. It names nothing of Loom's runtime: no environment variable, no header of Loom's own, no database, no migration runner. A server in any stack meets it with an ordinary OIDC verifier.
 
@@ -9,7 +9,7 @@ The conformance gate ([`conformance.md`](conformance.md#the-conformance-gate)) j
 | Id | Level | The server must | Why the gate cannot do without it |
 |---|---|---|---|
 | `H1-base-url` | required | Answer every operation of the reference document at `<baseUrl><path>`, with the document's paths, methods, bodies and statuses. | The gate speaks only HTTP and reads the operations it calls from the document. |
-| `H2-issuer-trust` | required | Accept a bearer token signed (RS256) by the issuer its issuer setting names — discovery at `<issuer>/.well-known/openid-configuration`, keys from its `jwks_uri` — checking the signature, `iss`, `exp`, and `aud` when it has an audience; refuse any other token, and a request with none, with 401. It must reach the issuer URL, and must not reuse keys from an earlier run (start it after the gate's issuer, or let the gate start it). | The probes present callers of several tenants and roles, and callers with a forged, expired or foreign token. Signed tokens from the gate's own issuer are the only way to do that without a bypass the server would ship. |
+| `H2-issuer-trust` | required | Accept a bearer token signed (RS256) by the issuer its issuer setting names — discovery at `<issuer>/.well-known/openid-configuration`, keys from its `jwks_uri` — checking the signature, `iss`, `exp`, and that `aud` carries `issuer.audience` (default: `issuer.clientId`); refuse any other token, and a request with none, with 401. It must reach the issuer URL, and must not reuse keys from an earlier run (start it after the gate's issuer, or let the gate start it). | The probes present callers of several tenants and roles, and callers with a forged, expired, foreign or other-audience token. Signed tokens from the gate's own issuer are the only way to do that without a bypass the server would ship. |
 | `H3-claims` | required | Take `currentUser` from the verified token alone: `id` from `sub`; every other `user` field from the claim `auth { claims: … }` maps it to, else the claim named like the field. An absent claim is the field's null; a token missing a required claim is refused with 401. A tenant is named only by its claim value: no tenant, user or role has to exist before a token names it. | The model's gates and tenancy read `currentUser`. The gate mints every tenant, role and user by choosing claim values, fresh for each run. |
 | `H4-ids` | required | Generate every aggregate id itself, as a UUID string, and never store an id a request chose. A well-formed UUID it never issued names no row. | The gate names a missing row with a fresh UUID: that is how it shows a row outside the caller's scope answers exactly like a missing one, and that a gate runs before the load. |
 | `H5-reset` | optional | Serve `POST <baseUrl>/__test/reset` with `x-test-reset-token: <token>`, returning to the just-deployed state (2xx; 403 on a wrong token), only when the operator enables it. | Not needed by the probes, which write under tenant claims nobody else uses. A reset keeps rows of earlier runs from piling up in aggregates every tenant shares (shared data, the tenant registry). With `reset.token` in the config the gate calls it once before the run. |
@@ -36,7 +36,7 @@ Every token the gate presents is an RS256 JWT from its issuer:
 | `iss` | the issuer URL |
 | `sub` | the caller's `user.id`: a fresh UUID per principal |
 | `azp` | `issuer.clientId` (default `loom-conformance`) |
-| `aud` | `issuer.audience`, when the config names one |
+| `aud` | `issuer.audience` (default: `issuer.clientId`) |
 | one per other `user` field | under the name `auth { claims: … }` maps it to, else the field's name |
 
 Tenants and roles are claim values the gate chooses: two tenant values per run that no one else uses, and for each `requires` gate one role value that grants it and one that does not.
@@ -67,13 +67,13 @@ So a fake answers deterministically: it numbers its results in call order (`ch_1
 
 ```json
 {
-  "harnessContract": 4,
+  "harnessContract": 5,
   "baseUrl": "http://127.0.0.1:4000",
   "issuer": { "port": 9400, "clientId": "loom-conformance" },
   "reset": { "token": "a-secret" },
   "server": {
     "command": "./bin/server",
-    "env": { "PORT": "4000", "OIDC_ISSUER": "{issuer}", "OIDC_CLIENT_ID": "{clientId}" },
+    "env": { "PORT": "4000", "OIDC_ISSUER": "{issuer}", "OIDC_CLIENT_ID": "{clientId}", "OIDC_AUDIENCE": "{audience}" },
     "readyPath": "/ready"
   }
 }

@@ -28,6 +28,7 @@
 // when the request names no owner.
 system RegistryFounded {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   roles {
     admin grants [found, membersManage]
     owner grants [membersManage]

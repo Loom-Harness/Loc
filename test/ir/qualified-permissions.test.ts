@@ -12,6 +12,7 @@ import { parseValid } from "../_helpers/parse.js";
 const model = (perm: string, home: "Ops" | "Sales") => `
 system S {
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     permissions { admin implies [seePII, cancel]  seePII  cancel }
     ${home === "Ops" ? body(perm) : ""}

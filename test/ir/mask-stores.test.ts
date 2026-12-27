@@ -15,6 +15,7 @@ const MASK = `mask unless ${HR}`;
 const model = (context: string, members = "", system = "", beside = "") => `system S {
   roles { hr staff }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core { context Work has handlers {
     aggregate Emp has crud {
       name: string
@@ -234,6 +235,7 @@ describe("an exit in another deployable, or on a broker", () => {
   const two = (value: string) => `system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Orders { context Orders has handlers { aggregate Order has crud { code: string } } }
   subdomain Shipping { context Shipping has handlers {
     aggregate Shipment has crud { note: string  secret: string ${MASK} }
@@ -251,6 +253,7 @@ describe("an exit in another deployable, or on a broker", () => {
   const broker = (operation: string) => `system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate P has crud { name: string  ${operation} }
     event Pinged { p: P id  pin: string ${MASK} }
@@ -550,6 +553,7 @@ describe("a masked event field of another context", () => {
   const model = (reader: string) => `system S {
     roles { hr }
     user { id: guid  role: string }
+    auth { provider: keycloak }
     subdomain Core { context Src has handlers {
       published event Moved { who: Acct id, pay: int ${MASK} }
       aggregate Acct { n: int  operation go() { emit Moved { who: id, pay: 1 } } }
@@ -601,6 +605,7 @@ describe("two contexts declaring one event name", () => {
     const { model: ast, errors } = await parseString(`system S {
       roles { hr }
       user { id: guid  role: string }
+      auth { provider: keycloak }
       subdomain Core {
         context Src has handlers {
           published event Moved { who: Acct id, pay: int ${MASK} }
@@ -646,6 +651,7 @@ describe("one event name declared twice with different masks", () => {
     const { model: ast, errors } = await parseString(`system S {
       roles { hr staff }
       user { id: guid  role: string }
+      auth { provider: keycloak }
       subdomain Core {
         ${otherFirst ? `${other}\n${src}` : `${src}\n${other}`}
         context Views has handlers {
@@ -662,5 +668,80 @@ describe("one event name declared twice with different masks", () => {
     expect(errors).toEqual([]);
     const refused = validateLoomModel(toLoomModel(ast)).filter((d) => d.code === "loom.mask-flow");
     expect(refused.map((d) => d.source)).toEqual(["Views/View.on(Moved)"]);
+  });
+});
+
+describe("the answer of a sent query", () => {
+  // A row the query answers keeps its masks for whoever asked: written where
+  // somebody else reads it, the value is in clear.
+  const PRODUCT = `aggregate Product {
+      title: string
+      cost: int ${MASK}
+      contains lines: Line[]
+      entity Line { n: int ${MASK}  z: int }
+      derived twice: int = cost * 2
+      create(title: string, cost: int) { title := title  cost := cost }
+    }
+    published query Info { product: Product id }
+    queryHandler InfoHandler(q: Info): ProductResponse { let p = Product.get(q.product)  return p }
+    published query Row { product: Product id }
+    queryHandler RowHandler(q: Row): Product { let p = Product.get(q.product)  return p }`;
+  const takes = (at: string, body: string, answers = "") => `event Noted { n: int }
+    error Bad { n: int }
+    command Copy { product: ${at}Product id }
+    commandHandler CopyHandler(cmd: Copy)${answers} { ${body} }`;
+  const refusedIn = async (src: string, views: string): Promise<string[]> => {
+    const { model: ast, errors } = await parseString(`system S {
+      roles { hr }
+      user { id: guid  role: string }
+      user Clerk { role: hr }
+      auth { provider: keycloak }
+      subdomain Core {
+        context Src has handlers { ${src} }
+        context Views has handlers { ${views} }
+      }
+      deployable d { platform: node contexts: [Src, Views] serves: none port: 4000 auth: required }
+    }`);
+    expect(errors).toEqual([]);
+    return validateLoomModel(toLoomModel(ast))
+      .filter((d) => d.code === "loom.mask-flow")
+      .map((d) => `${d.source}: ${/field '([\w.]+)'/.exec(d.message)?.[1]}`);
+  };
+  const views = (body: string, answers?: string) =>
+    refusedIn(PRODUCT, takes("Src.", body, answers));
+  const read = "let p = send Src.Info { product: cmd.product }";
+
+  it.each([
+    ["a response record", `${read}  emit Noted { n: p.cost }`, "Product.cost"],
+    [
+      "a row",
+      "let p = send Src.Row { product: cmd.product }  emit Noted { n: p.cost }",
+      "Product.cost",
+    ],
+    ["a derived", `${read}  emit Noted { n: p.twice }`, "Product.cost"],
+    ["a branch on it", `${read}  if p.cost > 5 { emit Noted { n: 1 } }`, "Product.cost"],
+    ["a part", `${read}  for l in p.lines { emit Noted { n: l.n } }`, "Line.n"],
+  ])("is refused in an event when it is the masked field of %s", async (_, body, via) => {
+    expect(await views(body)).toEqual([`Views/CopyHandler: ${via}`]);
+  });
+
+  it("is refused the same within one context", async () => {
+    const own = "let p = send Info { product: cmd.product }  emit Noted { n: p.cost }";
+    expect(await refusedIn(`${PRODUCT} ${takes("", own)}`, "event Other { n: int }")).toEqual([
+      "Src/CopyHandler: Product.cost",
+    ]);
+  });
+
+  it("leaves a clear field, and one written `exposed(…)`", async () => {
+    expect(await views(`${read}  for l in p.lines { emit Noted { n: l.z } }`)).toEqual([]);
+    expect(await views(`${read}  emit Noted { n: exposed(p.cost) }`)).toEqual([]);
+  });
+
+  it("is masked for the caller already, but not when a service principal asked", async () => {
+    const fails = `${read}  if p.title == "x" { fail Bad { n: p.cost } }`;
+    expect(await views(`${fails}  return 1`, ": int or Bad")).toEqual([]);
+    expect(await views(`with currentUser = Clerk { ${fails} }  return 1`, ": int or Bad")).toEqual([
+      "Views/CopyHandler: Product.cost",
+    ]);
   });
 });

@@ -1,6 +1,6 @@
 {
   "//": "Gate for D-GATE-LADDER (docs/decisions).",
-  "title": "dev-stub auth — user shape + requires-guard",
+  "title": "auth — user shape + requires-guard",
   "doc": "auth",
   "backends": "ALL",
   "authzGate": {

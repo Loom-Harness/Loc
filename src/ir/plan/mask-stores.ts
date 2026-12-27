@@ -40,8 +40,10 @@ import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { isNeverRead } from "../util/wire-access.js";
 import { brokerChannelBindings } from "./channel-bindings.js";
 import { secretFilters } from "./mask-filters.js";
+import { maskedRefusals } from "./mask-refusals.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
 import { projectionMaskReads } from "./projection-mask-reads.js";
+import { maskedRowPredicates } from "./row-predicate-masks.js";
 import { deadLetterEvents } from "./served-rows.js";
 import { recordsRows } from "./snapshot.js";
 
@@ -229,8 +231,11 @@ function follow(ctx: BoundedContextIR, scope: MaskScope) {
 
 /** Every masked value a body of `ctx` leaves where its mask does not follow,
  *  once per place written, target and field. */
-export function maskedStores(ctx: BoundedContextIR): MaskedStore[] {
-  const scope = maskScope(ctx, { forOthers: true });
+export function maskedStores(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): MaskedStore[] {
+  const scope = maskScope(ctx, contexts, { forOthers: true });
   const out = new Map<string, MaskedStore>();
   for (const { store, unit } of follow(ctx, scope).stores) {
     const field = store.field === undefined ? undefined : scope.fieldOf(store.owner, store.field);
@@ -279,13 +284,16 @@ const HIDDEN: Record<UnservedInput["hidden"], (f: FieldIR) => ExprIR | undefined
  *  (`lineageInputs`), a list with all its parts, and is served with the field.  `exposed(…)` accepts that the
  *  computed value is seen, never those: it does not change the answer here.
  *  A masked value the written one carries is `maskedStores`' to refuse. */
-export function unservedLineageInputs(ctx: BoundedContextIR): UnservedInput[] {
+export function unservedLineageInputs(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): UnservedInput[] {
   const out = new Map<string, UnservedInput>();
   for (const [hidden, hides] of Object.entries(HIDDEN) as [
     UnservedInput["hidden"],
     (typeof HIDDEN)[UnservedInput["hidden"]],
   ][]) {
-    const scope = maskScope(ctx, { forOthers: true, hides });
+    const scope = maskScope(ctx, contexts, { forOthers: true, hides });
     for (const { store, unit } of follow(ctx, scope).stores) {
       const field = store.field === undefined ? undefined : scope.fieldOf(store.owner, store.field);
       if (store.exit !== "field" || !field?.provenanced || isNeverRead(field)) continue;
@@ -312,11 +320,15 @@ interface MigrationCopy {
   value: ExprIR;
 }
 
-function migrationCopiesOf(loom: LoomModel): MigrationCopy[] {
-  const contexts = [
-    ...loom.contexts,
-    ...loom.systems.flatMap((s) => s.subdomains.flatMap((d) => d.contexts)),
-  ];
+const everyContext = (loom: LoomModel): BoundedContextIR[] => [
+  ...loom.contexts,
+  ...loom.systems.flatMap((s) => s.subdomains.flatMap((d) => d.contexts)),
+];
+
+function migrationCopiesOf(
+  loom: LoomModel,
+  contexts: readonly BoundedContextIR[],
+): MigrationCopy[] {
   const context = (name: string) => contexts.find((c) => c.name === name);
   const out: MigrationCopy[] = [];
   for (const b of loom.backfillIntents) {
@@ -348,8 +360,9 @@ function migrationCopiesOf(loom: LoomModel): MigrationCopy[] {
 export function migrationCopies(loom: LoomModel): { stores: MaskedStore[]; exposures: Exposure[] } {
   const stores = new Map<string, MaskedStore>();
   const accepted = new Map<ExprIR, Exposure>();
-  for (const { source, from, to, value } of migrationCopiesOf(loom)) {
-    const scope = maskScope(from.ctx, { forOthers: true });
+  const contexts = everyContext(loom);
+  for (const { source, from, to, value } of migrationCopiesOf(loom, contexts)) {
+    const scope = maskScope(from.ctx, contexts, { forOthers: true });
     const carried = followStores({ expr: value }, from.owner, scope, {
       store: () => {},
       accept: (e, waived) => {
@@ -357,7 +370,7 @@ export function migrationCopies(loom: LoomModel): { stores: MaskedStore[]; expos
         accepted.set(e, { source, waives: [...waived.keys()], rows: [], asked: false, ...at });
       },
     });
-    const taker = maskScope(to.ctx);
+    const taker = maskScope(to.ctx, contexts);
     if (taker.keepsSecret(to.owner, to.field)) continue;
     const field = taker.fieldOf(to.owner, to.field);
     const target = `${to.owner}.${to.field}`;
@@ -459,7 +472,7 @@ function foldsInto(
   let grew = true;
   while (grew) {
     grew = false;
-    const scope = maskScope(ctx, unwaived ? { unwaived } : {});
+    const scope = maskScope(ctx, contexts, unwaived ? { unwaived } : {});
     const declared = scope.memberLabel;
     scope.memberLabel = (owner, member) =>
       new Map([
@@ -626,7 +639,7 @@ export const contextsOf = (
 
 /** Every `exposed(…)` in `ctx`'s bodies, with what it accepts. */
 export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exposure[] {
-  const { waived } = follow(ctx, maskScope(ctx, { forOthers: true }));
+  const { waived } = follow(ctx, maskScope(ctx, contextsOf(sys, ctx), { forOthers: true }));
   const waives = new Map<ExprIR, readonly string[]>(
     [...waived].map(([e, label]) => [e, [...label.keys()]] as const),
   );
@@ -638,7 +651,11 @@ export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exp
   for (const [e, members] of secretFilters(ctx, contextsOf(sys, ctx)).waived) {
     waives.set(e, [...new Set([...(waives.get(e) ?? []), ...members])]);
   }
-  for (const [e, members] of exposedLookups(ctx, contextsOf(sys, ctx))) {
+  for (const [e, members] of [
+    ...exposedLookups(ctx, contextsOf(sys, ctx)),
+    ...maskedRowPredicates(ctx, contextsOf(sys, ctx), sys).waived,
+    ...maskedRefusals(ctx, contextsOf(sys, ctx)).waived,
+  ]) {
     waives.set(e, [...new Set([...(waives.get(e) ?? []), ...members])]);
   }
   const gates = readGatesOf(contextsOf(sys, ctx), ctx);
