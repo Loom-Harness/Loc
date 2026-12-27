@@ -41,6 +41,7 @@ import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../../types/loom-
 import { eachContextBody, entryName } from "../../util/bodies.js";
 import { handlerAction, loadedById } from "../../util/handler-action.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** The top-level `&&` conjuncts of `e`, parentheses dropped. */
@@ -172,7 +173,7 @@ export function validateLoopGateImplication(ctx: BoundedContextIR, diags: LoomDi
             code: "loom.loop-gate-not-implied",
             message: diagMessage("loom.loop-gate-not-implied", {
               where: body.label,
-              loopVar: loop.var,
+              loopVar: writtenName(loop),
               source: sourceName,
               op: key,
               gate: gate.whenSource ?? "its `when` gate",

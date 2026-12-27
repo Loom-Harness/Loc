@@ -149,7 +149,7 @@ describe("loom.cross-tenant-write", () => {
     const ctx = loom.systems[0]!.subdomains[0]!.contexts[0]!;
     const plan = crossTenantWrites(ctx.commandHandlers[0]!.statements, ctx);
     expect(plan.outside).toEqual([]);
-    expect([...plan.guarded.values()].map((g) => g.rows)).toEqual([["j"]]);
+    expect([...plan.guarded.values()].map((g) => g.rows.map((r) => r.name))).toEqual([["j"]]);
   });
 });
 
@@ -162,7 +162,7 @@ async function checked(body: string): Promise<string[]> {
   );
   const ctx = loom.systems[0]!.subdomains[0]!.contexts[0]!;
   const { guarded } = crossTenantWrites(ctx.commandHandlers[0]!.statements, ctx);
-  return [...guarded.values()].flatMap((g) => g.rows);
+  return [...guarded.values()].flatMap((g) => g.rows.map((r) => r.name));
 }
 
 describe("a row bound outside the tenant block that writes it", () => {
