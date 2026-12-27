@@ -516,6 +516,7 @@ describe("masked projection columns from event fields", () => {
     const { model: ast, errors } = await parseString(`system S {
       roles { hr }
       user { id: guid  role: string }
+      auth { provider: keycloak  enforcement: opt }
       subdomain Core { context Src has handlers {
         published event Moved { who: Acct id, pay: int }
         ${aggregate}
@@ -546,5 +547,127 @@ describe("masked projection columns from event fields", () => {
   it("is admitted where no route answers the event, or with `exposed(…)`", async () => {
     expect(await filled(PLAIN, "pay := e.pay")).toEqual([]);
     expect(await filled(LOG, "pay := exposed(e.pay)")).toEqual([]);
+  });
+});
+
+describe("a masked event field of another context", () => {
+  const model = (reader: string) => `system S {
+    roles { hr }
+    user { id: guid  role: string }
+    auth { provider: keycloak  enforcement: opt }
+    subdomain Core { context Src has handlers {
+      published event Moved { who: Acct id, pay: int ${MASK} }
+      aggregate Acct { n: int  operation go() { emit Moved { who: id, pay: 1 } } }
+      channel Moves { carries: Moved  delivery: broadcast  retention: ephemeral }
+    } context Views has handlers {
+      aggregate Log { n: int  operation note(x: int) { n := x } }
+      ${reader}
+    } }
+    storage pg { type: postgres }
+    storage smtp { type: smtp, config: { from: "a@b.test" } }
+    resource mail { for: Views, kind: mailer, use: smtp }
+    deployable d { platform: node contexts: [Src, Views] dataSources: [mail] serves: none port: 4000 auth: required }
+  }`;
+
+  const refused = async (reader: string) => {
+    const { model: ast, errors } = await parseString(model(reader));
+    expect(errors).toEqual([]);
+    return validateLoomModel(toLoomModel(ast))
+      .filter((d) => d.code === "loom.mask-flow")
+      .map((d) => d.source);
+  };
+
+  it.each([
+    [
+      "a projection column",
+      `projection View keyed by who { who: Src.Acct id  pay: int  on(e: Src.Moved) by e.who { pay := e.pay } }`,
+    ],
+    [
+      "workflow state",
+      `workflow Sink { who: Src.Acct id  kept: int
+        create(e: Src.Moved) by e.who { kept := e.pay } }`,
+    ],
+    [
+      "a mail",
+      `workflow Sink { who: Src.Acct id
+        create(e: Src.Moved) by e.who { mail.send("a@b.test", "s", "" + e.pay) } }`,
+    ],
+  ])("is refused into %s", async (_, reader) => {
+    expect(await refused(reader)).toHaveLength(1);
+  });
+});
+
+describe("two contexts declaring one event name", () => {
+  // A fold carries its event's bare name, so the declarations are joined.  No
+  // deployable listens to one and handles the other, so the join refuses a
+  // model that would be sound under its qualified name and never admits one
+  // that is not.  Resolving by name alone to either declaration would.
+  it("is refused on the other declaration's answer, across deployables", async () => {
+    const { model: ast, errors } = await parseString(`system S {
+      roles { hr }
+      user { id: guid  role: string }
+      auth { provider: keycloak  enforcement: opt }
+      subdomain Core {
+        context Src has handlers {
+          published event Moved { who: Acct id, pay: int ${MASK} }
+          aggregate Acct { n: int  operation go() { emit Moved { who: id, pay: 1 } } }
+          channel Moves { carries: Moved  delivery: broadcast  retention: ephemeral }
+        }
+        context Other has handlers {
+          published event Moved { pay: int }
+          channel Others { carries: Moved  delivery: broadcast  retention: ephemeral }
+        }
+        context Views has handlers {
+          projection View keyed by who {
+            who: Src.Acct id
+            pay: int ${MASK}
+            on(e: Src.Moved) by e.who { pay := e.pay }
+          }
+        }
+      }
+      deployable d { platform: node contexts: [Src, Views] serves: none port: 4000 auth: required }
+      deployable o { platform: node contexts: [Other] serves: none port: 4001 auth: required }
+    }`);
+    expect(errors).toEqual([]);
+    const refused = validateLoomModel(toLoomModel(ast)).filter((d) => d.code === "loom.mask-flow");
+    expect(refused.map((d) => d.source)).toEqual(["Views/View"]);
+  });
+});
+
+describe("one event name declared twice with different masks", () => {
+  // The join keeps every mask, whichever declaration comes first: the column
+  // must carry all of them, since the name alone does not say which is meant.
+  const STAFF = "mask unless currentUser.role == staff";
+  it.each([
+    ["the other declaration first", true],
+    ["the named declaration first", false],
+  ])("is refused into a column carrying only the other's: %s", async (_, otherFirst) => {
+    const src = `context Src has handlers {
+        published event Moved { who: Acct id, pay: int ${MASK} }
+        aggregate Acct { n: int  operation go() { emit Moved { who: id, pay: 1 } } }
+      }`;
+    const other = `context Other has handlers {
+        published event Moved { pay: int ${STAFF} }
+      }`;
+    const { model: ast, errors } = await parseString(`system S {
+      roles { hr staff }
+      user { id: guid  role: string }
+      auth { provider: keycloak  enforcement: opt }
+      subdomain Core {
+        ${otherFirst ? `${other}\n${src}` : `${src}\n${other}`}
+        context Views has handlers {
+          projection View keyed by who {
+            who: Src.Acct id
+            pay: int ${STAFF}
+            on(e: Src.Moved) by e.who { pay := e.pay }
+          }
+        }
+      }
+      deployable d { platform: node contexts: [Src, Views] serves: none port: 4000 auth: required }
+      deployable o { platform: node contexts: [Other] serves: none port: 4001 auth: required }
+    }`);
+    expect(errors).toEqual([]);
+    const refused = validateLoomModel(toLoomModel(ast)).filter((d) => d.code === "loom.mask-flow");
+    expect(refused.map((d) => d.source)).toEqual(["Views/View.on(Moved)"]);
   });
 });

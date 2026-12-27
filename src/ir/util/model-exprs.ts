@@ -300,6 +300,8 @@ export const SITES = {
    *
    *  - `Enriched*` are branded subtypes of the plain IR types; the walk takes
    *    the base and reaches these fields through it.
+   *  - `BoundedContextIR.siblingEvents` pools the other contexts' declarations,
+   *    which the walk reaches there.
    *  - `BoundedContextIR.siblingValueObjects` is a cross-context LOOKUP POOL,
    *    not a declaration site: every entry is the identical `ValueObjectIR`
    *    object the DECLARING context already exposes as `valueObjects`, which
@@ -312,6 +314,7 @@ export const SITES = {
    *  - `ProjectionQueryIR.rowMasks` and `joinMasks` hold the predicates of the `mask unless`
    *    fields the row reads, which the walk reaches on those fields. */
   aliased: new Set<string>([
+    "BoundedContextIR.siblingEvents",
     "BoundedContextIR.siblingValueObjects",
     "ExistsReadIR.args",
     "EnrichedAggregateIR.parts",
