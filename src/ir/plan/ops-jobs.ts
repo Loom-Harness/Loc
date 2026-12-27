@@ -18,6 +18,7 @@
 import { AUDIT_RECORDS_PK, AUDIT_RECORDS_TABLE } from "../../util/audit-records-table.js";
 import { ACCESS_RECORD_AGGREGATE, AUDIT_STORE } from "../../util/builtin-aggregates.js";
 import { ACCESS_RECORD_FIELDS } from "../../util/principal.js";
+import { TENANT_COLUMN } from "../../util/tenant-names.js";
 import { foldTenancyFor } from "../enrich/fold-tenancy.js";
 import {
   aggregateTableName,
@@ -65,7 +66,6 @@ export interface InDatabases<T> {
   readonly databases?: readonly string[];
 }
 
-const TENANT_COLUMN = "tenant_id";
 const PROVENANCE_TABLE = "provenance_records";
 
 interface FinalTable extends InDatabases<TableShape> {

@@ -81,7 +81,11 @@ export function builtinAggregateMembers(b: BuiltinAggregate, registry?: string):
   const members: AstNode[] = [...fields, ...b.operations.map((o) => operation(o.name, [], []))];
   if (b.capabilities.includes(APPEND_ONLY)) members.push(...appendOnlyMembers());
   if (tenant) {
-    members.unshift(field(TENANT_FIELD, idRef(registry), { access: "internal" }));
+    members.unshift(
+      Object.assign(field(TENANT_FIELD, idRef(registry), { access: "internal" }), {
+        unchecked: true,
+      }),
+    );
     const filter = contextFilter(
       binaryExpr(memberAccess(thisRef(), TENANT_FIELD), "==", nameRef(CURRENT_TENANT_ACCESSOR)),
     );

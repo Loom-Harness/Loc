@@ -10,6 +10,9 @@
  *  belongs to. */
 export const TENANT_FIELD = "tenant";
 
+/** The column that holds the tenant of a row, on every table that has one. */
+export const TENANT_COLUMN = "tenant_id";
+
 /** The same field as a frozen backend emits it: a text column's `tenantId`
  *  (`src/system/frozen-tenant-view.ts`). */
 export const FROZEN_TENANT_FIELD = "tenantId";

@@ -1028,7 +1028,7 @@ function renderEntity(
     // backend sidesteps this by leaving such fields at their property
     // default; Hono's state object has to name every field, so it seeds one.
     if (f.optional) return "null";
-    return serverInitSeedExpr(f.type);
+    return placeholderInit(f);
   };
   // The create body sees each param as the value its field was seeded with,
   // so an omitted optional input is `null` (or its default) there too, never
@@ -1312,7 +1312,8 @@ function renderEntity(
                 "  /** @internal Adopt the stream's tenant metadata (stored-event metadata, never an event payload). */",
                 `  _adoptStreamTenant(meta: { ${e.streamTenant.map((m) => `${m.field}: string | null`).join("; ")} }): void {`,
                 ...e.streamTenant.map(
-                  (m) => `    this.${tsBackingSlot(m.field)} = meta.${m.field} as string;`,
+                  (m) =>
+                    `    this.${tsBackingSlot(m.field)} = meta.${m.field} as ${renderModuleType(e.fields.find((f) => f.name === m.field)!.type)};`,
                 ),
                 "  }",
                 "",

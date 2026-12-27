@@ -15,6 +15,7 @@
 // `valueColumn`.
 
 import { snake } from "../../util/naming.js";
+import { TENANT_COLUMN, TENANT_FIELD } from "../../util/tenant-names.js";
 import type { TypeIR } from "../types/loom-ir.js";
 
 /** A stored field as far as its column's name depends on it. */
@@ -41,6 +42,8 @@ export function columnNamed(fields: readonly ColumnField[], name: string): strin
 /** The column of a field whose type the caller has already found to be an
  *  `X id`: an index over it is keyed by its name alone. */
 export function referenceColumn(name: string): string {
+  // A row's own tenant is `tenant_id` on every table that has one.
+  if (name === TENANT_FIELD) return TENANT_COLUMN;
   return snake(name);
 }
 

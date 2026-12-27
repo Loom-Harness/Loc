@@ -1291,6 +1291,14 @@ function expandCapability(
       if (cap.name === "tenantOwned") {
         const tenancy = tenancyAt(agg, inv.tenancies);
         typeTenantField(m as AstNode, tenancy?.registry);
+        // A membership is read by its own user in every tenant they belong to, so
+        // each row names its tenant on the wire.
+        if (
+          isProperty(m) &&
+          m.name === TENANT_FIELD &&
+          agg.name === boundAggregate(tenancy, "membership")
+        )
+          m.access = "managed";
         resolveTenancyAnchor(m as AstNode, tenancy?.claim, inv.tenancies.length > 0);
       }
       // Tag a spliced `filter` / `stamp` / save-time `precondition` / `observe` member with the
