@@ -31,6 +31,9 @@ export interface DefaultSeedCtx {
    *  record-less module component, so it opts out).  Omitted → `this.*`
    *  defaults fall back to the type-zero seed. */
   recordVar?: string;
+  /** The form's datetime control takes the instant itself (the pack manifest's
+   *  `datetimeInput`), so a record's value seeds it whole. */
+  instants?: boolean;
 }
 
 /**

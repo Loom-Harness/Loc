@@ -57,4 +57,19 @@ describe("generated update forms omit masked fields", () => {
   it.each(["react", "vue", "svelte", "angular"])("%s: the request key is optional", async (fe) => {
     expect(await webFiles(fe)).toMatch(/insuranceNo(?:\?: string;|: z\.string\(\)\.optional\(\))/);
   });
+
+  // String tier: the refusal happens in the browser, before any request.
+  it("judges a rule on the masked field only when the body carries it (React)", async () => {
+    const model = source("react")
+      .replace("insuranceNo: string", 'insuranceNo: string check known: insuranceNo != "?" ')
+      .replace("fullName: string", 'fullName: string check named: fullName != "?"')
+      .replace("scaffold(subdomains: [S], api: [A])", "pages(of: [A]), home")
+      .replace(/design: \w+/, "design: shadcn");
+    const files = await generateSystemFiles(model);
+    const live = /UpdatePatientRequest = z\.object[\s\S]*?;\n/.exec(
+      files.get("web/src/api/patient.ts")!,
+    )![0];
+    expect(live).toContain("data.insuranceNo === undefined || (");
+    expect(live).not.toContain("data.fullName === undefined");
+  });
 });

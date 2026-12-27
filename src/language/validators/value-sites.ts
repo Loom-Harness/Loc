@@ -84,6 +84,7 @@ import {
   type StateField,
   type WithExpr,
 } from "../generated/ast.js";
+import { resolvePageLink } from "../page-link.js";
 import { isPatchOperation } from "../patch-stmt.js";
 import { classifyRepoArg, queryNamesOf } from "../repo-query-arg.js";
 import {
@@ -466,6 +467,8 @@ function notCallable(
   bound: AstNode | undefined,
   call: PostfixSuffix,
 ): string | undefined {
+  // `Home()` in a ui links to its page, also beside an enum value of that name.
+  if (isPostfixChain(at) && resolvePageLink(at)) return undefined;
   // `minutes(5)` is the built-in, also beside a field of that name.
   if (suffixType(call).kind !== "unknown") return undefined;
   if (bound) {
@@ -588,11 +591,14 @@ function checkAssignInto(stmt: AssignOrCallStmt, env: Env, accept: ValidationAcc
 
   const value = stmt.value?.$cstNode?.text ?? "…";
   const target = path.join(".");
+  const last = steps.at(-1);
   const written =
     stmt.op === "+="
       ? `${target} + ${value}`
       : stmt.op === "-="
-        ? `${target}.where(x => x != ${value})`
+        ? last && isNumber(last)
+          ? `${target} - ${value}`
+          : `${target}.where(x => x != ${value})`
         : value;
   // `bill := Bill { …, geo: Geo { …, lat: 1 } }`, from the innermost holder out; a value
   // object is copied instead: `addr := addr with { geo: addr.geo with { lat: 1 } }`.
@@ -661,10 +667,10 @@ function checkAssignment(
     return;
   }
   if (target.kind !== "array") {
-    // An aggregate's action has no such sum (`loom.collection-mutation-non-collection`);
-    // a fold or a workflow counts with `n += e.amount`, and the sum fits `n`.
+    // The sum fits what it is written to: `n += e.amount`.  An aggregate's action counts
+    // in a number only (`loom.collection-mutation-non-collection`).
     const host = AstUtils.getContainerOfType(stmt, isAggregate);
-    if (host && !AstUtils.getContainerOfType(stmt, isApply)) return;
+    if (host && !AstUtils.getContainerOfType(stmt, isApply) && !isNumber(target)) return;
     const added = typeOf(stmt.value, env);
     const operand = canPromoteLiteralTo(stmt.value, target) ? target : added;
     if (target.kind === "unknown" || operand.kind === "unknown") return;
@@ -790,9 +796,13 @@ function checkTextValue(
     );
 }
 
+/** A type `+=` / `-=` counts in. */
+export function isNumber(t: Ty): boolean {
+  return t.kind === "primitive" && ["int", "long", "decimal", "money"].includes(t.name);
+}
+
 const isKind = (t: Ty, kind: "bool" | "number"): boolean =>
-  t.kind === "primitive" &&
-  (kind === "bool" ? t.name === "bool" : ["int", "long", "decimal", "money"].includes(t.name));
+  t.kind === "primitive" && (kind === "bool" ? t.name === "bool" : isNumber(t));
 
 /** `state { note: string = "" }` — the initial value fits the field. */
 function checkStateInit(
