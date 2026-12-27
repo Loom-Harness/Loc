@@ -9,7 +9,8 @@ system S {
       create(owner: string) { emit Opened { acct: id, owner: owner } }
       apply(e: Opened) { owner := e.owner }
     }
-    commandHandler OpenIt(owner: string) requires currentUser.role == admin { let a = Account.create(owner: owner) }
+    command OpenIt { owner: string }
+    commandHandler OpenIt(cmd: OpenIt) requires currentUser.role == admin { let a = Account.create(owner: cmd.owner) }
   } }
   api A has routes(of: D)
   storage pg { type: postgres }

@@ -48,7 +48,7 @@ describe("built-in AuditEntry", () => {
 
   it("a handler over the repository is use enough", async () => {
     const src = system({
-      ctx: `queryHandler Trail(): AuditEntryResponse paged {
+      ctx: `query Trail { }  queryHandler Trail(q: Trail): AuditEntryResponse paged {
         let r = AuditEntry.all()
         return r
       }`,
@@ -60,13 +60,14 @@ describe("built-in AuditEntry", () => {
   it("is read by its own name, as any aggregate is", async () => {
     const trail = (read: string) =>
       system({
-        ctx: `queryHandler Trail(): AuditEntryResponse paged {
+        ctx: `query Trail { }  queryHandler Trail(q: Trail): AuditEntryResponse paged {
         let r = ${read}.all()
         return r
       }
       criterion TrailOf(row: string) of AuditEntry = targetId == row
-      queryHandler Of(row: string): AuditEntryResponse paged {
-        let r = ${read}.all(TrailOf(row))
+      query Of { row: string }
+      queryHandler Of(q: Of): AuditEntryResponse paged {
+        let r = ${read}.all(TrailOf(q.row))
         return r
       }`,
       });
@@ -115,7 +116,7 @@ describe("built-in AuditEntry", () => {
   it("refuses an append outside an observer (loom.builtin-readonly)", async () => {
     const { diagnostics } = await parseString(
       system({
-        ctx: `commandHandler Forge() {
+        ctx: `command Forge { }  commandHandler Forge(cmd: Forge) {
           AuditEntry.create(kind: change, targetType: "Order", targetId: "x", action: "a",
             commandId: "c", at: now())
         }`,

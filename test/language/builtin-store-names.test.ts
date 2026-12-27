@@ -45,7 +45,9 @@ describe("the names of a built-in store", () => {
     for (const written of [plural, `${agg}Repository`]) {
       it(`refuses ${written}.all(), naming ${agg}.all(…)`, async () => {
         const errs = await errors(
-          system(`queryHandler Q(): int { let r = ${written}.all()  return r.count }`),
+          system(
+            `query Q { }  queryHandler Q(q: Q): int { let r = ${written}.all()  return r.count }`,
+          ),
         );
         expect(errs.map((e) => e.code)).toContain("loom.repository-unknown");
         expect(errs.map((e) => e.message).join()).toContain(`Write \`${agg}.all(…)\``);
@@ -67,8 +69,8 @@ describe("the names of a built-in store", () => {
       await buildLoomModel(
         system(`valueObject DeadLetters { v: int }
           enum AuditEntries { a, b }
-          queryHandler Letters(): DeadLetterResponse paged { let r = DeadLetter.all()  return r }
-          queryHandler Trail(): AuditEntryResponse paged { let r = AuditEntry.all()  return r }`),
+          query Letters { }  queryHandler Letters(q: Letters): DeadLetterResponse paged { let r = DeadLetter.all()  return r }
+          query Trail { }  queryHandler Trail(q: Trail): AuditEntryResponse paged { let r = AuditEntry.all()  return r }`),
       ),
     ).find((c) => c.name === "C")!;
     const reads = ctx.queryHandlers
@@ -85,8 +87,8 @@ describe("the names of a built-in store", () => {
     const ctx = enrichedContexts(
       await buildLoomModel(
         system(`aggregate AccessRecords has crud { v: int }
-          queryHandler One(row: AccessRecords id): AccessRecordsResponse {
-            let r = AccessRecords.get(row)
+          query One { row: AccessRecords id }  queryHandler One(q: One): AccessRecordsResponse {
+            let r = AccessRecords.get(q.row)
             return r
           }`),
       ),

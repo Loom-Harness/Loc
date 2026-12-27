@@ -21,7 +21,8 @@ system NodeDataSafety {
       }
       // --- shorthand-projection-rows ---
       projection Listed { from Stage as s where s.note == "listed" }
-      queryHandler ListedStages(): Listed paged { let rows = Listed.all()  return rows }
+      query ListedStages { }
+      queryHandler ListedStages(q: ListedStages): Listed paged { let rows = Listed.all()  return rows }
       // --- named-union-match ---
       payload Raise { by: int }
       payload Lower { to: int }
@@ -31,9 +32,11 @@ system NodeDataSafety {
         create(at: int) { }
         operation turn(to: int) { at := to }
       }
-      commandHandler Adjust(dial: Dial id, change: Change) {
-        let d = Dial.get(dial)
-        match change { Raise r => { d.turn(d.at + r.by) }  Lower l => { d.turn(l.to) } }
+      workflow Adjust {
+        create(dial: Dial id, change: Change) {
+          let d = Dial.get(dial)
+          match change { Raise r => { send TurnDial { id: dial, to: d.at + r.by } }  Lower l => { send TurnDial { id: dial, to: l.to } } }
+        }
       }
       // --- number-sums ---
       aggregate Meter is optimisticallyConcurrent {
@@ -57,13 +60,18 @@ system NodeDataSafety {
         }
       }
       // --- handler-reads-second-aggregate ---
-      commandHandler TurnBy(meter: Meter id, dial: Dial id) {
-        let m = Meter.get(meter)
-        let d = Dial.get(dial)
+      command TurnBy { meter: Meter id  dial: Dial id }
+      commandHandler TurnBy(cmd: TurnBy) {
+        let m = Meter.get(cmd.meter)
+        let d = Dial.get(cmd.dial)
         d.turn(d.at + m.count)
       }
-      queryHandler Preview(change: Change): int {
-        return match change { Raise r => r.by, Lower l => 0 - l.to }
+      workflow Preview {
+        create(change: Change): Dial id {
+          let at = match change { Raise r => r.by, Lower l => 0 - l.to }
+          let made: Dial id = send CreateDial { at: at }
+          return made
+        }
       }
       // --- ref-collection-set ---
       aggregate Profile is optimisticallyConcurrent, has crud {
@@ -151,10 +159,8 @@ system NodeDataSafety {
   }
 
   api CoreApi has routes(of: Core) {
-    route GET "/listed_stages" -> Core.ListedStages
-    route POST "/adjust" -> Core.Adjust
-    route POST "/turn_by" -> Core.TurnBy
-    route POST "/preview" -> Core.Preview
+    route GET "/listed_stages" send Core.ListedStages
+    route POST "/turn_by" send Core.TurnBy
   }
   storage primary { type: postgres }
   resource coreState { for: Core, kind: state, use: primary, inheritanceUsing: { Unit: sharedTable } }
@@ -198,14 +204,16 @@ system NodeDataSafety {
   }
   test e2e "a match takes the arm of a named union's variant" against d {
     let dial = CoreApi.createDial(at: 5)
-    CoreApi.adjust(dial: dial.id, change: { type: "Raise", by: 3 })
+    CoreApi.startAdjust(dial: dial.id, change: { type: "Raise", by: 3 })
     expect(CoreApi.getDialById(id: dial.id).at).toBe(8)
-    CoreApi.adjust(dial: dial.id, change: { type: "Lower", to: 2 })
+    CoreApi.startAdjust(dial: dial.id, change: { type: "Lower", to: 2 })
     expect(CoreApi.getDialById(id: dial.id).at).toBe(2)
     CoreApi.turnDial(id: dial.id, to: 4)
     expect(CoreApi.listDials().items.first().at).toBe(4)
-    expect(CoreApi.preview(change: { type: "Raise", by: 3 })).toBe(3)
-    expect(CoreApi.preview(change: { type: "Lower", to: 2 })).toBe(0 - 2)
+    let up = CoreApi.startPreview(change: { type: "Raise", by: 3 })
+    expect(CoreApi.getDialById(id: up).at).toBe(3)
+    let down = CoreApi.startPreview(change: { type: "Lower", to: 2 })
+    expect(CoreApi.getDialById(id: down).at).toBe(0 - 2)
   }
   test e2e "a number counts up and down in an operation" against d {
     let m = CoreApi.createMeter(count: 1, total: 10, share: 0.5, paid: money("1.00"), retired: false)

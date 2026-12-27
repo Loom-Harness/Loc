@@ -10,7 +10,7 @@ export interface CriterionRead {
   readonly name: string;
   /** The repository method the read emits (`findAllBy<Criterion>`). */
   readonly method: string;
-  /** The `criterion` + `queryHandler` declarations, ready to splice into a
+  /** The `criterion` + `query` + `queryHandler` declarations, ready to splice into a
    *  context body. */
   readonly members: string;
 }
@@ -29,13 +29,15 @@ export function criterionRead(
     .split(",")
     .map((x) => x.split(":")[0]!.trim())
     .filter(Boolean)
+    .map((x) => `request.${x}`)
     .join(", ");
   return {
     name: crit,
     method: `findAllBy${crit}`,
     members: [
       `criterion ${crit}${params ? `(${params})` : ""} of ${agg} = ${where}`,
-      `queryHandler List${crit}(${params}): ${agg}[] {`,
+      `query List${crit} { ${params.replaceAll(",", " ")} }`,
+      `queryHandler List${crit}(request: List${crit}): ${agg}[] {`,
       `  let r = ${agg}.all(${crit}(${args}))`,
       `  return r`,
       `}`,

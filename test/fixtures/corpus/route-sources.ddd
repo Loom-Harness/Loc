@@ -28,13 +28,14 @@ system RouteSources {
       }
       enum Tone { Dry, Warm }
       response Tally { ids: int  total: int  tones: int  firstDay: date?  amount: money }
-      queryHandler Tallied(ids: Note id[], sizes: int[], tones: Tone[]?, days: date[], amounts: money[]): Tally {
+      query Tallied { ids: Note id[]  sizes: int[]  tones: Tone[]?  days: date[]  amounts: money[] }
+      queryHandler Tallied(q: Tallied): Tally {
         return Tally {
-          ids: ids.length,
-          total: sizes.sum(s => s),
-          tones: tones == null ? -1 : tones.length,
-          firstDay: days.first(),
-          amount: amounts.sum(a => a)
+          ids: q.ids.length,
+          total: q.sizes.sum(s => s),
+          tones: q.tones == null ? -1 : q.tones.length,
+          firstDay: q.days.first(),
+          amount: q.amounts.sum(a => a)
         }
       }
       query Tagged { tags: string[] }
@@ -56,7 +57,7 @@ system RouteSources {
   api LegacyApi has routes(of: Legacy) {
     route GET "/search" send Legacy.Search { text: query "q", page: query "p" }
     route GET "/lookup/{c}" send Legacy.Lookup { code: path "c", lang: query "hl" }
-    route GET "/tallied" -> Legacy.Tallied
+    route GET "/tallied" send Legacy.Tallied
     route GET "/tagged" send Legacy.Tagged
     route POST "/signup" send Legacy.Signup { email: form "e_mail", age: form "age" }
     route POST "/upload" send Legacy.Upload { cv: part "cv", caption: form "caption" }

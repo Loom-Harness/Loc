@@ -62,6 +62,8 @@ on:
       - 'test/e2e/support/java-werror.init.gradle'
       - 'test/e2e/corpus-python-build.test.ts'
       - 'test/e2e/support/parallel.ts'
+      - 'test/e2e/support/job-shard.ts'
+      - 'test/behavioral/shard.mjs'
       - 'test/e2e/support/npm-install.ts'
       - 'package.json'
       - 'package-lock.json'
@@ -96,7 +98,15 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    name: corpus × tsc (Hono/node)
+    # Two jobs, each compiling half of the projects (test/e2e/support/job-shard.ts).
+    # test/system/compile-shard.test.ts pins the matrix to the denominator.
+    name: corpus × tsc (Hono/node, ${{ matrix.shard }}/2)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
+    env:
+      LOOM_COMPILE_SHARD: ${{ matrix.shard }}/2
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/docker-mirror

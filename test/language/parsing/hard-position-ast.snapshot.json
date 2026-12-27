@@ -775,12 +775,12 @@
             "$type": "Route",
             "method": "POST",
             "path": "/place",
-            "target": {
-              "$type": "HandlerRef",
+            "sends": {
+              "$type": "RecordRef",
               "context": {
                 "$ref": "C"
               },
-              "handler": "place"
+              "record": "PlaceCmd"
             },
             "binds": [],
             "replies": []
@@ -4260,12 +4260,12 @@
             "$type": "Route",
             "method": "POST",
             "path": "/place",
-            "target": {
-              "$type": "HandlerRef",
+            "sends": {
+              "$type": "RecordRef",
               "context": {
                 "$ref": "C"
               },
-              "handler": "place"
+              "record": "PlaceCmd"
             },
             "binds": [],
             "replies": []
@@ -4504,12 +4504,12 @@
             "$type": "Route",
             "method": "POST",
             "path": "/place",
-            "target": {
-              "$type": "HandlerRef",
+            "sends": {
+              "$type": "RecordRef",
               "context": {
                 "$ref": "C"
               },
-              "handler": "place"
+              "record": "PlaceCmd"
             },
             "binds": [],
             "replies": []
@@ -4748,12 +4748,12 @@
             "$type": "Route",
             "method": "POST",
             "path": "/place",
-            "target": {
-              "$type": "HandlerRef",
+            "sends": {
+              "$type": "RecordRef",
               "context": {
                 "$ref": "C"
               },
-              "handler": "place"
+              "record": "PlaceCmd"
             },
             "binds": [],
             "replies": []
@@ -4992,12 +4992,12 @@
             "$type": "Route",
             "method": "POST",
             "path": "/place",
-            "target": {
-              "$type": "HandlerRef",
+            "sends": {
+              "$type": "RecordRef",
               "context": {
                 "$ref": "C"
               },
-              "handler": "place"
+              "record": "PlaceCmd"
             },
             "binds": [],
             "replies": []

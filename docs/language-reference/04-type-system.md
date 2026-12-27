@@ -861,9 +861,9 @@ Primitives other than `bytes`, `X id`, enums, value objects and same-aggregate p
 | A workflow `create` result | ✓ with an `error` variant | `loom.union-position` | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
 | A port operation parameter | `loom.union-position` | `loom.union-position` | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | ✓ |
 | A port operation return | ✓ | `loom.union-position` | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | ✓ |
-| A commandHandler parameter | `loom.union-position` | ✓ | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
+| A commandHandler parameter | `loom.union-position` | `loom.union-position` | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
 | A commandHandler return | ✓ | `loom.union-position` | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
-| A queryHandler parameter | `loom.union-position` | ✓ | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
+| A queryHandler parameter | `loom.union-position` | `loom.union-position` | ✓ | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
 | A queryHandler return | ✓ | `loom.union-position` | ✓ | ✓ | `loom.slot-out-of-position` | `loom.action-out-of-position` | ✓ | ✓ | `loom.bytes-position` |
 | A ui component parameter | `loom.union-position` | `loom.union-position` | `loom.transport-type-position` | `loom.generic-position` | ✓ | ✓ | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
 | A ui page parameter | `loom.union-position` | `loom.union-position` | `loom.transport-type-position` | `loom.generic-position` | `loom.slot-out-of-position` | `loom.action-out-of-position` | `loom.audit-entry-position` | `loom.event-stream-position` | `loom.bytes-position` |
@@ -880,7 +880,8 @@ paged(T)    → { items: T[]; page: int; pageSize: int; total: int; totalPages: 
 ```
 
 ```ddd
-queryHandler ListOrders(region: string): Order paged { let r = Order.all(InRegion(region))  return r }
+query ListOrders { region: string }
+queryHandler ListOrders(q: ListOrders): Order paged { let r = Order.all(InRegion(q.region))  return r }
 ```
 
 > A carrier appears in a transport position — a `queryHandler` return or a payload field.  Repository reads are the contract verbs ([Repositories & queries](10-repositories-and-queries.md#reads-go-through-the-aggregate)); the implicit list read `all` is `T paged`.
@@ -942,8 +943,8 @@ A single-value read is spelled one of three ways, by what a miss means:
 | `T or E` | `200` + the tagged `T` arm | the error's mapped status + its declared body |
 
 ```ts
-// node — queryHandler One(id: Order id): Order
-const o = await orders.getById(id);     // absent → AggregateNotFoundError → 404
+// node — query One { id: Order id }  queryHandler One(q: One): Order
+const o = await orders.getById(q.id);     // absent → AggregateNotFoundError → 404
 return c.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
 ```
 
@@ -955,8 +956,9 @@ return c.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
 context Sales {
   aggregate Order is optimisticallyConcurrent, has crud { ref: string }
   criterion ByRef(ref: string) of Order = this.ref == ref
-  queryHandler OrderByRef(ref: string): Order? {
-    return Order.find(ByRef(ref))
+  query OrderByRef { ref: string }
+  queryHandler OrderByRef(q: OrderByRef): Order? {
+    return Order.find(ByRef(q.ref))
   }
 }
 ```

@@ -169,7 +169,10 @@ describe("unknown-cascade census (M-T5.16 (b))", () => {
     expect(stale, "A suppression was narrowed without lowering its baseline row:").toEqual([]);
   });
 
-  it("the corpus measurement: how much really stands behind the stop sign", async () => {
+  // 12 to 30 s on a runner, by what runs beside it.
+  it("the corpus measurement: how much really stands behind the stop sign", {
+    timeout: 120_000,
+  }, async () => {
     const { parseString } = await import("../_helpers/parse.js");
     const { AstUtils } = await import("langium");
     const { typeOf, envForNode } = await import("../../src/language/type-system.js");

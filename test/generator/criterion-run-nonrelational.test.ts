@@ -26,12 +26,14 @@ system Shelf {
       }
       criterion DocsByLabel(l: string) of Doc = this.label == l
       criterion EmbsByLabel(l: string) of Emb = this.label == l
-      queryHandler ListDocs(l: string): Doc[] {
-        let r = Doc.all(DocsByLabel(l))
+      query ListDocs { l: string }
+      queryHandler ListDocs(q: ListDocs): Doc[] {
+        let r = Doc.all(DocsByLabel(q.l))
         return r
       }
-      queryHandler ListEmbs(l: string): Emb[] {
-        let r = Emb.all(EmbsByLabel(l))
+      query ListEmbs { l: string }
+      queryHandler ListEmbs(q: ListEmbs): Emb[] {
+        let r = Emb.all(EmbsByLabel(q.l))
         return r
       }
     }
@@ -43,8 +45,9 @@ system Shelf {
         apply(e: Opened) { label := e.label }
       }
       criterion EntriesByLabel(l: string) of Entry = this.label == l
-      queryHandler ListEntries(l: string): Entry[] {
-        let r = Entry.all(EntriesByLabel(l))
+      query ListEntries { l: string }
+      queryHandler ListEntries(q: ListEntries): Entry[] {
+        let r = Entry.all(EntriesByLabel(q.l))
         return r
       }
     }
