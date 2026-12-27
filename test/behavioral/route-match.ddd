@@ -70,8 +70,10 @@ system RouteMatch {
     route GET "/projections/{name}" send Board.Report
     route GET "/{slug}" send Board.Slug
     route GET "/{tenant}/orders" send Board.Area
-    route GET "/{area}/{name}" send Board.Place
-    route GET "/{area}/{name}/{part}" send Board.Deep
+    // `/{area}/{name}` itself is refused: it can spell `/auth/login`
+    // (`loom.route-path-reserved`).
+    route GET "/orders/{area}/{name}" send Board.Place
+    route GET "/orders/{area}/{name}/{part}" send Board.Deep
   }
   api SignApi {
     route GET "/signs/total" send Board.SignTotal

@@ -98,6 +98,26 @@ function columns(
   });
 }
 
+/** The events whose dead letters `ctx` serves.  A dead letter is closed to
+ *  everybody until a `read DeadLetter` line opens it, and only a durably
+ *  delivered event is parked as one.  The context that holds the line is the
+ *  one that reads the parked rows, whichever context declares the event. */
+export function deadLetterEvents(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): ReadonlySet<string> {
+  const open =
+    ctx.aggregates.some((a) => a.builtin && a.name === DEAD_LETTER) &&
+    ctx.policyReadGates.some((g) => g.aggregate === DEAD_LETTER);
+  if (!open) return new Set();
+  const channels = contexts.flatMap((c) => c.channels ?? []);
+  const byName = new Map(contexts.map((c) => [c.name, c] as const));
+  const delivered = consumedEventNames({ contextNames: [...byName.keys()] }, byName);
+  for (const ch of channels) for (const ev of ch.carries) delivered.add(ev);
+  const lossy = ephemeralOnlyEvents(channels);
+  return new Set([...delivered].filter((ev) => !lossy.has(ev)));
+}
+
 /** The events of `ctx` with at least one served exit. */
 function servedEvents(
   ctx: BoundedContextIR,
@@ -108,19 +128,7 @@ function servedEvents(
   // A stream read answers the events its aggregate folds.
   for (const a of ctx.aggregates)
     if (streams.has(a.name)) for (const { event } of a.appliers) out.add(event);
-  // A dead letter is closed to everybody until a `read DeadLetter` line opens
-  // it, and only a durably delivered event is parked as one.
-  const deadLettersOpen =
-    ctx.aggregates.some((a) => a.builtin && a.name === DEAD_LETTER) &&
-    ctx.policyReadGates.some((g) => g.aggregate === DEAD_LETTER);
-  if (deadLettersOpen) {
-    const channels = contexts.flatMap((c) => c.channels ?? []);
-    const byName = new Map(contexts.map((c) => [c.name, c] as const));
-    const delivered = consumedEventNames({ contextNames: [...byName.keys()] }, byName);
-    for (const ch of channels) for (const ev of ch.carries) delivered.add(ev);
-    const lossy = ephemeralOnlyEvents(channels);
-    for (const ev of delivered) if (!lossy.has(ev)) out.add(ev);
-  }
+  for (const ev of deadLetterEvents(ctx, contexts)) out.add(ev);
   return out;
 }
 

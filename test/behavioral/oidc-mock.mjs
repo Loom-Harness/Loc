@@ -23,7 +23,7 @@ export const BEHAVIOURAL_PERSONAS = [
       // OMITS it — an absent optional claim must read as null.
       agentId: "agent-1",
       // The optional `Ticket id?` claim `assign()` is gated on; `visitor`
-      // carries a malformed one, which must read as null.
+      // omits it (see `malformedId` below).
       assignee: "00000000-0000-0000-0000-0000000000a1",
     },
   },
@@ -34,7 +34,6 @@ export const BEHAVIOURAL_PERSONAS = [
       realm_access: { roles: "visitor" },
       email: "visitor@example.com",
       permissions: [],
-      assignee: "not-a-uuid",
     },
   },
 ];
@@ -48,9 +47,18 @@ const RUN_LIFETIME_S = 24 * 3600;
  *  E2E_BEARER_TOKEN (the authorized principal); `unauthorizedToken` → the
  *  authenticated-but-not-authorized one.  The authorization endpoint signs
  *  `agent` in without a login page.  Every other caller is a
- *  `bearer` token of the same issuer. */
-export async function startMockIssuer() {
-  const fake = await startTestIssuer({ personas: BEHAVIOURAL_PERSONAS, autoLogin: "agent" });
+ *  `bearer` token of the same issuer.
+ *
+ *  `malformedId` gives `visitor` an `assignee` that is no UUID.  A frozen backend
+ *  reads it as absent (403 at the gate), so the frozen legs ask for it; node
+ *  refuses such a token (401), which would hide every other gate from `visitor`. */
+export async function startMockIssuer({ malformedId = false } = {}) {
+  const personas = BEHAVIOURAL_PERSONAS.map((p) =>
+    malformedId && p.username === "visitor"
+      ? { ...p, claims: { ...p.claims, assignee: "not-a-uuid" } }
+      : p,
+  );
+  const fake = await startTestIssuer({ personas, autoLogin: "agent" });
   const exp = Math.floor(Date.now() / 1000) + RUN_LIFETIME_S;
   return {
     ...fake,

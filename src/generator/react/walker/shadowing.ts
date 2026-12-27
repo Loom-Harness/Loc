@@ -123,7 +123,10 @@ export function unshadowPages(app: string, pages: readonly string[]): string {
   for (const page of new Set(pages)) {
     if (bound(names, page) < 2) continue;
     out = out
-      .replace(`const ${page} = React.lazy(`, `const ${page}Page = React.lazy(`)
+      .replace(
+        new RegExp(`const ${page} = (?=(?:pagePerPath\\()?React\\.lazy\\()`),
+        `const ${page}Page = `,
+      )
       .replaceAll(`element={<${page} />}`, `element={<${page}Page />}`);
   }
   return out;

@@ -19,6 +19,7 @@
 // candidate for that record.
 
 import { snake, upperFirst } from "../../util/naming.js";
+import { type OpIdTokens, opHandler } from "../../util/openapi-ids.js";
 import type {
   BoundedContextIR,
   CommandHandlerIR,
@@ -30,6 +31,7 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
+import { facadeCreate } from "../util/workflow-own-state.js";
 
 /** A record is a write or a read. */
 export type RecordKind = "command" | "query";
@@ -123,6 +125,18 @@ function bindings(ctx: CommandBusContext): HandlerBinding[] {
  *  `Escalation` → `RaiseEscalation`). */
 export function startRecordName(workflow: string, createName: string | null = null): string {
   return `${upperFirst(createName ?? "start")}${upperFirst(workflow)}`;
+}
+
+/** The operationId tokens of the command route `wf` is started by: the name of the
+ *  record its create catches, as for every other handler's route.  It is the name
+ *  a page or a test calls the start by (`Api.startTwice(…)`), so a client
+ *  generated from the contract reads the same one. */
+export function workflowStartOperation(wf: WorkflowIR): OpIdTokens {
+  const create = facadeCreate(wf);
+  return opHandler(
+    soleRecordParam(create?.params ?? [], "command") ??
+      startRecordName(wf.name, create?.name ?? null),
+  );
 }
 
 /** The implicit record of each command-triggered `create` that takes its

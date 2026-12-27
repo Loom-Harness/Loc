@@ -1,6 +1,7 @@
 // Two contexts of a MikroORM deployable that both use the audit store.
 system S {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sub {
     context C has handlers { policy { read AuditEntry requires true } }
     context D has handlers { policy { read AuditEntry requires true } }

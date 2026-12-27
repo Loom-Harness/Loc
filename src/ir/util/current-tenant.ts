@@ -12,6 +12,7 @@
 // can read the switched value) ask the same question through the same walk.
 
 import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
+import { TENANT_FIELD } from "../../util/tenant-names.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -83,7 +84,7 @@ export function idColumnVsTenantColumn(
     return t.kind === "id" && onRow(x);
   };
   const isTenantColumn = (x: ExprIR): boolean =>
-    x.kind === "member" && x.member === "tenantId" && onRow(x);
+    x.kind === "member" && x.member === TENANT_FIELD && onRow(x);
   const negated = inner.op === "!=";
   if (isIdColumn(inner.left) && isTenantColumn(inner.right))
     return { column: inner.left, tenant: inner.right, negated };

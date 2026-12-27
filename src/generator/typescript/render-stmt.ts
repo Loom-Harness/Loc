@@ -25,10 +25,10 @@ import {
   datesOf,
   holdsDates,
   ownValueOf,
-  renderTsExpr,
   renderTsExprWithMarks,
   type TsRenderContext,
 } from "./render-expr.js";
+import { renderModuleExpr } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
 
@@ -244,7 +244,7 @@ function tsStmtTarget(
   exprCtx?: TsRenderContext,
   auditOwner?: string,
 ): LiveStmtTarget {
-  const rx = (e: ExprIR): string => renderTsExpr(e, exprCtx);
+  const rx = (e: ExprIR): string => renderModuleExpr(e, exprCtx);
   return {
     backendName: "TS",
     // PRESERVED INCONSISTENCY (audit C1): node numbers statement temps by
@@ -536,7 +536,7 @@ function withTrace(
 ): string {
   if (!emitProvenance || !prov) return base;
   const targetLit = JSON.stringify(prov.target);
-  const inputs = collectLeaves(value, renderTsExpr, [], (name) =>
+  const inputs = collectLeaves(value, (e) => renderModuleExpr(e), [], (name) =>
     emitProvenance.find((f) => f.name === name),
   )
     .map((l) => `{ path: ${JSON.stringify(l.path)}, value: ${tsLineageValue(l.value, l.type)} }`)

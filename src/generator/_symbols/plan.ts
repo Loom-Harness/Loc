@@ -228,7 +228,6 @@ export {
   opProjectionGet,
   opProjectionList,
   opUpdate,
-  opWorkflow,
   opWorkflowInstanceById,
   opWorkflowInstances,
   snakeId,

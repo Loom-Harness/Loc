@@ -12,6 +12,10 @@
 // ---------------------------------------------------------------------------
 
 import type { EmitCtx, Lines, PersistenceAdapter } from "../../../../generator/_adapters/index.js";
+import { ref } from "../../../../generator/_imports/symbol.js";
+import { tsNamed } from "../../../../generator/_imports/ts.js";
+import { obsModule } from "../../../../generator/typescript/layout.js";
+import { T } from "../../../../generator/typescript/ts-symbols.js";
 import type { EnrichedBoundedContextIR } from "../../../../ir/types/loom-ir.js";
 import { RUNTIME_ENV } from "../../../../util/runtime-wire-names.js";
 import type { BackendPins } from "../emit.js";
@@ -52,7 +56,7 @@ const POOL_MAX = 10;
 /** The `pg` pool over the connection string in `env`, watched
  *  (`platform/obs/database.ts`). */
 export const drizzlePool = (env: string): string =>
-  `watchDatabase(new pg.Pool({ connectionString: process.env.${env}, max: Number(process.env.${RUNTIME_ENV.dbPoolMax} ?? ${POOL_MAX}), connectionTimeoutMillis: Number(process.env.${RUNTIME_ENV.dbPoolTimeoutMs} ?? ${POOL_TIMEOUT_MS}) }))`;
+  `${ref(tsNamed(obsModule("database"), "watchDatabase"))}(new ${T.pg}.Pool({ connectionString: process.env.${env}, max: Number(process.env.${RUNTIME_ENV.dbPoolMax} ?? ${POOL_MAX}), connectionTimeoutMillis: Number(process.env.${RUNTIME_ENV.dbPoolTimeoutMs} ?? ${POOL_TIMEOUT_MS}) }))`;
 
 /** The server-entry connection block (DATABASE_URL guard → pg pool →
  *  pool-error logging → drizzle db).  Consumed by the server-entry renderer
@@ -79,7 +83,7 @@ export const DRIZZLE_CONNECTION_SETUP: Lines = [
   `    reason: err instanceof Error ? err.message : String(err),`,
   `  });`,
   `});`,
-  `const db = drizzle(pool, { schema });`,
+  `const db = ${T.drizzle}(pool, { ${T.schema} });`,
 ];
 
 const persistenceDevDeps = (pins: BackendPins): Lines => [

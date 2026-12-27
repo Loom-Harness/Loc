@@ -24,9 +24,11 @@ import type {
   ObserverIR,
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../../ir/types/loom-ir.js";
+import { tenantField, tenantFieldName } from "../../../ir/util/tenant-field.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
+import { tsBackingSlot } from "../../_symbols/plan.js";
 import { gateNames } from "../gates-builder.js";
 import {
   aggregateGatesModule,
@@ -36,9 +38,11 @@ import {
   repositoryModule,
 } from "../layout.js";
 import { openOnWork, STORE_WORK } from "../open-repository.js";
-import { MODULE_BODY, renderModuleExpr } from "../render-module-expr.js";
+import { renderModuleExpr } from "../render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "../render-stmt.js";
 import { TT } from "../ts-symbols.js";
+
+const principalCopy = ref(tsNamed(authModule("principal-copy"), "principalCopy"));
 
 const EVENTS: readonly ObserveEventIR[] = ["create", "update", "delete"];
 
@@ -65,19 +69,23 @@ function eventUsesUser(agg: AggregateIR, event: ObserveEventIR): boolean {
 
 /** Whether `agg` is the built-in audit store under a tenancy. */
 function isTenantedAuditStore(agg: AggregateIR): boolean {
-  return agg.name === AUDIT_ENTRY_AGGREGATE && agg.fields.some((f) => f.name === "tenantId");
+  return agg.name === AUDIT_ENTRY_AGGREGATE && tenantField(agg) !== undefined;
 }
 
 /** A factory builds an entry with no tenant, and its input has none, so that no body
  *  can name one: `insertAll` sets the tenant whose row the entry is about. */
-const HELD_BY_LINES: readonly string[] = [
-  "  /** @internal Its repository only: the tenant whose row this entry is about. */",
-  "  _heldBy(tenantId: string): this {",
-  "    this._tenantId = tenantId;",
-  "    return this;",
-  "  }",
-  "",
-];
+function heldByLines(agg: AggregateIR): string[] {
+  if (!isTenantedAuditStore(agg)) return [];
+  const tenant = tenantFieldName(agg);
+  return [
+    "  /** @internal Its repository only: the tenant whose row this entry is about. */",
+    `  _heldBy(${tenant}: string): this {`,
+    `    this.${tsBackingSlot(tenant)} = ${tenant};`,
+    "    return this;",
+    "  }",
+    "",
+  ];
+}
 
 /** The tenant of a row of `agg`, as an observer of it spells it
  *  (`auditRowTenant`): the registry row itself, its tenant column, or — for a
@@ -98,7 +106,7 @@ export function observerMethodLines(
   const tenanted = ctx.aggregates.some(isTenantedAuditStore);
   const auditOwner = tenanted ? auditOwnerExpr(agg) : undefined;
   return [
-    ...(isTenantedAuditStore(agg) ? HELD_BY_LINES : []),
+    ...heldByLines(agg),
     ...observedEvents(agg).flatMap((event) => {
       const params = [
         ...(event === "create" ? [] : [`persisted: ${agg.name}`]),
@@ -107,13 +115,7 @@ export function observerMethodLines(
       const targets = observerAppendTargets(agg, event);
       const rowType = appendedRowType(targets, tenanted);
       const bodies = observersAt(agg, event).flatMap((o) => {
-        const stmts = renderTsStatements(
-          o.body,
-          emitProvenance && agg.functions,
-          undefined,
-          MODULE_BODY,
-          auditOwner,
-        );
+        const stmts = renderTsStatements(o.body, emitProvenance && agg.functions, undefined, undefined, auditOwner);
         if (!o.guard) return stmts.length > 0 ? [stmts] : [];
         return [
           `    if (${renderModuleExpr(o.guard)}) {`,
@@ -262,7 +264,6 @@ export function renderCommandModule(
     'import { AsyncLocalStorage } from "node:async_hooks";',
     'import { randomUUID } from "node:crypto";',
     'import type { MiddlewareHandler } from "hono";',
-    ...(slots ? [`import { principalCopy } from "${authModule("principal-copy")}";`] : []),
     `import { requestContext } from "${obsModule("als")}";`,
     "",
     "/** The invocation an observer runs in (`command` in an `observe` body). */",
@@ -311,7 +312,7 @@ export function renderCommandModule(
     ...(slots
       ? [
           "  const user = requestContext()?.currentUser as Record<string, unknown> | null | undefined;",
-          "  return user == null ? null : principalCopy(user);",
+          `  return user == null ? null : ${principalCopy}(user);`,
         ]
       : ["  return null;"]),
     "}",
@@ -340,9 +341,9 @@ function recordOfReadLines(slots: SystemSlots | undefined): string[] {
           "  if (user == null) return null;",
           "  if (user.isSystem) return undefined;",
           "  // Only a frame entered on someone's behalf keeps a cause.",
-          '  if (!("causedBy" in user)) return principalCopy(user);',
+          `  if (!("causedBy" in user)) return ${principalCopy}(user);`,
           "  if (user.causedBy == null) return undefined;",
-          "  const copy = principalCopy(user);",
+          `  const copy = ${principalCopy}(user);`,
           `  return String(copy.id) === user.causedBy ? copy : (user.${slots.causeCopy} ?? { ...copy, id: user.causedBy });`,
           "}",
           "",
