@@ -315,6 +315,11 @@ export function renderJsVariantMatch(spec: VariantMatchSpec, mutate: string): st
 export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): string {
   const errs = spec.errorVariants ?? [];
   const unnamed = spec.elseBody ? [] : ["    showRefusalToast(e);"];
+  // An earlier press was saved, or may have been: that is no refusal of this one.
+  const unlessEarlier = [
+    "    if (e instanceof EarlierSave) return showRefusalToast(e);",
+    "    // `else` below answers every failure.",
+  ];
   if (spec.okBody) {
     return [
       "{",
@@ -322,8 +327,8 @@ export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): 
       "  try {",
       `    await ${mutate};`,
       "    done = true;",
-      spec.elseBody ? "  } catch {" : "  } catch (e) {",
-      ...(spec.elseBody ? ["    // `else` below answers every failure."] : unnamed),
+      "  } catch (e) {",
+      ...(spec.elseBody ? unlessEarlier : unnamed),
       "  }",
       "  if (done) {",
       ...spec.okBody.map((s) => `    ${s}`),
@@ -333,7 +338,14 @@ export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): 
     ].join("\n");
   }
   const resultType = spec.resultType ?? "{ type: string }";
-  if (spec.answer) return renderPlainAnswer(spec, spec.answer, resultType, mutate, unnamed);
+  if (spec.answer)
+    return renderPlainAnswer(
+      spec,
+      spec.answer,
+      resultType,
+      mutate,
+      spec.elseBody ? unlessEarlier : unnamed,
+    );
   const lines = [
     "{",
     `  let result: ${resultType} | undefined;`,
@@ -343,6 +355,7 @@ export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): 
   if (errs.length > 0) {
     lines.push(
       "  } catch (e) {",
+      ...(spec.elseBody ? unlessEarlier.slice(0, 1) : []),
       "    const problem = (e instanceof ApiError ? e.body : undefined) as Record<string, unknown> | undefined;",
     );
     errs.forEach((v, i) => {
@@ -354,7 +367,7 @@ export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): 
     if (!spec.elseBody) lines.push("    } else {", "      showRefusalToast(e);");
     lines.push("    }");
   } else if (spec.elseBody) {
-    lines.push("  } catch {", "    // `else` below answers every failure.");
+    lines.push("  } catch (e) {", ...unlessEarlier);
   } else {
     lines.push("  } catch (e) {", ...unnamed);
   }
@@ -392,8 +405,8 @@ function renderPlainAnswer(
     `  let answer: { value: ${resultType} } | undefined;`,
     "  try {",
     `    answer = { value: await ${mutate} };`,
-    spec.elseBody ? "  } catch {" : "  } catch (e) {",
-    ...(spec.elseBody ? ["    // `else` below answers every failure."] : unnamed),
+    "  } catch (e) {",
+    ...unnamed,
     "  }",
     "  if (answer) {",
     ...(answer.absent

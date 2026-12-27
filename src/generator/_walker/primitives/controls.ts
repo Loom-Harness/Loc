@@ -254,6 +254,17 @@ function joinBusy(busy: string | undefined, loading: string | undefined): string
   return busy && loading ? `(${loading}) || ${busy}` : (busy ?? loading);
 }
 
+/** The click of a button that sends a write of its own: `useWrite` runs it once,
+ *  and shows a refusal in a toast. */
+export function clickedWrite(
+  write: string,
+  id: string,
+  input: string,
+  thenJs: string | undefined,
+): string {
+  return `${write}.click({ id: ${id} }, ${input}${thenJs ? `, () => { ${thenJs}; }` : ""})`;
+}
+
 /** The template values of a control that is disabled and marked `aria-busy`
  *  while `busy` holds, beside its own `disabled`. */
 export function busyControl(
@@ -357,12 +368,14 @@ export function emitAction(
   // loaded-state behaviour, since the coalesce is only reachable while the
   // receiver is still pending.
   const idExpr = `${emitExpr(opRef.receiver, ctx)}?.id ?? ""`;
+  const drafts = isReferencePair(ctx);
   if (!ctx.actionMutations.some((m) => m.localVar === localVar)) {
     ctx.actionMutations.push({
       localVar,
       hookName,
       aggCamel: lowerFirst(agg.name),
-      idExpr,
+      // A draft names its record when it opens.
+      ...(drafts ? {} : { idExpr }),
     });
   }
   // `when`-gated op: hoist its `can_<op>` probe the same way (every shell
@@ -379,10 +392,11 @@ export function emitAction(
   }
   const thenArg = namedArgValue(call, "then");
   const thenJs = thenArg ? emitActionThen(thenArg, ctx) : undefined;
-  const mutateCall = `${localVar}.mutateAsync({})`;
   // A refused action leaves the page as it was and shows the refusal in a toast.
-  addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
-  const onClick = `() => void ${mutateCall}.then(${thenJs ? `() => { ${thenJs}; }` : "undefined"}, showRefusalToast)`;
+  if (!drafts) addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
+  const onClick = drafts
+    ? `() => ${clickedWrite(localVar, idExpr, "{}", thenJs)}`
+    : `() => void ${localVar}.mutateAsync({}).then(${thenJs ? `() => { ${thenJs}; }` : "undefined"}, showRefusalToast)`;
   const button = renderPrimitive(ctx, "primitive-button", {
     label: actionButtonLabel(ctx, agg, op.name),
     onClick,
@@ -431,7 +445,8 @@ function emitRowAction(
   const thenArg = namedArgValue(call, "then");
   const thenJs = thenArg ? emitActionThen(thenArg, ctx) : undefined;
   const label = actionButtonLabel(ctx, agg, op.name);
-  addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
+  const drafts = isReferencePair(ctx);
+  if (!drafts) addImport(ctx, "../lib/refusal-toast", "showRefusalToast");
   if (ctx.target.framework === "react") {
     const child = `${op.baseName}RowAction`;
     if (!ctx.actionMutations.some((m) => m.localVar === child)) {
@@ -444,7 +459,9 @@ function emitRowAction(
       const local = lowerFirst(`${op.name}${agg.name}`);
       const button = renderPrimitive(ctx, "primitive-button", {
         label,
-        onClick: `() => void ${local}.mutateAsync({}).then(() => onDone?.(), showRefusalToast)`,
+        onClick: drafts
+          ? `() => ${local}.click({ id }, {}, onDone)`
+          : `() => void ${local}.mutateAsync({}).then(() => onDone?.(), showRefusalToast)`,
         hasOnClick: true,
         ...busyControl(isReferencePair(ctx) ? `${local}.isPending` : undefined, undefined),
         loading: `${local}.isPending`,
@@ -456,9 +473,9 @@ function emitRowAction(
       ctx.hoistedModuleDecls ??= [];
       ctx.hoistedModuleDecls.push(
         [
-          `/** One row's \`${op.name}\` button: its own component, so its hook is bound to that row's id. */`,
+          `/** One row's \`${op.name}\` button: its own component, so ${drafts ? "it waits for its own write" : "its hook is bound to that row's id"}. */`,
           `function ${child}({ id, testid, onDone }: { id: string; testid?: string; onDone?: () => void }) {`,
-          `  const ${local} = ${hookName}(id);`,
+          `  const ${local} = ${hookName}(${drafts ? "" : "id"});`,
           `  return ${button};`,
           `}`,
         ].join("\n"),

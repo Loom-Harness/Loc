@@ -758,6 +758,18 @@ export const CRASH_PANEL_CHROME: Record<string, string> = {
   [chromeKey("crashReference")]: "Reference",
 };
 
+/** What a submit shows when an earlier one of the same form or button, whose
+ *  answer was lost, was saved after all, or may have been
+ *  (`kit/react/src/platform/draft.ts`), and the link beside it.  The live
+ *  frontend sends its writes through drafts; no other says this. */
+export const EARLIER_SAVE_CHROME: Record<string, string> = {
+  [chromeKey("earlierSaved")]:
+    "Your first save went through. What you changed since then is not saved yet.",
+  [chromeKey("earlierUnknown")]:
+    "This may already have been saved. Check before you save it again.",
+  [chromeKey("earlierOpen")]: "Open",
+};
+
 /** Chrome a FORM renders — currently the id/enum picker's "Select…".
  *
  *  Not in `CHROME_BY_PRIMITIVE`, and the distinction is the whole design.  A
@@ -936,7 +948,7 @@ export function chromeMergedWhenEnabled(
   if (scope?.sessionView) Object.assign(out, SESSION_VIEW_CHROME);
   if (scope?.signInNotice) Object.assign(out, SIGN_IN_NOTICE_CHROME);
   if (scope?.crashPanel) Object.assign(out, CRASH_PANEL_CHROME);
-  if (scope?.liveProblems) Object.assign(out, LIVE_WIRE_ERROR_MESSAGES);
+  if (scope?.liveProblems) Object.assign(out, LIVE_WIRE_ERROR_MESSAGES, EARLIER_SAVE_CHROME);
   if (ui && uiUsesProvenanceInfo(ui)) Object.assign(out, PROVENANCE_CHROME);
   if (ui) {
     for (const name of sentenceChromeNamesForUi(ui, scope)) {

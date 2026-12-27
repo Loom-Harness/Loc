@@ -1,0 +1,43 @@
+// Writes whose answer is lost, comes late, or is asked for twice, which only a
+// browser can show.  Booted by `run-ui.mjs` (`textProbe: "write-draft"`).
+system WriteDraft {
+  subdomain Core {
+    context Billing has handlers {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
+        number: string
+        paid: int
+        derived display: string = number
+        unique (number)
+        operation pay(amount: int) { paid := paid + amount }
+        operation bump() { paid := paid + 1 }
+        operation close() { paid := 0 }
+      }
+    }
+  }
+  api BillingApi has routes(of: Core)
+  ui WebApp has pages(of: [BillingApi]), home {
+    page Quick(inv: Invoice id) {
+      route: "/quick/:inv"
+      state { due: int = 10 }
+      action pay() { match await BillingApi.payInvoice(id: inv, amount: due) { Ok => { navigate(Paid()) } else => { toast("refused") } } }
+      body: Stack {
+        QueryView { of: BillingApi.getInvoiceById(id: inv), single: true, data: a => Stack {
+          Text { a.paid, testid: "quick-paid" },
+          Action { a.bump, testid: "quick-bump" },
+          Action { a.close, then: navigate(Paid()), testid: "quick-close" }
+        } },
+        NumberField { "Due", bind: due, testid: "quick-due" },
+        Button { "Pay", onClick: pay, testid: "quick-pay" },
+        Anchor { "Elsewhere", to: Elsewhere(), testid: "quick-leave" }
+      }
+    }
+    page Paid { route: "/paid"  body: Text { "paid", testid: "paid" } }
+    page Elsewhere { route: "/elsewhere"  body: Text { "elsewhere", testid: "elsewhere" } }
+  }
+  storage primary { type: postgres }
+  resource billingState { for: Billing, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Billing], dataSources: [billingState], serves: BillingApi, port: 3000 }
+  deployable web { platform: web, targets: api, ui: WebApp { BillingApi: api }, port: 3001, design: shadcn }
+}
+
+language Domain { term Invoice { plural: Invoices } }

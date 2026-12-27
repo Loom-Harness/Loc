@@ -49,6 +49,7 @@ import { copyLocales, localesBeside } from "./case-source.mjs";
 import { pagePerPathProbe } from "./page-per-path-ui.mjs";
 import { reopenedDialogProbe } from "./reopened-dialog-ui.mjs";
 import { uploadTimeProbe } from "./upload-time-ui.mjs";
+import { writeDraftProbe } from "./write-draft-ui.mjs";
 import {
   driveAddRider,
   driveAddVehicle,
@@ -491,6 +492,22 @@ async function pagePerPathUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "write-draft"`: lost, late and repeated writes on the pages of
+ *  `write-draft-ui.ddd`. */
+async function writeDraftUiProbe(origin) {
+  const name = "write-draft probe: a write reaches the server once, whatever became of its answer";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await writeDraftProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 async function staticTextProbe(origin, probe) {
   const { name } = probe;
   execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], {
@@ -788,6 +805,16 @@ async function runCase(c) {
           await pagePerPathUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "page-per-path probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "write-draft") {
+        results.push(
+          await writeDraftUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "write-draft probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),

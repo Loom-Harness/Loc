@@ -175,6 +175,14 @@
       "textProbe": "page-per-path"
     },
     {
+      "name": "write-draft-ui",
+      "ddd": "test/behavioral/write-draft-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "write-draft"
+    },
+    {
       "name": "reopened-dialog-ui",
       "ddd": "test/behavioral/reopened-dialog-ui.ddd",
       "api": false,

@@ -9,6 +9,7 @@ import { PROBLEM_KEY_TS, submitFailureTs } from "../_frontend/error-codes.js";
 import { MONEY_SCHEMA_TS } from "../_frontend/money-schema.js";
 import { LIVE_STATUS_PROBLEM_CODE } from "../_frontend/submit-failure.js";
 import { TS_RUNTIME } from "../_symbols/plan.js";
+import { EARLIER_SAVE_CHROME } from "../_walker/i18n-chrome.js";
 
 // Shared `moneySchema` helper for React projects — emitted to
 // `src/lib/schemas.ts` whenever the served deployable touches money.  The one
@@ -66,7 +67,7 @@ export type StrictFieldMap<TPayload, TFormState> = {
  * `t` is the app's catalog lookup; without it the English `detail` /
  * `message` the server sent is shown as-is.
  */
-export function reactLibApplyServerErrorsTs(i18n: boolean): string {
+export function reactLibApplyServerErrorsTs(i18n: boolean, drafts: boolean): string {
   const tImport = i18n ? 'import { t } from "../i18n";\n' : "";
   const tLocal = i18n
     ? ""
@@ -77,7 +78,7 @@ const t = (_code: string, fallback: string, _params?: Record<string, unknown>): 
   return `// Auto-generated.  Do not edit by hand.
 
 import type { UseFormSetError, FieldValues, Path } from "react-hook-form";
-${tImport}import type { StrictFieldMap } from "./strict-field-map";
+${tImport}${drafts ? 'import { EarlierSave } from "../platform/draft";\n' : ""}import type { StrictFieldMap } from "./strict-field-map";
 ${tLocal}
 interface ProblemDetails {
   errors?: { pointer: string; message: string; code?: string; params?: Record<string, unknown> }[];
@@ -112,7 +113,7 @@ export function localizeProblem(code: string, fallback: string, params?: Record<
   }
 }
 
-${submitFailureTs(i18n, LIVE_STATUS_PROBLEM_CODE)}
+${submitFailureTs(i18n, LIVE_STATUS_PROBLEM_CODE, drafts)}
 /** Show what a failed submit answered: each field error under its field, or
  *  ONE message on the form (\`FormFailure\`); nothing is shown outside it. */
 export function applyServerErrors<TPayload, TFormState extends FieldValues>({
@@ -166,6 +167,32 @@ export function FormFailure({ error, testid }: { error?: { message?: string }; t
   );
 }
 `;
+
+/** The live frontend's `FormFailure`: beside the message of an earlier save it
+ *  links to what that save made (`href`). */
+export function reactLibFormFailureTsx(i18n: boolean): string {
+  const open = EARLIER_SAVE_CHROME["chrome.earlierOpen"] ?? "";
+  return `// Auto-generated.  Do not edit by hand.
+import { Link } from "react-router";
+${i18n ? 'import { t } from "../i18n";\n' : ""}
+export function FormFailure({ error, testid, href }: { error?: { message?: string }; testid: string; href?: string }) {
+  if (!error?.message) return null;
+  return (
+    <p role="alert" data-testid={testid} style={{ color: "#c92a2a", margin: 0 }}>
+      {error.message}
+      {href === undefined ? null : (
+        <>
+          {" "}
+          <Link to={href} data-testid={\`\${testid}-open\`} style={{ textDecoration: "underline" }}>
+            {${i18n ? `t("chrome.earlierOpen", ${JSON.stringify(open)})` : JSON.stringify(open)}}
+          </Link>
+        </>
+      )}
+    </p>
+  );
+}
+`;
+}
 
 /** `src/lib/zod-resolver.ts` — `@hookform/resolvers`' `zodResolver`, keeping
  *  the catalog code a form check put on its zod issue (`params.code`) on

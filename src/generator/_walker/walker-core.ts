@@ -85,7 +85,6 @@ import { escapeHtmlAttr } from "./a11y-emit.js";
 import {
   type ActionMutationState,
   bindAccess,
-  boundToOther,
   type DataAccess,
   detectDataAccess,
   noteAccessErrorType,
@@ -2696,7 +2695,7 @@ function bindSentWrite(
   call: PageApiCallExpr,
   sent: PageApiSent,
   ctx: WalkContext,
-): { mutationVar: string; mutateArgs: string } {
+): { mutationVar: string; mutateArgs: string; mutateTarget: string } {
   const op = call.pageApiOp;
   const names = call.argNames ?? [];
   const argument = (name: string, type: TypeIR | undefined): string | undefined => {
@@ -2723,7 +2722,8 @@ function bindSentWrite(
       operation: "delete",
       args: [],
     });
-    return { mutationVar, mutateArgs: argument("id", sent.params[0]?.type) ?? '""' };
+    const id = argument("id", sent.params[0]?.type) ?? '""';
+    return { mutationVar, mutateArgs: "undefined", mutateTarget: `{ id: ${id} }` };
   }
   const fields = sent.params.flatMap((p) => {
     const value = argument(p.name, p.type);
@@ -2738,7 +2738,7 @@ function bindSentWrite(
       operation: "create",
       args: [],
     });
-    return { mutationVar, mutateArgs: mutateArgs || "{}" };
+    return { mutationVar, mutateArgs: mutateArgs || "{}", mutateTarget: "{}" };
   }
   const mutationVar = bind({
     kind: "route",
@@ -2746,7 +2746,15 @@ function bindSentWrite(
     operation: "send",
     args: [],
   });
-  return { mutationVar, mutateArgs };
+  // The record is what the path names.
+  const named = sent.params.flatMap((p) =>
+    p.location === "path" ? (argument(p.name, p.type) ?? []) : [],
+  );
+  const mutateTarget =
+    named.length === 0
+      ? "{}"
+      : `{ id: ${named.length === 1 ? `String(${named[0]})` : `[${named.join(", ")}].join("/")`} }`;
+  return { mutationVar, mutateArgs: mutateArgs || "undefined", mutateTarget };
 }
 
 function emitVariantMatch(
@@ -2765,6 +2773,7 @@ function emitVariantMatch(
   const detected = detectDataAccess(stmt.subject, ctx);
   let mutationVar = "";
   let mutateArgs = "{}";
+  let mutateTarget: string | undefined;
   let home: WalkerHome | undefined;
   let resultType: string | undefined;
   const live = isReferencePair(ctx);
@@ -2777,7 +2786,9 @@ function emitVariantMatch(
     const bound = bindSentWrite(stmt.subject as PageApiCallExpr, sent, ctx);
     mutationVar = bound.mutationVar;
     mutateArgs = bound.mutateArgs;
-    resultType = `Awaited<ReturnType<typeof ${mutationVar}.mutateAsync>>`;
+    mutateTarget = bound.mutateTarget;
+    resultType = `WriteAnswer<typeof ${mutationVar}>`;
+    addPageImport(ctx, "../lib/write", "type WriteAnswer");
   } else if (detected) {
     home = ctx.model.homeOfAggregate(detected.aggregateName);
     const agg = ctx.aggregatesByName.get(detected.aggregateName);
@@ -2804,16 +2815,16 @@ function emitVariantMatch(
       walkExprDeep(detected.instanceId, (e) => {
         if (e.kind === "ref" && ctx.lambdaParams.has(e.name)) perCall = true;
       });
-      // Nor can one named by a read's record, which is absent until it answers.
-      if (isReferencePair(ctx) && instance?.includes(".data.")) perCall = true;
     }
-    // The hoisted hook is bound to one record, so a write to another one hands
-    // the record over too.
-    const hoistedId = `${routeId} ?? ""`;
-    if (ctx.target.framework === "react" && boundToOther(detected, [hoistedId], ctx))
-      perCall = true;
+    // A draft names its record when the button is pressed, so one hook serves
+    // every record.
+    if (live) mutateTarget = `{ id: ${routeId} }`;
     const binding = bindAccess(detected, ctx, (e) => emitExpr(e, ctx), {
-      ...(perCall ? { perCall } : { bindingArgs: [hoistedId] }),
+      ...(live
+        ? { bindingArgs: [] }
+        : perCall
+          ? { perCall }
+          : { bindingArgs: [`${routeId} ?? ""`] }),
     });
     mutationVar = binding.varName;
     const params = op?.params ?? [];
@@ -2828,7 +2839,7 @@ function emitVariantMatch(
               return `${p.name}: ${ctx.target.renderRequestArgument?.(value, arg, p.type, ctx) ?? value}`;
             })
             .join(", ")} }`;
-    mutateArgs = perCall ? `{ id: ${routeId}, input: ${requestArgs} }` : requestArgs;
+    mutateArgs = perCall && !live ? `{ id: ${routeId}, input: ${requestArgs} }` : requestArgs;
     if (agg && op && !stmt.arms.some((a) => a.ok)) {
       // The op's `or`-union response type — the discriminated union the
       // api-module emits.  The action's `result` narrows on it, and the
@@ -2886,11 +2897,15 @@ function emitVariantMatch(
   const single = answer && answer.kind !== "union" ? answer : undefined;
   // A refusal reaches the `else` as an `ApiError`.
   if (okArm && elseBody && !live) noteAccessErrorType(ctx, addPageImport);
-  if (live && !elseBody) addPageImport(ctx, "../lib/refusal-toast", "showRefusalToast");
+  if (live) {
+    addPageImport(ctx, "../lib/refusal-toast", "showRefusalToast");
+    if (elseBody) addPageImport(ctx, "../lib/write", "EarlierSave");
+  }
 
   return ctx.target.renderVariantMatch({
     mutationVar,
     mutateArgs,
+    ...(mutateTarget === undefined ? {} : { mutateTarget }),
     resultType,
     arms: arms.map(({ tag, binding, body, carried }) => ({
       tag,

@@ -12,7 +12,7 @@ import type { SingleFieldPattern } from "../../ir/util/invariant-classify.js";
 import { type FieldLimitCheck, fieldCode, fieldLimitChecks } from "../../ir/util/wire-policy.js";
 import { LIVE_WIRE_ERROR_MESSAGES, WIRE_ERROR_MESSAGES } from "../_i18n/wire-error-text.js";
 import { TS_RUNTIME } from "../_symbols/plan.js";
-import { chromeKey, FORM_CHROME } from "../_walker/i18n-chrome.js";
+import { chromeKey, EARLIER_SAVE_CHROME, FORM_CHROME } from "../_walker/i18n-chrome.js";
 import {
   FALLBACK_PROBLEM_CODE,
   STATUS_PROBLEM_CODE,
@@ -118,7 +118,21 @@ export function issueCatalogParams(issue: { params?: Record<string, unknown> }):
 export function submitFailureTs(
   i18n: boolean,
   statusCodes: Readonly<Record<number, string>> = STATUS_PROBLEM_CODE,
+  /** The frontend sends through drafts, whose `EarlierSave` has a message. */
+  drafts = false,
 ): string {
+  const chrome = (name: string): string => {
+    const english = EARLIER_SAVE_CHROME[chromeKey(name)] ?? "";
+    return i18n
+      ? `t(${JSON.stringify(chromeKey(name))}, ${JSON.stringify(english)})`
+      : JSON.stringify(english);
+  };
+  const earlier = drafts
+    ? `
+  if (error instanceof EarlierSave) {
+    return { kind: "form", message: error.outcome === "saved" ? ${chrome("earlierSaved")} : ${chrome("earlierUnknown")} };
+  }`
+    : "";
   const unreachableEnglish = FORM_CHROME[chromeKey(UNREACHABLE_CHROME)] ?? "";
   const unreachable = i18n
     ? `t(${JSON.stringify(chromeKey(UNREACHABLE_CHROME))}, ${JSON.stringify(unreachableEnglish)})`
@@ -173,7 +187,7 @@ export type SubmitFailure = { kind: "fields" } | { kind: "form"; message: string
 /** Decide what a failed submit shows.  The error is read structurally: an
  *  \`ApiError\` (\`status\`, parsed \`body\`) or an \`HttpErrorResponse\`
  *  (\`status\`, parsed \`error\`). */
-export function classifySubmitFailure(error: unknown): SubmitFailure {
+export function classifySubmitFailure(error: unknown): SubmitFailure {${earlier}
   const failure = (error && typeof error === "object" ? error : {}) as { status?: unknown; body?: unknown; error?: unknown };
   if (typeof failure.status !== "number" || failure.status === 0) {
     return { kind: "form", message: ${unreachable} };

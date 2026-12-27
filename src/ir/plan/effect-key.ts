@@ -199,8 +199,12 @@ export function keepsIdempotencyStore(deployable: DeployableIR, sys: SystemIR): 
 export const IDEMPOTENCY_MISMATCH_STATUS = 422;
 /** The answer while the first request with the key is still running. */
 export const IDEMPOTENCY_IN_FLIGHT_STATUS = 409;
+/** Its sentence.  A client tells it from a version conflict by it. */
+export const IDEMPOTENCY_IN_FLIGHT_DETAIL = `a request with this ${EFFECT_KEY_HEADER} is still running`;
 /** The answer to a key that another caller claimed. */
 export const IDEMPOTENCY_OTHER_CALLER_STATUS = 403;
+/** Its sentence.  A client tells it from a refusal of the write itself by it. */
+export const IDEMPOTENCY_OTHER_CALLER_DETAIL = `the ${EFFECT_KEY_HEADER} belongs to another caller`;
 /** How long a key is kept. */
 export const IDEMPOTENCY_KEY_TTL_HOURS = 24;
 /** How long a claim holds its key without being renewed: past it, a retry takes

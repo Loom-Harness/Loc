@@ -643,6 +643,9 @@ export interface VariantMatchSpec {
   /** Already-rendered arguments spliced into `<mutationVar>.mutateAsync(<args>)`
    *  — the op's request payload built from the awaited call's args (or `{}`). */
   mutateArgs: string;
+  /** What the write is about, for a target that sends it through a draft
+   *  (`<mutationVar>.press(<mutateTarget>).send(<mutateArgs>)`). */
+  mutateTarget?: string;
   /** The op's `or`-union response type name (`PlaceOrderOrderResponse`) — the
    *  discriminated union the frontend api-module emits, which the page-shell has
    *  been told to import.  A statically-typed target (TSX) annotates `result`

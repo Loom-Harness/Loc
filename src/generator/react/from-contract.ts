@@ -103,6 +103,7 @@ import {
   REACT_LIB_ZOD_RESOLVER_TS,
   reactLibApplyServerErrorsTs,
   reactLibFieldErrorTs,
+  reactLibFormFailureTsx,
 } from "./emit-templates.js";
 import {
   emitExternFrames,
@@ -132,6 +133,7 @@ import { defaultNavSections } from "./templating/preparers/app-shell.js";
 import { renderAppShell, renderMain, renderShellFile, renderTheme } from "./templating/render.js";
 import { REACT_LIB_TOAST, REACT_LIB_TOAST_PATH, uiUsesToastEffect } from "./toast-runtime.js";
 import { tsxTarget } from "./walker/tsx-target.js";
+import { WRITE_PATH, WRITE_TS } from "./write-runtime.js";
 
 // ---------------------------------------------------------------------------
 // React + React Query + Zod + Mantine generator.
@@ -273,7 +275,7 @@ export function generateReactFromContract(
         records: contract.wire.records,
         perCallOps,
         rulesSkipLeftOut: livePack,
-        refreshesAll: livePack,
+        drafts: livePack,
       }),
     );
   }
@@ -421,7 +423,7 @@ export function generateReactFromContract(
       buildWorkflowsApiModule(
         clientWfs,
         workflowsModuleScopeOfContract(contract, contextNames, host.serves),
-        { refreshesAll: livePack },
+        { drafts: livePack },
       ),
     );
   }
@@ -542,7 +544,11 @@ export function generateReactFromContract(
   // logger.  Output flows through console.* so the playground App-log
   // stream and Playwright console capture pick it up.
   if (livePack) {
-    out.set("src/platform/use-action.ts", kitFile("react", "src/platform/use-action.ts"));
+    for (const file of ["use-action", "attempt-key", "draft"]) {
+      const path = `src/platform/${file}.ts`;
+      out.set(path, kitFile("react", path));
+    }
+    out.set(WRITE_PATH, WRITE_TS);
   }
   out.set("src/logger.ts", kitFile("react", "src/logger.ts"));
   // The ROOT boundary sits OUTSIDE App.tsx, so it can't reuse the app-shell's
@@ -568,8 +574,11 @@ export function generateReactFromContract(
   // via the per-action FieldMap instance the form walker passes in.
   // See https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/frontend-acl.md.
   out.set("src/lib/strict-field-map.ts", REACT_LIB_STRICT_FIELD_MAP_TS);
-  out.set("src/lib/apply-server-errors.ts", reactLibApplyServerErrorsTs(i18nEnabled));
-  out.set("src/lib/form-failure.tsx", REACT_LIB_FORM_FAILURE_TSX);
+  out.set("src/lib/apply-server-errors.ts", reactLibApplyServerErrorsTs(i18nEnabled, livePack));
+  out.set(
+    "src/lib/form-failure.tsx",
+    livePack ? reactLibFormFailureTsx(i18nEnabled) : REACT_LIB_FORM_FAILURE_TSX,
+  );
   out.set(REFUSAL_TOAST_PATH, refusalToastTs("./apply-server-errors"));
   out.set("src/lib/field-error.ts", reactLibFieldErrorTs(i18nEnabled));
   out.set("src/lib/zod-resolver.ts", REACT_LIB_ZOD_RESOLVER_TS);
@@ -715,48 +724,50 @@ export function generateReactFromContract(
   const creatable = new Set(
     contract.wire.operations.filter((o) => o.kind === "create").map((o) => o.aggregate),
   );
-  const shell = renderAppShell(
-    scaffoldedAggregates.map((a) => ({ name: a.name, creatable: creatable.has(a.name) })),
-    scaffoldedWorkflows,
-    host.system,
-    sidebarOverride,
-    extraRoutes,
-    pack,
-    hasScaffoldHome,
-    outOfShellRoutes,
-    namedLayouts,
-    layoutImports,
-    observableWorkflows,
-    hasRealtimeHandlers,
-    hasWorkflowsIndex,
-    authUi,
-    i18nEnabled,
-    // Where each conventional page ACTUALLY landed.  The shell's
-    // per-aggregate / -workflow loops must NOT rebuild
-    // `./pages/<plural>/list` by convention: that diverges from
-    // `page.emitPath` the moment the author re-declares a scaffold page
-    // inside an `area { … }`, and the shell then imports the scaffolded
-    // module while the author's page becomes a silently unreachable file.
-    buildPageModuleIndex(ui, pageCtx),
-    // The ui's pages, so a DEFAULT sidebar entry inherits the `requires`
-    // gate of the page it links to (M-T3.15-C3): a scaffolded List page
-    // clones the `find all … requires` gate that guards the very read it
-    // makes, so an ungated default entry advertised a route the backend
-    // refuses.
-    ui.pages,
-    localeSwitchable,
-    uiFrame && {
-      jsx: uiFrame.jsx,
-      notFoundJsx: uiFrame.notFoundJsx,
-      usesNavigate: uiFrame.usesNavigate,
-      usesCurrentUser: uiFrame.usesCurrentUser,
-      storeDecls: uiFrame.storeDecls,
-    },
-    subframeShell,
-    orgSwitch !== undefined,
+  out.set(
+    "src/App.tsx",
+    renderAppShell(
+      scaffoldedAggregates.map((a) => ({ name: a.name, creatable: creatable.has(a.name) })),
+      scaffoldedWorkflows,
+      host.system,
+      sidebarOverride,
+      extraRoutes,
+      pack,
+      hasScaffoldHome,
+      outOfShellRoutes,
+      namedLayouts,
+      layoutImports,
+      observableWorkflows,
+      hasRealtimeHandlers,
+      hasWorkflowsIndex,
+      authUi,
+      i18nEnabled,
+      // Where each conventional page ACTUALLY landed.  The shell's
+      // per-aggregate / -workflow loops must NOT rebuild
+      // `./pages/<plural>/list` by convention: that diverges from
+      // `page.emitPath` the moment the author re-declares a scaffold page
+      // inside an `area { … }`, and the shell then imports the scaffolded
+      // module while the author's page becomes a silently unreachable file.
+      buildPageModuleIndex(ui, pageCtx),
+      // The ui's pages, so a DEFAULT sidebar entry inherits the `requires`
+      // gate of the page it links to (M-T3.15-C3): a scaffolded List page
+      // clones the `find all … requires` gate that guards the very read it
+      // makes, so an ungated default entry advertised a route the backend
+      // refuses.
+      ui.pages,
+      localeSwitchable,
+      uiFrame && {
+        jsx: uiFrame.jsx,
+        notFoundJsx: uiFrame.notFoundJsx,
+        usesNavigate: uiFrame.usesNavigate,
+        usesCurrentUser: uiFrame.usesCurrentUser,
+        storeDecls: uiFrame.storeDecls,
+      },
+      subframeShell,
+      orgSwitch !== undefined,
+    ),
   );
-  out.set("src/App.tsx", shell.app);
-  if (shell.importsPagePerPath) out.set(PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX);
+  if (livePack) out.set(PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX);
   if (orgSwitch) {
     out.set(REACT_TENANT_LIB_PATH, renderTenantModule(orgSwitch));
     out.set(REACT_ORG_SWITCH_PATH, renderOrgSwitchModule(orgSwitch, i18nEnabled));

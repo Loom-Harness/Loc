@@ -725,7 +725,9 @@ export const tsxTarget: LiveWalkerTarget = {
    *  this only assembles the TSX skeleton. */
   renderVariantMatch(spec: VariantMatchSpec): string {
     const mutate = spec.mutationVar
-      ? `${spec.mutationVar}.mutateAsync(${spec.mutateArgs})`
+      ? spec.mutateTarget === undefined
+        ? `${spec.mutationVar}.mutateAsync(${spec.mutateArgs})`
+        : `${spec.mutationVar}.press(${spec.mutateTarget}).send(${spec.mutateArgs})`
       : // Degenerate: no detected remote op (walker-core still delegates so the
         // statement is never dropped) — leave a typed placeholder await.
         `Promise.reject(new Error("no remote op for variant-match"))`;

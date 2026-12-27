@@ -16,10 +16,9 @@ import type { PageApiSent, TypeIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { upperFirst } from "../../util/naming.js";
-import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { declareLocals } from "../_imports/ts.js";
 import type { FrontendField } from "./aggregate-model.js";
-import { everyPage, unionMemberSchema, zodForResponse } from "./api-module.js";
+import { draftWriteHook, everyPage, unionMemberSchema, zodForResponse } from "./api-module.js";
 import { takeMoneyPropImport } from "./component-prop-type.js";
 
 /** One route a page reads. */
@@ -231,20 +230,12 @@ export function buildRoutesApiModule(
     names.imports.set(mod, (names.imports.get(mod) ?? new Set()).add(`type ${type}`));
   }
   if (/\bmoneySchema\b/.test(text)) names.imports.set("../lib/schemas", new Set(["moneySchema"]));
-  const hooks = [
-    ...(writes.length > 0 ? ["useMutation"] : []),
-    ...(reads.length > 0 ? ["useQuery"] : []),
-    ...(writes.length > 0 ? ["useQueryClient"] : []),
-  ];
-  const client = [
-    "api",
-    ...(writes.some((w) => w.guard) ? ["ifMatch"] : []),
-    ...(usesSeg ? ["pathSegment"] : []),
-  ];
+  const client = ["api", ...(usesSeg ? ["pathSegment"] : [])];
   const lines = [
     "// Auto-generated.  Do not edit by hand.",
     ...(/\bz\./.test(text) ? [`import { z } from "zod";`] : []),
-    `import { ${hooks.join(", ")} } from "${queryPackage}";`,
+    ...(reads.length > 0 ? [`import { useQuery } from "${queryPackage}";`] : []),
+    ...(writes.length > 0 ? [`import { useWrite } from "../lib/write";`] : []),
     ...(usesDecimal ? [`import type Decimal from "decimal.js";`] : []),
     `import { ${client.join(", ")} } from "./client";`,
   ];
@@ -280,24 +271,14 @@ function emitRouteWrite(
     });
   const query = sent.params.filter((p) => p.location === "query");
   const fields = sent.params.filter((p) => p.location === "body");
-  const out = [`export function ${routeWriteHookName(w.operationId)}() {`];
-  out.push(`  const queryClient = useQueryClient();`);
-  out.push(`  return useMutation({`);
-  out.push(
-    `    mutationFn: async (${inputs.length > 0 ? `input: { ${inputs.join("; ")} }` : ""}) => {`,
-  );
+  const body: string[] = [];
   if (query.length > 0) {
-    out.push(
-      `      const search = new URLSearchParams([${query
+    body.push(
+      `const search = new URLSearchParams([${query
         .map((p) => `[${JSON.stringify(p.wire)}, ${at(p.name)}] as const`)
         .join(
           ", ",
         )}].flatMap(([k, v]) => (v == null ? [] : [[k, String(v)] as [string, string]]))).toString();`,
-    );
-  }
-  if (w.guard) {
-    out.push(
-      `      const loaded = queryClient.getQueryData<{ ${ROW_VERSION_FIELD}: number }>([${JSON.stringify(w.guard.tag)}, ${at(w.guard.id)}]);`,
     );
   }
   const url = `\`${template}${query.length > 0 ? `\${search ? \`?\${search}\` : ""}` : ""}\``;
@@ -305,15 +286,14 @@ function emitRouteWrite(
     fields.length > 0
       ? `{ ${fields.map((p) => `${JSON.stringify(p.wire)}: ${at(p.name)}`).join(", ")} }`
       : "{}";
-  const headers = w.guard ? `, ifMatch(loaded?.${ROW_VERSION_FIELD})` : "";
   const method = w.method.toUpperCase();
   const call =
     method === "POST"
-      ? `api.post(${url}, ${request}${headers})`
-      : method === "DELETE" && fields.length === 0 && !w.guard
-        ? `api.delete(${url})`
-        : `api.send(${JSON.stringify(method)}, ${url}, ${request}${headers})`;
-  if (sent.answer === undefined) out.push(`      await ${call};`);
+      ? `api.post(${url}, ${request}, headers)`
+      : method === "DELETE" && fields.length === 0
+        ? `api.delete(${url}, headers)`
+        : `api.send(${JSON.stringify(method)}, ${url}, ${request}, headers)`;
+  if (sent.answer === undefined) body.push(`await ${call};`);
   else {
     const schema = sent.idObject
       ? "z.object({ id: z.string() })"
@@ -323,19 +303,21 @@ function emitRouteWrite(
             .join(", ")}])`
         : answerSchema(sent.answer, scope);
     names.use(schema, sent.context, w.operationId);
-    out.push(`      const response = await ${call};`);
-    out.push(`      return ${schema}.parse(response)${sent.idObject ? ".id" : ""};`);
+    body.push(`const response = await ${call};`);
+    body.push(`return ${schema}.parse(response)${sent.idObject ? ".id" : ""};`);
   }
-  out.push(`    },`);
-  out.push(`    onSuccess: () => queryClient.invalidateQueries(),`);
-  out.push(`  });`);
-  out.push(`}`);
-  return out;
+  return draftWriteHook(
+    routeWriteHookName(w.operationId),
+    "_to",
+    inputs.length > 0 ? `input: { ${inputs.join("; ")} }` : "_input: void",
+    body,
+    w.guard ? `(_to, input) => [${JSON.stringify(w.guard.tag)}, ${at(w.guard.id)}]` : undefined,
+  );
 }
 
 /** True when a write goes out by a method the kit client has no call for. */
 export function needsSend(w: RouteWrite): boolean {
   const method = w.method.toUpperCase();
   if (method === "POST") return false;
-  return method !== "DELETE" || !!w.guard || w.sent.params.some((p) => p.location === "body");
+  return method !== "DELETE" || w.sent.params.some((p) => p.location === "body");
 }

@@ -1,13 +1,8 @@
 {
-              // The router names every visit of a page: a slow save does not pull
-              // the user off the one they have moved on to.
-              const visit = window.history.state?.key;
               try {
                 {{{mutationCall}}}
                 sonnerToast.success({{{successMessage}}});
-                if (window.history.state?.key === visit) {
-                  {{{redirectStmt}}};
-                }
+                {{{redirectStmt}}};
               } catch (e) {
                 applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
               }

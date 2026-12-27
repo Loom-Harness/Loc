@@ -675,13 +675,18 @@ function renderPageModule(
   const needsUseParams = hasParams || effectiveUsesRouteId;
   const routerSpecifiers: string[] = [];
   if (needsUseParams) routerSpecifiers.push("useParams");
-  if (usesNavigate || usesNavigateForActions || form.usesNavigate)
-    routerSpecifiers.push("useNavigate");
+  const navigates = usesNavigate || usesNavigateForActions || form.usesNavigate;
+  // A live page's `navigate` ends with the user's visit of the page.
+  const visitNavigate = navigates && !isBuiltinFrozenPack(pack.manifest.name);
+  if (navigates && !visitNavigate) routerSpecifiers.push("useNavigate");
   if (usesRouterLink) routerSpecifiers.push("Link as RouterLink");
   const reactRouterImport =
     routerSpecifiers.length > 0
       ? `import { ${routerSpecifiers.join(", ")} } from "${ROUTER_PACKAGE}";\n`
       : "";
+  const visitImport = visitNavigate
+    ? `import { useNavigate } from "${srcImportPrefix}lib/page-per-path";\n`
+    : "";
   // Emit the `useState` hook + per-field declaration
   // when any state ref or `:=` mutation surfaced during the walk.
   // Pages that DECLARE state but never reference it from the body
@@ -790,7 +795,7 @@ ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedL
     srcImportPrefix,
   );
   return `// Auto-generated.  Do not edit by hand.
-${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${reactRouterImport}${packImports}${apiHookImports}${cells?.imports(srcImportPrefix) ?? ""}${actionWiring.imports}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${routeImport}${belowImports}`;
+${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${reactRouterImport}${visitImport}${packImports}${apiHookImports}${cells?.imports(srcImportPrefix) ?? ""}${actionWiring.imports}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${routeImport}${belowImports}`;
 }
 
 /** The page file's decimal.js import.
@@ -1431,13 +1436,16 @@ function renderComponentModule(
   // Components don't have routes — useNavigate/Link still legal in
   // a component subtree (e.g. Button(to:) inside).
   const routerSpecifiers: string[] = [];
-  if (usesNavigate || usesNavigateForActions || form.usesNavigate)
-    routerSpecifiers.push("useNavigate");
+  const navigates = usesNavigate || usesNavigateForActions || form.usesNavigate;
+  // A live page's `navigate` ends with the user's visit of the page.
+  const visitNavigate = navigates && !isBuiltinFrozenPack(pack.manifest.name);
+  if (navigates && !visitNavigate) routerSpecifiers.push("useNavigate");
   if (usesRouterLink) routerSpecifiers.push("Link as RouterLink");
   const reactRouterImport =
     routerSpecifiers.length > 0
       ? `import { ${routerSpecifiers.join(", ")} } from "${ROUTER_PACKAGE}";\n`
       : "";
+  const visitImport = visitNavigate ? `import { useNavigate } from "../lib/page-per-path";\n` : "";
   const reactSpecifiers: string[] = [];
   if (usesFragment) reactSpecifiers.push("Fragment");
   if (compUsesState || clock.decl) reactSpecifiers.push("useState");
@@ -1607,7 +1615,7 @@ ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${
     isBuiltinFrozenPack(pack.manifest.name) ? imports : importsSaidIn(belowImports, imports),
   );
   return `// Auto-generated.  Do not edit by hand.
-${gate.import}${reactImport}${decimalImportFor(belowImports, moneyProp ? DECIMAL_DEFAULT_IMPORT : decimalFallback)}${reactTypesImport}${reactRouterImport}${packImports}${apiHookImports}${dtoImportLines}${actionWiring.imports}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${belowImports}`;
+${gate.import}${reactImport}${decimalImportFor(belowImports, moneyProp ? DECIMAL_DEFAULT_IMPORT : decimalFallback)}${reactTypesImport}${reactRouterImport}${visitImport}${packImports}${apiHookImports}${dtoImportLines}${actionWiring.imports}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${belowImports}`;
 }
 
 /** An optional parameter that holds a value, as opposed to markup or a callback,

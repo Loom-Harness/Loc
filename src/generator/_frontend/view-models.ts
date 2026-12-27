@@ -95,13 +95,6 @@ import type { NavSectionVM } from "./menu-emitter.js";
 
 export type { NavEntryVM, NavSectionVM } from "./menu-emitter.js";
 
-/** A routed page of the shell. */
-export interface LazyPageVM extends ImportVM {
-  /** Its path takes a parameter, and another value of it is another page
-   *  instance: nothing typed for one record reaches the next. */
-  perPath?: boolean;
-}
-
 /** Top-level view-model for the App.tsx shell. */
 export interface AppShellVM {
   /** Where "/" leads in an app with no page there; read by the live pack. */
@@ -115,9 +108,7 @@ export interface AppShellVM {
    *  `const <specifier> = React.lazy(() => import("<from>"))` so every page
    *  lands in its own chunk.  The shell wraps each layout's `<Outlet />` in a
    *  `Suspense` whose fallback is the pack's loader. */
-  lazyPages: LazyPageVM[];
-  /** Some routed page is mounted anew per path (`LazyPageVM.perPath`). */
-  importsPagePerPath?: boolean;
+  lazyPages: ImportVM[];
   /** Every route the Router renders inside the AppShell chrome, in
    *  source order.  Pages under `frame: none` are routed via
    *  `outOfShellRoutes` instead — they mount at the top of the
