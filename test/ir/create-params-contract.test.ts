@@ -8,6 +8,7 @@ import {
   createInputFields,
   declaredCreateParamNames,
 } from "../../src/ir/enrich/wire-projection.js";
+import { inputOnlyCreateParams } from "../../src/ir/plan/input-only-create.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModelUnchecked, enrichedAggregates, toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
@@ -159,6 +160,105 @@ describe("the shapes with no honest emission are refused", () => {
     expect(ds[0]!.message).toContain(
       "passes 'status', which the declared 'create(…)' does not list",
     );
+  });
+});
+
+// A required field the parameters leave out is the body's to set, on every path
+// and before anything reads it (`createBodySets`, src/ir/plan/create-body.ts).
+describe("a required field only the create body sets", () => {
+  const over = (body: string): string =>
+    sys(`who: string
+      code: string
+      derived label: string = code + "!"
+      function tag(): string = code
+      private operation bump() { code := code + "1" }
+      create(who: string, rush: bool) { let fast = rush  ${body} }`);
+
+  it.each([
+    ["at the top level", `code := "a"`],
+    ["in both branches", `if rush { code := "a" } else { code := "b" }`],
+    ["after an early branch", `if rush { code := "a" }  code := "b"`],
+    ["before a read", `code := who  let l = label  precondition ok: tag().length > 0`],
+    ["before a call", `code := who  bump()`],
+  ])("is set %s", async (_at, body) => {
+    expect(await codes(over(body))).toEqual([]);
+  });
+
+  it.each([
+    ["never", `precondition ok: rush`],
+    ["in one branch", `if rush { code := "a" }`],
+    ["in one arm", `if rush { code := "a" } else { let x = 1 }`],
+  ])("is refused when it is set %s", async (_at, body) => {
+    const ds = await codes(over(body));
+    expect(ds.map((d) => d.code)).toEqual(["loom.create-param-required-omitted"]);
+    expect(ds[0]!.message).toContain("does not assign it on every path");
+  });
+
+  it.each([
+    ["itself", `code := code + "a"`],
+    ["a derived value", `let l = label  code := "a"`],
+    ["a function", `let l = tag()  code := "a"`],
+    ["a private operation", `bump()  code := "a"`],
+    ["a condition", `if code == "a" { code := "b" } else { code := "c" }`],
+  ])("is refused when %s reads it first", async (_what, body) => {
+    const ds = await codes(over(body));
+    expect(ds.map((d) => d.code)).toEqual(["loom.create-param-required-omitted"]);
+    expect(ds[0]!.message).toContain("before it assigns it");
+  });
+});
+
+// What the caller sends for a field is used, or refused as a parameter
+// (`overwrittenInputs`, src/ir/plan/create-body.ts).
+describe("a request value the create body replaces", () => {
+  const over = (create: string): string =>
+    sys(`who: string
+      status: St = Requested
+      ${create}`);
+
+  it.each([
+    ["a listed parameter", "create(who: string, status: St) { status := Done }", "Remove the par"],
+    ["a field an empty list lets in", "create() { status := Done }", "List the fields"],
+    ["its own default", "create() { status := Requested }", "List the fields"],
+    [
+      "a value set in both branches",
+      'create(who: string, status: St) { if who == "a" { status := Done } else { status := Requested } }',
+      "Remove the par",
+    ],
+  ])("is refused for %s", async (_what, create, fix) => {
+    const ds = await codes(over(create));
+    expect(ds.map((d) => d.code)).toEqual(["loom.create-param-overwritten"]);
+    expect(ds[0]!.message).toContain(fix);
+  });
+
+  it.each([
+    [
+      "the body reads the parameter",
+      "create(who: string, status: St) { status := status == Done ? Done : Requested }",
+    ],
+    [
+      "it reads the field of an empty list",
+      "create() { status := this.status == Done ? Done : Requested }",
+    ],
+    [
+      "it assigns only on some paths",
+      'create(who: string, status: St) { if who == "a" { status := Done } }',
+    ],
+    [
+      "the gate reads it",
+      "create(who: string, status: St) requires status == Done { status := Requested }",
+    ],
+    ["it restates it", "create(who: string, status: St) { status := status }"],
+  ])("is accepted when %s", async (_when, create) => {
+    expect(await codes(over(create))).toEqual([]);
+  });
+
+  it("a parameter only the gate reads is on the request", async () => {
+    const src = sys(`who: string
+      create(who: string, key: string) requires key == "k" { }`);
+    expect(await codes(src)).toEqual([]);
+    const loom = await buildLoomModelUnchecked(src, "reads the create's params only");
+    const agg = enrichedAggregates(loom).find((a) => a.name === "A")!;
+    expect(inputOnlyCreateParams(agg).map((p) => p.name)).toEqual(["key"]);
   });
 });
 

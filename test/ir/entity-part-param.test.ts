@@ -98,11 +98,19 @@ describe("loom.entity-part-param-unsupported", () => {
     expect(await codesFor(priv)).not.toContain(CODE);
   });
 
-  it("BOUNDARY: a declared `create`'s parameter list is not the request contract", async () => {
-    // The create input is derived from the aggregate's FIELDS, where a
-    // containment already emits `<Part>Response` correctly.  Gating the create
-    // position here would reject a model that generates fine (and it is #2861's
-    // finding, not this packet's).
+  it("catches a part only the create body reads", async () => {
+    const create = wrap(`
+    aggregate Order {
+      ref: string
+      contains lines: Line[]
+      entity Line { sku: string  qty: int }
+      create(ref: string, first: Line) { let l = first }
+    }`);
+    expect(await codesFor(create)).toContain(CODE);
+  });
+
+  it("BOUNDARY: a create parameter that sets a field follows the field", async () => {
+    // A field holding parts already emits `<Part>Response` on the create input.
     const create = wrap(`
     aggregate Order {
       ref: string

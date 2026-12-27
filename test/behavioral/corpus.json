@@ -150,6 +150,14 @@
       "oidcLogin": true
     },
     {
+      "name": "create-rows-ui",
+      "ddd": "test/behavioral/create-rows-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "create-rows"
+    },
+    {
       "name": "upload-time-ui",
       "ddd": "test/behavioral/upload-time-ui.ddd",
       "api": false,

@@ -10,6 +10,7 @@
 
 import type { DeclaredSystemIR, ProvSite, StmtIR } from "../types/loom-ir.js";
 import { branchesContain } from "./if-normal-form.js";
+import { type CreateBodyHost, createBodyStatements } from "./op-gates.js";
 
 /** FNV-1a 32-bit, rendered as 8 lowercase hex chars.  Deterministic and
  *  pure — adequate for content-addressing source spans, not for crypto. */
@@ -53,16 +54,28 @@ export function opHasProvSite(op: { statements: readonly StmtIR[] }): boolean {
   return op.statements.some((s) => branchesContain(s, stmtHasProv));
 }
 
-/** True iff any aggregate operation in the system contains an
+/** The canonical create carries provenance iff its body writes a provenanced
+ *  field; a field the factory fills from the input has no lineage. */
+export function createHasProvSite(agg: CreateBodyHost): boolean {
+  return opHasProvSite({ statements: createBodyStatements(agg) });
+}
+
+/** An aggregate has lineage to drain iff one of its operations, or its create
+ *  body, has a write-site. */
+export function aggregateHasProvSite(
+  agg: CreateBodyHost & { readonly operations: readonly { statements: readonly StmtIR[] }[] },
+): boolean {
+  return agg.operations.some(opHasProvSite) || createHasProvSite(agg);
+}
+
+/** True iff any aggregate in the system contains an
  *  instrumented provenanced write-site.  Drives emission of the runtime
  *  SDK + the `provenance/*.json` snapshot. */
 export function hasAnyProvSite(sys: DeclaredSystemIR): boolean {
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
       for (const agg of ctx.aggregates) {
-        for (const op of agg.operations) {
-          if (opHasProvSite(op)) return true;
-        }
+        if (aggregateHasProvSite(agg)) return true;
       }
     }
   }

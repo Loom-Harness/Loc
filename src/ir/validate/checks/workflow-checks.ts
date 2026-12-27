@@ -32,6 +32,7 @@ import {
   isWorkflowSelfType,
   refsRead,
 } from "../../plan/index.js";
+import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
 import { pagedReturn } from "../../stdlib/generics.js";
@@ -666,16 +667,21 @@ export function validateHandlerStatements(ctx: BoundedContextIR, diags: LoomDiag
   });
 }
 
-/** What `Agg.create(…)` takes: the create-input fields, or, on an event-sourced
+/** What `Agg.create(…)` takes: the create-input fields and the params only the
+ *  create body reads, or, on an event-sourced
  *  aggregate, the create action's params (its factory runs that action). */
 function createCallInput(agg: AggregateIR): {
   inputFields: string[];
   omittable: ReadonlySet<string>;
 } {
   if (agg.persistedAs !== "eventLog") {
+    const bodyOnly = inputOnlyCreateParams(agg);
     return {
-      inputFields: createInputFields(agg).map((f) => f.name),
-      omittable: omittableCreateInputs(agg),
+      inputFields: [...createInputFields(agg), ...bodyOnly].map((f) => f.name),
+      omittable: new Set([
+        ...omittableCreateInputs(agg),
+        ...bodyOnly.filter((p) => p.type.kind === "optional").map((p) => p.name),
+      ]),
     };
   }
   const params = agg.creates?.[0]?.params ?? [];

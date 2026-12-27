@@ -39,10 +39,11 @@ import {
   createBodyParams,
   createBodyStatements,
   createBodyUsesCurrentUser,
+  createBodyWrites,
   operationBody,
   operationBodyUsesCurrentUser,
 } from "../../../ir/util/op-gates.js";
-import { stmtHasProv } from "../../../ir/util/prov-id.js";
+import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import { serverInitSeed } from "../../../ir/util/server-init-seed.js";
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
@@ -140,6 +141,8 @@ interface EntityShape {
    *  input beside `createInputs`, never stored. */
   inputOnlyParams: ParamIR[];
   createBody: StmtIR[];
+  /** True when the create body changes the row (`createBodyWrites`). */
+  createBodyWrites: boolean;
   /** True when the create body reads `currentUser`: the factory and the
    *  private body method then take a trailing `currentUser` argument, as an
    *  operation method does. */
@@ -253,6 +256,7 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
     createParams: createBodyParams(a),
     inputOnlyParams: inputOnlyCreateParams(a),
     createBody: createBodyStatements(a),
+    createBodyWrites: createBodyWrites(a).length > 0,
     createUsesUser: createBodyUsesCurrentUser(a),
     contains: a.contains,
     // A field, containment or callable called `inspect` takes the name: the synthesized
@@ -294,6 +298,7 @@ function partShape(p: EntityPartIR, root: AggregateIR): EntityShape {
     createParams: [],
     inputOnlyParams: [],
     createBody: [],
+    createBodyWrites: false,
     createUsesUser: false,
     contains: p.contains,
     derived: p.derived,
@@ -454,7 +459,10 @@ function renderEntity(
   // emitted only where domain logic actually writes a provenanced field.
   const provFields = emitProvenance ? e.fields.filter((f) => f.provenanced) : [];
   const hasOwnProvWrite =
-    emitProvenance && e.operations.some((op) => op.statements.some(stmtHasProv));
+    emitProvenance &&
+    [...e.operations.map((op) => op.statements), e.createBody].some((statements) =>
+      opHasProvSite({ statements }),
+    );
 
   // A NESTED part (contained by a sibling, not the root) has no parent id at
   // construction — its FK is stamped from tree position on save — so `parentId`
@@ -1025,8 +1033,7 @@ function renderEntity(
     // `null` against a non-nullable `Date`/`number` is the bug.  The .NET
     // backend sidesteps this by leaving such fields at their property
     // default; Hono's state object has to name every field, so it seeds one.
-    if (f.optional) return "null";
-    return serverInitSeedExpr(f.type);
+    return placeholderInit(f);
   };
   // The create body sees each param as the value its field was seeded with,
   // so an omitted optional input is `null` (or its default) there too, never
@@ -1196,7 +1203,9 @@ function renderEntity(
           ...initLines,
           ...provFields.map((f) => `      ${tsProvSibling(f.name)}: null,`),
           ...e.contains.map((c) => `      ${c.name}: ${c.collection ? "[]" : "null"},`),
-          "    });",
+          // A body that changes the row makes it whole: its invariants are
+          // judged once, after the body.
+          e.createBodyWrites ? "    }, true);" : "    });",
           ...keepImported,
           // The create body (`createBodyStatements`) runs against the
           // constructed instance, exactly like an operation body: params as
@@ -1208,6 +1217,9 @@ function renderEntity(
                   ...(e.createUsesUser ? ["currentUser"] : []),
                 ].join(", ")});`,
               ]
+            : []),
+          ...(e.createBodyWrites
+            ? [`    inst.${assertName}(${emitTrace ? '"create"' : ""});`]
             : []),
           ...(bindInstance ? ["    return inst;"] : []),
           "  }",

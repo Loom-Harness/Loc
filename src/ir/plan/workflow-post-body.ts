@@ -41,7 +41,7 @@
 // leaf as nothing; it never reorders or re-derives the list.
 
 import type { BoundedContextIR, WorkflowIR } from "../types/loom-ir.js";
-import { opHasProvSite } from "../util/prov-id.js";
+import { aggregateHasProvSite } from "../util/prov-id.js";
 import { workflowEmits } from "../util/walk.js";
 import {
   commandCreateEntryResult,
@@ -87,12 +87,12 @@ export const POST_BODY_ORDER: readonly PostBodyStepKind[] = [
 ];
 
 /** The exit saves whose aggregate accumulates provenance lineage: an
- *  aggregate has lineage to drain iff one of its operations has a provenanced
- *  write-site. */
+ *  aggregate has lineage to drain iff an operation or its create body has a
+ *  provenanced write-site. */
 export function provenancedExitSaves(wf: WorkflowIR, ctx: BoundedContextIR): SaveEntry[] {
   return wf.savesAtExit.filter((s) => {
     const agg = ctx.aggregates.find((a) => a.name === s.aggName);
-    return !!agg && agg.operations.some((o) => opHasProvSite(o));
+    return !!agg && aggregateHasProvSite(agg);
   });
 }
 

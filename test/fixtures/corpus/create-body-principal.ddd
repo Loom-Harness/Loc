@@ -1,0 +1,73 @@
+// What a `create` body can write beyond plain fields: the caller, a clock, a
+// `managed` field, a masked field, and a `provenanced` one whose lineage the
+// create's save records.  Reached by the route and by a command handler.
+system CreateBodyPrincipal {
+  user { id: string  role: string  permissions: string[] }
+  subdomain Sales {
+    permissions { unmask }
+    context Quotes has handlers {
+      enum Stage { Draft, Sent }
+
+      aggregate Quote {
+        title: string
+        openedBy: string
+        due: datetime
+        stage: Stage managed
+        margin: money provenanced
+        // A new row holds no value the caller may not see, so what they send
+        // for a masked field is stored without a gate and read back redacted.
+        floor: int mask unless currentUser.permissions.contains(permissions.unmask)
+        derived isDue: bool = due <= now()
+
+        // `desk` is read by the gate alone: it is on the request, never stored.
+        create(title: string, cost: money, lowest: int, rush: bool, desk: string) requires desk == "sales" {
+          openedBy := currentUser.id
+          due := now() + days(14)
+          stage := Draft
+          floor := lowest
+          if rush { margin := cost * 2 } else { margin := cost }
+        }
+      }
+
+      command OpenQuote { title: string, cost: money }
+      commandHandler openQuote(cmd: OpenQuote): Quote id {
+        let q = Quote.create(title: cmd.title, cost: cmd.cost, lowest: 1, rush: true, desk: "sales")
+        return q.id
+      }
+    }
+  }
+  api QuotesApi has routes(of: Sales) {
+    route POST "/quotes/open" send Quotes.OpenQuote
+  }
+  storage primary { type: postgres }
+  resource quoteState { for: Quotes, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Quotes]
+    dataSources: [quoteState]
+    serves: QuotesApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a create body sets the caller, the clock, a managed, a masked and a provenanced field" against d {
+    let q = QuotesApi.createQuote(title: "a", cost: money("10.00"), lowest: 7, rush: false, desk: "sales")
+    let read = QuotesApi.getQuoteById(id: q.id)
+    expect(read.openedBy.length > 0).toBe(true)
+    expect(read.isDue).toBe(false)
+    expect(read.stage).toBe(Draft)
+    expect(read.floor).toBeNull()
+    expect(read.margin.value).toBe("10.0000")
+
+    expect(QuotesApi.createQuote(title: "a", cost: money("10.00"), lowest: 7, rush: false, desk: "x")).toThrow(403)
+
+    let opened = QuotesApi.openQuote(title: "b", cost: money("10.00"))
+    let handled = QuotesApi.getQuoteById(id: opened.id)
+    expect(handled.stage).toBe(Draft)
+    expect(handled.margin.value).toBe("20.0000")
+  }
+}
+
+language Domain {
+  term Quote { plural: Quotes }
+}

@@ -1,0 +1,7 @@
+{
+  "title": "a `create` body assigns fields and builds parts on the new row, and its invariants are judged when it is done",
+  "doc": "language",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
+  "note": "A `create` body that changes the row is rendered on node only; the frozen backends refuse it (`loom.target-frozen-unsupported`)."
+}
