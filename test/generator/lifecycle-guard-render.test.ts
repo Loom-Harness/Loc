@@ -98,7 +98,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         from: "export async function destroyShipment(",
         to: "\n}\n",
       },
-      gate: 'if (!(((!work.caller.user.isSystem) && ((work.caller.user.permissions).includes("ops.manage") && shipment.quantity === 0)) as boolean)) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
+      gate: 'if (!(((!work.caller.user.isSystem) && ((work.caller.user.permissions).includes("ops.manage") && shipment.quantity === 0)) as boolean)) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) and quantity == 0");',
       before: ["await onAllowed?.();", 'pass(work, shipment, "removed")'],
     },
     ungatedCreate: {
@@ -156,7 +156,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
       gate:
         'if (!((currentUser.Permissions).Contains("ops.manage") && shipment.Quantity == 0))\n' +
         "        {\n" +
-        '            throw new ForbiddenException("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
+        '            throw new ForbiddenException("Forbidden: currentUser.permissions.contains(permissions.manage) and quantity == 0");',
       after: ["var shipment = await _shipments.GetByIdAsync(command.Id, cancellationToken)"],
       // The seeded defect #2450's gate could not see: the deny moved BELOW the
       // delete, which denies a deletion that already happened.
@@ -204,7 +204,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
       gate:
         "with :ok <- ensure(not is_nil(current_user) and " +
         '(Enum.member?(current_user.permissions, "ops.manage") and shipment.quantity == 0), ' +
-        '{:forbidden, "Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0"}) do',
+        '{:forbidden, "Forbidden: currentUser.permissions.contains(permissions.manage) and quantity == 0"}) do',
       before: ["delete_shipment_unguarded(shipment)"],
     },
     ungatedCreate: { file: "lib/d/warehouse.ex", from: "create_crate(", to: "\n  defdelegate" },

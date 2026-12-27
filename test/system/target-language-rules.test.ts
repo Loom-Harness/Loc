@@ -142,7 +142,7 @@ language Domain { term Order { plural: Orders } }`;
 };
 const parseErrors = async (source: string): Promise<string[]> =>
   (await validate(source)).diagnostics
-    .filter((d) => d.code === "loom.parse-error")
+    .filter((d) => d.code === "loom.parse-error" || d.code === "loom.lex-error")
     .map((d) => d.message);
 
 describe("the rules of docs/target-language.md", () => {

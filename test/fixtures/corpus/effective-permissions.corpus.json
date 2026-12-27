@@ -83,7 +83,7 @@
   "typing": {
     "ir-differs": {
       "n": 4,
-      "why": "the bare `null` literals of the membership's erase operation (`email := null`) and invite precondition (`email != null`): the pass types them never?, the IR's untyped null literal carries the string placeholder; and the founding create's `owner == null ||` test (with the invite's `email == null ||` test where a membership is declared): bare `null` literals the macros write",
+      "why": "the bare `null` literals of the membership's erase operation (`email := null`) and invite precondition (`email != null`): the pass types them never?, the IR's untyped null literal carries the string placeholder; and the founding create's `owner == null or` test (with the invite's `email == null ||` test where a membership is declared): bare `null` literals the macros write",
       "issue": "#8478"
     },
     "unknown{no-rule}": {
