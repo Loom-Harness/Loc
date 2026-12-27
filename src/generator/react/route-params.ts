@@ -7,6 +7,7 @@
 
 import type { ParamIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { ROUTER_PACKAGE } from "../_packs/stack-runtime.js";
+import { routeParamRef } from "./react-symbols.js";
 
 export interface RouteParamPlan {
   /** The `useParams` destructure entry of each parameter. */
@@ -15,8 +16,6 @@ export interface RouteParamPlan {
   readonly decls: string;
   /** The early return, after every hook. */
   readonly guard: string;
-  /** What the lines import from the route-params module, in order. */
-  readonly imports: readonly string[];
 }
 
 /** How the parameter `p` of an enum, number, boolean or time type is read:
@@ -25,12 +24,11 @@ function reading(
   type: TypeIR,
   raw: string,
   enumValues: (name: string) => readonly string[] | undefined,
-): { reader: string; call: string; bind: (read: string) => string } | undefined {
+): { call: string; bind: (read: string) => string } | undefined {
   if (type.kind === "optional") return reading(type.inner, raw, enumValues);
   const or = (fallback: string) => (read: string) => `${read} ?? ${fallback}`;
   const via = (reader: string, fallback: string, args = "") => ({
-    reader,
-    call: `${reader}(${raw}${args})`,
+    call: `${routeParamRef(reader)}(${raw}${args})`,
     bind: or(fallback),
   });
   if (type.kind === "enum") {
@@ -48,8 +46,7 @@ function reading(
       return via("decimalParam", "0");
     case "money":
       return {
-        reader: "amountParam",
-        call: `amountParam(${raw})`,
+        call: `${routeParamRef("amountParam")}(${raw})`,
         bind: (read) => `new Decimal(${read} ?? "0")`,
       };
     case "bool":
@@ -71,7 +68,6 @@ export function routeParamPlan(
   const entries = new Map<string, string>();
   const decls: string[] = [];
   const unread: string[] = [];
-  const imports = new Set<string>();
   for (const p of params) {
     if (!used.has(p.name)) continue;
     const raw = `__${p.name}Raw`;
@@ -81,19 +77,19 @@ export function routeParamPlan(
       entries.set(p.name, `${p.name}: ${raw}`);
       decls.push(`  const ${read} = ${r.call};`, `  const ${p.name} = ${r.bind(read)};`);
       unread.push(`${read} === undefined`);
-      imports.add(r.reader);
     } else if (p.name !== "id") {
       // Text is its own value; a matched route always carries it.  The `id`
       // of a record page goes to the read hooks as it arrives.
       entries.set(p.name, `${p.name} = ""`);
     }
   }
-  if (unread.length > 0) imports.add("RouteNotFound");
   return {
     entries,
     decls: decls.length > 0 ? `${decls.join("\n")}\n` : "",
-    guard: unread.length > 0 ? `  if (${unread.join(" || ")}) return <RouteNotFound />;\n` : "",
-    imports: [...imports].sort(),
+    guard:
+      unread.length > 0
+        ? `  if (${unread.join(" || ")}) return <${routeParamRef("RouteNotFound")} />;\n`
+        : "",
   };
 }
 

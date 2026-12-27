@@ -23,6 +23,7 @@ import {
   externTsxUserFile,
 } from "../_frontend/extern-shim.js";
 import { frameKeyPrefix, subframeKeyPrefix } from "../_frontend/frame-key.js";
+import { spellMarkers } from "../_imports/symbol.js";
 import type { LoadedPack } from "../_packs/loader.js";
 import { namedArgValue } from "../_walker/shared/args.js";
 import { walkBodyToTsx } from "./body-walker.js";
@@ -328,7 +329,7 @@ function walkMarkup(
     usesCurrentUser: body.usesCurrentUser,
     imports,
     usedUserComponents,
-    storeDecls: stores.decls,
+    storeDecls: spellMarkers(stores.decls),
   };
 }
 

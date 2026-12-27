@@ -42,6 +42,7 @@ import { lines } from "../../util/code-builder.js";
 import { upperFirst } from "../../util/naming.js";
 import { storeStorageKey } from "../../util/system-namespace.js";
 import { storeFieldInitJs } from "../_frontend/store-field-init.js";
+import { spellMarkers } from "../_imports/symbol.js";
 import type { LoadedPack } from "../_packs/loader.js";
 import {
   defaultInitForJs,
@@ -248,7 +249,7 @@ function storeHooks(
         `/** \`${store.name}.${action.name}\`: it awaits, so a component runs it. */`,
         `export function ${storeActionHookName(store.name, action.name)}() {`,
         ...bindings.map((l) => `  ${l}`),
-        stores.decls.trimEnd() || undefined,
+        spellMarkers(stores.decls).trimEnd() || undefined,
         ...handler.split("\n").map((l) => `  ${l}`),
         `  return ${answer};`,
         `}`,
