@@ -19,7 +19,8 @@ export function checkFieldAccessLines(model: Model, accept: ValidationAcceptor):
     const word = GrammarUtils.findNodeForProperty(node.$cstNode, property);
     const name = GrammarUtils.findNodeForProperty(node.$cstNode, "name");
     if (!word || !name || word.range.end.line === name.range.start.line) continue;
-    accept("error", diagMessage("loom.field-access-line", { word: word.text, field: name.text }), {
+    const marked = `${name.text}: …`;
+    accept("error", diagMessage("loom.field-access-line", { word: word.text, marked }), {
       node,
       property,
       code: "loom.field-access-line",
