@@ -109,6 +109,8 @@ function adapterEnv({ deployable, sys }: EnvContractArgs): EnvRequirement[] {
     const url = adapterBaseUrl(a, sys);
     if (url) out.push({ name: url.env, need: "optional" });
   }
+  if (out.length > 0 || portBinding(sys, deployable).length > 0)
+    out.push({ name: RUNTIME_ENV.outsideFetchAllow, need: "optional" });
   return out;
 }
 

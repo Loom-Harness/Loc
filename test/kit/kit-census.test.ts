@@ -41,6 +41,8 @@ describe("runtime kit census", () => {
       if (f.startsWith("platform/outbox/")) continue;
       // The batch helpers ship with a drizzle project; checked below.
       if (f === "platform/batch.ts") continue;
+      // The guarded fetch ships with a project that binds an adapter; checked below.
+      if (f === "platform/fetch-outside.ts") continue;
       // The test clock ships with a model whose tests move time; its
       // verbatim-copy check is in test/ir/test-clock.test.ts.
       if (f === "platform/test-clock.ts") continue;
@@ -135,6 +137,15 @@ describe("runtime kit census", () => {
       expect(files.get(`d/platform/${f}.ts`)).toBe(
         readFileSync(join(root, `platform/${f}.ts`), "utf8"),
       );
+  });
+
+  it("the guarded fetch ships verbatim, and only with an adapter to call it", async () => {
+    const ported = await generateCorpusCase("ports", "node");
+    expect(ported.get("d/platform/fetch-outside.ts")).toBe(
+      readFileSync(join(root, "platform/fetch-outside.ts"), "utf8").replaceAll("~/platform/", "./"),
+    );
+    const other = await generateCorpusCase("route-reply", "node");
+    expect(other.has("d/platform/fetch-outside.ts")).toBe(false);
   });
 
   it("the `reply { }` writer ships verbatim with a route that has one", async () => {

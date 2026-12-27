@@ -40,6 +40,7 @@ const mod = (path: string): string => `~/${path.replace(/\.ts$/, "")}`;
 /** Files of the shared units and the project root. */
 export const NODE_FILES = {
   hostIndex: "host/index.ts",
+  fetchOutside: "platform/fetch-outside.ts",
   hostBoot: "host/boot.ts",
   hostApp: "host/app.ts",
   testClock: "platform/test-clock.ts",

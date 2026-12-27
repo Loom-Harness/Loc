@@ -364,7 +364,9 @@ function renderAdapterStub(a: AdapterIR, context: string, port: PortIR): string 
 // \`${context}.${port.name}\` port against the outside system.  An effect receives
 // its effect key as \`opts.idempotencyKey\`: send it with the request so a
 // retried call does not repeat the effect.  Return a declared error as a
-// value; anything you throw answers 502.
+// value; anything you throw answers 502.  For an address a user typed in, call
+// \`fetchOutside\` (~/platform/fetch-outside), never \`fetch\`: it refuses the
+// addresses only this server can reach.
 import type { ${iface}, ${settingsTypeName(a)} } from "~/${resourceFile("ports").replace(/\.ts$/, "")}";
 
 export function ${adapterFactory(a)}(_settings: ${settingsTypeName(a)}): ${iface} {

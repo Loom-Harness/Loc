@@ -3,6 +3,7 @@
 // under the same key answers the first number again and makes no new charge.
 // It fails the first notify of each charge, so a reaction that notifies is
 // delivered twice.
+import { fetchOutside } from "../platform/fetch-outside";
 import type { Billing$PaymentGateway, FakeGatewaySettings } from "../platform/resources/ports";
 
 const byKey = new Map<string, string>();
@@ -36,6 +37,11 @@ export function fakeGateway(_settings: FakeGatewaySettings): Billing$PaymentGate
     },
     async lastKey() {
       return lastKey;
+    },
+    async reach(url) {
+      const answer = await fetchOutside(url);
+      if (answer.refused) return { type: "AddressRefused", reason: answer.refused };
+      return { type: "Reached", status: answer.response.status };
     },
   };
 }
