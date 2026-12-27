@@ -11,7 +11,7 @@
     "vanilla"
   ],
   "apiCaller": {
-    "//": "The fixture's subject is the erase-everywhere fan-out and the masked profile; the CRUD surface `crud` derives around the registry, and the list and by-id reads the scenarios do not need, are driven elsewhere.  `erase` runs only through the workflow's `as tenant` scope. `listMemberHistory` reads the entity-history endpoint over `audit_records`, a machinery read `deriveContextOperations` does not lift; its resolved actors are held by the wire golden and asserted in `test/behavioral/history-actors.mjs`.  The shared `Doc` is the subject of the membership-share scenario only: its list, update and destroy and the share's reads and revoke are driven by the shareable fixtures.",
+    "//": "The fixture's subject is the erase-everywhere fan-out and the masked profile; the CRUD surface `crud` derives around the registry, and the list and by-id reads the scenarios do not need, are driven elsewhere.  `erase` runs only through the workflow's `as tenant` scope. `listMemberHistory` reads the entity-history endpoint over `audit_records`, a machinery read `deriveContextOperations` does not lift; its resolved actors are held by the wire golden and asserted in `test/behavioral/history-actors.mjs`.  The shared `Doc` is the subject of the membership-share scenario only: its list, update and destroy and the share's reads and revoke are driven by the shareable fixtures.  `Topic` and `Post` are the subject of the cached-list scenario only.",
     "uncalled": {
       "route:GET /api/orgs/search": "declaredFind",
       "route:GET /api/orgs/{id}": "getById",
@@ -27,7 +27,13 @@
       "route:DELETE /api/payslips/{id}": "destroy",
       "route:GET /api/payslips": "autoFindAll",
       "route:POST /api/payslips/{id}/update": "crudishUpdate",
-      "route:GET /api/projections/my_org": "unwritten"
+      "route:GET /api/projections/my_org": "unwritten",
+      "route:GET /api/topics/{id}": "getById",
+      "route:POST /api/topics/{id}/update": "crudishUpdate",
+      "route:GET /api/topics": "autoFindAll",
+      "route:POST /api/posts/{id}/update": "crudishUpdate",
+      "route:DELETE /api/posts/{id}": "destroy",
+      "route:GET /api/posts": "autoFindAll"
     }
   },
   "authzGate": {
@@ -80,6 +86,24 @@
     "explicitHandler POST /api/payslips/{id}/update": "sharedTenancyIdentity",
     "find GET /api/doc_shares": "sharedTenancyIdentity",
     "find GET /api/docs": "sharedTenancyIdentity",
+    "create POST /api/topics": "sharedTenancyIdentity",
+    "getById GET /api/topics/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/topics/{id}": "sharedTenancyIdentity",
+    "operation POST /api/topics/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/topics": "sharedTenancyIdentity",
+    "explicitHandler GET /api/topics/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/topics/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/topics": "sharedTenancyIdentity",
+    "explicitHandler POST /api/topics/{id}/update": "sharedTenancyIdentity",
+    "create POST /api/posts": "sharedTenancyIdentity",
+    "getById GET /api/posts/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/posts/{id}": "sharedTenancyIdentity",
+    "operation POST /api/posts/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/posts": "sharedTenancyIdentity",
+    "explicitHandler GET /api/posts/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/posts/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/posts": "sharedTenancyIdentity",
+    "explicitHandler POST /api/posts/{id}/update": "sharedTenancyIdentity",
     "find GET /api/payslips": "sharedTenancyIdentity",
     "getById GET /api/doc_shares/{id}": "sharedTenancyIdentity",
     "getById GET /api/docs/{id}": "sharedTenancyIdentity",
