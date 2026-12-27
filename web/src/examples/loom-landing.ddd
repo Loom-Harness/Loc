@@ -145,7 +145,7 @@ system LoomLanding {
 
             // Subtitle.  Running text is one `Text`: a `Group` is a row of boxes, so
             // a sentence split over one breaks into columns.
-            Text { "Loom is a high-descriptive DSL for Domain-Driven Design. Write aggregates, value objects, invariants, and operations in .ddd — and mechanically generate a runnable TypeScript + .NET + React system, wired together as one docker compose stack." },
+            Text { "Loom is a high-descriptive DSL for Domain-Driven Design. Write aggregates, value objects, invariants, and operations in .ddd — and mechanically generate a runnable Node + React system, wired together as one docker compose stack." },
 
             // CTA cluster.  Phase 5 closed the variant + icon gap, so
             // the primary button reads "Try in browser →" with an
@@ -163,7 +163,7 @@ system LoomLanding {
             Group {
               Badge { "Type-safe end-to-end" },
               Badge { "DDD-faithful by construction" },
-              Badge { "49 unit tests · opt-in e2e" }
+              Badge { "Tests written in the model" }
             },
 
             // ── Hero code card ──────────────────────────────────
@@ -175,7 +175,7 @@ system LoomLanding {
             CodeBlock {
               language: "typescript",
               title:    "orders.ddd",
-              source:   "aggregate Order {\n  customerId: string\n  status: OrderStatus\n  placedAt: datetime\n  contains lines: OrderLine[]\n\n  derived total: Money =\n    Money(lines.sum(l => l.subtotal.amount), \"USD\")\n\n  invariant confirmedOrderMustHaveLines: lines.count > 0 when status == Confirmed\n\n  operation confirm() {\n    precondition orderMustBeDraftToConfirm: isMutable()\n    precondition orderMustHaveLines: lines.count > 0\n    status := Confirmed\n    emit OrderConfirmed { order: id, at: now() }\n  }\n}\n\n// Three deployables, one stack:\ndeployable api    { platform: dotnet, modules: Sales, port: 8080 }\ndeployable webApp { platform: web,  targets: api,   port: 3001 }"
+              source:   "aggregate Order is optimisticallyConcurrent, has crud {\n  customer: string\n  status: OrderStatus managed = Draft\n  total: money\n  invariant orderCannotBeNegative: total >= money(\"0\")\n\n  operation confirm() {\n    precondition onlyDraftsAreConfirmed: status == Draft\n    status := Confirmed\n    emit OrderConfirmed { order: id, at: now() }\n  }\n}\n\n// Two deployables, one stack:\ndeployable api { platform: node contexts: [Orders] dataSources: [orders] serves: SalesApi port: 3000 }\ndeployable webApp { platform: web design: shadcn targets: api ui: Web { SalesApi: api } port: 3001 }"
             }
           },
           size: "xl"
@@ -206,13 +206,13 @@ system LoomLanding {
                 }
               },
               Card { "Mechanical, not magical",
-                Text { "Lowering goes through a fully-resolved IR, then per-platform Handlebars templates plus procedural builders.  Generated output is idiomatic enough to read, debug, and grep — not framework lock-in." }
+                Text { "Lowering goes through a fully-resolved IR, then into plain source files.  Generated output is idiomatic enough to read, debug, and grep — not framework lock-in." }
               },
-              Card { "One model, multiple platforms",
-                Text { "The same aggregate compiles to ASP.NET + EF + Mediator and Hono + Drizzle + Zod.  A built-in cross-platform OpenAPI parity check guarantees both backends present an identical wire shape." }
+              Card { "One model, one contract",
+                Text { "The aggregate compiles to Hono, Drizzle and Zod, and the pages that call it are typed from the same records.  The reference OpenAPI document comes from the model too, and ddd conform judges a server in any stack against it." }
               },
               Card { "The whole stack, including the UI",
-                Text { "Per aggregate the generator emits list, detail, and create pages with React Query hooks, Zod parsing, Mantine forms, and Playwright page-objects keyed off stable data-testids.  UI tests are written top-down, not selector-by-selector." }
+                Text { "Per aggregate the generator emits list, detail, and create pages with React Query hooks, Zod parsing, shadcn/ui forms, and Playwright page-objects keyed off stable data-testids.  UI tests are written top-down, not selector-by-selector." }
               }
             }
           },
@@ -243,8 +243,8 @@ system LoomLanding {
               Card { "03 — IR",
                 Text { "Name resolution, type inference, semantic shaping — platform-neutral." }
               },
-              Card { "04 — Templates",
-                Text { "Per-platform Handlebars + procedural builders for TypeScript, .NET, React." }
+              Card { "04 — Code",
+                Text { "One emitter per platform: Node with Hono, React with shadcn/ui." }
               },
               Card { "05 — System",
                 Text { "Multi-project tree with docker-compose.yml + healthchecks + e2e." }
@@ -262,9 +262,9 @@ system LoomLanding {
           Stack {
         Section {
           id: "platforms",
-            Text { "THREE PLATFORMS, ONE MODEL" },
-            Heading { "Idiomatic output. Identical wire shapes.", level: 2 },
-            Text { "Every backend produces the same aggregate root, repository, routes, and DTOs — but in the language and framework conventions you'd write by hand." },
+            Text { "BACKEND, FRONTEND, STACK" },
+            Heading { "Idiomatic output. One wire contract.", level: 2 },
+            Text { "The model decides the aggregates, routes, and wire records; the generated code follows the framework conventions you'd write by hand." },
 
             // Three platform cards in a row.  Phase 6's cols: [3, 1, 1].
             Grid {
@@ -273,20 +273,20 @@ system LoomLanding {
                   Badge { "TypeScript backend" },
                   Text { "HTTP via Hono with full type-validated routes, Drizzle ORM with master-detail load/save, and OpenAPI through @hono/zod-openapi." },
                   Text { "• Aggregate roots with private state & factories" },
-                  Text { "• Repositories with user-declared finds" },
+                  Text { "• Repositories read through the criteria you declare" },
                   Text { "• Domain events dispatched on save" }
                 }
               },
-              Card { "ASP.NET Core · EF Core · Mediator",
+              Card { "PostgreSQL · OpenAPI · Docker",
                 Stack {
-                  Badge { ".NET backend" },
-                  Text { "Controllers wired through martinothamar/Mediator, EF Core for persistence, Swashbuckle for OpenAPI — all scaffolded from your aggregates." },
-                  Text { "• Entity-part classes with invariant checks" },
-                  Text { "• Derived properties & domain events" },
-                  Text { "• Cross-platform OpenAPI parity-checked" }
+                  Badge { "Runnable stack" },
+                  Text { "A docker compose file with the database, every deployable and its health check, and migrations recorded as files you commit." },
+                  Text { "• Schema changes reviewed as migrations" },
+                  Text { "• A reference OpenAPI document per backend" },
+                  Text { "• ddd test runs the model's tests in one process" }
                 }
               },
-              Card { "Vite · React Query · Mantine · Playwright",
+              Card { "Vite · React Query · shadcn/ui · Playwright",
                 Stack {
                   Badge { "React frontend" },
                   Text { "Per-aggregate list / detail / create pages, typed RQ hooks parsing responses with Zod, and Playwright page-objects keyed off stable test ids." },
@@ -318,19 +318,19 @@ system LoomLanding {
             Grid {
               Card {
                 Group { Icon { name: "cube", size: "md" }, Heading { "Aggregate roots, faithfully", level: 4 } },
-                Text { "Private state, factories, invariant checks, derived properties, and emitted domain events — in every backend." }
+                Text { "Private state, factories, invariant checks, derived properties, and emitted domain events." }
               },
               Card {
-                Group { Icon { name: "list", size: "md" }, Heading { "Repositories with finds", level: 4 } },
-                Text { "find-by-id, save, find-all, plus user-declared finds — with full master-detail load and event dispatch." }
+                Group { Icon { name: "list", size: "md" }, Heading { "Repositories with criteria", level: 4 } },
+                Text { "Read one row by id, or a list by a named criterion or retrieval — with full master-detail load and event dispatch." }
               },
               Card {
                 Group { Icon { name: "arrow-right", size: "md" }, Heading { "HTTP routes & DTOs", level: 4 } },
-                Text { "Wire-shape DTOs identical across backends so the OpenAPI cross-check passes byte-for-byte." }
+                Text { "Request and response records declared in the model, served as typed routes and described by one OpenAPI document." }
               },
               Card {
                 Group { Icon { name: "grid", size: "md" }, Heading { "List / detail / create UI", level: 4 } },
-                Text { "Mantine tables and modal forms, React Query hooks, Zod-validated request bodies — per aggregate, automatically." }
+                Text { "shadcn/ui tables and forms, React Query hooks, Zod-validated request bodies — per aggregate, automatically." }
               },
               Card {
                 Group { Icon { name: "check", size: "md" }, Heading { "Playwright page-objects", level: 4 } },
@@ -360,22 +360,15 @@ system LoomLanding {
             // Terminal mockup + command reference.  Phase 3's
             // CodeBlock(language: "shell") will replace the Card+Text
             // approximation with a real terminal-styled card.
-            Card { "~/acme",
+            Card { "~/shop",
               Stack {
-                Text { "$ ddd generate system acme.ddd -o ./out" },
-                Text { "  parse acme.ddd ............................. ok" },
-                Text { "  validate ................................... ok  (0 errors, 0 warnings)" },
-                Text { "  emit api/         (.NET · Sales, Catalog) .. write 84" },
-                Text { "  emit catalog_web/ (Hono · Catalog) ......... write 41" },
-                Text { "  emit web_app/     (React · targets api) .... write 67" },
-                Text { "  emit e2e/         (DSL e2e) ................ write  9" },
-                Text { "  emit docker-compose.yml + db-init/ ......... write  2" },
-                Text { "  cross-platform OpenAPI parity .............. match" },
+                Text { "$ ddd generate system shop.ddd -o ./out" },
+                Text { "0 error(s), 0 warning(s)." },
+                Text { "Wrote 157 file(s) in out" },
                 Text { "" },
                 Text { "$ docker compose -f out/docker-compose.yml up -d" },
-                Text { " ✔ postgres        healthy" },
-                Text { " ✔ api             healthy (:8080)" },
-                Text { " ✔ catalog_web     healthy (:3000)" },
+                Text { " ✔ db              healthy" },
+                Text { " ✔ api             healthy (:3000)" },
                 Text { " ✔ web_app         healthy (:3001)" }
               }
             },
