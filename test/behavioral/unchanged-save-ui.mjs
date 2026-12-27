@@ -107,7 +107,7 @@ export async function unchangedSaveProbe(browser, origin) {
     const input = (field) => page.getByTestId(`things-op-update-input-${field}`);
     const open = async (id) => {
       await page.goto(`${origin}/things/${id}`);
-      await page.getByTestId("things-op-update").click();
+      await page.getByTestId("things-op-update").click({ timeout: 10_000 });
       await form.waitFor();
     };
     const save = async () => {
@@ -119,11 +119,11 @@ export async function unchangedSaveProbe(browser, origin) {
     for (const [name, data] of Object.entries(RECORDS(other))) {
       const id = await create(data);
       const before = await read(id);
-      await open(id);
       try {
+        await open(id);
         await save();
       } catch {
-        why.push(`${timezoneId}, ${name}: not saved: ${(await form.innerText()).replace(/\s+/g, " ").slice(0, 300)}`);
+        why.push(`${timezoneId}, ${name}: not saved: ${(await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 300)}`);
         continue;
       }
       const after = await read(id);
