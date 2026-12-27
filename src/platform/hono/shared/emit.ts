@@ -1167,7 +1167,9 @@ function timerClockResets(
 ): string[] {
   const timers = ownedTimerSources(system);
   return [
-    ...(timers.some((t) => t.cadence.kind !== "cron") ? [`delete from ${tables.ref("timer")}`] : []),
+    ...(timers.some((t) => t.cadence.kind !== "cron")
+      ? [`delete from ${tables.ref("timer")}`]
+      : []),
     ...(anyTimerUsesCron(timers)
       ? [`update ${tables.ref("timerRuns")} set last_fired_at = now()`]
       : []),
