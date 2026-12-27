@@ -102,14 +102,14 @@ export const CALLABLE_SITES = {
   Create: {
     keyword: "create",
     label: "a create",
-    modifiers: [],
+    modifiers: ["internal"],
     clauses: ["requires"],
     why: "lifecycle",
   },
   Destroy: {
     keyword: "destroy",
     label: "a destroy",
-    modifiers: [],
+    modifiers: ["internal"],
     clauses: ["requires"],
     why: "lifecycle",
   },

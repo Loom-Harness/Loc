@@ -31,6 +31,10 @@ export function restCreateName(agg: {
   return first && !first.canonical && first.name ? first.name : "create";
 }
 
+/** An `internal` create or destroy is for the context's own bodies: no api
+ *  serves it (`src/language/served-operation.ts`). */
+const served = (op: OperationIR | null): boolean => op?.visibility === "public";
+
 /** Whether the auto-derived REST layer exposes a **create** endpoint
  * (`POST /<coll>`) — and the request DTO / create command / factory-call
  * that ride it — for this aggregate.  Symmetric with the DELETE gate
@@ -49,6 +53,6 @@ export function emitsRestCreate(agg: {
   readonly creates?: readonly OperationIR[];
 }): boolean {
   return agg.persistedAs === "eventLog"
-    ? (agg.creates?.length ?? 0) > 0
-    : canonicalCreate(agg) != null;
+    ? served(agg.creates?.[0] ?? null)
+    : served(canonicalCreate(agg));
 }

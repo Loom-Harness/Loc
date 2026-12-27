@@ -1,4 +1,4 @@
-// An `internal` operation: a listener sends its command and a handler calls it.
+// An `internal` operation, create and destroy: a listener sends its command and a handler calls it.
 // Its gate is judged for each of them, and the api has no route, no permission
 // query and no contract entry for it.
 system InternalOperation {
@@ -25,9 +25,22 @@ system InternalOperation {
         operation settle(at: string) { emit Settled { order: id, at: at } }
       }
 
-      workflow settling {
-        on(e: Settled) { send MarkPaid { id: e.order, at: e.at } }
+      // A receipt is made and dropped by the context alone.
+      event Dropped { receipt: Receipt id }
+      aggregate Receipt is optimisticallyConcurrent {
+        code: string
+        internal create(code: string) requires currentUser.isSystem
+        internal destroy requires currentUser.isSystem { }
+        operation drop() { emit Dropped { receipt: id } }
       }
+
+      workflow settling {
+        on(e: Settled) {
+          send MarkPaid { id: e.order, at: e.at }
+          send CreateReceipt { code: "for " + e.at }
+        }
+      }
+      workflow dropping { on(e: Dropped) { send DestroyReceipt { id: e.receipt } } }
       // The author's own handlers, routed on purpose.
       command PayNow { order: Order id }
       response PaidNow { status: Status }
@@ -64,6 +77,20 @@ system InternalOperation {
     expect(after.paidAt).toBe("noon")
   }
 
+  test e2e "a listener creates and destroys what no request may" against d {
+    as { id: "bo", role: "clerk" }
+    let earlier = SalesApi.listReceipts().total
+    let o = SalesApi.createOrder(code: "e")
+    SalesApi.settleOrder(id: o.id, at: "dusk")
+    settle
+    let made = SalesApi.listReceipts()
+    expect(made.total).toBe(earlier + 1)
+    let r = SalesApi.getReceiptById(id: made.items.first().id)
+    SalesApi.dropReceipt(id: r.id)
+    settle
+    expect(SalesApi.listReceipts().total).toBe(earlier)
+  }
+
   test e2e "a handler of a user is judged by its gate" against d {
     as { id: "bo", role: "clerk" }
     let o = SalesApi.createOrder(code: "b")
@@ -96,4 +123,5 @@ system InternalOperation {
 
 language Domain {
   term Order { plural: Orders }
+  term Receipt { plural: Receipts }
 }

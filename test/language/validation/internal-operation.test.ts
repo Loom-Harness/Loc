@@ -134,9 +134,54 @@ describe("an internal operation", () => {
     ]);
   });
 
-  it("is refused on a `create`", async () => {
-    const found = await errors(shop({ operation: "internal create(code: string) { }" }));
-    expect(found.map((e) => e.code)).toContain("loom.callable-modifier-not-allowed-here");
+  const lifecycle = (member: string): string =>
+    shop({
+      operation: "",
+    }).replace(
+      "aggregate Order",
+      `aggregate Receipt is optimisticallyConcurrent { code: string  ${member} }
+    aggregate Order`,
+    );
+  const both = "internal create(code: string)  internal destroy { }";
+
+  it("may be a create or a destroy", async () => {
+    expect(await errors(lifecycle(both))).toEqual([]);
+  });
+
+  it.each([
+    ["a route to the create", 'route POST "/r" send Orders.CreateReceipt', "Receipt.create"],
+    ["a route to the destroy", 'route POST "/r" send Orders.DestroyReceipt', "Receipt.destroy"],
+  ])("refuses %s", async (_, route, named) => {
+    const src = lifecycle(both).replace(
+      "has routes(of: Sales) {",
+      `has routes(of: Sales) { ${route}`,
+    );
+    const found = await errors(src);
+    expect(found.map((e) => e.code)).toEqual(["loom.route-send-record"]);
+    expect(found[0]!.message).toContain(`'${named}' is an internal operation`);
+  });
+
+  it("refuses an api test that calls the create or the destroy", async () => {
+    for (const call of ['createReceipt(code: "x")', 'destroyReceipt(id: "x")']) {
+      const src = `${lifecycle(both).slice(0, -1)} test e2e "t" against api { SalesApi.${call} } }`;
+      expect((await errors(src)).map((e) => e.code)).toEqual(["loom.e2e-unknown-operation"]);
+    }
+  });
+
+  it("writes no page control, route or contract entry for an internal create or destroy", async () => {
+    const src = shop({ operation: "", page: "" }).replace(
+      "aggregate Order",
+      `aggregate Receipt is optimisticallyConcurrent {
+        code: string  derived display: string = code  ${both} }
+    aggregate Order`,
+    );
+    expect(await errors(src)).toEqual([]);
+    // The context's own folder holds its command, handler and domain code.
+    const naming = [...(await generateSystemFiles(src))]
+      .filter(([, text]) => /(create|destroy|delete|new)[_-]?receipt|receipts\/new/i.test(text))
+      .map(([p]) => p);
+    expect(naming).toContain("api/orders/dispatch.ts");
+    expect(naming.filter((p) => !p.startsWith("api/orders/"))).toEqual([]);
   });
 
   // Absence: no booted test can show that nothing was written.
@@ -163,6 +208,14 @@ describe("an internal operation", () => {
     expect(printStructural(model.members[0]!)).toContain(
       "internal operation go(): int requires true when n == 0",
     );
+  });
+
+  it("is refused on a frozen backend as a create or destroy too", async () => {
+    const found = await errors(lifecycle(both).replace("platform: node", "platform: java"));
+    expect(
+      found.filter((e) => /^(create|destroy) 'Receipt/.test(e.message)).length,
+    ).toBeGreaterThan(0);
+    expect(new Set(found.map((e) => e.code))).toEqual(new Set(["loom.target-frozen-unsupported"]));
   });
 
   it("is refused on a frozen backend", async () => {

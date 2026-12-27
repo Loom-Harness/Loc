@@ -1,8 +1,9 @@
-// Who may call an aggregate operation: the one decision behind the three levels.
+// Who may call an aggregate operation, create or destroy: the one decision behind
+// the three levels.
 //
 //   operation          a request (the api serves it) and every body
 //   internal           every body, never a request
-//   private            the bodies of its own aggregate
+//   private            the bodies of its own aggregate (an operation only)
 //
 // `has handlers` writes a command and its handler for every one of the first two
 // (`takesCommand`), so a listener can send it.  `has routes`, the scaffolded
@@ -12,23 +13,24 @@
 // `src/ir/plan/internal-command.ts` answers the same question on the lowered
 // model (`test/ir/plan/internal-command.test.ts` holds the two together).
 
-import type { Operation } from "./generated/ast.js";
+import type { Create, Destroy, Operation } from "./generated/ast.js";
+
+/** A member of an aggregate that changes it. */
+type Action = Pick<Operation | Create | Destroy, "private" | "internal">;
 
 export type OperationVisibility = "public" | "internal" | "private";
 
-export function operationVisibility(
-  op: Pick<Operation, "private" | "internal">,
-): OperationVisibility {
+export function operationVisibility(op: Action): OperationVisibility {
   if (op.private) return "private";
   return op.internal ? "internal" : "public";
 }
 
 /** Whether the api may serve `op`: a route, a page or a client can reach it. */
-export function isServedOperation(op: Pick<Operation, "private" | "internal">): boolean {
+export function isServedOperation(op: Action): boolean {
   return operationVisibility(op) === "public";
 }
 
 /** Whether `has handlers` writes a command for `op`: any body may send it. */
-export function takesCommand(op: Pick<Operation, "private" | "internal">): boolean {
+export function takesCommand(op: Action): boolean {
   return operationVisibility(op) !== "private";
 }

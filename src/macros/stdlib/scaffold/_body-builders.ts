@@ -199,9 +199,9 @@ function removesRecordFromReads(op: Operation): boolean {
   );
 }
 
-/** The unnamed `destroy` (written, or added by `has crud`). */
+/** The unnamed `destroy` (written, or added by `has crud`) a page may offer. */
 function hasCanonicalDestroy(agg: Aggregate): boolean {
-  return agg.members.some((m) => m.$type === "Destroy" && !m.name);
+  return agg.members.some((m) => m.$type === "Destroy" && !m.name && isServedOperation(m));
 }
 
 function softDeletes(agg: Aggregate): boolean {

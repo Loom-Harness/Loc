@@ -10,6 +10,7 @@
 // This is the only place under `_walker/` that reads a bounded context
 // (`test/system/walker-model-census.test.ts`).
 
+import { emitsRestDestroy } from "../../ir/enrich/wire-projection.js";
 import { createRequestFields } from "../../ir/plan/create-request.js";
 import { instanceFields, instanceReadsOf } from "../../ir/plan/instance-view.js";
 import { createWireInvariants, operationWireInvariants } from "../../ir/plan/wire-invariants.js";
@@ -103,7 +104,7 @@ function walkerAggregateOf(agg: AggregateIR, payloads?: readonly PayloadIR[]): W
     })),
     operations: agg.operations.map((op) => walkerOperationOf(op, agg)),
     display: !!agg.displayDerived,
-    destroyable: canonicalDestroy(agg) !== null,
+    destroyable: emitsRestDestroy(agg),
     ...lifecycleGatesOf(agg),
   };
 }

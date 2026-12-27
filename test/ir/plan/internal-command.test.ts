@@ -9,8 +9,15 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { internalCommandOf } from "../../../src/ir/plan/internal-command.js";
 import { isMacroEmitted } from "../../../src/ir/types/origin.js";
-import { isAggregate, isBoundedContext, isOperation } from "../../../src/language/generated/ast.js";
+import {
+  isAggregate,
+  isBoundedContext,
+  isCreate,
+  isDestroy,
+  isOperation,
+} from "../../../src/language/generated/ast.js";
 import { isServedOperation } from "../../../src/language/served-operation.js";
+import { lowerFirst } from "../../../src/util/naming.js";
 import { parseString } from "../../_helpers/parse.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 import { CORPUS } from "../../fixtures/corpus/manifest.js";
@@ -26,9 +33,11 @@ describe("whether an api may serve an operation", () => {
       const contexts = loom.systems.flatMap((s) => s.subdomains.flatMap((d) => d.contexts));
       const source = new Map<string, boolean>();
       for (const n of AstUtils.streamAllContents(model)) {
-        if (!isOperation(n) || !isAggregate(n.$container)) continue;
+        if (!(isOperation(n) || isCreate(n) || isDestroy(n)) || !isAggregate(n.$container))
+          continue;
         const ctx = AstUtils.getContainerOfType(n, isBoundedContext);
-        source.set(`${ctx?.name}/${n.$container.name}.${n.name}`, isServedOperation(n));
+        const name = n.name ?? (isCreate(n) ? "create" : "destroy");
+        source.set(`${ctx?.name}/${n.$container.name}.${name}`, isServedOperation(n));
       }
       const routed = new Set<string>(
         loom.systems.flatMap((s) =>
@@ -39,9 +48,14 @@ describe("whether an api may serve an operation", () => {
       );
       for (const ctx of contexts) {
         for (const h of ctx.commandHandlers ?? []) {
-          const call = h.statements.find((s) => s.kind === "op-call");
-          if (!isMacroEmitted(h.origin) || call?.kind !== "op-call") continue;
-          const served = source.get(`${ctx.name}/${call.aggName}.${call.op}`);
+          if (!isMacroEmitted(h.origin)) continue;
+          // The scaffold names a handler after what it runs (`CreateOrder`).
+          const ran = h.statements.flatMap((s) => {
+            if (s.kind === "op-call") return [`${s.aggName}.${s.op}`];
+            if (s.kind !== "factory-let" && s.kind !== "repo-delete") return [];
+            return [`${s.aggName}.${lowerFirst(h.name.slice(0, -s.aggName.length))}`];
+          })[0];
+          const served = ran === undefined ? undefined : source.get(`${ctx.name}/${ran}`);
           if (served === undefined) continue;
           operations++;
           if (!served) internal++;
@@ -53,6 +67,6 @@ describe("whether an api may serve an operation", () => {
     }
     expect(disagree).toEqual([]);
     expect(operations).toBeGreaterThan(200);
-    expect(internal).toBeGreaterThanOrEqual(2);
+    expect(internal).toBeGreaterThanOrEqual(4);
   });
 });

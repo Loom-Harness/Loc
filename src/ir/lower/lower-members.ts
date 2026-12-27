@@ -404,8 +404,7 @@ export function lowerOperation(op: Operation, outer: Env): LoweredOperationIR {
 // unnamed declaration is the aggregate's canonical creator / terminator
 // — its synthesised IR `name` is the keyword itself, and `canonical` is
 // set so the Phase-2 route enrichment can route it to the bare
-// collection URL.  create / destroy are never `private` / `extern`, so
-// those default off; `audited` is set by the frozen targets' audit plan
+// collection URL.  create / destroy are never `private` / `extern`; `audited` is set by the frozen targets' audit plan
 // (`ir/plan/frozen-change-audit.ts`), never from source.
 export function lowerCreate(c: Create, env: Env): LoweredOperationIR {
   const ir = lowerActionBody(
@@ -415,7 +414,7 @@ export function lowerCreate(c: Create, env: Env): LoweredOperationIR {
       canonical: c.name == null,
       params: c.params,
       body: gatedBody(c),
-      visibility: "public",
+      visibility: operationVisibility(c),
       extern: false,
       audited: false,
     },
@@ -433,7 +432,7 @@ export function lowerDestroy(d: Destroy, env: Env): LoweredOperationIR {
       canonical: d.name == null,
       params: d.params,
       body: gatedBody(d),
-      visibility: "public",
+      visibility: operationVisibility(d),
       extern: false,
       audited: false,
     },

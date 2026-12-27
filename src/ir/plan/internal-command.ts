@@ -10,12 +10,20 @@
 // internal operation: that is how one is exposed on purpose.
 
 import { upperFirst } from "../../util/naming.js";
-import type { BoundedContextIR } from "../types/loom-ir.js";
+import type { AggregateIR, BoundedContextIR, OperationIR } from "../types/loom-ir.js";
 import { isMacroEmitted } from "../types/origin.js";
 import { type CommandBusContext, handlersOf } from "./command-bus.js";
 
-/** `<Aggregate>.<operation>` of the internal operation whose scaffolded command
- *  `record` is, or undefined for a command an api may serve. */
+type Actions = Pick<AggregateIR, "name" | "operations" | "creates" | "destroys">;
+
+const internalOf = (agg: Actions): { op: OperationIR; spelled: string }[] =>
+  [...agg.operations, ...agg.creates, ...agg.destroys]
+    .filter((op) => op.visibility === "internal")
+    .map((op) => ({ op, spelled: `${agg.name}.${op.name}` }));
+
+/** `<Aggregate>.<operation>` of the internal operation, create or destroy whose
+ *  scaffolded command `record` is, or undefined for a command an api may
+ *  serve. */
 export function internalCommandOf(
   ctx: CommandBusContext & Pick<BoundedContextIR, "aggregates">,
   record: string,
@@ -24,29 +32,34 @@ export function internalCommandOf(
   for (const h of ctx.commandHandlers ?? []) {
     if (!caught.has(h.name) || !isMacroEmitted(h.origin)) continue;
     for (const s of h.statements) {
-      if (s.kind !== "op-call") continue;
-      const op = ctx.aggregates
-        .find((a) => a.name === s.aggName)
-        ?.operations.find((o) => o.name === s.op);
-      if (op?.visibility === "internal") return `${s.aggName}.${s.op}`;
+      if (s.kind !== "op-call" && s.kind !== "factory-let" && s.kind !== "repo-delete") continue;
+      const agg = ctx.aggregates.find((a) => a.name === s.aggName);
+      const found = (agg ? internalOf(agg) : []).find(({ op }) => {
+        if (s.kind === "op-call") return op.kind === "mutate" && op.name === s.op;
+        // The scaffold names the handler of a create after it (`PlaceOrder`).
+        if (s.kind === "factory-let")
+          return op.kind === "create" && h.name === `${upperFirst(op.name)}${s.aggName}`;
+        return op.kind === "destroy" && op.canonical;
+      });
+      if (found) return found.spelled;
     }
   }
   return undefined;
 }
 
-/** The internal operation a caller means by `name`, spelled as an api or a route
- *  would spell it (`markPaid`, `markPaidOrder`, `MarkPaidOrder`): the reason to
- *  give where the name answers nothing. */
+/** The internal operation, create or destroy a caller means by `name`, spelled
+ *  as an api or a route would spell it (`markPaid`, `markPaidOrder`,
+ *  `CreateOrder`): the reason to give where the name answers nothing.  A bare
+ *  `create` or `destroy` names no aggregate, so it names none of them. */
 export function internalOperationNamed(
-  contexts: readonly Pick<BoundedContextIR, "aggregates">[],
+  contexts: readonly { readonly aggregates: readonly Actions[] }[],
   name: string,
 ): string | undefined {
   const asked = upperFirst(name);
   for (const agg of contexts.flatMap((c) => c.aggregates)) {
-    for (const op of agg.operations) {
+    for (const { op, spelled } of internalOf(agg)) {
       const own = upperFirst(op.name);
-      if (op.visibility === "internal" && (asked === own || asked === `${own}${agg.name}`))
-        return `${agg.name}.${op.name}`;
+      if (asked === `${own}${agg.name}` || (op.kind === "mutate" && asked === own)) return spelled;
     }
   }
   return undefined;

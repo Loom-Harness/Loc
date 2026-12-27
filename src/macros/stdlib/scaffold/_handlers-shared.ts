@@ -469,7 +469,7 @@ function targetsOf(
   const out: (HandlerTarget | RequestTarget)[] = [];
   // Read side first: get-by-id.
   out.push(repo ? { kind: "getById", agg, repo } : { kind: "getById", agg });
-  // Write side: each `create` factory action.  Creates are never `private`.
+  // Write side: each `create` factory action, an `internal` one included.
   for (const create of (agg.members ?? []).filter(isCreate)) {
     out.push(repo ? { kind: "create", agg, repo, create } : { kind: "create", agg, create });
   }
@@ -485,6 +485,22 @@ function targetsOf(
     out.push(repo ? { kind: "destroy", agg, repo, destroy } : { kind: "destroy", agg, destroy });
   const holder = holderOf(agg, ctx);
   return holder === undefined ? out : out.map((t) => ({ ...t, holder }));
+}
+
+/** The member a target runs; undefined for a read. */
+export function targetAction(
+  t: HandlerTarget | RequestTarget,
+): Operation | Create | Destroy | undefined {
+  switch (t.kind) {
+    case "operation":
+      return t.op;
+    case "create":
+      return t.create;
+    case "destroy":
+      return t.destroy;
+    case "getById":
+      return undefined;
+  }
 }
 
 /** The members a create request carries, matching the IR input every

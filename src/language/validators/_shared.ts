@@ -317,6 +317,7 @@ export function listValidApiOperations(agg: Aggregate): string[] {
   for (const [, spelling] of pagedReadSpellings(agg)) ops.add(spelling);
   const eventSourced = agg.persistedAs === "eventLog";
   for (const m of agg.members ?? []) {
+    if ((isCreate(m) || isDestroy(m)) && !isServedOperation(m)) continue;
     if (isCreate(m) && (eventSourced || !m.name)) ops.add("create");
     else if (isDestroy(m) && !m.name) ops.add("delete");
     // Public `operation`s are api routes (each gets a `use<Op><Agg>` hook), so a
