@@ -685,7 +685,7 @@ language Domain { term Order { plural: Orders } }
       expect(errors.some((e) => /Empty 'match \{ \}'/.test(e))).toBe(true);
     });
 
-    it("warns on a non-exhaustive 'match' (no else arm)", async () => {
+    it("accepts a 'match' around page elements with no else arm", async () => {
       const { errors, warnings } = await parse(`
         system S {
           ui WebApp {
@@ -693,15 +693,15 @@ language Domain { term Order { plural: Orders } }
               route: "/x"
               state { step: int = 0 }
               body: match {
-                step == 0 => f()
-                step == 1 => g()
+                step == 0 => Text { "first" }
+                step == 1 => Text { "second" }
               }
             }
           }
         }
       `);
       expect(errors).toEqual([]);
-      expect(warnings.some((w) => /no 'else' arm/.test(w))).toBe(true);
+      expect(warnings.filter((w) => w.includes("'match'"))).toEqual([]);
     });
 
     it("accepts an exhaustive 'match' with else", async () => {

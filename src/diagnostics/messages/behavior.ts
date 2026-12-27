@@ -258,7 +258,8 @@ export const messages = {
   // all of which used to arrive as `loom.unknown`.
   "loom.match-empty": "Empty 'match { }' — must declare at least one arm or an 'else' branch.",
   "loom.match-no-else":
-    "'match' expression has no 'else' arm — when no arm matches, the expression is undefined. Add 'else => …' for exhaustive coverage.",
+    "This 'match' has no value when none of its conditions holds. End it with 'else => …', " +
+    "or 'else => null' where the value may be absent.",
   "loom.match-non-union-subject": (p: { subjectType: unknown }) =>
     `variant 'match' subject is not a union — its type is ${
       p.subjectType
@@ -276,7 +277,9 @@ export const messages = {
   "loom.match-duplicate-variant": (p: { varType: unknown }) =>
     `variant 'match' matches '${p.varType}' more than once — each variant may appear in at most one arm.`,
   "loom.match-non-exhaustive": (p: { missingTags: unknown }) =>
-    `variant 'match' does not cover ${p.missingTags} and has no 'else' arm — the expression is undefined for those variants. Add the missing arm(s) or an 'else => …'.`,
+    `This 'match' has no value for ${p.missingTags}. Add an arm for each, or end it with 'else => …'.`,
+  "loom.match-non-exhaustive#statement": (p: { missingTags: unknown }) =>
+    `This 'match' does nothing for ${p.missingTags}. Add an arm for each, or an 'else => …'.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/toplevel-function.ts

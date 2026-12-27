@@ -5,10 +5,9 @@ system P {
     page Home {
       route: "/"
       state { n: int = 0  label: string = ""  size: string = "" }
-      // No `else` arm — the last arm is the fallback.
-      action classify() { label := match { n > 10 => "big"  n > 5 => "mid" } }
-      // Degenerate single-arm form: the whole match IS its fallback.
-      action only() { size := match { n > 0 => "some" } }
+      action classify() { label := match { n > 10 => "big"  else => "mid" } }
+      // Degenerate form: the whole match is its fallback.
+      action only() { size := match { else => "some" } }
       body: Stack { Heading { "H", level: 1 }, Button { "b", onClick: classify } }
     }
   }

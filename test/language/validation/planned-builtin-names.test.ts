@@ -49,6 +49,9 @@ describe("a reserved name in any declaration position", () => {
     "a criterion named like a planned type": inContext(
       "aggregate A { n: int }  criterion map() of A = n > 1",
     ),
+    "a value object named like the planned weekday": inContext("valueObject Weekday { n: int }"),
+    "an enum named like the planned time of day": inContext("enum TimeOfDay { Morning }"),
+    "an aggregate named like the planned time zone": inContext("aggregate TimeZone { n: int }"),
     "a component named like a planned type":
       'system S { ui Web { framework: react  component Recurrence() { body: Text { "c" } } } }',
     "a capability named like a planned primitive":
