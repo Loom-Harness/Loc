@@ -24,13 +24,14 @@ system S {
     context Orders has handlers {
       aggregate Order { code: string  region: string }
       criterion InRegion(rgn: string) of Order = region == rgn
-      queryHandler ListInRegion(rgn: string): Order paged {
-        let r = Order.all(InRegion(rgn))
+      query ListInRegion { rgn: string }
+      queryHandler ListInRegion(q: ListInRegion): Order paged {
+        let r = Order.all(InRegion(q.rgn))
         return r
       }
     }
   }
-  api A has routes(of: Sales) { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
+  api A has routes(of: Sales) { route GET "/orders/projections/in_region" send Orders.ListInRegion }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
@@ -106,14 +107,15 @@ system S {
       aggregate Order${aggHeader} { code: string  region: string }
       criterion InRegion(rgn: string) of Order = region == rgn
       retrieval RegionByCode(rgn: string) of Order { where InRegion(rgn)  sort: [code desc] }
-      queryHandler ListViaRetrieval(rgn: string): Order paged {
+      query ListViaRetrieval { rgn: string }
+      queryHandler ListViaRetrieval(q: ListViaRetrieval): Order paged {
         ${extra}
-        let r = Order.all(RegionByCode(rgn))
+        let r = Order.all(RegionByCode(q.rgn))
         return r
       }
     }
   }
-  api A has routes(of: Sales) { route GET "/orders/via-retrieval" -> Orders.ListViaRetrieval }
+  api A has routes(of: Sales) { route GET "/orders/via-retrieval" send Orders.ListViaRetrieval }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg${layout} }
   deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }

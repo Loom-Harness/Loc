@@ -60,7 +60,7 @@ system InvariantAnswer {
   }
   api ShopApi has routes(of: Shop) {
     httpStatus Overspent -> 409
-    route POST "/take-all" -> Carts.TakeAllHandler
+    route POST "/take-all" send Carts.TakeAll
   }
   storage primary { type: postgres }
   resource cartsState { for: Carts, kind: state, use: primary }

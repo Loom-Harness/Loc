@@ -27,13 +27,13 @@ async function errors(src: string): Promise<{ code: string; message: string }[]>
 }
 
 const pick = (value: string, result = "string or Rejected") =>
-  `commandHandler Pick(x: bool, s: string, n: int?): ${result} { return ${value} }`;
+  `command Pick { x: bool  s: string  n: int? }  commandHandler Pick(p: Pick): ${result} { return ${value} }`;
 
 describe("every branch is judged against the expected type", () => {
   it.each([
-    ["last arm", "match { x => s, else => 3 }", "else => 3"],
-    ["first arm", "match { x => 3, else => s }", "x => 3"],
-    ["nested arm", "match { x => s, else => match { x => s, else => 3 } }", "else => 3"],
+    ["last arm", "match { p.x => p.s, else => 3 }", "else => 3"],
+    ["first arm", "match { p.x => 3, else => p.s }", "p.x => 3"],
+    ["nested arm", "match { p.x => p.s, else => match { p.x => p.s, else => 3 } }", "else => 3"],
   ])("refuses a union result whose %s fits no variant", async (_, value, branch) => {
     const errs = await errors(model(pick(value)));
     expect(errs.map((e) => e.code)).toEqual(["loom.return-type-mismatch"]);
@@ -91,21 +91,25 @@ describe("every branch is judged against the expected type", () => {
   });
 
   it("judges both sides of `??`", async () => {
-    const errs = await errors(model(pick("n ?? s", "string")));
+    const errs = await errors(model(pick("p.n ?? p.s", "string")));
     expect(errs.map((e) => e.code)).toEqual([
       "loom.operator-operand-mismatch",
       "loom.return-type-mismatch",
     ]);
     expect(errs[1]!.message).toContain("returns 'int'");
-    expect(errs[1]!.message).toContain("does not fit is 'n'");
+    expect(errs[1]!.message).toContain("does not fit is 'p.n'");
   });
 
   it.each([
-    ["int widening to decimal", "match { x => 1, else => 2.5 }", "decimal"],
-    ["a value and null giving an optional", "match { x => s, else => null }", "string?"],
-    ["variants of the declared union", "match { x => s, else => 3 }", "string or int or Rejected"],
-    ["a `??` with a default", "n ?? 0", "int"],
-    ["a `?:` of one type", 'x ? s : "a"', "string"],
+    ["int widening to decimal", "match { p.x => 1, else => 2.5 }", "decimal"],
+    ["a value and null giving an optional", "match { p.x => p.s, else => null }", "string?"],
+    [
+      "variants of the declared union",
+      "match { p.x => p.s, else => 3 }",
+      "string or int or Rejected",
+    ],
+    ["a `??` with a default", "p.n ?? 0", "int"],
+    ["a `?:` of one type", 'p.x ? p.s : "a"', "string"],
   ])("accepts %s", async (_, value, result) => {
     expect(await errors(model(pick(value, result)))).toEqual([]);
   });

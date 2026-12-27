@@ -23,8 +23,9 @@ const MODEL = hostSource(`
       count: int
       operation bump() { count := count + 1 }
     }
-    commandHandler tallyAll(tally: Tally id) {
-      let t = Tally.get(tally)
+    command TallyAll { tally: Tally id }
+    commandHandler tallyAll(cmd: TallyAll) {
+      let t = Tally.get(cmd.tally)
       let rows = Tally.all(AnyTally, page: { offset: 0, limit: 100 })
       for b in rows {
         b.bump()

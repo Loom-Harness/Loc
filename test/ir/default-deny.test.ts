@@ -288,10 +288,10 @@ language Domain { term Ticket { plural: Tickets } term TicketBook { plural: Tick
 function handlerSys(opts: { gate: string; extern: boolean }): string {
   const handler = opts.extern
     ? opts.gate
-      ? `      commandHandler CancelOrder(orderId: Order id): Order id ${opts.gate} extern;`
-      : `      commandHandler CancelOrder(orderId: Order id): Order id extern;`
-    : `      commandHandler CancelOrder(orderId: Order id): Order id ${opts.gate} {
-        let o = Order.get(orderId)
+      ? `      command CancelOrder { orderId: Order id }  commandHandler CancelOrder(cmd: CancelOrder): Order id ${opts.gate} extern;`
+      : `      command CancelOrder { orderId: Order id }  commandHandler CancelOrder(cmd: CancelOrder): Order id extern;`
+    : `      command CancelOrder { orderId: Order id }  commandHandler CancelOrder(cmd: CancelOrder): Order id ${opts.gate} {
+        let o = Order.get(cmd.orderId)
         o.cancel()
         return o.id
       }`;
@@ -312,7 +312,7 @@ ${handler}
     }
   }
   api ShopApi has routes(of: Sales) {
-    route POST "/orders/cancel" -> Ordering.CancelOrder
+    route POST "/orders/cancel" send Ordering.CancelOrder
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }

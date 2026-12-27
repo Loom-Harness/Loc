@@ -129,20 +129,24 @@ system EShop {
       criterion ItemsByBrandAndType(type: CatalogType id, brand: CatalogBrand id) of CatalogItem =
         this.catalogType == type && this.catalogBrand == brand
       criterion ItemsByBrand(brand: CatalogBrand id) of CatalogItem = this.catalogBrand == brand
-      queryHandler GetItemsByName(name: string): CatalogItem paged {
-        let r = CatalogItem.all(ItemsByName(name))
+      query GetItemsByName { name: string }
+      queryHandler GetItemsByName(q: GetItemsByName): CatalogItem paged {
+        let r = CatalogItem.all(ItemsByName(q.name))
         return r
       }
-      queryHandler GetItemsByBrandAndType(type: CatalogType id, brand: CatalogBrand id): CatalogItem paged {
-        let r = CatalogItem.all(ItemsByBrandAndType(type, brand))
+      query GetItemsByBrandAndType { type: CatalogType id  brand: CatalogBrand id }
+      queryHandler GetItemsByBrandAndType(q: GetItemsByBrandAndType): CatalogItem paged {
+        let r = CatalogItem.all(ItemsByBrandAndType(q.type, q.brand))
         return r
       }
-      queryHandler GetItemsByBrand(brand: CatalogBrand id): CatalogItem paged {
-        let r = CatalogItem.all(ItemsByBrand(brand))
+      query GetItemsByBrand { brand: CatalogBrand id }
+      queryHandler GetItemsByBrand(q: GetItemsByBrand): CatalogItem paged {
+        let r = CatalogItem.all(ItemsByBrand(q.brand))
         return r
       }
       // GET /items/by?ids=… — `ids.contains(this.id)` is not queryable.
-      queryHandler GetItemsByIds(ids: CatalogItem id[]): CatalogItem[] extern;
+      query GetItemsByIds { ids: CatalogItem id[] }
+      queryHandler GetItemsByIds(q: GetItemsByIds): CatalogItem[] extern;
 
       // GET /items/facets — counts per brand / per type.
       projection ItemsPerBrand {
@@ -159,7 +163,8 @@ system EShop {
       }
 
       // GET /items/withsemanticrelevance — pgvector + an embedding client.
-      queryHandler GetItemsBySemanticRelevance(text: string): CatalogItem[] extern;
+      query GetItemsBySemanticRelevance { text: string }
+      queryHandler GetItemsBySemanticRelevance(q: GetItemsBySemanticRelevance): CatalogItem[] extern;
 
       published event ProductPriceChanged { productId: CatalogItem id, newPrice: decimal, oldPrice: decimal }
       published valueobject ConfirmedOrderStockItem { productId: CatalogItem id, hasStock: bool }
@@ -386,7 +391,8 @@ system EShop {
         where o.buyer == buyer
         select orderNumber = o.id, date = o.orderDate, status = o.orderStatus, total = o.total
       }
-      queryHandler GetMyBuyer(): Buyer {
+      query GetMyBuyer { }
+      queryHandler GetMyBuyer(q: GetMyBuyer): Buyer {
         let b = Buyer.getBy(identityGuid: currentUser.id)
         return b
       }
@@ -461,8 +467,9 @@ system EShop {
 
       // CreateOrderDraftCommandHandler — the merged lines and their total, nothing stored.
       response OrderDraft { orderItems: OrderItemDto[], total: decimal }
-      queryHandler CreateOrderDraft(items: OrderItemDto[]): OrderDraft {
-        let merged = mergeLines(items)
+      query CreateOrderDraft { items: OrderItemDto[] }
+      queryHandler CreateOrderDraft(q: CreateOrderDraft): OrderDraft {
+        let merged = mergeLines(q.items)
         return OrderDraft { orderItems: merged, total: merged.sum(i => i.units * i.unitPrice) }
       }
 
@@ -681,7 +688,8 @@ system EShop {
 
       // BasketService.GetBasket: the caller's basket, empty when there is none.
       response BasketView { buyerId: string, items: BasketLine[] }
-      queryHandler GetBasket(): BasketView {
+      query GetBasket { }
+      queryHandler GetBasket(q: GetBasket): BasketView {
         let b = CustomerBasket.findBy(buyerId: currentUser.id)
         return b != null
           ? BasketView { buyerId: b.buyerId, items: b.items.map(i => BasketLine {
@@ -691,17 +699,19 @@ system EShop {
       }
 
       // BasketService.UpdateBasket: replace the caller's items, creating the basket.
-      commandHandler UpdateBasket(items: BasketLine[]) {
+      command UpdateBasket { items: BasketLine[] }
+      commandHandler UpdateBasket(cmd: UpdateBasket) {
         if let b = CustomerBasket.findBy(buyerId: currentUser.id) {
-          b.setItems(items)
+          b.setItems(cmd.items)
         } else {
           let nb = CustomerBasket.create(buyerId: currentUser.id)
-          nb.setItems(items)
+          nb.setItems(cmd.items)
         }
       }
 
       // BasketService.DeleteBasket
-      commandHandler DeleteBasket() {
+      command DeleteBasket { }
+      commandHandler DeleteBasket(cmd: DeleteBasket) {
         if let b = CustomerBasket.findBy(buyerId: currentUser.id) {
           CustomerBasket.remove(b)
         }
@@ -739,21 +749,24 @@ system EShop {
         this.id == sid && this.userId == u
 
       // GET /api/webhooks
-      queryHandler ListSubscriptions(): WebhookSubscription paged {
+      query ListSubscriptions { }
+      queryHandler ListSubscriptions(q: ListSubscriptions): WebhookSubscription paged {
         let r = WebhookSubscription.all(SubscriptionsOfUser(currentUser.id))
         return r
       }
       // GET /api/webhooks/{id} — 404 for another user's subscription.
-      queryHandler GetSubscription(sid: WebhookSubscription id): WebhookSubscription {
-        if let s = WebhookSubscription.find(SubscriptionOfUser(sid, currentUser.id)) {
+      query GetSubscription { sid: WebhookSubscription id }
+      queryHandler GetSubscription(q: GetSubscription): WebhookSubscription {
+        if let s = WebhookSubscription.find(SubscriptionOfUser(q.sid, currentUser.id)) {
           return s
         } else {
           notFound
         }
       }
       // DELETE /api/webhooks/{id}
-      commandHandler Unsubscribe(sid: WebhookSubscription id) {
-        if let s = WebhookSubscription.find(SubscriptionOfUser(sid, currentUser.id)) {
+      command Unsubscribe { sid: WebhookSubscription id }
+      commandHandler Unsubscribe(cmd: Unsubscribe) {
+        if let s = WebhookSubscription.find(SubscriptionOfUser(cmd.sid, currentUser.id)) {
           WebhookSubscription.remove(s)
         } else {
           notFound
@@ -800,29 +813,29 @@ system EShop {
 
   // ═════════════════════════════ Infrastructure ═════════════════════════════
   api CatalogApi has routes(of: Products) {
-    route GET "/items/by" -> Catalog.GetItemsByIds
-    route GET "/items/by/name" -> Catalog.GetItemsByName
-    route GET "/items/type/{type}/brand/{brand}" -> Catalog.GetItemsByBrandAndType
-    route GET "/items/type/all/brand/{brand}" -> Catalog.GetItemsByBrand
-    route GET "/items/withsemanticrelevance" -> Catalog.GetItemsBySemanticRelevance
+    route GET "/items/by" send Catalog.GetItemsByIds
+    route GET "/items/by/name" send Catalog.GetItemsByName
+    route GET "/items/type/{type}/brand/{brand}" send Catalog.GetItemsByBrandAndType
+    route GET "/items/type/all/brand/{brand}" send Catalog.GetItemsByBrand
+    route GET "/items/withsemanticrelevance" send Catalog.GetItemsBySemanticRelevance
   }
   api OrderingApi has routes(of: Sales) {
     route POST "/orders/create" send Ordering.CreateOrder { requestId: header "x-requestid" }
     route PUT "/orders/cancel" send Ordering.CancelOrder { requestId: header "x-requestid" }
     route PUT "/orders/ship" send Ordering.ShipOrder { requestId: header "x-requestid" }
-    route POST "/orders/draft" -> Ordering.CreateOrderDraft
-    route GET "/orders/buyer" -> Ordering.GetMyBuyer
+    route POST "/orders/draft" send Ordering.CreateOrderDraft
+    route GET "/orders/buyer" send Ordering.GetMyBuyer
   }
   api PaymentApi has routes(of: Payments) { }
   api BasketApi has routes(of: Shopping) {
-    route GET "/basket" -> Basket.GetBasket
-    route PUT "/basket" -> Basket.UpdateBasket
-    route DELETE "/basket" -> Basket.DeleteBasket
+    route GET "/basket" send Basket.GetBasket
+    route PUT "/basket" send Basket.UpdateBasket
+    route DELETE "/basket" send Basket.DeleteBasket
   }
   api WebhooksApi has routes(of: Integrations) {
-    route GET "/webhooks" -> Webhooks.ListSubscriptions
-    route GET "/webhooks/{sid}" -> Webhooks.GetSubscription
-    route DELETE "/webhooks/{sid}" -> Webhooks.Unsubscribe
+    route GET "/webhooks" send Webhooks.ListSubscriptions
+    route GET "/webhooks/{sid}" send Webhooks.GetSubscription
+    route DELETE "/webhooks/{sid}" send Webhooks.Unsubscribe
     route POST "/webhooks" send Webhooks.Subscribe
   }
 

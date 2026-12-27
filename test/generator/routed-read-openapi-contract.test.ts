@@ -1,5 +1,5 @@
 // A routed read (`getHandler` + `getRoute`, or a hand-written
-// `route GET … -> Ctx.Handler`) publishes the same OpenAPI contract on every
+// `route GET … send Ctx.Record`) publishes the same OpenAPI contract on every
 // backend: operationId = the bare lower-first handler name, the single-entity
 // return's `<Agg>Response` at 200, and the shared RFC 7807 set — 400, the
 // not-found status, 422 for the `?code=` it parses.  The 5-way parity gate
