@@ -187,6 +187,13 @@ describe("runtime kit census", () => {
     expect(starts.map(([path]) => path)).toEqual(["d/host/index.ts"]);
   });
 
+  it("the transaction of a request ships with what it imports, on an app without a route too", async () => {
+    const source = readFileSync(join(__dirname, "../behavioral/listener-only.ddd"), "utf8");
+    const out = await generateSystemFiles(source.replaceAll("__PLATFORM__", "node"));
+    expect(out.has("keeper/platform/request-transaction.ts")).toBe(true);
+    expect(out.has("keeper/platform/route-isolation.ts")).toBe(true);
+  });
+
   it("the settled writes ship verbatim, and only where an override is recorded", async () => {
     const shipped = async (fixture: string) => {
       const source = readFileSync(join(__dirname, `../fixtures/corpus/${fixture}.ddd`), "utf8");

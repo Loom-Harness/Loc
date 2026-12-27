@@ -2882,13 +2882,14 @@ export function generateTypeScriptForContexts(
   }
 
   const transactionModule = `/${NODE_FILES.requestTransaction.replace(/\.ts$/, "")}"`;
-  if ([...out.values()].some((text) => text.includes(transactionModule)))
+  const opensRequests = [...out.values()].some((text) => text.includes(transactionModule));
+  if (opensRequests)
     out.set(NODE_FILES.requestTransaction, kitFile("node", NODE_FILES.requestTransaction));
 
   // The declared isolation levels ship as kit source wherever something imports them:
-  // the key middleware, and a route that declares its own.
+  // the transaction of a request, the key middleware, and a route that declares its own.
   const isolationModule = `/${NODE_FILES.routeIsolation.replace(/\.ts$/, "")}"`;
-  if ([...out.values()].some((text) => text.includes(isolationModule)))
+  if (opensRequests || [...out.values()].some((text) => text.includes(isolationModule)))
     out.set(NODE_FILES.routeIsolation, kitFile("node", NODE_FILES.routeIsolation));
 
   // The write-only marks ship where a schema has such a member, the `json` schema
