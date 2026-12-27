@@ -615,7 +615,15 @@ function routeWrites(r: RouteFacts): string[] {
   const mid = Math.max(from, reads.length);
   // The refusal of a start whose key has an instance: after the gates, so a
   // caller who may not start learns nothing about it, and before any effect.
-  const effectAt = wf.statements.findIndex((st, i) => i >= from && hasEffect(st));
+  // An outside call may be bound by a `let`, so the expressions are asked too.
+  const goesOutside = (st: WorkflowStmtIR): boolean =>
+    outsideEffects(
+      { statements: [st] },
+      { contexts: [ctx], commitsApart: (send) => leavesDatabase(r, send) },
+    ).length > 0;
+  const effectAt = wf.statements.findIndex(
+    (st, i) => i >= from && (hasEffect(st) || goesOutside(st)),
+  );
   const refuseAt = Math.max(mid, effectAt < 0 ? wf.statements.length : effectAt);
   const refusal =
     corrParam || streamParam
