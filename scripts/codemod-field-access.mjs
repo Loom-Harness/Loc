@@ -38,19 +38,69 @@ const FIELD = new RegExp(
   "g",
 );
 
-/** `text` with every access word in front of its field.  `report` hears of each
- *  place whose layout does not say which of two fields the word belongs to. */
-export function moveFieldAccess(text, report = () => {}) {
-  return text.replace(FIELD, (all, name, type, before, gap, word, after, at) => {
+/** Where a field of the old form starts, and where its word stands.  `report`
+ *  hears of each place whose layout does not say which of two fields the word
+ *  belongs to. */
+function* oldFields(text, report = () => {}) {
+  for (const m of text.matchAll(FIELD)) {
+    const [all, name, type, before, gap, word, after] = m;
     // `a: T secret b: U` is one field's word in the old form and the other's in
     // the new.  The line break, or the wider gap, tells which.
-    const next = after === "" ? NEXT_MEMBER.exec(text.slice(at + all.length))?.[1] : undefined;
+    const next = after === "" ? NEXT_MEMBER.exec(text.slice(m.index + all.length))?.[1] : undefined;
     if (next !== undefined) {
-      if (gap.includes("\n") || (!next.includes("\n") && gap.length > next.length)) return all;
-      if (!next.includes("\n") && gap.length === next.length) report(at);
+      if (gap.includes("\n") || (!next.includes("\n") && gap.length > next.length)) continue;
+      if (!next.includes("\n") && gap.length === next.length) report(m.index);
     }
-    return `${word} ${name}${type}${before}${after}`;
-  });
+    const at = m.index + name.length + type.length + before.length;
+    yield { start: m.index, word, at, cut: gap + word };
+  }
+}
+
+/** `text` with every access word in front of its field. */
+export function moveFieldAccess(text, report) {
+  let out = "";
+  let last = 0;
+  for (const f of oldFields(text, report)) {
+    out += `${text.slice(last, f.start)}${f.word} ${text.slice(f.start, f.at)}`;
+    last = f.at + f.cut.length;
+  }
+  return out + text.slice(last);
+}
+
+/** A field of the new form: its word, the field up to where the word stood. */
+const NEW_FIELD = new RegExp(
+  `(?<![\\w.$-])((?:${ACCESS})[ \\t]+)((?:${HOLE}|[A-Za-z_])(?:${HOLE}|\\w)*${GAP}:${GAP}${TYPE}(?:${GAP}(?:${FLAG}))*)`,
+  "g",
+);
+
+/** One edit of a spelling, in the shape `scripts/rewrite/spellings.mjs` reads
+ *  from `matchAll`: `cut` at `index` becomes `put`. */
+const edit = (index, cut, put) => Object.assign([cut, ""], { index, put });
+const spelling = (edits) => ({ re: { [Symbol.matchAll]: edits }, to: (m) => m.put });
+
+/** The two spellings of a field, each read as the other, for a step that has to
+ *  parse a file the pass has already rewritten or not yet.  The word is cut in
+ *  one place and put in the other, so every other offset maps back exactly. */
+export const FIELD_ACCESS_FORMS = {
+  forth: spelling(function* (text) {
+    for (const f of oldFields(text)) {
+      yield edit(f.start, "", `${f.word} `);
+      yield edit(f.at, f.cut, "");
+    }
+  }),
+  back: spelling(function* (text) {
+    for (const m of text.matchAll(NEW_FIELD)) {
+      yield edit(m.index, m[1], "");
+      yield edit(m.index + m[0].length, "", ` ${m[1].trim()}`);
+    }
+  }),
+};
+
+/** Whether the loaded grammar (its serialized text) reads the word in front. */
+export function readsAccessInFront(grammar) {
+  const tail = grammar.indexOf('"name": "PropertyTail"');
+  const next = grammar.indexOf('"$type": "ParserRule"', tail);
+  return tail >= 0 && !grammar.slice(tail, next).includes('"feature": "access"');
 }
 
 const WIDTH = 90;

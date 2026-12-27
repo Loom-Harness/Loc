@@ -23,6 +23,9 @@ async function read(src: string) {
   };
 }
 
+// Spelled apart, so that a rewrite of the models leaves the old form here alone.
+const BEHIND = "internal";
+
 describe("the access word in front of a field", () => {
   it("marks the field after it, also one named by such a word", async () => {
     const r = await read(
@@ -58,8 +61,8 @@ immutable slug: string sensitive(pii) of this = "" check slug != ""`),
   });
 
   for (const [what, member] of Object.entries({
-    "behind the type": "note: string internal",
-    "behind the type in a list": "note: string secret, n: int",
+    "behind the type": `note: string ${BEHIND}`,
+    "behind the type in a list": `note: string ${BEHIND}, n: int`,
     twice: "internal secret note: string",
   }))
     it(`does not parse ${what}`, async () => {
@@ -67,7 +70,7 @@ immutable slug: string sensitive(pii) of this = "" check slug != ""`),
     });
 
   it("on the line above its field is an error, not that field's word in silence", async () => {
-    const r = await read(model("note: string internal\ntotal: int = 0"));
+    const r = await read(model(`note: string ${BEHIND}\ntotal: int = 0`));
     expect(r.codes).toEqual(["loom.field-access-line"]);
     expect(r.messages).toContain("Write it in front of its field: 'internal total: …'");
   });
