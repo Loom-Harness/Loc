@@ -102,9 +102,20 @@ export function buildWorkflowPageObject(
   lines.push(`  }`);
   lines.push("");
   lines.push(`  async submit(): Promise<void> {`);
-  lines.push(`    await this.page.getByTestId("workflow-${slug}-submit").click();`);
-  const landed = landingPath(wf.landing).replaceAll("/", "\\/").replace(":id", "[^\\/]+");
-  lines.push(`    await this.page.waitForURL(/${landed}$/);`);
+  const click = `    await this.page.getByTestId("workflow-${slug}-submit").click();`;
+  const path = landingPath(wf.landing);
+  if (path === undefined) {
+    // The form stays on its page, so the run's answer is what there is to wait for.
+    lines.push(
+      `    const answered = this.page.waitForResponse((r) => r.request().method() === "POST");`,
+    );
+    lines.push(click);
+    lines.push(`    await answered;`);
+  } else {
+    const landed = path.replaceAll("/", "\\/").replace(":id", "[^\\/]+");
+    lines.push(click);
+    lines.push(`    await this.page.waitForURL(/${landed}$/);`);
+  }
   lines.push(`  }`);
   lines.push("");
   lines.push(`  async run(input: ${requestType}): Promise<void> {`);
@@ -116,7 +127,7 @@ export function buildWorkflowPageObject(
   return lines.join("\n") + "\n";
 }
 
-function landingPath(landing: WorkflowLanding): string {
+function landingPath(landing: WorkflowLanding): string | undefined {
   switch (landing.kind) {
     case "instance":
       return landing.route;
@@ -124,5 +135,7 @@ function landingPath(landing: WorkflowLanding): string {
       return `/${landing.segment}/:id`;
     case "index":
       return "/workflows";
+    case "stay":
+      return undefined;
   }
 }

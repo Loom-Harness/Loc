@@ -26,6 +26,7 @@ import {
 import type { BoundedContextIR, EnrichedSystemIR } from "../../../src/ir/types/loom-ir.js";
 import { frozenContractOperations } from "../../../src/ir/util/derived-operations.js";
 import { enumPool, findValueObjectInScope } from "../../../src/ir/util/reachable-types.js";
+import { inLanguageOf } from "../../../src/util/naming.js";
 import { expectReach } from "../../_helpers/census-reach.js";
 import { CONTRACT_FRAMEWORKS, trackedFrontendModels } from "../../_helpers/frontend-models.js";
 import { systemsOf } from "../../_helpers/system-view.js";
@@ -199,6 +200,7 @@ function serialize(
 interface Cell {
   file: string;
   deployable: string;
+  sys: EnrichedSystemIR;
   contract: FrontendContract;
   contexts: BoundedContextIR[];
 }
@@ -219,6 +221,7 @@ async function cells(): Promise<Cell[]> {
         out.push({
           file,
           deployable: d.name,
+          sys,
           contract,
           contexts: frontendContexts(sys, d.contextNames),
         });
@@ -242,7 +245,10 @@ describe("WalkerModel adapters answer alike", () => {
       ];
       const p = probes(c.contract, c.contexts);
       for (const reach of ["aggregates", "contexts"] as const) {
-        const enriched = serialize(enrichedModel(c.contexts, reach), p, aggregateNames);
+        // Named by the model's own dictionary, as the emitters are.
+        const enriched = inLanguageOf(c.sys, () =>
+          serialize(enrichedModel(c.contexts, reach), p, aggregateNames),
+        );
         const contract = serialize(
           walkerModelOfContract(c.contract, names, reach),
           p,

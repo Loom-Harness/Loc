@@ -5,13 +5,16 @@
 import { upperFirst } from "../../util/naming.js";
 
 /** The page a submit lands on: the started instance's own page, else the record
- *  whose id the run answers, else the workflow index. */
+ *  whose id the run answers, else the workflow index.  On the reference frontend
+ *  each only where the ui has that page, and nowhere when it has none. */
 export type WorkflowLanding =
   /** `route` has an `:id` slot, filled with the instance's key. */
   | { readonly kind: "instance"; readonly route: string }
   /** `/<segment>/<id>`. */
   | { readonly kind: "record"; readonly segment: string }
-  | { readonly kind: "index" };
+  | { readonly kind: "index" }
+  /** The form stays, emptied for the next run. */
+  | { readonly kind: "stay" };
 
 export function workflowLanding(
   wf: { readonly name: string; readonly instanceKey?: string; readonly resultSegment?: string },
@@ -21,9 +24,17 @@ export function workflowLanding(
 ): WorkflowLanding {
   const route = instancePageRoute(wf, pageRoutes);
   if (route) return { kind: "instance", route };
-  if (wf.resultSegment) return { kind: "record", segment: wf.resultSegment };
-  return { kind: "index" };
+  const segment = wf.resultSegment;
+  if (segment && (!pageRoutes || hasRecordPage(pageRoutes, segment)))
+    return { kind: "record", segment };
+  return !pageRoutes || [...pageRoutes.values()].includes("/workflows")
+    ? { kind: "index" }
+    : { kind: "stay" };
 }
+
+/** Whether a page shows one record of the aggregate routed under `segment`. */
+export const hasRecordPage = (pageRoutes: ReadonlyMap<string, string>, segment: string): boolean =>
+  [...pageRoutes.values()].some((r) => new RegExp(`^/${segment}/:\\w+$`).test(r));
 
 /** The route of the page that shows a started instance of `wf`, with its `:id`
  *  slot: the ui's `<Workflow>InstanceDetail` page, on a workflow whose start
