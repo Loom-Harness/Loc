@@ -1138,9 +1138,12 @@ function verifyUiBodies(
   const base = indexContext(model, ctxs[0]!, modelWide);
   const ui = uiFacet(model, sys);
   for (const u of sys.uis) {
-    const aggregates = uiContextsByPrecedence(sys, u.name).flatMap((c) => c.aggregates);
+    const read = uiContextsByPrecedence(sys, u.name);
+    const aggregates = read.flatMap((c) => c.aggregates);
+    const valueObjects = [...model.rootValueObjects, ...read.flatMap((c) => c.valueObjects)];
     const index: ContextIndex = {
       ...base,
+      valueObjects: new Map(valueObjects.map((v) => [v.name, v])),
       aggregates: new Map(aggregates.map((a) => [a.name, a])),
       parts: new Map(aggregates.flatMap((a) => a.parts.map((p) => [p.name, p] as const))),
     };
