@@ -7,7 +7,7 @@
 // others hide).  Each aggregate with any read restriction gets ONE function
 // here, rendered from the read-scope fact (`src/ir/enrich/read-scope.ts`):
 //
-//   export function forkliftScope(use: ScopeUse = {}): SQL | undefined {
+//   export function forkliftScope(use: ScopeUse = {}): ${TT.SQL} | undefined {
 //     if (use.write) return eq(schema.equipments.kind, "Forklift");
 //     return and(
 //       eq(schema.equipments.kind, "Forklift"),
@@ -35,7 +35,7 @@
 import { polymorphicReadFor } from "../../ir/enrich/read-scope.js";
 import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
 import { lines } from "../../util/code-builder.js";
-import { drizzleImportLine } from "./drizzle-imports.js";
+import { tsImportSlot } from "../_imports/ts.js";
 import { barrel } from "./layout.js";
 import {
   aggregateHasReadScope,
@@ -86,8 +86,8 @@ function renderStreamScopeFn(spec: ReadScopeSpec): string {
   const usesParam = terms.some(readsUse);
   return lines(
     `/** The stream scope of ${agg.name}: its tenancy restrictions over the stream's tenant metadata. */`,
-    `export function ${drizzleStreamScopeFnName(agg)}(${usesParam ? "use" : "_use"}: ScopeUse = {}): SQL | undefined {`,
-    `  return and(`,
+    `export function ${drizzleStreamScopeFnName(agg)}(${usesParam ? "use" : "_use"}: ScopeUse = {}): ${TT.SQL} | undefined {`,
+    `  return ${T.and}(`,
     ...terms.map((t) => `    ${t},`),
     `  );`,
     `}`,
@@ -104,9 +104,9 @@ function renderScopeFn(spec: ReadScopeSpec): string {
     : `a read of ${agg.name}`;
   const usesParam = kind !== null || terms.some(readsUse);
   const body = lines(
-    `export function ${drizzleScopeFnName(agg)}(${usesParam ? "use" : "_use"}: ScopeUse = {}): SQL | undefined {`,
+    `export function ${drizzleScopeFnName(agg)}(${usesParam ? "use" : "_use"}: ScopeUse = {}): ${TT.SQL} | undefined {`,
     ...(kind ? [`  if (use.write) return ${kind};`] : []),
-    `  return and(`,
+    `  return ${T.and}(`,
     ...terms.map((t) => `    ${t},`),
     `  );`,
     `}`,
@@ -148,9 +148,8 @@ export function renderReadScopesFile(specs: readonly ReadScopeSpec[]): string | 
   ].join("\n\n");
   return lines(
     "// Auto-generated.  Do not edit by hand.",
-    `import type { SQL } from "drizzle-orm";`,
-    drizzleImportLine(used),
-    `import * as schema from "${barrel("schema")}";`,
+    tsImportSlot("drizzle-orm"),
+    tsImportSlot(barrel("schema")),
     "",
     used,
     "",

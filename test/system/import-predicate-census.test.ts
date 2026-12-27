@@ -21,8 +21,10 @@ import { liveSourceFiles } from "../_helpers/live-sources.js";
 // backend's emitter roots carrying an import-statement string literal (per
 // language, `IMPORT_LITERAL` below) that sits in a conditional or collecting
 // position: directly after `?`, `:`, `&&`, `||`, `=>`, `.push(`, `.add(` or
-// `.unshift(` on the same line, or alone on a line whose predecessor ends in
-// `?`, `&&`, `||` or `=>` (the wrapped ternary arm).  An import literal that is
+// `.unshift(` on the same line, with or without the `[` of a spread arm
+// (`...(x ? [`import …`] : [])`), alone on a line whose predecessor ends in
+// `?`, `&&`, `||` or `=>`, a `[` after them included (the wrapped ternary arm),
+// or naming a collected list (`import { ${names.join(", ")} }`).  An import literal that is
 // a bare element of an unconditional `lines(...)` list is NOT counted — both
 // halves of such a header are constant, so they cannot drift.  Nor is a
 // comment line (`//`, `/*`, ` *`): prose quoting an import after a `:` is not
@@ -33,28 +35,29 @@ import { liveSourceFiles } from "../_helpers/live-sources.js";
 // each backend's compile/lint leg (ruff F401/F821, the TS binder gate in
 // emitted-symbol-binding.test.ts, `dotnet build`, `javac`).
 //
-// THE RATCHET.  The count must EQUAL its ceiling.  A migration that removes
-// sites lowers the ceiling in the same PR (a stale ceiling fails exactly like
-// a regression), so the number on `main` is always the live one.
+// THE RULE.  Node has none, and React's count only falls: an import that depends on the model is written
+// through `ref(sym)` at its use, and a constant one stands in the module's header.
 // ---------------------------------------------------------------------------
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-/** The roots of each emitted surface, and its live count: lower the count in the
- *  PR that removes sites. */
+/** The roots of each emitted surface.  React still has some: its live count, which
+ *  the PR that removes sites lowers. */
 const SURFACES = {
-  node: { roots: ["src/generator/typescript", "src/platform/hono"], ceiling: 55 },
+  node: { roots: ["src/generator/typescript", "src/platform/hono"] },
   react: {
     roots: ["src/generator/react", "src/generator/_frontend", "src/generator/_walker"],
-    ceiling: 45,
+    ceiling: 55,
   },
 } as const;
 const ROOTS = Object.values(SURFACES).flatMap((s): readonly string[] => s.roots);
 
 const IMPORT_LITERAL = /["'`]import (type )?[{*\w]/;
 
-const SAME_LINE = /(\?|:|&&|\|\||=>|\bpush\(|\badd\(|\bunshift\()\s*$/;
-const PREV_LINE = /(\?|&&|\|\||=>)\s*$/;
+const SAME_LINE = /(\?|:|&&|\|\||=>|\bpush\(|\badd\(|\bunshift\()\s*\[?\s*$/;
+const PREV_LINE = /(\?|&&|\|\||=>)\s*\[?\s*$/;
+/** An import whose names are a list the emitter collected. */
+const COLLECTED = /["'`]import (type )?[^"'`]*\$\{[^"'`]*\.(join|map|filter)\(/;
 const COMMENT_LINE = /^\s*(\/\/|\/\*|\*)/;
 
 function predicatedImportSites(
@@ -70,7 +73,7 @@ function predicatedImportSites(
         if (!m) return;
         const before = text.slice(0, m.index);
         const wrappedArm = /^\s*$/.test(before) && i > 0 && PREV_LINE.test(src[i - 1]!);
-        if (SAME_LINE.test(before) || wrappedArm) {
+        if (SAME_LINE.test(before) || wrappedArm || COLLECTED.test(text)) {
           sites.push({ file: path.relative(repoRoot, file), line: i + 1, text: text.trim() });
         }
       });
@@ -119,15 +122,21 @@ describe("hand-predicated import census (M-T9.84)", () => {
     }
   });
 
-  it.each(
-    Object.entries(SURFACES),
-  )("%s: predicated import sites equal the ratcheted ceiling", (surface, { roots, ceiling }) => {
+  it("node: no import is decided beside the text that uses it", () => {
+    expect(
+      predicatedImportSites(SURFACES.node.roots).map((x) => `${x.file}:${x.line} ${x.text}`),
+      "Write the usage through ref(sym), so the import is derived from it; a constant import stands in the module's header.",
+    ).toEqual([]);
+  });
+
+  it("react: predicated import sites equal the ratcheted ceiling", () => {
+    const { roots, ceiling } = SURFACES.react;
     const n = predicatedImportSites(roots).length;
     expect(
       n,
       n > ceiling
-        ? `${surface} grew a hand-predicated import (${n} > ${ceiling}). Write the usage through ref(sym) so the import is derived instead of adding a predicate.`
-        : `${surface} dropped to ${n} predicated import sites — lower its ceiling to ${n} in this PR.`,
+        ? `react grew a hand-predicated import (${n} > ${ceiling}). Write the usage through ref(sym) so the import is derived instead of adding a predicate.`
+        : `react dropped to ${n} predicated import sites — lower its ceiling to ${n} in this PR.`,
     ).toBe(ceiling);
   });
 
@@ -150,12 +159,19 @@ describe("hand-predicated import census (M-T9.84)", () => {
       const m = IMPORT_LITERAL.exec(line);
       if (!m) return false;
       const before = line.slice(0, m.index);
-      return SAME_LINE.test(before) || (/^\s*$/.test(before) && PREV_LINE.test(prev));
+      return (
+        SAME_LINE.test(before) ||
+        COLLECTED.test(line) ||
+        (/^\s*$/.test(before) && PREV_LINE.test(prev))
+      );
     };
     expect(probe(`  usesMoney ? 'import Decimal from "decimal.js";' : null,`)).toBe(true);
     expect(probe(`      ? 'import { X } from "x";'`, "    hasRabbit")).toBe(true);
     expect(probe(`      'import { X } from "x";',`, "    hasRabbit &&")).toBe(true);
     expect(probe(`    imports.push('import { X } from "x";');`)).toBe(true);
+    expect(probe(`    ...(mikro ? [] : ['import { sql } from "drizzle-orm";']),`)).toBe(true);
+    expect(probe(`          'import { X } from "x";',`, "      ? [")).toBe(true);
+    expect(probe("    `import { ${names.join(', ')} } from \"x\";`,")).toBe(true);
     expect(probe(`    'import { X } from "x";',`)).toBe(false);
     // Comment prose quoting an import after a `:` is not a site.
     expect(probe(`  // (default-import: \`import Decimal from "decimal.js"\`).`)).toBe(false);

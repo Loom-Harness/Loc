@@ -3,12 +3,7 @@
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsLocal } from "../../../../generator/_imports/ts.js";
 import { opUnionResponses } from "../../../../generator/_payload/union-wire.js";
-import {
-  camelId,
-  DOMAIN_NAMES,
-  opWorkflow,
-  SCHEMA_NAMES,
-} from "../../../../generator/_symbols/plan.js";
+import { camelId, DOMAIN_NAMES, SCHEMA_NAMES } from "../../../../generator/_symbols/plan.js";
 import { statementSubRegions } from "../../../../generator/_trace/sourcemap.js";
 import {
   commandCreateCorrelationParam,
@@ -23,13 +18,13 @@ import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-t
 import type { OpFragment } from "../../../../generator/typescript/emit/aggregate.js";
 import { STORE_WORK } from "../../../../generator/typescript/open-repository.js";
 import {
-  MODULE_NAMES,
   renderModuleExpr,
   renderModuleType,
 } from "../../../../generator/typescript/render-module-expr.js";
 import { renderTsStatements } from "../../../../generator/typescript/render-stmt.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { branchAnswer } from "../../../../ir/plan/branch-answer.js";
+import { workflowStartOperation } from "../../../../ir/plan/command-bus.js";
 import { crossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import { apiCallSteps } from "../../../../ir/plan/effect-key.js";
 import { bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
@@ -138,11 +133,7 @@ export function emitWorkflowFnHelpers(wf: WorkflowIR): string[] {
     if ("expr" in fn.body) {
       out.push(`${head} { return ${renderModuleExpr(fn.body.expr)}; }`);
     } else {
-      out.push(
-        `${head} {`,
-        renderTsStatements(fn.body.stmts, false, undefined, { thisName: "this", ...MODULE_NAMES }),
-        `}`,
-      );
+      out.push(`${head} {`, renderTsStatements(fn.body.stmts, false, undefined), `}`);
     }
   }
   return out;
@@ -326,7 +317,7 @@ function routeHead(r: RouteFacts): string[] {
   out.push(`    method: "post",`);
   out.push(`    path: "${workflowRunPath(wf).slice("/workflows".length)}",`);
   out.push(`    tags: ["workflows"],`);
-  out.push(`    operationId: "${camelId(opWorkflow(wf.name, r.beside))}",`);
+  out.push(`    operationId: "${camelId(workflowStartOperation(wf))}",`);
   out.push(
     ...commandMiddlewareLines(
       ctx,

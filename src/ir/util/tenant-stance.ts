@@ -6,9 +6,11 @@
 // so it is derived on demand (the `classifyPage` pattern in
 // `page-kind.ts`), never stamped onto AggregateIR.
 
-import { PRINCIPAL_IS_SYSTEM, PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
+import { PRINCIPAL_IS_SYSTEM } from "../../util/principal.js";
+import { DEFAULT_TENANT_CLAIM } from "../../util/tenant-names.js";
 import type { AggregateIR, EventIR, ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
 import { loweredEvent } from "../types/lowered.js";
+import { tenantField } from "./tenant-field.js";
 
 /** The prelude capability that marks an aggregate as tenant-scoped
  *  (`is tenantOwned` — see `src/macros/prelude.ts`). */
@@ -170,9 +172,10 @@ export function buildRegistryMemberRead(
     return f.optional && f.type.kind !== "optional" ? { kind: "optional", inner: f.type } : f.type;
   };
   const userT = field("user");
-  const tenantT = field(TENANT_OWNED_TENANT_ID_FIELD);
+  const tenantName = tenantField(member)?.name;
+  const tenantT = tenantName === undefined ? undefined : field(tenantName);
   const statusT = field("status");
-  if (!userT || !tenantT || statusT?.kind !== "enum") return undefined;
+  if (!userT || tenantName === undefined || !tenantT || statusT?.kind !== "enum") return undefined;
   const bool: TypeIR = { kind: "primitive", name: "bool" };
   const memberT: TypeIR = { kind: "entity", name: member.name, declKind: "aggregate" };
   const userShape: TypeIR = { kind: "entity", name: "__User__", declKind: "principal" };
@@ -227,7 +230,7 @@ export function buildRegistryMemberRead(
           principalId,
         ),
         eq(
-          row(TENANT_OWNED_TENANT_ID_FIELD, tenantT),
+          row(tenantName, tenantT),
           {
             kind: "member",
             receiver: { kind: "this" },
@@ -348,50 +351,6 @@ function stringPrincipalClaim(x: ExprIR): string | undefined {
   return undefined;
 }
 
-/** The tenant-discriminator COLUMN the `tenantOwned` capability provides
- *  (`src/macros/prelude.ts`) — the flat tenant floor's LHS.
- *
- *  This is a ROW column name, owned by the capability and not the author's to
- *  choose, so it is a constant.  It is deliberately NOT the principal-side
- *  name: the claim the row is compared against is whatever
- *  `tenant: user.<claim>` names, which is a per-system fact and travels as an
- *  argument (see {@link buildTenantFloorFilter}).  The two coincide in every
- *  fixture that declares the claim as `tenantId`, which is exactly how they
- *  stayed conflated — see `tenancy-claim-name.ddd`. */
-export const TENANT_OWNED_TENANT_ID_FIELD = "tenantId";
-
-/** The flat tenant FLOOR predicate `this.tenantId == currentTenant`
- *  — the exact ExprIR shape the `tenantOwned` prelude capability filter lowers
- *  to under a system with a tenancy (`src/macros/prelude.ts`): the row column
- *  {@link TENANT_OWNED_TENANT_ID_FIELD} against the derived principal member
- *  {@link PRINCIPAL_OPERATING_TENANT}, the operating tenant.  Rebuilt here for the
- *  consumers that need the floor as a standalone predicate; every backend
- *  already renders this shape. */
-export function buildTenantFloorFilter(agg: Pick<AggregateIR, "name">): ExprIR {
-  const userShape: TypeIR = { kind: "entity", name: "__User__", declKind: "principal" };
-  const stringType: TypeIR = { kind: "primitive", name: "string" };
-  return {
-    kind: "binary",
-    op: "==",
-    left: {
-      kind: "member",
-      receiver: { kind: "this" },
-      member: TENANT_OWNED_TENANT_ID_FIELD,
-      receiverType: { kind: "entity", name: agg.name, declKind: "aggregate" },
-      memberType: stringType,
-    },
-    right: {
-      kind: "member",
-      receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: userShape },
-      member: PRINCIPAL_OPERATING_TENANT,
-      receiverType: userShape,
-      memberType: stringType,
-    },
-    leftType: stringType,
-    resultType: { kind: "primitive", name: "bool" },
-  };
-}
-
 /** The DENY carve-out predicate (deny-wins).  An
  *  `authz-filter` sentinel carrying a `deny` decision (no `currentUser`, so
  *  `exprUsesCurrentUser` is false → each backend routes it to its STATIC filter
@@ -421,19 +380,18 @@ export function isDenyFilter(e: ExprIR): boolean {
 
 /** The PRINCIPAL member the tenant floor compares against — the system's
  *  declared `tenant: user.<claim>`, falling back to
- *  {@link TENANT_OWNED_TENANT_ID_FIELD} when the system declares no tenancy
+ *  {@link DEFAULT_TENANT_CLAIM} when the system declares no tenancy
  *  (the status-quo shape; a `tenantOwned` aggregate without a tenancy
  *  declaration is a phase-⑦ diagnostic, not something to silently re-point).
  *
- *  The single source of truth every consumer reads instead of spelling
- *  `tenantId`: that constant is the ROW column the `tenantOwned` capability
- *  provides, and the two names coincide only when the claim happens to be
- *  called `tenantId`.  The capability's principal side is already the declared
+ *  A claim name, never the row's side of the comparison: that is the
+ *  aggregate's `tenantField`, and the two coincide only when the claim happens
+ *  to have the same name.  The capability's principal side is already the declared
  *  claim when it is spliced (`resolveTenancyClaim`); emitters that reference the
  *  principal directly — the realtime room key on all four SSE backends — read
  *  it off the derived plan. */
 export function tenancyPrincipalClaim(sys: Pick<SystemIR, "tenancy"> | undefined): string {
-  return sys?.tenancy?.claimField ?? TENANT_OWNED_TENANT_ID_FIELD;
+  return sys?.tenancy?.claimField ?? DEFAULT_TENANT_CLAIM;
 }
 
 export type TenantStance = "tenantOwned" | "crossTenant" | "registry" | "unscoped";

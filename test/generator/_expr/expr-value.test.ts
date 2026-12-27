@@ -37,7 +37,7 @@ import { renderCsExpr } from "../../../src/generator/dotnet/render-expr.js";
 import { renderJavaExpr } from "../../../src/generator/java/render-expr.js";
 import { NUMERIC_PY } from "../../../src/generator/python/emit/numeric.js";
 import { renderPyExpr } from "../../../src/generator/python/render-expr.js";
-import { renderTsExpr } from "../../../src/generator/typescript/render-expr.js";
+import { renderModuleExpr } from "../../../src/generator/typescript/render-expr.js";
 import {
   type Expected,
   VALUE_ROWS,
@@ -153,7 +153,7 @@ function runNode(rows: readonly ValueRow[], Decimal: unknown): Map<string, Raw> 
     const names = Object.keys(row.params);
     // The RS-48 range guard is a typed arrow; drop its annotations so the
     // expression runs as plain JS, and bind the `DomainError` it throws.
-    const code = spellMarkers(renderTsExpr(row.expr)).replace(
+    const code = spellMarkers(renderModuleExpr(row.expr)).replace(
       /\(__v: number\): number =>/g,
       "(__v) =>",
     );

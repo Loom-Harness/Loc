@@ -10,5 +10,12 @@
     "python",
     "vanilla"
   ],
-  "note": "`mask unless` on a projection column renders on node only, so the frozen backends refuse the model (`loom.target-frozen-unsupported`)."
+  "note": "`mask unless` on a projection column renders on node only, so the frozen backends refuse the model (`loom.target-frozen-unsupported`).",
+  "typing": {
+    "ir-differs": {
+      "n": 2,
+      "why": "the bare `null` literals of the folds' null tests on an optional value object: the pass types them never?, the IR's untyped null literal carries the string placeholder",
+      "issue": "#8478"
+    }
+  }
 }

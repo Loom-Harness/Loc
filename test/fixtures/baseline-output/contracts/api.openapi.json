@@ -1418,7 +1418,7 @@
         "tags": [
           "workflows"
         ],
-        "operationId": "placeOrderWorkflow",
+        "operationId": "startPlaceOrder",
         "requestBody": {
           "content": {
             "application/json": {

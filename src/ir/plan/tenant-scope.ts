@@ -27,12 +27,12 @@ import type {
 import { loweredAggregate } from "../types/lowered.js";
 import { tenancySlot } from "../util/row-scope.js";
 import { reactorBodies } from "../util/system-principal.js";
+import { tenantField } from "../util/tenant-field.js";
 import {
   classifyTenantStance,
   eventOrg,
   TENANCY_SELF_SCOPE_ORIGIN,
   TENANT_OWNED_CAPABILITY,
-  TENANT_OWNED_TENANT_ID_FIELD,
 } from "../util/tenant-stance.js";
 import {
   walkExprDeep,
@@ -199,7 +199,7 @@ function eventNamed(
 }
 
 /** Where a scope row's tenant comes from: `self` — the registry row is its
- *  own tenant (`o.id`); `column` — the tenant-owned row's `tenantId`.
+ *  own tenant (`o.id`); `column` — the tenant-owned row's tenant field.
  *  Undefined for a row that names no tenant. */
 export type ScopeTenant = { kind: "self" } | { kind: "column"; field: string };
 
@@ -207,13 +207,10 @@ export function scopeTenant(agg: AggregateIR | undefined): ScopeTenant | undefin
   if (!agg) return undefined;
   if (loweredAggregate(agg).contextFilterOrigins.includes(TENANCY_SELF_SCOPE_ORIGIN))
     return { kind: "self" };
-  if (
-    tenancySlot(agg) !== undefined &&
-    agg.fields.some((f) => f.name === TENANT_OWNED_TENANT_ID_FIELD)
-  ) {
-    return { kind: "column", field: TENANT_OWNED_TENANT_ID_FIELD };
-  }
-  return undefined;
+  const tenant = tenantField(agg);
+  return tenancySlot(agg) !== undefined && tenant
+    ? { kind: "column", field: tenant.name }
+    : undefined;
 }
 
 /** One repository read a workflow body makes. */
