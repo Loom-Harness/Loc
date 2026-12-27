@@ -1,0 +1,3 @@
+{
+  "test/walk/models/hr.ddd :: unknown{unresolved-name}": {"n": 2, "why": "`this.tenantId` in the body of the `tenantScoped` capability: `this` is whichever aggregate the capability is applied to, so its declaration alone gives it no type"}
+}
