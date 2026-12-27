@@ -31,6 +31,7 @@ import { pageMethodName } from "../../../../ir/plan/query-method.js";
 import { entryLimits } from "../../../../ir/plan/rate-limit.js";
 import { readCall } from "../../../../ir/plan/read-signature.js";
 import { tenantSourceOf } from "../../../../ir/plan/tenant-source.js";
+import { readOnlyInputFields } from "../../../../ir/plan/unknown-input.js";
 import { commitsApart } from "../../../../ir/plan/workflow-sends.js";
 import { pagedReturn } from "../../../../ir/stdlib/generics.js";
 import {
@@ -421,11 +422,26 @@ export function emitRouteHandler(
     ...bindsWork(written, database),
     ...written,
     `  },`,
-    ...(readsLinkTenant(api.name, route, ctx, cacheHost)
-      ? [`  [${JSON.stringify(LINK_TENANT_PARAM)}],`]
-      : []),
+    ...knownBeside(
+      readsLinkTenant(api.name, route, ctx, cacheHost) ? [LINK_TENANT_PARAM] : [],
+      request.bodySlots.length > 0
+        ? readOnlyInputFields(
+            h,
+            ctx,
+            request.bodySlots.map((s) => s.wire),
+          )
+        : [],
+    ),
     `);`,
   ];
+}
+
+/** The keys the route knows beside its declared ones (`KnownBeside`), as the last
+ *  argument of `serve()`; none, no argument. */
+function knownBeside(query: readonly string[], readOnly: readonly string[]): string[] {
+  const given = Object.entries({ query, readOnly }).filter(([, keys]) => keys.length > 0);
+  if (given.length === 0) return [];
+  return [`  { ${given.map(([k, keys]) => `${k}: ${JSON.stringify(keys)}`).join(", ")} },`];
 }
 
 /** Whether the runtime reads the tab's tenant from the query of `route`: a link a

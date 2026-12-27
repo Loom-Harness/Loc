@@ -250,6 +250,8 @@ A route reads what it declares and refuses the rest: a query key or a JSON field
   "code": "field.unknown", "params": { "field": "status", "accepted": ["page", "pageSize", "sort", "dir"] } }] }
 ```
 
+A field the record has but the route does not write (`id`, `rowVersion`, a `managed` field), as in a row read and sent back whole, is refused as `field.read-only`: "id cannot be set here". An `internal`, `secret` or masked field is not confirmed to exist: it is refused as an unknown one.
+
 To filter on the server, declare the parameter: a `query` record with a `status` field and a handler that uses it. A route with a `raw body`, `form` or `part` binding ignores an extra key, because a foreign client dictates that format, and events and stored rows are not checked. The frozen backends ignore extra keys everywhere ([RS-50](../conformance-semantics.md)).
 
 `part` and `raw body` are for wire formats a foreign client dictates (a webhook, a legacy form post). An app stores and serves its own files with [`File`](04-type-system.md) and `/files`.

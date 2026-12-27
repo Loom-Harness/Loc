@@ -44,8 +44,8 @@ export async function run() {
       const text = await r.text();
       return { status: r.status, body: text === "" ? null : (() => { try { return JSON.parse(text); } catch { return text; } })() };
     };
-    const refuses = (name, r, wanted) => {
-      const got = (r.body?.errors ?? []).filter((e) => e.code === "field.unknown").map((e) => e.pointer);
+    const refuses = (name, r, wanted, code = "field.unknown") => {
+      const got = (r.body?.errors ?? []).filter((e) => e.code === code).map((e) => e.pointer);
       check(name, r.status === 422 && got.join() === wanted.join(), r);
     };
     const ship = { street: "High 1", city: null };
@@ -69,7 +69,12 @@ export async function run() {
     refuses("a create refuses an unknown field", await ask("POST", "/orders", { ...order, colour: "red" }), ["/colour"]);
     refuses("in a nested record", await ask("POST", "/orders", { ...order, ship: { ...ship, zip: "1" } }), ["/ship/zip"]);
     refuses("in a list of records", await ask("POST", "/orders", { ...order, others: [ship, { ...ship, zip: "1" }] }), ["/others/1/zip"]);
-    refuses("an update does", await ask("POST", "/orders/" + id + "/update", { status: "closed", rowVersion: 1 }), ["/rowVersion"]);
+    const row = (await ask("GET", "/orders/" + id)).body;
+    const whole = await ask("POST", "/orders/" + id + "/update", row);
+    refuses("an update says which fields of a read row it does not write", whole, ["/id", "/rowVersion"], "field.read-only");
+    refuses("and calls none of them unknown", whole, []);
+    refuses("an update refuses an unknown field", await ask("POST", "/orders/" + id + "/update", { status: "closed", colour: "red" }), ["/colour"]);
+    refuses("an internal field is refused as an unknown one", await ask("POST", "/orders/" + id + "/update", { margin: 1 }), ["/margin"]);
     refuses("an operation does", await ask("POST", "/orders/" + id + "/rename", { code: "B", name: "B" }), ["/name"]);
     refuses("a command does, inside a value object", await ask("POST", "/ship", { order: id, to: { ...ship, zip: "1" } }), ["/to/zip"]);
     refuses("a name every object inherits is no field", await ask("POST", "/orders", { ...order, constructor: 1 }), ["/constructor"]);

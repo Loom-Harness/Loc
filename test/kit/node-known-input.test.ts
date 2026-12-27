@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { type InputSchema, unknownKeys } from "~/platform/known-input";
 import { serve } from "~/platform/route";
 import { answerEmpty } from "~/platform/wire";
-import { UNKNOWN_INPUT } from "../../src/ir/plan/unknown-input.js";
+import { READ_ONLY_INPUT, UNKNOWN_INPUT } from "../../src/ir/plan/unknown-input.js";
 
 const unknown = (schema: z.ZodType, value: unknown): string[] =>
   unknownKeys(schema as unknown as InputSchema, value).map((k) => k.path.join("."));
@@ -59,13 +59,24 @@ describe("node kit: known input", () => {
     expect(key?.message).toBe("x is unknown; accepted: street");
   });
 
+  it("says a top-level field of the record cannot be set, and accepts it where it is declared", () => {
+    const schema = z.object({ code: z.string(), ship: Address }) as unknown as InputSchema;
+    const value = { code: "A", id: "1", ship: { street: "s", id: "1" } };
+    const found = unknownKeys(schema, value, [], ["id", "code"]);
+    expect(found.map((k) => [k.path.join("."), k.params.code])).toEqual([
+      ["id", READ_ONLY_INPUT.code],
+      ["ship.id", UNKNOWN_INPUT.code],
+    ]);
+    expect(found[0]?.message).toBe("id cannot be set here; accepted: code, ship");
+  });
+
   it("accepts a runtime key only on a route that names it", async () => {
     const app = new OpenAPIHono({
       defaultHook: (r, c) => (r.success ? undefined : c.json({}, 422)),
     });
     const route = (path: string) =>
       createRoute({ method: "get", path, responses: { 204: { description: "None" } } });
-    serve(app, route("/link"), async (c) => answerEmpty(c, 204), ["tenant"]);
+    serve(app, route("/link"), async (c) => answerEmpty(c, 204), { query: ["tenant"] });
     serve(app, route("/plain"), async (c) => answerEmpty(c, 204));
     expect((await app.request("/link?tenant=a")).status).toBe(204);
     expect((await app.request("/link?tenant=a&x=1")).status).toBe(422);

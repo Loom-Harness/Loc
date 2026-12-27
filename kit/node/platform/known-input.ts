@@ -1,7 +1,8 @@
 // A request may carry only what its route reads.  zod drops a key the schema does
 // not declare, so `?status=Open` on a list that has no such parameter would answer
 // the unfiltered list.  `refuseUnknown` answers 422 instead and names the key and
-// the accepted ones.
+// the accepted ones.  A field the record has and the route does not write is
+// refused as such, when the route names it (`KnownBeside.readOnly`).
 //
 // Only a generated route runs it (`route.ts`).  Events and stored JSON are read
 // elsewhere and keep accepting a key that another version of the app wrote.
@@ -29,9 +30,18 @@ export interface UnknownKey {
   readonly code: "custom";
   readonly message: string;
   readonly params: {
-    readonly code: "field.unknown";
+    readonly code: "field.unknown" | "field.read-only";
     readonly values: { readonly field: string; readonly accepted: readonly string[] };
   };
+}
+
+/** The keys a route knows beside the ones its request declares. */
+export interface KnownBeside {
+  /** The query keys the runtime itself reads on this route. */
+  readonly query?: readonly string[];
+  /** The top-level body fields the refusal may say exist and cannot be set
+   *  here.  Every caller is told, so a hidden or masked field is not among them. */
+  readonly readOnly?: readonly string[];
 }
 
 /** An answer lists at most this many unknown keys. */
@@ -60,6 +70,7 @@ export function unknownKeys(
   schema: InputSchema,
   value: unknown,
   alsoAccepted: readonly string[] = [],
+  readOnly: readonly string[] = [],
 ): UnknownKey[] {
   const found: UnknownKey[] = [];
   const visit = (at: InputSchema, v: unknown, path: readonly (string | number)[]): void => {
@@ -81,24 +92,27 @@ export function unknownKeys(
       const declared = Object.hasOwn(shape, key) ? shape[key] : undefined;
       if (declared) visit(declared, member, [...path, key]);
       else if (!catchall && !accepted.includes(key) && found.length < MOST)
-        found.push(unknownKey([...path, key], key, accepted));
+        found.push(
+          refusedKey([...path, key], key, accepted, path.length === 0 && readOnly.includes(key)),
+        );
     }
   };
   visit(schema, value, []);
   return found;
 }
 
-function unknownKey(
+function refusedKey(
   path: readonly (string | number)[],
   field: string,
   accepted: readonly string[],
+  readOnly: boolean,
 ): UnknownKey {
   const rest = accepted.length === 0 ? "nothing is accepted here" : `accepted: ${accepted.join(", ")}`;
   return {
     path,
     code: "custom",
-    message: `${field} is unknown; ${rest}`,
-    params: { code: "field.unknown", values: { field, accepted } },
+    message: `${field} ${readOnly ? "cannot be set here" : "is unknown"}; ${rest}`,
+    params: { code: readOnly ? "field.read-only" : "field.unknown", values: { field, accepted } },
   };
 }
 
@@ -117,13 +131,11 @@ const NOTHING: InputSchema = { def: { type: "object", shape: {} }, safeParseAsyn
  *  for a request that does not validate.
  *
  *  A route whose body is bytes or a form is called by a foreign client, whose
- *  request format is not the model's: what it adds is left alone.
- *
- *  @param runtimeQuery the query keys the runtime itself reads on this route. */
+ *  request format is not the model's: what it adds is left alone. */
 export function refuseUnknown(
   request: DeclaredRequest | undefined,
   refuse: (result: never, c: never) => unknown,
-  runtimeQuery: readonly string[],
+  beside: KnownBeside,
 ): MiddlewareHandler | undefined {
   const content = (request?.body?.content ?? {}) as Record<string, { schema?: InputSchema }>;
   const json = content[JSON_BODY]?.schema;
@@ -133,9 +145,10 @@ export function refuseUnknown(
     const answer = async (
       schema: InputSchema,
       data: unknown,
-      also: readonly string[],
+      also?: readonly string[],
+      readOnly?: readonly string[],
     ): Promise<Response | undefined> => {
-      const unknown = unknownKeys(schema, data, also);
+      const unknown = unknownKeys(schema, data, also, readOnly);
       if (unknown.length === 0) return undefined;
       const others = (await schema.safeParseAsync(data)).error?.issues ?? [];
       const result = { success: false, data, error: { issues: [...others, ...unknown] } };
@@ -144,12 +157,12 @@ export function refuseUnknown(
     const sent = Object.fromEntries(
       Object.entries(c.req.queries()).map(([k, v]) => [k, v.length === 1 ? v[0] : v]),
     );
-    const refusedQuery = await answer(query, sent, runtimeQuery);
+    const refusedQuery = await answer(query, sent, beside.query);
     if (refusedQuery) return refusedQuery;
     if (json && JSON_TYPE.test(c.req.header("content-type") ?? "")) {
       // A body that does not parse is the validator's to refuse.
       const body = await c.req.json().catch(() => undefined);
-      const refusedBody = await answer(json, body, []);
+      const refusedBody = await answer(json, body, [], beside.readOnly);
       if (refusedBody) return refusedBody;
     }
     await next();

@@ -18,6 +18,7 @@ system UnknownInput {
         status: Status
         ship: Address
         others: Address[]
+        margin: int internal = 0
         operation close() { status := closed }
         operation rename(code: string) { code := code }
       }

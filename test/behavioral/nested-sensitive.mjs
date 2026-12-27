@@ -79,6 +79,11 @@ export async function run() {
       }
     })().catch(() => {});
 
+    // The refusal answers every caller alike, so it confirms no masked name.
+    const told = await call(clerk, "POST", "/api/accounts", { label: "x", secretRank: 1, contact: contact(9), id: ORG, score: 1, others: [], nothing: 1 });
+    const codes = Object.fromEntries((await told.json()).errors.map((e) => [e.pointer, e.code]));
+    check("refused: a masked field reads as an unknown one", told.status === 422 && codes["/id"] === "field.read-only" && ["/score", "/others", "/nothing"].every((p) => codes[p] === "field.unknown"), codes);
+
     const id = (await send(admin, "POST", "/api/accounts", { label: "one", secretRank: 770900, contact: contact(1) })).body.id;
     const act = async (op, body) => {
       await new Promise((r) => setTimeout(r, 5));
