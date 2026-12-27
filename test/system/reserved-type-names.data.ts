@@ -307,6 +307,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "URL",
     "URLSearchParams",
     "Uint8Array",
+    "UnroutedEventError",
     "Uppercase",
     "User",
     "UserClaims",
