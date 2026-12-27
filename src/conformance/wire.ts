@@ -11,6 +11,7 @@
 // serves requests and responses, so a `secret` member is `required` in it and
 // `writeOnly`: an answer leaves it out, and one that holds it is wrong.
 
+import { routeAnswering } from "../ir/plan/route-order.js";
 import type { OpenApiDoc } from "./probes.js";
 import type { Exchange } from "./run.js";
 
@@ -29,18 +30,14 @@ function matchOperation(
   method: string,
   path: string,
 ): { template: string; op: Json } | undefined {
-  const segs = path.split("?")[0]!.split("/");
-  // The most literal template first: `/x/by_number/{n}` before `/x/{id}/y`.
-  const literals = (t: string) => t.split("/").filter((p) => !p.startsWith("{")).length;
-  const templates = Object.entries(doc.paths).sort(([a], [b]) => literals(b) - literals(a));
-  for (const [template, item] of templates) {
-    const t = template.split("/");
-    if (t.length !== segs.length) continue;
-    if (!t.every((part, i) => /^\{[^}]+\}$/.test(part) || part === segs[i])) continue;
+  const served = Object.entries(doc.paths).flatMap(([template, item]) => {
     const op = item[method.toLowerCase()];
-    if (op) return { template, op: op as Json };
-  }
-  return undefined;
+    return op ? [{ template, op: op as Json }] : [];
+  });
+  return routeAnswering(served, (r) => ({ method, path: r.template }), {
+    method,
+    path: path.split("?")[0]!,
+  });
 }
 
 /** Check one exchange; answers its violations. */

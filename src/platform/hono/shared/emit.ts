@@ -124,6 +124,7 @@ import {
   type PortSourceRead,
   renderReadPort,
 } from "../../../generator/typescript/emit/read-port.js";
+import type { ExplicitRouterMount } from "../../../generator/typescript/emit/routes.js";
 import {
   type DatasetOrder,
   emitMikroSeeds,
@@ -212,7 +213,7 @@ import { hostedAskedRegistry, hostedClosableRegistry } from "../../../ir/plan/cl
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { callsOtherSystems } from "../../../ir/plan/database-unavailable.js";
-import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
+import { anonymousRoutes, entrySurface, httpEntries } from "../../../ir/plan/entry-surface.js";
 import { servesFiles } from "../../../ir/plan/file-columns.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
@@ -234,6 +235,7 @@ import {
 } from "../../../ir/plan/read-model-notices.js";
 import { hasReadObservers } from "../../../ir/plan/read-observers.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
+import { mountRounds } from "../../../ir/plan/route-order.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { servicePrincipals, usesWithUser } from "../../../ir/plan/service-principals.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
@@ -1848,11 +1850,19 @@ export function generateTypeScriptForContexts(
     const bus = buildContextBusFile(ctx, dispatch.entries);
     out.set(bus.path, bus.content);
   }
-  const explicitRouters: { fn: string; module: string; mountPath: string }[] = [];
-  for (const apiName of system.deployable.serves) {
-    const api = system.sys.apis.find((a) => a.name === apiName);
-    if (!api || api.routes.length === 0) continue;
-    const content = buildExplicitRoutesFile(
+  const servedApis = system.deployable.serves.flatMap(
+    (name) => system.sys.apis.find((a) => a.name === name && a.routes.length > 0) ?? [],
+  );
+  const rounds = mountRounds(
+    servedApis.map((a) => a.routes),
+    (r) => ({ method: r.method, path: `${API_BASE_PATH}${r.path}` }),
+    httpEntries(entrySurface({ deployable: system.deployable, contexts, sys: system.sys })).flatMap(
+      (e) => (e.kind === "explicitRoute" ? [] : [e.trigger]),
+    ),
+  );
+  const explicitRouters: ExplicitRouterMount[] = [];
+  for (const api of servedApis) {
+    const file = buildExplicitRoutesFile(
       api,
       api.routes,
       contexts,
@@ -1861,15 +1871,17 @@ export function generateTypeScriptForContexts(
       emitTrace,
       sentRecords,
       databaseOfContext,
+      (r) => rounds.get(r) ?? 0,
     );
-    if (!content) continue;
-    const slug = lowerFirst(api.name);
-    out.set(apiFiles(api.name).routes, content);
-    explicitRouters.push({
-      fn: `${slug}Routes`,
-      module: apiModules(api.name).routes,
-      mountPath: API_BASE_PATH,
-    });
+    if (!file) continue;
+    out.set(apiFiles(api.name).routes, file.content);
+    for (const router of file.routers) {
+      explicitRouters.push({
+        ...router,
+        module: apiModules(api.name).routes,
+        mountPath: API_BASE_PATH,
+      });
+    }
   }
   // File upload/download wiring: when this deployable hosts a
   // File-bearing aggregate AND binds an objectStore, `createApp` mounts the

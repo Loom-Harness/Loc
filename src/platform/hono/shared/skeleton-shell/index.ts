@@ -17,6 +17,7 @@
 
 import { claimShapes, UUID_PATTERN } from "../../../../generator/_auth/claim-decode.js";
 import { referencedDeleteAnswer } from "../../../../ir/plan/referenced-delete.js";
+import { inMatchOrder } from "../../../../ir/plan/route-order.js";
 import type { TypeIR } from "../../../../ir/types/loom-ir.js";
 import {
   fieldCode,
@@ -62,7 +63,8 @@ export const SHELL_FILES = {
  *  content.  Throws `ShellSchemaError` for a contract schema it cannot render. */
 export function renderNodeShell(input: SkeletonShellInput, pins: BackendPins): SkeletonShell {
   const doc = JSON.parse(input.openapi) as OpenApiDoc;
-  const ops = operationsOf(doc);
+  // `src/routes.ts` mounts them in this order, and the first that fits answers.
+  const ops = inMatchOrder(operationsOf(doc), (o) => o);
   const out = emissionSink("node skeleton shell");
   out.set(SHELL_FILES.packageJson, packageJson(input, pins));
   out.set(SHELL_FILES.tsconfig, TSCONFIG);
