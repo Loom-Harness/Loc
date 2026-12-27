@@ -79,6 +79,25 @@ function predicatedImportSites(
   return sites;
 }
 
+/** The calls that hand a React file the names its templates and walker
+ *  primitives spell as plain text, which its import slots carry as `plain`.
+ *  The last one to go takes the slot option with it. */
+const PLAIN_CEILING = 59;
+const PLAIN_NAME =
+  /(?<!function )\b(?:addImportToMap|addPageImport|addImport|addTypeImport|addMantineImport)\(/g;
+
+function plainNameSites(): string[] {
+  return SURFACES.react.roots.flatMap((root) =>
+    liveSourceFiles(path.join(repoRoot, root)).flatMap((file) =>
+      fs
+        .readFileSync(file, "utf8")
+        .split("\n")
+        .filter((line) => !COMMENT_LINE.test(line))
+        .flatMap((line) => [...line.matchAll(PLAIN_NAME)].map(() => path.relative(repoRoot, file))),
+    ),
+  );
+}
+
 /** Per-root file floors.  A root missing here fails (floor = Infinity).  A root that moved or emptied would scan
  *  nothing. */
 const ROOT_FLOOR: Record<string, number> = {
@@ -110,6 +129,16 @@ describe("hand-predicated import census (M-T9.84)", () => {
         ? `${surface} grew a hand-predicated import (${n} > ${ceiling}). Write the usage through ref(sym) so the import is derived instead of adding a predicate.`
         : `${surface} dropped to ${n} predicated import sites — lower its ceiling to ${n} in this PR.`,
     ).toBe(ceiling);
+  });
+
+  it("react: the names a template spells as plain text equal the ratcheted ceiling", () => {
+    const n = plainNameSites().length;
+    expect(
+      n,
+      n > PLAIN_CEILING
+        ? `react registers another plain name (${n} > ${PLAIN_CEILING}). Write the usage through ref(sym) instead.`
+        : `react dropped to ${n} plain-name sites — lower PLAIN_CEILING to ${n} in this PR.`,
+    ).toBe(PLAIN_CEILING);
   });
 
   it("the detector reaches its target shapes (vacuity guard)", () => {
