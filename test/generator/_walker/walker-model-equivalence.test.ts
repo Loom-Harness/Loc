@@ -258,8 +258,8 @@ describe("WalkerModel adapters answer alike", () => {
   }, 600_000);
 });
 
-/** `x` without the source spans and macro origins the IR carries; the contract
- *  ships none. */
+/** `x` without the source spans and macro origins the IR carries, nor the mark of
+ *  a written `exposed(…)`, which only the mask check reads; the contract ships none. */
 function sourceFree<T>(x: T): T {
   // `exposed(…)` is a mark for the mask check; the contract drops it.
   const dropped = (k: string): boolean => k === "origin" || k === "exposed";

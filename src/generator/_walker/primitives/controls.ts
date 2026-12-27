@@ -259,6 +259,17 @@ export function busyControl(
   return { disabled: both, hasDisabled: both !== undefined, busy, hasBusy: busy !== undefined };
 }
 
+/** The template values of a button that waits for its own write: `busy` on the
+ *  reference pair, whose button is disabled by it, else the pack's `loading`. */
+export function pendingControl(pending: string, disabled: string | undefined, ctx: WalkContext) {
+  const reference = isReferencePair(ctx);
+  return {
+    ...busyControl(reference ? pending : undefined, disabled),
+    loading: pending,
+    hasLoading: !reference,
+  };
+}
+
 /** The client gate of a list page's "New <agg>" link: a caller the create's
  *  `requires` refuses is not offered the form.  The link is known by the testid
  *  the scaffold gives it, so an unfolded page keeps the behaviour. */
@@ -377,9 +388,7 @@ export function emitAction(
     label: actionButtonLabel(ctx, agg, op.name),
     onClick,
     hasOnClick: true,
-    ...busyControl(isReferencePair(ctx) ? `${localVar}.isPending` : undefined, gate?.disabledExpr),
-    loading: `${localVar}.isPending`,
-    hasLoading: true,
+    ...pendingControl(`${localVar}.isPending`, gate?.disabledExpr, ctx),
     testidAttr: testidAttr(call, ctx),
     styleAttr: styleAttr(call, ctx),
     // Action button's visible text (the humanised op) is its accessible name;
@@ -436,9 +445,7 @@ function emitRowAction(
         label,
         onClick: `() => void ${local}.mutateAsync({}).then(() => onDone?.(), showRefusalToast)`,
         hasOnClick: true,
-        ...busyControl(isReferencePair(ctx) ? `${local}.isPending` : undefined, undefined),
-        loading: `${local}.isPending`,
-        hasLoading: true,
+        ...pendingControl(`${local}.isPending`, undefined, ctx),
         testidAttr: " data-testid={testid}",
         styleAttr: "",
         a11yAttr: "",

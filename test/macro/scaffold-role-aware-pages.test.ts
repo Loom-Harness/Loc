@@ -114,8 +114,8 @@ describe("Detail shows derived values (U2)", () => {
     expect(detail).toContain(
       'data-testid="tickets-detail-display"><p className="text-sm leading-relaxed">{ticket.data.display}</p>',
     );
-    expect(detail).toContain(
-      'data-testid="tickets-detail-isOpen"><p className="text-sm leading-relaxed">{(ticket.data.isOpen ? "Yes" : "No")}</p>',
+    expect(detail).toMatch(
+      /data-testid="tickets-detail-isOpen"><p [^>]*>\{\(ticket\.data\.isOpen \? t\("[\w.]+", "Yes"\) : t\("[\w.]+", "No"\)\)\}<\/p>/,
     );
   });
 });

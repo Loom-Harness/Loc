@@ -123,7 +123,7 @@ const CEILINGS: Record<string, number> = {
   // DB/broker failure (no runtime leg injects an outage).  The #3593 wave-2 pins
   // assert elixir's event-log and fold-row tenant scope, RS-48 overflow guards
   // and the union-money arm — per-site predicates that compile cleanly when absent.
-  elixir: 474,
+  elixir: 457,
   "elixir-vanilla": 98,
   feliz: 170,
   flutter: 285,
@@ -211,7 +211,7 @@ describe("string-tier ratchet", () => {
     // Loose on purpose: this count is meant to fall as string assertions are
     // replaced by stronger gates, so the floor only catches a scan that lost
     // most of test/generator.
-    expectReach("string-tier assertions", total, 8900);
+    expectReach("string-tier assertions", total, 8800);
     expect(
       "expect(x).not.toContain(y); expect(x).toMatch(/z/);".match(STRING_ASSERTION),
     ).toHaveLength(2);
