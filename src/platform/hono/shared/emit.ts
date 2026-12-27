@@ -2871,7 +2871,11 @@ export function generateTypeScriptForContexts(
   // setting stops the process before it serves.
   const portFiles = emitPortsRuntime(system.sys, system.deployable, contexts);
   for (const [path, content] of portFiles) out.set(path, content);
-  if (portFiles.size > 0) resourceImports.push(`import "${resourceModule("ports")}";`);
+  if (portFiles.size > 0) {
+    resourceImports.push(`import "${resourceModule("ports")}";`);
+    // For a hand-written adapter: nothing generated imports it.
+    out.set(NODE_FILES.fetchOutside, kitFile("node", NODE_FILES.fetchOutside));
+  }
   // What effect keys start with, where the request-key check or a body reads it.
   if ([...out.values()].some((text) => text.includes('/effect-keys"')))
     out.set(NODE_FILES.effectKeys, renderEffectKeys());

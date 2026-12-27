@@ -1653,6 +1653,9 @@ fields come on top of `MAX_BODY_BYTES`, at their base64 size, so a model that
 allows a 5 MB attachment needs no setting. A proxy in front with a smaller limit
 still refuses first.
 
+`OUTSIDE_FETCH_ALLOW` names the internal hosts an adapter may call for a user
+([Calling an address a user typed in](extern.md#calling-an-address-a-user-typed-in-node)).
+
 ### Proxy CAs (sandboxed builds)
 
 Each generated deployable contains an empty `certs/` directory (with a
