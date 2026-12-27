@@ -31,6 +31,19 @@ export interface RouteRead {
   everyRow: boolean;
 }
 
+/** What a page holds for a slot of the URL that is no text: a `0` and a `false` are given as
+ *  any other value.  A page's own parameter arrives as text, whatever its type. */
+function heldAs(type: TypeIR): "number" | "boolean" | "Decimal" | undefined {
+  const t = type.kind === "optional" ? type.inner : type;
+  if (t.kind !== "primitive") return undefined;
+  if (t.name === "money") return "Decimal";
+  if (t.name === "bool") return "boolean";
+  return ["int", "long", "decimal"].includes(t.name) ? "number" : undefined;
+}
+
+const isGiven = (p: { name: string; type: TypeIR }): string =>
+  heldAs(p.type) ? `${p.name} != null && ${p.name} !== ""` : `!!${p.name}`;
+
 /** The hook a route read binds: `use<OperationId>`. */
 export function routeHookName(operationId: string): string {
   return `use${upperFirst(operationId)}`;
@@ -39,21 +52,6 @@ export function routeHookName(operationId: string): string {
 /** The hook that walks the pages of a paged route and holds every row. */
 export function routeRowsHookName(operationId: string): string {
   return `${routeHookName(operationId)}Rows`;
-}
-
-/** A parameter a page holds as something other than text: a number, a yes/no, or
- *  a `money` amount, which it holds as a `Decimal`. */
-function holdsNoText(type: TypeIR): boolean {
-  const inner = type.kind === "optional" ? type.inner : type;
-  return (
-    inner.kind === "primitive" && ["int", "long", "decimal", "money", "bool"].includes(inner.name)
-  );
-}
-
-/** A `money` parameter, optional or not. */
-function isMoney(type: TypeIR): boolean {
-  const inner = type.kind === "optional" ? type.inner : type;
-  return inner.kind === "primitive" && inner.name === "money";
 }
 
 /** `exports` maps each schema name to the module (`./order`) that exports it;
@@ -67,6 +65,7 @@ export function buildRoutesApiModule(
   const body: string[] = [];
   const needed = new Map<string, Set<string>>();
   let usesSeg = false;
+  let usesDecimal = false;
   for (const r of reads) {
     const paged =
       r.returnType.kind === "genericInstance" && r.returnType.ctor === "paged"
@@ -93,11 +92,13 @@ export function buildRoutesApiModule(
     }
     const signatureOf = (params: RouteRead["params"]): string =>
       params
-        .map((p) =>
-          p.location === "path"
-            ? `${p.name}: ${holdsNoText(p.type) ? "{ toString(): string } | null" : "string"} | undefined`
-            : `${p.name}?: string | number | boolean${isMoney(p.type) ? " | { toString(): string }" : ""} | null`,
-        )
+        .map((p) => {
+          const money = heldAs(p.type) === "Decimal";
+          usesDecimal ||= money;
+          if (p.location === "query")
+            return `${p.name}?: string | number | boolean${money ? " | Decimal" : ""} | null`;
+          return `${p.name}: string${heldAs(p.type) ? ` | ${heldAs(p.type)}` : ""} | undefined`;
+        })
         .join(", ");
     const pathParams = r.params.filter((p) => p.location === "path");
     const queryParams = r.params.filter((p) => p.location === "query");
@@ -105,15 +106,10 @@ export function buildRoutesApiModule(
       const p = pathParams.find((q) => q.wire === w);
       usesSeg = true;
       const value = p ? p.name : w;
-      return `\${pathSegment(${p && holdsNoText(p.type) ? `String(${value})` : value})}`;
+      const held = p && heldAs(p.type);
+      return `\${pathSegment(${held && held !== "number" ? `String(${value})` : value})}`;
     });
-    const enabled =
-      pathParams.length > 0
-        ? // `0` and `false` are values to ask for.
-          pathParams
-            .map((p) => (holdsNoText(p.type) ? `${p.name} != null` : `!!${p.name}`))
-            .join(" && ")
-        : "true";
+    const enabled = pathParams.length > 0 ? pathParams.map(isGiven).join(" && ") : "true";
     const searchOf = (value: (name: string) => string): string =>
       `new URLSearchParams([${queryParams
         .map((p) => `[${JSON.stringify(p.wire)}, ${value(p.name)}] as const`)
@@ -179,6 +175,7 @@ export function buildRoutesApiModule(
   if (body.some((line) => /\bmoneySchema\b/.test(line))) {
     lines.push(`import { moneySchema } from "../lib/schemas";`);
   }
+  if (usesDecimal) lines.push(`import type Decimal from "decimal.js";`);
   for (const [from, names] of [...needed].sort(([a], [b]) => a.localeCompare(b))) {
     lines.push(`import { ${[...names].sort().join(", ")} } from "${from}";`);
   }

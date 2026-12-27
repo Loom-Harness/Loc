@@ -1,6 +1,7 @@
 
 system W {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S { context C {
     enum Priority { Low, High }
     aggregate Ticket is timestamped, attributed, optimisticallyConcurrent {

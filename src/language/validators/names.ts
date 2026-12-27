@@ -70,6 +70,7 @@ import {
   type Model,
   type NameRef,
 } from "../generated/ast.js";
+import { originOf } from "../macro-origin.js";
 import { stdFunctions } from "../stdlib.js";
 import { typingFor } from "../typing/shared.js";
 import { modelContents } from "./model-contents.js";
@@ -291,9 +292,11 @@ function unboundHere(node: AstNode): boolean {
  *  constructor or built-in answers, though something of that name is declared
  *  elsewhere (a field of another aggregate, a parameter).  A name that stands
  *  for something in this scope which cannot be called is
- *  `loom.unknown-name#not-callable`'s. */
+ *  `loom.unknown-name#not-callable`'s, and a macro's copy of an expression is
+ *  judged where the author wrote it. */
 function callsNothing(node: AstNode): boolean {
   const chain = node.$container;
+  if (originOf(node)) return false;
   if (!isNameRef(node) || MAGIC_NAMES.has(node.name) || !isPostfixChain(chain)) return false;
   const call = chain.suffixes[0];
   if (node.$containerProperty !== "head" || !isCallSuffix(call)) return false;

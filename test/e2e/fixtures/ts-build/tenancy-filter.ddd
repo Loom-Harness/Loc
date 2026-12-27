@@ -8,6 +8,7 @@
 // requireCurrentUser import end-to-end.
 system Tenancy {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     context Ledger has handlers {

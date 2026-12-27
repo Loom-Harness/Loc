@@ -29,7 +29,7 @@ import {
   upperFirst,
 } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { coerceMoneyStateInit, usesDecimalBinding } from "../../_expr/js-intrinsics.js";
+import { usesDecimalBinding } from "../../_expr/js-intrinsics.js";
 import { forbiddenTexts } from "../../_frontend/auth-ui.js";
 import {
   type AggregateNames,
@@ -61,7 +61,11 @@ import {
 } from "../../_walker/render-primitive.js";
 import { collectStoreReads, storeReservedNames } from "../../_walker/shared/store-reads.js";
 import type { DataBinding } from "../../_walker/target.js";
-import { renderActionHandlers, renderActionMutationArg } from "../../_walker/walker-core.js";
+import {
+  awaitingActions,
+  renderActionHandlers,
+  renderActionMutationArg,
+} from "../../_walker/walker-core.js";
 import {
   emptyWalkerModel,
   operationNameSuffix,
@@ -94,6 +98,7 @@ import {
   unshadowShell,
 } from "./shadowing.js";
 import { indentJsx } from "./shared/args.js";
+import { reactStateSetter } from "./state-setter.js";
 import { CLOCK_READ_JS, tsxTarget } from "./tsx-target.js";
 
 /** Map each aggregate-typed param to its aggregate name, so the
@@ -347,6 +352,7 @@ function renderPageModule(
     i18nPrefix,
     navGates,
     storeReserved,
+    awaitingActions(actions),
   );
   // Page-derived bindings → hoisted `useMemo` computeds, in declaration
   // order (a derived may reference state, params, and EARLIER derived).
@@ -382,6 +388,7 @@ function renderPageModule(
       derivedNames: new Set(seenDerived),
       storeReserved,
       usedStores: storeUses,
+      ...(cells ? { i18nPrefix } : {}),
       authUi: false,
       usesState: false,
       usesCurrentUser: false,
@@ -414,6 +421,7 @@ function renderPageModule(
       // Store selector locals — a Zustand selector returns a new value when the
       // store cell changes, so the memo must depend on it or it goes stale.
       ...storeReads.map((r) => storeMemberLocal(r.store, r.member, storeReserved)),
+      ...localeDep(d.expr, cells ? i18nPrefix : undefined, imports),
     ].sort();
     derivedLines += `  const ${d.name} = useMemo(() => ${exprStr}, [${[...new Set(deps)].join(", ")}]);\n`;
     seenDerived.add(d.name);
@@ -436,6 +444,7 @@ function renderPageModule(
       ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
       imports,
       pack,
+      ...(cells ? { i18nPrefix } : {}),
       paramNames,
       usedParams,
       usesNavigate,
@@ -571,6 +580,9 @@ function renderPageModule(
   // block is serialized on the next line.  Which is why the form wiring runs
   // here rather than further down with the rest of the page assembly.
   if (needsPackChromeT(form.moduleScope)) addImportToMap(imports, I18N_MODULE, "t");
+  if (cells && i18nPrefix && state.some((f) => holdsText(f.init))) {
+    addImportToMap(imports, I18N_MODULE, "t");
+  }
   // The forbidden view reads its text through `t` under i18n.
   if (requires && i18nPrefix) addImportToMap(imports, I18N_MODULE, "t");
   // Drain the walked body's react-hook imports (a hoisted DataGrid child needs
@@ -582,6 +594,11 @@ function renderPageModule(
   // absorbed here rather than serialized beside the shell's own line.  See
   // `takeDecimalImport`.
   const packDeclaresDecimal = takeDecimalImport(imports);
+  // An action reads the loaded record too, so it is declared below the guard
+  // that narrows it; the hooks of the ones that await stay above it.
+  const pending = pendingReadGuard(dataBindings);
+  let actionRuns = "";
+  if (pending) ({ actionRuns, actionLines } = liftActionRuns(actionLines, imports));
   // One default-import line per user component
   // referenced in the body, sorted alphabetically.
   const userComponentImports = [...usedUserComponents]
@@ -685,7 +702,14 @@ function renderPageModule(
   const reactImport =
     reactSpecifiers.length > 0 ? `import { ${reactSpecifiers.join(", ")} } from "react";\n` : "";
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
-  const scope = { paramNames, usedParams, usedStores: storeUses, storeReserved, model };
+  const scope = {
+    paramNames,
+    usedParams,
+    usedStores: storeUses,
+    storeReserved,
+    model,
+    ...(cells && i18nPrefix !== undefined ? { i18nPrefix } : {}),
+  };
   const stateLines = effectiveUsesState
     ? state.map((f) => `  ${renderUseState(f, pack, session, cells, scope)}\n`).join("")
     : "";
@@ -758,11 +782,8 @@ function renderPageModule(
   const moduleDecls = (hoistedModuleDecls ?? []).join("\n");
   // Everything below the import block, assembled FIRST so the decimal.js
   // import can be decided by scanning it — see `decimalImportFor`.
-  // An action reads the loaded record too, so it is declared below the guard
-  // that narrows it.
-  const pending = pendingReadGuard(dataBindings);
   const tail = pending
-    ? `${titleEffect}${route.guard}${gate.guard}${pending}${actionLines}`
+    ? `${actionRuns}${titleEffect}${route.guard}${gate.guard}${pending}${actionLines}`
     : `${actionLines}${titleEffect}${route.guard}${gate.guard}`;
   const belowImports = `${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${pageName}() {
@@ -1217,6 +1238,7 @@ function renderComponentModule(
     i18nPrefix,
     navGates,
     storeReserved,
+    awaitingActions(actions),
   );
   // Component-derived bindings → hoisted `useMemo` computeds (same as the
   // page shell). Body refs resolve to the bare const via `derivedNames`.
@@ -1242,6 +1264,7 @@ function renderComponentModule(
       derivedNames: new Set(seenDerived),
       storeReserved,
       usedStores: storeUses,
+      ...(cells ? { i18nPrefix } : {}),
       authUi: false,
       usesState: false,
       usesCurrentUser: false,
@@ -1274,6 +1297,7 @@ function renderComponentModule(
       // Store selector locals — a Zustand selector returns a new value when the
       // store cell changes, so the memo must depend on it or it goes stale.
       ...storeReads.map((r) => storeMemberLocal(r.store, r.member, storeReserved)),
+      ...localeDep(d.expr, cells ? i18nPrefix : undefined, imports),
     ].sort();
     derivedLines += `  const ${d.name} = useMemo(() => ${exprStr}, [${[...new Set(deps)].join(", ")}]);\n`;
     seenDerived.add(d.name);
@@ -1292,6 +1316,7 @@ function renderComponentModule(
       ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
       imports,
       pack,
+      ...(cells ? { i18nPrefix } : {}),
       paramNames,
       usedParams,
       usesNavigate,
@@ -1389,8 +1414,16 @@ function renderComponentModule(
   // See the page renderer above: a pack fragment's chrome binds `t` in this
   // file, and the import block is rendered on the next line.
   if (needsPackChromeT(form.moduleScope)) addImportToMap(imports, I18N_MODULE, "t");
+  if (cells && i18nPrefix && state.some((f) => holdsText(f.init))) {
+    addImportToMap(imports, I18N_MODULE, "t");
+  }
   const bodyReactSpecifiers = takeReactSpecifiers(imports);
   const packDeclaresDecimal = takeDecimalImport(imports);
+  // An action reads the loaded record too, so it is declared below the guard
+  // that narrows it; the hooks of the ones that await stay above it.
+  const pending = pendingReadGuard(dataBindings);
+  let actionRuns = "";
+  if (pending) ({ actionRuns, actionLines } = liftActionRuns(actionLines, imports));
   // Components don't have routes — useNavigate/Link still legal in
   // a component subtree (e.g. Button(to:) inside).
   const routerSpecifiers: string[] = [];
@@ -1464,13 +1497,17 @@ function renderComponentModule(
     if (isSlotShape(p.type)) {
       return "ReactNode";
     }
-    // A live pack types the callback by its declared argument.
-    if (actionShape(p.type) && !isBuiltinFrozenPack(pack.manifest.name)) {
-      return paramPropTsType(p, aggregatesByName, dtoImports, valueObjects);
+    const action = actionShape(p.type);
+    // A live pack types the callback by its declared argument, and the control
+    // that starts it waits with it (`busy`).
+    if (action && cells) {
+      dtoImports.set("ActionHandler", "../platform/use-action");
+      return action.arg
+        ? `ActionHandler<[arg: ${componentPropTsType(action.arg, aggregatesByName, dtoImports, valueObjects)}]>`
+        : "ActionHandler";
     }
     // `action` / `action(Order)` → void callback (Tier 2); the arg
     // maps by the same wire-DTO rule as a data param.
-    const action = actionShape(p.type);
     if (action) {
       if (action.arg?.kind === "entity" && aggregatesByName.has(action.arg.name)) {
         dtoImports.set(`${action.arg.name}Response`, `../api/${lowerFirst(action.arg.name)}`);
@@ -1502,7 +1539,14 @@ function renderComponentModule(
   });
   if (usesChildren) propLines.push(`  children?: ReactNode;`);
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
-  const scope = { paramNames, usedParams, usedStores: storeUses, storeReserved, model };
+  const scope = {
+    paramNames,
+    usedParams,
+    usedStores: storeUses,
+    storeReserved,
+    model,
+    ...(cells && i18nPrefix !== undefined ? { i18nPrefix } : {}),
+  };
   const stateLines = compUsesState
     ? state.map((f) => `  ${renderUseState(f, pack, session, cells, scope)}\n`).join("")
     : "";
@@ -1552,10 +1596,9 @@ function renderComponentModule(
   // the page shell's `belowImports` contract, applied here for the same reason
   // (a `Decimal` can come from a cast or an intrinsic, not just a money state
   // field, and only the rendered text knows).
-  const pending = pendingReadGuard(dataBindings);
   const belowImports = `${propsType}${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${name}(${propDestructure}) {
-${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${stateLines}${derivedLines}${apiHookDecls}${pending}${actionLines}  return (
+${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${stateLines}${derivedLines}${apiHookDecls}${actionRuns}${pending}${actionLines}  return (
     ${indentJsx(tsx, "    ")}
   );
 }
@@ -1712,6 +1755,27 @@ function collectExprRefs(expr: ExprIR, out: Set<string>): void {
   });
 }
 
+/** Split the hook of each action that awaits off its handler, so the handler can
+ *  stand below an early return: `const __saveRun__0 = useActionRun();` above it
+ *  and `const save = __saveRun__0(async () => …)` below. */
+function liftActionRuns(
+  source: string,
+  imports: Map<string, Set<string>>,
+): { actionRuns: string; actionLines: string } {
+  let actionRuns = "";
+  const actionLines = source.replace(
+    /^( *)const (\w+) = useAction\(/gm,
+    (_line, indent: string, name: string) => {
+      const run = `__${name}Run__0`;
+      actionRuns += `${indent}const ${run} = useActionRun();\n`;
+      return `${indent}const ${name} = ${run}(`;
+    },
+  );
+  if (actionRuns)
+    for (const names of imports.values()) if (names.delete("useAction")) names.add("useActionRun");
+  return { actionRuns, actionLines };
+}
+
 /** What the page does about the reads its elements do not answer for
  *  (`DataBinding.waits`): an action needs the answer, so the page is shown once it
  *  is there; and a failed read that nothing on the page tests shows its message. */
@@ -1762,24 +1826,43 @@ function renderUseState(
   cells: StateTypes | undefined,
   scope: InitScope,
 ): string {
-  const setter = "set" + field.name[0]!.toUpperCase() + field.name.slice(1);
+  const setter = reactStateSetter(field.name);
   const tsType = cells ? cells.cell(field) : stateTypeAsTsString(field.type);
-  const init = coerceMoneyStateInit(
-    field.type,
+  const init =
     field.init !== undefined
       ? renderInitExpr(field.init, pack, session, scope)
-      : zeroValueForType(field.type),
-  );
+      : zeroValueForType(field.type);
   return `const [${field.name}, ${setter}] = useState<${tsType}>(${init});`;
+}
+
+/** A memo that holds a translated text reads it again after a locale switch. */
+function localeDep(
+  expr: ExprIR,
+  i18nPrefix: string | undefined,
+  imports: Map<string, Set<string>>,
+): readonly string[] {
+  if (i18nPrefix === undefined || !holdsText(expr)) return [];
+  addImportToMap(imports, I18N_MODULE, "getLocale");
+  return ["getLocale()"];
+}
+
+/** Whether an expression reads the translation runtime. */
+function holdsText(expr: ExprIR | undefined): boolean {
+  let found = false;
+  walkExprDeep(expr, (e) => {
+    if (e.kind === "modelText") found = true;
+  });
+  return found;
 }
 
 /** What a state initializer can read from the page around it: a route
  *  parameter and a store field.  A read of either records onto the shell's own
  *  sets, so the shell declares what the initializer names.  `model` tells a value
- *  object's construction from a component's. */
+ *  object's construction from a component's; `i18nPrefix` is set where a text is
+ *  translated. */
 type InitScope = Pick<
   WalkContext,
-  "paramNames" | "usedParams" | "usedStores" | "storeReserved" | "model"
+  "paramNames" | "usedParams" | "usedStores" | "storeReserved" | "model" | "i18nPrefix"
 >;
 
 /** Render a state-field initializer ExprIR as a JS expression string.  Reuses
@@ -1795,6 +1878,7 @@ function renderInitExpr(
     target: tsxTarget,
     imports: new Map(),
     pack,
+    ...(scope.i18nPrefix !== undefined ? { i18nPrefix: scope.i18nPrefix } : {}),
     paramNames: scope.paramNames,
     usedParams: scope.usedParams,
     usedStores: scope.usedStores,

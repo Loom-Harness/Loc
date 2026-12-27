@@ -1,7 +1,7 @@
 {{#if hasColumns}}<Table{{#if sticky}} containerClassName="md:max-h-[80vh]"{{/if}}{{{testidAttr}}}>
 {{indent}}<TableHeader{{#if sticky}} className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-background"{{/if}}>
 {{headIndent}}<TableRow>
-{{#each columns}}{{../rowIndent}}<TableHead>{{{this.header}}}</TableHead>
+{{#each columns}}{{../rowIndent}}<TableHead{{#if this.ariaSortAttr}}{{{this.ariaSortAttr}}}{{/if}}>{{{this.header}}}</TableHead>
 {{/each}}{{headIndent}}</TableRow>
 {{indent}}</TableHeader>
 {{indent}}<TableBody{{#if striped}} className="[&>tr:nth-child(even):not(:hover)]:bg-muted/40"{{/if}}>

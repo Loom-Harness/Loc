@@ -26,6 +26,7 @@ import type { RealtimeStreamCredential } from "../../ir/util/realtime-rooms.js";
 import { snake } from "../../util/naming.js";
 import { noticeType } from "../../util/read-model-notice.js";
 import { groupedOperands } from "../_expr/grouping.js";
+import { sourceText } from "../_i18n/source-text.js";
 import type { LoadedPack } from "../_packs/loader.js";
 
 /** The realtime SSE client — one EventSource against the backend's
@@ -269,6 +270,14 @@ function renderMessageExpr(
       // itself is always defined, so only the hops PAST the first need `?.`.
       const chain = path.map((m, i) => (i === 0 ? `.${m}` : `?.${m}`)).join("");
       return `String(event${chain} ?? "")`;
+    }
+    case "modelText": {
+      const values = (e.values ?? []).map(
+        (v) => `${v.name}: ${renderMessageExpr(v.expr, bind, bare)}`,
+      );
+      const args = [JSON.stringify(e.key), JSON.stringify(sourceText(e.key, e.defaultText))];
+      if (values.length > 0) args.push(`{ ${values.join(", ")} }`);
+      return `t(${args.join(", ")})`;
     }
     case "paren":
       return `(${renderMessageExpr(e.inner, bind, bare)})`;

@@ -12,6 +12,7 @@
 system PerTenantJob {
   roles { clerk }
   user { id: string  tenantId: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Books {
     permissions { found }

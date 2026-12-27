@@ -40,6 +40,7 @@ system P {
     }
   }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   api DApi has routes(of: D)

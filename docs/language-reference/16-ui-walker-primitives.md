@@ -24,11 +24,11 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Group | Primitive | Positional slots | Named args | Notes |
 |---|---|---|---|---|
 | Layout | `Stack`, `Group`, `Empty`, `Tabs`, `Breadcrumbs`, `KeyValueRow` | container (`Empty`: 1 — message; `KeyValueRow`: 2 — label, value) | — | `Tabs` owns `Tab { <label>, …children }` |
-| Layout | `Grid` | container | `cols` | |
+| Layout | `Grid` | container | `cols` | on React with `shadcn`: without `cols` one column on a phone, two on a tablet, three on a desktop; the items of a `For` are cells of the grid |
 | Layout | `Container` | container | `size` | |
 | Layout | `Card` | container | `variant`, `shadow` | |
 | Layout | `Paper` | container | `padding` | |
-| Layout | `Toolbar` | container | `label` | `role="toolbar"` + accessible name |
+| Layout | `Toolbar` | container | `label` | `role="toolbar"` + accessible name; on React with `shadcn` it wraps, and one of controls alone keeps them together instead of spreading them |
 | Layout | `Section` | container | `id` | `<section id>` — anchor target, `region` landmark |
 | Layout | `Sticky` | container | `top` | `position: sticky` wrapper |
 | Layout | `Divider` | 0 | `label` | `role="separator"` |
@@ -613,20 +613,23 @@ ui WebApp has pages(of: [CoreApi]), home { }
 <RouterLink to={`/project/${ row.project }`}><RefLabel path="/project/" id={ row.project }><IdValue id={ row.project } /></RefLabel></RouterLink>
 ```
 
-`FileLink { a.attachment }` is a native download anchor over a `File` value (`{ url, key, contentType, size }`), null-guarded for `File?`:
+`FileLink { a.attachment }` is a native download anchor over a `File` value (`{ url, key, contentType, size, name? }`), null-guarded for `File?`. Its text is `label:` when there is one, else the file's own name, else "Download"; the browser saves the file under its own name. `label:` renders on the reference pair and is refused elsewhere (`loom.target-frozen-unsupported`); a frozen target shows the key:
 
 ```ddd
 page Doc(id: Attachment id) {
   route: "/docs/:id"
   body: QueryView { of: DocsApi.getAttachmentById(id: id), single: true,
-    data: a => Stack { Heading { a.title, level: 2 }, FileLink { a.attachment } } }
+    data: a => Stack { Heading { a.title, level: 2 }, FileLink { a.attachment }, FileLink { a.attachment, label: "Signed copy" } } }
 }
 ```
 
 ```tsx
 // react
 {attachment.data.attachment ? (
-  <a href={attachment.data.attachment.url} download>{attachment.data.attachment.key}</a>
+  <a href={attachment.data.attachment.url} download={attachment.data.attachment.name ?? true}>{attachment.data.attachment.name ?? t("chrome.download", "Download")}</a>
+) : <span>—</span>}
+{attachment.data.attachment ? (
+  <a href={attachment.data.attachment.url} download={attachment.data.attachment.name ?? true}>{t("Web.Doc.fileLinkLabel.…", "Signed copy")}</a>
 ) : <span>—</span>}
 ```
 

@@ -1,3 +1,0 @@
-{
-  "test/generator/elixir/operation-button-gate.test.ts#dff36768ce :: ir-differs": {"n": 2, "why": "calls that answer nothing, such as an operation, `toast` or `navigate` (never): the IR, which has no type for \"no value\", carries its string placeholder"}
-}
