@@ -177,6 +177,8 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { portRowTypes } from "../../../generator/typescript/marked-rows.js";
 import {
+  integerFunctions,
+  renderIntegers,
   renderStoredNumbers,
   storedNumberFunctions,
   TS_NUMERIC,
@@ -3007,6 +3009,8 @@ export function generateTypeScriptForContexts(
 
   const storedNumbers = new Set([...out.values()].flatMap(storedNumberFunctions));
   if (storedNumbers.size > 0) out.set(NODE_FILES.storedNumbers, renderStoredNumbers(storedNumbers));
+  const integers = new Set([...out.values()].flatMap(integerFunctions));
+  if (integers.size > 0) out.set(NODE_FILES.integers, renderIntegers(integers));
 
   // A typed api client reading a callee's money imports the schema helper too.
   const projectUsesMoney =

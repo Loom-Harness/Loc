@@ -131,6 +131,7 @@ export const NODE_FILES = {
   decimalSetup: "platform/lib/decimal-setup.ts",
   errors: "kernel/errors.ts",
   storedNumbers: "kernel/stored-numbers.ts",
+  integers: "kernel/integers.ts",
   problemParamsType: "kernel/problem-params.ts",
   kernelEvents: "kernel/events.ts",
   kernelIds: "kernel/ids.ts",

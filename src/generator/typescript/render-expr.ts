@@ -19,12 +19,7 @@ import type { MoneyOp } from "../../util/money-algebra.js";
 import { escapeTsIdent, lowerFirst, workflowFnCamel } from "../../util/naming.js";
 import { escapeTargetFieldMember, escapeTargetMember } from "../../util/target-identifiers.js";
 import { DURATION_UNIT_MS } from "../../util/temporal.js";
-import {
-  checkedBinaryKind,
-  checkedUnaryKind,
-  type IntegralKind,
-  NODE_INT_RANGE,
-} from "../_expr/checked-int.js";
+import { checkedBinaryKind, checkedUnaryKind, type IntegralKind } from "../_expr/checked-int.js";
 import { nullishOperand } from "../_expr/coalesce.js";
 import { tsCodePointLength } from "../_expr/code-point.js";
 import { collectionReceiver, jsCollectionRenderers } from "../_expr/js-collection-ops.js";
@@ -1018,13 +1013,12 @@ function renderMoneyOp(left: string, right: string, op: MoneyOp, ctx: TsRenderCo
 /** Range-check an integer `+ - *` result (RS-48).  `int` is bounded at int32;
  *  `long` at the declared safe-integer ceiling, past which a JS `number` has
  *  already lost precision — so an overflowing product is caught, never rounded.
- *  Self-contained (an inline arrow) so no file needs a helper import; it
- *  throws the `DomainError` every generated router already catches, carrying
- *  the arithmetic-overflow class code its answer names. */
+ *  `kernel/integers.ts` holds the checks; they throw the `DomainError` every
+ *  generated router already catches, carrying the arithmetic-overflow class
+ *  code its answer names. */
 function tsCheckedInt(expr: string, kind: IntegralKind | null): string {
   if (kind === null) return expr;
-  const { min, max } = NODE_INT_RANGE[kind];
-  return `((__v: number): number => { if (__v < ${min} || __v > ${max}) throw ${T.DomainError}.arithmeticOverflow(); return __v; })(${expr})`;
+  return `${kind === "int" ? T.checkedInt : T.checkedLong}(${expr})`;
 }
 
 /** `datetime ==/!= datetime` by instant (B-13), or null to fall through.

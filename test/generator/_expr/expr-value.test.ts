@@ -37,6 +37,7 @@ import { renderCsExpr } from "../../../src/generator/dotnet/render-expr.js";
 import { renderJavaExpr } from "../../../src/generator/java/render-expr.js";
 import { NUMERIC_PY } from "../../../src/generator/python/emit/numeric.js";
 import { renderPyExpr } from "../../../src/generator/python/render-expr.js";
+import { renderIntegers } from "../../../src/generator/typescript/numeric-codec.js";
 import { renderTsExpr } from "../../../src/generator/typescript/render-expr.js";
 import {
   type Expected,
@@ -147,23 +148,33 @@ class NodeDomainError extends Error {
   }
 }
 
+/** The emitted `kernel/integers.ts`, with its annotations dropped so it runs as plain JS. */
+function nodeIntegers(): Record<"checkedInt" | "checkedLong", (value: number) => number> {
+  const js = spellMarkers(renderIntegers(new Set(["checkedInt", "checkedLong"])))
+    .replaceAll("export function", "function")
+    .replaceAll("(value: number): number", "(value)");
+  return new Function("DomainError", `${js}\nreturn { checkedInt, checkedLong };`)(NodeDomainError);
+}
+
 function runNode(rows: readonly ValueRow[], Decimal: unknown): Map<string, Raw> {
   const out = new Map<string, Raw>();
+  const { checkedInt, checkedLong } = nodeIntegers();
   for (const row of rows) {
     const names = Object.keys(row.params);
-    // The RS-48 range guard is a typed arrow; drop its annotations so the
-    // expression runs as plain JS, and bind the `DomainError` it throws.
-    const code = spellMarkers(renderTsExpr(row.expr)).replace(
-      /\(__v: number\): number =>/g,
-      "(__v) =>",
-    );
+    const code = spellMarkers(renderTsExpr(row.expr));
     try {
-      const fn = new Function("Decimal", "DomainError", ...names, `return (${code});`);
+      const fn = new Function(
+        "Decimal",
+        "checkedInt",
+        "checkedLong",
+        ...names,
+        `return (${code});`,
+      );
       const args = names.map((k) => {
         const prm = row.params[k]!;
         return new Function("Decimal", `return (${nodeInput(prm.type, prm.value)});`)(Decimal);
       });
-      const v: unknown = fn(Decimal, NodeDomainError, ...args);
+      const v: unknown = fn(Decimal, checkedInt, checkedLong, ...args);
       if (typeof v === "string") out.set(row.id, { type: "str", raw: JSON.stringify(v) });
       else if (typeof v === "boolean") out.set(row.id, { type: "bool", raw: String(v) });
       else if (typeof v === "number") out.set(row.id, { type: "num", raw: String(v) });
