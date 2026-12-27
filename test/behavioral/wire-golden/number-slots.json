@@ -186,12 +186,12 @@
     {
       "seq": 19,
       "method": "POST",
-      "path": "/api/bills/{id}/bare",
+      "path": "/api/bills/{id}/settle",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Bill {id} not found",
-        "instance": "/api/bills/{id}/bare",
+        "instance": "/api/bills/{id}/settle",
         "params": {
           "type": "C.Bill"
         },
@@ -203,12 +203,12 @@
     {
       "seq": 20,
       "method": "POST",
-      "path": "/api/bills/{id}/bare",
+      "path": "/api/bills/{id}/settle",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Bill {id} not found",
-        "instance": "/api/bills/{id}/bare",
+        "instance": "/api/bills/{id}/settle",
         "params": {
           "type": "C.Bill"
         },
@@ -220,12 +220,12 @@
     {
       "seq": 21,
       "method": "POST",
-      "path": "/api/bills/{id}/bare",
+      "path": "/api/bills/{id}/settle",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Bill {id} not found",
-        "instance": "/api/bills/{id}/bare",
+        "instance": "/api/bills/{id}/settle",
         "params": {
           "type": "C.Bill"
         },
