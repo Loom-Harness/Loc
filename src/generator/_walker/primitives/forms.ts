@@ -32,7 +32,6 @@ import { clientPrefilled, formFieldSpec, operationFormSpec } from "../../_fronte
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
 import { instancePageRoute } from "../../_frontend/workflow-landing.js";
-import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
 import {
@@ -57,7 +56,8 @@ import {
   paramLabelOwner,
   workflowRunModelText,
 } from "../model-text-sites.js";
-import { opGateFor, opRequiresClientGate } from "../op-gate.js";
+import { opGateFor, opRequiresClientGate, opTriggerShown } from "../op-gate.js";
+import { isReferencePair } from "../reference-pair.js";
 import { renderFormField } from "../render-form-field.js";
 import {
   addImport,
@@ -590,11 +590,6 @@ interface FieldArraySpec {
  *  frontend and pack; a frozen one keeps its pre-selected first value). */
 function blanksEnums(ctx: WalkContext): boolean {
   return isReferencePair(ctx);
-}
-
-/** Whether the walk renders React on a live pack. */
-function isReferencePair(ctx: WalkContext): boolean {
-  return ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
 }
 
 function prepareFormFields(
@@ -1245,6 +1240,7 @@ function emitFormOfOperation(
           recordType: `${agg.name}Response`,
         }
       : {}),
+    record: emitExpr(receiver, ctx),
     gate,
     ...renderFormResult(ctx, namedArgValue(call, "onResult")),
   });
@@ -1483,7 +1479,7 @@ export function emitModal(
       recordVar = st.recordVar;
       gate = st.gate;
       opState = st;
-      clientGate = opRequiresClientGate(st.op, ctx);
+      clientGate = opTriggerShown(st.op, st.record, ctx);
       break;
     }
   }

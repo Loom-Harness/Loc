@@ -1013,6 +1013,8 @@ export interface OperationFormState extends FormStateBase {
    *  `<Agg>Response`) — the `record` prop annotation.  Present iff
    *  `recordVar` is. */
   recordType?: string;
+  /** The loaded record the form acts on, as the page names it. */
+  record?: string;
   /** Present iff the operation carries a `when` state gate — the trigger
    *  queries the backend's `GET /{id}/can_<op>` companion and is disabled
    *  while it answers `allowed: false`.  Absent ⇒ no probe query, output
