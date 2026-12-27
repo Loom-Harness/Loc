@@ -1,3 +1,0 @@
-{
-  "test/behavioral/long-ui.ddd :: ir-differs": {"n": 7, "why": "the builder calls of the frame the `home` macro writes (Frame / Nav / NavSection / Group / Anchor / LocaleSwitcher) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"}
-}

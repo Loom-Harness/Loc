@@ -1,3 +1,0 @@
-{
-  "test/generator/react/long-page.test.ts#01e413b563 :: ir-differs": {"n": 3, "why": "the page's builder calls (Stack / Text) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"}
-}
