@@ -30,6 +30,7 @@ export async function reactCompileProbe(page, origin) {
     due: "2031-05-02T10:00:00.000Z",
     price: "12.50",
     n: 3,
+    note: "glaze",
   });
 
   // `now()`, `today()` and datetime arithmetic.
@@ -47,6 +48,12 @@ export async function reactCompileProbe(page, origin) {
   // A read whose argument is the clock keeps one key for the life of the page.
   await page.waitForTimeout(1000);
   if (reads !== 1) why.push(`clock: the read ran ${reads} times, want 1`);
+
+  // Orderings over optional datetimes, dates and texts.
+  await page.goto(`${origin}/absent`);
+  await say("present-string", "before", "absent");
+  for (const id of ["datetime", "datetimes", "dates", "strings", "state"])
+    await say(`absent-${id}`, "no", "absent");
 
   // Money arithmetic, and a number field bound to money (a page and a component).
   const typed = async (id, text) => {
@@ -141,8 +148,11 @@ export async function reactCompileProbe(page, origin) {
   await say("name-row", "row", "names");
   await page.getByTestId("name-go").click();
   await say("name-back", "Back", "names");
-  await page.goto(`${origin}/button`);
-  await say("name-page", "a page", "names");
+  for (const via of ["name-go-page", "name-link-page"]) {
+    await page.goto(`${origin}/names`);
+    await page.getByTestId(via).click();
+    await say("name-page", "a page", via);
+  }
 
   // A table over a projection's rows.
   await page.goto(`${origin}/titles`);

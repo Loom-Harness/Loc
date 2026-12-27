@@ -4224,6 +4224,7 @@ export function provSiteFor(
   valueNode: Expression | undefined,
   stmt: AstNode,
   env: Env,
+  exprText = cstText(valueNode),
 ): ProvSite | undefined {
   const hit = resolveProvenancedProperty(path, env);
   if (!hit) return undefined;
@@ -4231,7 +4232,6 @@ export function provSiteFor(
   const start = cst?.offset ?? 0;
   const span = { start, end: start + (cst?.length ?? 0) };
   const docPath = AstUtils.getDocument(stmt).uri.path;
-  const exprText = cstText(valueNode);
   return {
     snapshotId: snapshotIdFor({ type: hit.type, field: hit.prop.name, exprText }),
     target: { type: hit.type, field: hit.prop.name },

@@ -76,6 +76,7 @@ export async function uploadTimeProbe(browser, origin) {
       why.push(`editing the title changed ${at} from ${stamped} to ${edited[at]}`);
     }
   }
+
   // `label:` replaces the name; a file stored without a name reads "Download".
   const reads = async (testid) => page.getByTestId(testid).innerText({ timeout: 10_000 }).catch((e) => String(e));
   await page.goto(`${origin}/programme/${id}`);
