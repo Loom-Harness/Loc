@@ -107,16 +107,16 @@ export function latestPerWorkflow(runs) {
 /**
  * The jobs of a run, with a job that its own time limit cut off as `timed_out`.
  * GitHub ends such a job `cancelled`, like one a newer run or a person stopped; it
- * is told apart by having run for exactly a `timeout-minutes` of its workflow.
+ * is told apart by having run for exactly a `timeout-minutes` of its workflow, or
+ * for the 360 minutes GitHub allows a job that sets none.
  * @template {{ name: string, conclusion: string | null, started_at?: string | null, completed_at?: string | null }} J
  * @param {readonly J[]} jobs
  * @param {string} workflow  the workflow file's text
  * @returns {J[]}
  */
 export function withTimeouts(jobs, workflow) {
-  const limits = [...workflow.matchAll(/^\s*timeout-minutes:\s*(\d+)\s*(?:#.*)?$/gm)].map(
-    (m) => Number(m[1]) * 60,
-  );
+  const written = [...workflow.matchAll(/^\s*timeout-minutes:\s*(\d+)\s*(?:#.*)?$/gm)];
+  const limits = [360, ...written.map((m) => Number(m[1]))].map((minutes) => minutes * 60);
   return jobs.map((job) => {
     if (job.conclusion !== "cancelled" || !job.started_at || !job.completed_at) return job;
     const ran = (Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000;

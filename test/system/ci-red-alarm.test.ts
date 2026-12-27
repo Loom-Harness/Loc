@@ -270,11 +270,14 @@ it("a time limit is told from the workflow's own numbers", () => {
   });
   const yml = "jobs:\n  a:\n    timeout-minutes: 5\n  b:\n    timeout-minutes: 80 # slow\n";
   const verdict = (seconds: number) => withTimeouts([job(seconds)], yml)[0]!.conclusion;
-  expect([299, 300, 316, 390, 4799, 4816].map(verdict)).toEqual([
+  expect([299, 300, 316, 390, 4799, 4816, 21_599, 21_620].map(verdict)).toEqual([
+    // 21 600 s is GitHub's own limit, which no workflow writes down.
     "cancelled",
     "timed_out",
     "timed_out",
     "cancelled",
+    "cancelled",
+    "timed_out",
     "cancelled",
     "timed_out",
   ]);
