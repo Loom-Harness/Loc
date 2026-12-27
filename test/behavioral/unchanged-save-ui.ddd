@@ -45,6 +45,31 @@ system UnchangedSave {
         pricesO: Price[]?
         derived display: string = title
       }
+      // Started with its optional fields left blank.
+      workflow Trial {
+        thing: Thing id
+        note: string?
+        day: date?
+        at: datetime?
+        size: Size?
+        link: guid?
+        other: Thing id?
+        amount: money?
+        n: int?
+        ints: int[]
+        create(thing: Thing id, note: string?, day: date?, at: datetime?, size: Size?, link: guid?, other: Thing id?, amount: money?, n: int?, ints: int[]) {
+          thing := thing
+          note := note
+          day := day
+          at := at
+          size := size
+          link := link
+          other := other
+          amount := amount
+          n := n
+          ints := ints
+        }
+      }
     }
   }
   api ThingsApi has routes(of: Core)
@@ -55,4 +80,4 @@ system UnchangedSave {
   deployable web { platform: web, targets: api, ui: WebApp { ThingsApi: api }, port: 3001, design: shadcn }
 }
 
-language Domain { term Thing { plural: Things } }
+language Domain { term Thing { plural: Things }  term Trial { plural: Trials } }
