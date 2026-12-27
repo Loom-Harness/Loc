@@ -191,6 +191,7 @@ function decodeFieldFromParam(field: StateFieldIR): string {
   // it gains `persist: url`.
   const init = storeFieldInit(field);
   const zero = initIsTypeZero(field);
+  if (t.kind === "optional") return decodeOptionalFromParam(field, t.inner, key, init);
   if (t.kind === "primitive") {
     switch (t.name) {
       case "int":
@@ -218,6 +219,55 @@ function decodeFieldFromParam(field: StateFieldIR): string {
   return init;
 }
 
+/** True when an optional field's declared default is a value, so "absent" has
+ *  to be written into the address (`?key=`) to differ from "not said". */
+function defaultsToValue(init: string): boolean {
+  return init !== "null" && init !== "undefined";
+}
+
+/** An optional field from its query param: an address without the key reads as
+ *  the declared default (absent unless the field declares a value). */
+function decodeOptionalFromParam(
+  field: StateFieldIR,
+  inner: TypeIR,
+  key: string,
+  init: string,
+): string {
+  const raw = `p.get(${key})`;
+  let read: string;
+  if (inner.kind === "primitive" && ["int", "long", "decimal"].includes(inner.name)) {
+    read = `${raw} && Number.isFinite(Number(${raw})) ? Number(${raw}) : ${init}`;
+  } else if (inner.kind === "primitive" && inner.name === "money") {
+    read = `${raw}?.match(/^-?\\d+(\\.\\d+)?$/) ? new Decimal(${raw}!) : ${init}`;
+  } else if (inner.kind === "primitive" && inner.name === "bool") {
+    read = `p.has(${key}) ? ${raw} === "true" : ${init}`;
+  } else if (
+    inner.kind === "id" ||
+    inner.kind === "enum" ||
+    (inner.kind === "primitive" && !["json", "File"].includes(inner.name))
+  ) {
+    read = `${raw} ?? ${init}`;
+  } else {
+    return init;
+  }
+  return defaultsToValue(storeFieldInit(field)) ? `${raw} === "" ? null : (${read})` : read;
+}
+
+/** Write an optional field: an absent value is left out of the address, or
+ *  written empty where leaving it out would read back as a declared default. */
+function encodeOptionalToParam(field: StateFieldIR, key: string): string {
+  const ref = `s.${field.name}`;
+  const init = storeFieldInit(field);
+  const write = `p.set(${key}, String(${ref}))`;
+  if (!defaultsToValue(init)) {
+    return `if (${ref} != null) ${write}; else p.delete(${key});`;
+  }
+  const t = field.type.kind === "optional" ? field.type.inner : field.type;
+  const isDefault =
+    t.kind === "primitive" && t.name === "money" ? `${ref}.eq(${init})` : `${ref} === ${init}`;
+  return `if (${ref} == null) p.set(${key}, ""); else if (${isDefault}) p.delete(${key}); else ${write};`;
+}
+
 /** Serialise a field back into the query string (`p.set` / `p.delete`), keyed
  *  by the field name; empty/default values are dropped so the URL stays clean. */
 function encodeFieldToParam(field: StateFieldIR): string {
@@ -229,6 +279,7 @@ function encodeFieldToParam(field: StateFieldIR): string {
   // otherwise `mode: string = "dark"` writes `?mode=dark` on every load and
   // `?mode=` (cleared) decodes back to "dark".
   const init = storeFieldInit(field);
+  if (t.kind === "optional") return encodeOptionalToParam(field, key);
   if (!initIsTypeZero(field) && t.kind === "primitive" && t.name !== "money") {
     return `if (${ref} !== ${init}) p.set(${key}, String(${ref})); else p.delete(${key});`;
   }

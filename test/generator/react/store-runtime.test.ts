@@ -1,7 +1,8 @@
 // The emitted store modules of a React app, EXECUTED: transpiled and run with a
 // stand-in for zustand's `create` (the toolchain does not depend on zustand).
 // A store action that calls an action or reads a field, of its own store or
-// another's, reaches that store.
+// another's, reaches that store; an optional field of a `persist: url` store
+// goes into the address and comes back.
 
 import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -23,6 +24,17 @@ system Demo {
         own()
         Log.note(got)
       }
+    }
+    store Filter persist: url {
+      state {
+        note: string? = null
+        page: int? = null
+        open: bool? = null
+        sort: string? = "name"
+        size: int? = 25
+      }
+      action fill() { note := "n"  page := 0  open := false  sort := "age"  size := 10 }
+      action clear() { note := null  page := null  open := null  sort := null  size := null }
     }
     page P { route: "/p" body: Heading { "x" } }
   }
@@ -90,6 +102,7 @@ async function stores(address: { search: string }) {
   return {
     desk: () => load("desk").useDesk as Hook,
     log: () => load("log").useLog as Hook,
+    filter: () => load("filter").useFilter as Hook,
   };
 }
 
@@ -106,5 +119,26 @@ describe("React store modules, executed", () => {
     act(s.desk(), "both");
     expect(s.desk().getState()).toMatchObject({ got: 8, word: "k" });
     expect(s.log().getState().last).toBe(8);
+  });
+
+  it("an optional URL field round-trips through the address, absent and present", async () => {
+    const address = { search: "" };
+    const first = await stores(address);
+    expect(first.filter().getState()).toMatchObject({
+      note: null,
+      page: null,
+      open: null,
+      sort: "name",
+      size: 25,
+    });
+    act(first.filter(), "fill");
+    const filled = { note: "n", page: 0, open: false, sort: "age", size: 10 };
+    expect(first.filter().getState()).toMatchObject(filled);
+    // A second load of the same address reads the same state.
+    expect((await stores(address)).filter().getState()).toMatchObject(filled);
+    act(first.filter(), "clear");
+    const cleared = { note: null, page: null, open: null, sort: null, size: null };
+    expect((await stores(address)).filter().getState()).toMatchObject(cleared);
+    expect(address.search).not.toContain("note=");
   });
 });
