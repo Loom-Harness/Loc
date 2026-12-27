@@ -384,12 +384,12 @@
     {
       "seq": 31,
       "method": "POST",
-      "path": "/api/orders/{id}/cancel",
+      "path": "/api/orders/{id}/cancellations",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/cancel",
+        "instance": "/api/orders/{id}/cancellations",
         "params": {
           "type": "Ordering.Order"
         },
@@ -401,12 +401,12 @@
     {
       "seq": 32,
       "method": "POST",
-      "path": "/api/orders/{id}/cancel",
+      "path": "/api/orders/{id}/cancellations",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/cancel",
+        "instance": "/api/orders/{id}/cancellations",
         "params": {
           "type": "Ordering.Order"
         },
@@ -418,12 +418,12 @@
     {
       "seq": 33,
       "method": "POST",
-      "path": "/api/orders/{id}/cancel",
+      "path": "/api/orders/{id}/cancellations",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/cancel",
+        "instance": "/api/orders/{id}/cancellations",
         "params": {
           "type": "Ordering.Order"
         },

@@ -54,7 +54,7 @@ test("clicking Bundle the moment Generate lands actually starts a bundle", async
   // the wider the window.
   await page.getByTestId("workspace-new").click();
   await page.getByRole("textbox", { name: /Choose example/i }).click();
-  await page.getByRole("option", { name: /Chakra v3 · aggregate-CRUD storybook/ }).click();
+  await page.getByRole("option", { name: /shadcn v4 · aggregate-CRUD storybook/ }).click();
   await clickWorkspaceCreate(page);
 
   // Click from INSIDE the page, on the animation frame that first shows

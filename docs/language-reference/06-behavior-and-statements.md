@@ -359,7 +359,7 @@ async def confirm_appointment(id: …, body: Annotated[ConfirmAppointmentRequest
 
 ### `when` also auto-exposes `GET /{id}/can_<op>`
 
-A `when`-gated operation gets a free, side-effect-free companion route returning `{ allowed }` so a UI can enable/disable the action without invoking it (the canCommand pattern), on all five backends (`can_confirmOrder` / `CanConfirmQuery` / `canConfirm` / `can_confirm_order` / `can_confirm_order/1`). This permission query exists only when none of the operation's gates reads a parameter: a `requires` over a parameter has no answer before the arguments exist, so such an operation has no companion, its button stays enabled, and its submit answers 403 or 409 itself. On `node` the same holds for a gate that looks up other rows (`when exists Badge as b where …`): the query answers from the row alone. Under `has handlers` the companion is the scaffolded `can<Op><Agg>` handler, which `routes` routes at the same path ([Macros](22-macros.md#scaffold-family--application--transport)). That companion route takes **no arguments**, so a `when` predicate may only read the aggregate's own state — referencing an operation parameter is `loom.when-references-op-param`. Move an argument-aware check into a `precondition` in the body, or express it as `from <Criterion>(args)`.
+A `when`-gated operation gets a free, side-effect-free companion route returning `{ allowed }` so a UI can enable/disable the action without invoking it (the canCommand pattern), on all five backends (`can_confirmOrder` / `CanConfirmQuery` / `canConfirm` / `can_confirm_order` / `can_confirm_order/1`). This permission query exists only when none of the operation's gates reads a parameter: a `requires` over a parameter has no answer before the arguments exist, so such an operation has no companion, its button stays enabled, and its submit answers 403 or 409 itself. On `node` the same holds for a gate that looks up other rows (`when exists Badge as b where …`): the query answers from the row alone. Under `has handlers` the companion is the scaffolded `can<Op><Agg>` handler, which `routes` routes at the same path ([Macros](22-macros.md#handler-and-route-macros)). That companion route takes **no arguments**, so a `when` predicate may only read the aggregate's own state — referencing an operation parameter is `loom.when-references-op-param`. Move an argument-aware check into a `precondition` in the body, or express it as `from <Criterion>(args)`.
 
 For `operation confirm() when status == Status.Draft`:
 
@@ -395,8 +395,9 @@ A sweep that loops over a list read and calls a `when`-gated operation on each r
 ```ddd
 operation close() when status == Resolved { status := Closed }   // on Ticket
 criterion Stale() of Ticket = this.age > 30
-commandHandler Sweep(n: int) {
-  let ts = Ticket.all(Stale(), page: { offset: n, limit: 100 })
+command Sweep { n: int }
+commandHandler Sweep(cmd: Sweep) {
+  let ts = Ticket.all(Stale(), page: { offset: cmd.n, limit: 100 })
   for t in ts { t.close() }        // suggestion: 'Stale' does not include 'status == Resolved'
 }
 ```
@@ -494,9 +495,10 @@ On an event-sourced aggregate (`persistedAs: eventLog`), `emit` does **double du
 A `let` in a workflow, handler or domain-service body that nothing reads is `loom.unused-let` (a warning). Two bindings are used without being read and are not flagged: a `get` / `getBy` read, which raises not-found on a miss, so the binding is an existence check; and a binding the body saves (`let o = Order.create(…)` is written at exit). An unread `find` / `findBy` / `all` read answers absence as a value, so it does nothing and is flagged:
 
 ```ddd
-commandHandler Touch(c: Claim id) {
-  let exists = Claim.get(c)   // fine: 404 when the claim is missing
-  let maybe = Claim.find(c)   // warning: never read
+command Touch { c: Claim id }
+commandHandler Touch(cmd: Touch) {
+  let exists = Claim.get(cmd.c)   // fine: 404 when the claim is missing
+  let maybe = Claim.find(cmd.c)   // warning: never read
 }
 ```
 
@@ -612,8 +614,9 @@ or port operation (`Pricing.quote(order)`), a resource verb, or a delete
 (`Order.remove(o)`).
 
 ```ddd
-commandHandler Close(id: Order id) {
-  let o = Order.get(id)   // a read binds with `let`
+command Close { id: Order id }
+commandHandler Close(cmd: Close) {
+  let o = Order.get(cmd.id)   // a read binds with `let`
   o.close()               // a call statement
 }
 ```
@@ -1047,7 +1050,7 @@ await db.transaction(async (tx) => {
 `match SUBJECT { Variant [b] => stmt | { stmts }, …, else => … }` (`MatchStmt` / `VariantStmtArm`) is the **statement** twin of the variant-match expression: its arms run statements rather than yield a value, and each arm may bind the narrowed variant. It lowers to the `variant-match` statement and is legal in two families of body:
 
 - **Backend bodies** — an aggregate `operation`, `create` or `destroy`, a domain-service operation, a workflow `create` / `on`, and a `commandHandler` / `queryHandler`. The subject is a value the body already holds — a union-typed `let` (an `or`-returning operation or domain-service call, a remote api call) or a `T?` (a param, a field, a `find…` read) — and must be a name or a member read, not a call (`loom.match-subject-not-simple`; bind the call with `let` first). A `T?` subject is a presence check: the `T` arm runs when there is a value (its binding *is* the narrowed value) and `else` when there is none.
-- **A page / component / store `action`** — `match await <api>.<Agg>.<op>(…)` over the remote operation's result (below).
+- **A page / component `action`** — `match await <Api>.<operation>(…)` over the remote operation's result (below).
 
 It is refused (`loom.variant-match-placement`, phase ④) in the **pure** bodies — an event-sourced `apply` fold, a projection `on` fold and a `function` — which have no statement form of it: a fold is a straight-line state transition and a function computes a value, so the value form `let x = match r { … }` is the one that fits there ([D-FOR-IN-DOMAIN](../decisions/D-FOR-IN-DOMAIN.md)). Every variant of an `or`-union must be covered or an `else` supplied (`loom.match-non-exhaustive`).
 
@@ -1075,8 +1078,9 @@ context Sales {
     }
     operation touch() { code := "t" }
   }
-  commandHandler Close(orderId: Order id) {
-    let o = Order.find(orderId)
+  command Close { orderId: Order id }
+  commandHandler Close(cmd: Close) {
+    let o = Order.find(cmd.orderId)
     match o {
       Order x => { x.touch() }
       else    => { notFound }
@@ -1259,7 +1263,7 @@ Vue / Svelte / Angular / Feliz / Flutter emit the same try-match shape through t
 
 ## Handler bodies — `commandHandler` / `queryHandler`
 
-`[extern] commandHandler Name(params) [: Return] { … }` and `[extern] queryHandler Name(params): Return { … }` are context-level, application-layer handlers — the named entry points of a context, routable from an `api { route POST "/…" -> Ctx.Name }` body. Their body is the **workflow vocabulary** (`lower-workflow.ts`, see [Workflows](13-workflows.md#body-vocabulary)): `let x = Agg.get(id)` / a single non-nullable `find`, an optional read bound as `T?` (`let c = Agg.find(<Criterion>)`, `Agg.find(id)`, `findBy`, a `T?` find), `if let x = <optional read or binding> { … } else { … }`, a statement `match` over a union or `T?` value, an operation call on the binding, `Agg.remove(x)`, `precondition` / `requires`, `emit`, `return`, `fail`. A loaded aggregate is saved automatically when an operation was invoked on it — you don't write the save. Gates: a non-`extern` handler needs a body (`loom.handler-missing-body`) and an `extern` one is bodyless `;` or holds only `requires` gates (`loom.extern-handler-has-body`); a parameter named `id` shadows the implicit entity id inside that handler, so `Order.get(id)` reads the parameter; an optional binding is not dereferenced until a null test or an `if let` narrows it (`loom.nullable-receiver`); a `queryHandler` may not mutate (`loom.query-handler-saves`) and a `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`). A handler does not start a workflow by name, and neither does a workflow's `on` body; another workflow's `create` may, by sending its start command (a `queryHandler` reads a workflow's instances with `W.instances()` / `W.instance(k)`, see [Workflows](13-workflows.md#body-vocabulary)): a caller starts a workflow by emitting an event the workflow's event-started `create(e: …) by …` reacts to, after the caller commits. A body that names a workflow is `loom.handler-starts-workflow`. A handler answers once, after its body has run, so its `return` is the last top-level statement — or the whole then-branch of a final `if let x = <lookup> { return x } else { …; notFound }` (or `fail`), the single-row read [`getHandler`](22-macros.md) emits; a `return` anywhere else is `loom.handler-return-not-last`. A `commandHandler` that ends in `return` declares its result type (`commandHandler H(…): T`); one without it is `loom.handler-return-untyped`. A `commandHandler` with no `return` declares none and answers 204 No Content.
+`commandHandler Name(cmd: Record) [: Return] [extern] { … }` and `queryHandler Name(q: Record): Return [extern] { … }` are context-level, application-layer handlers — the named entry points of a context, routable from an `api { route POST "/…" send Ctx.Record }` body. Their body is the **workflow vocabulary** (`lower-workflow.ts`, see [Workflows](13-workflows.md#body-vocabulary)): `let x = Agg.get(id)` / a single non-nullable `find`, an optional read bound as `T?` (`let c = Agg.find(<Criterion>)`, `Agg.find(id)`, `findBy`, a `T?` find), `if let x = <optional read or binding> { … } else { … }`, a statement `match` over a union or `T?` value, an operation call on the binding, `Agg.remove(x)`, `precondition` / `requires`, `emit`, `return`, `fail`. A loaded aggregate is saved automatically when an operation was invoked on it — you don't write the save. Gates: a non-`extern` handler needs a body (`loom.handler-missing-body`) and an `extern` one is bodyless `;` or holds only `requires` gates (`loom.extern-handler-has-body`); a parameter named `id` shadows the implicit entity id inside that handler, so `Order.get(id)` reads the parameter; an optional binding is not dereferenced until a null test or an `if let` narrows it (`loom.nullable-receiver`); a `queryHandler` may not mutate (`loom.query-handler-saves`) and a `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`). A handler does not start a workflow by name, and neither does a workflow's `on` body; another workflow's `create` may, by sending its start command (a `queryHandler` reads a workflow's instances with `W.instances()` / `W.instance(k)`, see [Workflows](13-workflows.md#body-vocabulary)): a caller starts a workflow by emitting an event the workflow's event-started `create(e: …) by …` reacts to, after the caller commits. A body that names a workflow is `loom.handler-starts-workflow`. A handler answers once, after its body has run, so its `return` is the last top-level statement — or the whole then-branch of a final `if let x = <lookup> { return x } else { …; notFound }` (or `fail`), the single-row read [`getHandler`](22-macros.md) emits; a `return` anywhere else is `loom.handler-return-not-last`. A `commandHandler` that ends in `return` declares its result type (`commandHandler H(…): T`); one without it is `loom.handler-return-untyped`. A `commandHandler` with no `return` declares none and answers 204 No Content.
 
 ```ddd
 context Accounts {
@@ -1267,14 +1271,15 @@ context Accounts {
     name: string
     operation rename(label: string) { name := label }
   }
-  commandHandler RenameWallet(walletId: Wallet id, name: string): Wallet {
-    let w = Wallet.get(walletId)
-    w.rename(name)
+  command RenameWallet { walletId: Wallet id  name: string }
+  commandHandler RenameWallet(cmd: RenameWallet): Wallet {
+    let w = Wallet.get(cmd.walletId)
+    w.rename(cmd.name)
     return w
   }
 }
 api LedgerApi has routes(of: Core) {
-  route POST "/wallets/{walletId}/rename" -> Accounts.RenameWallet
+  route POST "/wallets/{walletId}/rename" send Accounts.RenameWallet
 }
 ```
 
@@ -1432,8 +1437,9 @@ Each `else if` renders as an `else` wrapping a nested `if` on every target; the 
 `for x in xs { … }` and `if let x = Agg.find(C) { … } else { … }` parse via the same `Statement` rule but are meaningful only inside `workflow` (and `commandHandler` / `queryHandler`) bodies — there they lower (`lower-workflow.ts`) to the `for-each` / `if-let` `WorkflowStmtIR` kinds with per-iteration / per-branch saves. The iterable is a `let`-bound `Agg.all(…)` result or that read written inline; anything else is `loom.workflow-foreach-source`.
 
 ```ddd
-commandHandler CloseStale(n: int) {
-  for t in Ticket.all(Stale(), page: { offset: n, limit: 100 }) { t.close() }
+command CloseStale { n: int }
+commandHandler CloseStale(cmd: CloseStale) {
+  for t in Ticket.all(Stale(), page: { offset: cmd.n, limit: 100 }) { t.close() }
 }
 ```
 
@@ -1442,6 +1448,26 @@ commandHandler CloseStale(n: int) {
 const readTicketRepository = await ticketRepository.findStale({ offset: n, limit: 100 });
 for (const t of readTicketRepository) {
   await ticketRepository.save(await closeTicket(work, t));
+}
+```
+
+The variable of a `for`, an `if let` or a `match` arm may reuse a name: inside its block it hides the row the name stood for, and after the block the name is that row again (or free for a `let`). `if let n = n { … }` narrows an optional row under its own name. The generated code gives such a binding a name of its own:
+
+```ddd
+command MarkFound { t: string }
+commandHandler MarkFound(cmd: MarkFound) {
+  let n = Note.find(Texted(cmd.t))
+  if let n = n { n.mark(1) }
+}
+```
+
+```ts
+// node
+const n = (await notes.findTexted(t, { limit: 1 }))[0] ?? null;
+const n2 = n;
+if (n2 !== null) {
+  const changedN2 = await markNote(work, n2, 1);
+  await notes.save(changedN2);
 }
 ```
 
@@ -1464,8 +1490,9 @@ aggregate Order is optimisticallyConcurrent {
 `notFound` / `notFound "detail"` ends a workflow or handler body with the standard ProblemDetails 404 — the same response a `getById` miss produces, because each backend raises its by-id read's own error (`AggregateNotFoundError` on node / python, `AggregateNotFoundException` on .NET / Java, the tagged `{:not_found, detail}` on Elixir). Its home is the `else` of an `if let` over a criterion read, which has no uniqueness guarantee and so no must-exist `get`:
 
 ```ddd
-commandHandler EscalateOpen(customer: string) {
-  if let t = Ticket.find(OpenFor(customer)) { t.escalate() } else { notFound "no open ticket" }
+command EscalateOpen { customer: string }
+commandHandler EscalateOpen(cmd: EscalateOpen) {
+  if let t = Ticket.find(OpenFor(cmd.customer)) { t.escalate() } else { notFound "no open ticket" }
 }
 ```
 
@@ -1491,8 +1518,8 @@ Pick by *what the body must be allowed to touch*, not by what feels natural to w
 | `domainService` `operation` | Cross-aggregate calculation or decision | Nothing (it may read) | None | No | No | No | `operation withTax(base: int): int { return base + base.divTrunc(5) }` |
 | workflow `create` | Use-case that spans aggregates | Its own state; aggregates only through the commands it sends (`loom.workflow-changes-aggregate`) | One transaction over the whole block | `POST /api/workflows/<wf>…` | Yes, anywhere; an effect inside a transaction gets the `loom.effect-in-transaction` suggestion | Yes (orchestration-level `emit`) | `create(target: Order id) by target { … }` |
 | workflow `on(e: Event)` | React to an event (saga step) | As `create` | One transaction over the whole reaction | No — driven by the event | As `create` | Yes | `on(paid: PaymentReceived) by paid.order { … }` |
-| `commandHandler` | One-aggregate use-case without a workflow | One aggregate (`loom.command-handler-multi-aggregate`); save is implied | One transaction over the whole body | Only through an explicit `api { route … -> Ctx.Name }` | Yes; an effect gets the `loom.effect-in-transaction` suggestion | Yes | `commandHandler PlaceExistingOrder(orderId: Order id): Order { … }` |
-| `queryHandler` | One-aggregate read with a typed result | No (`loom.query-handler-saves`) | None | Only through an explicit `route` | Yes | No | `queryHandler GetOrder(orderId: Order id): Order { … }` |
+| `commandHandler` | One-aggregate use-case without a workflow | One aggregate (`loom.command-handler-multi-aggregate`); save is implied | One transaction over the whole body | Only through an explicit `api { route … send Ctx.Record }` | Yes; an effect gets the `loom.effect-in-transaction` suggestion | Yes | `command PlaceExistingOrder { orderId: Order id }  commandHandler PlaceExistingOrder(cmd: PlaceExistingOrder): Order { … }` |
+| `queryHandler` | One-aggregate read with a typed result | No (`loom.query-handler-saves`) | None | Only through an explicit `route` | Yes | No | `query GetOrder { orderId: Order id }  queryHandler GetOrder(q: GetOrder): Order { … }` |
 | page / component `action` | Client-side event handler | Page `state` / `store` only | None — it runs in the browser | No (it *calls* routes, via `match await`) | No | No (UI effects such as `navigate` / `toast`) | `action bump() { count += 1 }` |
 
 Rules of thumb: a rule about one aggregate's own state belongs in its `operation`; a calculation that reads two aggregates but writes none is a `domainService`; the moment a use-case needs a second aggregate, a resource, an inbound event or an explicit transaction it is a `workflow`; a single-aggregate endpoint that needs a custom route or a resource is a `commandHandler` / `queryHandler`. Everything the table calls pure can be called from anywhere; everything that mutates is reachable only from the kinds that may mutate. All the kinds below parse and validate together:
@@ -1528,19 +1555,21 @@ system Shop {
         }
       }
 
-      commandHandler PlaceExistingOrder(orderId: Order id): Order {
-        let o = Order.get(orderId)
+      command PlaceExistingOrder { orderId: Order id }
+      commandHandler PlaceExistingOrder(cmd: PlaceExistingOrder): Order {
+        let o = Order.get(cmd.orderId)
         o.place()
         return o
       }
-      queryHandler GetOrder(orderId: Order id): Order {
-        let o = Order.get(orderId)
+      query GetOrder { orderId: Order id }
+      queryHandler GetOrder(q: GetOrder): Order {
+        let o = Order.get(q.orderId)
         return o
       }
     }
   }
   api ShopApi has routes(of: Sales) {
-    route POST "/orders/{orderId}/place" -> Orders.PlaceExistingOrder
+    route POST "/orders/{orderId}/place" send Orders.PlaceExistingOrder
   }
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

@@ -2,7 +2,7 @@
 //
 // Every scaffold page — list / detail / form AND the Home / WorkflowsIndex /
 // ViewsIndex dashboards — carries its full body tree directly from the
-// `has scaffold(..., api: [SalesApi])` macro (`_body-builders.ts`); there is no IR-phase
+// `has pages(of: [SalesApi])` macro (`_body-builders.ts`); there is no IR-phase
 // expander or sentinel left.  This file pins that macro-scaffolded pages lower
 // to full Stack / QueryView / Form trees with NO leftover `scaffold*`/`Home()`
 // call.
@@ -98,7 +98,7 @@ const SCAFFOLD_AGGREGATE_DDD = `
       }
     }
     api SalesApi has routes(of: Sales)
-    ui App has scaffold(aggregates: [Order], api: [SalesApi]) {
+    ui App has pages(of: [SalesApi]), home {
     }
     deployable api {
       platform: node
@@ -108,7 +108,7 @@ const SCAFFOLD_AGGREGATE_DDD = `
     }
     deployable web {
       platform: web
-      design: mantine
+      design: shadcn
       targets: api
       ui: App { SalesApi: api }
       port: 3001
@@ -127,7 +127,7 @@ const SCAFFOLD_WORKFLOW_DDD = `
       }
     }
     api SalesApi has routes(of: Sales)
-    ui App has scaffold(workflows: [placeOrder], api: [SalesApi]) {
+    ui App has pages(of: [SalesApi]), home {
     }
     deployable api {
       platform: node
@@ -137,7 +137,7 @@ const SCAFFOLD_WORKFLOW_DDD = `
     }
     deployable web {
       platform: web
-      design: mantine
+      design: shadcn
       targets: api
       ui: App { SalesApi: api }
       port: 3001

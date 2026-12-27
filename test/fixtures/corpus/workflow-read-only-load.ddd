@@ -24,8 +24,9 @@ system WorkflowReadOnlyLoad {
           send RenameBadge { id: badge, to: to }
         }
       }
-      commandHandler ReadName(badge: Badge id): string {
-        let b = Badge.get(badge)
+      command ReadName { badge: Badge id }
+      commandHandler ReadName(cmd: ReadName): string {
+        let b = Badge.get(cmd.badge)
         return b.name
       }
 
@@ -33,7 +34,7 @@ system WorkflowReadOnlyLoad {
     }
   }
   api DesksApi has routes(of: Office) {
-    route POST "/names/read" -> Desks.ReadName
+    route POST "/names/read" send Desks.ReadName
   }
   storage primary { type: postgres }
   resource desksState { for: Desks, kind: state, use: primary }

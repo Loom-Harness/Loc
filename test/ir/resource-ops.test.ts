@@ -85,7 +85,8 @@ describe("usage-derived needs", () => {
 system Sys {
   subdomain Sales { context Sales has handlers {
     aggregate Order is optimisticallyConcurrent { name: string }
-    commandHandler Stash(name: string) { salesFiles.put("k/" + name, name) }
+    command Stash { name: string }
+    commandHandler Stash(cmd: Stash) { salesFiles.put("k/" + cmd.name, cmd.name) }
   } }
   storage pg { type: postgres }
   storage files { type: s3, config: { bucket: "b" } }

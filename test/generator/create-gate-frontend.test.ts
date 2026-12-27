@@ -1,10 +1,9 @@
-// Create-gate — Phoenix/vanilla + frontend scaffold (DEBT-09).
+// Create-gate — Phoenix/vanilla + the React scaffold.
 //
 // A non-constructible aggregate (`!isConstructible`: no `create` /`crud`,
-// and an invariant the create input can't satisfy) used to keep its create
-// surface on Phoenix and on the frontends (the scaffold always emitted a
-// `<Agg>New` page + a list "New" button).  Both now suppress it, matching the
-// Hono/.NET backends (create-gate.test.ts): on vanilla Phoenix only a
+// and an invariant the create input can't satisfy) has no create surface, on
+// any backend (create-gate.test.ts covers Hono/.NET) and on the scaffolded
+// pages: no `<Agg>New` page, no list "New" button.  On vanilla Phoenix only a
 // constructible aggregate's changeset carries a `change_create/1`.
 //
 // `Product` (crud) is constructible and keeps its create surface;
@@ -29,11 +28,11 @@ system Demo {
   subdomain Shop { context Catalog has handlers {${DOMAIN}
   } }
   api ShopApi has routes(of: Shop)
-  ui Admin has scaffold(subdomains: [Shop], api: [ShopApi]) { }
+  ui Admin has pages(of: [ShopApi]), home { }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
   deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState], serves: ShopApi, port: 3000 }
-  deployable web { platform: web design: mantine, targets: api, ui: Admin { ShopApi: api }, port: 3001 }
+  deployable web { platform: web design: shadcn, targets: api, ui: Admin { ShopApi: api }, port: 3001 }
 }`;
 
 const phoenixSys = `
@@ -41,10 +40,10 @@ system Demo {
   subdomain Shop { context Catalog has handlers {${DOMAIN}
   } }
   api ShopApi has routes(of: Shop)
-  ui Admin has scaffold(subdomains: [Shop], api: [ShopApi]) { }
+  ui Admin { page Home { route: "/" body: Text { "Shop" } } }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
-  deployable app { platform: elixir design: coreComponents, contexts: [Catalog], dataSources: [catalogState], serves: ShopApi, ui: Admin { ShopApi: app }, port: 4000 }
+  deployable app { platform: elixir design: coreComponents, contexts: [Catalog], dataSources: [catalogState], serves: ShopApi, ui: Admin, port: 4000 }
 }`;
 
 const has = (files: Map<string, string>, re: RegExp): boolean =>
@@ -52,7 +51,7 @@ const has = (files: Map<string, string>, re: RegExp): boolean =>
 const file = (files: Map<string, string>, re: RegExp): string =>
   [...files.entries()].find(([p]) => re.test(p))?.[1] ?? "";
 
-describe("create gate — frontend scaffold (DEBT-09)", () => {
+describe("create gate — frontend scaffold", () => {
   it("React: the constructible aggregate keeps its New page + list button", async () => {
     const files = await generateSystemFiles(withPlurals(reactSys));
     expect(has(files, /products\/new\.tsx$/)).toBe(true);
@@ -69,7 +68,7 @@ describe("create gate — frontend scaffold (DEBT-09)", () => {
   });
 });
 
-describe("create gate — Phoenix/vanilla (DEBT-09)", () => {
+describe("create gate — Phoenix/vanilla", () => {
   it("emits a change_create changeset for the constructible aggregate only", async () => {
     const files = await generateSystemFiles(withPlurals(phoenixSys));
     // The constructible aggregate's changeset carries the create builder …

@@ -91,6 +91,13 @@ export function sendDelivery(
   return theirs ? { kind: "now", storage: theirs.storageName } : { kind: "now" };
 }
 
+/** Whether a send from a workflow of `sender` commits in another database of
+ *  `deployable` by itself, as a predicate over its sends. */
+export const commitsApart =
+  (sender: BoundedContextIR, deployable: DeployableIR, sys: SystemIR) =>
+  (send: SendIR): boolean =>
+    sendDelivery(send, sender, deployable, sys).kind === "own-database";
+
 /** The step part of the effect key of a send to another database:
  *  `<Context>.<Record>` (`effectKeyOf`). */
 export function sendEffectStep(send: Pick<SendIR, "context" | "record">): string {

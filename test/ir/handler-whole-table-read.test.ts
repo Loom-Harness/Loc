@@ -33,13 +33,17 @@ describe(`${CODE} — a whole-table read in a handler body`, () => {
   it.each([
     [
       "a `let`",
-      "queryHandler AllItems(): Item[] { let x = Item.all()  return x }",
+      "query AllItems { }  queryHandler AllItems(q: AllItems): Item[] { let x = Item.all()  return x }",
       "Shop/AllItems",
     ],
-    ["a `return`", "queryHandler AllItems(): Item[] { return Item.all() }", "Shop/AllItems"],
+    [
+      "a `return`",
+      "query AllItems { }  queryHandler AllItems(q: AllItems): Item[] { return Item.all() }",
+      "Shop/AllItems",
+    ],
     [
       "a `for` iterable",
-      "commandHandler Sweep() { for o in Item.all() { o.update(o.sku, 0) } }",
+      "command Sweep { }  commandHandler Sweep(cmd: Sweep) { for o in Item.all() { o.update(o.sku, 0) } }",
       "Shop/Sweep",
     ],
   ])("refuses %s", async (_label, handler, where) => {
@@ -82,7 +86,9 @@ describe(`${CODE} — a whole-table read in a handler body`, () => {
 
   it("leaves a criterion read alone", async () => {
     expect(
-      await hits("queryHandler BigItems(n: int): Item[] { let x = Item.all(Big(n))  return x }"),
+      await hits(
+        "query BigItems { n: int }  queryHandler BigItems(q: BigItems): Item[] { let x = Item.all(Big(q.n))  return x }",
+      ),
     ).toEqual([]);
   });
 });
@@ -155,10 +161,14 @@ describe("a loop over a bare list read: one error, and its advice validates", ()
 
   it("accepts the handler message's advised forms", async () => {
     expect(
-      await errors("queryHandler All(): Item[] { let xs = Item.all(Every)  return xs }"),
+      await errors(
+        "query All { }  queryHandler All(q: All): Item[] { let xs = Item.all(Every)  return xs }",
+      ),
     ).toEqual([]);
     expect(
-      await errors("commandHandler Sweep(n: int) { for x in Item.all(Big(n)) { x.bump() } }"),
+      await errors(
+        "command Sweep { n: int }  commandHandler Sweep(cmd: Sweep) { for x in Item.all(Big(cmd.n)) { x.bump() } }",
+      ),
     ).toEqual([]);
   });
 

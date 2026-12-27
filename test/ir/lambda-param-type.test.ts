@@ -3,7 +3,6 @@
 // `QueryView` row bind the real row type; a lambda nothing types stays usable
 // as an event handler but a member read off it is `loom.lambda-param-type-unknown`.
 
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
 import { UNRESOLVED_LAMBDA_PARAM_SHAPE } from "../../src/ir/util/unresolved-lambda-param.js";
@@ -32,11 +31,29 @@ system S {
 
 describe("page-body lambda parameter typing", () => {
   it("Chart row accessors bind the plotted projection row, not a string guess", async () => {
-    const src = readFileSync(
-      "test/e2e/fixtures/elixir-vanilla-build/vanilla-projection-read.ddd",
-      "utf8",
-    );
-    const model = await buildLoomModel(src);
+    const model = await buildLoomModel(`
+system S {
+  subdomain M {
+    context C has handlers {
+      enum Status { Open Closed }
+      aggregate Order is optimisticallyConcurrent, has crud { total: int  status: Status }
+      projection ByStatus {
+        status: Status
+        revenue: int
+        from Order as o
+        group by o.status
+        select status = o.status, revenue = sum(o.total)
+      }
+    }
+  }
+  api A has routes(of: M)
+  ui U {
+    page Dash {
+      route: "/"
+      body: Chart { kind: "bar", of: A.listByStatus(), x: r => r.status, y: r => r.revenue }
+    }
+  }
+}`);
     const reads: { param: string; recv: ExprIR; memberType: unknown; member: string }[] = [];
     for (const ui of model.systems[0]!.uis) {
       for (const page of ui.pages) {

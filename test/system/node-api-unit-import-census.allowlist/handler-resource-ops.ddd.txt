@@ -1,2 +1,1 @@
-handler-resource-ops.ddd d/a/routes.ts host-repository-ports host/repository-ports
 handler-resource-ops.ddd d/a/routes.ts repository sales/order.repository

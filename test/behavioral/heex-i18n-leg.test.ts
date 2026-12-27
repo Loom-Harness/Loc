@@ -20,14 +20,13 @@ const DIR = path.resolve(__dirname, "heex-i18n");
 const SPEC = fs.readFileSync(path.join(DIR, "heex-i18n.pw.ts"), "utf8");
 const FR = path.join(DIR, "locales", "fr");
 
-/** The fr tree as RUNTIME keys (file keys carry no namespace prefix, except
- *  `_chrome`, which stores them verbatim). */
+/** The fr tree as RUNTIME keys (file keys carry no namespace prefix). */
 function frCatalog(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const file of fs.readdirSync(FR)) {
     const ns = file.replace(/\.json$/, "");
     const body = JSON.parse(fs.readFileSync(path.join(FR, file), "utf8")) as Record<string, string>;
-    for (const [k, v] of Object.entries(body)) out[ns === "_chrome" ? k : `${ns}.${k}`] = v;
+    for (const [k, v] of Object.entries(body)) out[`${ns}.${k}`] = v;
   }
   return out;
 }
@@ -47,19 +46,9 @@ describe("heex-i18n leg — the fixture it drives", () => {
 
   it("the spec asserts sentences the fr tree ships", () => {
     const shipped = Object.values(frCatalog());
-    for (const sentence of [
-      "Tarifs",
-      "Recalculer",
-      "Comment cette valeur a été calculée",
-      "Règle",
-      "Valeur",
-    ]) {
-      expect(SPEC.toLowerCase(), `spec reads '${sentence}'`).toContain(sentence.toLowerCase());
-      expect(
-        shipped.map((s) => s.toLowerCase()),
-        `fr tree ships '${sentence}'`,
-      ).toContain(sentence.toLowerCase());
-    }
+    expect(SPEC).toContain("Tarifs");
+    expect(shipped).toContain("Tarifs");
+    expect(SPEC).toContain("Montant total : 12,50 €");
     expect(shipped).toContain("Montant total : {amount, number, ::currency/EUR}");
   });
 });

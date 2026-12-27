@@ -94,7 +94,8 @@ system Shop {
 
 
       criterion Mine() of Order = this.buyer == currentUser.id
-      queryHandler MyOrders(): Order[] requires currentUser.id != "" {
+      query MyOrders { }
+      queryHandler MyOrders(q: MyOrders): Order[] requires currentUser.id != "" {
         return Order.all(Mine())
       }
 

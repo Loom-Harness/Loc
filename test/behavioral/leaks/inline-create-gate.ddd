@@ -27,19 +27,21 @@ system LeakInlineCreate {
       workflow Badging {
         create(title: string) { send CreateBadge { title: title } }
       }
-      commandHandler GrantNow(title: string): int {
-        let g = Grant.create(title: title)
+      command GrantNow { title: string }
+      commandHandler GrantNow(cmd: GrantNow): int {
+        let g = Grant.create(title: cmd.title)
         return 1
       }
-      commandHandler BadgeNow(title: string): int {
-        let b = Badge.create(title: title)
+      command BadgeNow { title: string }
+      commandHandler BadgeNow(cmd: BadgeNow): int {
+        let b = Badge.create(title: cmd.title)
         return 1
       }
     }
   }
   api WorkApi has routes(of: Core) {
-    route POST "/grant-now" -> Work.GrantNow
-    route POST "/badge-now" -> Work.BadgeNow
+    route POST "/grant-now" send Work.GrantNow
+    route POST "/badge-now" send Work.BadgeNow
   }
   storage pg { type: postgres }
   resource state { for: Work, kind: state, use: pg }

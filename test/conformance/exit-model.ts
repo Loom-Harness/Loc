@@ -48,8 +48,9 @@ const BILLING_ADDITIONS = `
         read Ticket requires currentUser.role == clerk
       }
       criterion NotesByTitle(t: string) of Note = this.title == t
-      queryHandler NotesTitled(t: string): Note[] {
-        let r = Note.all(NotesByTitle(t))
+      query NotesTitled { t: string }
+      queryHandler NotesTitled(q: NotesTitled): Note[] {
+        let r = Note.all(NotesByTitle(q.t))
         return r
       }
       workflow noteTitle {
@@ -60,7 +61,7 @@ const BILLING_ADDITIONS = `
       }
 `;
 
-const NOTE_ROUTE = `    route GET "/notes/titled/{t}" -> Billing.NotesTitled
+const NOTE_ROUTE = `    route GET "/notes/titled/{t}" send Billing.NotesTitled
 `;
 
 /** The exit fixture's node source with the gate's additions. */

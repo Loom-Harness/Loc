@@ -28,7 +28,7 @@ describe("frontend contract operations", () => {
   });
 
   it("keeps the list read a written route names at its own path", async () => {
-    expect(await ids(`{ route GET "/flow" -> Flows.ListFlow }`)).toEqual(["listFlow"]);
+    expect(await ids(`{ route GET "/flow" send Flows.ListFlow }`)).toEqual(["listFlow"]);
   });
 
   it("keeps every operation under `has routes(of: …)`", async () => {

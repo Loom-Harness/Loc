@@ -169,12 +169,14 @@ function readOf(find: string): { name: string; members: string } {
     .split(",")
     .map((x) => x.split(":")[0]!.trim())
     .filter(Boolean)
+    .map((x) => `q.${x}`)
     .join(", ");
   return {
     name,
     members: [
       `criterion ${name}${params ? `(${params})` : ""} of Order = ${where}`,
-      `queryHandler List${name}(${params}): Order[] {`,
+      `query List${name} { ${params!.replaceAll(",", " ")} }`,
+      `queryHandler List${name}(q: List${name}): Order[] {`,
       `  let r = Order.all(${name}(${args}))`,
       `  return r`,
       `}`,

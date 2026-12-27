@@ -16,19 +16,21 @@ system HandlerPartAnswer {
           lines += Line { sku: sku, price: price, cost: cost }
         }
       }
-      queryHandler FirstLine(order: Order id): LineResponse {
-        let o = Order.get(order)
+      query FirstLine { order: Order id }
+      queryHandler FirstLine(q: FirstLine): LineResponse {
+        let o = Order.get(q.order)
         return o.lines.first()
       }
-      queryHandler Lines(order: Order id): LineResponse[] {
-        let o = Order.get(order)
+      query Lines { order: Order id }
+      queryHandler Lines(q: Lines): LineResponse[] {
+        let o = Order.get(q.order)
         return o.lines
       }
     }
   }
   api ShopApi has routes(of: Shop) {
-    route GET "/orders/{order}/first-line" -> Sales.FirstLine
-    route GET "/orders/{order}/lines" -> Sales.Lines
+    route GET "/orders/{order}/first-line" send Sales.FirstLine
+    route GET "/orders/{order}/lines" send Sales.Lines
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }

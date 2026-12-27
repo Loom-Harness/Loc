@@ -45,8 +45,9 @@ system PagedNonRelational {
         total: int
       }
       criterion InvoicesInRegion(region: string) of Invoice = this.region == region
-      queryHandler ListInvoicesInRegion(region: string): Invoice paged {
-        let r = Invoice.all(InvoicesInRegion(region))
+      query ListInvoicesInRegion { region: string }
+      queryHandler ListInvoicesInRegion(q: ListInvoicesInRegion): Invoice paged {
+        let r = Invoice.all(InvoicesInRegion(q.region))
         return r
       }
 
@@ -65,15 +66,16 @@ system PagedNonRelational {
       }
       event AccountOpened { accountRef: Account id, owner: string }
       criterion AccountsByOwner(owner: string) of Account = this.owner == owner
-      queryHandler ListAccountsByOwner(owner: string): Account paged {
-        let r = Account.all(AccountsByOwner(owner))
+      query ListAccountsByOwner { owner: string }
+      queryHandler ListAccountsByOwner(q: ListAccountsByOwner): Account paged {
+        let r = Account.all(AccountsByOwner(q.owner))
         return r
       }
     }
   }
   api LedgerApi has routes(of: S) {
-    route GET "/invoices/in_region/{region}" -> Ledger.ListInvoicesInRegion
-    route GET "/accounts/by_owner/{owner}" -> Ledger.ListAccountsByOwner
+    route GET "/invoices/in_region/{region}" send Ledger.ListInvoicesInRegion
+    route GET "/accounts/by_owner/{owner}" send Ledger.ListAccountsByOwner
   }
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary, shape: { Invoice: document } }

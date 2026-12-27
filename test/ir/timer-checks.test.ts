@@ -122,9 +122,17 @@ describe("timerSource IR validation", () => {
       `aggregate Sweep is optimisticallyConcurrent { runId: string ${member} }`,
     );
   it.each([
-    ["a commandHandler", inContext(`commandHandler Fire(id: Sweep id) { ${EMIT} }`)],
+    [
+      "a commandHandler",
+      inContext(`command Fire { id: Sweep id }  commandHandler Fire(cmd: Fire) { ${EMIT} }`),
+    ],
     ["an observer", inAggregate(`observe onCreate { ${EMIT} }`)],
-    ["a queryHandler", inContext(`queryHandler Peek(id: Sweep id): int { ${EMIT} return 1 }`)],
+    [
+      "a queryHandler",
+      inContext(
+        `query Peek { id: Sweep id }  queryHandler Peek(q: Peek): int { ${EMIT} return 1 }`,
+      ),
+    ],
     [
       "a domainService",
       inContext("domainService Sv { operation fire() { emit SweepTick { at: now() } } }"),
@@ -171,8 +179,8 @@ describe("timerSource IR validation", () => {
         }}
         storage pg { type: postgres }
         api Api has routes(of: M)
-        ui Web has scaffold(subdomains: [M], api: [Api]) { }
-        deployable web { platform: web design: mantine, targets: Api, serves: Web, port: 3000 }
+        ui Web has pages(of: [Api]), home { }
+        deployable web { platform: web design: shadcn, targets: Api, serves: Web, port: 3000 }
         timerSource t { for: Tick, cron: "*/5 * * * *" }
       }
     `;
