@@ -1607,6 +1607,10 @@ export interface WalkerTarget {
    *  — this takes the pre-rendered arg the button already resolved. */
   renderNavigateExpr?(toArg: string): string;
 
+  /** OPTIONAL — `navigate(<expression>)`: a path computed at run time.  A
+   *  target without it has only page and literal-path navigation. */
+  renderComputedNavigate?(path: string): string;
+
   /** OPTIONAL — bind an event handler whose body the target renders OUTSIDE
    *  the view.
    *

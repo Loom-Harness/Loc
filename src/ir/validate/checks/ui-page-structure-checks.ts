@@ -642,6 +642,13 @@ export function checkUnresolvedPageRefs(
         // on "is this a declared name?" because the latter has to enumerate
         // every declaration namespace and silently reopens the hole for the one
         // it forgets.
+        // A `Table`'s `key:` is a value too, read off each row: its lambda's body
+        // is the slot.  The key's type check stands down on a name that did not
+        // resolve, so this is where such a name is reported.
+        if (e.name === "Table" && argName === "key") {
+          if (arg.kind === "lambda" && arg.body) directlyRenderedRefs(arg.body, slots);
+          return;
+        }
         if (argName !== undefined && !VALUE_SLOT_ARGS.has(argName)) return;
         directlyRenderedRefs(arg, slots);
       });
@@ -1167,7 +1174,8 @@ export interface AggregateShapedNames {
   readonly listProjections: ReadonlySet<string>;
   /** Each workflow's start, as the operation a served api names it. */
   readonly workflowStarts: ReadonlyMap<string, string>;
-  /** Each routed operation (`Order.addLine`), as the api names its call. */
+  /** Each routed operation (`Order.addLine`), as the api names its call, and the
+   *  reads (`all`, `byId`) of a built-in each context serves under its own name. */
   readonly operationCalls: ReadonlyMap<string, string>;
   readonly allWorkflowNames: ReadonlySet<string>;
 }
@@ -1186,8 +1194,12 @@ function apiForm(root: string, member: string, names: AggregateShapedNames): str
       ? `SalesApi.get${root}Instance(id: id)`
       : `SalesApi.list${root}Instances()`;
   }
-  if (member === "all") return `SalesApi.${listCallName(root)}()`;
-  if (member === "byId") return `SalesApi.${camelId(opGetById(root))}(id: id)`;
+  if (member === "all") {
+    return `SalesApi.${names.operationCalls.get(`${root}.all`) ?? listCallName(root)}()`;
+  }
+  if (member === "byId") {
+    return `SalesApi.${names.operationCalls.get(`${root}.byId`) ?? camelId(opGetById(root))}(id: id)`;
+  }
   if (member === "create") return `SalesApi.${camelId(opCreate(root))}(…)`;
   if (member === "history") return `SalesApi.get${root}History(id: id)`;
   return `SalesApi.${operationCall(root, member, names)}(id: id, …)`;

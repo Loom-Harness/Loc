@@ -51,7 +51,8 @@ function filesOf(chain: MigrationChain, from: number): string[] {
   return migrationUnits(chainMigrations(chain).slice(from)).map((u) => u.sql);
 }
 
-function apply(server: PgServer, db: string, files: readonly string[]): void {
+/** Applies migration files with psql, a marked one outside a transaction. */
+export function applyFiles(server: PgServer, db: string, files: readonly string[]): void {
   for (const file of files) {
     if (!file.startsWith(NO_TRANSACTION_MARKER)) {
       psql(server, db, `BEGIN; ${file.replaceAll(STATEMENT_BREAKPOINT, "")} COMMIT;`);
@@ -97,13 +98,13 @@ export async function runMigrationChainGate(
         now: "20260101000000",
       });
       resetDatabase(server, "fresh");
-      apply(server, "fresh", filesOf({ entries }, 0));
+      applyFiles(server, "fresh", filesOf({ entries }, 0));
       return fingerprintSchema(server, "fresh");
     };
 
     await record("initial", false);
     resetDatabase(server, "chain");
-    apply(server, "chain", filesOf(chain, 0));
+    applyFiles(server, "chain", filesOf(chain, 0));
     psql(server, "chain", rows);
 
     let held = 0;
@@ -119,7 +120,7 @@ export async function runMigrationChainGate(
       expect(chain.entries.length, `${step.name}: the change is recorded`).toBeGreaterThan(
         recorded,
       );
-      apply(server, "chain", filesOf(chain, rendered));
+      applyFiles(server, "chain", filesOf(chain, rendered));
       assertSchemaEquivalent(fingerprintSchema(server, "chain"), await fresh());
       for (const [query, answer] of step.holds ?? []) {
         expect(psql(server, "chain", query), `${step.name}: ${query}`).toBe(answer);

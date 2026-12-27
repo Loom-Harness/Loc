@@ -83,6 +83,7 @@ import {
   isAssignable,
   makeEnv,
   resolveTypeRef,
+  responseWithout,
   suffixType,
   T,
   type Ty,
@@ -481,6 +482,15 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
           });
           // Stop walking this chain — the receiver is now indeterminate and
           // any further suffix would cascade off the unresolved access.
+          break;
+        }
+        const response = inFrontendDecl(ms) ? responseWithout(recvType, ms.member) : undefined;
+        if (response) {
+          accept(
+            "error",
+            diagMessage("loom.unknown-member#not-answered", { member: ms.member, response }),
+            { node: ms, property: "member", code: "loom.unknown-member" },
+          );
           break;
         }
         if (ms.call && ms.sorted && ms.member === "sortBy") checkSortKeys(ms, recvType, accept);

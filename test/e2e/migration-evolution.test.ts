@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { describe, expect, it } from "vitest";
+import { runContextSplitGate } from "./support/context-split-gate.js";
 import { runMigrationChainGate } from "./support/migration-chain-gate.js";
 import {
   type BackendDriver,
@@ -23,6 +24,7 @@ import {
   runValueCollectionEvolutionGate,
 } from "./support/migration-evolution-harness.js";
 import { installGeneratedProject } from "./support/npm-install.js";
+import { RELEASE_CASES, runReleasedKeyGate } from "./support/release-keys-gate.js";
 
 // ---------------------------------------------------------------------------
 // Migration-evolution gate (M-T2.13) — NODE/Hono/Drizzle backend.
@@ -111,6 +113,18 @@ describe.skipIf(!ENABLED)(
     }, 240_000);
   },
 );
+
+describe.skipIf(!ENABLED)("released-key gate — a table other contexts reference goes", () => {
+  it("applies over rows and replays on a fresh database, whatever happens to the reference", async () => {
+    expect(await runReleasedKeyGate(RELEASE_CASES)).toBe(RELEASE_CASES.length);
+  }, 480_000);
+});
+
+describe.skipIf(!ENABLED)("context-split gate — a referenced aggregate moves out", () => {
+  it("keeps every row and key, and replays on a fresh database after each release", async () => {
+    expect(await runContextSplitGate()).toBe(4);
+  }, 480_000);
+});
 
 describe.skipIf(!ENABLED)(
   'field-default evolution gate — adding `status: string = "pending"` to an aggregate already in the baseline (M-T2.16)',
