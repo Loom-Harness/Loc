@@ -162,7 +162,7 @@ At ~300 jobs a merge that repeat was the largest single consumer of the runner p
 The cost is detection latency for one class of break: two PRs that are green
 apart and red together, in a leg the queue does not run, now surfaces at the
 next nightly instead of about an hour after the second merge. Either way it
-surfaces on `main`; `ci-red-alarm` opens the issue, and `flake-budget` reads
+surfaces on `main`; `ci-red-alarm` opens the issue (one for the reference pair, one for frozen targets), and `flake-budget` reads
 both the nightly runs and each queue leg's `merge_group` runs.
 
 `merge-queue-readiness.test.ts` → "post-merge net" pins it: `push: main`
@@ -1401,9 +1401,10 @@ separate mission.
 - **`workflow-lint.yml`** — validates every workflow file parses (YAML) and
   runs actionlint, on any `.github/workflows/**` change. Catches the
   `startup_failure` class (the dapper bug) on the PR.
-- **`ci-red-alarm.yml`** — `workflow_run` notifier; opens/updates a single
-  `ci-red`-labelled tracking issue when a monitored gate concludes `failure`
-  on `main`. The red signal that was missing. Add a workflow's `name:` to its
+- **`ci-red-alarm.yml`** — `workflow_run` notifier; keeps two tracking
+  issues when a monitored gate concludes `failure` on `main`: `ci-red` for the
+  reference pair and shared code, `ci-red-frozen` for runs where only jobs of
+  frozen targets failed. The failed jobs decide (`scripts/ci-red-alarm.mjs`). The red signal that was missing. Add a workflow's `name:` to its
   list when you add a new main gate.
 
   **Claim the repair before you make it.** The alarm names the breakage but

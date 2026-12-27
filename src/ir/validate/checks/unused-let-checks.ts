@@ -37,6 +37,7 @@ import {
   walkStmtsDeep,
   walkWorkflowStmtsDeep,
 } from "../../util/walk.js";
+import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 type Saves = readonly { name: string }[];
@@ -54,6 +55,8 @@ const RULED: UnusedLetExclusions = { existenceReads: true, saves: true };
 
 interface LetSite {
   name: string;
+  /** The author's name for it. */
+  written: string;
   origin?: LoomDiagnostic["origin"];
 }
 
@@ -97,11 +100,11 @@ function unreadWorkflowLets(
         case "event-stream-let":
         case "instance-let":
         case "projection-let":
-          lets.push({ name: s.name, origin: s.origin });
+          lets.push({ name: s.name, written: writtenName(s), origin: s.origin });
           break;
         case "repo-let":
           if (!ex.existenceReads || (s.op !== "load" && s.op !== "load-by-key"))
-            lets.push({ name: s.name, origin: s.origin });
+            lets.push({ name: s.name, written: writtenName(s), origin: s.origin });
           break;
         case "expr-let":
           // The `__bad__` placeholder stands for a statement lowering has no
@@ -109,14 +112,17 @@ function unreadWorkflowLets(
           // author's.  Its own ref is a use (`y := 2` reads as using `y`).
           if (s.name === "__bad__")
             walkExprDeep(s.expr, (e) => e.kind === "ref" && used.add(e.name));
-          else if (!isExistenceRead(s.expr, ex)) lets.push({ name: s.name, origin: s.origin });
+          else if (!isExistenceRead(s.expr, ex))
+            lets.push({ name: s.name, written: writtenName(s), origin: s.origin });
           break;
         case "op-call":
           used.add(s.target);
-          if (s.result) lets.push({ name: s.result.name, origin: s.origin });
+          if (s.result)
+            lets.push({ name: s.result.name, written: writtenName(s.result), origin: s.origin });
           break;
         case "send":
-          if (s.result) lets.push({ name: s.result.name, origin: s.origin });
+          if (s.result)
+            lets.push({ name: s.result.name, written: writtenName(s.result), origin: s.origin });
           break;
         case "assign":
           if (s.target.segments[0]) used.add(s.target.segments[0]);
@@ -167,7 +173,7 @@ function unreadStmtLets(body: readonly StmtIR[], ex: UnusedLetExclusions): LetSi
     });
     walkStmtsDeep(top, (s) => {
       if (s.kind === "let" && !isExistenceRead(s.expr, ex))
-        lets.push({ name: s.name, origin: s.origin });
+        lets.push({ name: s.name, written: writtenName(s), origin: s.origin });
       if ((s.kind === "assign" || s.kind === "add" || s.kind === "remove") && s.target.segments[0])
         used.add(s.target.segments[0]);
     });
@@ -185,7 +191,7 @@ export function validateUnusedLets(
       diags.push({
         severity: "warning",
         code: "loom.unused-let",
-        message: diagMessage("loom.unused-let", { name: l.name, owner }),
+        message: diagMessage("loom.unused-let", { name: l.written, owner }),
         source: `${ctx.name}/${owner}`,
         ...(l.origin ? { origin: l.origin } : {}),
       });

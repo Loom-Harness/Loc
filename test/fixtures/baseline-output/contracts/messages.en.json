@@ -306,6 +306,7 @@
   "pack.shadcn.noParameters.usdpad": "This operation has no parameters.",
   "pack.shadcn.removeItem.9c35st": "Remove",
   "problem.arithmetic-overflow": "This value is out of range.",
+  "problem.concurrent-write": "Someone else was saving at the same time, so your change was not saved.",
   "problem.currency-mismatch": "These amounts are in different currencies.",
   "problem.dangling-reference": "Something this refers to does not exist.",
   "problem.domain-floor": "Business rule violated",

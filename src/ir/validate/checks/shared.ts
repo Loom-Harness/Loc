@@ -15,6 +15,7 @@ import { isParamTerm } from "../../util/param-term.js";
 import { principalMembership, principalTerm } from "../../util/principal-term.js";
 import { durationCtorOperand, isDatetimeTypedIR } from "../../util/temporal.js";
 import { walkExprDeep } from "../../util/walk.js";
+import { writtenName } from "../../util/written-name.js";
 
 /** True when `name` is a stored field, containment, or derived property
  *  of the aggregate — the set of members a `sort` / `loads` path may
@@ -340,7 +341,7 @@ function isColumnRootedBool(e: ExprIR): boolean {
 function describePredicateLeaf(e: ExprIR): string {
   if (e.kind === "paren") return describePredicateLeaf(e.inner);
   if (e.kind === "literal") return `the literal '${String(e.value)}'`;
-  if (e.kind === "ref") return `'${e.name}' (a ${e.refKind})`;
+  if (e.kind === "ref") return `'${writtenName(e)}' (a ${e.refKind})`;
   if (e.kind === "member" && e.receiver.kind === "ref" && e.receiver.refKind === "current-user")
     return `'currentUser.${e.member}'`;
   if (e.kind === "member") return `'${describeColumnRef(e)}'`;
@@ -637,7 +638,7 @@ export function firstNonQueryableNode(e: ExprIR): string | null {
         e.refKind === "current-user"
       )
         return null;
-      return `ref to '${e.name}' (${e.refKind})`;
+      return `ref to '${writtenName(e)}' (${e.refKind})`;
     case "paren":
       return firstNonQueryableNode(e.inner);
     case "unary":

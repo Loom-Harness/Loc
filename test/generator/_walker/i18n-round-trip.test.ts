@@ -42,7 +42,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { WIRE_ERROR_MESSAGES } from "../../../src/generator/_i18n/wire-error-text.js";
+import {
+  LIVE_WIRE_ERROR_MESSAGES,
+  WIRE_ERROR_MESSAGES,
+} from "../../../src/generator/_i18n/wire-error-text.js";
 import { loadPack, resolvePackDir } from "../../../src/generator/_packs/loader-fs.js";
 import { FORM_CHROME } from "../../../src/generator/_walker/i18n-chrome.js";
 import { shellChromeAria, shellChromeText } from "../../../src/generator/elixir/i18n.js";
@@ -603,7 +606,10 @@ function roundTrip(files: ReadonlyMap<string, string>, t: FrontendTarget): Round
   // CODE a response carries — `t(pd.code, …)` — never by a literal key in the
   // tree, so they cannot be consumed the way this walk measures.
   const catalog = Object.fromEntries(
-    Object.entries(all).filter(([k]) => !k.startsWith("msg.") && !(k in WIRE_ERROR_MESSAGES)),
+    Object.entries(all).filter(
+      ([k]) =>
+        !k.startsWith("msg.") && !(k in WIRE_ERROR_MESSAGES) && !(k in LIVE_WIRE_ERROR_MESSAGES),
+    ),
   );
   const tree = consumptionTree(files, t);
   const text = [...tree.values()].join("\n");
