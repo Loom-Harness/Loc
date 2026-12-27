@@ -234,6 +234,11 @@ export interface TableShape {
    *  reads as "no checks", so the diff adds them as a normal non-destructive
    *  step on the next regen. */
   checks?: CheckShape[];
+  /** On the table of an entity part: the `contains` clauses that hold its rows, by the
+   *  key column of the entity that declares them.  The diff reads it to say what the
+   *  stored rows of a changed clause become (`src/system/containment-migrations.ts`).
+   *  Absent on a baseline recorded without it, whose clauses are then not compared. */
+  containedBy?: { column: string; clauses: string[] }[];
   /** Reshape-detection stamp: the effective saving shape of the
    *  aggregate whose ROOT table this is (`relational` / `embedded` /
    *  `document`).  Stamped on the aggregate root only (not parts / joins /

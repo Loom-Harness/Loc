@@ -319,6 +319,10 @@ export const messages = {
   "loom.migration-shared-table-rows": (p: { module: unknown; changes: unknown }) =>
     `migration for module "${p.module}" changes a shared table's subtypes, and rows already stored no longer fit:\n${p.changes}\n` +
     `When no stored row matters, record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`.`,
+  "loom.migration-contained-rows": (p: { module: unknown; changes: unknown }) =>
+    `migration for module "${p.module}" removes \`contains\` clauses whose parts are stored:\n${p.changes}\n` +
+    `If the clause was renamed, say so, and its parts stay: \`migration "rename-…" { <Aggregate>.<old name> -> <new name> }\`. ` +
+    `To delete the parts, record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`.`,
   /** A folded projection added to a context whose chain is already recorded:
    *  the events stored before this deployment never reach its fold. */
   "loom.migration-projection-column-start": (p: { name: unknown; fields: unknown }) =>

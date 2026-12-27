@@ -953,6 +953,24 @@ two changes the snapshot therefore records per concrete:
 - a concrete that is gone leaves rows no reader selects: declare the rename
   (`Giro -> Transfer`), or delete its rows in a `sql` step.
 
+### A `contains` clause that changes — `loom.migration-contained-rows`
+
+A part has one table however often it is contained: a key column per entity that
+contains it and, where one entity contains it twice, `contained_as` with the
+clause's name. The snapshot records the clauses, so the diff can say what the
+stored parts become:
+
+| Change | What the migration does |
+|---|---|
+| a second clause of the same part (`contains spare: Quote?` beside `quote`) | adds `contained_as`, filled with the clause there was |
+| a declared rename (`migration "…" { Job.spare -> reserve }`) | the clause's rows take the new name |
+| another entity contains the part too | adds its key column; the first one becomes optional |
+| a clause, or an owner, is gone | refused; `--allow-destructive` deletes its parts |
+
+A clause renamed without the declaration looks like one that is gone, and is
+refused for the same reason. A step names a clause of the aggregate; a clause
+of a part has no rename.
+
 ### A stored event changes only compatibly — `loom.migration-stored-event`
 
 The events an event-sourced aggregate or an `eventSourced` workflow folds are
