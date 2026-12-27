@@ -114,7 +114,7 @@ describe("a page write through an api operation", () => {
     const page = files.get("web/src/pages/order-detail.tsx") ?? "";
     // Absence: a page with no route id reads no `useParams`, and the call hands the hook the state field.
     expect(page).not.toContain("useParams");
-    expect(page).toContain('mutateAsync({ id: chosen ?? "", input: {} })');
+    expect(page).toContain('mutateAsync({ id: chosenNow.current ?? "", input: {} })');
   });
 });
 
