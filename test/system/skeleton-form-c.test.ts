@@ -25,9 +25,8 @@ import {
   ShellSchemaError,
   zodOf,
 } from "../../src/platform/hono/shared/skeleton-shell/zod-schema.js";
-import { generateSystemsFromLoom } from "../../src/system/index.js";
 import { renderSkeleton, SkeletonTargetError } from "../../src/system/skeleton.js";
-import { buildLoomModel } from "../_helpers/index.js";
+import { generateSystemFilesAndLoom } from "../_helpers/generate.js";
 import { asRoot } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -133,10 +132,9 @@ describe("skeleton form C", () => {
   });
 
   it("refuses a contract it has no type for with a message naming the place", async () => {
-    const model = await buildLoomModel(SOURCE);
+    const { files, loom: model } = await generateSystemFilesAndLoom(SOURCE);
     const sys = model.systems[0]!;
     const d = sys.deployables.find((x) => x.name === "d")!;
-    const { files } = generateSystemsFromLoom(model);
     const at = "contracts/d.openapi.json";
     const xml = files.get(at)!.replaceAll("application/json", "application/xml");
     const build = () =>
