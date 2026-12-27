@@ -14,7 +14,7 @@
 
 import { type AstNode, AstUtils } from "langium";
 import type { RuleUse } from "../util/rule-use.js";
-import { canonicalForm } from "./canonical-form.js";
+import { canonicalForm, sumOnto } from "./canonical-form.js";
 import {
   type Expression,
   isCriterion,
@@ -32,6 +32,7 @@ import {
   isPolicyDecl,
   isVariantArm,
   isVariantStmtArm,
+  type Property,
 } from "./generated/ast.js";
 import { declarationOf, memberDeclaration, qualifiedName } from "./named-declaration.js";
 import { printExpr } from "./print/print-expr.js";
@@ -39,10 +40,16 @@ import { printStructural } from "./print/print-structural.js";
 
 /** The formulas `rule` reaches, in the order a reader meets them; each once, so a
  *  function that calls itself, or two that call each other, end the walk.
- *  `canonical` is the whole rule in the form its id is hashed over. */
-export function ruleClosure(rule: Expression): { uses: RuleUse[]; canonical: string } {
+ *  `canonical` is the whole rule in the form its id is hashed over.  With `sum`, `rule`
+ *  is the `v` of `field += v`, and the whole rule is `field + v`. */
+export function ruleClosure(
+  rule: Expression,
+  sum?: { readonly op: "+" | "-"; readonly field: Property },
+): { uses: RuleUse[]; canonical: string } {
   const uses: RuleUse[] = [];
-  const keys: string[] = [canonicalForm(rule)];
+  const keys: string[] = [
+    sum ? sumOnto(sum.field, sum.op, canonicalForm(rule)) : canonicalForm(rule),
+  ];
   const read: AstNode[] = [rule];
   const inside = (n: AstNode): boolean => read.some((r) => contains(r, n));
   const visit = (formula: AstNode): void => {

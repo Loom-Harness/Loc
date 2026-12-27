@@ -45,6 +45,7 @@ import {
   type Parameter,
   type PolicyDecl,
   type PostfixChain,
+  type Property,
   type SendRhs,
   type Statement,
   type TypeAtom,
@@ -206,6 +207,11 @@ export const CANONICAL_NODE_TYPES: ReadonlySet<string> = new Set([
   ...Object.keys(EXPRESSION),
   ...Object.keys(STATEMENT),
 ]);
+
+/** The form of `field + v` / `field - v`, `v` being a form already. */
+export function sumOnto(field: Property, op: "+" | "-", v: string): string {
+  return say(OPERATOR[op], say("member", "this", qualifiedName(field, field.name)), v);
+}
 
 /** The form of an expression, or of a declaration that holds a formula. */
 export function canonicalForm(node: AstNode): string {

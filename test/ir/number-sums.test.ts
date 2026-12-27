@@ -59,19 +59,14 @@ describe("+= and -= on a number in an operation", () => {
     });
   }
 
-  it("records the operator and the operand as the rule of a provenanced field", async () => {
+  it("records the whole sum as the rule of a provenanced field", async () => {
     const loom = await buildLoomModel(
       source("operation a(q: int) { p += q  p -= q  p := q  p -= q - 1 }"),
     );
     const sites = allContexts(loom)[0]!.aggregates[0]!.operations[0]!.statements.map((s) =>
       s.kind === "assign" ? s.prov : undefined,
     );
-    expect(sites.map((s) => [s?.op, s?.exprText])).toEqual([
-      ["+=", "q"],
-      ["-=", "q"],
-      [":=", "q"],
-      ["-=", "q - 1"],
-    ]);
+    expect(sites.map((s) => s?.exprText)).toEqual(["p + q", "p - q", "q", "p - (q - 1)"]);
     expect(new Set(sites.map((s) => s?.snapshotId)).size).toBe(4);
   });
 

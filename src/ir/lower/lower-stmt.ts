@@ -17,6 +17,7 @@ import type {
 import {
   isAggregate,
   isAssignOrCallStmt,
+  isBinaryChain,
   isBoundedContext,
   isEmitStmt,
   isEventDecl,
@@ -663,12 +664,14 @@ function ownSum(
   const name = stmt.target.head;
   const op = stmt.op === "+=" ? "+" : "-";
   const target: PathIR = { segments: [name] };
+  // The write's rule is the whole sum: `n += q` and `n -= q` are two rules.
+  const text = isBinaryChain(value) ? `(${cstText(value)})` : cstText(value);
   return {
     kind: "assign",
     target,
     value: ownSumValue(value, name, op, type, env),
     targetType: type,
-    prov: provSiteFor(target, value, stmt, env, stmt.op),
+    prov: provSiteFor(target, value, stmt, env, ":=", { op, text: `${name} ${op} ${text}` }),
   };
 }
 
