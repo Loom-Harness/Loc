@@ -639,6 +639,10 @@ export interface WalkEnv {
   /** Page name → route path, so an `Action`'s `then: navigate(<Page>,
    *  …)` effect targets the page's real declared route. */
   pageRoutes?: ReadonlyMap<string, string>;
+  /** Set where an action's statements render: the reads whose state the actions
+   *  test themselves (`testedInActions`).  The answer of any other read is there
+   *  when the action runs, because the page waits for it. */
+  actionTests?: ReadonlySet<string>;
   /** Page route → the gate a menu link to it evaluates (`navLinkGates`).  A
    *  `NavLink` whose route is here renders behind it and sets `usesCurrentUser`. */
   navGates?: ReadonlyMap<string, ExprIR>;
