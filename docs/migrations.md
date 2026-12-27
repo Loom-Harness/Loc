@@ -1897,18 +1897,25 @@ event continues it. An event that would have continued it is dropped, or starts
 a new instance, and logs `workflow_instance_unresumed`. Drain the sagas that
 matter before upgrading.
 
-## A context that changes to or from a frozen backend
+## A field that becomes a reference, or stops being one
 
-A reference column is `<name>_id` in a schema a live backend owns, and keeps the
-field's name in one a frozen backend owns
-([Column names](language-reference/14-apis-storage-resources-channels.md#column-names)).
-Moving a recorded context between the two therefore renames its reference
-columns. `ddd migrate add` infers the rename where a table has one such column
-and stops with `loom.migration-ambiguous-rename` where it has several. From a
-live to a frozen backend, name the old column's spelling and the data stays
-(`migration "to-frozen" { Order.customerId -> customer  Order.payerId -> payer }`).
-In the other direction such a table has no rename the language can write, and the
-move is not supported.
+A reference is stored in `<name>_id`, any other field in its own name
+([Column names](language-reference/14-apis-storage-resources-channels.md#column-names)),
+so changing `cust: string` to `cust: Cust id` moves the field to another column.
+Its values stay. `ddd migrate add` renames the column and then changes its type
+in place, and the other way round. No `migration` block is needed, also for a
+field of a value object or a part:
+
+```sql
+ALTER TABLE "c"."orders" RENAME COLUMN "cust" TO "cust_id";
+ALTER TABLE "c"."orders" ALTER COLUMN "cust_id" TYPE UUID USING "cust_id"::UUID;
+```
+
+A text that is no id stops the type change, as any cast does. A field that also
+changes its name declares that rename (`Order.cust -> buyer`).
+
+A context that changes to or from a frozen backend renames its references the
+same way: a frozen backend stores one under the field's name alone.
 
 ## Renamed fields of the stored caller copy
 

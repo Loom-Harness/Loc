@@ -19,6 +19,7 @@ import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { workflowStateTableName } from "../../../util/naming.js";
 import { tableNameFor } from "../../../util/storage-names.js";
 import { foldTenancyFor } from "../../enrich/fold-tenancy.js";
+import { foldTables } from "../../plan/fold-parts.js";
 import { contextHosts } from "../../plan/migration-chains.js";
 import { workflowInstanceRowScope } from "../../plan/route-scope.js";
 import { voLeaves } from "../../plan/value-object-columns.js";
@@ -29,7 +30,6 @@ import type {
   EnrichedLoomModel,
   FieldIR,
 } from "../../types/loom-ir.js";
-import { isMaterializedProjection } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
 import {
   columnNamingOf,
@@ -58,6 +58,9 @@ export interface TableColumns {
   readonly columns: readonly Column[];
   readonly origin?: OriginRef;
 }
+
+/** Postgres cuts a longer name off (`NAMEDATALEN` - 1).  A column's is ASCII. */
+const PG_NAME_LENGTH = 63;
 
 const ROW_ID: Column = { column: "id", member: "the row's own id" };
 
@@ -157,8 +160,7 @@ export function tableColumnsOf(ctx: EnrichedBoundedContextIR): TableColumns[] {
       origin: wf.origin,
     });
   }
-  for (const proj of ctx.projections) {
-    if (!isMaterializedProjection(proj)) continue;
+  for (const proj of foldTables(ctx.projections)) {
     out.push({
       table: tableNameFor(proj.name),
       owner: `projection '${proj.name}'`,
@@ -185,20 +187,25 @@ export function validateColumnNameCollisions(
     for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {
       const host = sys.deployables.find((d) => d.name === hosts.get(ctx.name));
       for (const t of withColumnNaming(columnNamingOf(host), () => tableColumnsOf(ctx))) {
-        const first = new Map<string, string>();
-        for (const { column, member } of t.columns) {
+        const first = new Map<string, Column>();
+        for (const c of t.columns) {
+          const column = c.column.slice(0, PG_NAME_LENGTH);
           const taken = first.get(column);
           if (taken === undefined) {
-            first.set(column, member);
+            first.set(column, c);
             continue;
           }
+          const key =
+            taken.column === c.column
+              ? "loom.column-name-collision"
+              : "loom.column-name-collision#cut";
           diags.push({
             severity: "error",
             code: "loom.column-name-collision",
-            message: diagMessage("loom.column-name-collision", {
+            message: diagMessage(key, {
               owner: t.owner,
-              first: taken,
-              second: member,
+              first: taken.member,
+              second: c.member,
               column,
               table: t.table,
             }),

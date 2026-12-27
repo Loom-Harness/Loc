@@ -638,6 +638,57 @@ function stampDeclarations(module: EnrichedSubdomainIR, tables: TableShape[]): v
   }
 }
 
+/** `renames` as the recorded columns are spelled, and the renames no step
+ *  declares because the field kept its name.
+ *
+ *  A field's column says whether it refers to another row (`cust: Cust id` is
+ *  `cust_id`, `cust: string` is `cust`; `column-name.ts`).  So a field that
+ *  becomes a reference, or stops being one, moves to another column, and so does
+ *  every reference of a context that changes to or from a frozen backend.  The
+ *  data stays: the old column is renamed, and the diff compares it with the new
+ *  one as with any other.  `prev` already carries the tables' new names. */
+function withReferenceRenames(
+  renames: readonly TableColumnRename[],
+  prev: SchemaSnapshot,
+  next: SchemaSnapshot,
+): TableColumnRename[] {
+  const recorded = new Map(prev.tables.map((t) => [qkey(t.schema, t.name), t]));
+  const out: TableColumnRename[] = [];
+  const handled = new Set<TableColumnRename>();
+  for (const t of next.tables) {
+    const old = recorded.get(qkey(t.schema, t.name));
+    if (!old) continue;
+    const had = new Map(old.columns.map((c) => [c.name, c]));
+    const has = new Map(t.columns.map((c) => [c.name, c]));
+    /** The recorded column the current model no longer has, under the other
+     *  spelling of `column`. */
+    const gone = (column: string): ColumnShape | undefined => {
+      const other = /._id$/.test(column) ? column.slice(0, -"_id".length) : `${column}_id`;
+      return has.has(other) ? undefined : had.get(other);
+    };
+    const taken = new Set<string>();
+    for (const r of renames) {
+      if (r.table !== t.name || r.schema !== t.schema) continue;
+      handled.add(r);
+      // The step names fields, and the old one's type is not in the model.
+      const was = had.has(r.from) || had.has(r.to) ? undefined : gone(r.from);
+      out.push(was ? { ...r, from: was.name } : r);
+      taken.add(was?.name ?? r.from).add(r.to);
+    }
+    const refers = (table: TableShape, c: ColumnShape, beside: ColumnShape): boolean =>
+      table.foreignKeys.some((fk) => fk.column === c.name) ||
+      // An `unchecked` reference has no key: only its type tells.
+      (c.type.kind === idColumnType().kind && beside.type.kind !== idColumnType().kind);
+    for (const c of t.columns) {
+      const was = had.has(c.name) || taken.has(c.name) ? undefined : gone(c.name);
+      if (!was || taken.has(was.name)) continue;
+      const reference = c.name.length > was.name.length ? refers(t, c, was) : refers(old, was, c);
+      if (reference) out.push({ table: t.name, schema: t.schema, from: was.name, to: c.name });
+    }
+  }
+  return [...out, ...renames.filter((r) => !handled.has(r))];
+}
+
 /** A declaration that keeps its name but changes plural keeps its rows: the
  *  table the baseline records for it is renamed to the one it has now. */
 function respelledTableRenames(
@@ -1433,7 +1484,7 @@ export function diffSchema(
   // Index the flat rename list by the same schema-qualified key the table
   // match uses, so a rename is looked up against the exact relation it targets.
   const renamesByTable = new Map<string, TableColumnRename[]>();
-  for (const r of renames) {
+  for (const r of prev ? withReferenceRenames(renames, prev, next) : renames) {
     const key = qkey(r.schema, r.table);
     (renamesByTable.get(key) ?? renamesByTable.set(key, []).get(key)!).push(r);
   }
@@ -2180,12 +2231,13 @@ export class MigrationDestructiveError extends Error {
   constructor(
     readonly module: string,
     readonly offending: readonly MigrationStep[],
-    /** The tables the same delta creates. */
-    created: readonly TableShape[] = [],
+    /** Every step of the same delta. */
+    delta: readonly MigrationStep[] = [],
   ) {
+    const created = delta.flatMap((s) => (s.op === "createTable" ? [s.table] : []));
     super(
       `migration for module "${module}" contains ${offending.length} destructive change(s):\n` +
-        offending.map((s) => `  - ${describeDestructive(s)}`).join("\n") +
+        offending.map((s) => `  - ${describeDestructive(s, delta)}`).join("\n") +
         (offending.some((s) => s.op === "dropTable")
           ? `\n${diagMessage("loom.migration-destructive#table-dropped")}`
           : "") +
@@ -2586,7 +2638,9 @@ export class MigrationBackfillDiscardedError extends Error {
   }
 }
 
-function describeDestructive(s: MigrationStep): string {
+/** `delta` is the whole generation: a query the message suggests runs before it,
+ *  so a column the same generation renames is asked for by its old name. */
+function describeDestructive(s: MigrationStep, delta: readonly MigrationStep[] = []): string {
   switch (s.op) {
     case "dropTable":
       return `DROP TABLE ${qualifiedName(s.schema, s.name)}`;
@@ -2616,7 +2670,14 @@ function describeDestructive(s: MigrationStep): string {
       });
     }
     case "alterColumnType": {
-      const column = quoteIdent(s.name);
+      const renamed = delta.find(
+        (r) =>
+          r.op === "renameColumn" &&
+          r.table === s.table &&
+          r.schema === s.schema &&
+          r.to === s.name,
+      );
+      const column = quoteIdent(renamed?.op === "renameColumn" ? renamed.from : s.name);
       const to = renderPgType(s.to);
       return diagMessage("loom.migration-destructive#type-change", {
         table: qualifiedName(s.schema, s.table),
@@ -3173,11 +3234,7 @@ export function applyDestructivePolicy(
     if (renamePairs.length > 0) {
       throw new MigrationAmbiguousRenameError(opts.module, destructive, renamePairs);
     }
-    throw new MigrationDestructiveError(
-      opts.module,
-      destructive,
-      woven.flatMap((s) => (s.op === "createTable" ? [s.table] : [])),
-    );
+    throw new MigrationDestructiveError(opts.module, destructive, woven);
   }
   if (destructive.length === 0) return woven;
 
