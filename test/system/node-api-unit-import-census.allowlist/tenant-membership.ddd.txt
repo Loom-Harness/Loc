@@ -5,3 +5,5 @@ tenant-membership.ddd d/mem-api/routes.ts repository people/docShare.repository
 tenant-membership.ddd d/mem-api/routes.ts repository people/member.repository
 tenant-membership.ddd d/mem-api/routes.ts repository people/memberErasure.repository
 tenant-membership.ddd d/mem-api/routes.ts repository people/payslip.repository
+tenant-membership.ddd d/mem-api/routes.ts repository people/post.repository
+tenant-membership.ddd d/mem-api/routes.ts repository people/topic.repository

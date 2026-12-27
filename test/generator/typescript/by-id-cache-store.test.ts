@@ -35,6 +35,7 @@ type Module = {
     etag: string | null,
   ): Promise<void>;
   evict(id: string): Promise<void>;
+  close(id: string): Promise<void>;
 };
 type Cache = {
   read(id: string, scope: string): Promise<{ wire: unknown } | undefined>;
@@ -110,7 +111,9 @@ class FakeRedis {
   static values = new Map<string, string>();
   static expiry = new Map<string, number>();
   static down = false;
+  static asked = 0;
   private answer<T>(value: () => T): Promise<T> {
+    FakeRedis.asked++;
     return FakeRedis.down
       ? Promise.reject(new Error("Command timed out"))
       : Promise.resolve(value());
@@ -285,6 +288,45 @@ describe("node by-id cache: a repository's write", () => {
   });
 });
 
+describe("node redis by-id cache: two builds side by side", () => {
+  it("end each other's answers with a write, and read none of them", async () => {
+    FakeRedis.values.clear();
+    FakeRedis.expiry.clear();
+    FakeRedis.down = false;
+    const REDIS = SRC.replace("type: inMemory", "type: redis");
+    const before = await loadThingCache(REDIS, FakeRedis);
+    const after = await loadThingCache(
+      REDIS.replace("label: string }", 'label: string  filter this.label != "hidden" }'),
+      FakeRedis,
+    );
+    await before.write("a", "[]", `{"n":"old"}`, null);
+    expect(await after.read("a", "[]")).toBeUndefined();
+    await after.write("a", "[]", `{"n":"old"}`, null);
+    await before.module.evict("a");
+    expect(await after.read("a", "[]")).toBeUndefined();
+    await after.write("a", "[]", `{"n":"new"}`, null);
+    await after.module.evict("a");
+    expect(await before.read("a", "[]")).toBeUndefined();
+  });
+});
+
+describe("node redis by-id cache: a write that is not committed yet", () => {
+  it("stores no answer until the commit, so a process that dies after it leaves none", async () => {
+    FakeRedis.values.clear();
+    FakeRedis.expiry.clear();
+    FakeRedis.down = false;
+    const cache = await loadThingCache(SRC.replace("type: inMemory", "type: redis"), FakeRedis);
+    await cache.write("a", "[]", `{"n":"old"}`, null);
+    await cache.module.close("a");
+    // The row a read loads now is still the old one.
+    await cache.write("a", "[]", `{"n":"old"}`, null);
+    expect(await cache.read("a", "[]")).toBeUndefined();
+    await cache.module.evict("a");
+    await cache.write("a", "[]", `{"n":"new"}`, null);
+    expect(await cache.read("a", "[]")).toEqual({ wire: { n: "new" }, etag: null });
+  });
+});
+
 describe("node inMemory by-id cache: more written ids than the bound", () => {
   it("forgets every answer rather than a mark", async () => {
     const cache = await loadThingCache();
@@ -300,6 +342,28 @@ describe("node inMemory by-id cache: more written ids than the bound", () => {
 
 describe("node redis by-id cache: a write while the server is away", () => {
   afterEach(() => vi.useRealTimers());
+
+  it("asks once for a transaction that writes many rows, and drops them all later", async () => {
+    vi.useFakeTimers();
+    FakeRedis.values.clear();
+    FakeRedis.expiry.clear();
+    FakeRedis.down = false;
+    const cache = await loadThingCache(SRC.replace("type: inMemory", "type: redis"), FakeRedis);
+    const ids = Array.from({ length: 30 }, (_, i) => `id-${i}`);
+    for (const id of ids) await cache.write(id, "[]", `{"n":"old"}`, null);
+    FakeRedis.down = true;
+    FakeRedis.asked = 0;
+    for (const id of ids) await cache.module.close(id);
+    for (const id of ids) await cache.module.evict(id);
+    expect(await cache.module.read("other", "[]")).toEqual({ answer: undefined, mark: undefined });
+    // The two commands of the first row.
+    expect(FakeRedis.asked).toBe(2);
+    FakeRedis.down = false;
+    await vi.advanceTimersByTimeAsync(1000);
+    for (const id of ids) expect(await cache.read(id, "[]"), id).toBeUndefined();
+    await cache.write("id-0", "[]", `{"n":"new"}`, null);
+    expect(await cache.read("id-0", "[]")).toEqual({ wire: { n: "new" }, etag: null });
+  });
 
   it("reads the row from the database until the old answer is dropped", async () => {
     vi.useFakeTimers();

@@ -659,7 +659,7 @@
   "effects": {
     "cache": [
       {
-        "entry": "cache_by_id_redis:catalog:item:e83ad7a3:<id>",
+        "entry": "cache_by_id_redis:catalog:item:ddc4f33d:<id>",
         "scopes": [
           {
             "scope": "[\"acme\",\"clerk\"]",
