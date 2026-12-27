@@ -40,6 +40,7 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 | `"Hello ${name}"`, `$"Hello {name}"` | `` `Hello {name}` `` (backticks). A `"${x}"` string is emitted literally (#7443) |
 | `DateTime.AddMonths`, `plusMonths` | `date.addMonths(n)` (on `date`; not on `datetime`). Do not approximate with `days(30)` |
 | `decimal` price | `money` |
+| `numeric(28, 10)`: an exchange rate, a unit price, a token amount | `decimal(28, 10)`: exact, any two sizes combine (`price * rate`); a string on the wire above 15 digits |
 | A shared value type in a namespace | `valueobject` at file top level or in a context, never directly in `system { }` |
 | A pure helper | `function f(x: int): int = …` (aggregate, workflow, context or top level) |
 | A computed property | `derived total: money = lines.sum(l => l.units * l.unitPrice)` |
