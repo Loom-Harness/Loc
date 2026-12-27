@@ -236,11 +236,17 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
         // A page action matches the result of an awaited call.  It has no form
         // of a branch on a value (D-PAGE-BODY-EXPRESSION).
         if (matchedEnum(node))
-          accept("error", diagMessage("loom.variant-match-placement#enum-action", {}), {
-            node,
-            property: "subject",
-            code: "loom.variant-match-placement",
-          });
+          accept(
+            "error",
+            diagMessage("loom.variant-match-placement#enum-action", {
+              subject: node.subject.$cstNode?.text,
+            }),
+            {
+              node,
+              property: "subject",
+              code: "loom.variant-match-placement",
+            },
+          );
         continue;
       }
       if (inPureBody(node)) {

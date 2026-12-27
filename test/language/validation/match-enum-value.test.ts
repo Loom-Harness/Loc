@@ -101,7 +101,7 @@ describe("match over an enum value", () => {
         'action go() { match stage { New => { n := 1 } else => { n := 2 } } } body: Button { "x", onClick: go }',
       ),
       "loom.variant-match-placement",
-      "Assign the value form",
+      "`match stage { … }`, to a state field",
     ],
     "a second arm for a value": [
       value(`match stage { ${ALL}, New => "d" }`),
