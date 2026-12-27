@@ -233,10 +233,10 @@ The `claims:` map drives the verifier's claim projection — the dotted paths ar
 // auth/oidc.ts — validates signature (JWKS) + issuer, then projects claims
 function toUser(payload: JWTPayload): UserClaims {
   return {
-    id: claimAs(claim(payload, "sub"), "text") as string,
-    role: claimAs(claim(payload, "role"), "text") as string,
-    permissions: claimList(claim(payload, "resource_access.helpdesk.roles"), "text") as string[],
-    tenantId: claimAs(claim(payload, "tenantId"), "text") as string,
+    id: claimAs(claim(payload, "sub"), "string") as string,
+    role: claimAs(claim(payload, "role"), "string") as string,
+    permissions: claimList(payload, "resource_access.helpdesk.roles", "string") as string[],
+    tenantId: claimAs(claim(payload, "tenantId"), "string") as string,
   };
 }
 ```

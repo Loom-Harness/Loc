@@ -65,11 +65,11 @@ describe("an absent optional OIDC claim is null on every backend (H-10)", () => 
   it("node: optional claims fold absent onto null; a missing required scalar rejects", async () => {
     const oidc = file(await generateSystemFiles(src("node")), /auth\/oidc\.ts$/);
     expect(oidc).toContain(
-      'agentId: (claimAs(claim(payload, "agentId"), "text") ?? null) as string | null,',
+      'agentId: (claimAs(claim(payload, "agentId"), "string") ?? null) as string | null,',
     );
     expect(oidc).toContain(
       'customerId: (claimAs(claim(payload, "customerId"), "uuid") ?? null) as Ids.TicketId | null,',
     );
-    expect(oidc).toContain('= [["sub", "text"], ["realm_access.roles", "text"]];');
+    expect(oidc).toContain('["realm_access.roles", "string", "required"],');
   });
 });

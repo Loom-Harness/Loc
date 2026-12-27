@@ -1663,17 +1663,12 @@ function systemValueFor(f: FieldIR): string {
 // auth runtime beyond "validate a token"; the IdP owns everything else.
 // ---------------------------------------------------------------------------
 
-/** The claims whose list is one space-separated string: `scope` (RFC 8693, RFC
- *  9068) and Entra's `scp`.  No other claim is split: a role may hold a space,
- *  and its words are not roles. */
-const SCOPE_CLAIM = /(^|\.)(scope|scp)$/;
-
 /** How node reads a claim of each shape: the value, or null when the token's
  *  does not have that shape.  A number may arrive as a numeric string and a
  *  `datetime` as epoch seconds; text is read only from text. */
 const CLAIM_READERS = {
   uuid: () => `(v: unknown) => (typeof v === "string" && /${UUID_PATTERN}/.test(v) ? v : null)`,
-  text: () => `(v: unknown) => (typeof v === "string" ? v : null)`,
+  string: () => `(v: unknown) => (typeof v === "string" ? v : null)`,
   bool: () =>
     `(v: unknown) => (v === true || v === "true" ? true : v === false || v === "false" ? false : null)`,
   int: () => `(v: unknown) => {
@@ -1712,9 +1707,8 @@ function nodeClaimFormat(s: ClaimShape): NodeClaimFormat | null {
   if (s.format !== null) return s.format;
   const bare = s.field.type.kind === "optional" ? s.field.type.inner : s.field.type;
   const element = bare.kind === "array" ? bare.element : bare;
-  if (element.kind === "enum") return "text";
+  if (element.kind === "enum") return "string";
   if (element.kind !== "primitive") return null;
-  if (element.name === "string") return "text";
   return element.name in CLAIM_READERS ? (element.name as NodeClaimFormat) : null;
 }
 
@@ -1781,45 +1775,38 @@ function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): str
   // `claim()` answers `undefined` for a claim the token does not carry, and a
   // bare cast would let that `undefined` sit in a `T | null` slot that every
   // gate reads with `!== null` — so an absent optional claim folds onto `null`.
-  // A malformed optional one is `null` too, and a list drops its malformed
-  // elements.  A REQUIRED scalar claim that is absent or
-  // malformed does not describe a principal the model declares, so the verifier
-  // rejects the token (→ 401).  A required ARRAY claim stays out of that check:
-  // an IdP omits an empty list routinely, and the middleware reads it as `[]`.
-  const shapes = claimShapes(user.fields, auth);
   //
-  // Every other scalar and list is decoded as well, since JavaScript answers
-  // for the wrong shape: the string "false" is truthy, `"1" + 1 > 10` and
+  // Every claim is read in its declared type, since JavaScript answers for the
+  // wrong one: the string "false" is truthy, `"1" + 1 > 10` and
   // `"flowRunAudit".includes("flowRun")` hold, and a list differs from every
   // string, so each would let a caller through a gate.
-  const listed = shapes.some((s) => s.list);
-  const formats = new Set(shapes.map(nodeClaimFormat).filter((x) => x !== null));
-  if (listed) formats.add("text");
-  const formatted = formats.size > 0;
+  const shapes = claimShapes(user.fields, auth);
+  const formats = new Set(shapes.map(nodeClaimFormat).filter((x) => x !== null)).add("string");
   const toUserLines = shapes.map((s) => {
     const { field: f, path, optional, list } = s;
     const t = f.optional
       ? renderModuleType({ kind: "optional", inner: f.type })
       : renderModuleType(f.type);
     const raw = `claim(payload, ${JSON.stringify(path)})`;
-    const format = nodeClaimFormat(s);
+    const format = JSON.stringify(nodeClaimFormat(s));
     if (list) {
-      const values = SCOPE_CLAIM.test(path) ? `splitScopes(${raw})` : raw;
-      const read = `claimList(${values}, ${JSON.stringify(format)})`;
+      const read = `claimList(payload, ${JSON.stringify(path)}, ${format})`;
       return optional
         ? `    ${f.name}: (${raw} == null ? null : ${read}) as ${t},`
         : `    ${f.name}: ${read} as ${t},`;
     }
-    const read = format !== null ? `claimAs(${raw}, ${JSON.stringify(format)})` : raw;
+    const read = format === "null" ? raw : `claimAs(${raw}, ${format})`;
     return optional
       ? `    ${f.name}: (${read} ?? null) as ${t},`
       : `    ${f.name}: ${read} as ${t},`;
   });
-  const requiredClaims = shapes
-    .filter((s) => !s.optional && !s.list)
-    .map((s) => `[${JSON.stringify(s.path)}, ${JSON.stringify(nodeClaimFormat(s))}]`);
+  const claimRules = shapes.map((s) =>
+    [s.path, nodeClaimFormat(s), s.list ? "list" : s.optional ? "optional" : "required"]
+      .map((x) => JSON.stringify(x))
+      .join(", "),
+  );
   const uses = (group: readonly NodeClaimFormat[]) => group.some((x) => formats.has(x));
-  const formatHelpers = [
+  const claimReaders = [
     uses(NUMERIC_FORMATS)
       ? `
 /** A number, from a JSON number or a plain numeric string; else null. */
@@ -1838,10 +1825,9 @@ function claimDay(v: unknown): string | null {
 }
 `
       : "",
-    formatted
-      ? `
-/** How a claim of each declared shape is read: the value, or null when the
- *  token's does not have that shape. */
+    `
+/** How a claim of each declared type is read: the value, or null when the
+ *  token's is not of that type. */
 const CLAIM_FORMATS = {
 ${[...formats].map((x) => `  ${x}: ${CLAIM_READERS[x]()},`).join("\n")}
 } as const;
@@ -1850,33 +1836,25 @@ type ClaimFormat = keyof typeof CLAIM_FORMATS;
 function claimAs(value: unknown, format: ClaimFormat): unknown {
   return CLAIM_FORMATS[format](value);
 }
-`
-      : "",
-    listed
-      ? `
-/** A list claim with its malformed elements dropped.  A provider may send a
- *  list of one as the bare value; an absent one is empty. */
-function claimList(value: unknown, format: ClaimFormat | null): unknown[] {
-  const all: unknown[] = Array.isArray(value) ? value : value == null ? [] : [value];
+
+/** The elements of a list claim.  A provider may send a list of one as the bare
+ *  value, and \`scope\` (Entra: \`scp\`) holds its names in one string (RFC 9068).
+ *  No other claim is split: a role may hold a space. */
+function claimElements(payload: JWTPayload, path: string): unknown[] {
+  const value = claim(payload, path);
+  if (Array.isArray(value)) return value.filter((v) => v != null);
+  if (value == null || value === "") return [];
+  return typeof value === "string" && /(^|\\.)(scope|scp)$/.test(path)
+    ? value.split(" ").filter((v) => v !== "")
+    : [value];
+}
+
+function claimList(payload: JWTPayload, path: string, format: ClaimFormat | null): unknown[] {
+  const all = claimElements(payload, path);
   return format === null ? all : all.map((v) => claimAs(v, format)).filter((v) => v !== null);
 }
-`
-      : "",
-    shapes.some((s) => s.list && SCOPE_CLAIM.test(s.path))
-      ? `
-/** \`scope\` holds its names in one string, separated by spaces (RFC 9068). */
-function splitScopes(value: unknown): unknown {
-  return typeof value === "string" ? value.split(" ").filter((v) => v !== "") : value;
-}
-`
-      : "",
+`,
   ].join("");
-  const requiredType = formatted
-    ? "readonly (readonly [string, ClaimFormat | null])[]"
-    : "readonly (readonly [string, null])[]";
-  const requiredCheck = formatted
-    ? "(format === null ? claim(payload, path) : claimAs(claim(payload, path), format)) == null"
-    : "claim(payload, path) == null";
   return `// Auto-generated.
 import { createRemoteJWKSet, errors, type JWTPayload, type JWTVerifyGetKey, jwtVerify } from "jose";${
     testClock ? `\nimport { realNow } from "${NODE_MODULES.testClock}";` : ""
@@ -1983,21 +1961,65 @@ function claim(payload: JWTPayload, path: string): unknown {
   }, payload);
 }
 
-${formatHelpers}
-/** The claim path (and declared shape) of every REQUIRED scalar field — a verified token where one is absent or malformed does not
- *  describe a principal, so it is rejected (→ 401). */
-const REQUIRED_CLAIMS: ${requiredType} = [${requiredClaims.join(", ")}];
+${claimReaders}
+/** Every claim the principal has: its path in the token, its declared type (null:
+ *  not checked) and whether the token must carry it.  A required list is a
+ *  "list" too: a provider leaves an empty one out. */
+const CLAIMS: readonly (readonly [
+  path: string,
+  format: ClaimFormat | null,
+  as: "required" | "optional" | "list",
+])[] = [
+${claimRules.map((rule) => `  [${rule}],`).join("\n")}
+];
 
-/** Project verified claims onto the typed claim shape, or null when a required
- *  claim is absent or malformed.  An absent OPTIONAL claim is \`null\`, never
+/** The type a claim arrived in, for the log: never its value. */
+function arrivedAs(value: unknown): string {
+  if (value == null) return "nothing";
+  return Array.isArray(value) ? "list" : typeof value;
+}
+
+const logged = new Set<string>();
+/** Logs a claim that is missing or of another type, once per kind: a provider
+ *  that sends one sends it with every token. */
+function logMismatch(path: string, declared: string, arrived: string): void {
+  const kind = [path, arrived].join(" ");
+  if (logged.has(kind)) return;
+  logged.add(kind);
+  ${renderHonoStoreLogCall("authClaimMismatch", "claim: path, declared, arrived", T.requestLog)}
+}
+
+/** Whether the token describes a principal.  One that lacks a required claim
+ *  does not, nor does one with a claim of another type than the declared: read
+ *  as absent, it would pass a gate that asks for \`null\`.  An identifier that is
+ *  no UUID is the exception, and counts as absent on every backend. */
+function describesPrincipal(payload: JWTPayload): boolean {
+  let whole = true;
+  for (const [path, format, as] of CLAIMS) {
+    const value = claim(payload, path);
+    if (as === "list") {
+      if (format === null) continue;
+      const bad = claimElements(payload, path).find((v) => claimAs(v, format) === null);
+      if (bad === undefined) continue;
+      logMismatch(path, \`list of \${format}\`, Array.isArray(value) ? \`list with \${arrivedAs(bad)}\` : arrivedAs(value));
+      if (format !== "uuid") whole = false;
+      continue;
+    }
+    // An empty text is how some providers send "no value".
+    const absent = value == null || (value === "" && format !== "string");
+    if (absent ? as === "optional" : format === null || claimAs(value, format) !== null) continue;
+    logMismatch(path, format ?? "json", absent ? "nothing" : arrivedAs(value));
+    if (as === "required" || format !== "uuid") whole = false;
+  }
+  return whole;
+}
+
+/** Project verified claims onto the typed claim shape, or null when the token
+ *  does not describe a principal.  An absent OPTIONAL claim is \`null\`, never
  *  \`undefined\`: gates compare with \`!== null\`, which \`undefined\` would
  *  pass.  The auth middleware derives the request principal from this. */
 function toUser(payload: JWTPayload): UserClaims | null {
-  const unread = REQUIRED_CLAIMS.find(([path, format]) => ${requiredCheck});
-  if (unread) {
-    requestLog().debug({ event: "auth_token_rejected", reason: \`claim \${unread[0]} is absent or not of its declared type\` });
-    return null;
-  }
+  if (!describesPrincipal(payload)) return null;
   return {
 ${toUserLines.join("\n")}
   };

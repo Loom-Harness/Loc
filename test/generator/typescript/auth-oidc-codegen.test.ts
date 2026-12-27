@@ -7,6 +7,7 @@
 import { Decimal } from "decimal.js";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { personaClaims } from "../../../web/src/backend/oidc-personas.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const OIDC = `
@@ -67,7 +68,10 @@ const OPTIONAL_CLAIMS = OIDC.replace(
 /** Run the emitted `toUser` projection, with the claim readers above it, on a
  *  decoded payload.  Transpiled, not string-matched: what is under test is the
  *  VALUE a claim becomes. */
-function emittedToUser(oidc: string): (payload: Record<string, unknown>) => unknown {
+function emittedToUser(
+  oidc: string,
+  warned: object[] = [],
+): (payload: Record<string, unknown>) => unknown {
   const from = oidc.indexOf("function claim(");
   const at = oidc.indexOf("function toUser(");
   if (from < 0 || at < from) throw new Error("oidc.ts has no claim projection");
@@ -75,7 +79,7 @@ function emittedToUser(oidc: string): (payload: Record<string, unknown>) => unkn
   const js = ts.transpileModule(src, {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const log = () => ({ debug: () => {} });
+  const log = () => ({ warn: (e: object) => warned.push(e) });
   return new Function("Decimal", "requestLog", js)(Decimal, log) as (
     payload: Record<string, unknown>,
   ) => unknown;
@@ -113,10 +117,10 @@ describe("hono OIDC turnkey auth — codegen", () => {
     expect(oidc).toContain("createRemoteJWKSet");
     expect(oidc).toContain('const ISSUER = process.env.OIDC_ISSUER ?? "";');
     // explicit claim mapping wins; id defaults to `sub`; others read own name
-    expect(oidc).toContain('role: claimAs(claim(payload, "realm_access.roles"), "text")');
-    expect(oidc).toContain('id: claimAs(claim(payload, "sub"), "text")');
-    expect(oidc).toContain('email: claimAs(claim(payload, "email"), "text")');
-    expect(oidc).toContain('permissions: claimList(claim(payload, "permissions"), "text")');
+    expect(oidc).toContain('role: claimAs(claim(payload, "realm_access.roles"), "string")');
+    expect(oidc).toContain('id: claimAs(claim(payload, "sub"), "string")');
+    expect(oidc).toContain('email: claimAs(claim(payload, "email"), "string")');
+    expect(oidc).toContain('permissions: claimList(payload, "permissions", "string")');
     expect(oidc).toContain("export function registerOidcVerifier()");
   });
 
@@ -203,27 +207,27 @@ describe("hono OIDC turnkey auth — codegen", () => {
       permissions: ["site admin"],
       groups: ["staff"],
     });
-    expect(user({ permissions: ["a", 7, { a: 1 }, null], levels: 3 })).toMatchObject({
+    expect(user({ permissions: ["a", null], levels: 3 })).toMatchObject({
       permissions: ["a"],
       levels: [3],
     });
-    expect(user({ permissions: { admin: true } })!.permissions).toEqual([]);
+    expect(user({ permissions: ["a", 7] })).toBeNull();
+    expect(user({ permissions: { admin: true } })).toBeNull();
     expect(user({})).toMatchObject({ permissions: [], scopes: [], groups: null, vip: null });
 
     for (const [sent, read] of [
       [false, false],
       ["false", false],
       ["true", true],
-      ["yes", null],
-      [1, null],
     ] as const) {
       expect(user({ vip: sent })!.vip, `vip: ${JSON.stringify(sent)}`).toBe(read);
     }
     expect(user({ emailVerified: "false" })!.emailVerified).toBe(false);
     expect(user({ emailVerified: "no" }), "a required bool that is none").toBeNull();
+    expect(user({ vip: "yes" }), "an optional bool that is none").toBeNull();
   });
 
-  it("a scalar claim reaches a gate in its declared type, or not at all", async () => {
+  it("a scalar claim reaches a gate in its declared type, or the token is refused", async () => {
     const files = await generateSystemFiles(
       OIDC.replace(
         "user { id: string role: string email: string permissions: string[] }",
@@ -233,7 +237,9 @@ describe("hono OIDC turnkey auth — codegen", () => {
     const toUser = emittedToUser(findFile(files, /auth\/oidc\.ts$/));
     const base = { sub: "u1", realm_access: { roles: "agent" }, email: "a@b.c" };
     const read = (field: string, sent: unknown) => {
-      const value = (toUser({ ...base, [field]: sent }) as Record<string, unknown>)[field];
+      const user = toUser({ ...base, [field]: sent }) as Record<string, unknown> | null;
+      if (user === null) return "refused";
+      const value = user[field];
       return value instanceof Date
         ? value.toISOString()
         : value instanceof Decimal
@@ -245,26 +251,26 @@ describe("hono OIDC turnkey auth — codegen", () => {
         [1, 1],
         ["1", 1], // `level + 1 > 10` on the text would be "11" > 10
         ["-7", -7],
-        ["abc", null],
-        ["", null],
-        [1.5, null],
-        [2 ** 31, null],
-        [true, null],
-        [[1], null],
+        ["abc", "refused"],
+        ["", null], // how some providers send "no value"
+        [1.5, "refused"],
+        [2 ** 31, "refused"],
+        [true, "refused"],
+        [[1], "refused"],
       ],
       big: [
         ["9007199254740991", 9007199254740991],
-        ["9007199254740993", null], // a number cannot hold it
+        ["9007199254740993", "refused"], // a number cannot hold it
       ],
       ratio: [
         [1.5, 1.5],
         ["1.5", 1.5],
-        ["1,5", null],
+        ["1,5", "refused"],
       ],
       budget: [
         [3, "Decimal 3"],
         ["12345678901234567890.12", "Decimal 12345678901234567890.12"],
-        ["lots", null],
+        ["lots", "refused"],
       ],
       since: [
         [4102444800, "2100-01-01T00:00:00.000Z"], // epoch seconds
@@ -272,25 +278,26 @@ describe("hono OIDC turnkey auth — codegen", () => {
         ["2100-01-01T02:00:00+02:00", "2100-01-01T00:00:00.000Z"],
         ["2100-01-01T00:00:00", "2100-01-01T00:00:00.000Z"],
         ["2100-01-01", "2100-01-01T00:00:00.000Z"],
-        ["2100-02-30T00:00:00Z", null],
-        ["tomorrow", null],
-        [1e300, null],
+        ["2100-02-30T00:00:00Z", "refused"],
+        ["tomorrow", "refused"],
+        [1e300, "refused"],
       ],
       born: [
         ["2000-02-29", "2000-02-29"],
-        ["2001-02-29", null],
-        [20000229, null],
+        ["2001-02-29", "refused"],
+        [20000229, "refused"],
       ],
       dept: [
         ["hr", "hr"],
-        [["hr"], null], // a list differs from every string
-        [7, null],
+        [["hr"], "refused"], // a list differs from every string
+        [7, "refused"],
       ],
       lvls: [
         [
-          [4, "10", "x"],
+          [4, "10"],
           [4, 10],
         ],
+        [[4, "x"], "refused"],
         ["10", [10]],
       ],
     };
@@ -300,6 +307,56 @@ describe("hono OIDC turnkey auth — codegen", () => {
       }
     }
     expect(toUser({ ...base, email: ["a@b.c"] }), "a required string sent as a list").toBeNull();
+  });
+
+  it("every demo user of the bundled provider carries claims the verifier reads", async () => {
+    const files = await generateSystemFiles(
+      OIDC.replace(
+        "user { id: string role: string email: string permissions: string[] }",
+        "user { id: string role: string email: string permissions: string[] level: int big: long ratio: decimal budget: money since: datetime born: date vip: bool key: guid lvls: int[] }",
+      ).replace('claims: { role: "realm_access.roles" }', ""),
+    );
+    const warned: object[] = [];
+    const toUser = emittedToUser(findFile(files, /auth\/oidc\.ts$/), warned);
+    const realm = JSON.parse(findFile(files, /realm.*\.json$/)) as {
+      users: Parameters<typeof personaClaims>[0][];
+      clients: { protocolMappers: Parameters<typeof personaClaims>[1] }[];
+    };
+    expect(realm.users.length).toBeGreaterThan(0);
+    for (const user of realm.users) {
+      const claims = personaClaims(user, realm.clients[0]!.protocolMappers);
+      expect(toUser(claims), JSON.stringify(warned)).not.toBeNull();
+    }
+  });
+
+  it("logs a claim of another type once per kind, by name and type and never by value", async () => {
+    const files = await generateSystemFiles(
+      OIDC.replace(
+        "user { id: string role: string email: string permissions: string[] }",
+        "user { id: string role: string email: string permissions: string[] dept: string? level: int? }",
+      ),
+    );
+    const warned: object[] = [];
+    const toUser = emittedToUser(findFile(files, /auth\/oidc\.ts$/), warned);
+    const base = { sub: "u1", realm_access: { roles: "agent" }, email: "a@b.c" };
+    for (let i = 0; i < 2; i++) {
+      toUser({ ...base, realm_access: { roles: ["agent"] }, dept: ["s3cret"], level: "s3cret" });
+      toUser({ sub: "u1", realm_access: { roles: "agent" }, permissions: ["a", 7] });
+    }
+    expect(toUser(base)).not.toBeNull();
+    const mismatch = (claim: string, declared: string, arrived: string) => ({
+      event: "auth_claim_mismatch",
+      claim,
+      declared,
+      arrived,
+    });
+    expect(warned).toEqual([
+      mismatch("realm_access.roles", "string", "list"),
+      mismatch("dept", "string", "list"),
+      mismatch("level", "int", "string"),
+      mismatch("email", "string", "nothing"),
+      mismatch("permissions", "list of string", "list with number"),
+    ]);
   });
 
   it("a verified token missing a REQUIRED scalar claim is rejected; a missing required array is not", async () => {
