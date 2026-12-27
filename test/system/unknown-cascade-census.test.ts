@@ -82,7 +82,9 @@ const SUPPRESSION_BASELINE: Record<string, number> = {
   "src/language/validators/types.ts": 8,
   // Builder-call argument typing: a typo'd bare enum value is reported at its
   // own site, so the arg check stands down.
-  "src/language/validators/builder-call.ts": 1,
+  // And a table's `key: r => …` whose body did not type: the name in it is
+  // reported where it is written, so it is not judged as a row key.
+  "src/language/validators/builder-call.ts": 2,
   // Interpolation-hole typing in a template literal.
   "src/language/validators/template.ts": 1,
   // A `let` whose declared type did not resolve: the type reference is
