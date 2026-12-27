@@ -2872,7 +2872,7 @@ Expression:
 // arms (`varType ...`), absent ⇒ as boolean arms (`cond ...`).  This
 // resolves the `Type binding =>` vs `cond =>` ambiguity — a single
 // arm rule could not tell a bare-NameRef cond from a bare type atom.
-// Validator may warn on non-exhaustive matches that lack `else`.
+// The validator refuses a match that lacks `else` where a value could be missing.
 MatchExpr:
     'match' (subject=MatchSubject '{'
                  (varArms+=VariantArm (','? varArms+=VariantArm)* ','?)?

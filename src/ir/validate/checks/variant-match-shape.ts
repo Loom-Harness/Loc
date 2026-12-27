@@ -49,8 +49,11 @@ export interface VariantMatchShape {
    *  arm is `Ok => …`, which binds nothing. */
   answersNothing?: boolean;
   /** True when an `else` / `otherwise` branch is present — it makes any
-   *  uncovered variant intentional, so the exhaustiveness warning stands down. */
+   *  uncovered variant intentional, so the exhaustiveness gate stands down. */
   hasElse: boolean;
+  /** The `match` is used for its value, so a variant it misses leaves none: an
+   *  error.  One used for its effects does nothing for that variant: a warning. */
+  isValue: boolean;
 }
 
 /**
@@ -157,12 +160,13 @@ export function checkVariantMatchShape(
   const missingTags = subjectType.variants
     .filter((v) => missing.includes(typeKey(v)))
     .map(variantTag);
+  const names = missingTags.map((t) => `'${t}'`).join(", ");
   diags.push({
-    severity: "warning",
+    severity: m.isValue ? "error" : "warning",
     code: "loom.match-non-exhaustive",
-    message: diagMessage("loom.match-non-exhaustive", {
-      missingTags: missingTags.map((t) => `'${t}'`).join(", "),
-    }),
+    message: m.isValue
+      ? diagMessage("loom.match-non-exhaustive", { missingTags: names })
+      : diagMessage("loom.match-non-exhaustive#statement", { missingTags: names }),
     source,
   });
 }

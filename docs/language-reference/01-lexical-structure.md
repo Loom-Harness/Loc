@@ -158,7 +158,7 @@ valueObject ParseError { a: int }   // error
 
 A `Money` or `Currency` declaration is refused with its own message, which says to delete it and use the built-in. `Done`, `Rejected` and `Exhausted` are not reserved: they mean something only as the arms of a `match` on a `send`, and a declaration may use them. The full table is in [`../stdlib.md`](../stdlib.md#reserved-built-in-names).
 
-The built-in aggregates and their companions (`DeadLetter`, `AuditEntry`, `AccessRecord`, …) are reserved too. The retired names `auditable` (capability) and `crudish` (macro) are refused with a message naming the replacement. Names of built-ins planned after version 1 are reserved now (`src/util/planned-builtin-names.ts`): page primitives such as `Calendar`, `Markdown`, `Steps`, `Tooltip`, `TreeView`, `Board` and `FilterBar` for a component, stdlib macro names for a capability, and the type names `map`, `text`, `markdown`, `geo` and `Recurrence`.
+The built-in aggregates and their companions (`DeadLetter`, `AuditEntry`, `AccessRecord`, …) are reserved too. The retired names `auditable` (capability) and `crudish` (macro) are refused with a message naming the replacement. Names of built-ins planned after version 1 are reserved now (`src/util/planned-builtin-names.ts`): page primitives such as `Calendar`, `Markdown`, `Steps`, `Tooltip`, `TreeView`, `Board` and `FilterBar` for a component, stdlib macro names for a capability, and the type names `map`, `text`, `markdown`, `geo`, `Recurrence`, `Weekday`, `TimeOfDay` and `TimeZone`.
 
 ## Literals
 
