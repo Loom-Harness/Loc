@@ -4,5 +4,15 @@
   "backends": [
     "node"
   ],
-  "note": "The entry's tenant is the caller's; without one the column is NULL."
+  "note": "The entry's tenant is the caller's; without one the column is NULL.",
+  "authzGate": {
+    "getById GET /api/orgs/{id}": "tenancyProvenByFixture",
+    "find GET /api/orgs": "tenancyProvenByFixture",
+    "explicitHandler GET /api/orgs/{id}": "tenancyProvenByFixture",
+    "explicitHandler GET /api/orgs": "tenancyProvenByFixture",
+    "history GET /api/rates/{id}/history": "trailGate",
+    "explicitHandler GET /api/audit_entries/pricing/{id}": "trailGate",
+    "explicitHandler GET /api/audit_entries/pricing": "trailGate",
+    "explicitHandler GET /api/rates/{id}/history": "trailGate"
+  }
 }

@@ -32,7 +32,7 @@
     {
       "seq": 3,
       "method": "GET",
-      "path": "/api/audit_entries/pricing",
+      "path": "/api/orgs",
       "status": 200,
       "body": {
         "items": [],
@@ -57,13 +57,26 @@
     },
     {
       "seq": 5,
+      "method": "GET",
+      "path": "/api/audit_entries/pricing",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 6,
       "method": "POST",
       "path": "/api/rates/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 6,
+      "seq": 7,
       "method": "GET",
       "path": "/api/audit_entries/pricing",
       "status": 200,
@@ -108,7 +121,124 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/orgs/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "Acme",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/orgs/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Org {id} not found",
+        "instance": "/api/orgs/{id}",
+        "params": {
+          "type": "Directory.Org"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/rates/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "core.auditRead"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "A",
+                "before": null,
+                "field": "code"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "core.auditRead"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "B",
+                "before": "A",
+                "field": "code"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": "<uuid>",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": "<uuid>",
+              "permissions": [
+                "core.auditRead"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "C",
+                "before": "B",
+                "field": "code"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 11,
       "method": "GET",
       "path": "/api/audit_entries/pricing",
       "status": 200,
@@ -121,7 +251,27 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 12,
+      "method": "DELETE",
+      "path": "/api/rates/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/rates",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 14,
       "method": "PATCH",
       "path": "/api/rates",
       "status": 405,
@@ -135,7 +285,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 15,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -149,7 +299,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 16,
       "method": "POST",
       "path": "/api/rates",
       "status": 400,
@@ -163,7 +313,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 17,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -177,7 +327,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 18,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -190,7 +340,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 19,
       "method": "POST",
       "path": "/api/rates/{id}/update",
       "status": 404,

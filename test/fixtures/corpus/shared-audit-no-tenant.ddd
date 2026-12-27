@@ -42,13 +42,21 @@ system SharedAuditNoTenant {
     let r = RatesApi.createRate(code: "A")
     RatesApi.updateRate(id: r.id, code: "B")
     expect(RatesApi.getRateById(id: r.id).code).toBe("B")
+    expect(RatesApi.listOrgs().total).toBe(0)
     expect(RatesApi.listPricingAuditEntries().total).toBe(0)
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.auditRead"] }
     expect(RatesApi.listPricingAuditEntries().total).toBe(0)
     RatesApi.updateRate(id: r.id, code: "C")
     expect(RatesApi.listPricingAuditEntries().total).toBe(1)
+    expect(RatesApi.getOrgById(id: "00000000-0000-4000-8000-0000000000a1").name).toBe("Acme")
+    expect(RatesApi.getOrgById(id: "00000000-0000-4000-8000-0000000000b1")).toThrow(404)
+    // Rates are everyone's, and so is the history of one.
+    expect(RatesApi.getRateHistory(id: r.id).total).toBe(3)
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b1", permissions: ["core.auditRead"] }
     expect(RatesApi.listPricingAuditEntries().total).toBe(0)
+    as { id: "root", permissions: ["core.auditRead"] }
+    RatesApi.destroyRate(id: r.id)
+    expect(RatesApi.listRates().total).toBe(0)
   }
 }
 
