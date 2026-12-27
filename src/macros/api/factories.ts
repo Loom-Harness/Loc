@@ -58,6 +58,7 @@ import type {
   ObjectLit,
   ObserveDecl,
   ObserveEvent,
+  OnDecl,
   Operation,
   Parameter,
   ParenExpr,
@@ -2362,7 +2363,7 @@ export function criterionDecl(
  *  ({@link field}) and starters ({@link workflowCreate}). */
 export function workflowDecl(
   name: string,
-  members: (Property | WorkflowCreateDecl)[],
+  members: (Property | WorkflowCreateDecl | OnDecl)[],
   /** The header `requires`, which gates the instance reads. */
   gate?: Expression,
 ): Workflow & ContextMember {
@@ -2413,6 +2414,31 @@ export function workflowCreate(
   if (opts.correlation) setContainer(opts.correlation, node, "correlation");
   attachGates(node, split.gates);
   body.forEach((s, i) => {
+    setContainer(s, node, "body", i);
+  });
+  return node;
+}
+
+/** A workflow reactor `on(<name>: <event>) { <body> }`.  Stateless when its
+ *  workflow declares no field: the body runs once for each event. */
+export function workflowOn(name: string, event: string, rawBody: Statement[]): OnDecl {
+  const origin = currentOrigin();
+  const split = headerGates(rawBody);
+  const node: OnDecl = tag(
+    mkAst<OnDecl>({
+      $type: "OnDecl",
+      param: name,
+      event: linkableRef<EventDecl>(event) as never,
+      gates: split.gates,
+      limits: [],
+      body: split.body,
+      private: false,
+      extern: false,
+    }),
+    origin,
+  );
+  attachGates(node, split.gates);
+  split.body.forEach((s, i) => {
     setContainer(s, node, "body", i);
   });
   return node;

@@ -864,6 +864,21 @@ event PlanNoted is tenantOwned { plan: Plan id }   // a tenant event: the raiser
 { "openapi": "3.1.0", "info": { … }, "x-shared-contexts": ["Catalog"], "paths": { … } }
 ```
 
+### A tenant that cannot be entered
+
+Two rules decide what becomes of an event's delivery when a tenant is closed:
+
+- **An event raised in a closed tenant is dropped.** It is logged (`delivery_dropped`) and no listener gets it.
+- **A delivery that is refused entry to a tenant parks.** A reaction's `with currentTenant = x` block refuses a tenant that is closed or has no registry row. After its retries the delivery parks and is logged (`delivery_tenant_blocked`: tenant id, delivery id, event name).
+
+A parked delivery that had a tenant keeps it. One that had none (its event is shared) becomes a tenant's dead letter only when `x` is **closed** and the reaction is that tenant's alone: its whole body is one `with currentTenant = <field of the event> { … }` block, and the tenant refused is the one that field names (not one a block or a command inside it entered). Otherwise it stays without a tenant, so a payload reaches only a tenant it was meant for.
+
+### Erasing a person across tenants
+
+`membership using` erases a person tenant by tenant: one shared event for each of the person's tenants, so each tenant's part succeeds or parks on its own. The request answers as soon as it is stored, so it says the erasure was accepted, not done: the erasure is complete only when no delivery of it is parked.
+
+A closed tenant keeps its part parked as its dead letter, which nobody can see while it is closed. The part of a tenant with no registry row parks without a tenant and is listed to nobody in the app: it shows only in the log line, so that is where an operator looks. When the tenant is reopened its admins see the parked erasure in their dead-letter list and retry it; when it is purged, the purge job removes the person's rows with the rest. Plan the purge when you close a tenant, and before answering the person look for `delivery_tenant_blocked` with the erasure's event name (`<Member>EraseDue`).
+
 ## Reactors and timers — the system principal's tenant
 
 An event reactor runs as the **system principal** ([D-REACTOR-SYSTEM-PRINCIPAL](decisions/D-REACTOR-SYSTEM-PRINCIPAL.md)), and filters and

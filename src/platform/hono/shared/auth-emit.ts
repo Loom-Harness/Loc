@@ -1511,7 +1511,8 @@ function renderSystemPrincipal(
           "  const state = await tenantState(target, handle);",
           `  if (state === "closed") ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: target, status: 403", T.requestLog)}`,
           `  if (state === "unknown") ${renderHonoStoreLogCall("orgUnknownDenied", "tenant_context: target, status: 403", T.requestLog)}`,
-          `  if (state !== "open") throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered");`,
+          // The refusal names the tenant: the delivery relay parks under it.
+          `  if (state !== "open") throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered", target, state);`,
         ]
       : []),
     "  const ctx = requestContext();",

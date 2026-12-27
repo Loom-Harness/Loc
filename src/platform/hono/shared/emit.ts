@@ -598,6 +598,9 @@ function errorsTs(
   emitSavePrecondition = false,
   emitReferencedInUse = false,
   emitWithoutParams = false,
+  /** Under a tenancy a tenant block's refusal names the tenant, which the
+   *  delivery relay reads. */
+  emitTenantRefusal = false,
 ): string {
   // `message` names the failed gate and feeds the `forbidden` log line every
   // onError arm writes; `detail` is what the 403 BODY says.  The gate is DSL
@@ -616,8 +619,22 @@ ${domainErrorTs(emitDomainFloorCodes)}${emitValueObjectInvariant ? valueObjectIn
  *  \`detail\` is the 403 body's \`detail\` — the constant \`Forbidden\`: the
  *  predicate is internal and stays in the server log. */
 export class ForbiddenError extends Error {
-  readonly detail: string;
-  constructor(message: string) { super(message); this.name = "ForbiddenError"; this.detail = ${forbiddenDetailInit}; }
+  readonly detail: string;${
+    emitTenantRefusal
+      ? `
+  /** The tenant a \`with currentTenant\` block was refused entry to, and why. */
+  readonly refusedTenant: string | undefined;
+  readonly refusedState: string | undefined;
+  constructor(message: string, refusedTenant?: string, refusedState?: string) {
+    super(message);
+    this.name = "ForbiddenError";
+    this.detail = ${forbiddenDetailInit};
+    this.refusedTenant = refusedTenant;
+    this.refusedState = refusedState;
+  }`
+      : `
+  constructor(message: string) { super(message); this.name = "ForbiddenError"; this.detail = ${forbiddenDetailInit}; }`
+  }
 }
 /** State-gate failure — raised when an operation's 'when' predicate
  *  evaluates false against the loaded aggregate.  The per-route catch maps this to
@@ -1392,6 +1409,7 @@ export function generateTypeScriptForContexts(
       // stays byte-identical.
       handlersDeleteRows([merged]) || workflowsReachDelete([merged]),
       refusesInBlocks,
+      !!system?.sys.tenancy,
     ),
   );
   // The server never translates a response: every refusal carries the
