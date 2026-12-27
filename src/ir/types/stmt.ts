@@ -129,6 +129,9 @@ export type StmtIR = (
    */
   | ({
       kind: "if";
+      /** One arm of a `match` over an enum value; only the frozen-target check
+       *  reads it. */
+      overEnum?: true;
       cond: ExprIR;
       thenBody: StmtIR[];
     } & ElseBranch<StmtIR>)

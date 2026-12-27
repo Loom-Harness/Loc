@@ -11,10 +11,6 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/_shared.ts (M-T9.56 drain) -----------------
   "loom.bare-aggregate-in-type": "04-type-system.md#x-id--cross-aggregate-references",
 
-  // --- src/language/validators/match.ts (M-T9.56 drain) --------------------
-  "loom.match-empty": "05-expressions.md#ternary--match",
-  "loom.match-no-else": "05-expressions.md#ternary--match",
-
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.when-not-bool":
     "06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422",

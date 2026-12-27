@@ -370,6 +370,7 @@ The gates around this shape:
 | Code | Rejects |
 |---|---|
 | `loom.missing-effect-marker` | a remote mutating command called with no `match await` |
+| `loom.variant-match-placement` | a statement `match` on an enum value (`match stage { New => { … } … }`): an action branches by value, so assign the value form, `label := match stage { New => "new", else => "open" }` |
 | `loom.effect-in-lambda` | an effect (`#effect`) or remote mutation (`#remote-mutation`) inside a render-tree lambda |
 | `loom.match-await-arg-mismatch` / `loom.match-await-arg-type` | awaited call whose arguments don't match the operation signature |
 | `loom.instance-effect-needs-route-id` | an instance-op `match await` on a page whose route declares no `:id` |

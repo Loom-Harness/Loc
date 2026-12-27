@@ -802,6 +802,7 @@ export function matchStmt(
       mkVariantStmtArm({
         $type: "VariantStmtArm",
         varType,
+        absent: false,
         body: a.body,
         ...(a.binding !== undefined ? { binding: a.binding } : {}),
       }),

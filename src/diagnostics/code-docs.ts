@@ -34,6 +34,7 @@ import { anchors as handwritten } from "./code-docs/handwritten.js";
 import { anchors as hosted } from "./code-docs/hosted.js";
 import { anchors as intrinsics } from "./code-docs/intrinsics.js";
 import { anchors as mask } from "./code-docs/mask.js";
+import { anchors as match } from "./code-docs/match.js";
 import { anchors as migration } from "./code-docs/migration.js";
 import { anchors as model } from "./code-docs/model.js";
 import { anchors as names } from "./code-docs/names.js";
@@ -83,6 +84,7 @@ export const CODE_DOCS_FAMILIES = {
   core,
   e2e,
   behavior,
+  match,
   types,
   bytes,
   port,
@@ -139,6 +141,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...core,
   ...e2e,
   ...behavior,
+  ...match,
   ...types,
   ...bytes,
   ...port,

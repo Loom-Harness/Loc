@@ -1,5 +1,6 @@
 import { type AstNode, AstUtils } from "langium";
 import { contextMembers } from "../../language/builtin-libraries.js";
+import { matchedEnum, matchStmtHasElse } from "../../language/enum-match.js";
 import { factoryRecordFields, isFactoryMember } from "../../language/factory-call.js";
 import type {
   Aggregate,
@@ -91,6 +92,7 @@ import { lowerCallableParams } from "./callable-params.js";
 import { gatedBody } from "./header-gates.js";
 import { type HoistableRead, hoistableReads, hoistableReadsInExpr } from "./hoist-reads.js";
 import { resolveBypass } from "./lower-capabilities.js";
+import { enumArms } from "./lower-enum-match.js";
 import {
   ambientResourceKind,
   boundApiOf,
@@ -115,7 +117,7 @@ import {
 import { rowPatchCall } from "./lower-patch.js";
 import { lowerRateLimit } from "./lower-rate-limit.js";
 import { lowerSendFields, lowerSendResult, sendContext } from "./lower-send.js";
-import { emitEventOf, matchStmtHasElse, passThroughMatch, tagAnswer } from "./lower-stmt.js";
+import { emitEventOf, passThroughMatch, tagAnswer } from "./lower-stmt.js";
 import {
   cstText,
   type Env,
@@ -124,7 +126,7 @@ import {
   findPayloadByName,
   inWorkflow,
   irNameOf,
-  lowerAtom,
+  lowerArmType,
   lowerType,
   matchedType,
   withLocal,
@@ -519,6 +521,8 @@ function lowerEntryBody(
       }
       continue;
     }
+    if (branches?.kind === "match" && s === branches.match)
+      inner = bindEnumSubject(s, inner, statements);
     const l = lowerWorkflowStatement(s, inner, aggsByName, reposByName, repoForAgg);
     if (l.pre) statements.push(...l.pre);
     if (guard && s === guard.ifLet && l.stmt?.kind === "if-let") {
@@ -674,6 +678,35 @@ function branchAnswerOf(
   return { value: r?.value ?? value, tag: r?.tag ?? "" };
 }
 
+/** The subject of a body's last `match` over an enum value, bound ahead of it.
+ *  The body answers after the statement, by a second look at the same subject,
+ *  and an arm may have changed it by then (`match t.status { Open => { t.close()
+ *  return "closed" } … }`).  An arm that only returns changes nothing. */
+function bindEnumSubject(stmt: MatchStmt, env: Env, into: WorkflowStmtIR[]): Env {
+  const onlyReturns = [...stmt.varArms.map((a) => a.body), stmt.elseBody].every(
+    (b) => b.length <= 1,
+  );
+  if (onlyReturns || !matchedEnum(stmt)) return env;
+  const type = passType(stmt.subject, env);
+  const name = freshBodyName("matched", env);
+  into.push({
+    kind: "expr-let",
+    name,
+    type,
+    expr: lowerExpr(stmt.subject, env),
+    origin: originFor(stmt),
+  });
+  const bound: ExprIR = { kind: "ref", name, refKind: "let", type };
+  return {
+    ...withLocal(env, name, "let", type),
+    matchSubjects: new Map([[stmt, bound]]),
+  };
+}
+
+/** What the `match` `stmt` looks at. */
+const matchSubjectOf = (stmt: MatchStmt, env: Env): ExprIR =>
+  env.matchSubjects?.get(stmt) ?? lowerExpr(stmt.subject, env);
+
 /** The value `match` a terminal statement `match` whose arms `return` answers:
  *  the same subject, each returning arm's binding narrowed exactly as the value
  *  form narrows it (`lowerExpr`'s `match`), and the arm's returned value. */
@@ -682,7 +715,7 @@ function lowerArmResults(
   env: Env,
   variants: readonly TypeIR[],
 ): { match: ExprIR; tags: ReturnTag[] } {
-  const subject = lowerExpr(stmt.subject, env);
+  const subject = matchSubjectOf(stmt, env);
   const subjectType = matchedType(
     subject.kind === "ref" ? subject.type : passType(stmt.subject, env),
     env,
@@ -697,10 +730,37 @@ function lowerArmResults(
     tags.push(a.tag);
     return a.value;
   };
+  const overEnum = enumArms(
+    () => matchSubjectOf(stmt, env),
+    subjectType,
+    cstText(stmt.subject),
+    stmt.varArms,
+    matchStmtHasElse(stmt),
+  );
+  if (overEnum) {
+    // A branch that ends the body answers nothing, so the last one that does
+    // answer needs no test.
+    const answers = [
+      ...overEnum.map(({ arm, cond }) => ({ body: arm.body, cond })),
+      { body: stmt.elseBody, cond: undefined },
+    ].flatMap(({ body, cond }) => {
+      const ret = body.at(-1);
+      return isReturnStmt(ret)
+        ? [{ cond, value: tagged(ret.value, env.branchEnvs?.get(body) ?? env) }]
+        : [];
+    });
+    const arms = answers.slice(0, -1).flatMap(({ cond, value }) => (cond ? [{ cond, value }] : []));
+    const last = answers.at(-1)!.value;
+    const match: ExprIR =
+      arms.length === 0
+        ? last
+        : { kind: "match", overEnum: true, arms, variantArms: [], otherwise: last };
+    return { match, tags };
+  }
   for (const arm of stmt.varArms) {
     const ret = arm.body[arm.body.length - 1];
     if (!ret || !isReturnStmt(ret)) continue;
-    const varType = lowerAtom(arm.varType, env);
+    const varType = lowerArmType(arm.varType, env);
     const own = env.branchEnvs?.get(arm.body) ?? env;
     const armEnv = !arm.binding
       ? own
@@ -1285,7 +1345,7 @@ function lowerWorkflowStatementInner(
     // value as an ordinary `let`, so an operation called on it is an
     // `op-call` on that name — and the arm saves it at its own end, the
     // dirtiness rule `if-let`'s then-branch applies to its binder.
-    const subject = lowerExpr(stmt.subject, env);
+    const subject = matchSubjectOf(stmt, env);
     const subjectType = matchedType(
       subject.kind === "ref" ? subject.type : passType(stmt.subject, env),
       env,
@@ -1298,6 +1358,43 @@ function lowerWorkflowStatementInner(
     // `fail` anywhere else ends the body where it stands.
     const lowerBranch = (body: readonly Statement[], branchEnv: Env) =>
       lowerAnsweringBranch(body, branchEnv, { aggsByName, reposByName, repoForAgg });
+    const overEnum = enumArms(
+      () => matchSubjectOf(stmt, env),
+      subjectType,
+      cstText(stmt.subject),
+      stmt.varArms,
+      matchStmtHasElse(stmt),
+    );
+    if (overEnum) {
+      // The `if` / `else if` chain the arms stand for, each branch saving what
+      // it dirties, exactly as a written `if` does.
+      const outerAgg = outerAggregate(env, aggsByName);
+      const branch = (
+        cond: ExprIR,
+        source: string,
+        thenBody: WorkflowStmtIR[],
+        elseBody: WorkflowStmtIR[],
+      ): WorkflowStmtIR => ({
+        kind: "if",
+        overEnum: true,
+        cond,
+        source,
+        thenBody,
+        ...(elseBody.length > 0 ? { elseBody } : {}),
+        savesInThen: ifBranchSaves(thenBody, repoForAgg, outerAgg),
+        savesInElse: ifBranchSaves(elseBody, repoForAgg, outerAgg),
+      });
+      let chain = lowerBranch(stmt.elseBody, env);
+      for (const { arm, cond, source } of [...overEnum].reverse()) {
+        const body = lowerBranch(arm.body, env);
+        chain = cond ? [{ ...branch(cond, source, body, chain), origin: originFor(arm) }] : body;
+      }
+      const only = chain.length === 1 ? chain[0] : undefined;
+      if (only?.kind === "if" && only.overEnum) return { stmt: only, envAfter: env };
+      // One arm that covers the enum: its statements, always.
+      const always: ExprIR = { kind: "literal", lit: "bool", value: "true" };
+      return { stmt: branch(always, "true", chain, []), envAfter: env };
+    }
     // A subject bound to an error-carrying mutating call's result: the call's
     // mutations commit only where the result is not an error, so each such arm
     // saves them at its end and an error arm saves nothing for them.
@@ -1307,7 +1404,7 @@ function lowerWorkflowStatementInner(
       ...(guard?.saves ?? []).filter((g) => !saves.some((sv) => sv.name === g.name)),
     ];
     const arms = stmt.varArms.map((arm) => {
-      const varType = lowerAtom(arm.varType, env);
+      const varType = lowerArmType(arm.varType, env);
       const binding = arm.binding ? (env.renamed?.get(arm) ?? arm.binding) : undefined;
       const armEnv = !arm.binding
         ? env

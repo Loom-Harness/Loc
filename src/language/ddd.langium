@@ -2425,13 +2425,18 @@ Name returns string:
 // repository `all(…)` sort slot on `PostfixSuffix`, never an ordinary named
 // argument whose value is a list (`[code]` would parse both ways).
 SoftKeywordsExceptSort returns string:
-      'abstract' | 'action' | 'adapter' | 'adapters' | 'against' | 'allow'  | 'app' | 'apps' | 'at' | 'attachment'
+    SoftKeywordsNoType | 'action' | 'bytes' | 'date' | 'money' | 'slot';
+
+// The soft keywords that spell no type.  The five above also open a type, so a
+// rule that admits a type or a word (`VariantArm`) takes the word from here.
+SoftKeywordsNoType returns string:
+      'abstract'  | 'adapter' | 'adapters' | 'against' | 'allow'  | 'app' | 'apps' | 'at' | 'attachment'
       | 'api' | 'area' | 'asc' | 'audience' | 'auth'
-      | 'body' | 'bytes'  | 'by'  | 'can' | 'canonical' | 'capability' | 'carries' | 'channel'
+      | 'body'   | 'by'  | 'can' | 'canonical' | 'capability' | 'carries' | 'channel'
       | 'channels' | 'channelSource' | 'check' | 'claims' | 'clientId' | 'clientSecret'
       | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts'
        | 'covers' | 'criterion' | 'cron'
-      | 'dataSources' | 'date' | 'delivery' | 'deny'  | 'deployable' | 'desc' | 'description'
+      | 'dataSources'  | 'delivery' | 'deny'  | 'deployable' | 'desc' | 'description'
       | 'design'  | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'exposed'
        | 'enforcement' | 'entitles' | 'env'  | 'error' | 'event'
       | 'eventLog' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
@@ -2440,7 +2445,7 @@ SoftKeywordsExceptSort returns string:
       | 'internal' | 'is' | 'isolation' | 'isolationLevel' | 'issuer' | 'java' | 'join'  | 'key' | 'keyed'
       | 'keyPrefix' | 'kind' | 'label' | 'language' | 'literal' | 'loads' | 'local' 
  | 'managed' | 'mask' | 'migration' | 'mock'
- | 'money' | 'node' | 'none'  | 'observe' | 'of' | 'ogImage' | 'oidc'
+  | 'node' | 'none'  | 'observe' | 'of' | 'ogImage' | 'oidc'
       | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'or' | 'origins' | 'own'  | 'paged' | 'parent'
       | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence'  | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
@@ -2449,7 +2454,7 @@ SoftKeywordsExceptSort returns string:
        | 'requirement' | 'resource' | 'response' | 'retention'
       | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'seed' | 'select'
       | 'send' | 'sensitive' | 'sensitivity'  | 'serves' | 'service' | 'share'
-      | 'shape'   | 'slot' 
+      | 'shape'    
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
       | 'subdomain'  | 'tablePrefix' | 'targets' | 'term' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
       | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'updated' | 'ui' | 'unchecked' | 'use' | 'user' | 'using'
@@ -2622,7 +2627,8 @@ MatchStmt:
     '}';
 
 VariantStmtArm:
-    varType=TypeAtom (binding=ID)? '=>' ('{' body+=Statement* '}' | body+=Statement);
+    (varType=TypeAtom (binding=ID)? | valueName=ArmValueWord | absent?='null')
+    '=>' ('{' body+=Statement* '}' | body+=Statement);
 
 // `if let <var> = <source> { <then> } else { <else> }` — bind an optional
 // retrieval result (`Repo.find(<Criterion>)`) and branch on its presence.
@@ -2863,6 +2869,7 @@ Expression:
 //   * variant-match — `match SUBJECT { VariantType binding => value, … }`
 //     dispatches a `or`-union scrutinee by variant, optionally binding
 //     the matched variant to a name narrowed to that variant's type.
+//     Over an enum value the arms name the enum's values instead.
 // The `subject` is the disambiguator: present ⇒ arms parse as variant
 // arms (`varType ...`), absent ⇒ as boolean arms (`cond ...`).  This
 // resolves the `Type binding =>` vs `cond =>` ambiguity — a single
@@ -2927,8 +2934,21 @@ MatchScrutinee infers Expression:
 // `varType` reuses `TypeAtom` (the same atom shape a union variant is
 // declared with); `binding` is optional (`NotFound => x` is legal
 // alongside `NotFound n => x`).
+//
+// Over an enum subject (`match status { Draft => … }`) an arm names a value.
+// A value whose name is an identifier or a type keyword parses as `varType`, a
+// value named by any other soft keyword (`enum Role { user, admin }`) as
+// `valueName`, and `null` is the arm of an absent value.  `enumArmName`
+// (`src/language/enum-match.ts`) reads the name whichever way it parsed.
 VariantArm:
-    varType=TypeAtom (binding=ID)? '=>' value=Expression;
+    (varType=TypeAtom (binding=ID)? | valueName=ArmValueWord | absent?='null') '=>' value=Expression;
+
+// An enum value whose name is a word of the language.  An identifier or a type
+// word is left to `TypeAtom`, so the two alternatives of an arm never overlap.
+ArmValueWord returns string:
+    SoftKeywordsNoType
+    | 'await' | 'contains' | 'create' | 'destroy' | 'from' | 'ignoring' | 'page' | 'where'
+    | 'sort' | 'notFound';
 
 TernaryExpr infers Expression:
     CoalesceExpr (

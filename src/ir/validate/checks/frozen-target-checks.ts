@@ -90,9 +90,11 @@ import type {
   DeclaredSystemIR,
   DeployableIR,
   ExprIR,
+  StmtIR,
   SystemIR,
   TypeIR,
   UiIR,
+  WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
 import { allUiBodies, eachContextBody, entryName } from "../../util/bodies.js";
@@ -841,6 +843,45 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/projection/${p.name}`,
           origin: p.origin,
         })),
+  },
+  "match:enumValue@body": {
+    label: "a `match` on an enum value",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if (expr.kind === "match" && expr.overEnum)
+          uses.push({ what: `'${source}'`, source, origin: undefined });
+      });
+      eachContextBody(ctx, {}, (body) => {
+        const visit = (s: StmtIR | WorkflowStmtIR): void => {
+          if (s.kind === "if" && s.overEnum)
+            uses.push({ what: `'${body.source}'`, source: body.source, origin: s.origin });
+        };
+        if (body.form === "workflow") {
+          for (const top of body.stmts) walkWorkflowStmtsDeep(top, visit);
+        } else if (body.form === "stmts") {
+          for (const top of body.stmts) walkStmtsDeep(top, visit);
+        }
+      });
+      return uses;
+    },
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (expr.kind === "match" && expr.overEnum)
+          uses.push({ what: `'${source}'`, source, origin: undefined });
+      });
+      allUiBodies(ui, (b) => {
+        if (b.form !== "stmts") return;
+        for (const top of b.stmts) {
+          walkStmtsDeep(top, (s) => {
+            if (s.kind === "if" && s.overEnum)
+              uses.push({ what: `\`${entryName(b)}\``, source: ui.name, origin: s.origin });
+          });
+        }
+      });
+      return uses;
+    },
   },
   "match:namedUnion@body": {
     label: "a `match` on a value of a named union",

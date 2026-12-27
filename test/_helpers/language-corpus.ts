@@ -351,7 +351,12 @@ export interface SurfaceGaps {
 }
 
 /** The rule sets that admit a keyword as an ordinary name. */
-const SOFT_KEYWORD_RULES = new Set(["CommonSoftKeywords", "SoftKeywordsExceptSort"]);
+const SOFT_KEYWORD_RULES = new Set([
+  "CommonSoftKeywords",
+  "SoftKeywordsExceptSort",
+  "SoftKeywordsNoType",
+  "ArmValueWord",
+]);
 
 export function emptyReach(): SurfaceReach {
   return { rules: new Set(), keywords: new Set(), names: new Set() };

@@ -530,7 +530,8 @@ export class Elaborator {
       this.synth(node.subject, inner);
       for (const arm of node.varArms) {
         const armScope = inner.child();
-        armScope.bind(arm.binding, this.resolveAtom(arm.varType, inner), arm, "match");
+        if (arm.varType)
+          armScope.bind(arm.binding, this.resolveAtom(arm.varType, inner), arm, "match");
         this.visitBlock(arm.body, armScope);
       }
       this.visitBlock(node.elseBody, inner.child());
@@ -988,7 +989,8 @@ export class Elaborator {
       }
       for (const arm of e.varArms) {
         const armScope = scope.child();
-        armScope.bind(arm.binding, this.resolveAtom(arm.varType, scope), arm, "match");
+        if (arm.varType)
+          armScope.bind(arm.binding, this.resolveAtom(arm.varType, scope), arm, "match");
         fold(this.synth(arm.value, armScope));
       }
       if (e.elseExpr) fold(this.synth(e.elseExpr, scope));

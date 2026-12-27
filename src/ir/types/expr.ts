@@ -435,6 +435,10 @@ export type ExprIR =
          */
         arms: { cond: ExprIR; value: ExprIR }[];
         otherwise?: ExprIR;
+        /** Written over an enum value (`match status { Draft => … }`): the arms
+         *  are its `==` tests, and `otherwise` is the last arm where the values
+         *  are all covered.  Only the frozen-target check reads it. */
+        overEnum?: true;
         /**
          * Variant-match scrutinee (variant-match.md) — the `or`-union value
          * being discriminated.  `undefined` for the boolean form.  Lowered

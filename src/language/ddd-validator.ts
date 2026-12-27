@@ -68,6 +68,7 @@ import {
   checkDuplicateNames,
   checkDuplicateSiblings,
   checkDurationConstructors,
+  checkEnumMatches,
   checkEventStreamNames,
   checkEventStreamUnionPositions,
   checkExpectMatcher,
@@ -323,6 +324,7 @@ export class DddValidator {
     // type system is the source of truth); structural checks run
     // unconditionally.
     guard("match-expressions", model, () => checkMatchExpressions(model, accept));
+    guard("enum-matches", model, () => checkEnumMatches(model, accept));
     // A record type (value object, entity part, record payload) is built
     // with `Name { … }`; `Name(args)` names nothing callable.
     guard("record-type-calls", model, () => checkRecordTypeCalls(model, accept));
