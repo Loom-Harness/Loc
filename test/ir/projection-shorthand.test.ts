@@ -115,8 +115,8 @@ system Shop {
     (await validate(source)).diagnostics.filter((d) => d.severity === "error").map((d) => d.code);
 
   it.each([
-    "SalesApi.cheaps()",
-    "SalesApi.listCheap()",
+    "SalesApi.cheaps(page: 1, pageSize: 5)",
+    "SalesApi.listCheap(page: 1, pageSize: 5)",
   ])("has the source aggregate's members where a page reads %s", async (read) => {
     expect(await refused(table(read, "code"))).toEqual([]);
     expect(await refused(table(read, "nope"))).toEqual(["loom.member-unresolved"]);
