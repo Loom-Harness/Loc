@@ -24,3 +24,5 @@ backend's operator table does not depend on the source spelling.
 
 **Unions.** `Order or NotFound` joins types. A type position never continues into an
 expression, so the parser needs no lookahead to tell the two apart.
+
+**Enforced by:** `test/language/parsing/word-operators.test.ts`
