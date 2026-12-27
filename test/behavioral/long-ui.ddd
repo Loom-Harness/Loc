@@ -12,11 +12,29 @@ system LongUi {
         views: long
         extra: long?
       }
+      criterion SeenAtLeast(min: long, floor: long) of Video as v = v.views >= min && v.views >= floor
+      query ListSeenAtLeast { min: long, floor: long }
+      queryHandler ListSeenAtLeast(q: ListSeenAtLeast): Video paged {
+        let found = Video.all(SeenAtLeast(q.min, q.floor))
+        return found
+      }
     }
   }
 
-  api MediaApi has routes(of: Media)
-  ui Web has pages(of: [MediaApi]), home { }
+  api MediaApi has routes(of: Media) {
+    route GET "/videos/seen/{min}" send Media.ListSeenAtLeast
+  }
+  ui Web has pages(of: [MediaApi]), home {
+    // The page's own `long` fills a path segment and a query key.
+    page Seen {
+      route: "/seen"
+      title: "Seen"
+      state { min: long = 9007199254740993, floor: int = 7 }
+      body: Stack {
+        QueryView { of: MediaApi.listSeenAtLeast(min: min, floor: floor), data: found => For { found, v => Text { v.title } } }
+      }
+    }
+  }
 
   storage pg { type: postgres }
   resource mediaState { for: Media, kind: state, use: pg }

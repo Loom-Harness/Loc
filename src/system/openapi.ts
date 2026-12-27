@@ -140,6 +140,7 @@ import {
   opWorkflowInstanceById,
   opWorkflowInstances,
 } from "../util/openapi-ids.js";
+import { PAGING_WIRE } from "../util/paging-controls.js";
 import {
   ACCESS_REASON_HEADER,
   ACCESS_REASON_MAX_LENGTH,
@@ -174,6 +175,11 @@ const FILE_REF: Schema = {
     size: { type: "integer" },
   },
   required: ["url", "key", "contentType", "size"],
+};
+/** A live backend keeps the uploaded file's own name. */
+const NAMED_FILE_REF: Schema = {
+  ...FILE_REF,
+  properties: { ...(FILE_REF.properties as Record<string, Schema>), name: { type: "string" } },
 };
 
 /** The RFC 9457 problem body every error status answers with. */
@@ -293,7 +299,7 @@ function primitiveSchema(name: string, dir: Direction, used: Used): Schema {
     case "json":
       return {};
     case "File":
-      return FILE_REF;
+      return used.live ? NAMED_FILE_REF : FILE_REF;
     case "AuditEntry":
       used.audit = true;
       return ref("AuditEntry");
@@ -795,7 +801,7 @@ function explicitRoutes(
           ).filter((p) => !ownOrder || (p.name !== "sort" && p.name !== "dir")),
         );
       }
-      const controls = new Set(writtenPageControls(h, ctx).map((c) => c.name));
+      const controls = new Set(writtenPageControls(h, ctx).map((c) => PAGING_WIRE[c.name]));
       parameters.push(
         ...pagingParameters({ type: "string", default: "" }, doc.used.live).filter((p) =>
           controls.has(p.name as string),
@@ -1106,9 +1112,14 @@ function rowSchema(fields: readonly WireField[], doc: Document): Schema {
   const properties: Record<string, Schema> = {};
   const required: string[] = [];
   for (const f of fields) {
-    properties[f.name] =
+    const s =
       f.source === "id" ? rowKey(f.type, doc.used) : schemaFor(f.type, "response", doc.used);
-    if (f.source === "id") required.push(f.name);
+    const optional = f.optional || f.type.kind === "optional";
+    const masked = doc.used.live && wireMaskable(f);
+    properties[f.name] = masked && !optional ? nullableAnswer(s, true) : s;
+    // A stored row holds a value in each required field.  A frozen backend's
+    // reference requires the key alone.
+    if (f.source === "id" || (doc.used.live && !optional && !masked)) required.push(f.name);
   }
   return { type: "object", properties, required };
 }
@@ -1326,7 +1337,6 @@ function withSecurity(
   if (!requiresSignIn(d, sys)) return components;
   // A route answered without sign-in (`anonymousRoutes`) carries no security.
   const anonymous = new Set(anonymousRoutes(entrySurface({ deployable: d, contexts, sys })));
-  const oidc = !!sys.auth;
   const source = tenantSourceOf(sys, d);
   const named = source && source.kind !== "claim" ? source : undefined;
   // A header or path source is the switch: `x-tenant-context` stays only where the
@@ -1335,7 +1345,7 @@ function withSecurity(
   // A switch out of the home tenant must say why (`x-access-reason`), else 400.
   const accessReason =
     tenantContext && accessRecord(sys) !== undefined && switchLeavesHomeTenant(sys);
-  const requirement = oidc ? [{ bearerAuth: [] }, { sessionCookie: [] }] : [{ bearerAuth: [] }];
+  const requirement = [{ bearerAuth: [] }, { sessionCookie: [] }];
   // A link-only route also reads the tenant from the query, on the backends that do.
   const linkPaths = new Set(
     tenantContext && factsFor(d.platform)?.frozen === false
@@ -1374,7 +1384,7 @@ function withSecurity(
   }
   components.securitySchemes = {
     bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
-    ...(oidc ? { sessionCookie: { type: "apiKey", in: "cookie", name: "session" } } : {}),
+    sessionCookie: { type: "apiKey", in: "cookie", name: "session" },
   };
   if (tenantContext) {
     components.parameters = {

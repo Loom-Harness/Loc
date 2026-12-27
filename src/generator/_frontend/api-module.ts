@@ -22,6 +22,7 @@ import {
   type ScopeEnum,
 } from "../../ir/util/reachable-types.js";
 import { AUDIT_ENTRY_TYPE, AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
+import { FROZEN_FILE_REF_ZOD } from "../../util/file-ref.js";
 import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
@@ -795,7 +796,7 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   date: "z.string()",
   guid: "z.string()",
   json: "z.unknown()",
-  File: "z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int() })",
+  File: FROZEN_FILE_REF_ZOD,
   // The entry schema the module defines when it serves a history read.
   AuditEntry: AUDIT_ENTRY_TYPE,
 };
@@ -838,6 +839,20 @@ export function dualTypeAliases(name: string): string[] {
   ];
 }
 
+/** The lines that read a paged route to its last page and return every row: the
+ *  body of a query function.  `path` holds the `${page}` of the walk.  A page
+ *  that fails throws, so the caller never holds part of the rows. */
+export function everyPage(rows: string, envelope: string, path: string): string[] {
+  return [
+    `      const rows: ${rows} = [];`,
+    `      for (let page = 1; ; page++) {`,
+    `        const batch = ${envelope}.parse(await api.get(\`${path}\`));`,
+    `        rows.push(...batch.items);`,
+    `        if (page >= batch.totalPages) return rows;`,
+    `      }`,
+  ];
+}
+
 /** `use<Plural>Options()` — every row of the aggregate, for a form's reference
  *  picker.  A paged list read is walked page by page at the largest page size
  *  the list route accepts, so a picker offers row 21 and row 2,001 alike; a
@@ -858,14 +873,11 @@ export function pickerOptionsHook(
     `    queryFn: async () => {`,
   ];
   const body = pagedName
-    ? [
-        `      const rows: ${aggName}Response[] = [];`,
-        `      for (let page = 1; ; page++) {`,
-        `        const batch = ${pagedName}.parse(await api.get(\`/${tag}?page=\${page}&pageSize=${PAGED_MAX_PAGE_SIZE}\`));`,
-        `        rows.push(...batch.items);`,
-        `        if (page >= batch.totalPages) return rows;`,
-        `      }`,
-      ]
+    ? everyPage(
+        `${aggName}Response[]`,
+        pagedName,
+        `/${tag}?page=\${page}&pageSize=${PAGED_MAX_PAGE_SIZE}`,
+      )
     : [`      return ${SCHEMA_NAMES.listResponse(aggName)}.parse(await api.get(\`/${tag}\`));`];
   return [...head, ...body, `    },`, `  ${close}`, `}`];
 }

@@ -48,7 +48,10 @@ system X {
 /** The same model WITH a principal — the control. */
 const withAuth = (platform: string): string =>
   noAuth(platform)
-    .replace("system X {", "system X {\n  user { id: string }")
+    .replace(
+      "system X {",
+      "system X {\n  user { id: string }\n  auth { provider: keycloak  enforcement: opt }",
+    )
     .replace("port: 4000", "auth: required, port: 4000");
 
 describe("F-046 — a capability-injected principal stamp reaches the gate", () => {

@@ -28,6 +28,7 @@
 // must not be refused — a workflow or reactor body is not the request door.
 system LifecycleGuardScaffolded {
   user { id: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Ops {
     permissions { manage }

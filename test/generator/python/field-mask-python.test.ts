@@ -20,6 +20,7 @@ import { parseHelper } from "../../_helpers/versioned.js";
 
 const SRC = `system S {
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { unmask }
     context C has handlers {

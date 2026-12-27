@@ -139,3 +139,13 @@ export function isIntrinsicMatcher(name: string): boolean {
 export function intrinsicMatcherSig(name: string): MatcherSig | undefined {
   return INTRINSIC_MATCHERS.get(name);
 }
+
+/** Matchers comparing the subject with their one argument. */
+export const COMPARING_MATCHERS: ReadonlySet<string> = new Set([
+  "toBe",
+  "toBeGreaterThan",
+  "toBeGreaterThanOrEqual",
+  "toBeLessThan",
+  "toBeLessThanOrEqual",
+  "toContain",
+]);

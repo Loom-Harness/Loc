@@ -37,7 +37,6 @@ import { API_BASE_PATH } from "../../out/util/api-base.js";
 import { generateSystems } from "../../out/system/index.js";
 import {
   bootEntryFor,
-  devStubEntryFor,
   makeEntryStdin,
   pgliteAssetUrl,
   resolveInFs,
@@ -54,6 +53,7 @@ import {
   createWorkerRealm,
   evaluateInWorkerRealm,
 } from "./worker-realm.mjs";
+import { bearer, startTestIssuer } from "../../test/support/bearer.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -210,17 +210,7 @@ async function runCase({
   const bundleStart = Date.now();
   const out = await esbuild.build({
     stdin: {
-      // `vfs` is keyed "/" + path, which is what devStubEntryFor expects.  An
-      // `auth: required` fixture would otherwise die at the createApp below
-      // with "No user verifier is registered" — the same #2571 gap the runtime
-      // engine had.  Today's fixtures declare no auth, so this is a no-op that
-      // keeps the two boot paths from drifting apart again.
-      contents: makeEntryStdin(
-        entry,
-        schemaPath,
-        devStubEntryFor(vfs, entry),
-        bootEntryFor(vfs, entry),
-      ),
+      contents: makeEntryStdin(entry, schemaPath, bootEntryFor(vfs, entry)),
       resolveDir: "/",
       sourcefile: "__entry__.ts",
       loader: "ts",
@@ -324,8 +314,16 @@ async function runCase({
 
   const db = mod.drizzle(pglite, { schema: mod.schema });
   // The runtime worker's boot call, verbatim: the generated start-up sequence
-  // with the browser's answers (no IdP, no broker, no second connection).
-  const { app, stop } = await mod.bootApp(db, { verifier: "dev-stub", infra: "in-process" });
+  // with the browser's answers (no broker, no second connection).
+  const { app: booted, stop } = await mod.bootApp(db, { infra: "in-process" });
+  // Every request but the anonymous probe below carries the caller's token.
+  const caller = { id: "00000000-0000-4000-8000-000000000001", role: "clerk" };
+  const app = {
+    fetch: (req) => {
+      if (expectAuth) req.headers.set("authorization", bearer(caller));
+      return booted.fetch(req);
+    },
+  };
   console.log("# app booted (bootApp)");
 
   console.log("# 5/5 dispatching requests against in-process backend…");
@@ -375,18 +373,18 @@ async function runCase({
   console.log(`# framework 404 answered a problem document (${problem.title})`);
 
   if (expectAuth) {
-    // The session probe the `auth: ui` guard reads.  Reaching it at all means
-    // the dev-stub verifier was registered (createApp would have thrown
-    // otherwise), and the body is the DECLARED `user { … }` shape — id + role,
-    // filled by the stub's built-in identity (#2548, #2571).
+    // The generated verifier checks the token against its issuer: a request
+    // without one is refused, and `/auth/me` answers the declared user shape.
+    const anonymous = await booted.fetch(new Request(productsUrl));
+    if (anonymous.status !== 401) fail(`an anonymous read expected 401, got ${anonymous.status}`);
     const me = await app.fetch(new Request(`http://localhost${API_BASE_PATH}/auth/me`));
     const meBody = await me.text();
     if (me.status !== 200) fail(`GET ${API_BASE_PATH}/auth/me expected 200, got ${me.status}: ${meBody}`);
     const principal = JSON.parse(meBody);
-    if (typeof principal?.id !== "string" || typeof principal?.role !== "string") {
-      fail(`/auth/me should answer the declared user shape {id, role}, got ${meBody}`);
+    if (principal?.id !== caller.id || principal?.role !== caller.role) {
+      fail(`/auth/me should answer the caller's claims, got ${meBody}`);
     }
-    console.log(`# auth: dev stub registered — /auth/me answered ${meBody}`);
+    console.log(`# auth: signed in — /auth/me answered ${meBody}`);
   }
 
   if (evolve) {
@@ -450,12 +448,10 @@ await runCase({
   },
 });
 
-// `auth: required` (#2571).  The preview boots `createApp`, which asserts a
-// registered verifier — so before the entry registered the emitted dev stub
-// this case died at "# app booted" with
-// "createApp failed: No user verifier is registered".
+// `auth: required`: the generated verifier against an emulated issuer.
+await startTestIssuer();
 await runCase({
-  label: "auth: required (dev-stub verifier registered by the bundle entry)",
+  label: "auth: required (tokens of an emulated issuer)",
   sourcePath: path.resolve(here, "fixtures/auth-required-smoke.ddd"),
   mode: "system",
   expectSchemaQualified: true,

@@ -12,6 +12,8 @@ import {
   localizedText,
   registerI18nImport,
 } from "../i18n-emit.js";
+import { stateSetter } from "../js-target-helpers.js";
+import { isReferencePair } from "../reference-pair.js";
 import { renderPrimitive } from "../render-primitive.js";
 import { namedArgValue, positionalArgs } from "../shared/args.js";
 import type { InputControl } from "../target.js";
@@ -63,6 +65,21 @@ function inputErrorExpr(call: ExprIR & { kind: "call" }, ctx: WalkContext): stri
   return emitExpr(arg, ctx);
 }
 
+/** The id of an input's message element, for the input's `aria-describedby`:
+ *  derived from the state field it binds, which its page or component owns.
+ *  Only the reference pack reads it on every input; an input with no `error:`,
+ *  or no bound field, has none. */
+function inputErrorId(
+  bind: string | undefined,
+  error: string | undefined,
+  ctx: WalkContext,
+): { errorId?: string | undefined } {
+  if (!isReferencePair(ctx)) return {};
+  return {
+    errorId: bind !== undefined && error !== undefined ? `app-field-${bind}-error` : undefined,
+  };
+}
+
 /** The write-back a target whose handler bodies live outside the view binds
  *  for a `bind:` input — the event the input names — or `undefined`. */
 function inputChangeHandler(
@@ -109,7 +126,7 @@ export function emitField(
   void depth;
   const { labelAttr, labelText, labelValue } = inputLabelForms(call, ctx);
   const bind = stateBindArg(call, "bind", ctx);
-  const setter = bind !== undefined ? "set" + bind[0]!.toUpperCase() + bind.slice(1) : undefined;
+  const setter = bind !== undefined ? stateSetter(ctx.target, bind) : undefined;
   const error = inputErrorExpr(call, ctx);
   // A11y ids (M-T1.12).  The packs that render a RAW `<input>` plus a sibling
   // error element — flowbite, shadcnSvelte, primeng, spartanNg,
@@ -128,6 +145,8 @@ export function emitField(
   return renderPrimitive(ctx, "primitive-field", {
     ...inputChangeHandler(bind, "text", ctx),
     fieldId,
+    // Read by the packs guarded on `hasA11yIds`; `inputErrorId` below narrows it
+    // for the reference pack.
     errorId: fieldId !== undefined ? `${fieldId}-error` : undefined,
     // Templates guard the aria attrs on this: an id alone is not enough,
     // `aria-describedby` must point at an element that EXISTS, and the error
@@ -141,6 +160,7 @@ export function emitField(
     hasBind: bind !== undefined,
     error,
     hasError: error !== undefined,
+    ...inputErrorId(bind, error, ctx),
     testidAttr: testidAttr(call, ctx),
   });
 }
@@ -154,7 +174,7 @@ export function emitToggle(
   void depth;
   const { labelAttr, labelText, labelValue } = inputLabelForms(call, ctx);
   const bind = stateBindArg(call, "bind", ctx);
-  const setter = bind !== undefined ? "set" + bind[0]!.toUpperCase() + bind.slice(1) : undefined;
+  const setter = bind !== undefined ? stateSetter(ctx.target, bind) : undefined;
   const error = inputErrorExpr(call, ctx);
   return renderPrimitive(ctx, "primitive-toggle", {
     ...inputChangeHandler(bind, "checkbox", ctx),
@@ -166,6 +186,7 @@ export function emitToggle(
     hasBind: bind !== undefined,
     error,
     hasError: error !== undefined,
+    ...inputErrorId(bind, error, ctx),
     testidAttr: testidAttr(call, ctx),
   });
 }
@@ -183,7 +204,7 @@ export function emitNumberField(
   void depth;
   const { labelAttr, labelText, labelValue } = inputLabelForms(call, ctx);
   const bind = stateBindArg(call, "bind", ctx);
-  const setter = bind !== undefined ? "set" + bind[0]!.toUpperCase() + bind.slice(1) : undefined;
+  const setter = bind !== undefined ? stateSetter(ctx.target, bind) : undefined;
   const error = inputErrorExpr(call, ctx);
   const cell = call.args[(call.argNames ?? []).indexOf("bind")];
   return renderPrimitive(ctx, "primitive-number-field", {
@@ -199,6 +220,7 @@ export function emitNumberField(
     hasBind: bind !== undefined,
     error,
     hasError: error !== undefined,
+    ...inputErrorId(bind, error, ctx),
     testidAttr: testidAttr(call, ctx),
   });
 }
@@ -213,7 +235,7 @@ export function emitMultilineField(
   void depth;
   const { labelAttr, labelText, labelValue } = inputLabelForms(call, ctx);
   const bind = stateBindArg(call, "bind", ctx);
-  const setter = bind !== undefined ? "set" + bind[0]!.toUpperCase() + bind.slice(1) : undefined;
+  const setter = bind !== undefined ? stateSetter(ctx.target, bind) : undefined;
   const error = inputErrorExpr(call, ctx);
   return renderPrimitive(ctx, "primitive-multiline-field", {
     ...inputChangeHandler(bind, "textarea", ctx),
@@ -225,6 +247,7 @@ export function emitMultilineField(
     hasBind: bind !== undefined,
     error,
     hasError: error !== undefined,
+    ...inputErrorId(bind, error, ctx),
     testidAttr: testidAttr(call, ctx),
   });
 }
@@ -241,7 +264,7 @@ export function emitSelectField(
   void depth;
   const { labelAttr, labelText, labelValue } = inputLabelForms(call, ctx);
   const bind = stateBindArg(call, "bind", ctx);
-  const setter = bind !== undefined ? "set" + bind[0]!.toUpperCase() + bind.slice(1) : undefined;
+  const setter = bind !== undefined ? stateSetter(ctx.target, bind) : undefined;
   const error = inputErrorExpr(call, ctx);
   const optionsArg = namedArgValue(call, "options");
   const optionsExpr = optionsArg ? emitExpr(optionsArg, ctx) : "[]";
@@ -255,6 +278,7 @@ export function emitSelectField(
     hasBind: bind !== undefined,
     error,
     hasError: error !== undefined,
+    ...inputErrorId(bind, error, ctx),
     optionsExpr,
     // The picker's empty-state text (M-T1.11).  Renders into the PAGE, so the
     // `t` it resolves against goes on the page's import map — unlike the
@@ -292,7 +316,7 @@ export function emitFileUpload(
   ctx.usesFileUpload = true;
   const { labelAttr, labelText, labelValue } = inputLabelForms(call, ctx);
   const bind = stateBindArg(call, "bind", ctx);
-  const setter = bind !== undefined ? "set" + bind[0]!.toUpperCase() + bind.slice(1) : undefined;
+  const setter = bind !== undefined ? stateSetter(ctx.target, bind) : undefined;
   const error = inputErrorExpr(call, ctx);
   return renderPrimitive(ctx, "primitive-file-upload", {
     labelAttr,
@@ -303,6 +327,7 @@ export function emitFileUpload(
     hasBind: bind !== undefined,
     error,
     hasError: error !== undefined,
+    ...inputErrorId(bind, error, ctx),
     testidAttr: testidAttr(call, ctx),
   });
 }
@@ -317,7 +342,7 @@ export function emitPasswordField(
   void depth;
   const { labelAttr, labelText, labelValue } = inputLabelForms(call, ctx);
   const bind = stateBindArg(call, "bind", ctx);
-  const setter = bind !== undefined ? "set" + bind[0]!.toUpperCase() + bind.slice(1) : undefined;
+  const setter = bind !== undefined ? stateSetter(ctx.target, bind) : undefined;
   const error = inputErrorExpr(call, ctx);
   return renderPrimitive(ctx, "primitive-password-field", {
     ...inputChangeHandler(bind, "password", ctx),
@@ -329,6 +354,7 @@ export function emitPasswordField(
     hasBind: bind !== undefined,
     error,
     hasError: error !== undefined,
+    ...inputErrorId(bind, error, ctx),
     testidAttr: testidAttr(call, ctx),
   });
 }

@@ -43,6 +43,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
 system Census {
   user { id: string  level: int }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context S has handlers {
       aggregate Item has crud {

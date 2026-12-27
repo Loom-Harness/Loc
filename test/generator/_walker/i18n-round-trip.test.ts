@@ -86,6 +86,7 @@ const SLOT_ROLES: Readonly<Record<string, string>> = {
   navLink: "SlotNavLink",
   dividerLabel: "SlotDividerLabel",
   modalTitle: "SlotModalTitle",
+  fileLinkLabel: "SlotFileLinkLabel",
   iconLabel: "SlotIconLabel",
   codeBlockTitle: "SlotCodeBlockTitle",
   inputLabel: "SlotFieldLabel",
@@ -172,14 +173,16 @@ const dropdownRenders = (t: FrontendTarget): boolean =>
   uiCapabilityOfFrameworkOrPlatform(t.framework ?? t.platform, "primitive:Dropdown@body")
     .verdict === "supported";
 
-/** A `Nav` with a section and a link — the frame's menu slots.  Rendered by the
+/** A `Nav` with a section and a link — the frame's menu slots — and a `FileLink`'s
+ *  `label:`.  Rendered by the
  *  reference pair only (React with shadcn); every other target is frozen and
  *  refuses them (`loom.target-frozen-unsupported`). */
 const NAV_PROBE = `,
         Nav {
           label: "SlotNavAria",
           NavSection { "SlotNavSection", NavLink { Home(), label: "SlotNavLink" } }
-        }`;
+        },
+        FileLink { doc, label: "SlotFileLinkLabel" }`;
 /** React on the shadcn pack: the one target that renders a page's api calls —
  *  reads, forms and scaffolded pages — and the frame menu. */
 const isReferencePair = (t: FrontendTarget): boolean =>
@@ -319,7 +322,7 @@ function frontendSystem(t: FrontendTarget): string {
       ${SIGN_OUT_FRAMEWORKS.has(t.framework ?? "") ? "auth: ui" : ""}
     }`;
   const user = SIGN_OUT_FRAMEWORKS.has(t.framework ?? "")
-    ? "\n  user { id: string  role: string }"
+    ? "\n  user { id: string  role: string }\n  auth { provider: keycloak  enforcement: opt }"
     : "";
   return bindUiApis(`system Shop { roles { agent }${user}${DOMAIN}${uiBlock(t)}
     ${deployables}

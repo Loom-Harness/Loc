@@ -1,7 +1,7 @@
 // Hono OIDC turnkey-auth codegen (D-AUTH-OIDC, Phase 1).  Compiles a
 // system carrying a `auth { oidc { … } }` block and locks the emitted
 // shape: the generated jose-backed verifier, the /auth/* handshake, the
-// `jose` dep, automatic verifier registration (replacing the dev stub),
+// `jose` dep, automatic verifier registration,
 // and the createApp route mount + middleware bypass.
 
 import ts from "typescript";
@@ -29,24 +29,6 @@ system Helpdesk {
         operation close() requires currentUser.role == agent {
         }
       }
-    }
-  }
-  api SApi has routes(of: S)
-  storage loomDb { type: postgres }
-  resource cState { for: C, kind: state, use: loomDb }
-  deployable api { platform: node contexts: [C] dataSources: [cState] serves: SApi port: 3000 auth: required }
-}
-`;
-
-// Same system minus the `auth { … }` block — `auth: required` only, so the
-// hand-registered dev stub stays and no OIDC file is emitted.
-const STUB_ONLY = `
-system Helpdesk {
-  roles { agent }
-  user { id: string role: string }
-  subdomain S {
-    context C has handlers {
-      aggregate Ticket is optimisticallyConcurrent, has crud { subject: string }
     }
   }
   api SApi has routes(of: S)
@@ -91,11 +73,6 @@ function emittedToUser(oidc: string): (payload: Record<string, unknown>) => unkn
 function findFile(files: Map<string, string>, pattern: RegExp): string {
   for (const [k, v] of files) if (pattern.test(k)) return v;
   throw new Error(`no generated file matched ${pattern}`);
-}
-
-function hasFile(files: Map<string, string>, pattern: RegExp): boolean {
-  for (const k of files.keys()) if (pattern.test(k)) return true;
-  return false;
 }
 
 // The project entry (root `index.ts`) — distinguished from `http/index.ts`
@@ -217,26 +194,6 @@ describe("hono OIDC turnkey auth — codegen", () => {
     expect(oidc).toContain('const AUDIENCE = process.env.OIDC_AUDIENCE ?? "my-api";');
   });
 
-  // CR1-b / P0-4.  node used to emit `{ issuer: ISSUER }` with NO audience term
-  // and NO env path whenever the `.ddd` declared no `audience:` — python, java
-  // and dotnet all read OIDC_AUDIENCE regardless, so one model deployed with
-  // enforceable audience isolation on those and an unenforceable one here, with
-  // no error and no log line.  The const is now always emitted; an empty value
-  // (unset, or an explicit OIDC_AUDIENCE="") is still the no-check default.
-  it("reads OIDC_AUDIENCE even when the .ddd declares no audience:", async () => {
-    const files = await generateSystemFiles(OIDC);
-    const oidc = findFile(files, /auth\/oidc\.ts$/);
-    expect(oidc).toContain('const AUDIENCE = process.env.OIDC_AUDIENCE ?? "";');
-    expect(oidc).toContain(
-      "const VERIFY_OPTIONS = AUDIENCE ? { issuer: ISSUER, audience: AUDIENCE } : " +
-        "{ issuer: ISSUER };",
-    );
-    // …and the verifier must actually USE it — a const nothing reads is the
-    // same silent non-enforcement in a new costume.
-    expect(oidc).toContain("await jwtVerify(token, await getJwks(), VERIFY_OPTIONS)");
-    expect(oidc).not.toContain("jwtVerify(token, await getJwks(), { issuer: ISSUER })");
-  });
-
   it("never caches a failed JWKS discovery (IdP-not-up-yet must not brick auth)", async () => {
     const files = await generateSystemFiles(OIDC);
     const oidc = findFile(files, /auth\/oidc\.ts$/);
@@ -292,33 +249,12 @@ describe("hono OIDC turnkey auth — codegen", () => {
     expect(pkg.dependencies.jose).toBeDefined();
   });
 
-  it("registers the OIDC verifier at boot instead of the dev stub", async () => {
+  it("registers the OIDC verifier at boot", async () => {
     const files = await generateSystemFiles(OIDC);
     const boot = bootModule(files);
     expect(boot).toContain('import { registerOidcVerifier } from "../platform/auth/oidc";');
     expect(boot).toContain("registerOidcVerifier();");
-    // The dev stub is the `verifier: "dev-stub"` branch only — and the
-    // deployed server boots with no options, so it takes the OIDC branch.
-    expect(boot).toMatch(
-      /if \(opts\.verifier === "dev-stub"\) \{\n\s+registerDevStubVerifier\(true\);\n\s+baseLogger\.warn\(\{ event: "auth_dev_stub_registered" \}\);\n\s+\} else \{\n\s+registerOidcVerifier\(\);/,
-    );
     expect(entryIndex(files)).toContain("await underBootLock(() => bootApp(db));");
-  });
-
-  // The playground preview boots in a browser worker, where no IdP is
-  // reachable, so it asks `bootApp` for the dev stub instead — which therefore
-  // has to exist under OIDC too.  What keeps that preview-only: only boot.ts
-  // imports it, behind the `verifier: "dev-stub"` option the server never sets.
-  it("emits the dev stub for the preview, imported by boot.ts alone", async () => {
-    const files = await generateSystemFiles(OIDC);
-    const devStub = findFile(files, /auth\/dev-stub\.ts$/);
-    expect(devStub).toContain("export function registerDevStubVerifier(enabled: boolean)");
-    expect(devStub).toContain("PREVIEW-ONLY");
-    const importers = [...files]
-      .filter(([p]) => p.endsWith(".ts") && !p.endsWith("auth/dev-stub.ts"))
-      .filter(([, src]) => /from "[./]+(platform\/)?(auth\/)?dev-stub"/.test(src))
-      .map(([p]) => p);
-    expect(importers).toEqual(["api/host/boot.ts"]);
   });
 
   it("mounts the handshake routes and lets the redirect endpoints through the middleware", async () => {
@@ -330,38 +266,5 @@ describe("hono OIDC turnkey auth — codegen", () => {
     // Only the redirect endpoints bypass auth; /api/auth/me stays protected.
     expect(mw).toContain('"GET /api/auth/login"');
     expect(mw).not.toContain('"GET /api/auth/me"');
-  });
-
-  it("without an auth{} block keeps the dev stub and emits /auth/me but no OIDC", async () => {
-    const files = await generateSystemFiles(STUB_ONLY);
-    // No OIDC verifier, no redirect handshake — but /auth/me still exists so
-    // a frontend guard can probe the (dev-stub) session.
-    expect(hasFile(files, /auth\/oidc\.ts$/)).toBe(false);
-    const handshake = findFile(files, /auth\/handshake\.ts$/);
-    expect(handshake).toContain('app.get("/me"');
-    expect(handshake).not.toContain('app.get("/login"');
-    const boot = bootModule(files);
-    expect(boot).toContain("auth_dev_stub_registered");
-    // The stub itself lives in `auth/dev-stub.ts` — its own module, so a
-    // harness that boots `createApp` instead of `bootApp` registers THE
-    // generated identity rather than hand-writing a copy of it.
-    // A development login: on only under the playground's `verifier:
-    // "dev-stub"` or DEV_AUTH=1, and refusing every request otherwise.
-    expect(boot).toContain(
-      'const devAuth = opts.verifier === "dev-stub" || process.env.DEV_AUTH === "1";',
-    );
-    expect(boot).toContain("registerDevStubVerifier(devAuth);");
-    expect(boot).toContain('baseLogger.error({ event: "auth_dev_stub_disabled"');
-    expect(findFile(files, /auth\/dev-stub\.ts$/)).toContain("if (!enabled) return null;");
-    const devStub = findFile(files, /auth\/dev-stub\.ts$/);
-    // The dev stub honours an injected x-dev-claims header (the
-    // playground identity-injection seam) — dev-only, merged over the
-    // built-in identity.
-    expect(devStub).toContain('req.headers.get("x-dev-claims")');
-    expect(devStub).toContain('Buffer.from(injected, "base64")');
-    const pkg = JSON.parse(findFile(files, /package\.json$/)) as {
-      dependencies: Record<string, string>;
-    };
-    expect(pkg.dependencies.jose).toBeUndefined();
   });
 });

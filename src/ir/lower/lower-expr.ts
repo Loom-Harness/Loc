@@ -71,6 +71,7 @@ import {
   type TemplateStr,
 } from "../../language/generated/ast.js";
 import { intLiteralValue, isLongLiteral } from "../../language/int-literal.js";
+import { literalSlot } from "../../language/literal-slot.js";
 import {
   contextsReadBy,
   type ModelTextIndex,
@@ -1847,6 +1848,8 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
   if (!expr) return lit("null", "null");
   if (isStringLit(expr)) return lit("string", expr.value);
   if (isTemplateStr(expr)) return lowerTemplateString(expr, env);
+  const declared = declaredNumber(expr);
+  if (declared) return declared;
   if (isIntLit(expr))
     return lit(isLongLiteral(expr) ? "long" : "int", String(intLiteralValue(expr)));
   if (isDecLit(expr)) return lit("decimal", expr.value);
@@ -2695,7 +2698,11 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
       kind: "call",
       callKind: "page-api-op",
       name: probe.id,
-      args,
+      args: sentNumbers(
+        args,
+        passed.map((a) => a.name),
+        probe.params,
+      ),
       argNames: passed.map((a) => a.name),
       pageApiOp: {
         apiName: receiver.name,
@@ -2941,7 +2948,8 @@ function uiEnumOwnersFor(name: string, node: AstNode | undefined): readonly stri
   const local = (root ? uiEnumIndexFor(root).get(name) : undefined) ?? [];
   if (local.length > 0) return local;
   const ambient = findAmbientEnumForValue(name)?.name;
-  return ambient ? [ambient] : [];
+  // A built-in enum (`Currency`) is declared in no model file.
+  return ambient ? [ambient] : projectEnumOwnersFor(name);
 }
 
 // ── Contextual resolution of a bare enum value (F-022) ────────────────────
@@ -3364,7 +3372,7 @@ export function remoteApiCall(
     kind: "call",
     callKind: "remote-api-op",
     name: operationId,
-    args,
+    args: sentNumbers(args, argNames, opDef.params),
     ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
     remoteApiOp: {
       resourceName,
@@ -3827,8 +3835,9 @@ export function lowerExprInContext(
   expected: TypeIR,
   env: Env,
 ): ExprIR {
-  if (expr && expected.kind === "primitive") {
-    const promoted = tryPromoteNumericLit(expr, expected.name);
+  const slot = expected.kind === "optional" ? expected.inner : expected;
+  if (expr && slot.kind === "primitive") {
+    const promoted = tryPromoteNumericLit(expr, slot.name);
     if (promoted) return promoted;
   }
   // The same seam carries the OTHER contextual resolution: a bare enum value
@@ -3939,6 +3948,35 @@ function tryPromoteNumericLit(expr: Expression, target: PrimitiveName): ExprIR |
     if (isIntLit(expr)) return lit("decimal", String(intLiteralValue(expr)));
   }
   return null;
+}
+
+/** A number written straight into a call argument or a `return`, as a literal of the type
+ *  declared there. */
+function declaredNumber(expr: Expression): ExprIR | null {
+  if (!isIntLit(expr) && !isDecLit(expr) && !(isUnaryExpr(expr) && expr.op === "-")) return null;
+  const slot = literalSlot(expr);
+  return slot?.kind === "primitive" ? tryPromoteNumericLit(expr, slot.name) : null;
+}
+
+/** The arguments of a call on an api, each bare number of a `money` parameter written as a
+ *  `money`: the parameters are the api's derived operation set, which has no declaration to
+ *  ask at the number (`declaredNumber`). */
+function sentNumbers(
+  args: ExprIR[],
+  argNames: readonly (string | undefined)[],
+  params: readonly { name: string; type?: TypeIR }[],
+): ExprIR[] {
+  return args.map((arg, i) => {
+    const name = argNames[i];
+    const declared = (name === undefined ? params[i] : params.find((p) => p.name === name))?.type;
+    const type = declared?.kind === "optional" ? declared.inner : declared;
+    if (type?.kind !== "primitive" || type.name !== "money") return arg;
+    const sign = arg.kind === "unary" && arg.op === "-" ? "-" : "";
+    const number = arg.kind === "unary" && sign ? arg.operand : arg;
+    return number.kind === "literal" && (number.lit === "int" || number.lit === "decimal")
+      ? { ...number, lit: "money", value: `${sign}${number.value}` }
+      : arg;
+  });
 }
 
 /** Wrap a value-IR in a `convert` IR with target=string so backends
@@ -4235,7 +4273,7 @@ function routeOpCall(
     kind: "call",
     callKind: "page-api-op",
     name: route.id,
-    args,
+    args: sentNumbers(args, argNames, route.params),
     ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
     pageApiOp: {
       apiName: api,
@@ -4271,7 +4309,7 @@ export function pageApiOpCall(
     kind: "call",
     callKind: "page-api-op",
     name: operationId,
-    args,
+    args: sentNumbers(args, argNames, opDef.params),
     ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
     pageApiOp: {
       apiName: api,

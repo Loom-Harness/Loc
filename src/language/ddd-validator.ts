@@ -139,6 +139,7 @@ import {
   checkStoreActionCallArgs,
   checkStringPlaceholders,
   checkSubscriptionNameClashes,
+  checkTableKeys,
   checkTemplateHoles,
   checkTenancyDecls,
   checkTenantContextSurface,
@@ -546,6 +547,7 @@ export class DddValidator {
     guard("page-routes", model, () => checkPageRoutes(model, accept));
     // A `Table` over a paged read that shows no pager (loom.table-paged-read).
     guard("unpaged-tables", model, () => checkUnpagedTables(model, accept));
+    guard("table-keys", model, () => checkTableKeys(model, accept));
     guard("use-handles", model, () => checkUseHandles(model, accept));
     guard("frames", model, () => checkFrames(model, accept));
     guard("let-rebindings", model, () => checkLetRebindings(model, accept));
@@ -736,6 +738,16 @@ export class DddValidator {
       guard("auth-block", ab, () =>
         checkAuthBlock(ab, { members: composed as System["members"] }, accept),
       );
+    }
+    if (authBlocks.length === 0 && composed.some(isUserBlock)) {
+      for (const d of deployables as Deployable[]) {
+        if (d.auth !== "required" || !mine.has(d)) continue;
+        accept(
+          "error",
+          diagMessage("loom.auth-block-required", { name: d.name, system: system.name }),
+          { node: d, property: "auth", code: "loom.auth-block-required" },
+        );
+      }
     }
     // Tenancy declaration (multi-tenancy).  Duplicate +
     // claim-exists checks; the registry/stance checks need the merged

@@ -98,6 +98,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // only where the author wrote `x with { … }`, which a frozen target refuses.  A
   // `convert` carries `optional` only where an implicit widening keeps an absent
   // value absent.
+  // `modelText.values`: only a text built around data has placeholders.
   "expr.ts": 51,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
@@ -129,9 +130,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // other forms.
   "model.ts": 11,
 
+  // `foldSharedEvents` is absent on every fold without shared events.
   // `ProjectionQueryIR.rowMasks` and `joinMasks` are absent on every projection
   // no mask nulls in part; the frozen refusal reads the first.
-  "projection.ts": 12,
+  "projection.ts": 13,
 
   "queries.ts": 0,
 
@@ -154,7 +156,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // connection (absent = derived by the orchestrator), the system's
   // `adapters` (absent when it declares none) and an adapter's `use:` storage
   // (absent when it reaches no `restApi`).
-  "system.ts": 30,
+  "system.ts": 29,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.  A promise's `sweepNotRun` is absent wherever the

@@ -45,6 +45,7 @@ import {
   renderJsMatch,
   renderJsNavigate,
   renderJsVariantMatch,
+  renderLiveVariantMatch,
   storeHookName,
   upperFirstName,
 } from "../../_walker/js-target-helpers.js";
@@ -66,6 +67,7 @@ import {
 } from "../state-type.js";
 import { renderReactDataGridChild } from "./data-grid-child.js";
 import { reactLongLeaves } from "./long-leaves.js";
+import { reactStateSetter } from "./state-setter.js";
 
 /** The clock read `now()` renders as. */
 export const CLOCK_READ_JS = "new Date().toISOString()";
@@ -189,12 +191,14 @@ export const tsxTarget: LiveWalkerTarget = {
     return ref.name;
   },
 
+  stateSetter: reactStateSetter,
+
   /** `setStep(value)` — the `set<Pascal>` convention React's
    *  `useState` destructure produces (see `renderUseState`
    *  at `walker/page-shell.ts:631`). */
   renderStateWrite(ref: StateRef, value: string): string {
     const name = ref.name;
-    const setter = `set${name[0]!.toUpperCase()}${name.slice(1)}`;
+    const setter = reactStateSetter(name);
     return `${setter}(${value})`;
   },
 
@@ -208,7 +212,7 @@ export const tsxTarget: LiveWalkerTarget = {
       value = `{ ...${segments.slice(0, i).join(".")}, ${segments[i]!}: ${value} }`;
     }
     const root = segments[0]!;
-    const setter = `set${root[0]!.toUpperCase()}${root.slice(1)}`;
+    const setter = reactStateSetter(root);
     return `${setter}(${value})`;
   },
 
@@ -231,13 +235,14 @@ export const tsxTarget: LiveWalkerTarget = {
     const { header, field, sortKey, sortDir } = spec;
     const k = sortKey.name;
     const d = sortDir.name;
-    const setK = `set${k[0]!.toUpperCase()}${k.slice(1)}`;
-    const setD = `set${d[0]!.toUpperCase()}${d.slice(1)}`;
+    const setK = reactStateSetter(k);
+    const setD = reactStateSetter(d);
     const q = JSON.stringify(field);
     const onClick =
       `() => { if (${k} === ${q}) { ${setD}(${d} === "asc" ? "desc" : "asc"); } ` +
       `else { ${setK}(${q}); ${setD}("asc"); } }`;
-    const indicator = `{${k} === ${q} ? (${d} === "asc" ? " ↑" : " ↓") : ""}`;
+    const arrow = `{${k} === ${q} ? (${d} === "asc" ? " ↑" : " ↓") : ""}`;
+    const indicator = spec.quietArrow ? `<span aria-hidden="true">${arrow}</span>` : arrow;
     // A real `<button>` (not a `<span onClick>`) so the sort control is
     // keyboard-focusable and carries an implicit ARIA role — the a11y gates
     // (svelte-check `--fail-on-warnings`, axe) reject a clickable span.  The
@@ -282,7 +287,7 @@ export const tsxTarget: LiveWalkerTarget = {
    *  total.  Inline-styled so it stays pack-agnostic (like the sort header). */
   renderPager(spec) {
     const p = spec.page.name;
-    const setP = `set${p[0]!.toUpperCase()}${p.slice(1)}`;
+    const setP = reactStateSetter(p);
     const pages = spec.totalPagesExpr;
     const style = `{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "0.5rem", marginTop: "0.75rem" }`;
     return (
@@ -298,7 +303,7 @@ export const tsxTarget: LiveWalkerTarget = {
    *  is React's two-way idiom; inline-styled so it stays pack-agnostic. */
   renderFilterInput(filter, labels) {
     const n = filter.name;
-    const setN = `set${n[0]!.toUpperCase()}${n.slice(1)}`;
+    const setN = reactStateSetter(n);
     const style = `{ marginBottom: "0.75rem", padding: "0.375rem 0.5rem" }`;
     return (
       `<input type="search" ${labels.placeholderAttr} ${labels.ariaAttr} ` +
@@ -547,6 +552,8 @@ export const tsxTarget: LiveWalkerTarget = {
     return renderJsNavigate(routeTemplate, args, stateExpr);
   },
 
+  renderComputedNavigate: (path: string): string => `navigate(${path})`,
+
   /** The magic route `id` reads the local `id` the shell destructures from
    *  `useParams<{ id: string }>()` (gated on `usesRouteId`). */
   renderRouteId(): string {
@@ -719,6 +726,6 @@ export const tsxTarget: LiveWalkerTarget = {
       : // Degenerate: no detected remote op (walker-core still delegates so the
         // statement is never dropped) — leave a typed placeholder await.
         `Promise.reject(new Error("no remote op for variant-match"))`;
-    return renderJsVariantMatch(spec, mutate);
+    return spec.live ? renderLiveVariantMatch(spec, mutate) : renderJsVariantMatch(spec, mutate);
   },
 };

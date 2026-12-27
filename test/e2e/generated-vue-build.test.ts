@@ -93,7 +93,7 @@ const MINIMAL: Case = {
  *    tier: Tier?             an optional enum, read through its label lookup
  *    spend: money            a `Decimal` cell of page state, displayed and passed
  *                            into a row
- *    keyExpr: "idx"          a sorted, filtered and paged `Table` over rows that
+ *    key: l => l.sku         a sorted, filtered and paged `Table` over rows that
  *                            carry no `id` */
 const SCAFFOLD: Case = {
   name: "scaffold",
@@ -156,7 +156,7 @@ const SCAFFOLD: Case = {
                 Table {
                   Column { "Code", c => c },
                   Column { "Lower", c => c.toLower() },
-                  rows: codes, keyExpr: "idx",
+                  rows: codes, key: c => c,
                   page: codesPage, pageSize: 2, testid: "orders-codes"
                 }
               },
@@ -165,7 +165,7 @@ const SCAFFOLD: Case = {
                 Column { "Quantity", l => l.qty, sortable: true },
                 Column { "Price", l => Money { l.price } },
                 rows: [LineItem(first, 30, price), LineItem(second, 10, price), LineItem(third, 20, price)],
-                keyExpr: "idx",
+                key: l => l.sku,
                 sortKey: sortKey, sortDir: sortDir, filter: q,
                 page: pageNum, pageSize: 2, testid: "orders-list"
               },

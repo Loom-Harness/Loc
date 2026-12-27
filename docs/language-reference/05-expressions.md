@@ -561,7 +561,7 @@ It binds as tightly as a member access, so `a == b with { … }` changes `b`. Th
 - `x` must be there: on an `Addr?`, test it for null first (`loom.nullable-receiver`).
 - An aggregate or a contained part has an identity and can't be copied (`loom.copy-not-a-value`). An aggregate changes through its operations.
 - A name the type doesn't have, a value of another type, and a field named twice are errors (`loom.unknown-construction-field`, `loom.construction-field-type`, `loom.copy-duplicate-field`).
-- A `test e2e` body reads the JSON the server sent, so it writes the fields out instead (`loom.copy-in-e2e-test`).
+- A `test e2e` body reads the JSON the server sent, so it writes the fields out instead (`loom.copy-e2e-test-unsupported`).
 
 It renders on node and React; a frozen target refuses it (`loom.target-frozen-unsupported`).
 

@@ -409,14 +409,14 @@ export type ExprIR =
      * (`"Tasks"`), both built by `src/util/model-text-key.ts`.
      *
      * UI-only: the validator (`loom.model-text-outside-ui`) keeps it out of every
-     * domain-logic position, so the backend `ExprTarget`s never see one.  A
-     * frontend renders it as a call into its translation runtime
-     * (`t(key, defaultText)`), or as the bare default when the UI has no runtime.
+     * domain-logic position, so no backend `ExprTarget` sees one.  A frontend
+     * renders it as `t(key, defaultText)`, or as the bare default without a runtime.
      */
     | {
         kind: "modelText";
         key: string;
         defaultText: string;
+        values?: { name: string; expr: ExprIR }[]; // its `{name}` holes (`_walker/screen-texts.ts`)
       }
     /**
      * Predicate-arms expression — first arm whose

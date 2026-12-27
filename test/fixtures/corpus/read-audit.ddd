@@ -13,6 +13,7 @@
 system ReadAuditSys {
   roles { medic clerk auditor }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Care {
     sensitivity { pii, phi }
     context Wards is disclosureAudited has handlers {

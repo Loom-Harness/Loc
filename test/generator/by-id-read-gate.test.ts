@@ -29,6 +29,7 @@ const GATE = "requires currentUser.role == admin";
 const system = (platform: string, aggMods = "", gate = "") => `system Shop {
   roles { admin }
   user { id: string role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Orders has handlers {
       aggregate Order${aggMods} {
@@ -176,10 +177,7 @@ describe("elixir event-sourced controller honours the list AND by-id gates", () 
 const AUTH_LINE = (enforcement: string) =>
   `auth { enforcement: ${enforcement}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }`;
 const withAuth = (src: string, enforcement: string): string =>
-  src.replace(
-    "  user { id: string role: string }\n",
-    `  user { id: string role: string }\n  ${AUTH_LINE(enforcement)}\n`,
-  );
+  src.replace("  auth { provider: keycloak  enforcement: opt }\n", `  ${AUTH_LINE(enforcement)}\n`);
 
 /** The same lookup over a model the validator refuses (an ungated read under
  *  `denyByDefault`). */

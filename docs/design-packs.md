@@ -296,10 +296,12 @@ markup text node or a user-facing attribute** — that scan is what stops the ne
 hardcoded word from shipping untranslatable.
 
 ### `helpers` — optional
-Pack-specific lookup tables consulted by helpers in templates.  Today
-the only registered helper is `lucide`, used by the shadcn pack to
-translate Tabler-style icon names from the DSL (`IconPlus`) to
-Lucide's names (`Plus`).
+Pack-specific lookup tables; each table is a template helper of its name.  A
+key the table does not hold answers the table's `"*"` entry, or the key itself
+where it has none.  The shadcn pack uses `lucide` to translate Tabler-style icon
+names from the DSL (`IconPlus`) to Lucide's names (`Plus`), and `alertVariant`,
+`badgeVariant` and `badgeClass` to turn a `color:` into a variant it ships and
+its classes.
 
 ### `stack` — required for `tsx` packs
 
@@ -502,6 +504,9 @@ The body walker dispatches every page-metamodel node through
   `-multiline-field`, `-number-field`, `-paper`, `-password-field`,
   `-query-view`, `-select-field`, `-skeleton`, `-stack`, `-stat`, `-table`,
   `-tabs`, `-text`, `-toggle`, `-toolbar`.
+- **Optional**: `primitive-pager`, the pager under a `Table` (`page`, `pages`,
+  `previousJs`, `nextJs`, `chrome.prevText`, `chrome.nextText`, `countText`). A
+  pack without it gets the target's unstyled one.
 - **JSX-only** (HEEx renders these inline): `primitive-code-block`,
   `-file-upload`, `-icon`, `-modal`, `-section`, `-sticky`.
 - **Also required** on the JSX formats: `primitive-modal-controlled` (the
@@ -759,7 +764,7 @@ controls.  Anything else is a deviation, and the gate names it.
 |---|---|
 | `stack.gap` | `md` — the page's vertical rhythm |
 | `group.gap` | `sm` — adjacent controls |
-| `toolbar.gap` | `md`, cross-axis **centred**, main-axis **space-between** |
+| `toolbar.gap` | `md`, cross-axis **centred**, main-axis **space-between**; `shadcn` keeps a toolbar of controls alone together at `sm`, since it has no title side |
 | `paper.padding` | `md` |
 | `card.padding` | `md` — body AND header, when the pack splits them |
 | `keyValueRow.gap` | `sm`, with the label a **fixed 140px column** and the value adjacent to it — never `space-between`, which strands the value 1000px away on a wide screen |

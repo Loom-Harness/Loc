@@ -34,6 +34,7 @@ language Domain {
 }
 system Acme {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Sales {
     tenancy using Org

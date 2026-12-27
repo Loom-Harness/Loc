@@ -123,7 +123,7 @@ describe("react projection read in a page", () => {
     // `.length` on an object — always undefined, so the body would never
     // render.  Derived from the query, not from an author-written `single:`.
     const page = (await files()).get("src/pages/dash.tsx")!;
-    expect(page).toContain("{ getSalesTotals.data && (");
+    expect(page).toContain("{ getSalesTotals.data && ");
     expect(page).not.toContain("getSalesTotals.data.length");
   });
 

@@ -241,7 +241,7 @@ system N {
     expect(proj).toContain("return labelsRowWire(row);");
     const wire = files.get("d/host/projections.wire.ts")!;
     expect(wire).toContain("orderRef: r.orderRef,");
-    expect(wire).toContain("label: r.label == null ? null : r.label,");
+    expect(wire).toContain("label: r.label!,");
     expect(proj + wire).not.toMatch(/\.\.\.r(ow)?\b/);
   });
 });

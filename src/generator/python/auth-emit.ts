@@ -14,12 +14,11 @@ import {
 } from "../../util/return-to.js";
 import { SECURE_TRANSPORT_ENV } from "../../util/security-headers.js";
 import { TEST_RESET_PATH } from "../../util/test-reset.js";
-import { audienceDeclared, audienceUnsetReason } from "../_auth/audience.js";
+import { audienceUnsetReason } from "../_auth/audience.js";
 import { bootRequiredAuthEnv } from "../_auth/boot-required.js";
 import { claimShapes, UUID_PATTERN } from "../_auth/claim-decode.js";
-import { DEV_CLAIMS_HEADER, MALFORMED_DEV_CLAIMS_DETAIL } from "../_auth/dev-claims.js";
-import { devStubIdExpr } from "../_auth/dev-stub-id.js";
 import { claimFromOriginString } from "../_auth/origin-claim.js";
+import { zeroIdExpr } from "../_auth/zero-id.js";
 import { pyRef } from "../_imports/python.js";
 import { LogEvents } from "../_obs/log-events.js";
 import { PYTHON_RUNTIME } from "../_symbols/plan.js";
@@ -39,21 +38,19 @@ import { renderPyType } from "./render-expr.js";
 //                            verifier function
 //   app/platform/auth/middleware.py — Starlette middleware mounted in app/main.py
 //   app/platform/auth/routes.py     — /auth/me session probe (the `auth: ui` guard
-//                            reads it; works for the verifier AND the stub)
-//   app/platform/auth/oidc.py       — (OIDC only) the PyJWT + JWKS token verifier
+//                            reads it)
+//   app/platform/auth/oidc.py       — the PyJWT + JWKS token verifier
 //                            and the /auth/login|callback|logout handshake
 //
-// Without an `auth { oidc }` block the user calls `register_user_verifier(fn)`
-// by hand (main.py ships a permissive dev stub).  With one, the generated
-// OIDC verifier is auto-registered and the handshake router mounted.  The
+// main.py registers the verifier and mounts the handshake router.  The
 // middleware bypass list matches the Hono/.NET sides: /health, /ready, /metrics,
-// /openapi.json, /swagger (plus /auth/login|callback|logout under OIDC).
+// /openapi.json, /swagger, /auth/login|callback|logout.
 // ---------------------------------------------------------------------------
 
 export function emitPyAuthFiles(
   user: UserIR,
   out: Map<string, string>,
-  auth?: AuthIR,
+  auth: AuthIR,
   tenantClaim?: string,
   /** The operating-scope facts this deployable emits from (`tenantContextPlan`). */
   plan: TenantContextPlan = { gate: false },
@@ -64,16 +61,10 @@ export function emitPyAuthFiles(
   out.set(PY_FILES.authInit, "");
   out.set(authFile("user"), renderUserModule(user, tenantClaim, tenantContext));
   out.set(authFile("verifier"), VERIFIER_PY);
-  out.set(
-    PY_FILES.authMiddleware,
-    renderAuthMiddleware(user, !!auth, tenantClaim, tenantContext, plan),
-  );
-  // /auth/me is emitted whenever a backend has auth — the frontend `auth: ui`
-  // guard probes it, and it works for both the OIDC verifier and the dev stub.
+  out.set(PY_FILES.authMiddleware, renderAuthMiddleware(user, tenantClaim, tenantContext, plan));
+  // The frontend `auth: ui` guard probes /auth/me.
   out.set(authFile("routes"), renderRoutesPy(user));
-  if (auth) {
-    out.set(authFile("oidc"), renderOidcModule(user, auth));
-  }
+  out.set(authFile("oidc"), renderOidcModule(user, auth));
 }
 
 /** Render an `AuthValueIR` (literal | env) as a Python expression, read at
@@ -82,56 +73,6 @@ function pyAuthValue(v: AuthValueIR | undefined, fallback = '""'): string {
   if (!v) return fallback;
   if (v.kind === "literal") return JSON.stringify(v.value);
   return `os.environ.get(${JSON.stringify(v.env)}, "")`;
-}
-
-/** Python kwargs for the dev-stub User — same defaults as Hono's
- *  `renderStubUserLiteral` (string claims "admin", arrays EMPTY — so
- *  permission-guarded surfaces deny by default — optionals None). */
-export function renderPyStubUserKwargs(user: UserIR): string {
-  return user.fields.map((f) => `${snake(f.name)}=${stubValueFor(f)}`).join(", ");
-}
-
-function stubValueFor(f: FieldIR): string {
-  if (f.optional) return "None";
-  return stubValueForType(f.type);
-}
-
-function stubValueForType(t: TypeIR): string {
-  switch (t.kind) {
-    case "primitive":
-      switch (t.name) {
-        case "string":
-          return '"admin"';
-        case "int":
-        case "long":
-          return "0";
-        case "decimal":
-          return "0.0";
-        case "money":
-          return `${PY.Decimal}("0")`;
-        case "bool":
-          return "False";
-        case "datetime":
-          return `${PY.datetime}.fromtimestamp(0, tz=${PY.UTC})`;
-        case "date":
-          return `${PY_CALENDAR_DATE}(1970, 1, 1)`;
-        case "guid":
-          return '"00000000-0000-0000-0000-000000000000"';
-        default:
-          return '""';
-      }
-    // Already constructed through the NewType factory — the only one of the
-    // five stub tables that did.  Routed through the shared arm so it stays
-    // that way (and widens with the id's value type).
-    // The leading `<T>Id` is written as the id-type marker so its import is
-    // derived from use.
-    case "id":
-      return pyIdType(t.targetName) + devStubIdExpr(t, "python").slice(`${t.targetName}Id`.length);
-    case "array":
-      return "[]";
-    default:
-      return "None";
-  }
 }
 
 function renderUserModule(user: UserIR, tenantClaim?: string, tenantContext = false): string {
@@ -246,9 +187,43 @@ function renderUserModule(user: UserIR, tenantClaim?: string, tenantContext = fa
   );
 }
 
+/** The empty value of a required claim that is not text. */
+function emptyValue(t: TypeIR): string {
+  switch (t.kind) {
+    case "primitive":
+      switch (t.name) {
+        case "int":
+        case "long":
+          return "0";
+        case "decimal":
+          return "0.0";
+        case "money":
+          return `${PY.Decimal}("0")`;
+        case "bool":
+          return "False";
+        case "datetime":
+          return `${PY.datetime}.fromtimestamp(0, tz=${PY.UTC})`;
+        case "date":
+          return `${PY_CALENDAR_DATE}(1970, 1, 1)`;
+        case "guid":
+          return '"00000000-0000-0000-0000-000000000000"';
+        default:
+          return '""';
+      }
+    // The leading `<T>Id` is written as the id-type marker so its import is
+    // derived from use.
+    case "id":
+      return pyIdType(t.targetName) + zeroIdExpr(t, "python").slice(`${t.targetName}Id`.length);
+    case "array":
+      return "[]";
+    default:
+      return "None";
+  }
+}
+
 /** `system_principal()` — the principal an event reactor runs as (ruling D1,
- *  `docs/decisions.md` D-REACTOR-SYSTEM-PRINCIPAL).  Every claim EMPTY (never
- *  the dev stub's `"admin"`), `is_system=True`, the tenancy claim (and, under
+ *  `docs/decisions.md` D-REACTOR-SYSTEM-PRINCIPAL).  Every claim EMPTY,
+ *  `is_system=True`, the tenancy claim (and, under
  *  the switch gate, the operating tenant) taken from the EVENT ORIGIN — the
  *  ambient principal's `{tenant, causedBy}` snapshot, which in-process
  *  is the request that raised the event, and on the outbox relay / a channel
@@ -264,7 +239,7 @@ function renderPySystemPrincipal(
   const empty = (f: FieldIR): string => {
     if (f.optional) return "None";
     if (f.type.kind === "primitive" && f.type.name === "string") return '""';
-    return stubValueForType(f.type);
+    return emptyValue(f.type);
   };
   // `tenant` is bound only when something reads it — an auth-less-tenancy
   // principal never does, and ruff's F841 rejects an unused local.
@@ -386,17 +361,6 @@ UserVerifier = Callable[[Request], Awaitable[User | None]]
 _registered: UserVerifier | None = None
 
 
-class MalformedDevClaimsError(Exception):
-    """A present-but-undecodable \`${DEV_CLAIMS_HEADER}\` header (dev stub only).
-
-    The auth middleware answers it 400 — refused rather than ignored, because
-    ignoring it ran the request as the built-in identity.
-    """
-
-    def __init__(self) -> None:
-        super().__init__(${JSON.stringify(MALFORMED_DEV_CLAIMS_DETAIL)})
-
-
 def register_user_verifier(fn: UserVerifier) -> None:
     """Register the verifier.  Calling more than once overwrites."""
     global _registered
@@ -438,7 +402,6 @@ export function actorIdAttr(user: UserIR): string | null {
 
 function renderAuthMiddleware(
   user: UserIR,
-  oidc: boolean,
   tenantClaim: string | undefined,
   tenantContext: boolean,
   plan: TenantContextPlan,
@@ -482,9 +445,7 @@ function renderAuthMiddleware(
   // authentication: the route is defined only with an explicit
   // TEST_RESET=1 AND a TEST_RESET_TOKEN, and refuses (403) any
   // request whose `x-test-reset-token` header does not match that secret.
-  const bypass = oidc
-    ? `("/health", "/ready", "/metrics", "/openapi.json", "/swagger", "${TEST_RESET_PATH}", "${AUTH_BASE_PATH}/login", "${AUTH_BASE_PATH}/callback", "${AUTH_BASE_PATH}/logout", "${AUTH_BASE_PATH}/refresh")`
-    : `("/health", "/ready", "/metrics", "/openapi.json", "/swagger", "${TEST_RESET_PATH}")`;
+  const bypass = `("/health", "/ready", "/metrics", "/openapi.json", "/swagger", "${TEST_RESET_PATH}", "${AUTH_BASE_PATH}/login", "${AUTH_BASE_PATH}/callback", "${AUTH_BASE_PATH}/logout", "${AUTH_BASE_PATH}/refresh")`;
   return lines(
     '"""Auth middleware.  Auto-generated.',
     "",
@@ -500,7 +461,7 @@ function renderAuthMiddleware(
     "from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint",
     "",
     `from ${authModule("user")} import current_user_var`,
-    `from ${authModule("verifier")} import MalformedDevClaimsError, verify_user_or_throw`,
+    `from ${authModule("verifier")} import verify_user_or_throw`,
     `from ${PYM.obsLog} import set_actor_id`,
     "",
     `BYPASS_PREFIXES = ${bypass}`,
@@ -517,21 +478,6 @@ function renderAuthMiddleware(
     "                return await call_next(request)",
     "        try:",
     "            user = await verify_user_or_throw(request)",
-    // Dev stub only (ruling D6): a present-but-undecodable dev-claims header
-    // is a malformed REQUEST, not missing credentials.
-    "        except MalformedDevClaimsError as err:",
-    "            return JSONResponse(",
-    "                {",
-    '                    "type": "about:blank",',
-    '                    "title": "Bad Request",',
-    '                    "status": 400,',
-    '                    "detail": str(err),',
-    '                    "instance": request.url.path,',
-    `                    "code": ${JSON.stringify(wireCode("malformed-body"))},`,
-    "                },",
-    "                status_code=400,",
-    '                media_type="application/problem+json",',
-    "            )",
     "        except Exception:",
     // RFC 7807, the envelope every other error on this API sends, plus the
     // `WWW-Authenticate` challenge RFC 9110 §15.5.2 makes a MUST on any 401.
@@ -796,16 +742,10 @@ from ${authModule("verifier")} import register_user_verifier
 from ${PYM.httpSecurityHeaders} import SECURE_TRANSPORT
 
 _SCOPES = ${JSON.stringify(scopes)}
-${
-  audienceDeclared(auth)
-    ? `# The model declares an audience: one that resolves EMPTY (OIDC_AUDIENCE
+# The model declares an audience: one that resolves EMPTY (OIDC_AUDIENCE
 # unset or "") is folded to None and rejects every token in the verifier —
-# it never turns the aud check off.`
-    : `# An EMPTY audience (OIDC_AUDIENCE unset or "") means "no aud check" — the
-# opt-out for a model that declares no audience.  Folded to None: PyJWT given
-# audience="" with verify_aud on rejects EVERY token.`
-}
-_AUDIENCE: str | None = (${auth.oidc.audience ? pyEnvOverridable("OIDC_AUDIENCE", auth.oidc.audience) : 'os.environ.get("OIDC_AUDIENCE")'}) or None
+# it never turns the aud check off.
+_AUDIENCE: str | None = (${pyEnvOverridable("OIDC_AUDIENCE", auth.oidc.audience)}) or None
 ${
   bootRequiredAuthEnv(auth).length > 0
     ? `
@@ -905,9 +845,7 @@ def _token_from(request: Request) -> str | None:
 async def _oidc_verifier(request: Request) -> User | None:
     token = _token_from(request)
     if token is None:
-        return None${
-          audienceDeclared(auth)
-            ? `
+        return None
     if _AUDIENCE is None:
         # A declared audience that resolves empty fails closed.
         ${PY.log}(
@@ -915,9 +853,7 @@ async def _oidc_verifier(request: Request) -> User | None:
             "auth_token_rejected",
             reason=${JSON.stringify(audienceUnsetReason(auth))},
         )
-        return None`
-            : ""
-        }
+        return None
     try:
         signing_key = _jwks_client().get_signing_key_from_jwt(token)
         payload: dict[str, Any] = jwt.decode(

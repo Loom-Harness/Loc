@@ -74,6 +74,9 @@ describe("runtime kit census", () => {
       // The write-only marks ship with a value object that has a `secret` field;
       // the verbatim-copy check is below.
       if (f === "platform/write-only.ts") continue;
+      // The `json` schema ships with a request that carries one; the verbatim-copy
+      // check is below.
+      if (f === "platform/json-value.ts") continue;
       // The cookie origin check ships with an `auth { oidc }` project; its
       // verbatim-copy check is below.
       if (f === "platform/auth/cookie-origin.ts") continue;
@@ -209,7 +212,22 @@ describe("runtime kit census", () => {
     expect((await model("")).has("d/platform/write-only.ts")).toBe(false);
   });
 
-  it("the cookie origin check ships verbatim, and is mounted, with an OIDC sign-in only", async () => {
+  it("the `json` schema ships verbatim, and only where a request carries one", async () => {
+    const model = (type: string) =>
+      generateSystemFiles(`system S {
+  subdomain M { context C has handlers { aggregate A has crud { body: ${type} } } }
+  api A has routes(of: M)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+}`);
+    expect((await model("json")).get("d/platform/json-value.ts")).toBe(
+      readFileSync(join(root, "platform/json-value.ts"), "utf8"),
+    );
+    expect((await model("string")).has("d/platform/json-value.ts")).toBe(false);
+  });
+
+  it("the cookie origin check ships verbatim, and is mounted, with a sign-in only", async () => {
     const model = (auth: string) => `system S {
   user { id: string }
   ${auth}
@@ -219,7 +237,7 @@ describe("runtime kit census", () => {
   api A has routes(of: D)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000  auth: required }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000  ${auth && "auth: required"} }
 }
 language Domain { term T { plural: Ts } }`;
     const file = "d/platform/auth/cookie-origin.ts";
@@ -247,14 +265,13 @@ language Domain { term T { plural: Ts } }`;
     expect(app.indexOf("cookieOriginGuard())")).toBeLessThan(
       app.indexOf('app.use("*", authMiddleware)'),
     );
-    const stub = await generateSystemFiles(model(""));
-    for (const f of [oidc, stub])
-      expect(f.get("d/platform/auth/session-cookie.ts")).toBe(
-        readFileSync(join(root, "platform/auth/session-cookie.ts"), "utf8"),
-      );
-    expect(stub.has(file)).toBe(false);
-    expect(stub.has(provider)).toBe(false);
-    expect(stub.get("d/host/app.ts")).not.toContain("cookieOriginGuard");
+    const cookie = "d/platform/auth/session-cookie.ts";
+    expect(oidc.get(cookie)).toBe(
+      readFileSync(join(root, "platform/auth/session-cookie.ts"), "utf8"),
+    );
+    const open = await generateSystemFiles(model(""));
+    for (const f of [file, provider, cookie]) expect(open.has(f)).toBe(false);
+    expect(open.get("d/host/app.ts")).not.toContain("cookieOriginGuard");
   });
 
   it("the kit is checked against the versions a generated project installs", () => {

@@ -24,11 +24,11 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Group | Primitive | Positional slots | Named args | Notes |
 |---|---|---|---|---|
 | Layout | `Stack`, `Group`, `Empty`, `Tabs`, `Breadcrumbs`, `KeyValueRow` | container (`Empty`: 1 — message; `KeyValueRow`: 2 — label, value) | — | `Tabs` owns `Tab { <label>, …children }` |
-| Layout | `Grid` | container | `cols` | |
+| Layout | `Grid` | container | `cols` | on React with `shadcn`: without `cols` one column on a phone, two on a tablet, three on a desktop; the items of a `For` are cells of the grid |
 | Layout | `Container` | container | `size` | |
 | Layout | `Card` | container | `variant`, `shadow` | |
 | Layout | `Paper` | container | `padding` | |
-| Layout | `Toolbar` | container | `label` | `role="toolbar"` + accessible name |
+| Layout | `Toolbar` | container | `label` | `role="toolbar"` + accessible name; on React with `shadcn` it wraps, and one of controls alone keeps them together instead of spreading them |
 | Layout | `Section` | container | `id` | `<section id>` — anchor target, `region` landmark |
 | Layout | `Sticky` | container | `top` | `position: sticky` wrapper |
 | Layout | `Divider` | 0 | `label` | `role="separator"` |
@@ -61,7 +61,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Formatters | `Timeline` | 1 — entries | `of` | the `history(id)` audit trail |
 | Data | `QueryView` | 0 | `of`, `loading`, `error`, `forbidden`, `empty`, `data`, `single`, `paged` | reads an api/projection query |
 | Data | `InstanceView` | 0 | `of` | the state fields of one workflow instance; React with `shadcn` only |
-| Data | `Table` | container (`Column` children) | `rows`, `keyExpr`, `onRowClick`, `rowTestid`, `pageSize`, `striped`, `highlight`, `sticky`, `serverPaged`, `totalPages`, `sortKey`, `sortDir`, `page`, `filter` | |
+| Data | `Table` | container (`Column` children) | `rows`, `key`, `onRowClick`, `rowTestid`, `pageSize`, `striped`, `highlight`, `sticky`, `serverPaged`, `totalPages`, `sortKey`, `sortDir`, `page`, `filter` | |
 | Data | `DataGrid` | container (`Column` children) | `rows`, `multiSort`, `columnVisibility`, `pageSize`, `selection` | TanStack Table; not on HEEx / Flutter |
 | Data | `Column` (sub) | 2 — header, cell accessor | `field`, `sortable`, `filterable` | only inside `Table` / `DataGrid` |
 | Data | `Chart` | 0 | `of`, `kind`, `x`, `y` | grouped projection → `"line"` / `"bar"` |
@@ -591,6 +591,8 @@ Html.span [ prop.className "tabular-nums"; prop.text ("EUR" + " " + string ("12.
 <span class="badge badge-enum">Public</span>
 ```
 
+`EnumBadge { x, color: "green" }` passes the color to the pack.  The `shadcn` Badge has variants, not colors: `red` is its `destructive` variant, the other common color names are classes on an outlined badge, and a name the pack does not know is a plain outlined badge.
+
 Flutter follows the same verbatim contract (`Money.display` in the generated `lib/money.dart`, on the wire string — no float hop). `Money { x, currency: "EUR", format: "locale" }` (or the bare word `format: locale`) opts into the active locale's spelling of the same digits — `1 234,50 €` in fr — on React / Vue / Svelte / Angular (`Intl.NumberFormat` fed the decimal string), Feliz (the same call through `emitJsExpr`) and Flutter (the digits spliced into `intl`'s pattern). A Phoenix LiveView ui using it is refused: `loom.target-unsupported#money-locale-format`.
 
 `Money { m }` over a `Money` value shows `m.amount` prefixed with the code `m.currency` (`format: "locale"` uses `m.currency` too), and a dash when the value is absent. Frozen targets refuse it (`loom.target-frozen-unsupported`).
@@ -611,20 +613,23 @@ ui WebApp has pages(of: [CoreApi]), home { }
 <RouterLink to={`/project/${ row.project }`}><RefLabel path="/project/" id={ row.project }><IdValue id={ row.project } /></RefLabel></RouterLink>
 ```
 
-`FileLink { a.attachment }` is a native download anchor over a `File` value (`{ url, key, contentType, size }`), null-guarded for `File?`:
+`FileLink { a.attachment }` is a native download anchor over a `File` value (`{ url, key, contentType, size, name? }`), null-guarded for `File?`. Its text is `label:` when there is one, else the file's own name, else "Download"; the browser saves the file under its own name. `label:` renders on the reference pair and is refused elsewhere (`loom.target-frozen-unsupported`); a frozen target shows the key:
 
 ```ddd
 page Doc(id: Attachment id) {
   route: "/docs/:id"
   body: QueryView { of: DocsApi.getAttachmentById(id: id), single: true,
-    data: a => Stack { Heading { a.title, level: 2 }, FileLink { a.attachment } } }
+    data: a => Stack { Heading { a.title, level: 2 }, FileLink { a.attachment }, FileLink { a.attachment, label: "Signed copy" } } }
 }
 ```
 
 ```tsx
 // react
 {attachment.data.attachment ? (
-  <a href={attachment.data.attachment.url} download>{attachment.data.attachment.key}</a>
+  <a href={attachment.data.attachment.url} download={attachment.data.attachment.name ?? true}>{attachment.data.attachment.name ?? t("chrome.download", "Download")}</a>
+) : <span>—</span>}
+{attachment.data.attachment ? (
+  <a href={attachment.data.attachment.url} download={attachment.data.attachment.name ?? true}>{t("Web.Doc.fileLinkLabel.…", "Signed copy")}</a>
 ) : <span>—</span>}
 ```
 
@@ -1268,6 +1273,20 @@ It renders on React with the `shadcn` pack; any other ui framework or design pac
 
 `Table { rows:, …Column }` is the portable grid: single-column sort (`Column { …, sortable: true, field: "name" }`), server or client paging (`page:` / `pageSize:` / `serverPaged:` / `totalPages:`), and one client-side substring `filter: <stateField>`. The filter renders on the six `walkBody` frontends only (`loom.table-filter-unsupported` on Phoenix) and only on a client-paged table — on a server-paged one it would narrow the current page rather than the result set (`loom.table-filter-server-paged`); a `Table { rows: rows, filter: q }` over a list read has no pager and is `loom.table-paged-read`.
 
+On React, `rows:` (and the `each:` of a `For`) also takes a read itself: `Table { rows: SalesApi.listOrders(page: p, pageSize: 10), … }` is that table inside `QueryView { of: SalesApi.listOrders(page: p, pageSize: 10), data: rows => … }`. Write the `QueryView` to say what shows while the read loads, fails or finds nothing. A list read that passes no page is `loom.table-paged-read` here too.
+
+`key: r => r.item` names what tells one row from another: a string, a whole number, an enum value or an id read off the row (`loom.table-key-invalid` otherwise). Without it a row keys on its `id`, and a row that has none (a projection's, a value object's) on its position:
+
+```ddd
+Table { rows: rows, key: r => r.code, Column { "Code", r => Text { r.code } } }
+```
+
+```tsx
+<TableRow key={ row.code }>
+```
+
+The older `keyExpr: "row.code"` is refused with `loom.removed-table-key-expr`.
+
 The search box of a client-side `Table` matches every field of the row on React, Vue, Svelte and Angular, with no override; Feliz and Flutter search the displayed columns. For a server-paged table, declare a query with a text parameter.
 
 `DataGrid` swaps the hand-rolled controls for a TanStack Table row model — multi-column sort, per-column filters, column visibility, client pagination, optional row selection — and is emitted as a hoisted child component (`<CustomersGrid rows={…} />`):
@@ -1280,6 +1299,8 @@ QueryView { of: SalesApi.listCustomers(), data: rows => DataGrid {
   Column { "Tier", o => o.tier, sortable: true },
   rows: rows, selection: picked, multiSort: true, columnVisibility: true, pageSize: 25, testid: "customers-grid" } }
 ```
+
+The view around a grid reads every page of the list on React, so sorting and filtering cover all rows: a grid loads every row the caller may read, and a large list belongs in a paged `Table`.
 
 `selection:` must name a `string[]` field of the page's `state` (`loom.datagrid-selection-not-state`, `loom.datagrid-selection-not-array`). It ships on react, vue, svelte, angular and feliz; Phoenix (no client row model) and Flutter (no JS runtime) reject it with `loom.target-unsupported#datagrid` — use `Table`, whose sort and paging are server-driven there. The 15 JS packs each ship a `primitive-data-grid.hbs` for the chrome. Full design notes: [page-metamodel.md §9.1](../page-metamodel.md).
 
