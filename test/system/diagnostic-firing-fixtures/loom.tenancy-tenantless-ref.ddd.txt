@@ -2,6 +2,7 @@
 // see another tenant's row ids.
 system S {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D { tenancy using Org context C has handlers {
     aggregate Org has crud { name: string }
     aggregate Acct is tenantOwned has crud { owner: string }

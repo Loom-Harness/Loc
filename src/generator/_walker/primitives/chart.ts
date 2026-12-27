@@ -36,7 +36,9 @@
 import { PAGED_MAX_PAGE_SIZE } from "../../../ir/stdlib/generics.js";
 import type { ExprIR } from "../../../ir/types/loom-ir.js";
 import { routedProjectionName } from "../../../ir/util/projection-read.js";
+import { enumBadgeValueExpr } from "../model-text-sites.js";
 import { isPagedQuery } from "../paged-query.js";
+import { isReferencePair } from "../reference-pair.js";
 import { addImport } from "../render-primitive.js";
 import { lambdaArg, namedArgValue, stringNamed } from "../shared/args.js";
 import type { ChartDataSpec } from "../target.js";
@@ -46,6 +48,7 @@ import { emitExpr, testidAttr } from "../walker-core.js";
 // a field string exactly the way a `DataGrid` `Column` accessor does, so both
 // read the one leaf rather than each re-deriving it.
 import { simpleAccessorField } from "./data-grid-shape.js";
+import { enumTypeOf } from "./text.js";
 
 /** Component names only a LINE chart renders, and only a BAR chart renders.
  *  Every OTHER name a pack declares for `primitive-chart` is shared by both
@@ -79,13 +82,15 @@ const BAR_ONLY_COMPONENTS: ReadonlySet<string> = new Set(["BarChart", "Bar"]);
  *  `dataset` element type even when the plotted series is clean (the second
  *  chart on a page hit exactly that).  Projecting also keeps the emitted data
  *  to what the chart actually reads. */
-function jsChartData({ rowsExpr, dataKey, seriesField }: ChartDataSpec): string {
+function jsChartData({ rowsExpr, dataKey, seriesField, labelOf }: ChartDataSpec): string {
   const seriesCoerced = `${seriesField}: Number(r.${seriesField})`;
   // A chart keyed and seriesed on the SAME field would repeat the key in the
   // object literal — a duplicate-key lint failure in the generated project —
   // so the coerced one stands alone.
   const rowLiteral =
-    dataKey === seriesField ? seriesCoerced : `${dataKey}: r.${dataKey}, ${seriesCoerced}`;
+    dataKey === seriesField
+      ? seriesCoerced
+      : `${dataKey}: ${labelOf ? labelOf(`r.${dataKey}`) : `r.${dataKey}`}, ${seriesCoerced}`;
   return `(${rowsExpr}).map((r) => ({ ${rowLiteral} }))`;
 }
 
@@ -129,6 +134,9 @@ export function emitChart(
   const dataKey = simpleAccessorField(lambdaArg(call, "x")) ?? "";
   const seriesField = simpleAccessorField(lambdaArg(call, "y")) ?? "";
 
+  // An enum on the category axis shows the label its badge shows.
+  const categoryEnum = enumTypeOf(lambdaArg(call, "x")?.body, ctx);
+
   // The plotted data is a SEAM with the JavaScript form as its default.
   //
   // Everything below `jsChartData` is literal JS — a `?? []` guard, `.map`, an
@@ -144,6 +152,9 @@ export function emitChart(
     rowsExpr,
     dataKey,
     seriesField,
+    ...(isReferencePair(ctx)
+      ? { labelOf: (value: string) => enumBadgeValueExpr(ctx, categoryEnum, value) }
+      : {}),
   });
 
   // A chart is an image of data (a11y contract `role="img"` + `needsName`), so

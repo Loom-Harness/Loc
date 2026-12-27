@@ -33,6 +33,7 @@ const READ_GATE = " requires currentUser.role == supervisor";
 const system = (platform: string, gate: string) => `system Shop {
   roles { clerk supervisor }
   user { id: string role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Orders has handlers {
       aggregate Order { code: string }

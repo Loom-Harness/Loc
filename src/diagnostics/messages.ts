@@ -80,6 +80,7 @@ import * as timer from "./messages/timer.js";
 import * as transaction from "./messages/transaction.js";
 import * as types from "./messages/types.js";
 import * as ui from "./messages/ui.js";
+import * as withBlock from "./messages/with.js";
 import * as workflow from "./messages/workflow.js";
 
 /** Every family file, by name — the merge below and the family-placement check
@@ -98,6 +99,7 @@ export const MESSAGE_FAMILIES = {
   parts,
   names,
   workflow,
+  with: withBlock,
   transaction,
   lifecycle,
   "append-only": appendOnly,
@@ -142,6 +144,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...parts.messages,
   ...names.messages,
   ...workflow.messages,
+  ...withBlock.messages,
   ...transaction.messages,
   ...lifecycle.messages,
   ...observe.messages,

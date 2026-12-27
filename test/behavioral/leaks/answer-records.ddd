@@ -4,6 +4,7 @@
 // row instead of the record would show the rest.
 system AnswerRecords {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     context Desk {
       event Opened { note: Note id, code: string secret, batch: int internal }

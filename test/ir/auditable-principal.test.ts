@@ -11,6 +11,7 @@ import { parseValid } from "../_helpers/index.js";
 const system = `
 system S {
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context C has handlers {
       aggregate User is timestamped, attributed, optimisticallyConcurrent has crud { email: string }

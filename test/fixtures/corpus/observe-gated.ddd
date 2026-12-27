@@ -18,6 +18,7 @@
 system ObserveGated {
   roles { agent clerk }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Shop {
     context Shop has handlers {

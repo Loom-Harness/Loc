@@ -17,6 +17,7 @@ system ServicePrincipal {
     janitor grants [ordersArchive]
   }
   user { id: string  tenantId: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   user Janitor { role: janitor }
 
   subdomain Shop {

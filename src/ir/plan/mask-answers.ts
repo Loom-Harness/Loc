@@ -7,8 +7,8 @@
 // the caller is held to the mask first (`requires`, or a branch on the mask),
 // or where the value is written `exposed(…)`.
 //
-// Whether a call is refused, and with which declared error, may depend on a
-// masked value; nothing else in an answer may.
+// Whether a call is refused, and with which declared error, is judged apart from
+// what it answers (`mask-refusals.ts`).
 //
 // How a value carries a mask is the label flow's (`src/ir/enrich/mask-flow.ts`);
 // this module names the bodies that answer a caller.

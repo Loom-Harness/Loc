@@ -123,7 +123,7 @@ const aggNamespace = (aggName: string, ns: string): string =>
  *  mutating ops persist via the repository; let-bound finds await a repository
  *  read (nullable → `!`); everything else defers to the shared expression /
  *  matcher renderers. */
-/** The principal a test runs as (`testPrincipal`): the dev-stub identity with
+/** The principal a test runs as (`testPrincipal`): the default identity with
  *  the test's `as { … }` claims replacing the fields they name — the same
  *  principal the unit tier passes. */
 function renderPrincipal(
@@ -230,7 +230,7 @@ function renderTest(
   out.push("    {");
   // Under auth every principal reader (the tenancy query filters, the save
   // interceptor's stamps) reads the ambient request frame, so the test opens
-  // one first: the dev-stub identity with the test's `as { … }` claims.
+  // one first: the default identity with the test's `as { … }` claims.
   if (opts.user) {
     out.push(
       `        using var __principal = ActAs(${renderPrincipal(t.principal, opts.user, ctx)});`,
