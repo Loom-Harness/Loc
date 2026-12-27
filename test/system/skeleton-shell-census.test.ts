@@ -23,6 +23,8 @@ const ALLOWED = new Set([
   "src/generator/_auth/claim-decode.ts",
   "src/ir/plan/referenced-delete.ts",
   "src/ir/types/loom-ir.ts",
+  // The status and code of a body over its maximum, nothing else of it.
+  "src/ir/util/routed-handler.ts",
   "src/ir/util/wire-policy.ts",
   "src/util/code-builder.ts",
   "src/util/emission-sink.ts",
