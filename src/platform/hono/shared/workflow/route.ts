@@ -520,7 +520,9 @@ function routeWrites(r: RouteFacts): string[] {
   // The `try` spans the body, so a `fail` before the transaction opens leaves
   // through the same catch.
   if (er) head.push(`    try {`);
-  if (inTx) head.push(openTransaction("    "));
+  // An `error` answer is caught here, so what it leaves is a savepoint in an open one.
+  const opens = openTransaction("    ", "", er ? "transaction" : "join");
+  if (inTx) head.push(opens);
   head.push(...stores.open(repos, bodyInd));
   if (corrParam) {
     const fresh = allocateLiteral(wf, ctx, { keyExpr: corrParam.name });
@@ -562,7 +564,7 @@ function routeWrites(r: RouteFacts): string[] {
   // The transaction a body opens after its reads opens again the repositories what
   // runs in it uses; the names shadow the outer ones.
   const openLate = (inside: readonly string[]): string[] => [
-    openTransaction("    "),
+    opens,
     ...stores.reopen(inside, ind),
     ...inside,
   ];
