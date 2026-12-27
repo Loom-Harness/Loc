@@ -11,6 +11,7 @@
 system ClosedOrg {
   roles { admin grants [membersManage] }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[]  staff: bool }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org { 

@@ -2,7 +2,7 @@
 // `id`; on every other record kind `id` stays the reserved identity word.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const SRC = (kind: string) => `
 system S {

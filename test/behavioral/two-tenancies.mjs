@@ -22,12 +22,14 @@
 // A `test e2e` block calls one deployable, so what involves two is checked here
 // and not in the model.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { signIns } from "./principals.mjs";
 import { optInTestReset } from "./proc.mjs";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
 
@@ -36,10 +38,11 @@ const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
 const APPS = ["clinics", "labs", "reference"];
 
-function entrySource(genDir) {
+function entrySource(genDir, suiteEnv) {
   const at = (app, file) => J(join(genDir, app, file));
   return `
 ${MIGRATOR_IMPORT}
+import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 ${APPS.map((a) => `import * as ${a}Schema from ${at(a, "host/schema.ts")};
@@ -62,7 +65,7 @@ export async function run() {
   const booted = {};
   try {
     const bus = createInProcessTransport();
-    const opts = { verifier: "dev-stub", channelTransport: () => bus };
+    const opts = { channelTransport: () => bus };
     ${APPS.map((a) => `pg.${a} = new PGlite();
     { const db = pg.${a}; ${applyMigrationsStmt(join(genDir, a), "db")} }
     booted.${a} = await ${a}Boot(drizzle(pg.${a}, { schema: ${a}Schema }), opts);`).join("\n    ")}
@@ -72,7 +75,7 @@ export async function run() {
       const claims = { id: user, email: user + "@example.com", emailVerified: true, permissions: [], tenantId: who[user] };
       const r = await booted[app].app.fetch(new Request("http://x" + path, {
         method,
-        headers: { "content-type": "application/json", "x-dev-claims": btoa(JSON.stringify(claims)), ...headers },
+        headers: { "content-type": "application/json", authorization: bearer(claims), ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
       }));
       const text = await r.text();
@@ -132,7 +135,7 @@ export async function run() {
     const cases = await loadApiTests({
       source,
       compile: async (ts) => (await transform(ts, { loader: "ts", format: "cjs" })).code,
-      env: { TEST_RESET_TOKEN: process.env.TEST_RESET_TOKEN },
+      env: { ...${J(suiteEnv)}, TEST_RESET_TOKEN: process.env.TEST_RESET_TOKEN },
       dispatch: async (req) => {
         const app = booted[ports[new URL(req.url).port]].app;
         const r = await app.fetch(new Request(req.url, { method: req.method, headers: req.headers, body: req.body ?? undefined }));
@@ -160,10 +163,12 @@ export async function runTwoTenancyChecks() {
   const workDir = join(HERE, ".work", "two-tenancies");
   mkdirSync(workDir, { recursive: true });
   try {
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", join(HERE, "two-tenancies.ddd"), "-o", genDir], { stdio: "pipe" });
+    const model = join(HERE, "two-tenancies.ddd");
+    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", model, "-o", genDir], { stdio: "pipe" });
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
-    writeFileSync(entry, entrySource(genDir));
+    const { env } = await signIns(model, readFileSync(model, "utf8"), {});
+    writeFileSync(entry, entrySource(genDir, env));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     const { run } = await import(pathToFileURL(bundle).href);
     return await run();
@@ -173,6 +178,7 @@ export async function runTwoTenancyChecks() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runTwoTenancyChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;

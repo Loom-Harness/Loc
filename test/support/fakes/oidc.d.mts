@@ -20,6 +20,8 @@ export interface FakeOidcOptions {
   readonly audience?: string;
   readonly autoLogin?: string | null;
   readonly routes?: OidcRoutes;
+  readonly key?: JsonWebKey;
+  readonly unref?: boolean;
   readonly host?: string;
   readonly port?: number;
 }

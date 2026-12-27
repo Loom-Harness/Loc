@@ -27,18 +27,17 @@
           "secret": "rewritten"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 403,
       "authorized": 403
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   },
   "authzGate": {
     "//": "`requires amount < 100` on a merge-patch update reads the merged value (the stored one when the body omits `amount`), not the caller; the fixture's `test e2e` drives its 403 and its 204.  `Vault.secret` is masked from every harness principal: its reads redact inside a 200.",

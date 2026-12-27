@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 // Which whole records a route may read off a request.  What a route does with
 // an admitted one is the `handler-record-body` corpus fixture's.
@@ -84,6 +84,13 @@ describe("loom.route-param-undecodable", () => {
     const got = await refusals(sys(handler("Rename"), route));
     expect(got).toHaveLength(1);
     expect(got[0]).toContain(`from the ${from}`);
+  });
+
+  it("refuses a list on a path placeholder, and admits it on the query", async () => {
+    const got = await refusals(sys(handler("int[]"), `route GET "/on/{e}" -> C.On`));
+    expect(got).toHaveLength(1);
+    expect(got[0]).toContain("whose placeholder holds one value");
+    expect(await refusals(sys(handler("int[]"), `route GET "/on" -> C.On`))).toEqual([]);
   });
 });
 

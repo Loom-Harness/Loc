@@ -5,7 +5,6 @@
 // domain layer; the validator now gates only genuinely-impossible shapes.
 
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
@@ -16,6 +15,7 @@ import { mikroOrmPersistenceAdapter } from "../../src/platform/hono/shared/adapt
 import { adaptersFor } from "../../src/platform/resolve-adapters.js";
 import { diagText } from "../_helpers/diagnostics.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { parseHelper } from "../_helpers/versioned.js";
 
 /** Lower + enrich + run parse diagnostics AND the IR validator (where
  *  `loom.mikroorm-unsupported` lives), then emit. */

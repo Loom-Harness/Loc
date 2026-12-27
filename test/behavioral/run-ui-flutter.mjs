@@ -41,6 +41,7 @@
 //         FLUTTER=/path/to/flutter   — SDK override (default: `flutter` on PATH)
 // Exit code is non-zero if any case errors or any assertion fails.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
 import { applyFrontend } from "./frontend-fixture.mjs";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -59,7 +60,7 @@ import {
   judgeNothingPosted,
   judgePrefill,
   PREFILL_PRINCIPAL,
-  prefillClaimsHeader,
+  signedIn,
   storedTally,
   judgeUntouchedTally,
   listRows,
@@ -243,13 +244,12 @@ const STRING_UNITS_PROBES = [
  *  sends nothing. */
 const FORM_SPEC_PROBES = [
   {
-    // D-FORM-PREFILL: opened as the dev-stub principal the header names, the
+    // D-FORM-PREFILL: opened as the principal its token names, the
     // tallies create form shows `countedAt` (the clock, the picker's DateTime)
     // and `countedIn` (the session's region); submitted untouched it sends both
     // as shown and no stamped key, and the server stores what was shown.
     name: "a create form pre-filled from the clock and the session stores what it showed",
     route: "#/tallies/new",
-    headers: prefillClaimsHeader(),
     expect: [],
     api: "",
     async drive(page, origin) {
@@ -360,7 +360,7 @@ const FORM_SPEC_PROBES = [
     async drive(page, origin) {
       const r = await fetch(`${origin}/api/locks`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...signedIn() },
         body: JSON.stringify({ label: "Desk lock", held: true }),
       });
       if (!r.ok) throw new Error(`seed failed: POST /locks -> ${r.status} ${await r.text()}`);
@@ -408,7 +408,7 @@ const FORM_SPEC_PROBES = [
       await page.waitForTimeout(1_000);
       await refused("a second bump", "POST", 422, "Bump");
       await refused("deleting a held lock", "DELETE", 403, "Delete Lock");
-      const after = await fetch(`${origin}/api/locks/${lock.id}`);
+      const after = await fetch(`${origin}/api/locks/${lock.id}`, { headers: signedIn() });
       if (!after.ok) throw new Error(`the refused delete removed the lock (GET -> ${after.status})`);
       if ((await after.json()).count !== 1) throw new Error("the refused bump changed the lock's count");
     },
@@ -692,9 +692,10 @@ async function runCase(c) {
     // 2. ONE origin: the built Flutter bundle + the generated Hono backend on
     //    PGlite at /api.  No proxy, no CORS — the same invariant run-ui.mjs
     //    relies on, from the same shared module.
-    // A `devStub` case boots its `auth: required` backend on the generated dev
-    // stub, so the browser's `x-dev-claims` picks the session principal.
-    const { startServer } = await buildServerModule(deplDir, workDir, { devStub: !!c.devStub });
+    // A `signedIn` case has no login page: the browser sends a signed token
+    // with every request, which picks the session principal.
+    if (c.signedIn) await startMockIssuer();
+    const { startServer } = await buildServerModule(deplDir, workDir);
     server = await startServer({ distDir });
     const origin = `http://127.0.0.1:${server.port}`;
     process.stdout.write(`    stack on :${server.port}\n`);
@@ -728,13 +729,14 @@ async function runCase(c) {
     });
     for (const probe of probes) {
       const page = await browser.newPage();
-      // A probe that runs as a named principal sends its `x-dev-claims` to the
+      // A signed-in case sends its caller's token to the
       // app's own origin only: on a cross-origin fetch (the engine's fonts) the
       // header fails the CORS preflight.
-      if (probe.headers) {
+      const headers = c.signedIn ? signedIn() : undefined;
+      if (headers) {
         await page.route(
           (url) => url.origin === origin,
-          (route) => route.continue({ headers: { ...route.request().headers(), ...probe.headers } }),
+          (route) => route.continue({ headers: { ...route.request().headers(), ...headers } }),
         );
       }
       const api = [];

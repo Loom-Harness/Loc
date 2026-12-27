@@ -318,27 +318,26 @@
       "seq": 23,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "permissions": []
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 24,
-      "method": "POST",
-      "path": "/api/crates/{id}/release",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Crate {id} not found",
-        "instance": "/api/crates/{id}/release",
-        "params": {
-          "type": "Warehouse.Crate"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "permissions": [
+          "ops.manage"
+        ]
       }
     },
     {
@@ -378,6 +377,23 @@
     {
       "seq": 27,
       "method": "POST",
+      "path": "/api/crates/{id}/release",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Crate {id} not found",
+        "instance": "/api/crates/{id}/release",
+        "params": {
+          "type": "Warehouse.Crate"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
       "path": "/api/shipments/{id}/restock",
       "status": 422,
       "body": {
@@ -397,7 +413,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 29,
       "method": "POST",
       "path": "/api/crates",
       "status": 201,
@@ -406,7 +422,21 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/crates/{id}/history",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/crates/{id}/history",
+        "instance": "/api/crates/{id}/history",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
       "method": "GET",
       "path": "/api/crates/{id}/history",
       "status": 403,
@@ -420,7 +450,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 32,
       "method": "GET",
       "path": "/api/crates/{id}/history",
       "status": 200,
@@ -459,7 +489,21 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/shipments",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/shipments",
+        "instance": "/api/shipments",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 34,
       "method": "POST",
       "path": "/api/shipments",
       "status": 403,
@@ -473,7 +517,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 35,
       "method": "POST",
       "path": "/api/shipments",
       "status": 201,
@@ -482,7 +526,21 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 36,
+      "method": "DELETE",
+      "path": "/api/crates/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/crates/{id}",
+        "instance": "/api/crates/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 403,
@@ -496,14 +554,28 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 38,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 35,
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/shipments",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/shipments",
+        "instance": "/api/shipments",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
       "method": "POST",
       "path": "/api/shipments",
       "status": 422,
@@ -527,7 +599,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 41,
       "method": "POST",
       "path": "/api/shipments",
       "status": 422,
@@ -551,7 +623,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 42,
       "method": "POST",
       "path": "/api/shipments",
       "status": 201,
@@ -560,7 +632,21 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 43,
+      "method": "DELETE",
+      "path": "/api/shipments/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/shipments/{id}",
+        "instance": "/api/shipments/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
       "method": "DELETE",
       "path": "/api/shipments/{id}",
       "status": 403,
@@ -574,7 +660,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 45,
       "method": "DELETE",
       "path": "/api/shipments/{id}",
       "status": 204,

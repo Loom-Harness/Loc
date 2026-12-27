@@ -8,6 +8,7 @@
 //
 //   node db-migrate.mjs     (from test/behavioral)
 
+import { startMockIssuer } from "./oidc-mock.mjs";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -58,7 +59,7 @@ async function runOn(persistence) {
     // The variables naming the databases, as the app reads them.
     const urls = [...readFileSync(join(cwd, "platform/databases.ts"), "utf8").matchAll(/, url: "([^"]+)"/g)].map((m) => m[1]);
     check("the fixture has two databases", urls.length === 2, urls);
-    const envOf = (names) => ({ ...process.env, MIGRATOR_DATABASE_URL: "", DEV_AUTH: "1", PORT: String(PORT), ...Object.fromEntries(urls.map((u, i) => [u, urlOf(names[i])])) });
+    const envOf = (names) => ({ ...process.env, MIGRATOR_DATABASE_URL: "", PORT: String(PORT), ...Object.fromEntries(urls.map((u, i) => [u, urlOf(names[i])])) });
     const migrate = (env) => spawnSync("npm", ["run", "db:migrate"], { cwd, env, encoding: "utf8", timeout: 60_000 });
 
     const partial = envOf(dbs.cli);
@@ -98,6 +99,7 @@ export async function runDbMigrateChecks() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runDbMigrateChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${typeof c.detail === "string" ? c.detail : JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;

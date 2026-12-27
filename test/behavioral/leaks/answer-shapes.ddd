@@ -4,6 +4,7 @@
 system AnswerShapes {
   roles { boss }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     context Desk has handlers {
       event Coded { note: Note id, code: string secret, batch: int internal }

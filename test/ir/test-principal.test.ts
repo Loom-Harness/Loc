@@ -1,12 +1,11 @@
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
+import { parseHelper, validate } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // The `as { … }` test principal (#3759 / #3469): a context integration `test`
@@ -206,6 +205,17 @@ describe("test principal: negative gates", () => {
       expect(await codesOf(src)).toContain(code);
     });
   }
+
+  it("under sign-in a `test e2e` principal carries a bool and an id claim: they travel in a token", async () => {
+    const codes = await codesOf(
+      principalSys({
+        user: "  user { id: guid  verified: bool }",
+        extra: "  auth { provider: keycloak  enforcement: opt }",
+        e2e: `  test e2e "e" against d as { id: "00000000-0000-0000-0000-000000000001", verified: true } { let n = A.createNote(text: "a") }`,
+      }),
+    );
+    expect(codes).toEqual([]);
+  });
 
   it("a context test principal does not require dev-stub carriage (optional / id claims are settable)", async () => {
     const codes = await codesOf(

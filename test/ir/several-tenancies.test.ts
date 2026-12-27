@@ -17,7 +17,7 @@ import { isApi, isSystem } from "../../src/language/generated/ast.js";
 import { declaredTenancies } from "../../src/language/tenancy-scope.js";
 import { tenancyFacts } from "../../src/macros/tenancy-facts.js";
 import { systemForSchema } from "../../src/system/deployable-view.js";
-import { buildLoomModel } from "../_helpers/ir.js";
+import { buildLoomModel, buildLoomModelUnchecked } from "../_helpers/ir.js";
 import { parseValid } from "../_helpers/parse.js";
 import { twoTenancies } from "../_helpers/two-tenancies.js";
 
@@ -271,9 +271,13 @@ describe("what may not cross", () => {
     const more = `
   deployable front { platform: gateway  gathers: [clinicsWeb at "/", labsWeb at "/labs"]  port: 5002 }
   ui Mixed { framework: react  page Home { route: "/" body: Stack { Text { ClinicApi.listDoctors().isLoading }, Text { LabApi.listSamples().isLoading } } } }`;
-    const said = (await errors(edit(web, "\n}\nlanguage", `${more}\n}\nlanguage`))).map(
-      (d) => d.message,
+    const model = await buildLoomModelUnchecked(
+      edit(web, "\n}\nlanguage", `${more}\n}\nlanguage`),
+      "version 1 refuses the gateway; its tenancy rule stays",
     );
+    const said = validateLoomModel(model)
+      .filter((d) => d.severity === "error")
+      .map((d) => d.message);
     expect(said).toEqual([
       expect.stringContaining(
         "gateway 'front' gathers apps of several tenancies ('Clinic', 'Lab')",

@@ -8,6 +8,8 @@
 //
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
+import { bearer } from "../support/bearer.mjs";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -39,7 +41,7 @@ export function boot(pglite) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const claimsOf = (role) =>
-  Buffer.from(JSON.stringify({ id: "00000000-0000-4000-8000-0000000000a1", role })).toString("base64");
+  bearer({ id: "00000000-0000-4000-8000-0000000000a1", role });
 
 /** A browser signed in with `role`: the frames it has read, by event type. */
 async function browser(app, role, onNotice) {
@@ -47,7 +49,7 @@ async function browser(app, role, onNotice) {
   const res = await app.fetch(
     new Request("http://x/api/realtime/events", {
       signal: abort.signal,
-      headers: { "x-dev-claims": claimsOf(role) },
+      headers: { authorization: claimsOf(role) },
     }),
   );
   const reader = res.body.getReader();
@@ -95,7 +97,7 @@ async function run(mod) {
       const r = await booted.app.fetch(
         new Request("http://x" + path, {
           method: "POST",
-          headers: { "content-type": "application/json", "x-dev-claims": claimsOf("agent") },
+          headers: { "content-type": "application/json", authorization: claimsOf("agent") },
           body: JSON.stringify(body ?? {}),
         }),
       );
@@ -105,7 +107,7 @@ async function run(mod) {
     };
     const agent = await browser(booted.app, "agent", async () => {
       const r = await booted.app.fetch(
-        new Request("http://x/api/order-board", { headers: { "x-dev-claims": claimsOf("agent") } }),
+        new Request("http://x/api/order-board", { headers: { authorization: claimsOf("agent") } }),
       );
       return r.ok ? (await r.json()).items[0]?.placed : r.status;
     });
@@ -184,7 +186,6 @@ export async function runRealtimeGateChecks() {
     const entry = join(workDir, "app.mts");
     writeFileSync(entry, appSource(join(genDir, "d")));
     process.env.LOG_LEVEL ??= "silent";
-    process.env.DEV_AUTH = "1";
     const bundle = join(workDir, `app-${Date.now()}.mjs`);
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     return await run(await import(pathToFileURL(bundle).href));
@@ -194,6 +195,7 @@ export async function runRealtimeGateChecks() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runRealtimeGateChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;

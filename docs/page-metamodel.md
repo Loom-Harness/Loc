@@ -352,10 +352,10 @@ component DetailCard(heading: slot, primaryAction: slot, secondaryAction: slot?)
   }
 }
 
-page OrderDetail(order: Order) {
+page OrderDetail(id: Order id) {
   route: "/orders/:id"
   body: DetailCard {
-    heading:        Heading { "Order #" + order.id, level: 2 },
+    heading:        Heading { "Order #" + id, level: 2 },
     primaryAction:  Action { order.confirm, then: navigate(Home) },
     // secondaryAction is `slot?` — omitting it is admitted.
   }
@@ -535,7 +535,7 @@ projection — §8.1). Declare the handler and reference it by name:
 
 ```ddd
 page PlaceOrderWizard {
-  state { step: int = 0  draft: PlaceOrderRequest = {} }
+  state { step: int = 0  customerName: string = ""  draft: PlaceOrderRequest = {} }
   action toItems(c: PlaceOrderRequest) {
     draft.customerId := c.customerId   // nested state write
     step := 1                          // scalar state write
@@ -550,7 +550,11 @@ page PlaceOrderWizard {
 }
 ```
 
-An `action` body reuses the `Statement` rule (`let`, `:=`, calls, `emit`); the
+An `action` body reuses the `Statement` rule (`let`, `:=`, calls, `emit`). It has
+no `if` statement (`loom.if-stmt-page-body-unsupported`): write a condition as a
+value (`cond ? a : b`, `match { cond => …, else => … }`), and branch on a call's
+result with `match await`. An action creates nothing either; a create goes through
+a `CreateForm`. The
 block-body lambda still exists in the render tree, but only for **pure** value
 composition (§8.1). The split is **read vs write** — a render-tree lambda may
 read `state`/`store`/props and compute freely, but only an `action` may write —
@@ -758,38 +762,43 @@ Split the problem by where the rule lives:
   the inline message through each input's **`error:`** slot:
 
   ```ddd
-  page SignUp {
-    route: "/signup"
+  page SetHint(id: Account id) {
+    route: "/accounts/:id/hint"
     state {
-      email:           string = ""
-      password:        string = ""
-      confirmPassword: string = ""
+      hint:        string = ""
+      confirmHint: string = ""
     }
-    derived passwordsMatch: bool = confirmPassword == password
-    action signUp() { Accounts.Account.create({ email: email, password: password }) }
+    derived hintsMatch: bool = confirmHint == hint
+    action save() {
+      match await AccountsApi.setHint(id: id, hint: hint) {
+        Account a      => { toast("Saved") }
+        WeakPassword w => { toast(w.reason) }
+      }
+    }
 
-    body: Stack {[
-      Field         { "Email",    bind: email },
-      PasswordField { "Password", bind: password },
-      PasswordField { "Confirm",  bind: confirmPassword,
-                      error: passwordsMatch ? "" : "Passwords must match" },
-      Button { "Create account",
-               disabled: !passwordsMatch,
-               onClick: signUp }  // confirmPassword never sent
-    ]}
+    body: Stack {
+      PasswordField { "Hint",    bind: hint },
+      PasswordField { "Confirm", bind: confirmHint,
+                      error: hintsMatch ? "" : "The two must match" },
+      Button { "Save", disabled: !hintsMatch, onClick: save }  // confirmHint never sent
+    }
   }
   ```
 
+  Here `setHint(hint: string): Account or WeakPassword` is an operation the
+  `AccountsApi` api routes.
+
   ```tsx
-  const passwordsMatch = useMemo(() => confirmPassword === password, [confirmPassword, password]);
+  const hintsMatch = useMemo(() => (confirmHint === hint), [confirmHint, hint]);
   // …
-  <PasswordInput label="Confirm" value={confirmPassword}
-                 onChange={(e) => setConfirmPassword(e.currentTarget.value)}
-                 error={ passwordsMatch ? "" : "Passwords must match" } />
+  <Input type="password" value={confirmHint} onChange={(e) => setConfirmHint(e.currentTarget.value)} />
+  {(hintsMatch ? "" : "The two must match")
+    ? <p className="text-sm text-destructive">{hintsMatch ? "" : "The two must match"}</p>
+    : null}
   ```
 
-  `confirmPassword` is a `state` field, so it is in scope for `derived` /
-  `match` / `error:`, and the `signUp` action posts only the
+  `confirmHint` is a `state` field, so it is in scope for `derived` /
+  `match` / `error:`, and the `save` action posts only the
   wire fields — the confirmation never travels. `error:` takes any expression
   (empty string ⇒ no error); it renders in each pack's native error slot —
   Mantine's `error=` prop, MUI's `helperText`, Chakra's `ErrorText`, shadcn's
@@ -822,7 +831,7 @@ A read can be named once as a handle and read through its parts. The handle is t
 `order.data`, `order.isLoading` and `order.error` are the read's own:
 
 ```ddd
-page OrderDetail {
+page OrderDetail(id: Order id) {
   route: "/orders/:id"
   use order = SalesApi.getOrderById(id: id)
   body: Text { order.data.status }
@@ -850,7 +859,7 @@ An `OperationForm` takes a write on an aggregate by name, with no argument list;
 arguments and targets the record the page's route `:id` names:
 
 ```ddd
-page OrderDetail {
+page OrderDetail(id: Order id) {
   route: "/orders/:id"
   body: Stack { OperationForm { SalesApi.shipOrder } }
 }
@@ -1570,23 +1579,23 @@ would go through `match await` (§8) on a page that has the route id, or through
 page CustomerStep {
   route: "/orders/new/customer"
   state { customer: string = "" }
-  action next() { navigate(NoteStep, { customerId: customer }) }
+  action next() { navigate(NoteStep(customer)) }
   body: Stack {
     Field { "Customer", bind: customer },
     Button { "Next", onClick: next }
   }
 }
 page NoteStep(customerId: string) {
-  route: "/orders/new/note"
+  route: "/orders/new/note/:customerId"
   state { note: string = "" }
-  action next() { navigate(ReviewStep, { customerId: customerId, note: note }) }
+  action next() { navigate(ReviewStep(customerId, note)) }
   body: Stack {
     MultilineField { "Note", bind: note },
     Button { "Next", onClick: next }
   }
 }
 page ReviewStep(customerId: string, note: string) {
-  route: "/orders/new/review"
+  route: "/orders/new/review/:customerId/:note"
   body: Stack {
     KeyValueRow { "Customer", customerId },
     KeyValueRow { "Note", note },

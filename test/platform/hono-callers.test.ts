@@ -61,6 +61,7 @@ async function project(fixture: string): Promise<Map<string, string>> {
     reacts: true,
     crossTenant: systemHasCrossOrgEmits(seen),
     principals: usesWithUser(seen) || servicePrincipals(seen).length > 0,
+    sentFromMember: "sentFrom",
   });
   for (const [p, text] of auth) app.set(p, text);
   return app;
@@ -148,6 +149,7 @@ it("the bridge compiles in an app without a sign-in", () => {
     several: false,
     principals: false,
     reacts: true,
+    sentFromMember: "sentFrom",
   });
   app.set(
     "platform/obs/als.ts",
@@ -313,8 +315,8 @@ describe("another principal", async () => {
   });
 });
 
-describe("a refusal in a tenant block", async () => {
-  const app = await project("refusal-in-tenant-block");
+describe("a refusal in a block that works as somebody else", async () => {
+  const app = await project("refusal-params-in-blocks");
   const m = await load(app);
   const { DomainError } = await import(
     pathToFileURL(join(dirs.at(-1)!, ERRORS.replace(/\.ts$/, ".mjs"))).href
@@ -324,6 +326,7 @@ describe("a refusal in a tenant block", async () => {
   };
   const work = workOf(m.principalScope({ id: "ann", tenantId: "acme" }, "acme"));
   m.ambient.bindTenantStates(async () => "open");
+  m.bindCallerLookups({ stateOf: async () => "open" });
   const params = (run: Promise<unknown>): Promise<unknown> =>
     run.then(
       () => "ran",
@@ -353,6 +356,17 @@ describe("a refusal in a tenant block", async () => {
       () => m.ambient.runInOrg("globex", at, now),
     ])
       expect(await params(enter())).toEqual([true, "too dear", undefined]);
+  });
+
+  it("leaves a block of a service principal without them, and one of the cause with them", async () => {
+    const as = (principal: unknown): Promise<unknown>[] => [
+      params(m.asPrincipal(work, principal, at, refuse)),
+      params(m.ambient.runAsPrincipal(principal, at, refuse)),
+    ];
+    for (const got of as({ service: "Booker" }))
+      expect(await got).toEqual([true, "too dear", undefined]);
+    for (const got of as("cause"))
+      expect(await got).toEqual([true, "too dear", { price: "5000.00" }]);
   });
 
   it("is of the one class whose instances carry values", () => {

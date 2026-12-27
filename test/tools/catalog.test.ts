@@ -14,22 +14,23 @@ import type {
 import { entryPath, serializeEntry } from "../../src/system/migration-chain.js";
 import { callTool, TOOLS, TOOLS_BY_NAME } from "../../src/tools/index.js";
 import { recordChain } from "../_helpers/generate.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // The agent-tool catalog (src/tools/, D-AGENT-TOOLS) — the one tool set every
 // transport (MCP server, playground chat) shares.  Completeness + dispatch.
 // ---------------------------------------------------------------------------
 
-const CLEAN = `context Sales {
+const CLEAN = asRoot(`context Sales {
   aggregate Order { total: int }
 }
-`;
+`);
 
-const BARE = `context Sales has handlers {
+const BARE = asRoot(`context Sales has handlers {
   aggregate Order { customer: Customer }
   aggregate Customer { name: string }
 }
-`;
+`);
 
 describe("agent-tool catalog", () => {
   it("every tool is well-formed (loom_ name, description, object inputSchema, handler)", () => {
@@ -75,13 +76,13 @@ describe("agent-tool catalog", () => {
   });
 
   it("loom_read_model's wire is the exposed record; members keep what the wire hides", async () => {
-    const source = `system S {
+    const source = asRoot(`system S {
   subdomain M { context Sales has handlers { aggregate Order is optimisticallyConcurrent { total: int  note: string internal } } }
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable api { platform: node contexts: [Sales] dataSources: [st] port: 8080   serves: none
 }
-}`;
+}`);
     const mv = (await callTool("loom_read_model", { source })) as ModelView;
     const order = mv.systems.flatMap((s) => s.aggregates).find((a) => a.name === "Order");
     expect(order?.wire.map((f) => f.name)).toEqual(["id", "total", "rowVersion"]);
@@ -120,11 +121,11 @@ describe("agent-tool catalog", () => {
   });
 
   it("loom_apply_patch renames a declaration and its cross-references", async () => {
-    const withRef = `context Sales has handlers {
+    const withRef = asRoot(`context Sales has handlers {
   aggregate Order { customer: Customer id }
   aggregate Customer { name: string }
 }
-`;
+`);
     const r = (await callTool("loom_apply_patch", {
       source: withRef,
       patches: [{ op: "rename", target: "aggregate Sales.Customer", source: "Client" }],
@@ -150,7 +151,7 @@ describe("agent-tool catalog", () => {
   });
 
   it("loom_diff surfaces the migration + wire delta a change implies", async () => {
-    const v1 = `system Shop {
+    const v1 = asRoot(`system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none
@@ -159,7 +160,7 @@ describe("agent-tool catalog", () => {
     aggregate Order is optimisticallyConcurrent, has crud { reference: string }
   } }
 }
-`;
+`);
     const v2 = v1.replace("reference: string", "reference: string\n    note: string?");
     const r = (await callTool("loom_diff", { source: v2, baseline: v1 })) as DiffReport;
     expect(r.ok).toBe(true);
@@ -175,7 +176,7 @@ describe("agent-tool catalog", () => {
   it("loom_diff refuses a baseline that does not load instead of reading it as absent", async () => {
     // Mutation-checked: restoring the old "absent baseline" fallthrough makes
     // this answer ok:true, hasBaseline:false, breaking:false.
-    const source = `system Shop {
+    const source = asRoot(`system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none
@@ -184,7 +185,7 @@ describe("agent-tool catalog", () => {
     aggregate Order is optimisticallyConcurrent, has crud { reference: string }
   } }
 }
-`;
+`);
     const r = (await callTool("loom_diff", { source, baseline: "garbage{" })) as DiffReport;
     expect(r.ok).toBe(false);
     expect(r.hasBaseline).toBe(true);
@@ -193,7 +194,7 @@ describe("agent-tool catalog", () => {
   });
 
   it("loom_diff takes the committed chain as the schema baseline", async () => {
-    const v1 = `system Shop {
+    const v1 = asRoot(`system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none
@@ -202,7 +203,7 @@ describe("agent-tool catalog", () => {
     aggregate Order is optimisticallyConcurrent, has crud { reference: string }
   } }
 }
-`;
+`);
     const v2 = v1.replace("reference: string", "reference: string\n    note: string?");
     const chain = await recordChain([v1]);
     const migrations = chain.entries.map((e) => ({
@@ -223,7 +224,8 @@ describe("agent-tool catalog", () => {
   });
 
   describe("loom_migration_status / loom_migration_record", () => {
-    const shop = (fields: string) => `system Shop {
+    const shop = (fields: string) =>
+      asRoot(`system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none }
@@ -231,7 +233,7 @@ describe("agent-tool catalog", () => {
     aggregate Order has crud { ${fields} }
   } }
 }
-`;
+`);
     const record = async (args: Record<string, unknown>) =>
       (await callTool("loom_migration_record", {
         now: "20260301000000",

@@ -13,6 +13,7 @@
 // `run.mjs` runs it after the corpus.  A `test e2e` block signs in to one
 // deployable and the keeper serves no api, so it can't drive this.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -30,6 +31,7 @@ function entrySource(genDir) {
   const at = (app, file) => J(join(genDir, app, file));
   return `
 ${MIGRATOR_IMPORT}
+import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 ${APPS.map((a) => `import * as ${a}Schema from ${at(a, "host/schema.ts")};
@@ -47,7 +49,7 @@ export async function run() {
   const booted = {};
   try {
     const bus = createInProcessTransport();
-    const opts = { verifier: "dev-stub", channelTransport: () => bus };
+    const opts = { channelTransport: () => bus };
     ${APPS.map((a) => `pg.${a} = new PGlite();
     { const db = pg.${a}; ${applyMigrationsStmt(join(genDir, a), "db")} }
     booted.${a} = await ${a}Boot(drizzle(pg.${a}, { schema: ${a}Schema }), opts);`).join("\n    ")}
@@ -57,7 +59,7 @@ export async function run() {
       const claims = { id: "sue", role: "support", tenantId: "" };
       const r = await booted[app].app.fetch(new Request("http://x" + path, {
         method,
-        headers: { "content-type": "application/json", "x-dev-claims": btoa(JSON.stringify(claims)), ...headers },
+        headers: { "content-type": "application/json", authorization: bearer(claims), ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
       }));
       const text = await r.text();
@@ -113,6 +115,7 @@ export async function runListenerOnlyChecks() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runListenerOnlyChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;
