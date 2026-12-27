@@ -73,6 +73,7 @@
     "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
     "create POST /api/partners": "sharedTenancyIdentity",
     "destroy DELETE /api/partners/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/partners/unlink": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/partners/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/partners": "sharedTenancyIdentity",
     "explicitHandler GET /api/partners/{id}": "sharedTenancyIdentity",

@@ -64,7 +64,11 @@ system MembershipSecondDatabase {
     }
   }
 
-  api BoardApi has routes(of: Core) { route POST "/tell" send Board.Tell }
+  api BoardApi has routes(of: Core) {
+    route POST "/tell" send Board.Tell
+    route POST "/partners/link" send Directory.LinkPartner
+    route POST "/partners/unlink" send Directory.UnlinkPartner
+  }
   storage pg { type: postgres }
   storage reg { type: postgres }
   resource boardState { for: Board, kind: state, use: pg }
@@ -113,6 +117,12 @@ system MembershipSecondDatabase {
     as { id: "zed", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "zed@x.test" }
     in { tenant: globex }
     expect(BoardApi.listNotes()).toThrow(403)
+  }
+
+  test e2e "linking two tenants asks for its permission, which an admin does not hold here" against d {
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "ada@acme.test" }
+    expect(BoardApi.linkPartnerHandler(a: "00000000-0000-4000-8000-0000000000a1", b: "00000000-0000-4000-8000-0000000000c3")).toThrow(403)
+    expect(BoardApi.unlinkPartnerHandler(a: "00000000-0000-4000-8000-0000000000a1", b: "00000000-0000-4000-8000-0000000000b2")).toThrow(403)
   }
 
   test e2e "an event reaches a partner tenant and no other" against d {
