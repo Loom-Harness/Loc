@@ -53,7 +53,7 @@ async function roundtripContext(source: string): Promise<{
 }
 
 describe("capability source surface roundtrips through structural printer", () => {
-  it("`filter !this.isDeleted` at aggregate level", async () => {
+  it("`filter not this.isDeleted` at aggregate level", async () => {
     const { printed } = await roundtripContext(`
       context Sales {
         aggregate Order {
@@ -66,7 +66,7 @@ describe("capability source surface roundtrips through structural printer", () =
     expect(printed).toMatch(/filter !this\.isDeleted/);
   });
 
-  it("`filter !this.isDeleted` at context level prints", async () => {
+  it("`filter not this.isDeleted` at context level prints", async () => {
     const { printed } = await roundtripContext(`
       context Sales {
         filter not this.isDeleted

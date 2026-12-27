@@ -305,7 +305,7 @@ describe("singleFieldShape", () => {
     });
   });
 
-  it("recognises `f >= N && f <= M` as between", () => {
+  it("recognises `f >= N and f <= M` as between", () => {
     const i = inv({
       kind: "binary",
       op: "&&",
@@ -448,7 +448,7 @@ describe("singleFieldConstraints", () => {
       isCollectionOp: false,
     }) as unknown as ExprIR;
 
-  it("splits a numeric `f >= N && f <= M` into separate min + max constraints", () => {
+  it("splits a numeric `f >= N and f <= M` into separate min + max constraints", () => {
     const i = inv(
       bin("&&", bin(">=", refField("level"), litInt(1)), bin("<=", refField("level"), litInt(10))),
     );
@@ -458,7 +458,7 @@ describe("singleFieldConstraints", () => {
     ]);
   });
 
-  it("collects both regex AND len-max from `f.matches(r) && f.length <= N` (single field)", () => {
+  it("collects both regex AND len-max from `f.matches(r) and f.length <= N` (single field)", () => {
     const i = inv(
       bin(
         "&&",

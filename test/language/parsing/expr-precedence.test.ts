@@ -24,7 +24,7 @@ import type {
   UnaryExpr,
 } from "../../../src/language/generated/ast.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
-import { parseValid } from "../../_helpers/parse.js";
+import { parseString, parseValid } from "../../_helpers/parse.js";
 
 const wrap = (rhs: string, extra = ""): string => `
 context X {
@@ -100,7 +100,7 @@ describe("expr-precedence: flat BinaryChain shape", () => {
     expect((top.left as Extract<ExprIR, { kind: "binary" }>).op).toBe("*");
   });
 
-  it("`a && b && c` keeps a flat BinaryChain at the AND level", async () => {
+  it("`a and b and c` keeps a flat BinaryChain at the AND level", async () => {
     const src = `
 context X {
   aggregate Foo {
@@ -111,7 +111,7 @@ context X {
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("BinaryChain");
     const bc = expr as BinaryChain;
-    expect(bc.ops).toEqual(["&&", "&&"]);
+    expect(bc.ops).toEqual(["and", "and"]);
   });
 
   it("`1 + 2 * 3` splits across two precedence levels (additive owns mul)", async () => {
@@ -123,7 +123,7 @@ context X {
     expect(bc.rest[0]!.$type).toBe("BinaryChain");
   });
 
-  it("`a || b && c` keeps `&&` deeper than `||`", async () => {
+  it("`a or b and c` keeps `and` deeper than `or`", async () => {
     const src = `
 context X {
   aggregate Foo {
@@ -134,11 +134,11 @@ context X {
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("BinaryChain");
     const bc = expr as BinaryChain;
-    expect(bc.ops).toEqual(["||"]);
+    expect(bc.ops).toEqual(["or"]);
     expect(bc.rest[0]!.$type).toBe("BinaryChain");
   });
 
-  it("`a && b || c && d` splits at `||` with two AND-chains underneath", async () => {
+  it("`a and b or c and d` splits at `or` with two AND-chains underneath", async () => {
     const src = `
 context X {
   aggregate Foo {
@@ -149,12 +149,12 @@ context X {
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("BinaryChain");
     const bc = expr as BinaryChain;
-    expect(bc.ops).toEqual(["||"]);
+    expect(bc.ops).toEqual(["or"]);
     expect((bc.head as BinaryChain).$type).toBe("BinaryChain");
     expect((bc.rest[0] as BinaryChain).$type).toBe("BinaryChain");
   });
 
-  it("`a == b && c == d` keeps each `==` at the equality level under a top AND", async () => {
+  it("`a == b and c == d` keeps each `==` at the equality level under a top AND", async () => {
     const src = `
 context X {
   aggregate Foo {
@@ -165,7 +165,7 @@ context X {
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("BinaryChain");
     const bc = expr as BinaryChain;
-    expect(bc.ops).toEqual(["&&"]);
+    expect(bc.ops).toEqual(["and"]);
     expect((bc.head as BinaryChain).$type).toBe("BinaryChain");
     expect((bc.rest[0] as BinaryChain).$type).toBe("BinaryChain");
   });
@@ -177,7 +177,39 @@ context X {
     expect((bc.head as UnaryExpr).$type).toBe("UnaryExpr");
   });
 
-  it("`!a && b` keeps unary tighter than logical AND", async () => {
+  it("`not a == b` negates the comparison, `(not a) == b` its left side", async () => {
+    const bool = (rhs: string) => `
+context X {
+  aggregate Foo {
+    a: bool b: bool c: bool
+    derived label: bool = ${rhs}
+  }
+}`;
+    const whole = (await rhsOf(bool("not a == b"))) as UnaryExpr;
+    expect([whole.$type, whole.op, whole.operand.$type]).toEqual([
+      "UnaryExpr",
+      "not",
+      "BinaryChain",
+    ]);
+    const side = (await rhsOf(bool("(not a) == b"))) as BinaryChain;
+    expect([side.$type, side.ops, side.head.$type]).toEqual(["BinaryChain", ["=="], "ParenExpr"]);
+    // The IR keeps the grouping, so no target can print `!a == b`.
+    const ir = (await loweredOf(bool("not a == b"))) as Extract<ExprIR, { kind: "unary" }>;
+    expect([ir.kind, ir.op, ir.operand.kind]).toEqual(["unary", "!", "paren"]);
+  });
+
+  it.each(["a && b", "a || b", "!a"])("`%s` does not parse", async (rhs) => {
+    const { errors } = await parseString(`
+context X {
+  aggregate Foo {
+    a: bool b: bool
+    derived label: bool = ${rhs}
+  }
+}`);
+    expect(errors.length).toBeGreaterThan(0);
+  });
+
+  it("`not a and b` keeps unary tighter than logical AND", async () => {
     const src = `
 context X {
   aggregate Foo {
@@ -207,7 +239,7 @@ context X {
     expect(t.elseExpr.$type).toBe("TernaryExpr");
   });
 
-  it("`a || b ? c : d` makes the condition a BinaryChain", async () => {
+  it("`a or b ? c : d` makes the condition a BinaryChain", async () => {
     const src = `
 context X {
   aggregate Foo {

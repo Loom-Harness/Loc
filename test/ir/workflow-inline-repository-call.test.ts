@@ -59,7 +59,7 @@ async function diags(body: string): Promise<{ code: string; message: string }[]>
 const codes = async (body: string): Promise<string[]> => (await diags(body)).map((d) => d.code);
 
 describe("loom.workflow-inline-repository-call (IR, phase ⑦)", () => {
-  it("flags a repository read on the right of `||` inside a precondition", async () => {
+  it("flags a repository read on the right of `or` inside a precondition", async () => {
     const body = `let job = Jobs.get(jobId)
         precondition job.skill == "" or job.skill == Assets.get(job.assetId).requiredSkill`;
     expect(await codes(body)).toContain(CODE);

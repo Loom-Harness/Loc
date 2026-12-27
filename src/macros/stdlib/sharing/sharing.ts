@@ -3,7 +3,7 @@
 //
 //   aggregate XShare is tenantOwned { x, user, write, revoked,
 //     create (emits XShared), operation revoke() (emits XUnshared); both require
-//     `exists X for write as x where x.id == <x> && x.tenantId == currentTenant` }
+//     `exists X for write as x where x.id == <x> and x.tenantId == currentTenant` }
 //   event XShared / XUnshared
 //   policy XGranteeIsMe(s: XShare): bool    — the share is addressed to the caller
 //   policy XSharedWithMe(x: X): bool         — X has a live share for the caller
@@ -12,7 +12,7 @@
 // A plain share names one person and counts only while the grantee operates
 // in the row's tenant, so it never takes a row out of its tenant.  With a
 // membership aggregate H, the create also requires the person to be an
-// active member of the sharing tenant (`exists H as m where m.user == user &&
+// active member of the sharing tenant (`exists H as m where m.user == user and
 // m.status == HStatus.active`).  With `partners: P` the share names a grantee
 // by kind (`granteeKind`: one tenant, or one person), and a tenant share counts
 // only while the two tenants are partners.

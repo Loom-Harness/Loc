@@ -3020,18 +3020,18 @@ function stringifiable(t: Ty): boolean {
 }
 
 // Expression null-narrowing (`x != null ? <x is T> : <x is T?>`,
-// `x != null && <x is T>`, `x == null || <x is T>`).
+// `x != null and <x is T>`, `x == null or <x is T>`).
 //
 // The null test sits in the same expression as the use, and every backend
-// renders a ternary and a short-circuit `&&` / `||` as such, so the use is
+// renders a ternary and a short-circuit `and` / `or` as such, so the use is
 // reached only when the test held; narrowing only tells the checker so.
 //
 // SCOPE, deliberately tight:
 //   • A null comparison that decides the use: `<path> != null` narrows a
-//     ternary's THEN branch and every later operand of the `&&` chain it is an
+//     ternary's THEN branch and every later operand of the `and` chain it is an
 //     operand of; `<path> == null` narrows the ELSE branch and every later
-//     operand of its `||` chain.  A ternary condition that is itself such a
-//     chain counts through its operands (`x != null && ok ? <x is T> : …`).
+//     operand of its `or` chain.  A ternary condition that is itself such a
+//     chain counts through its operands (`x != null and ok ? <x is T> : …`).
 //   • Only a SIMPLE PATH — a `this` / bare-name head plus plain member
 //     accesses.  `f().x` names no stable storage location, so it never narrows
 //     even when spelled identically twice.

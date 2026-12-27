@@ -14,7 +14,7 @@
 // `Repo.all(<Criterion>)` as the collection quantifier `all(pred)`).
 //
 // Only a read the statement evaluates UNCONDITIONALLY is hoisted: moving a read
-// out of a lambda, a `?:` / `&&` / `||` / `??` right-hand side or a `match` arm
+// out of a lambda, a `?:` / `and` / `or` / `??` right-hand side or a `match` arm
 // would run it where the source does not (a `get` that throws on a miss, or a
 // read of a lambda parameter).  A read left in such a position keeps its
 // unresolved lowering, which `loom.workflow-inline-repository-call` refuses.

@@ -438,7 +438,7 @@ function validateWorkflowFunctions(wf: WorkflowIR, diags: LoomDiagnostic[], ctxN
 //
 // Hoisting is only sound where the statement evaluates the read
 // unconditionally.  Inside a lambda (whose parameter the read may name), on the
-// right of `&&` / `||` / `??`, in a `?:` branch or in a `match` arm, running
+// right of `and` / `or` / `??`, in a `?:` branch or in a `match` arm, running
 // the read ahead of the statement would run it where the source does not — a
 // `get` that throws on a miss.  Such a read is left in the expression, where
 // the repository name resolves to nothing (`ref` with `refKind: "unknown"`):

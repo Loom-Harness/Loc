@@ -112,7 +112,7 @@ describe("lowering — criterion", () => {
     );
   });
 
-  it("composes criteria via `&&` into the same shape as the inline composition", async () => {
+  it("composes criteria via `and` into the same shape as the inline composition", async () => {
     const { byName } = await finds();
     expect(stripOrigin(byName("eligibleViaCriterion").filter)).toEqual(
       stripOrigin(byName("eligibleInline").filter),

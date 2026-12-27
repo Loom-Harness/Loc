@@ -243,7 +243,7 @@ backend-independent (see *What the validator gates* below).
   (EF Core 10 *named query filters*).  Names are derived from the
   reified `criterion` name (`activeOnly` → `"ActiveOnlyFilter"`) or, for
   anonymous predicates, from the single column they touch
-  (`!this.isDeleted` → `"IsDeletedFilter"`), falling back to a positional
+  (`not this.isDeleted` → `"IsDeletedFilter"`), falling back to a positional
   `"Filter<n>"`.  Naming matters: pre-EF-10 a second `HasQueryFilter`
   call **silently overwrote** the first, so an aggregate carrying two
   capability filters (e.g. `softDelete` + a tenancy `filter`) lost one at

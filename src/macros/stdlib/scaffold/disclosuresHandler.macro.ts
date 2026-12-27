@@ -37,7 +37,7 @@ import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
  *   ↓ Shop gains
  *
  *   criterion DisclosuresOfOrder(row: string) of AuditEntry =
- *     targetType == "Order" && targetId == row && kind != change
+ *     targetType == "Order" and targetId == row and kind != change
  *   query ListOrderDisclosuresQuery { row: string }
  *   queryHandler ListOrderDisclosures(query: ListOrderDisclosuresQuery): AuditEntryResponse paged {
  *     let result = AuditEntries.all(DisclosuresOfOrder(query.row))

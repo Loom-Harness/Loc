@@ -35,7 +35,7 @@ import {
 // ---------------------------------------------------------------------------
 // QueryExpr enforcement.  Every repository `find` declared with a
 // `where ...` clause must restrict that clause to the queryable
-// expression sublanguage — comparisons, `&&`, `||`, `!`, parenthesised
+// expression sublanguage — comparisons, `and`, `or`, `not`, parenthesised
 // groups, and references to the aggregate root's columns / find
 // parameters.  Anything richer (collection ops, lambdas, member
 // access into parts, value-object constructors, calls) cannot lower

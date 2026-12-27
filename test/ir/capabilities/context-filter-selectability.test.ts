@@ -27,7 +27,7 @@ async function filterDiags(source: string): Promise<string[]> {
 }
 
 describe("filter-capability selectability validation", () => {
-  it("accepts a column predicate (`filter !this.isDeleted`)", async () => {
+  it("accepts a column predicate (`filter not this.isDeleted`)", async () => {
     const diags = await filterDiags(`
       system Demo {
         subdomain M { context C {
@@ -113,7 +113,7 @@ describe("filter-capability selectability validation", () => {
     }
   `;
 
-  it('accepts a role-branching principal term (`currentUser.role == "agent" || <column test>`)', async () => {
+  it('accepts a role-branching principal term (`currentUser.role == "agent" or <column test>`)', async () => {
     const diags = await filterDiags(
       roleModel(`filter currentUser.role == agent or this.customer == currentUser.customerId`),
     );

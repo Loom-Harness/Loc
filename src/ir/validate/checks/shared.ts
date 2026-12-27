@@ -394,7 +394,7 @@ const PREDICATE_COMPARE_OPS: ReadonlySet<string> = new Set(["==", "!=", "<", "<=
  *    - `<list parameter>.contains(this.<col>)` membership,
  *    - a bool-returning queryable intrinsic (`where this.path.startsWith(p)`),
  *    - an authorization / tenancy filter sentinel,
- *  combined with `&&` / `||` / `!` / parentheses.  Everything inside those
+ *  combined with `and` / `or` / `not` / parentheses.  Everything inside those
  *  leaves is still judged by `firstNonQueryableNode`. */
 export function firstNonQueryablePredicate(
   e: ExprIR,

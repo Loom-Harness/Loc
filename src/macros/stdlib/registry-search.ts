@@ -37,7 +37,7 @@ const SEARCH_FIELD = "q";
  *
  *    query SearchOrgs { q: string? }
  *    criterion SearchOrgsMatch(q: string) of Org =
- *      this.name.toLower().contains(q.toLower()) || …
+ *      this.name.toLower().contains(q.toLower()) or …
  *    queryHandler SearchOrgs(query: SearchOrgs): Org paged {
  *      requires !currentUser.isSystem
  *      let result = Org.all(SearchOrgsMatch(query.q ?? ""))

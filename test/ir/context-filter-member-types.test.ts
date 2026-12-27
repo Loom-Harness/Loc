@@ -21,7 +21,7 @@ system S {
 }`;
 
 describe("context-level filter member types", () => {
-  it("`!this.isDeleted` carries the host aggregate as receiver and `bool` as member type", async () => {
+  it("`not this.isDeleted` carries the host aggregate as receiver and `bool` as member type", async () => {
     const model = await buildLoomModel(SRC);
     const ctx = model.systems[0]!.subdomains[0]!.contexts[0]!;
     expect(ctx.aggregates.map((a) => a.name).sort()).toEqual(["Note", "Order"]);

@@ -67,7 +67,7 @@ describe("permission implies — IR closure + gate expansion", () => {
     expect(lits.has("m.approve")).toBe(true);
   });
 
-  it("groups the implies expansion so a following `&&` binds the whole closure", async () => {
+  it("groups the implies expansion so a following `and` binds the whole closure", async () => {
     const ir = await buildLoomModel(SRC);
     const op = ir.systems[0]!.subdomains[0]!.contexts[0]!.aggregates[0]!.operations.find(
       (o) => o.name === "guarded",

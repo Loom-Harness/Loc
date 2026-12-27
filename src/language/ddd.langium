@@ -1968,7 +1968,7 @@ SeedRow:
 // A criterion reference in any boolean-expression position (`view ...
 // where`, repository `find ... where`, an `invariant`, an operation
 // guard) is inlined at lowering time into the host expression — so
-// composition (`ActiveCustomer && InRegion("EU")`) falls out of the
+// composition (`ActiveCustomer and InRegion("EU")`) falls out of the
 // ordinary boolean operators with no extra machinery and no per-backend
 // query-engine change.  The lowered predicate flows through the same
 // where→SQL path the inline filter does today.
@@ -1988,7 +1988,7 @@ Criterion:
 //
 //   retrieval AllActive of Customer = ActiveCustomer
 //   retrieval HighValueInRegion(region: string) of Order {
-//     where InRegion(region) && OrderTotalAtLeast(1000)
+//     where InRegion(region) and OrderTotalAtLeast(1000)
 //     sort:  [total desc, createdAt asc]
 //     loads: [this.lines[].product]
 //   }
@@ -2935,8 +2935,8 @@ TernaryExpr infers Expression:
     )?;
 
 // `a ?? b` — nullish coalescing: the left operand unless it is null, else the
-// right one.  Its own precedence band, binding LOOSER than `||` and TIGHTER
-// than `?:`, so `x ?? y || z` is `x ?? (y || z)` and `a ?? b ? c : d` is
+// right one.  Its own precedence band, binding LOOSER than `or` and TIGHTER
+// than `?:`, so `x ?? y or z` is `x ?? (y or z)` and `a ?? b ? c : d` is
 // `(a ?? b) ? c : d`.  It is pure SUGAR: `lowerBinaryChain` rewrites it to the
 // existing `ternary` IR (`a == null ? b : a`), right-associatively, so no
 // backend or frontend renderer learns a new node — the operator works
@@ -3171,7 +3171,7 @@ PrimaryExpr infers Expression:
     | NameRef;
 
 // Existential quantifier over an aggregate's rows —
-// `exists CategoryShare as s where s.category == c && s.grantee == currentUser.id`.
+// `exists CategoryShare as s where s.category == c and s.grantee == currentUser.id`.
 // `binding` names one row of `aggregate` inside `where`; the enclosing row is
 // still `this` (or its own binding), and params / `currentUser` stay in scope.
 // It is a QUERY predicate: it lowers to a SQL `EXISTS (SELECT 1 …)` on every
@@ -3179,7 +3179,7 @@ PrimaryExpr infers Expression:
 // (`criterion`, a find / retrieval `where`, a row `filter`); everywhere else
 // `loom.exists-outside-query` refuses it.  `where` takes a whole
 // `Expression`, so the predicate runs to the end of the enclosing expression —
-// parenthesise the quantifier to combine it (`(exists … where p) && q`).
+// parenthesise the quantifier to combine it (`(exists … where p) and q`).
 // `exists` is soft (see `SoftKeywordsExceptSort`): it starts this form only
 // when an aggregate name and `as` follow.
 // `for write` quantifies over the rows the caller may WRITE (the quantified

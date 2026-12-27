@@ -140,7 +140,7 @@ carry `origin` metadata.  The full surface is `src/macros/api/`:
 | `thisRef()` | The expression `this`. |
 | `nameRef(name)` | A bare name reference (for `magic` identifiers like `currentUser`). |
 | `memberAccess(receiver, member, opts?)` | A `recv.member` expression; pass `call: true` for `recv.member()` calls.  An `args` entry `{ name, value }` is a named argument (`Item.getBy(sku: s)`). |
-| `not(expr)` | The expression `!e`. |
+| `not(expr)` | The expression `not e`. |
 | `nullLit()` | The literal `null`. |
 | `assignStmt(target, value)` | `target := value` (target is a single identifier). |
 | `assignStmtPath(path, value)` | `path := value` for a path expression. |

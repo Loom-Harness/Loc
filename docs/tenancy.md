@@ -718,7 +718,7 @@ floor, so another tenant lists none and reads 404. An instance a tenant-less
 frame started (a shared event, a timer tick) has no tenant. A caller the
 workflow's header gate admits reads it only when that gate reads token
 permissions alone: `currentUser.permissions.contains(…)` of permissions no
-`roles { }` entry grants, joined by `&&` / `||`. With no gate, or a gate that
+`roles { }` entry grants, joined by `and` / `or`. With no gate, or a gate that
 reads anything else, nobody reads it: a role belongs to one tenant.
 
 ```ddd
@@ -1012,8 +1012,8 @@ row is visible to its own tenant only, plus a registry rule an author writes (se
 [the access reason](#the-access-reason-and-the-access-record)). Where the
 tenancy binds a membership, a caller also reads (never writes) the row of every
 tenant they hold an active membership in, from any operating tenant: the registry's read filter is
-`this.id == <operating tenant> || exists Member as m where m.user ==
-currentUser.id && m.tenantId == this.id && m.status == active`, and that
+`this.id == <operating tenant> or exists Member as m where m.user ==
+currentUser.id and m.tenantId == this.id and m.status == active`, and that
 `exists` looks past the membership's own tenant floor. The system principal
 in a frame with no tenant (a timer tick, a reaction to a shared event) reads every
 registry row: the self-scope also admits `currentUser.isSystem` with an empty

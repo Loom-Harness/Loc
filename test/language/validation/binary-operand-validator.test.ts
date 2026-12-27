@@ -160,7 +160,7 @@ describe("validator — generic invalid comparison operands", () => {
 });
 
 describe("validator — invalid logical operands", () => {
-  it("`int && bool` errors", async () => {
+  it("`int and bool` errors", async () => {
     const { errors } = await parseString(`
       context X {
         aggregate Foo {
@@ -173,7 +173,7 @@ describe("validator — invalid logical operands", () => {
     expect(errors.join("\n")).toMatch(/requires boolean operands/);
   });
 
-  it("`bool && bool` stays clean", async () => {
+  it("`bool and bool` stays clean", async () => {
     const { errors } = await parseString(`
       context X {
         aggregate Foo {

@@ -42,7 +42,7 @@ function stripOrigin<T>(value: T): T {
 }
 
 describe("source-level capabilities (hand-written, no macro)", () => {
-  it("`filter !this.isDeleted` produces contextFilters[0]", async () => {
+  it("`filter not this.isDeleted` produces contextFilters[0]", async () => {
     const ir = await buildLoomModel(`
       system Demo {
         subdomain M { context C {

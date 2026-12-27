@@ -19,7 +19,7 @@
 //   derived tenant: string = tenantId — the row's tenant on the wire (`tenantId`
 //     itself is internal), so the feed below can name each tenant
 //   create(email, role) — the invite, whose request carries only these two
-//     (the bind writes `user`): `requires currentUser.isSystem ||
+//     (the bind writes `user`): `requires currentUser.isSystem or
 //     currentUser.permissions.contains(P)`, raises `HInvited`
 //   operation changeRole(role), revoke() — the same gate (`remove` is the
 //     repository's read name)
@@ -50,7 +50,7 @@
 //   event HUserErased — shared (no tenant)
 //   repository <Hs> for H
 //   criterion HOfUser(u) of H = user == u
-//   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
+//   criterion ActiveHOfUser(u) of H = user == u and status == HStatus.active
 //   projection My<Registry> { tenant, name, role } and
 //   queryHandler MyMemberships(query: MyMemberships): My<Registry>[] — the caller's own active memberships in
 //     every tenant (`ignoring tenantOwned`: the tenant switcher's feed), both

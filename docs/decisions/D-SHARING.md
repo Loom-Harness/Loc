@@ -85,7 +85,7 @@ already renders.
 6. **Who may share, and what a share opens.**
    - Creating or revoking a share needs `allow share on X [when …]` **and**
      write access to that row in the sharer's operating tenant — the unfold's
-     `requires exists X for write as x where x.id == <x> && x.tenantId ==
+     `requires exists X for write as x where x.id == <x> and x.tenantId ==
      currentTenant` (403). A grantee cannot re-share.
    - A grant opens the row only: `mask unless` still applies by the grantee's
      own principal.

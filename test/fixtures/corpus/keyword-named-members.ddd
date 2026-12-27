@@ -5,7 +5,7 @@
 system KeywordNamedMembers {
   subdomain Words {
     context Lexicon has handlers {
-      enum Keyword { abstract, await, component, enum, event, extends, extern, from, implements, import, internal, of, or, readonly, select, type, use }
+      enum Keyword { abstract, await, component, enum, event, extends, extern, from, implements, import, internal, of, readonly, select, type, use }
 
       aggregate Origins is optimisticallyConcurrent, has crud {
         from: string
@@ -30,7 +30,6 @@ system KeywordNamedMembers {
         operation import(import: int) { tally := import }
         operation internal(internal: int) { tally := internal }
         operation of(of: int) { tally := of }
-        operation or(or: int) { tally := or }
         operation readonly(readonly: int) { tally := readonly }
         operation select(select: int) { tally := select }
         operation type(type: int) { tally := type }
