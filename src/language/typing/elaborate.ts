@@ -205,6 +205,7 @@ import {
 import { originOf } from "../macro-origin.js";
 import { resolvePageLink } from "../page-link.js";
 import { sendAnswer } from "../send-result.js";
+import { isServedOperation } from "../served-operation.js";
 import { stdFunction } from "../stdlib.js";
 import type { DeclIndex } from "./decl-index.js";
 import { AUDIT_ENTRY, AUDIT_FIELD_CHANGE, provenanceLineage } from "./e2e-wire.js";
@@ -370,7 +371,7 @@ function callsProbe(opId: string, m: Operation, agg: Aggregate): boolean {
 function publicOperation(agg: Aggregate, name: string): Operation | undefined {
   for (const o of ownerChain(agg)) {
     for (const m of o.members as AstNode[]) {
-      if (isOperation(m) && m.name === name && !m.private) return m;
+      if (isOperation(m) && m.name === name && isServedOperation(m)) return m;
     }
   }
   return undefined;

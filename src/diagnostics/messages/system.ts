@@ -45,6 +45,14 @@ export const messages = {
     `'${p.operation}'.  A page names an operation by its operationId (\`shipOrder\`, \`getOrderById\`, ` +
     `\`canShipOrder\`); check the spelling, or route the operation in the api (\`has routes(of: …)\` writes every ` +
     `route of a subdomain).`,
+  "loom.api-call-unknown-operation#internal": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    internal: unknown;
+  }) =>
+    `${p.site} names \`${p.api}.${p.operation}\`, but '${p.internal}' is an internal operation: ` +
+    `workflows, listeners and handlers call it, and no api serves it.`,
   "loom.api-call-unknown-operation#form": (p: {
     form: unknown;
     api: unknown;

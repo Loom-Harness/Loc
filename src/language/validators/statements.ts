@@ -126,6 +126,14 @@ export function checkOperation(op: Operation, agg: Aggregate, accept: Validation
     }
   }
 
+  if (op.private && op.internal) {
+    accept("error", diagMessage("loom.operation-private-internal", { name: op.name }), {
+      node: op,
+      property: "internal",
+      code: "loom.operation-private-internal",
+    });
+  }
+
   // Build env with parameters and walk body
   const bindings = new Map<string, { type: Ty; origin: AstNode }>();
   for (const p of op.params) bindings.set(p.name, { type: paramType(p), origin: p });

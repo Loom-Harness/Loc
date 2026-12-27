@@ -1,0 +1,6 @@
+{
+  "title": "an `internal` operation is called by handlers and has no route",
+  "doc": "language",
+  "backends": ["node"],
+  "note": "The construct is newer than the freeze, so only node renders it. The gate of the operation admits only the system principal: the listener's command passes it and a user's does not."
+}

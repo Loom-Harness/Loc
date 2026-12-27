@@ -226,7 +226,7 @@ const functionMember = (fn: FunctionIR): string =>
 
 // extern operations are user-supplied bodies — marked abstract (`*`).
 const operationMember = (op: OperationIR): string =>
-  `${op.visibility === "private" ? "-" : "+"}${op.name}(${params(op.params)})${op.extern ? "*" : ""}`;
+  `${{ public: "+", internal: "~", private: "-" }[op.visibility]}${op.name}(${params(op.params)})${op.extern ? "*" : ""}`;
 
 // Reference / value-object / enum-use edges derived from a type's
 // field types.

@@ -143,6 +143,7 @@ function parseOperation(m: ParseMethod): DomainServiceOperation {
     stmts,
     extern: false,
     private: false,
+    internal: false,
   });
 }
 

@@ -331,6 +331,7 @@ export interface ActionDecl extends langium.AstNode {
     readonly $type: 'ActionDecl';
     extern: boolean;
     gates: Array<Expression>;
+    internal: boolean;
     limits: Array<RateLimit>;
     name: Name;
     params: Array<Parameter>;
@@ -343,6 +344,7 @@ export const ActionDecl = {
     $type: 'ActionDecl',
     extern: 'extern',
     gates: 'gates',
+    internal: 'internal',
     limits: 'limits',
     name: 'name',
     params: 'params',
@@ -511,6 +513,7 @@ export interface Apply extends langium.AstNode {
     event: langium.Reference<EventDecl>;
     extern: boolean;
     gates: Array<Expression>;
+    internal: boolean;
     limits: Array<RateLimit>;
     param: LooseName;
     private: boolean;
@@ -523,6 +526,7 @@ export const Apply = {
     event: 'event',
     extern: 'extern',
     gates: 'gates',
+    internal: 'internal',
     limits: 'limits',
     param: 'param',
     private: 'private',
@@ -948,6 +952,7 @@ export interface CommandHandler extends langium.AstNode {
     body: Array<Statement>;
     extern: boolean;
     gates: Array<Expression>;
+    internal: boolean;
     isolation?: IsolationLevel;
     limits: Array<RateLimit>;
     name: string;
@@ -962,6 +967,7 @@ export const CommandHandler = {
     body: 'body',
     extern: 'extern',
     gates: 'gates',
+    internal: 'internal',
     isolation: 'isolation',
     limits: 'limits',
     name: 'name',
@@ -1096,6 +1102,7 @@ export interface Create extends langium.AstNode {
     body: Array<Statement>;
     extern: boolean;
     gates: Array<Expression>;
+    internal: boolean;
     limits: Array<RateLimit>;
     name?: Name;
     params: Array<Parameter>;
@@ -1108,6 +1115,7 @@ export const Create = {
     body: 'body',
     extern: 'extern',
     gates: 'gates',
+    internal: 'internal',
     limits: 'limits',
     name: 'name',
     params: 'params',
@@ -1276,6 +1284,7 @@ export interface Destroy extends langium.AstNode {
     body: Array<Statement>;
     extern: boolean;
     gates: Array<Expression>;
+    internal: boolean;
     limits: Array<RateLimit>;
     name?: string;
     params: Array<Parameter>;
@@ -1288,6 +1297,7 @@ export const Destroy = {
     body: 'body',
     extern: 'extern',
     gates: 'gates',
+    internal: 'internal',
     limits: 'limits',
     name: 'name',
     params: 'params',
@@ -1323,6 +1333,7 @@ export interface DomainServiceOperation extends langium.AstNode {
     readonly $type: 'DomainServiceOperation';
     extern: boolean;
     gates: Array<Expression>;
+    internal: boolean;
     limits: Array<RateLimit>;
     name: Name;
     params: Array<Parameter>;
@@ -1336,6 +1347,7 @@ export const DomainServiceOperation = {
     $type: 'DomainServiceOperation',
     extern: 'extern',
     gates: 'gates',
+    internal: 'internal',
     limits: 'limits',
     name: 'name',
     params: 'params',
@@ -1613,6 +1625,7 @@ export interface FunctionDecl extends langium.AstNode {
     body?: Expression;
     extern: boolean;
     gates: Array<Expression>;
+    internal: boolean;
     limits: Array<RateLimit>;
     name: Name;
     params: Array<Parameter>;
@@ -1627,6 +1640,7 @@ export const FunctionDecl = {
     body: 'body',
     extern: 'extern',
     gates: 'gates',
+    internal: 'internal',
     limits: 'limits',
     name: 'name',
     params: 'params',
@@ -2606,6 +2620,7 @@ export interface OnDecl extends langium.AstNode {
     event: langium.Reference<EventDecl>;
     extern: boolean;
     gates: Array<Expression>;
+    internal: boolean;
     limits: Array<RateLimit>;
     param: LooseName;
     private: boolean;
@@ -2619,6 +2634,7 @@ export const OnDecl = {
     event: 'event',
     extern: 'extern',
     gates: 'gates',
+    internal: 'internal',
     limits: 'limits',
     param: 'param',
     private: 'private',
@@ -2635,6 +2651,7 @@ export interface Operation extends langium.AstNode {
     body: Array<Statement>;
     extern: boolean;
     gates: Array<Expression>;
+    internal: boolean;
     limits: Array<RateLimit>;
     name: Name;
     params: Array<Parameter>;
@@ -2648,6 +2665,7 @@ export const Operation = {
     body: 'body',
     extern: 'extern',
     gates: 'gates',
+    internal: 'internal',
     limits: 'limits',
     name: 'name',
     params: 'params',
@@ -3214,6 +3232,7 @@ export interface QueryHandler extends langium.AstNode {
     body: Array<Statement>;
     extern: boolean;
     gates: Array<Expression>;
+    internal: boolean;
     limits: Array<RateLimit>;
     name: string;
     params: Array<Parameter>;
@@ -3227,6 +3246,7 @@ export const QueryHandler = {
     body: 'body',
     extern: 'extern',
     gates: 'gates',
+    internal: 'internal',
     limits: 'limits',
     name: 'name',
     params: 'params',
@@ -5047,6 +5067,7 @@ export interface WorkflowCreateDecl extends langium.AstNode {
     correlation?: Expression;
     extern: boolean;
     gates: Array<Expression>;
+    internal: boolean;
     limits: Array<RateLimit>;
     name?: Name;
     params: Array<Parameter>;
@@ -5061,6 +5082,7 @@ export const WorkflowCreateDecl = {
     correlation: 'correlation',
     extern: 'extern',
     gates: 'gates',
+    internal: 'internal',
     limits: 'limits',
     name: 'name',
     params: 'params',
@@ -5352,6 +5374,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: [],
                     optional: true
                 },
+                internal: {
+                    name: ActionDecl.internal,
+                    defaultValue: false,
+                    optional: true
+                },
                 limits: {
                     name: ActionDecl.limits,
                     defaultValue: [],
@@ -5546,6 +5573,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 gates: {
                     name: Apply.gates,
                     defaultValue: [],
+                    optional: true
+                },
+                internal: {
+                    name: Apply.internal,
+                    defaultValue: false,
                     optional: true
                 },
                 limits: {
@@ -5910,6 +5942,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: [],
                     optional: true
                 },
+                internal: {
+                    name: CommandHandler.internal,
+                    defaultValue: false,
+                    optional: true
+                },
                 isolation: {
                     name: CommandHandler.isolation,
                     optional: true
@@ -6050,6 +6087,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 gates: {
                     name: Create.gates,
                     defaultValue: [],
+                    optional: true
+                },
+                internal: {
+                    name: Create.internal,
+                    defaultValue: false,
                     optional: true
                 },
                 limits: {
@@ -6269,6 +6311,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: [],
                     optional: true
                 },
+                internal: {
+                    name: Destroy.internal,
+                    defaultValue: false,
+                    optional: true
+                },
                 limits: {
                     name: Destroy.limits,
                     defaultValue: [],
@@ -6325,6 +6372,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 gates: {
                     name: DomainServiceOperation.gates,
                     defaultValue: [],
+                    optional: true
+                },
+                internal: {
+                    name: DomainServiceOperation.internal,
+                    defaultValue: false,
                     optional: true
                 },
                 limits: {
@@ -6577,6 +6629,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 gates: {
                     name: FunctionDecl.gates,
                     defaultValue: [],
+                    optional: true
+                },
+                internal: {
+                    name: FunctionDecl.internal,
+                    defaultValue: false,
                     optional: true
                 },
                 limits: {
@@ -7347,6 +7404,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: [],
                     optional: true
                 },
+                internal: {
+                    name: OnDecl.internal,
+                    defaultValue: false,
+                    optional: true
+                },
                 limits: {
                     name: OnDecl.limits,
                     defaultValue: [],
@@ -7383,6 +7445,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 gates: {
                     name: Operation.gates,
                     defaultValue: [],
+                    optional: true
+                },
+                internal: {
+                    name: Operation.internal,
+                    defaultValue: false,
                     optional: true
                 },
                 limits: {
@@ -7935,6 +8002,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 gates: {
                     name: QueryHandler.gates,
                     defaultValue: [],
+                    optional: true
+                },
+                internal: {
+                    name: QueryHandler.internal,
+                    defaultValue: false,
                     optional: true
                 },
                 limits: {
@@ -9476,6 +9548,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 gates: {
                     name: WorkflowCreateDecl.gates,
                     defaultValue: [],
+                    optional: true
+                },
+                internal: {
+                    name: WorkflowCreateDecl.internal,
+                    defaultValue: false,
                     optional: true
                 },
                 limits: {

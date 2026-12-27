@@ -1229,8 +1229,8 @@ function callableLead(node: { private?: boolean }): string {
   return node.private ? "private " : "";
 }
 
-function callableSig(node: { extern?: boolean; audited?: boolean }): string {
-  return `${node.extern ? " extern" : ""}${node.audited ? " audited" : ""}`;
+function callableSig(node: { internal?: boolean; extern?: boolean; audited?: boolean }): string {
+  return `${node.internal ? " internal" : ""}${node.extern ? " extern" : ""}${node.audited ? " audited" : ""}`;
 }
 
 function printLimits(limits: readonly import("../generated/ast.js").RateLimit[]): string {

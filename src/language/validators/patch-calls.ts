@@ -23,6 +23,7 @@ import {
   isPostfixChain,
 } from "../generated/ast.js";
 import { isPatchStmt } from "../patch-stmt.js";
+import { isServedOperation } from "../served-operation.js";
 import {
   aggregateChainProperty,
   type Env,
@@ -54,7 +55,13 @@ export function checkPatch(
       node,
       code: "loom.operation-patch",
     });
-  if (!isOperation(op) || op.name !== "update" || op.private || op.extern || op.returnType) {
+  if (
+    !isOperation(op) ||
+    op.name !== "update" ||
+    !isServedOperation(op) ||
+    op.extern ||
+    op.returnType
+  ) {
     refuse("it belongs to a public 'operation update(…)' that returns nothing");
     return;
   }

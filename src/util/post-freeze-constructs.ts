@@ -143,6 +143,9 @@ const SORTED = [
   /** An `internal` / `secret` field on a value object: the live serializers
    *  leave it off every wire (`forApiRead` over the value object's fields). */
   "member:hiddenField@valueObject",
+  /** An `internal` operation: every body may call it and no api serves it
+   *  (`src/language/served-operation.ts`). */
+  "member:internalOperation@aggregate",
   /** An `observe` member on an aggregate: its body runs after the write of
    *  its join points, in the save's transaction (`observersOf`,
    *  `src/ir/plan/observers.ts`). */

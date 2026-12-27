@@ -51,6 +51,7 @@ import {
   ruleOwner,
   rulesBeside,
 } from "../rule-names.js";
+import { isServedOperation } from "../served-operation.js";
 import {
   containmentType,
   type Env,
@@ -321,7 +322,7 @@ export function listValidApiOperations(agg: Aggregate): string[] {
     // Public `operation`s are api routes (each gets a `use<Op><Agg>` hook), so a
     // UI body may call them off the handle, including as the awaited subject
     // of a variant-`match`.
-    else if (isOperation(m) && !m.private) ops.add(m.name);
+    else if (isOperation(m) && isServedOperation(m)) ops.add(m.name);
   }
   return [...ops].sort();
 }

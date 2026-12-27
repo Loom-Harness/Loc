@@ -34,7 +34,7 @@
 // ---------------------------------------------------------------------------
 
 /** The modifier keywords the callable fragments accept. */
-export type CallableModifier = "private" | "extern";
+export type CallableModifier = "private" | "internal" | "extern";
 
 /** The header clauses the callable fragments accept. */
 export type CallableClause = "requires" | "when" | "rateLimited";
@@ -46,6 +46,7 @@ export type CallableFeature = CallableModifier | CallableClause;
  *  wrote to get it there.  `requires` collects one expression per clause. */
 export const CALLABLE_FEATURE_PROPERTY: Readonly<Record<CallableFeature, string>> = {
   private: "private",
+  internal: "internal",
   extern: "extern",
   requires: "gates",
   when: "when",
@@ -90,7 +91,7 @@ export const CALLABLE_SITES = {
   Operation: {
     keyword: "operation",
     label: "an aggregate operation",
-    modifiers: ["private", "extern"],
+    modifiers: ["private", "internal", "extern"],
     clauses: ["requires", "when", "rateLimited"],
     why: "lifecycle",
   },
@@ -204,6 +205,7 @@ export function callableSiteOf(type: string): CallableSite | undefined {
  *  report them (header order: modifiers, then clauses). */
 export const CALLABLE_FEATURES: readonly CallableFeature[] = [
   "private",
+  "internal",
   "extern",
   "requires",
   "when",

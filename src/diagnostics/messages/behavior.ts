@@ -173,6 +173,8 @@ export const messages = {
     `'when' on operation '${p.name}' references parameter '${p.param}' — a 'when' gate is a predicate over the aggregate's state only (its can-${p.name} query has no arguments). Move argument-aware checks into a 'precondition' in the body.`,
 
   // --- the M-T9.56 drain of `statements.ts` -------------------------------
+  "loom.operation-private-internal": (p: { name: unknown }) =>
+    `'${p.name}' is both 'private' and 'internal'. Keep 'private' for the aggregate's own bodies, or 'internal' for workflows and handlers too.`,
   "loom.when-private-operation": (p: { name: unknown }) =>
     `'when' on private operation '${p.name}' gates the domain method but exposes nothing — a private operation has no HTTP entry point, so no can-${p.name} query is emitted for a UI to read the gate.`,
   "loom.when-not-bool": (p: { branch?: unknown; actual: unknown }) =>

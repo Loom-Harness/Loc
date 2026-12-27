@@ -16661,14 +16661,29 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
       "fragment": true,
       "name": "CallableSigModifiers",
       "definition": {
-        "$type": "Assignment",
-        "feature": "extern",
-        "operator": "?=",
-        "terminal": {
-          "$type": "Keyword",
-          "value": "extern"
-        },
-        "cardinality": "?"
+        "$type": "Group",
+        "elements": [
+          {
+            "$type": "Assignment",
+            "feature": "internal",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "internal"
+            },
+            "cardinality": "?"
+          },
+          {
+            "$type": "Assignment",
+            "feature": "extern",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "extern"
+            },
+            "cardinality": "?"
+          }
+        ]
       },
       "entry": false,
       "parameters": []

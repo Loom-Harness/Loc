@@ -430,6 +430,7 @@ function pageAction(name: string, stmts: Statement[]): ActionDecl {
       gates: [],
       limits: [],
       private: false,
+      internal: false,
     }),
     _currentOrigin(),
   );
@@ -511,6 +512,7 @@ export function component(opts: {
         stmts: a.stmts,
         extern: false,
         private: false,
+        internal: false,
       }),
       origin,
     );

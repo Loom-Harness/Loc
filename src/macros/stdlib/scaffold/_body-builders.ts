@@ -33,6 +33,7 @@ import type {
 } from "../../../language/generated/ast.js";
 import { isPayloadDecl } from "../../../language/generated/ast.js";
 import { hasWrittenPermissionQuery } from "../../../language/op-gate-params.js";
+import { isServedOperation } from "../../../language/served-operation.js";
 import { serverSortable } from "../../../language/server-sortable.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
@@ -231,7 +232,7 @@ export function scaffoldOperations(
 ): Expression {
   const slug = routeSegmentFor(agg.name);
   const publicOps = agg.members.filter(
-    (m): m is Operation => m.$type === "Operation" && !m.private,
+    (m): m is Operation => m.$type === "Operation" && isServedOperation(m),
   );
   if (publicOps.length === 0) return callExpr("Group", []);
   const opForm = (op: Operation): Expression =>
@@ -886,7 +887,7 @@ export function scaffoldDetailsParts(
   // Operation modals render INSIDE the `data` lambda (below the record card, only
   // once the record loads) so their instance-qualified op forms seed a
   // `this.<field>` param default from the in-scope loaded record (`data`).
-  const hasPublicOps = agg.members.some((m) => m.$type === "Operation" && !m.private);
+  const hasPublicOps = agg.members.some((m) => m.$type === "Operation" && isServedOperation(m));
   const dataExtras: Expression[] = [...related];
   if (opts.withWrites && hasPublicOps) dataExtras.push(scaffoldOperations(agg, cellVar, opts.api));
   // The hard delete the api serves (`DELETE /<plural>/{id}`).  A soft-deletable

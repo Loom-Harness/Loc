@@ -33,6 +33,7 @@ import {
   isProperty,
 } from "../../language/generated/ast.js";
 import { isPatchStmt } from "../../language/patch-stmt.js";
+import { type OperationVisibility, operationVisibility } from "../../language/served-operation.js";
 // Re-exported so this leaf and its `lower-workflow` sibling share the one
 // conservative plural rule set (`y→ies`, `s/x/z/ch/sh→es`, else `+s`) from
 // `util/naming` rather than a hand-copied twin.
@@ -343,7 +344,7 @@ export function lowerOperation(op: Operation, outer: Env): LoweredOperationIR {
       canonical: false,
       params: op.params,
       body: op.body,
-      visibility: op.private ? "private" : "public",
+      visibility: operationVisibility(op),
       extern: !!op.extern,
       // Set only by the frozen view (`plan/frozen-change-audit.ts`).
       audited: false,
@@ -448,7 +449,7 @@ interface ActionSpec {
   canonical: boolean;
   params: Parameter[];
   body: Statement[];
-  visibility: "public" | "private";
+  visibility: OperationVisibility;
   extern: boolean;
   audited: boolean;
   /** Declared `or`-union return type (exception-less.md, spike). */

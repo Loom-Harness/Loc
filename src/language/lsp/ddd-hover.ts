@@ -188,7 +188,7 @@ function renderFunction(fn: FunctionDecl): string {
 function renderOperation(op: Operation): string {
   const visibility = op.private ? "private " : "";
   const params = op.params.map(propertySig).join(", ");
-  return code(`${visibility}operation ${op.name}(${params})`);
+  return code(`${visibility}operation ${op.name}(${params})${op.internal ? " internal" : ""}`);
 }
 
 function renderRepository(r: Repository): string {

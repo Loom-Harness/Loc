@@ -1,4 +1,5 @@
 import { contextMembers } from "../../../language/builtin-libraries.js";
+import { isServedOperation } from "../../../language/served-operation.js";
 // Shared selection + naming logic for the explicit application/transport
 // scaffold macros (unfoldable-api-derivation.md, A3).  `handlers`
 // (context-targeted) emits a `commandHandler` / `queryHandler` per eligible
@@ -447,7 +448,7 @@ function targetsOf(
   }
   // Public operations only — `private operation`s are internal helpers.
   for (const op of (agg.members ?? []).filter(isOperation)) {
-    if (op.private) continue;
+    if (!isServedOperation(op)) continue;
     out.push(repo ? { kind: "operation", agg, repo, op } : { kind: "operation", agg, op });
   }
   // Destroy: only when a canonical `destroy { }` is present (so the repo emits

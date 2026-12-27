@@ -2273,7 +2273,7 @@ fragment CallableLeadModifiers:
     (private?='private')?;
 
 fragment CallableSigModifiers:
-    (extern?='extern')?;
+    (internal?='internal')? (extern?='extern')?;
 
 // A callable's gates live in its header (D-HEADER-GATES): one `requires` clause
 // per gate, in the order they run, then the `when` state gate.  Each clause

@@ -37,6 +37,7 @@ import type {
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
+import { internalOperationNamed } from "../../util/internal-operation.js";
 import { wholeRecordName } from "../../util/request-record.js";
 import { routePathTokens } from "../../util/route-path.js";
 import {
@@ -572,10 +573,13 @@ function validateSendRoute(
   const record = send.record;
   const decl = sentRecord(ctx, record);
   if (!decl) {
+    const internal = internalOperationNamed([ctx], record);
     diags.push({
       severity: "error",
       code: "loom.route-send-record",
-      message: diagMessage("loom.route-send-record", { label, record, context: ctx.name }),
+      message: internal
+        ? diagMessage("loom.route-send-record#internal", { label, record, operation: internal })
+        : diagMessage("loom.route-send-record", { label, record, context: ctx.name }),
       source,
     });
     return false;
