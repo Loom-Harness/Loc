@@ -16,6 +16,7 @@
 
 import type { ExprIR } from "../types/loom-ir.js";
 import { walkExprDeep } from "../util/walk.js";
+import { isApiRead, readKey, readPart } from "./api-answers.js";
 
 type Call = Extract<ExprIR, { kind: "call" }>;
 export type PageApiCall = Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>;
@@ -40,22 +41,65 @@ const PAGE_FACTS: ReadonlySet<string> = new Set([
   "totalPages",
 ]);
 
-/** Does `body` use the binding `param` as the list of all rows? */
+/** Does `body` use the binding `param` as the list of all rows?  Not where it says
+ *  which page it shows (`rows.page`), unless a grid needs them all. */
 export function readsEveryRow(body: ExprIR, param: string): boolean {
   const ofOnePage = new Set<ExprIR>();
   let found = false;
+  let grid = false;
+  let showsPage = false;
   // Parents come first, so a page's own use is known before its ref is reached.
   walkExprDeep(body, (e) => {
-    if (e.kind === "member" && PAGE_FACTS.has(e.member)) ofOnePage.add(e.receiver);
-    if (e.kind === "call" && e.name === "Table") {
+    if (e.kind === "member" && PAGE_FACTS.has(e.member)) {
+      ofOnePage.add(e.receiver);
+      const r = e.receiver;
+      if (e.member !== "total" && r.kind === "ref" && r.name === param) showsPage = true;
+    }
+    if (e.kind === "call" && (e.name === "Table" || e.name === "DataGrid")) {
       const rows = named(e, "rows");
-      if (rows) ofOnePage.add(rows);
+      if (rows && e.name === "Table") ofOnePage.add(rows);
+      if (rows?.kind === "ref" && rows.name === param && e.name === "DataGrid") grid = true;
     }
     // A nested view may bind the same name to its own read.
     if (e.kind === "lambda" && e.param === param) walkExprDeep(e.body, (c) => ofOnePage.add(c));
     if (e.kind === "ref" && e.name === param && !ofOnePage.has(e)) found = true;
   });
-  return found;
+  return grid || (found && !showsPage);
+}
+
+/** The reads `body` takes whole, by `readKey`: what tests their state
+ *  (`orders.isLoading`) means the request that delivers the rows. */
+export function wholeReadKeys(body: ExprIR): ReadonlySet<string> {
+  const keys = new Set<string>();
+  const judged = new Set<ExprIR>();
+  walkExprDeep(body, (e) => {
+    if (e.kind === "member" && PAGE_FACTS.has(e.member)) judged.add(e.receiver);
+    if (e.kind === "call" && e.name === "Table") {
+      const rows = named(e, "rows");
+      if (rows) judged.add(rows);
+    }
+    if (e.kind === "call" && e.name === "QueryView") {
+      const of = named(e, "of");
+      if (of) judged.add(of);
+      const read = of && (readPart(of)?.read ?? of);
+      const data = named(e, "data");
+      const onePage = isTrue(named(e, "paged")) || isTrue(named(e, "single"));
+      if (read && isApiRead(read) && !onePage && data?.kind === "lambda" && data.body) {
+        if (readsEveryRow(data.body, data.param)) keys.add(readKey(read));
+      }
+    }
+    const part = readPart(e);
+    if (part && e.kind === "member") judged.add(e.receiver);
+    const read = part
+      ? part.part === "data"
+        ? part.read
+        : undefined
+      : isApiRead(e)
+        ? e
+        : undefined;
+    if (read && !judged.has(e)) keys.add(readKey(read));
+  });
+  return keys;
 }
 
 /** The paged route read that `e`, a `QueryView` or a `DataGrid`, takes whole:
