@@ -18,6 +18,7 @@ import {
   queryHandler,
   requiresStmt,
   returnStmt,
+  rowsOf,
   targetFields,
 } from "../../api/index.js";
 import { getHandlerName, getReadSource } from "./_get-shared.js";
@@ -121,15 +122,19 @@ export default defineMacro({
       // the factories so a `Money` / `X id` type keeps its resolved type.
       const critParams = src.criterion.params.filter((p) => p.type != null);
       fields = critParams.map((p) => field(p.name, cloneTypeRef(p.type as TypeRef)));
-      const lookup = memberAccess(nameRef(repo.name), repoOpVerb("select-one", "criterion"), {
-        call: true,
-        args: [
-          callExpr(
-            src.criterion.name,
-            critParams.map((p) => ({ value: fromQuery(p.name) })),
-          ),
-        ],
-      });
+      const lookup = memberAccess(
+        rowsOf(src.aggName, repo.name),
+        repoOpVerb("select-one", "criterion"),
+        {
+          call: true,
+          args: [
+            callExpr(
+              src.criterion.name,
+              critParams.map((p) => ({ value: fromQuery(p.name) })),
+            ),
+          ],
+        },
+      );
       // The miss answers the find-absence token (RS-27), the `detail` the
       // declared find's route answered — and the key form's `getBy` answers.
       read = [
@@ -152,7 +157,7 @@ export default defineMacro({
       read = [
         letStmt(
           local,
-          memberAccess(nameRef(repo.name), repoOpVerb("load-by-key", "key"), {
+          memberAccess(rowsOf(src.aggName, repo.name), repoOpVerb("load-by-key", "key"), {
             call: true,
             namedArgs: src.columns.map((c) => ({ name: c, value: fromQuery(c) })),
           }),

@@ -1,13 +1,25 @@
 function {{opPascal}}{{aggregateName}}Dialog({ mutation{{#if recordVar}}, record{{/if}}{{#if gated}}, disabled, disabledReason{{/if}} }: { mutation: ReturnType<typeof use{{opPascal}}{{aggregateName}}>{{#if recordVar}}; record: {{recordType}}{{/if}}{{#if gated}}; disabled: boolean; disabledReason: string{{/if}} }) {
   const [open, setOpen] = useState(false);
-{{#each idTargets}}  const {{this.hookVar}} = use{{this.name}}Options();
+{{#if versioned}}  // The version the form was filled from.  The page may load a newer one while
+  // the dialog is open.
+  const [filledFrom, setFilledFrom] = useState(record.rowVersion);
+{{/if}}{{#each idTargets}}  const {{this.hookVar}} = use{{this.name}}Options();
 {{/each}}  const form = useForm<{{{formGenerics}}}>({
     resolver: zodResolver({{opPascal}}{{aggregateName}}Request),
     defaultValues: {{{defaultValuesTs}}},
   });{{#each fieldArrays}}
   const { fields: {{this.name}}Fields, append: append{{this.pascal}}, remove: remove{{this.pascal}} } = useFieldArray({ control: form.control, name: "{{this.name}}" });{{/each}}
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(opening) => {
+        if (opening) {
+          form.reset({{{defaultValuesTs}}});
+{{#if versioned}}          setFilledFrom(record.rowVersion);
+{{/if}}        }
+        setOpen(opening);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="{{#if triggerPrimary}}default{{else}}secondary{{/if}}" {{#if gated}}disabled={disabled} title={disabled ? disabledReason : undefined} {{/if}}data-testid="{{slug}}-op-{{opName}}">{{{triggerLabel}}}</Button>
       </DialogTrigger>
@@ -19,7 +31,8 @@ function {{opPascal}}{{aggregateName}}Dialog({ mutation{{#if recordVar}}, record
           <form
             onSubmit={form.handleSubmit(async (values) => {
               try {
-                {{#if onResultReadsResponse}}const result = {{/if}}await mutation.mutateAsync(values);
+{{#if versioned}}                if (record.rowVersion !== filledFrom) throw new ApiError(409, "Conflict");
+{{/if}}                {{#if onResultReadsResponse}}const result = {{/if}}await mutation.mutateAsync(values);
                 {{#if onResultSuccessJs}}{{{onResultSuccessJs}}}{{else}}sonnerToast.success({{{successMessage}}});
                 setOpen(false);{{/if}}
               } catch (e) {
