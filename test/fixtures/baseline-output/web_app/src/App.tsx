@@ -9,18 +9,18 @@ import { t } from "./i18n";
 import { LocaleSwitcher } from "./lib/locale-switcher";
 import { Frame, NavLink, NavSection } from "@/components/ui/frame";
 import { pagePerPath } from "./lib/page-per-path";
-const Home = React.lazy(() => import("./pages/home"));
-const ProductList = React.lazy(() => import("./pages/products/list"));
-const ProductNew = React.lazy(() => import("./pages/products/new"));
+const Home = pagePerPath(React.lazy(() => import("./pages/home")));
+const ProductList = pagePerPath(React.lazy(() => import("./pages/products/list")));
+const ProductNew = pagePerPath(React.lazy(() => import("./pages/products/new")));
 const ProductDetail = pagePerPath(React.lazy(() => import("./pages/products/detail")));
-const OrderList = React.lazy(() => import("./pages/orders/list"));
-const OrderNew = React.lazy(() => import("./pages/orders/new"));
+const OrderList = pagePerPath(React.lazy(() => import("./pages/orders/list")));
+const OrderNew = pagePerPath(React.lazy(() => import("./pages/orders/new")));
 const OrderDetail = pagePerPath(React.lazy(() => import("./pages/orders/detail")));
-const CustomerList = React.lazy(() => import("./pages/customers/list"));
-const CustomerNew = React.lazy(() => import("./pages/customers/new"));
+const CustomerList = pagePerPath(React.lazy(() => import("./pages/customers/list")));
+const CustomerNew = pagePerPath(React.lazy(() => import("./pages/customers/new")));
 const CustomerDetail = pagePerPath(React.lazy(() => import("./pages/customers/detail")));
-const WorkflowsIndex = React.lazy(() => import("./pages/workflows/index"));
-const PlaceOrderWorkflowPage = React.lazy(() => import("./pages/workflows/place-order"));
+const WorkflowsIndex = pagePerPath(React.lazy(() => import("./pages/workflows/index")));
+const PlaceOrderWorkflowPage = pagePerPath(React.lazy(() => import("./pages/workflows/place-order")));
 
 // App-level error boundary catches render-time crashes from any
 // page component.  Without it, an unhandled exception inside

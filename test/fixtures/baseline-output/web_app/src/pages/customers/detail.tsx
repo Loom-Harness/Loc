@@ -1,13 +1,12 @@
 // Auto-generated.  Do not edit by hand.
 import { useState } from "react";
-import { useParams, useNavigate, Link as RouterLink } from "react-router";
-import { ApiError } from "../../api/client";
+import { useParams, Link as RouterLink } from "react-router";
+import { useNavigate } from "../../lib/page-per-path";
 import { CustomerResponse, UpdateCustomerRequest, type UpdateCustomerFormState, useUpdateCustomer } from "../../api/customer";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
 import { FormFailure } from "../../lib/form-failure";
 import { KeyValueRow } from "../../lib/format";
-import { showRefusalToast } from "../../lib/refusal-toast";
 import { zodResolver } from "../../lib/zod-resolver";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -20,26 +19,19 @@ import { useForm } from "react-hook-form";
 import { toast as sonnerToast } from "sonner";
 import { useCustomerById } from "../../api/customer";
 import { useDeleteCustomer } from "../../api/customer";
-function UpdateCustomerDialog({ mutation, record }: { mutation: ReturnType<typeof useUpdateCustomer>; record: CustomerResponse }) {
-  const [open, setOpen] = useState(false);
-  // The version the form was filled from.  The page may load a newer one while
-  // the dialog is open.
-  const [filledFrom, setFilledFrom] = useState(record.rowVersion);
+function UpdateCustomerDialog({ mutation, id, record }: { mutation: ReturnType<typeof useUpdateCustomer>; id: string; record: CustomerResponse }) {
+  // What the open dialog sends; there is none while it is closed.
+  const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();
   const form = useForm<UpdateCustomerFormState, unknown, UpdateCustomerRequest>({
     resolver: zodResolver(UpdateCustomerRequest),
     defaultValues: { username: record.username, email: record.email, age: record.age },
   });
+  const setOpen = (opening: boolean) => {
+    if (opening) form.reset({ username: record.username, email: record.email, age: record.age });
+    setDraft(opening ? mutation.begin({ id, version: record.rowVersion }) : undefined);
+  };
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(opening) => {
-        if (opening) {
-          form.reset({ username: record.username, email: record.email, age: record.age });
-          setFilledFrom(record.rowVersion);
-        }
-        setOpen(opening);
-      }}
-    >
+    <Dialog open={draft !== undefined} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="default" data-testid="customers-op-update">{t("Customers.Customer.op.update", "Update")}</Button>
       </DialogTrigger>
@@ -50,9 +42,9 @@ function UpdateCustomerDialog({ mutation, record }: { mutation: ReturnType<typeo
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(async (values) => {
+              if (!draft) throw new Error("a closed dialog has nothing to send");
               try {
-                if (record.rowVersion !== filledFrom) throw new ApiError(409, "Conflict");
-                await mutation.mutateAsync(values);
+                await draft.send(values);
                 sonnerToast.success(t("chrome.operationDone", "Done"));
                 setOpen(false);
               } catch (e) {
@@ -130,7 +122,7 @@ export default function CustomerDetail() {
   const navigate = useNavigate();
   const customer = useCustomerById(id);
   const deleteCustomer = useDeleteCustomer();
-  const update = useUpdateCustomer(id ?? "");
+  const update = useUpdateCustomer();
   return (
     <div className="flex flex-col gap-4" data-testid="customers-detail">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
@@ -166,10 +158,10 @@ export default function CustomerDetail() {
               </div></CardContent>
             </Card>
             <div className="flex flex-row items-center gap-2">
-              <UpdateCustomerDialog mutation={ update } record={ customer.data! } />
+              <UpdateCustomerDialog mutation={ update } id={ id ?? "" } record={ customer.data! } />
     
             </div>
-            <Button onClick={() => { if (!window.confirm(t("chrome.deleteConfirm.Customer", "Delete this customer?"))) return; const visit = window.history.state?.key; void deleteCustomer.mutateAsync(id ?? "").then(() => { if (window.history.state?.key === visit) { navigate("/customers"); } }, showRefusalToast); }} disabled={deleteCustomer.isPending} aria-busy={deleteCustomer.isPending} data-testid="customers-destroy">{t("chrome.deleteEntity.Customer", "Delete Customer")}</Button>
+            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Customer", "Delete this customer?"))) deleteCustomer.click({ id: id ?? "" }, undefined, () => { navigate("/customers"); }); }} disabled={deleteCustomer.isPending} aria-busy={deleteCustomer.isPending} data-testid="customers-destroy">{t("chrome.deleteEntity.Customer", "Delete Customer")}</Button>
           </div>
         ) }
       </>

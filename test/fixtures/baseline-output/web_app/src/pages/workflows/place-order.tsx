@@ -1,10 +1,12 @@
 // Auto-generated.  Do not edit by hand.
-import { useNavigate, Link as RouterLink } from "react-router";
+import { Link as RouterLink } from "react-router";
+import { useNavigate } from "../../lib/page-per-path";
 import { useProductOptions } from "../../api/product";
 import { PlaceOrderRequest, type PlaceOrderFormState, usePlaceOrderWorkflow } from "../../api/workflows";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
 import { FormFailure } from "../../lib/form-failure";
+import { useFormWrite } from "../../lib/write";
 import { zodResolver } from "../../lib/zod-resolver";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -16,7 +18,7 @@ import { toast as sonnerToast } from "sonner";
 
 export default function PlaceOrderWorkflow() {
   const navigate = useNavigate();
-  const run = usePlaceOrderWorkflow();
+  const run = useFormWrite(usePlaceOrderWorkflow());
   const products = useProductOptions();
   const form = useForm<PlaceOrderFormState, unknown, PlaceOrderRequest>({
     resolver: zodResolver(PlaceOrderRequest),
@@ -35,15 +37,10 @@ export default function PlaceOrderWorkflow() {
       <Card>
         <CardContent><Form {...form}>
           <form onSubmit={form.handleSubmit(async (values) => {
-                  // The router names every visit of a page: a slow save does not pull
-                  // the user off the one they have moved on to.
-                  const visit = window.history.state?.key;
                   try {
-                    await run.mutateAsync(values);
+                    await run.send(values);
                     sonnerToast.success(t("chrome.completed.placeOrder", "Place Order completed"));
-                    if (window.history.state?.key === visit) {
-                      navigate("/workflows");
-                    }
+                    navigate("/workflows");
                   } catch (e) {
                     applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
                   }
@@ -111,9 +108,9 @@ export default function PlaceOrderWorkflow() {
               )}
             />
     
-              <FormFailure error={form.formState.errors.root?.submit} testid="workflow-place_order-error" />
+              <FormFailure error={form.formState.errors.root?.submit} testid="workflow-place_order-error" href={ run.earlier === undefined ? undefined : run.earlier === "unknown" ? "/workflows" : "/workflows" } />
               <div className="mt-4 flex justify-end gap-2">
-                <Button type="submit" disabled={ run.isPending } data-testid="workflow-place_order-submit">{t("Orders.placeOrder.op.run", "Run")}</Button>
+                <Button type="submit" disabled={ run.isPending || form.formState.isSubmitting } data-testid="workflow-place_order-submit">{t("Orders.placeOrder.op.run", "Run")}</Button>
               </div>
             </div>
           </form>

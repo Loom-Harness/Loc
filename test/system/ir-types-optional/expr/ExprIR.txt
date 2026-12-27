@@ -1,0 +1,29 @@
+[action-ref].awaits
+[action-ref].callArgs
+[action-ref].paramType
+[action-ref].storeName
+[binary].leftType
+[binary].resultType
+[binary].rightType
+[call].moneyZero
+[call].stdlibSnapshot
+[call].style
+[call].withCopy — only where the author wrote `x with { … }`, which a frozen target refuses
+[exists].forWrite
+[exists].ignoring
+[exists].read
+[lambda].block
+[lambda].body
+[list].elementType
+[literal].origin
+[match].otherwise
+[match].subject
+[method-call].isIntrinsicMatcher
+[method-call].throwKind
+[new].nested
+[object].absent
+[object].withCopy — only where the author wrote `x with { … }`, which a frozen target refuses
+[paren].can
+[paren].can.row
+[paren].exposed
+[ref].type

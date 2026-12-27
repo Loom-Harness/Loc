@@ -215,6 +215,15 @@ test("a page shows what an api read answers, through a handle or straight from t
   await expect(page.getByTestId("facts-picked")).toHaveText("Stalls-one");
 });
 
+test("a failed read behind a handle shows its message in the page's place", async ({ page }) => {
+  await page.route("**/api/seats/*", (route) =>
+    route.fulfill({ status: 404, json: { title: "Not Found", status: 404 } }),
+  );
+  await page.goto("/seat-facts/00000000-0000-4000-8000-000000000001");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByTestId("facts-count")).toHaveCount(0);
+});
+
 test("a list read through a handle shows its rows, its total and its empty text", async ({
   page,
 }) => {

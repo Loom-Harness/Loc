@@ -3,10 +3,11 @@
 //
 // A page holds a read as a query, which has no answer until the server has
 // replied.  An element of a body waits for the answer
-// (`src/generator/_walker/shared/api-answer.ts`).  A `derived`, a page title and
-// a `state` default are computed before the page has any query, and an `action`
-// runs when it is called, whether or not the server has replied: none of them
-// has an answer to compute with.
+// (`src/generator/_walker/shared/api-answer.ts`), and a page whose `action` uses
+// a handle's answer is shown once it is there.  A `derived`, a page title and a
+// `state` default are computed before the page has any query, and a bare call in
+// an `action` is sent when the action runs: none of them has an answer to compute
+// with.
 //
 // In a body, a record or a list standing where text goes has nothing to show.
 // -------------------------------------------------------------------------
@@ -14,10 +15,16 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { listCallName } from "../../../util/openapi-ids.js";
 import { isWalkerPrimitive, WALKER_PRIMITIVE_SLOTS } from "../../../util/walker-primitive-names.js";
-import { type ApiRead, answerUsesOf, isApiRead, readPart } from "../../plan/api-answers.js";
-import type { ComponentIR, ExprIR, PageIR, StmtIR, StoreIR } from "../../types/loom-ir.js";
+import {
+  type ApiRead,
+  answerUsesOf,
+  evaluatedBy,
+  isApiRead,
+  readPart,
+} from "../../plan/api-answers.js";
+import type { ComponentIR, ExprIR, PageIR, StoreIR } from "../../types/loom-ir.js";
 import { allHostBodies, type BodyKind } from "../../util/bodies.js";
-import { walkExprDeep, walkStmtChildren, walkStmtsDeep } from "../../util/walk.js";
+import { walkExprDeep, walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** The bodies computed before the page has a query, as a message names them. */
@@ -28,20 +35,6 @@ const EARLY_PLACES: Partial<Record<BodyKind, (name: string) => string>> = {
 };
 
 const SHOWN: ReadonlySet<BodyKind> = new Set(["page-body", "component-body"]);
-
-/** The expressions `s` itself evaluates, but for a read it only sends: the
- *  subject of a `match await`, and a call that is a whole statement
- *  (`loom.api-call-unmatched`). */
-function evaluatedBy(s: StmtIR): ExprIR[] {
-  const out: ExprIR[] = [];
-  const sent =
-    s.kind === "variant-match" ? s.subject : s.kind === "expression" ? s.expr : undefined;
-  walkStmtChildren(s, (e) => {
-    if (e === sent && isApiRead(e)) out.push(...e.args);
-    else out.push(e);
-  });
-  return out;
-}
 
 /** Does the read answer one value a page can write as text? */
 function answersText(read: ApiRead): boolean {
@@ -97,7 +90,8 @@ export function checkApiAnswers(
     if (b.form === "stmts" && b.kind === "action") {
       for (const top of b.stmts)
         walkStmtsDeep(top, (s) => {
-          for (const u of answerUsesOf(evaluatedBy(s)).uses)
+          // A handle's answer is there when the action runs: the page waits.
+          for (const u of answerUsesOf(evaluatedBy(s)).uses.filter((x) => isApiRead(x.node)))
             report(`action '${b.decl.name}'`, nameOf(u.read));
         });
     }

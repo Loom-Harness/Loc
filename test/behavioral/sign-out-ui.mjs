@@ -129,5 +129,64 @@ export async function signOutProbe(page, origin) {
     }
     throw new Error("the first tab still shows the first user");
   });
+  await check("a tab keeps what is typed when the same user signs in again", async () => {
+    await logIn(page, "demo");
+    await tab.goto(`${origin}/`);
+    const name = tab.getByTestId("customers-new-input-name");
+    await name.fill("half typed");
+    await logIn(page, "demo");
+    await page.getByTestId("who").waitFor({ timeout: 30000 });
+    await tab.waitForTimeout(1500);
+    const now = await name.inputValue();
+    if (now !== "half typed") throw new Error(`the field now holds ${JSON.stringify(now)}`);
+  });
+  // A tab that slept hears of nothing, so only the api can stop its next request.
+  await check("a tab that missed the other sign-in cannot write under it", async () => {
+    const asleep = await page.context().newPage();
+    await asleep.addInitScript(() => {
+      delete window.BroadcastChannel;
+      const listen = EventTarget.prototype.addEventListener;
+      EventTarget.prototype.addEventListener = function (type, ...rest) {
+        if (["focus", "visibilitychange", "pageshow"].includes(type)) return;
+        listen.call(this, type, ...rest);
+      };
+    });
+    await asleep.goto(`${origin}/`);
+    const who = asleep.getByTestId("who");
+    await who.waitFor({ timeout: 30000 });
+    const first = await who.innerText();
+    await asleep.getByTestId("customers-new-input-name").fill("typed by demo");
+    await logIn(page, "clerk");
+    if ((await who.innerText()) !== first) throw new Error("the tab was not asleep, so nothing was proven");
+    await asleep.getByTestId("customers-new-submit").click();
+    await asleep.waitForFunction(
+      (before) => {
+        const now = document.querySelector('[data-testid="who"]')?.textContent;
+        return now && now !== before;
+      },
+      first,
+      { timeout: 10000 },
+    );
+    const customers = await (await page.request.get(meUrl.replace(ME, "/customers"))).text();
+    if (!customers.includes('"items"') && !customers.startsWith("[")) throw new Error(`no list: ${customers}`);
+    if (customers.includes("typed by demo")) throw new Error("the second user saved the first one's form");
+    await asleep.close();
+  });
+  await check("a store kept in the browser belongs to the user who filled it", async () => {
+    const note = page.getByTestId("note");
+    await logIn(page, "demo");
+    await page.getByRole("button", { name: "Keep a note", exact: true }).click();
+    await page.reload();
+    await page.getByTestId("who").waitFor({ timeout: 30000 });
+    const own = await note.innerText();
+    if (!own.startsWith("note of ")) throw new Error(`a reload shows ${JSON.stringify(own)}`);
+    await logIn(page, "clerk");
+    await page.getByTestId("who").waitFor({ timeout: 30000 });
+    const others = await note.innerText();
+    if (others !== "") throw new Error(`the next user reads ${JSON.stringify(others)}`);
+    await logIn(page, "demo");
+    await page.getByTestId("who").waitFor({ timeout: 30000 });
+    if ((await note.innerText()) !== own) throw new Error("the first user's note is gone");
+  });
   return why;
 }

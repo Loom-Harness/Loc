@@ -1,9 +1,11 @@
 // Auto-generated.  Do not edit by hand.
-import { useNavigate, Link as RouterLink } from "react-router";
+import { Link as RouterLink } from "react-router";
+import { useNavigate } from "../../lib/page-per-path";
 import { CreateProductRequest, type CreateProductFormState, useCreateProduct } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
 import { FormFailure } from "../../lib/form-failure";
+import { useFormWrite } from "../../lib/write";
 import { zodResolver } from "../../lib/zod-resolver";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,7 +17,7 @@ import { toast as sonnerToast } from "sonner";
 
 export default function ProductNew() {
   const navigate = useNavigate();
-  const create = useCreateProduct();
+  const create = useFormWrite(useCreateProduct());
   const form = useForm<CreateProductFormState, unknown, CreateProductRequest>({
     resolver: zodResolver(CreateProductRequest),
     defaultValues: { sku: "", price: { amount: "0", currency: undefined! } },
@@ -33,15 +35,10 @@ export default function ProductNew() {
       <Card>
         <CardContent><Form {...form}>
           <form onSubmit={form.handleSubmit(async (values) => {
-                  // The router names every visit of a page: a slow save does not pull
-                  // the user off the one they have moved on to.
-                  const visit = window.history.state?.key;
                   try {
-                    const created = await create.mutateAsync(values);
+                    const created = await create.send(values);
                     sonnerToast.success(t("chrome.created.Product", "Product created"));
-                    if (window.history.state?.key === visit) {
-                      navigate(`/products/${created.id}`);
-                    }
+                    navigate(`/products/${created.id}`);
                   } catch (e) {
                     applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
                   }
@@ -113,9 +110,9 @@ export default function ProductNew() {
               </div>
             </div>
     
-              <FormFailure error={form.formState.errors.root?.submit} testid="products-new-error" />
+              <FormFailure error={form.formState.errors.root?.submit} testid="products-new-error" href={ create.earlier === undefined ? undefined : create.earlier === "unknown" ? "/products" : `/products/${create.earlier.saved.id}` } />
               <div className="mt-4 flex justify-end gap-2">
-                <Button type="submit" disabled={ create.isPending } data-testid="products-new-submit">{t("Products.Product.op.create", "Create")}</Button>
+                <Button type="submit" disabled={ create.isPending || form.formState.isSubmitting } data-testid="products-new-submit">{t("Products.Product.op.create", "Create")}</Button>
               </div>
             </div>
           </form>

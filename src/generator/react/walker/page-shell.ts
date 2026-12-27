@@ -5,6 +5,7 @@
 // body-walker.ts; it consumes the FormOfState records the form
 // primitives push onto the walk sink.
 
+import { testedInActions } from "../../../ir/plan/api-answers.js";
 import type {
   ActionIR,
   DerivedIR,
@@ -443,6 +444,7 @@ function renderPageModule(
   let usesNavigateForActions = false;
   if (actions.length > 0 && usedActions && usedActions.size > 0) {
     const actx: WalkContext = {
+      actionTests: testedInActions(actions),
       target: tsxTarget,
       storeReserved,
       ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
@@ -596,7 +598,7 @@ function renderPageModule(
   const packDeclaresDecimal = takeDecimalImport(imports);
   // An action reads the loaded record too, so it is declared below the guard
   // that narrows it; the hooks of the ones that await stay above it.
-  const pending = pendingReadGuard(dataBindings, `${tsx}${actionLines}`);
+  const pending = pendingReadGuard(dataBindings);
   let actionRuns = "";
   if (pending) ({ actionRuns, actionLines } = liftActionRuns(actionLines, imports));
   // One default-import line per user component
@@ -1323,6 +1325,7 @@ function renderComponentModule(
   let usesNavigateForActions = false;
   if (actions.length > 0 && usedActions && usedActions.size > 0) {
     const actx: WalkContext = {
+      actionTests: testedInActions(actions),
       target: tsxTarget,
       storeReserved,
       ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
@@ -1430,7 +1433,7 @@ function renderComponentModule(
   const packDeclaresDecimal = takeDecimalImport(imports);
   // An action reads the loaded record too, so it is declared below the guard
   // that narrows it; the hooks of the ones that await stay above it.
-  const pending = pendingReadGuard(dataBindings, `${tsx}${actionLines}`);
+  const pending = pendingReadGuard(dataBindings);
   let actionRuns = "";
   if (pending) ({ actionRuns, actionLines } = liftActionRuns(actionLines, imports));
   // Components don't have routes — useNavigate/Link still legal in
@@ -1784,24 +1787,19 @@ function liftActionRuns(
   return { actionRuns, actionLines };
 }
 
-/** A read the body dereferences (`task.data.title`, the handle of a `use`)
- *  has no record until it answers: the page shows nothing until then, and the
- *  read's own message if it fails.  A read the body already tests is left to
- *  the body. */
-function pendingReadGuard(bindings: Map<string, DataBinding>, source: string): string {
+/** What the page does about the reads its elements do not answer for
+ *  (`DataBinding.waits`): an action needs the answer, so the page is shown once it
+ *  is there; and a failed read that nothing on the page tests shows its message. */
+function pendingReadGuard(bindings: ReadonlyMap<string, DataBinding>): string {
   return [...bindings.values()]
-    .map((b) => b.varName)
-    .filter((v) => {
-      const data = `(?<![\\w.])${v}\\.data`;
-      return (
-        new RegExp(`${data}\\.`).test(source) &&
-        !new RegExp(`${data}(\\?| &&| != null)`).test(source)
-      );
+    .map(({ varName: v, waits, testsFailure }) => {
+      const message = `<p role="alert">{${v}.error.message}</p>`;
+      if (waits === "answer")
+        return `  if (${v}.data === undefined) return ${v}.error ? ${message} : null;\n`;
+      return waits === "failure" && !testsFailure
+        ? `  if (${v}.data === undefined && ${v}.error) return ${message};\n`
+        : "";
     })
-    .map(
-      (v) =>
-        `  if (!${v}.data) return ${v}.error ? <p role="alert">{${v}.error.message}</p> : null;\n`,
-    )
     .join("");
 }
 

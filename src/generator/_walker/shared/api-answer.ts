@@ -9,9 +9,10 @@
 // The binding of the answer (a page's rows, every row for a grid, the row type)
 // is the one `QueryView` makes, so the element is that view's `data:` arm.  What
 // differs is the condition: a list with no rows is an answer, so a table keeps
-// its headers and a `For` its `empty:` arm.  Loading and failure show nothing
-// here; a page that wants to say so uses `QueryView`, or tests the handle
-// (`order.isLoading`, `order.data == null`) and reads the rest null-safely.
+// its headers and a `For` its `empty:` arm.  While the read loads the element
+// shows nothing.  A failed read behind a `use` handle shows its message in the
+// page's place.  A page that wants to say more uses `QueryView`, or tests the
+// handle (`order.isLoading`, `order.data == null`) and reads the rest null-safely.
 //
 // React only: the frozen frameworks refuse a call on an api.
 
@@ -29,6 +30,7 @@ import { PAGED_META_MEMBERS } from "../../../ir/stdlib/generics.js";
 import type { ExprIR } from "../../../ir/types/loom-ir.js";
 import { standIn } from "../../../ir/util/stand-in.js";
 import { WALKER_SUB_PRIMITIVES } from "../../../util/walker-primitive-names.js";
+import { noteFailureTest, noteWait } from "../data-access.js";
 import { queryShape } from "../paged-query.js";
 import type { WalkContext } from "../walker-core.js";
 import { choosesElements, isElement } from "./cell-body.js";
@@ -40,7 +42,7 @@ type Call = Extract<ExprIR, { kind: "call" }>;
 export function viewOverAnswer(
   expr: ExprIR,
   ctx: WalkContext,
-): { view: Call; deferred: boolean } | undefined {
+): { view: Call; deferred: boolean; handle: boolean } | undefined {
   if (ctx.target.framework !== "react") return undefined;
   const { uses, tested } = answerUsesOf(ownValues(expr, ctx), (e) => rendersItself(e, ctx));
   const first = uses.find((u) => !tested.has(readKey(u.read)));
@@ -61,6 +63,7 @@ export function viewOverAnswer(
   return {
     view: { kind: "call", callKind: "free", name: "QueryView", args, argNames },
     deferred: mine.some((u) => u.deferred),
+    handle: mine.some((u) => u.node !== u.read),
   };
 }
 
@@ -92,8 +95,9 @@ function rendersItself(e: ExprIR, ctx: WalkContext): boolean {
   return choosesElements(e, ctx);
 }
 
-/** `<read>.<part>` where the page tests the read itself, so the answer may be
- *  missing: `order.data?.status`, `(rows.data?.items ?? [])`. */
+/** `<read>.<part>` where no element waits for the answer.  Where the page tests
+ *  the read itself the answer may be missing: `order.data?.status`,
+ *  `(rows.data?.items ?? [])`.  In an action it is there, because the page waits. */
 export function readPartValue(
   expr: ExprIR,
   ctx: WalkContext,
@@ -102,23 +106,33 @@ export function readPartValue(
   if (ctx.target.framework !== "react") return undefined;
   const nullTest = readNullTest(expr);
   if (nullTest) {
-    const op = (expr as { op: string }).op;
-    return `(${emit(nullTest.receiver)}.${nullTest.member} ${op} null)`;
+    const read = emit(nullTest.receiver);
+    if (nullTest.member === "error") noteFailureTest(ctx, read);
+    return `(${read}.${nullTest.member} ${(expr as { op: string }).op} null)`;
   }
   if (expr.kind !== "member") return undefined;
   const own = readPart(expr);
-  if (own?.part === "error") return `${emit(own.read)}.error?.message`;
-  if (own?.part === "data") return list(own.read, ctx, emit);
-  const on = readPart(expr.receiver);
-  if (on?.part !== "data") return undefined;
+  if (own && own.part !== "data") {
+    const read = emit(own.read);
+    if (own.part !== "isLoading") noteFailureTest(ctx, read);
+    return own.part === "error" ? `${read}.error?.message` : `${read}.${own.part}`;
+  }
+  const read = own?.read ?? dataOf(expr.receiver);
+  if (!read) return undefined;
+  const there = ctx.actionTests !== undefined && !ctx.actionTests.has(readKey(read));
+  const name = emit(read);
+  if (there) noteWait(ctx, name, "answer");
+  const shape = queryShape(read, ctx);
+  if (own) {
+    if (shape.paged) return there ? `${name}.data.items` : `(${name}.data?.items ?? [])`;
+    return shape.single || there ? `${name}.data` : `(${name}.data ?? [])`;
+  }
   // `rows.data.count` is a collection's; `rows.data.total` the page's.
-  if (!queryShape(on.read, ctx).single && !PAGED_META_MEMBERS.has(expr.member)) return undefined;
-  return `${emit(on.read)}.data?.${expr.member}`;
+  if (!shape.single && !PAGED_META_MEMBERS.has(expr.member)) return undefined;
+  return `${name}.data${there ? "" : "?"}.${expr.member}`;
 }
 
-function list(read: ApiRead, ctx: WalkContext, emit: (e: ExprIR) => string): string {
-  const shape = queryShape(read, ctx);
-  const data = `${emit(read)}.data`;
-  if (shape.paged) return `(${data}?.items ?? [])`;
-  return shape.single ? data : `(${data} ?? [])`;
+function dataOf(e: ExprIR): ApiRead | undefined {
+  const part = readPart(e);
+  return part?.part === "data" ? part.read : undefined;
 }

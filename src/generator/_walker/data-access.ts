@@ -75,6 +75,19 @@ function recordBinding(binding: DataBinding, ctx: WalkContext): DataBinding {
 const sameCall = (a: DataBinding, b: DataBinding): boolean =>
   a.hookName === b.hookName && a.argsRendered.join(", ") === b.argsRendered.join(", ");
 
+/** Record what the page does about the read bound to `varName`; to wait for the
+ *  answer is the stronger of the two. */
+export function noteWait(ctx: WalkContext, varName: string, waits: "answer" | "failure"): void {
+  const b = ctx.dataBindings.get(varName);
+  if (b && b.waits !== "answer") ctx.dataBindings.set(varName, { ...b, waits });
+}
+
+/** Record that the page tests whether the read bound to `varName` failed. */
+export function noteFailureTest(ctx: WalkContext, varName: string): void {
+  const b = ctx.dataBindings.get(varName);
+  if (b) ctx.dataBindings.set(varName, { ...b, testsFailure: true });
+}
+
 /** How `bindAccess` shapes the binding's arguments. */
 export interface BindOptions {
   /** Collapse a user find's positional args into its query bag (the default).

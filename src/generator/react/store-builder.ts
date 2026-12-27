@@ -369,6 +369,8 @@ export function renderZustandStoreModule(
   /** The cell types of a live design pack; a frozen one spells its own. */
   cells?: StateTypes,
   scope?: StoreHookScope,
+  /** The store is opened once the user is known (`src/auth/own-stores.ts`). */
+  opensLater = false,
 ): string {
   const { imports, hooks } =
     scope && cells ? storeHooks(declared, scope, cells) : { imports: [], hooks: [] };
@@ -379,7 +381,7 @@ export function renderZustandStoreModule(
         actions: declared.actions.filter((a) => !scope.awaiting.has(`${declared.name}.${a.name}`)),
       }
     : declared;
-  const module = renderStoreMembers(store, namespace, cells);
+  const module = renderStoreMembers(store, namespace, cells, opensLater);
   if (hooks.length === 0) return module;
   const [first, ...rest] = module.split("\n");
   const decimal = hooks.some((h) => /\bDecimal\b/.test(h)) && !module.includes('from "decimal.js"');
@@ -392,7 +394,12 @@ export function renderZustandStoreModule(
   ].join("\n");
 }
 
-function renderStoreMembers(store: StoreIR, namespace: string, cells?: StateTypes): string {
+function renderStoreMembers(
+  store: StoreIR,
+  namespace: string,
+  cells: StateTypes | undefined,
+  opensLater: boolean,
+): string {
   const fieldNames = new Set(store.state.map((f) => f.name));
   const stateType = upperFirst(store.name) + "State";
   const hook = storeHookName(store.name);
@@ -463,6 +470,10 @@ function renderStoreMembers(store: StoreIR, namespace: string, cells?: StateType
       `    {`,
       `      name: ${JSON.stringify(storeStorageKey(namespace, store.name))},`,
       ...storageArg,
+      opensLater
+        ? "      // Each signed-in user has their own copy, opened by the auth gate."
+        : undefined,
+      opensLater ? "      skipHydration: true," : undefined,
       `    },`,
       `  ),`,
       `);`,

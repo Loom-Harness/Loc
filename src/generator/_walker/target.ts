@@ -700,6 +700,13 @@ export interface DataBinding {
    *  query live-refetches when a bound filter input changes; React
    *  ignores it (re-render passes fresh args every render). */
   reactiveQuery?: boolean;
+  /** What the page as a whole does about this read (`noteWait`).  `"answer"`: it
+   *  is shown once the read has answered, because an action uses the answer.
+   *  `"failure"`: it is shown at once, and a failed read shows its message in the
+   *  page's place, because no element tests for one. */
+  waits?: "answer" | "failure";
+  /** The page tests whether the read failed (`order.error != null`). */
+  testsFailure?: true;
 }
 
 /** One call into the generated translation runtime, handed to the

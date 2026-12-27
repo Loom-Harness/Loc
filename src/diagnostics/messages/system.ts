@@ -38,8 +38,8 @@ export const messages = {
   // src/ir/validate/checks/ui-api-answer-checks.ts
   "loom.api-answer-out-of-place": (p: { place: unknown; read: unknown }) =>
     `${p.place} uses what \`${p.read}(…)\` answers, and has no answer yet when it runs: the server ` +
-    `replies later. Use the answer in the page's body, where an element waits for it ` +
-    `(\`Text { order.data.status }\`), or hand it to the action from there (\`onClick: ship(order.data.id)\`).`,
+    `replies later. Use the answer in the page's body, where an element waits for it, or in an action ` +
+    `through a handle (\`use order = …\`, then \`order.data.status\`), for which the page waits.`,
   "loom.api-answer-out-of-place#no-text": (p: { read: unknown }) =>
     `\`${p.read}(…)\` answers a record or a list, which is no text to show. Name a field of it, or list ` +
     `its rows with \`For\` or \`Table\`.`,
