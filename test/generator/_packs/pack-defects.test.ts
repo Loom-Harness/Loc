@@ -330,7 +330,8 @@ describe("a malformed custom design pack is refused as loom.design-pack-invalid"
   }
 
   it("a well-formed custom pack passes (the copy of a shipped one)", async () => {
-    const dir = brokenPack("mantine/v9", () => {});
+    // The page macros write a frame, whose templates only `shadcn` has.
+    const dir = brokenPack("shadcn/v4", () => {});
     expect(inspectPackDir(dir).defects).toEqual([]);
     expect(await irErrors(reactSystem(dir))).toEqual([]);
   });

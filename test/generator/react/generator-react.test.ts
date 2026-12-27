@@ -631,7 +631,7 @@ describe("react generator", () => {
       const files = await buildFiles("examples/acme.ddd");
       const page = files.get("web_app/src/pages/workflows/place-order.tsx")!;
       // RHF + zodResolver wiring matches the aggregate-operation pattern.
-      expect(page).toMatch(/import \{ Controller, useForm \} from "react-hook-form"/);
+      expect(page).toMatch(/import \{ useForm \} from "react-hook-form"/);
       expect(page).toMatch(/zodResolver\(PlaceOrderRequest\)/);
       expect(page).toMatch(/usePlaceOrderWorkflow/);
       // String param → Input; X id → Select with target's display field;
