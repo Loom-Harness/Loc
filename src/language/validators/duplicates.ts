@@ -34,7 +34,7 @@
 //   5. loom.duplicate-handler        — within a context, a `commandHandler` /
 //      `queryHandler` name must not collide with another handler in the same
 //      context (unfoldable-api-derivation.md,
-//      Layer 3-4).  A `route -> Context.<name>` resolves the bare name against
+//      Layer 3-4).  An api operation is named after its handler, resolved against
 //      the UNION of both kinds, so a collision silently deduplicates in the
 //      resolver and a route would dispatch ambiguously.
 
@@ -143,7 +143,7 @@ function checkNamedMembers(ctx: BoundedContext, accept: ValidationAcceptor): voi
 
 /** Application-layer handler names within a context — `commandHandler` /
  *  `queryHandler` context members share one route-target namespace
- *  (`route -> Context.<name>`), so a handler whose name an earlier handler in
+ *  (the operation a page or a test calls), so a handler whose name an earlier handler in
  *  the same context already took is ambiguous. */
 function checkHandlerNames(ctx: BoundedContext, accept: ValidationAcceptor): void {
   const seen = new Set<string>();

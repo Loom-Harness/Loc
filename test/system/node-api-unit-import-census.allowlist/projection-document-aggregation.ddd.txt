@@ -1,2 +1,0 @@
-projection-document-aggregation.ddd d/cms-api/routes.ts host-repository-ports host/repository-ports
-projection-document-aggregation.ddd d/cms-api/routes.ts repository cms/article.repository

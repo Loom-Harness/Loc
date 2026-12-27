@@ -25,8 +25,9 @@ const sys = (pred: string) => `
   context Billing {
     aggregate Invoice { dueDate: datetime }
     criterion W(q: datetime) of Invoice = ${pred}
-    queryHandler ListW(q: datetime): Invoice[] {
-      let r = Invoice.all(W(q))
+    query ListW { q: datetime }
+    queryHandler ListW(request: ListW): Invoice[] {
+      let r = Invoice.all(W(request.q))
       return r
     }
   }

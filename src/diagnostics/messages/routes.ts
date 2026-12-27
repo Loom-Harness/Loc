@@ -45,7 +45,7 @@ export const messages = {
     `Deployable '${p.name}' serves routes '${p.first}' and '${p.second}', which reach ${p.other} ` +
     `and ${p.handler}, so its OpenAPI document would publish operationId '${p.operationId}' twice.  ` +
     `A workflow's own route is named by the record its create catches, and any other operation by ` +
-    `what its route reaches: rename one of the two.`,
+    `what its route reaches (the handler, or the workflow it starts): rename one of the two.`,
   "loom.route-tenant-param-reserved": (p: { api: unknown; path: unknown }) =>
     `api '${p.api}': route '${p.path}' binds a query parameter named \`tenant\`, which a link-only ` +
     'route reads as the tenant switch.  Give the field another wire name (`query "…"`).',
@@ -53,12 +53,6 @@ export const messages = {
     `route '${p.label}' sends '${p.context}.${p.record}', but '${p.context}' declares no \`command\` or \`query\` record named '${p.record}'.`,
   "loom.route-send-placeholder": (p: { label: unknown; record: unknown; placeholder: unknown }) =>
     `route '${p.label}' sends '${p.record}', but its path placeholder '{${p.placeholder}}' names no field of '${p.record}'. A path placeholder binds the record field of the same name.`,
-  "loom.route-send-placeholder#handler": (p: {
-    label: unknown;
-    handler: unknown;
-    placeholder: unknown;
-  }) =>
-    `route '${p.label}' targets '${p.handler}', but its path placeholder '{${p.placeholder}}' names no parameter of '${p.handler}' (nor a field of the record it takes), so the placeholder would be sent literally. Rename the placeholder to the parameter it binds.`,
   "loom.route-send-binding#unknown-field": (p: {
     label: unknown;
     record: unknown;
@@ -172,22 +166,6 @@ export const messages = {
     from: unknown;
   }) =>
     `route '${p.label}': handler '${p.handler}' takes '${p.param}', a '${p.record}' value object, from the ${p.from}: a path or query value binds a scalar, an id or an enum.  Use a method with a body (\`POST\` / \`PUT\` / \`PATCH\`), or take the value object's fields as scalar parameters.`,
-  "loom.route-handler-unresolved#api-route-targets-context": (p: {
-    name: unknown;
-    label: unknown;
-    context: unknown;
-  }) =>
-    `api '${p.name}': route '${p.label}' targets context '${p.context}', ` +
-    `which is not a bounded context in this model.`,
-  "loom.route-handler-unresolved#api-route-targets-but-context": (p: {
-    name: unknown;
-    label: unknown;
-    context: unknown;
-    handler: unknown;
-  }) =>
-    `api '${p.name}': route '${p.label}' targets '${p.context}.${p.handler}', ` +
-    `but context '${p.context}' has no commandHandler or queryHandler ` +
-    `named '${p.handler}'.`,
   "loom.route-reply#no-record": (p: { label: unknown; handler: unknown }) =>
     `route '${p.label}' has a \`reply\` block, but '${p.handler}' returns no declared record. A reply maps the fields of a \`response\` or \`payload\` record the handler returns.`,
   "loom.route-reply#unknown-field": (p: { label: unknown; record: unknown; field: unknown }) =>

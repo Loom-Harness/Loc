@@ -28,17 +28,18 @@ system ExternCaller {
       command HoldParcel { parcel: Parcel id, how: string }
       commandHandler Hold(cmd: HoldParcel): Parcel id extern;
       command ShipFrom { parcel: Parcel id, org: string }
-      workflow shipFrom {
+      workflow shipping {
         create(cmd: ShipFrom) {
           send HoldParcel { parcel: cmd.parcel, how: "load" }
           with currentTenant = cmd.org { send HoldParcel { parcel: cmd.parcel, how: "ship" } }
         }
       }
-      commandHandler Put(item: string, how: string): Parcel id extern requires currentUser.id != "";
+      command Put { item: string  how: string }
+      commandHandler Put(cmd: Put): Parcel id extern requires currentUser.id != "";
     }
   }
   api PostApi has routes(of: Core) {
-    route POST "/put" -> Post.Put
+    route POST "/put" send Post.Put
     route POST "/ship-from" send Post.ShipFrom
   }
   storage pg { type: postgres }
@@ -72,7 +73,7 @@ system ExternCaller {
     let p = PostApi.createParcel(item: "crossing")
     expect(PostApi.shipFrom(parcel: p.id, org: "00000000-0000-4000-8000-0000000000b2")).toThrow(500)
     expect(PostApi.getParcelById(id: p.id).shipped).toBe(false)
-    PostApi.shipFrom(parcel: p.id, org: "00000000-0000-4000-8000-0000000000a1")
+    PostApi.shipping(parcel: p.id, org: "00000000-0000-4000-8000-0000000000a1")
     expect(PostApi.getParcelById(id: p.id).shipped).toBe(true)
   }
 

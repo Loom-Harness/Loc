@@ -320,6 +320,9 @@ export const messages = {
     `an expression, not a name the walker can resolve, so the frontend renders nothing ` +
     `for it and in a text slot the content is silently DROPPED. Call the callee by its ` +
     `name: a primitive, a component, or a page \`action\` on a \`Button\`'s \`onClick:\`.`,
+  "loom.unknown-page-element#page-body": (p: { page: unknown }) =>
+    `the body of page \`${p.page}\` is not a page element, so the page is not generated.  ` +
+    `Put the value in one, \`Text { … }\`.`,
   "loom.unresolved-page-ref": (p: { where: unknown; name: unknown }) =>
     `\`${p.name}\` in a rendered slot names no route parameter, \`state\` field, ` +
     `\`derived\` binding, enclosing lambda parameter, or store field, so the frontend has ` +
@@ -494,6 +497,9 @@ export const messages = {
   "loom.parse-error#reserved-name": (p: { found: unknown; expected: unknown }) =>
     `'${p.found}' is a Loom keyword, so it cannot be used as a ${p.expected} here. ` +
     `Rename it — '${p.found}Ref' or a domain-specific synonym.`,
+  "loom.parse-error#built-in-name": (p: { found: unknown }) =>
+    `'${p.found}' is a declaration Loom provides, so a model cannot declare it. To use the built-in, delete ` +
+    `this declaration; to keep your own, give it another name, such as 'App${p.found}'.`,
   "loom.parse-error#ignoring-on-aggregate": () =>
     "'ignoring' cannot sit on an aggregate: a capability applies to every row of it. Write " +
     "the clause on the one statement that needs it — a read ('<Aggregate>.all(C) ignoring X') or a " +

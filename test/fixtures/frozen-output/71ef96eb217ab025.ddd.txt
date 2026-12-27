@@ -11,51 +11,19 @@ system Shop {
   }
   api ShopApi has routes(of: M)
   ui ShopUi {
-    // The of: read binds through this handle. Without it the read names
-    // nothing, and loom.ui-read-unresolved refuses the model — before that
-    // gate this fixture emitted undefined into the page while
-    // ddd generate system reported success.
-    page Listing {
-      route: "/listing"
-      state { q: string = "" }
-      body: QueryView(
-        of: ShopApi.Product.all,
-        data: rows => Table(
-          Column("Sku", o => o.sku),
-          Column("Name", o => o.name),
-          rows: rows,
-          filter: q
-        )
-      )
-    }
+    page Home { route: "/" body: Heading { "ShopUi", level: 1 } }
   }
   ui ShopWeb {
-    // The of: read binds through this handle. Without it the read names
-    // nothing, and loom.ui-read-unresolved refuses the model — before that
-    // gate this fixture emitted undefined into the page while
-    // ddd generate system reported success.
-    page Listing {
-      route: "/listing"
-      state { q: string = "" }
-      body: QueryView(
-        of: ShopApi.Product.all,
-        data: rows => Table(
-          Column("Sku", o => o.sku),
-          Column("Name", o => o.name),
-          rows: rows,
-          filter: q
-        )
-      )
-    }
+    page Home { route: "/" body: Heading { "ShopWeb", level: 1 } }
   }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb, shape: { Product: document } }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: ShopApi,
-    ui: ShopUi { ShopApi: phoenixApp }, port: 4000
+    ui: ShopUi, port: 4000
   }
   deployable web {
-    platform: web design: mantine, targets: phoenixApp, ui: ShopWeb { ShopApi: phoenixApp }, port: 3000
+    platform: web design: mantine, targets: phoenixApp, ui: ShopWeb, port: 3000
   }
 }
 

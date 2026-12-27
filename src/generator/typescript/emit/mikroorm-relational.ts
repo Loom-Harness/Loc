@@ -31,7 +31,11 @@ import { discriminatorValue, tableOwnerName } from "../../../ir/util/inheritance
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import { defaultSortOrder, sortableFields } from "../../../ir/util/sortable-fields.js";
 import { isValueCollectionType } from "../../../ir/util/value-collections.js";
-import { builtinDescriptor, runtimeTableStore } from "../../../util/builtin-aggregates.js";
+import {
+  builtinDescriptor,
+  runtimeTableStore,
+  servedPerContext,
+} from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
@@ -72,6 +76,7 @@ import {
 import { T, TT } from "../ts-symbols.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./audit-stamp.js";
 import {
+  heldRowClassOf,
   joinRowClassOf,
   partRowClassOf,
   rowClassOf,
@@ -710,8 +715,8 @@ export function renderMikroRepository(
   // insert.
   const pool = ctx.aggregates;
   const kind = discriminatorValue(agg, pool);
-  const row = rowRef(rowClassOf(agg.name));
-  const tableRow = rowRef(rowClassOf(tableOwnerName(agg, pool)));
+  const row = rowRef(heldRowClassOf(agg, ctx));
+  const tableRow = servedPerContext(agg) ? row : rowRef(rowClassOf(tableOwnerName(agg, pool)));
   const kindProjection = kind ? [{ fieldName: "kind", expr: JSON.stringify(kind) }] : [];
   const hydrate = (rowVar: string) => hydrateRootExpr(agg, rowVar, ctx);
   /** `<where>[, <options>]` — the call tail of a read. */

@@ -2,10 +2,9 @@
 //
 // `jobs.stats()` reads a queue's management counters and touches no message:
 // how many messages are ready (`depth`) and how many consumers are attached
-// (`consumers`).  The answer is the built-in record `QueueStats`, spliced into
-// a context that calls the verb so it types, lowers and renders through the
-// ordinary payload path.  The name is reserved there
-// (`loom.queue-stats-name-reserved`).
+// (`consumers`).  The answer is the built-in record `QueueStats`, which a
+// context that calls the verb sees (`src/language/builtin-libraries.ts`), so it
+// types, lowers and renders through the ordinary payload path.
 //
 // Pure data and naming: the macro layer, typing, the IR and the emitters read
 // these names from here.

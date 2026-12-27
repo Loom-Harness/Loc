@@ -41,9 +41,11 @@
 // checker resolves in it.  No boot, no docker.
 
 import { queryModuleName } from "../../src/generator/elixir/find-facade-name.js";
+import { contextFiles } from "../../src/generator/typescript/layout.js";
 import { maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
-import { routedGates } from "../../src/ir/plan/gate-ladder.js";
+import { workflowStartOperation } from "../../src/ir/plan/command-bus.js";
+import { callGates, routedGates } from "../../src/ir/plan/gate-ladder.js";
 import { pageMethodName, queryMethodName } from "../../src/ir/plan/query-method.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import { pagedReturn } from "../../src/ir/stdlib/generics.js";
@@ -81,7 +83,9 @@ import {
   queryProjectionPageReaderName,
   queryProjectionReaderName,
 } from "../../src/platform/hono/shared/projection-query-routes-builder.js";
+import { builtinAggregate, servedPerContext } from "../../src/util/builtin-aggregates.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../src/util/naming.js";
+import { camelId } from "../../src/util/openapi-ids.js";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import {
@@ -365,7 +369,14 @@ export interface ReadSite {
 
 /** Does storage token `tok` name aggregate `agg`'s storage? */
 export function storageNames(tok: string, agg: string): boolean {
-  const last = norm(tok.split(/[.\s]/).filter(Boolean).pop() ?? tok);
+  const held = builtinAggregate(agg)?.perContext;
+  // `auditEntriesOfSales`, `DeadLetterOfSalesRow`: a built-in as one context holds it.
+  const last = norm(
+    (tok.split(/[.\s]/).filter(Boolean).pop() ?? tok).replace(
+      held ? /Of[A-Z]\w*?(?=Row$|$)/ : /$^/,
+      "",
+    ),
+  );
   const candidates = [
     plural(agg),
     agg,
@@ -1608,6 +1619,9 @@ export interface GateFact {
   readonly owner?: string;
   /** The model wrote `requires true`: a guard that refuses nobody applies it. */
   readonly open?: boolean;
+  /** The folder of the context whose rows the gate guards, for a built-in
+   *  aggregate several contexts hold. */
+  readonly holder?: string;
 }
 
 type Requires = Extract<StmtIR | WorkflowStmtIR, { kind: "requires" }>;
@@ -1665,6 +1679,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
                 ...(routedHandlers.has(`${ctx.name}.${upperFirst(op.name)}`)
                   ? {}
                   : { owner: agg.name }),
+                ...(servedPerContext(agg) ? { holder: contextFiles(ctx.name).dir } : {}),
               });
             }
           }
@@ -1734,7 +1749,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
               out.push({
                 key: `workflow ${wf.name}.${e.name}`,
                 ...gateDetail(g),
-                anchors: [e.name, wf.name],
+                anchors: [e.name, wf.name, camelId(workflowStartOperation(wf))],
               });
             }
           }
@@ -1861,14 +1876,20 @@ export function ungatedActs(
   gates: readonly GateFact[],
 ): string[] {
   const acts = gates.flatMap((g) =>
-    g.details.map((detail) => ({ act: g.key, detail, open: g.open === true })),
+    g.details.map((detail) => ({
+      act: g.key,
+      detail,
+      open: g.open === true,
+      ...(g.holder ? { holder: g.holder } : {}),
+    })),
   );
   return nodeGatesOf(files).flatMap((app) => unguardedActs(app, acts));
 }
 
 /** Sweep B (node): what a handler's body owes that its emitted body does not run:
  *  the acts its statements name, and every gate the plan puts on it, the read gate
- *  ahead of a write's load included.  `context.handler: <act or refusal>`. */
+ *  ahead of a write's load included.  `context.handler: <act or refusal>`.  And the
+ *  gate of an act the body spells itself. */
 export function handlerGaps(files: ReadonlyMap<string, string>, model: LoomModel): string[] {
   const out: string[] = [];
   const apps = nodeGatesOf(files);
@@ -1920,6 +1941,20 @@ export function handlerGaps(files: ReadonlyMap<string, string>, model: LoomModel
           };
           if (!emitted.some(passes)) out.push(`${ctx.name}.${h.name}: ${detail}`);
         }
+        // An act's gate is a function of the gates module: a copy of it in the body could
+        // drift from the one that protects the row.  A detail the handler states itself
+        // is its own statement.
+        const own = new Set<string>();
+        const acts = new Set<string>();
+        for (const s of h.statements)
+          walkWorkflowStmtsDeep(s, (n) => {
+            if (n.kind === "requires") own.add(gateDetail(n).details[0]!);
+            for (const g of callGates(n, ctx, "request")) acts.add(gateDetail(g).details[0]!);
+          });
+        for (const e of emitted)
+          for (const s of e.sites)
+            if (s.through === undefined && acts.has(s.detail) && !own.has(s.detail))
+              out.push(`${ctx.name}.${h.name}: spells ${s.detail} itself`);
       }
     }
   }

@@ -94,7 +94,7 @@ system InheritanceSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Wallet], api: [WalletApi]) {
+  ui WebApp has pages(of: [WalletApi]), home {
   }
 
   storage primary { type: postgres }
@@ -107,7 +107,7 @@ system InheritanceSystem {
     dataSources: [walletState, walletEvents] port: 3000
     serves: WalletApi
   }
-  deployable webApp { platform: web design: mantine targets: api ui: WebApp { WalletApi: api } port: 3001 }
+  deployable webApp { platform: web design: shadcn targets: api ui: WebApp { WalletApi: api } port: 3001 }
 }
 
 language Domain {

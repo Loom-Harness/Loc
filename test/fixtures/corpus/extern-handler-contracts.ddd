@@ -33,56 +33,78 @@ system ExternHandlerContracts {
         on(c: Counted) { count := 1 }
       }
 
-      queryHandler AsPayload(sku: string): Summary extern;
-      queryHandler AsResponse(sku: string): Listing extern;
-      queryHandler AsAggregate(sku: string): Order extern;
-      queryHandler AsList(sku: string): Summary[] extern;
-      queryHandler AsAggList(sku: string): Order[] extern;
-      queryHandler AsPaged(sku: string): Order paged extern;
-      queryHandler AsPagedPayload(sku: string): Summary paged extern;
-      queryHandler AsUnion(sku: string): Summary or OutOfStock extern;
-      queryHandler AsAggUnion(sku: string): Order or OutOfStock extern;
-      queryHandler AsOptional(sku: string): Summary? extern;
-      queryHandler AsValueObject(sku: string): Price extern;
-      queryHandler AsEnum(sku: string): Level extern;
-      queryHandler AsId(sku: string): Order id extern;
-      queryHandler AsString(sku: string): string extern;
-      queryHandler AsMoney(sku: string): money extern;
-      queryHandler AsDatetime(sku: string): datetime extern;
-      queryHandler AsInts(sku: string): int[] extern;
-      commandHandler Nothing(sku: string, level: Level, price: Price, order: Order id) extern;
+      query AsPayload { sku: string }
+      queryHandler AsPayload(q: AsPayload): Summary extern;
+      query AsResponse { sku: string }
+      queryHandler AsResponse(q: AsResponse): Listing extern;
+      query AsAggregate { sku: string }
+      queryHandler AsAggregate(q: AsAggregate): Order extern;
+      query AsList { sku: string }
+      queryHandler AsList(q: AsList): Summary[] extern;
+      query AsAggList { sku: string }
+      queryHandler AsAggList(q: AsAggList): Order[] extern;
+      query AsPaged { sku: string }
+      queryHandler AsPaged(q: AsPaged): Order paged extern;
+      query AsPagedPayload { sku: string }
+      queryHandler AsPagedPayload(q: AsPagedPayload): Summary paged extern;
+      query AsUnion { sku: string }
+      queryHandler AsUnion(q: AsUnion): Summary or OutOfStock extern;
+      query AsAggUnion { sku: string }
+      queryHandler AsAggUnion(q: AsAggUnion): Order or OutOfStock extern;
+      query AsOptional { sku: string }
+      queryHandler AsOptional(q: AsOptional): Summary? extern;
+      query AsValueObject { sku: string }
+      queryHandler AsValueObject(q: AsValueObject): Price extern;
+      query AsEnum { sku: string }
+      queryHandler AsEnum(q: AsEnum): Level extern;
+      query AsId { sku: string }
+      queryHandler AsId(q: AsId): Order id extern;
+      query AsString { sku: string }
+      queryHandler AsString(q: AsString): string extern;
+      query AsMoney { sku: string }
+      queryHandler AsMoney(q: AsMoney): money extern;
+      query AsDatetime { sku: string }
+      queryHandler AsDatetime(q: AsDatetime): datetime extern;
+      query AsInts { sku: string }
+      queryHandler AsInts(q: AsInts): int[] extern;
+      command Nothing { sku: string  level: Level  price: Price  order: Order id }
+      commandHandler Nothing(cmd: Nothing) extern;
       commandHandler ByRecord(cmd: Ask): Summary extern;
-      queryHandler AsProjection(sku: string): Totals extern;
-      queryHandler AsProjections(sku: string): Totals[] extern;
-      queryHandler AsOrderResult(sku: string, price: money, at: datetime): AsOrderResultResult extern;
-      commandHandler Recount(sku: string, step: int): string extern;
+      query AsProjection { sku: string }
+      queryHandler AsProjection(q: AsProjection): Totals extern;
+      query AsProjections { sku: string }
+      queryHandler AsProjections(q: AsProjections): Totals[] extern;
+      query AsOrderResult { sku: string  price: money  at: datetime }
+      queryHandler AsOrderResult(q: AsOrderResult): AsOrderResultResult extern;
+      command Recount { sku: string  step: int }
+      commandHandler Recount(cmd: Recount): string extern;
     }
   }
   api SalesApi has routes(of: Shop) {
     httpStatus OutOfStock -> 409
-    route GET "/a/{sku}" -> Sales.AsPayload
-    route GET "/b/{sku}" -> Sales.AsResponse
-    route GET "/c/{sku}" -> Sales.AsAggregate
-    route GET "/d/{sku}" -> Sales.AsList
-    route GET "/e/{sku}" -> Sales.AsAggList
-    route GET "/f/{sku}" -> Sales.AsPaged
-    route GET "/g/{sku}" -> Sales.AsPagedPayload
-    route GET "/h/{sku}" -> Sales.AsUnion
-    route GET "/i/{sku}" -> Sales.AsAggUnion
-    route GET "/j/{sku}" -> Sales.AsOptional
-    route GET "/k/{sku}" -> Sales.AsValueObject
-    route GET "/l/{sku}" -> Sales.AsEnum
-    route GET "/m/{sku}" -> Sales.AsId
-    route GET "/n/{sku}" -> Sales.AsString
-    route GET "/o/{sku}" -> Sales.AsMoney
-    route GET "/p/{sku}" -> Sales.AsDatetime
-    route GET "/q/{sku}" -> Sales.AsInts
-    route POST "/nothing" -> Sales.Nothing
-    route POST "/record" -> Sales.ByRecord
-    route GET "/r/{sku}" -> Sales.AsProjection
-    route GET "/s/{sku}" -> Sales.AsProjections
-    route POST "/t" -> Sales.AsOrderResult
-    route POST "/recount" -> Sales.Recount
+    route GET "/a/{sku}" send Sales.AsPayload
+    route GET "/b/{sku}" send Sales.AsResponse
+    route GET "/c/{sku}" send Sales.AsAggregate
+    route GET "/d/{sku}" send Sales.AsList
+    route GET "/e/{sku}" send Sales.AsAggList
+    route GET "/f/{sku}" send Sales.AsPaged
+    route GET "/g/{sku}" send Sales.AsPagedPayload
+    route GET "/h/{sku}" send Sales.AsUnion
+    route GET "/i/{sku}" send Sales.AsAggUnion
+    route GET "/j/{sku}" send Sales.AsOptional
+    route GET "/k/{sku}" send Sales.AsValueObject
+    route GET "/l/{sku}" send Sales.AsEnum
+    route GET "/m/{sku}" send Sales.AsId
+    route GET "/n/{sku}" send Sales.AsString
+    route GET "/o/{sku}" send Sales.AsMoney
+    route GET "/p/{sku}" send Sales.AsDatetime
+    route GET "/q/{sku}" send Sales.AsInts
+    route POST "/nothing" send Sales.Nothing
+    route POST "/record" send Sales.Ask
+    route GET "/r/{sku}" send Sales.AsProjection
+    route GET "/s/{sku}" send Sales.AsProjections
+    route POST "/t" send Sales.AsOrderResult
+    route POST "/recount" send Sales.Recount
   }
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }

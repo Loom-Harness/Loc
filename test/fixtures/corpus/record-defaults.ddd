@@ -32,13 +32,14 @@ system RecordDefaults {
         let d = Draft { n: c.n, note: "here" }
         return d.note != null && d.n == c.n ? d.note ?? "absent" : "absent"
       }
-      queryHandler Blank(): Label { return Label { } }
+      query Blank { }
+      queryHandler Blank(q: Blank): Label { return Label { } }
     }
   }
   api ShopApi has routes(of: Shop) {
-    route POST "/omitted" -> Sales.Omitted
-    route POST "/given" -> Sales.Given
-    route GET "/blank" -> Sales.Blank
+    route POST "/omitted" send Sales.Omit
+    route POST "/given" send Sales.Give
+    route GET "/blank" send Sales.Blank
     httpStatus Closed -> 409
   }
   storage primary { type: postgres }

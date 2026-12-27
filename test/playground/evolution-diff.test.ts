@@ -38,13 +38,13 @@ const MF_WORK = `subdomain Work {
 }`;
 const MF_MAIN = `import "./work.ddd"
 system TaskTracker {
-  ui Board has scaffold(subdomains: [Work]) {}
+  ui Board has pages(of: [WorkApi]), home {}
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }
   api WorkApi has routes(of: Work)
   deployable api { platform: node contexts: [Work] dataSources: [workState] port: 3000   serves: WorkApi
 }
-  deployable board { platform: web design: mantine targets: api ui: Board port: 3001 }
+  deployable board { platform: web design: shadcn targets: api ui: Board { WorkApi: api } port: 3001 }
 }`;
 const multiFileTree = (): EvolutionTree => ({
   entryPath: "/workspace/main.ddd",
@@ -148,7 +148,7 @@ describe("runEvolution", () => {
   it("a source with no system block reports the no-op warning, still ok", async () => {
     const r = await runEvolution({
       baseline: null,
-      current: tree("context C { aggregate A { x: int } }"),
+      current: tree("context C has handlers { aggregate A { x: int } }"),
     });
     expect(r.ok).toBe(true);
     const ok = r as EvolutionOk;

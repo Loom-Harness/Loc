@@ -15,12 +15,14 @@ const SRC = `
     criterion CustomersInRegionInline(r: string) of Customer = active == true && region == r
     criterion ActiveCustomer of Customer = active == true
     criterion InRegion(rgn: string) of Customer = region == rgn
-    queryHandler ListViaCriterion(r: string): Customer[] {
-      let x = Customer.all(CustomersInRegionViaCriterion(r))
+    query ListViaCriterion { r: string }
+    queryHandler ListViaCriterion(q: ListViaCriterion): Customer[] {
+      let x = Customer.all(CustomersInRegionViaCriterion(q.r))
       return x
     }
-    queryHandler ListInline(r: string): Customer[] {
-      let x = Customer.all(CustomersInRegionInline(r))
+    query ListInline { r: string }
+    queryHandler ListInline(q: ListInline): Customer[] {
+      let x = Customer.all(CustomersInRegionInline(q.r))
       return x
     }
   }

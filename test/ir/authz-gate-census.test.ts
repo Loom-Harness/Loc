@@ -769,21 +769,15 @@ describe("authz gate census — every emitted gate has a refused caller or a pin
       "explicitHandler GET /api/access_via/{id}",
       "explicitHandler GET /api/audit/trail",
       "explicitHandler GET /api/audit/trail_via/{id}",
-      "explicitHandler GET /api/audit_entries",
-      "explicitHandler GET /api/audit_entries/{id}",
-      "explicitHandler GET /api/dead_letters",
-      "explicitHandler GET /api/dead_letters/{id}",
+      "explicitHandler GET /api/audit_entries/vault",
+      "explicitHandler GET /api/audit_entries/vault/{id}",
+      "explicitHandler GET /api/dead_letters/vault",
+      "explicitHandler GET /api/dead_letters/vault/{id}",
       "explicitHandler GET /api/ops/stuck",
       "explicitHandler GET /api/ops/stuck_direct/{id}",
       "explicitHandler GET /api/ops/stuck_via/{id}",
       "find GET /api/access_records",
-      "find GET /api/audit_entries",
-      "find GET /api/dead_letters",
       "getById GET /api/access_records/{id}",
-      "getById GET /api/audit_entries/{id}",
-      "getById GET /api/dead_letters/{id}",
-      "operation POST /api/dead_letters/{id}/discard",
-      "operation POST /api/dead_letters/{id}/retry",
     ]);
   }, 120_000);
 
@@ -970,18 +964,20 @@ system MutHandler {
       aggregate Gadget is optimisticallyConcurrent, has crud { name: string }
       criterion ByName(name: string) of Widget = this.name == name
       policy { read Widget requires currentUser.role == agent }
-      queryHandler GetWidget(name: string): Widget {
-        if let w = Widget.find(ByName(name)) { return w } else { notFound }
+      query GetWidget { name: string }
+      queryHandler GetWidget(q: GetWidget): Widget {
+        if let w = Widget.find(ByName(q.name)) { return w } else { notFound }
       }
-      queryHandler GetGadget(gadgetId: Gadget id): Gadget {
-        let g = Gadget.get(gadgetId)
+      query GetGadget { gadgetId: Gadget id }
+      queryHandler GetGadget(q: GetGadget): Gadget {
+        let g = Gadget.get(q.gadgetId)
         return g
       }
     }
   }
   api OpsApi has routes(of: Core) {
-    route GET "/widgets/by_name/{name}" -> Ops.GetWidget
-    route GET "/gadgets/one/{gadgetId}" -> Ops.GetGadget
+    route GET "/widgets/by_name/{name}" send Ops.GetWidget
+    route GET "/gadgets/one/{gadgetId}" send Ops.GetGadget
   }
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }

@@ -57,8 +57,9 @@ system TemporalShop {
       }
       // column-side: an interval added to a datetime COLUMN, pushed to SQL
       criterion InvoicesOverdueBy(q: datetime) of Invoice = this.dueDate + days(30) < q
-      queryHandler ListInvoicesOverdueBy(q: datetime): Invoice[] {
-        let r = Invoice.all(InvoicesOverdueBy(q))
+      query ListInvoicesOverdueBy { q: datetime }
+      queryHandler ListInvoicesOverdueBy(request: ListInvoicesOverdueBy): Invoice[] {
+        let r = Invoice.all(InvoicesOverdueBy(request.q))
         return r
       }
       // column-side with a bound parameter inside the interval
@@ -66,21 +67,23 @@ system TemporalShop {
       // VALUE-side: the interval is added to the bound comparand, not the
       // column, so it lowers on the fragment side of the predicate instead
       criterion InvoicesDueBefore(q: datetime) of Invoice = this.dueDate < q + days(2)
-      queryHandler ListInvoicesDueBefore(q: datetime): Invoice[] {
-        let r = Invoice.all(InvoicesDueBefore(q))
+      query ListInvoicesDueBefore { q: datetime }
+      queryHandler ListInvoicesDueBefore(request: ListInvoicesDueBefore): Invoice[] {
+        let r = Invoice.all(InvoicesDueBefore(request.q))
         return r
       }
       // the same column-side predicate again, but through the criterion
-      queryHandler ListOverdueAt(q: datetime): Invoice[] {
-        let r = Invoice.all(OverdueAt(q))
+      query ListOverdueAt { q: datetime }
+      queryHandler ListOverdueAt(request: ListOverdueAt): Invoice[] {
+        let r = Invoice.all(OverdueAt(request.q))
         return r
       }
     }
   }
   api BillingApi has routes(of: Billing) {
-    route GET "/invoices/overdue_by/{q}" -> Invoicing.ListInvoicesOverdueBy
-    route GET "/invoices/due_before/{q}" -> Invoicing.ListInvoicesDueBefore
-    route GET "/invoices/overdue_via/{q}" -> Invoicing.ListOverdueAt
+    route GET "/invoices/overdue_by/{q}" send Invoicing.ListInvoicesOverdueBy
+    route GET "/invoices/due_before/{q}" send Invoicing.ListInvoicesDueBefore
+    route GET "/invoices/overdue_via/{q}" send Invoicing.ListOverdueAt
   }
   storage primary { type: postgres }
   resource invoiceState { for: Invoicing, kind: state, use: primary, index: [Invoice.dueDate] }

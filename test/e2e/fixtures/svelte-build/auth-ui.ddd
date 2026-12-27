@@ -43,12 +43,14 @@ system Helpdesk {
     auth: required
   }
 
-  ui WebApp has scaffold(subdomains: [Support], api: [SupportApi]) { framework: svelte }
+  ui WebApp { framework: svelte
+    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
+  }
   deployable web {
     platform: web
     design: shadcnSvelte
     targets: api
-    ui: WebApp { SupportApi: api }
+    ui: WebApp
     port: 3001
     auth: ui
   }

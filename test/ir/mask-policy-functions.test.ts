@@ -46,7 +46,7 @@ async function built(context: string, members = "") {
 }
 
 const answer = (call: string) =>
-  `queryHandler H(p: P id): bool { let e = P.get(p)  return ${call} }`;
+  `query H { p: P id }  queryHandler H(q: H): bool { let e = P.get(q.p)  return ${call} }`;
 
 describe("a policy function on a masked value", () => {
   it.each([
@@ -55,8 +55,8 @@ describe("a policy function on a masked value", () => {
     ["an answer, reading the field in its own body", answer("Whole(e)")],
     [
       "a declared error",
-      `commandHandler H(p: P id): int or Low {
-         let e = P.get(p)  if e.name == "" { fail Low { why: Over(e.pay) } }  return 1 }`,
+      `command H { p: P id }  commandHandler H(cmd: H): int or Low {
+         let e = P.get(cmd.p)  if e.name == "" { fail Low { why: Over(e.pay) } }  return 1 }`,
     ],
   ])("is refused in %s", async (_, context) => {
     expect((await built(context)).refused).toEqual(["loom.mask-flow"]);
@@ -109,7 +109,8 @@ describe("a policy function on a masked value", () => {
 
   it("gates a read whose criterion calls it", async () => {
     const read = (body: string) => `criterion K() of P = ${body}
-      queryHandler H(): P[] { let r = P.all(K())  return r }`;
+      query H { }
+      queryHandler H(q: H): P[] { let r = P.all(K())  return r }`;
     const gate = async (body: string) =>
       (await built(read(body))).ctx.queryHandlers!.find((h) => h.name === "H")!.statements[0]!.kind;
     expect(await gate("Over(this.pay)")).toBe("requires");

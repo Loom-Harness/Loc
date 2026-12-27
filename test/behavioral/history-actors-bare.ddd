@@ -22,12 +22,14 @@ system HistoryActorsBare {
         note: string? mask unless currentUser.staff == true
       }
       criterion About(row: string) of AuditEntry = targetId == row
-      queryHandler AuditAbout(row: string): AuditEntryResponse[] {
-        let es = AuditEntries.all(About(row))
+      query AuditAbout { row: string }
+      queryHandler AuditAbout(q: AuditAbout): AuditEntryResponse[] {
+        let es = AuditEntries.all(About(q.row))
         return es
       }
-      queryHandler AccountTrail(account: Account id): AuditEntry paged {
-        let h = Account.history(account)
+      query AccountTrail { account: Account id }
+      queryHandler AccountTrail(q: AccountTrail): AuditEntry paged {
+        let h = Account.history(q.account)
         return h
       }
 
@@ -45,8 +47,8 @@ system HistoryActorsBare {
     }
   }
   api PeopleApi has routes(of: Core) {
-    route GET "/accounts/{account}/trail" -> People.AccountTrail
-    route GET "/audit/about/{row}" -> People.AuditAbout
+    route GET "/accounts/{account}/trail" send People.AccountTrail
+    route GET "/audit/about/{row}" send People.AuditAbout
   }
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }

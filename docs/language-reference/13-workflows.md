@@ -499,7 +499,7 @@ def respond_entry(conn, {:error, {:variant, "PaymentDeclined", data}}),
 ```
 ::: end
 
-A `commandHandler` / `queryHandler` answers the same way (`commandHandler Charge(account: Account id, amt: int): Account or PaymentDeclined { … match r { int left => { return a } Insufficient e => { fail PaymentDeclined { … } } } }` answers `{"type": "Account", "id": …, "owner": …, "balance": …, "version": …}` at 200), and a correlated create may answer its own instance state: `create(account: Account id, amt: int): Hold or PaymentDeclined { holdOf := account … int left => { return this } … }` answers `{"type": "Hold", "holdOf": …, "amount": …}`.  The corpus case `workflow-expected-failure` drives all of it over the wire.
+A `commandHandler` / `queryHandler` answers the same way (`command Charge { account: Account id  amt: int }  commandHandler Charge(cmd: Charge): Account or PaymentDeclined { … match r { int left => { return a } Insufficient e => { fail PaymentDeclined { … } } } }` answers `{"type": "Account", "id": …, "owner": …, "balance": …, "version": …}` at 200), and a correlated create may answer its own instance state: `create(account: Account id, amt: int): Hold or PaymentDeclined { holdOf := account … int left => { return this } … }` answers `{"type": "Hold", "holdOf": …, "amount": …}`.  The corpus case `workflow-expected-failure` drives all of it over the wire.
 
 ## Body vocabulary
 
@@ -524,8 +524,9 @@ A `commandHandler` / `queryHandler` body draws from the same set, minus own-stat
 A `queryHandler` body also reads a workflow's running instances: `W.instance(k)` binds the one keyed by `k` (its correlation field), with the instance route's 404 when there is none. The handler calls the same reader the `GET /workflows/<w>/instances[/{id}]` routes call, and the workflow's instance gate (`workflow W requires …`) runs first. The read is refused in a `commandHandler` or a workflow body (`loom.instance-read-placement`) and on a workflow that keeps no instance rows (`loom.instance-read-unobservable`).
 
 ```ddd
-queryHandler FulfillmentAttempts(orderId: Order id): int {
-  let one = OrderFulfillment.instance(orderId)
+query FulfillmentAttempts { orderId: Order id }
+queryHandler FulfillmentAttempts(q: FulfillmentAttempts): int {
+  let one = OrderFulfillment.instance(q.orderId)
   return one.attempts * 10
 }
 ```
@@ -569,7 +570,8 @@ with {:ok, one} <- (case Fulfillment.WorkflowInstanceReads.order_fulfillment_ins
 A handler that answers the rows themselves answers them a page at a time: it is declared `: T paged` (`<W>Instance` for the instances of `W`, a record `has handlers` declares), its body is the read and its `return`, and its route takes `?page=` (from 1) and `?pageSize=` (20 unless given). The rows come in the order of the correlation key, and `total` counts all of them.
 
 ```ddd
-queryHandler Fulfillments(): OrderFulfillmentInstance paged {
+query Fulfillments { }
+queryHandler Fulfillments(q: Fulfillments): OrderFulfillmentInstance paged {
   let r = OrderFulfillment.instances()
   return r
 }
@@ -588,7 +590,8 @@ A query-time projection (computed per read, no `on(e)` folds) is read the same w
 
 ```ddd
 projection Cheap { from Item where cost < 10 }
-queryHandler ListCheap(): Cheap paged { let r = Cheap.all()  return r }
+query ListCheap { }
+queryHandler ListCheap(q: ListCheap): Cheap paged { let r = Cheap.all()  return r }
 ```
 
 ```ts
@@ -597,8 +600,9 @@ const r = await readQueryCheap(work);
 ```
 
 ```ddd
-queryHandler BoardRow(accountId: Account id): AccountBoard {
-  let one = AccountBoard.get(accountId)
+query BoardRow { accountId: Account id }
+queryHandler BoardRow(q: BoardRow): AccountBoard {
+  let one = AccountBoard.get(q.accountId)
   return one
 }
 ```
@@ -726,7 +730,8 @@ Every `Agg` above is an aggregate of the workflow's **own context**. Reading ano
 **A repository read inside an expression runs as a `let` ahead of its statement.** Every read form above is spelled `let x = Agg.…`, and that binding is what the backend instantiates the repository for. The same read written inside another expression — a `return` value, a `precondition`, an `emit` field, a `for` iterable, another read's argument — is lowered as exactly that binding, hoisted ahead of the statement, in evaluation order. This holds in workflow bodies and in `commandHandler` / `queryHandler` bodies alike:
 
 ```ddd
-queryHandler CountBig(n: int): int { return Item.all(Big(n)).count }
+query CountBig { n: int }
+queryHandler CountBig(q: CountBig): int { return Item.all(Big(q.n)).count }
 ```
 
 ```ts
@@ -1358,6 +1363,35 @@ public void transferCredit(TransferCreditRequest request) {
 ```
 ::: end
 
+### Two requests that change the same rows
+
+On node a handler that changes two or more loaded rows writes them in the order of their ids, whatever order the body names them in. Two requests that name the same rows in opposite order then wait for each other instead of deadlocking. The rows it creates are inserted first. Their events go out first too, and those of the changed rows follow, each in the body's order.
+
+```ddd
+commandHandler Swap(cmd: Swap) {
+  let x = Wallet.get(cmd.a)
+  let y = Wallet.get(cmd.b)
+  x.put(0 - cmd.n)
+  y.put(cmd.n)
+}
+```
+
+```ts
+// node — ledger/dispatch.ts
+await wallets.saveAll([changedX, changedY]);
+```
+
+These can still deadlock:
+
+- a loop that saves a row in each turn;
+- a save in the middle of a body;
+- one transaction over several sent commands;
+- rows of an aggregate with a `unique` key, which keep the body's order because one row may take the value another gives up.
+
+When Postgres refuses a transaction, because of a deadlock or because it could not be serialized, the request answers 409 with the code `problem.concurrent-write`. Nothing of that transaction is stored and node does not repeat it: the client may send the request again as it is. If the body may already have sent a mail, changed a stored file, queued a job, called another service, run `extern` code or sent a command that committed in another database, the `detail` names that instead of saying that the request can be sent again. An api call to another deployable that answers this 409 is not tried again: it fails the calling body.
+
+<!-- gate: `test/behavioral/save-order.mjs`, `test/behavioral/api-call-steps.mjs`, `test/ir/plan/save-order.test.ts` -->
+
 ## Resource consumption
 
 `objectStore` / `queue` / `api` / `mailer` resources are *used*, not persisted to. A workflow calls them through an **ambient handle** (the resource name, in scope like `currentUser`) and a closed per-kind verb vocabulary — `objectStore`: `put` / `get` / `list` / `signedUrl` / `delete`; `queue`: `enqueue` / `publish`; `api`: `get` / `post`; `mailer`: `send(to, subject, body)`. The verbs are legal in a **workflow body and a `commandHandler` / `queryHandler` body, and nowhere else** — an aggregate `operation`, an invariant, a `derived`, any `function` (a workflow's included), a handler's `return` value, a repository filter, and a `domainService` operation are all `loom.resource-op-outside-workflow` (only the application-layer render sites have the client in scope; a projection fold is `loom.projection-fold-impure`). They are capability-gated against the bound sourceType (an unknown verb is `loom.resource-verb-invalid`), the deployable hosting the body must list the resource in its `dataSources:` (else `loom.resource-op-unlisted`), and they are legal inside a transaction; a call whose effect cannot roll back with the DB is named by the advisory `loom.effect-in-transaction` ([`../resources.md`](../resources.md#resource-calls-inside-a-transaction)).
@@ -1407,7 +1441,7 @@ public void archiveOrder(ArchiveOrderRequest request) {
 
 The dev `docker-compose` gains a sidecar per object-store / queue / smtp-mailer storage (MinIO for `s3`, `rabbitmq`, **Mailpit** for `smtp`); deployables with no such resource are byte-identical. See [`../resources.md`](../resources.md) for the kind × verb × backend matrix and interface selection.
 
-A `queryHandler` may read through a resource but not change one: an effect verb, or a port `effect`, there is the error `loom.effect-in-query`. The `loom.effect-in-transaction` hint fires in a `create` and an `on` block as in a command handler. A port is called the same way as a resource verb ([Externs](21-externs.md#port-and-adapter)).
+A `queryHandler` may read through a resource but not change one: an effect verb, or a port `effect`, there is the error `loom.effect-in-query`. The `loom.effect-in-transaction` hint fires in a `create` and an `on` block as in a command handler: for any effect that runs before the block's commit, whether or not the workflow is `transactional`. A block that writes nothing gets none. A port is called the same way as a resource verb ([Externs](21-externs.md#port-and-adapter)).
 
 `<queue>.stats()` answers `{ depth, consumers }`, and `policy { read <resource> requires … }` gates it and the other read verbs; a gated resource is read from a handler only ([`../resources.md`](../resources.md#reading-a-queues-counters-and-a-stores-keys)).
 
