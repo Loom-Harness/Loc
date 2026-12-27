@@ -168,6 +168,7 @@ export function buildExplicitRoutesFile(
           : undefined,
         sentRecords,
         databaseOf(ctx.name),
+        contexts,
       ),
     );
   }

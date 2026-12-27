@@ -403,7 +403,7 @@ function validateLoomModelIn(
     // `targets:`, so a ui whose api handles fan out across several is refused
     // rather than emitted half-wired.
     // …and a page reading an aggregate the `targets:` backend does not serve
-    // (typically a `scaffold(subdomains: …)` selecting an unserved subdomain)
+    // (typically a `pages(of: …)` selecting an unserved subdomain)
     // is refused here rather than failing on a generated page.
     validateUiReadsServed(sys, diags);
     validatePageCalls(sys, diags);
@@ -681,7 +681,7 @@ function validateLoomModelIn(
   validateSensitiveCommandResults(loom, diags);
   validateSensitivityCatalogue(loom, diags);
   // Explicit transport bindings (unfoldable-api-derivation.md, Layer 4): every
-  // `route ... -> Context.Handler` target must resolve.  Whole-model (routes are
+  // `route … send Context.Record` must reach one handler.  Whole-model (routes are
   // system-level, their targets cross-context).
   validateRoutes(loom, diags);
   validateApiHttpStatuses(loom, diags);

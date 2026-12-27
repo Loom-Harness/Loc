@@ -36,19 +36,21 @@ system PagedHistory {
         pin: string mask unless currentUser.permissions.contains(permissions.manage)
         create(label: string, pin: string) { label := label  pin := pin }
       }
-      queryHandler SlipTrail(id: Slip id): AuditEntry paged {
-        let h = Slip.history(id)
+      query SlipTrail { id: Slip id }
+      queryHandler SlipTrail(q: SlipTrail): AuditEntry paged {
+        let h = Slip.history(q.id)
         return h
       }
-      queryHandler OrderTrail(id: Order id): AuditEntry paged {
-        let h = Order.history(id)
+      query OrderTrail { id: Order id }
+      queryHandler OrderTrail(q: OrderTrail): AuditEntry paged {
+        let h = Order.history(q.id)
         return h
       }
     }
   }
   api SalesApi has routes(of: Ops) {
-    route GET "/orders/{id}/trail" -> Ordering.OrderTrail
-    route GET "/slips/{id}/trail" -> Ordering.SlipTrail
+    route GET "/orders/{id}/trail" send Ordering.OrderTrail
+    route GET "/slips/{id}/trail" send Ordering.SlipTrail
   }
   storage primary { type: postgres }
   resource state { for: Ordering, kind: state, use: primary }

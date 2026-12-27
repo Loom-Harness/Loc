@@ -36,7 +36,7 @@ test("mui@v7 preview boots without runtime errors", async ({ page }) => {
   });
 
   await page.goto("/");
-  await startFromExample(page, /MUI v7 · aggregate-CRUD storybook/);
+  await startFromExample(page, /MUI v7 · component storybook/);
 
   if (!(await browserCanReachNetwork(page))) {
     test.skip(
@@ -64,7 +64,7 @@ test("mui@v7 preview boots without runtime errors", async ({ page }) => {
   const iframe = page.frameLocator('[data-testid="preview-iframe"]');
 
   try {
-    await expect(iframe.getByText(/Welcome/i).first()).toBeVisible({
+    await expect(iframe.getByText("Loom UI Storybook").first()).toBeVisible({
       timeout: 60_000,
     });
   } catch (e) {

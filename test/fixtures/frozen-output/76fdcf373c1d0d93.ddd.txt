@@ -6,20 +6,26 @@ system S {
       operation bump(by: int) { n := n + by }
     }
     criterion NonNegative of Order = this.n >= 0
-    queryHandler FetchOrder(orderId: Order id): Order { let o = Order.get(orderId) return o }
-    queryHandler All(): Order[] { let r = Order.all(NonNegative()) return r }
-    commandHandler Bump(orderId: Order id, by: int, extra: string) { let o = Order.get(orderId)  o.bump(by) }
-    commandHandler Update(orderId: Order id) { let o = Order.get(orderId)  o.bump(1) }
-    commandHandler RemoveOrder(orderId: Order id, why: string) { let o = Order.get(orderId)  Order.remove(o) }
-    commandHandler PlaceOrder(code: string, n: int): Order id { let o = Order.create(code: code, n: n) return o.id }
+    query FetchOrder { orderId: Order id }
+    queryHandler FetchOrder(q: FetchOrder): Order { let o = Order.get(q.orderId) return o }
+    query All { }
+    queryHandler All(q: All): Order[] { let r = Order.all(NonNegative()) return r }
+    command Bump { orderId: Order id  by: int  extra: string }
+    commandHandler Bump(cmd: Bump) { let o = Order.get(cmd.orderId)  o.bump(cmd.by) }
+    command Update { orderId: Order id }
+    commandHandler Update(cmd: Update) { let o = Order.get(cmd.orderId)  o.bump(1) }
+    command RemoveOrder { orderId: Order id  why: string }
+    commandHandler RemoveOrder(cmd: RemoveOrder) { let o = Order.get(cmd.orderId)  Order.remove(o) }
+    command PlaceOrder { code: string  n: int }
+    commandHandler PlaceOrder(cmd: PlaceOrder): Order id { let o = Order.create(code: cmd.code, n: cmd.n) return o.id }
   }}
   api A has routes(of: D) {
-    route GET "/x/{orderId}" -> Shop.FetchOrder
-    route GET "/all2" -> Shop.All
-    route POST "/b/{orderId}" -> Shop.Bump
-    route POST "/u/{orderId}" -> Shop.Update
-    route POST "/d/{orderId}" -> Shop.RemoveOrder
-    route POST "/c" -> Shop.PlaceOrder
+    route GET "/x/{orderId}" send Shop.FetchOrder
+    route GET "/all2" send Shop.All
+    route POST "/b/{orderId}" send Shop.Bump
+    route POST "/u/{orderId}" send Shop.Update
+    route POST "/d/{orderId}" send Shop.RemoveOrder
+    route POST "/c" send Shop.PlaceOrder
   }
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }

@@ -5,8 +5,8 @@
 // shell).  The page surface is documented in docs/page-metamodel.md.
 //
 // Shown:
-//   1. `has scaffold(..., api: [SalesApi])`   — List / New / Detail pages for aggregates,
-//                               plus a Form page for the placeOrder workflow
+//   1. `has pages(of: [SalesApi]), home` — List / New / Detail pages for every aggregate
+//                               the api routes, plus a Form page for the placeOrder workflow
 //   2. `component`            — a typed region tree with instance actions
 //   3. a query page           — QueryView over a repository read
 //   4. a wizard by composition — `state` + `action` + `match`, no wizard keyword
@@ -76,7 +76,7 @@ system SalesAdminApp {
 
   api SalesApi has routes(of: Sales)
 
-  ui SalesAdmin has scaffold(aggregates: [Customer, Product], workflows: [placeOrder], api: [SalesApi]) {
+  ui SalesAdmin has pages(of: [SalesApi]), home {
     // ── 2. Reusable component ──────────────────────────────────────
     // A typed function from params to a body.  No route, no menu.
     component OrderPanel(order: Order) {
@@ -92,20 +92,21 @@ system SalesAdminApp {
     // ── 3. A query page ────────────────────────────────────────────
     // Orders list with the panel mounted per row.
     page OrderConsole {
-      route: "/orders"
-      title: "Orders"
+      route: "/orders/console"
+      title: "Order console"
       body: QueryView {
-        of: SalesApi.Order.all,
+        of: SalesApi.listOrders(page: 1, pageSize: 50),
+        paged: true,
         loading: Loader {},
         empty: Empty { "No orders yet" },
-        data: rows => Stack { For { each: rows, o => OrderPanel(order: o) } }
+        data: rows => Stack { For { each: rows.items, o => OrderPanel(order: o) } }
       }
     }
 
     // ── 4. Wizard via composition ──────────────────────────────────
     // `step` drives the body `match`; no special wizard machinery.
     page PlaceOrderWizard {
-      route: "/orders/new"
+      route: "/orders/place"
       title: "New order"
       state { step: int = 0 }
       action toReview() { step := 1 }
@@ -113,7 +114,7 @@ system SalesAdminApp {
       action done() { toast("Order placed") navigate(Home) }
       body: Stack { match {
         step == 0 => Stack {
-          WorkflowForm { runs: placeOrder },
+          WorkflowForm { SalesApi.startPlaceOrder },
           Button { "Review", onClick: toReview }
         }
         step == 1 => Stack {
@@ -132,11 +133,12 @@ system SalesAdminApp {
       body: Stack {
         Heading { "Sales dashboard", level: 1 },
         QueryView {
-          of: SalesApi.Order.all,
+          of: SalesApi.listOrders(page: 1, pageSize: 1),
+          paged: true,
           loading: Loader {},
           empty: Empty { "No orders yet" },
           data: rows => Grid {
-            Card { Stat { "Orders", rows.count } }
+            Card { Stat { "Orders", rows.total } }
           }
         }
       }
@@ -165,7 +167,7 @@ system SalesAdminApp {
 
   deployable webApp {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     ui: SalesAdmin { SalesApi: api }
     port: 3001

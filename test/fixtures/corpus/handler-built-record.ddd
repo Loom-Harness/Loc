@@ -11,20 +11,22 @@ system HandlerBuiltRecord {
         open: bool = true
       }
 
-      queryHandler BadgeOf(id: Ticket id): TicketBadge {
-        let t = Ticket.get(id)
+      query BadgeOf { id: Ticket id }
+      queryHandler BadgeOf(q: BadgeOf): TicketBadge {
+        let t = Ticket.get(q.id)
         return TicketBadge { label: "#" + t.title, open: t.open }
       }
-      queryHandler SummaryOf(id: Ticket id): TicketSummary {
-        let t = Ticket.get(id)
+      query SummaryOf { id: Ticket id }
+      queryHandler SummaryOf(q: SummaryOf): TicketSummary {
+        let t = Ticket.get(q.id)
         return TicketSummary { title: t.title, words: 2 }
       }
     }
   }
 
   api DeskApi has routes(of: Desk) {
-    route GET "/tickets/{id}/badge" -> Support.BadgeOf
-    route GET "/tickets/{id}/summary" -> Support.SummaryOf
+    route GET "/tickets/{id}/badge" send Support.BadgeOf
+    route GET "/tickets/{id}/summary" send Support.SummaryOf
   }
   storage primary { type: postgres }
   resource supportState { for: Support, kind: state, use: primary }

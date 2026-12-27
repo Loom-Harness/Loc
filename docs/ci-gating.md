@@ -162,7 +162,7 @@ At ~300 jobs a merge that repeat was the largest single consumer of the runner p
 The cost is detection latency for one class of break: two PRs that are green
 apart and red together, in a leg the queue does not run, now surfaces at the
 next nightly instead of about an hour after the second merge. Either way it
-surfaces on `main`; `ci-red-alarm` opens the issue, and `flake-budget` reads
+surfaces on `main`; `ci-red-alarm` opens the issue (one for the reference pair, one for frozen targets), and `flake-budget` reads
 both the nightly runs and each queue leg's `merge_group` runs.
 
 `merge-queue-readiness.test.ts` → "post-merge net" pins it: `push: main`
@@ -372,6 +372,12 @@ and only when waiting is cheap:
   on a *specific* future dispatch — only on the one it is already running in.
   Cost is bounded by the SHA-keyed concurrency group (one watcher per SHA) and
   by the budget; median observed tail is ~1 minute.
+
+**Green check runs are not yet a green SHA.** GitHub creates a job's check run only once
+its `needs` have finished, so between a small first job and the real ones behind it a
+workflow shows nothing pending. Before the answer may be success, `pr-gate` therefore
+waits until every other workflow run on the SHA has finished, and then reads the check
+runs once more (`readSnapshot` in `scripts/pr-gate.mjs`).
 
 ### Why the gate parked, measured once (2026-09-10)
 
@@ -1238,11 +1244,11 @@ fits any sane budget. **A leg that is slow is a different problem from a leg
 that is tight-budgeted, and it wants a different fix** — the budget stops the
 bleeding, cutting the runtime is the repair.
 
-### The 2026-12-16 node shard split (current for node)
+### The node shard split (current for node)
 
 The node leg ran its 286 cases strictly serially for ~30 minutes (median ~34
-minutes a job, 6 queue runs a day killed at the 40m cap). It now runs as four
-matrix shards (`behavioral (shard i/4)`), each a round-robin quarter of the
+minutes a job, 6 queue runs a day killed at the 40m cap). It runs as six
+matrix shards (`behavioral (shard i/6)`), each a round-robin sixth of the
 name-sorted case list, behind one rollup check, `behavioral-passed`. The
 per-shard cap is the owner's 60m; it carries no measured p95 yet, so it sits in
 the ratchet's owner-set list until `ci-budget-report.mjs` has uncensored shard
@@ -1401,9 +1407,10 @@ separate mission.
 - **`workflow-lint.yml`** — validates every workflow file parses (YAML) and
   runs actionlint, on any `.github/workflows/**` change. Catches the
   `startup_failure` class (the dapper bug) on the PR.
-- **`ci-red-alarm.yml`** — `workflow_run` notifier; opens/updates a single
-  `ci-red`-labelled tracking issue when a monitored gate concludes `failure`
-  on `main`. The red signal that was missing. Add a workflow's `name:` to its
+- **`ci-red-alarm.yml`** — `workflow_run` notifier; keeps two tracking
+  issues when a monitored gate concludes `failure` on `main`: `ci-red` for the
+  reference pair and shared code, `ci-red-frozen` for runs where only jobs of
+  frozen targets failed. The failed jobs decide (`scripts/ci-red-alarm.mjs`). The red signal that was missing. Add a workflow's `name:` to its
   list when you add a new main gate.
 
   **Claim the repair before you make it.** The alarm names the breakage but

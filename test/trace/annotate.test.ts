@@ -30,7 +30,7 @@ const AGGREGATE_SPAN: [number, number] = [
   AGGREGATE_LINE_START + "      aggregate Order {".length,
 ];
 
-// Byte span of the `ui SalesUi has scaffold(...)` call site (synthesized —
+// Byte span of the `ui SalesUi has pages(…)` call site (synthesized —
 // content doesn't need to parse, only the byte offsets need to be sane).
 const MACRO_CALL_SPAN: [number, number] = [500, 540];
 

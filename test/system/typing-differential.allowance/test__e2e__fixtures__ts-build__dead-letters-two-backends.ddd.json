@@ -1,3 +1,0 @@
-{
-  "test/e2e/fixtures/ts-build/dead-letters-two-backends.ddd :: ir-differs": {"n": 2, "why": "walker calls of the hand-written pages (`QueryView`, `Text`): a builder call lowers to a record, the pass types it a slot"}
-}

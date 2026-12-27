@@ -1,13 +1,11 @@
 // Feature: state-controlled `Modal { open: <state> }` (a dialog whose
 // visibility is a page `state` bool), distinct from the operation-form modal.
-// See https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/state-controlled-modal.md.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
-import { livePages } from "../../_helpers/live-pages.js";
 
 const SRC = (design: string) =>
-  livePages(`
+  `
 system Acme {
   subdomain Sales {
     context S has handlers {
@@ -15,7 +13,7 @@ system Acme {
     }
   }
   api SalesApi has routes(of: Sales)
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp {
     page Confirm {
       route: "/confirm"
       title: "Confirm"
@@ -33,12 +31,12 @@ system Acme {
   deployable web_app {
     platform: web
     targets: api
-    ui: WebApp { SalesApi: api }
+    ui: WebApp
     port: 5173
     design: ${design}
   }
 }
-`);
+`;
 
 describe("react Modal { open: <state> } — state-controlled dialog", () => {
   it("mantine renders a controlled <Modal opened/onClose> + useState for the flag", async () => {

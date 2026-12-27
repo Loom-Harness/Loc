@@ -151,8 +151,9 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
               function f(${accepted.map((k) => `${k}: int`).join(", ")}): int = this.${accepted[0]}
             }
             criterion ByKw(${accepted[0]}: int) of A = this.${accepted[0]} == ${accepted[0]}
-            queryHandler ListByKw(${accepted[0]}: int): A[] {
-              let r = A.all(ByKw(${accepted[0]}))
+            query ListByKw { ${accepted[0]}: int }
+            queryHandler ListByKw(q: ListByKw): A[] {
+              let r = A.all(ByKw(q.${accepted[0]}))
               return r
             }
           }
@@ -180,8 +181,9 @@ describe("python: a keyword-named repository read by a handler", () => {
           context C has handlers {
             aggregate A is optimisticallyConcurrent, has crud { n: int }
             criterion ByN(n: int) of A = this.n == n
-            queryHandler ListByN(n: int): A[] {
-              let r = A.all(ByN(n))
+            query ListByN { n: int }
+            queryHandler ListByN(q: ListByN): A[] {
+              let r = A.all(ByN(q.n))
               return r
             }
           }
@@ -390,12 +392,14 @@ const TS_RESERVED_SRC = `
         }
 
         criterion ThingsByClass(class: string, new: int) of Thing = this.class == class && this.new >= new
-        queryHandler ListByClass(class: string, new: int): Thing[] {
-          let r = Thing.all(ThingsByClass(class, new))
+        query ListByClass { class: string  new: int }
+        queryHandler ListByClass(q: ListByClass): Thing[] {
+          let r = Thing.all(ThingsByClass(q.class, q.new))
           return r
         }
-        queryHandler ListInClass(class: string): Thing[] {
-          let r = Thing.all(InClass(class))
+        query ListInClass { class: string }
+        queryHandler ListInClass(q: ListInClass): Thing[] {
+          let r = Thing.all(InClass(q.class))
           return r
         }
 
@@ -416,11 +420,11 @@ const TS_RESERVED_SRC = `
     }
 
     api CoreApi has routes(of: Core)
-    ui Web has scaffold(subdomains: [Core], api: [CoreApi]) { }
+    ui Web has pages(of: [CoreApi]), home { }
     storage pg { type: postgres }
     resource thingState { for: Things, kind: state, use: pg }
     deployable api { platform: node contexts: [Things] dataSources: [thingState] serves: CoreApi port: 3000 }
-    deployable web { platform: web targets: api ui: Web { CoreApi: api } port: 3001 design: mantine }
+    deployable web { platform: web targets: api ui: Web { CoreApi: api } port: 3001 design: shadcn }
   }
 `;
 
@@ -537,8 +541,9 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
               }
             }
             criterion NotesByTitle(title: string) of Note = this.title == title
-            queryHandler ListByTitle(title: string): Note[] {
-              let r = Note.all(NotesByTitle(title))
+            query ListByTitle { title: string }
+            queryHandler ListByTitle(q: ListByTitle): Note[] {
+              let r = Note.all(NotesByTitle(q.title))
               return r
             }
           }

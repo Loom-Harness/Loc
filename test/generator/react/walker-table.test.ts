@@ -3,7 +3,7 @@
 // Surface:
 //
 //   Table {
-//     rows: SalesApi.Order.all,
+//     rows: rows.items,
 //     Column { "ID", o => o.id },
 //     Column { "Status", o => Badge { o.status } },
 //     onRowClick: o => /* … */,
@@ -21,34 +21,28 @@
 //      emit JSX in the cell.
 //   3. Accessor lambdas with member-access bodies (`o => o.id`)
 //      emit `{row.id}` in the cell.
-//   4. `rows:` named arg drives the data source — any expression,
-//      including a hook-eligible api ref (`SalesApi.Order.all`).
+//   4. `rows:` named arg drives the data source — here the rows a
+//      `QueryView` over `SalesApi.listOrder()` binds.
 //   5. `testid:` lands on the root <Table>.
 //   6. `onRowClick: o => …` lambdas wire to the row's onClick.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const buildAndGenerate = generateSystemFiles;
-
-describe("Table primitive", () => {
-  it("emits a Mantine table with headers, body map and member-access cells", async () => {
-    const files = await buildAndGenerate(`
+/** The page around `table`, whose `rows` are the read's. */
+async function ordersPage(table: string): Promise<string> {
+  const files = await generateSystemFiles(`
       system S {
         api SalesApi has routes(of: Sales)
         subdomain Sales {
           context C has handlers {
-            aggregate Order is optimisticallyConcurrent { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string  status: string }
           }
         }
         ui WebApp {
           page Orders {
             route: "/orders"
-            body:  Table {
-              rows:  SalesApi.Order.all,
-              Column { "ID",     o => o.id },
-              Column { "Status", o => o.customerId }
-            }
+            body:  QueryView { of: SalesApi.listOrder(), paged: true, data: rows => ${table} }
           }
         }
         storage loomDb { type: postgres }
@@ -56,165 +50,67 @@ describe("Table primitive", () => {
         deployable api { platform: node, contexts: [C], dataSources: [cState], serves: SalesApi, port: 3000 }
         deployable web {
           platform: web
-          design: mantine
+          design: shadcn
           targets: api
           ui: WebApp { SalesApi: api }
           port: 3001
         }
       }
     `);
-    const tsx = files.get("web/src/pages/orders.tsx")!;
-    expect(tsx).toBeDefined();
-    expect(tsx).toMatch(/import \{[^}]*\bTable\b[^}]*\} from "@mantine\/core"/);
-    expect(tsx).toMatch(/<Table\.Thead>/);
+  const tsx = files.get("web/src/pages/orders.tsx");
+  if (tsx === undefined) throw new Error("no orders page emitted");
+  return tsx;
+}
+
+describe("Table primitive", () => {
+  it("emits a table with headers, body map and member-access cells", async () => {
+    const tsx = await ordersPage(`Table {
+      rows: rows.items,
+      Column { "ID",     o => o.id },
+      Column { "Status", o => o.customerId }
+    }`);
+    expect(tsx).toMatch(/import \{[^}]*\bTable\b[^}]*\} from "@\/components\/ui\/table"/);
+    expect(tsx).toMatch(/<TableHeader>/);
     expect(tsx).toMatch(
-      /<Table\.Th>\{t\("\w+\.page\.\w+\.columnHeader\.\w+", "ID"\)\}<\/Table\.Th>/,
+      /<TableHead>\{t\("\w+\.page\.\w+\.columnHeader\.\w+", "ID"\)\}<\/TableHead>/,
     );
     expect(tsx).toMatch(
-      /<Table\.Th>\{t\("\w+\.page\.\w+\.columnHeader\.\w+", "Status"\)\}<\/Table\.Th>/,
+      /<TableHead>\{t\("\w+\.page\.\w+\.columnHeader\.\w+", "Status"\)\}<\/TableHead>/,
     );
-    expect(tsx).toMatch(/<Table\.Tbody>/);
-    // The auto-injected hook for `SalesApi.Order.all` becomes a local
-    // `orderAll` (or similar); we just check that some hook variable
-    // is being .map'd over.
-    expect(tsx).toMatch(/\.map\(\(row\) => \(/);
-    expect(tsx).toMatch(/<Table\.Tr key=\{ row\.id \}>/);
-    expect(tsx).toMatch(/<Table\.Td>\{row\.id\}<\/Table\.Td>/);
-    expect(tsx).toMatch(/<Table\.Td>\{row\.customerId\}<\/Table\.Td>/);
+    expect(tsx).toMatch(/<TableBody>/);
+    // The rows are the read's page of items.
+    expect(tsx).toMatch(/\{ order\.data\.items\.map\(\(row\) => \(/);
+    expect(tsx).toMatch(/<TableRow key=\{ row\.id \}>/);
+    expect(tsx).toMatch(/<TableCell>\{row\.id\}<\/TableCell>/);
+    expect(tsx).toMatch(/<TableCell>\{row\.customerId\}<\/TableCell>/);
   });
 
   it("declares the `idx` lambda param only when keyExpr references it", async () => {
-    const files = await buildAndGenerate(`
-      system S {
-        api SalesApi has routes(of: Sales)
-        subdomain Sales {
-          context C has handlers {
-            aggregate Order is optimisticallyConcurrent { customerId: string }
-          }
-        }
-        ui WebApp {
-          page Orders {
-            route: "/orders"
-            body:  Table {
-              rows:  SalesApi.Order.all,
-              keyExpr: "idx",
-              Column { "Customer", o => o.customerId }
-            }
-          }
-        }
-        storage loomDb { type: postgres }
-        resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
-      }
-    `);
-    const tsx = files.get("web/src/pages/orders.tsx")!;
+    const tsx = await ordersPage(
+      `Table { rows: rows.items, keyExpr: "idx", Column { "Customer", o => o.customerId } }`,
+    );
     expect(tsx).toMatch(/\.map\(\(row, idx\) => \(/);
-    expect(tsx).toMatch(/<Table\.Tr key=\{ idx \}>/);
+    expect(tsx).toMatch(/<TableRow key=\{ idx \}>/);
   });
 
   it("primitive-call accessor body (Badge) emits JSX in the cell", async () => {
-    const files = await buildAndGenerate(`
-      system S {
-        api SalesApi has routes(of: Sales)
-        subdomain Sales {
-          context C has handlers {
-            aggregate Order is optimisticallyConcurrent { status: string }
-          }
-        }
-        ui WebApp {
-          page Orders {
-            route: "/orders"
-            body:  Table {
-              rows:  SalesApi.Order.all,
-              Column { "Status", o => Badge { o.status } }
-            }
-          }
-        }
-        storage loomDb { type: postgres }
-        resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], serves: SalesApi, port: 3000 }
-        deployable web {
-          platform: web
-          design: mantine
-          targets: api
-          ui: WebApp { SalesApi: api }
-          port: 3001
-        }
-      }
-    `);
-    const tsx = files.get("web/src/pages/orders.tsx")!;
-    expect(tsx).toBeDefined();
+    const tsx = await ordersPage(
+      `Table { rows: rows.items, Column { "Status", o => Badge { o.status } } }`,
+    );
     // Cell contains a <Badge> with the row's status field.
-    expect(tsx).toMatch(/<Table\.Td><Badge[^>]*>\{row\.status\}<\/Badge><\/Table\.Td>/);
+    expect(tsx).toMatch(/<TableCell><Badge[^>]*>\{row\.status\}<\/Badge><\/TableCell>/);
   });
 
   it("testid: lands on the root <Table>", async () => {
-    const files = await buildAndGenerate(`
-      system S {
-        api SalesApi has routes(of: Sales)
-        subdomain Sales {
-          context C has handlers {
-            aggregate Order is optimisticallyConcurrent { x: int }
-          }
-        }
-        ui WebApp {
-          page Orders {
-            route: "/orders"
-            body:  Table {
-              rows:  SalesApi.Order.all,
-              Column { "ID", o => o.id },
-              testid: "orders-table"
-            }
-          }
-        }
-        storage loomDb { type: postgres }
-        resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], serves: SalesApi, port: 3000 }
-        deployable web {
-          platform: web
-          design: mantine
-          targets: api
-          ui: WebApp { SalesApi: api }
-          port: 3001
-        }
-      }
-    `);
-    const tsx = files.get("web/src/pages/orders.tsx")!;
-    expect(tsx).toBeDefined();
+    const tsx = await ordersPage(
+      `Table { rows: rows.items, Column { "ID", o => o.id }, testid: "orders-table" }`,
+    );
     expect(tsx).toMatch(/<Table[^>]*\bdata-testid="orders-table"/);
   });
 
   it("Table with no Column children renders self-closing (no header / no body)", async () => {
-    const files = await buildAndGenerate(`
-      system S {
-        api SalesApi has routes(of: Sales)
-        subdomain Sales {
-          context C has handlers {
-            aggregate Order is optimisticallyConcurrent { x: int }
-          }
-        }
-        ui WebApp {
-          page Orders {
-            route: "/orders"
-            body:  Table { rows: SalesApi.Order.all }
-          }
-        }
-        storage loomDb { type: postgres }
-        resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], serves: SalesApi, port: 3000 }
-        deployable web {
-          platform: web
-          design: mantine
-          targets: api
-          ui: WebApp { SalesApi: api }
-          port: 3001
-        }
-      }
-    `);
-    const tsx = files.get("web/src/pages/orders.tsx")!;
-    expect(tsx).toBeDefined();
+    const tsx = await ordersPage(`Table { rows: rows.items }`);
     expect(tsx).toMatch(/<Table[^>]*\/>/);
-    expect(tsx).not.toMatch(/<Table\.Thead>/);
+    expect(tsx).not.toMatch(/<TableHeader>/);
   });
 });

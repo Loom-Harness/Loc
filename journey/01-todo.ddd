@@ -1,7 +1,7 @@
 // Stage 1 — the no-code start.
 // A single aggregate, scaffolded UI, one backend + one frontend.
 // This is as small as a real full-stack app gets in Loom: `has crud`
-// gives CRUD operations for free, `has scaffold(..., api: [CoreApi])` builds the whole UI.
+// gives CRUD operations for free, `has pages(of: [CoreApi]), home` builds the whole UI.
 system Todo {
 
   subdomain Core {
@@ -13,7 +13,7 @@ system Todo {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Core], api: [CoreApi]) { }
+  ui WebApp has pages(of: [CoreApi]), home { }
 
   storage primary { type: postgres }
   resource appState { for: Tasks, kind: state, use: primary }
@@ -32,7 +32,7 @@ system Todo {
     targets: api,
     ui: WebApp { CoreApi: api },
     port: 3001,
-    design: mantine
+    design: shadcn
   }
 }
 

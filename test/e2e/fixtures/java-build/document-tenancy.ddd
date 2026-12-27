@@ -25,8 +25,9 @@ system JavaDocTenancy {
         operation deposit(amount: int) { balance := balance + amount }
       }
       criterion AccountsByMinBalance(min: int) of Account = this.balance >= min
-      queryHandler FirstByMinBalance(min: int): Account? {
-        let a = Account.find(AccountsByMinBalance(min))
+      query FirstByMinBalance { min: int }
+      queryHandler FirstByMinBalance(q: FirstByMinBalance): Account? {
+        let a = Account.find(AccountsByMinBalance(q.min))
         return a
       }
     }

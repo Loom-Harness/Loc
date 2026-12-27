@@ -15,19 +15,7 @@
         action toggle() { open := !open }
         body: Card { heading, Stack { Counter(label: "inner"), Button { "t", onClick: toggle } } }
       }
-      page ThingList {
-        route: "/things"
-        state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
-        body: Stack {
-          Panel(heading: "outer"),
-          QueryView { of: Thing.all(pageNum, 20, sortKey, sortDir), paged: true, data: rows => Table {
-            Column { "Name", r => Text { r.name }, sortable: true, field: "name" },
-            Column { "Panel", r => Panel(heading: "in-cell") },
-            rows: rows.items,
-            page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages
-          } }
-        }
-      }
+      page Home { route: "/" body: Heading { "WebApp", level: 1 } }
     }
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }

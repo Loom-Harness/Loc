@@ -17,11 +17,8 @@ system RtFelizShop {
   resource st { for: Fulfillment, kind: state, use: primary }
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp {
-    page Orders {
-      route: "/"
-      body: QueryView { of: FulfillmentApi.Order.all, data: rows => Text { "loaded" } }
-    }
     on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }
+    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
   }
   deployable backend {
     platform: node
@@ -34,7 +31,7 @@ system RtFelizShop {
     platform: feliz
     design: corporate
     targets: backend
-    ui: WebApp { FulfillmentApi: backend }
+    ui: WebApp
     port: 3001
   }
 }

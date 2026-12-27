@@ -148,7 +148,7 @@ system S {
       response TaskResponse { title: string }
     }
   }
-  api TasksApi { route GET "/x" -> C.X }
+  api TasksApi { route GET "/x" send C.X }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ui Web {

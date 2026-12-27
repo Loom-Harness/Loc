@@ -20,9 +20,8 @@ import {
   fontTokensHonoured,
   type ThemeFontToken,
 } from "../../../src/util/theme-fonts.js";
-import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { type ThemeCase, themeCases, themedFixture, uiFiles } from "../../_helpers/theme.js";
+import { type ThemeCase, themeCases, uiFiles } from "../../_helpers/theme.js";
 
 const NAMED: Record<ThemeFontToken, string> = {
   fontFamily: "Inter, system-ui, sans-serif",
@@ -30,6 +29,33 @@ const NAMED: Record<ThemeFontToken, string> = {
 };
 
 const inScope = themeCases().filter((c) => fontTokensHonoured(c.design).length > 0);
+
+/** A static page on `c`'s design under `theme`: a font is the project's, whatever
+ *  its pages hold. */
+function themedApp(c: ThemeCase, theme: Partial<Record<ThemeFontToken, string>>): string {
+  const liveView = c.framework === "phoenixLiveView";
+  const tokens = Object.entries(theme).map(([k, v]) => `    ${k}: "${v}"`);
+  return `
+system Themed {
+  theme {
+${tokens.join("\n")}
+  }
+  subdomain S { context C has handlers { aggregate Item has crud { name: string } } }
+  api ItemApi has routes(of: S)
+  ui WebApp {
+    ${liveView ? "" : `framework: ${c.framework}`}
+    page Home { route: "/" body: Stack { Heading { "Items", level: 1 }, Text { "Welcome" } } }
+  }
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  deployable api {
+    platform: ${liveView ? `elixir design: ${c.pack} ui: WebApp` : "node"}
+    contexts: [C] dataSources: [st] serves: ItemApi port: 3000
+  }
+  ${liveView ? "" : `deployable webApp { platform: web design: ${c.pack} targets: api ui: WebApp port: 3001 }`}
+}
+`;
+}
 
 function packageJson(c: ThemeCase, files: Map<string, string>) {
   const path =
@@ -72,10 +98,7 @@ describe("theme font bundling", () => {
     async (_name, c) => {
       const tokens = fontTokensHonoured(c.design);
       const theme = Object.fromEntries(tokens.map((t) => [t, NAMED[t]]));
-      const files = uiFiles(
-        c,
-        await generateSystemFiles(forReferencePair(themedFixture(c, theme))),
-      );
+      const files = uiFiles(c, await generateSystemFiles(themedApp(c, theme)));
       const pkg = packageJson(c, files);
       // Every claim is collected and asserted once: the list names what is missing.
       const missing: string[] = [];
@@ -114,10 +137,7 @@ describe("theme font bundling", () => {
         fontTokensHonoured(c.design).map((t) => [t, "system-ui, Inter, sans-serif"]),
       );
       for (const theme of [{}, generic]) {
-        const files = uiFiles(
-          c,
-          await generateSystemFiles(forReferencePair(themedFixture(c, theme))),
-        );
+        const files = uiFiles(c, await generateSystemFiles(themedApp(c, theme)));
         // Absence: no file names a Fontsource package, and the LiveView image
         // copies no font files.
         const leaks = [...files]
