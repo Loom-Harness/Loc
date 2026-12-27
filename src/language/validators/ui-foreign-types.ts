@@ -78,7 +78,7 @@ export function checkUiForeignTypes(model: Model, accept: ValidationAcceptor): v
     const ui = AstUtils.getContainerOfType(node, isUi);
     // A root-level component is generated into every frontend.
     const uis = ui ? [ui] : projectNodes(node).filter(isUi).toArray();
-    const unserved = uis
+    const unserved = (namesVariant(node) ? [] : uis)
       .flatMap((u) => uiHosts(u).map((d) => ({ ui: u, deployable: d, backend: backendOf(d) })))
       .find(({ backend }) => !backend.contextRefs.some((c) => c.$refText === context));
     if (unserved) {
@@ -123,6 +123,10 @@ function typeUse(node: AstNode) {
   const [target, other] = contextValueObjects(node);
   return target && !other ? { node, property: "type", target, bare: false } : undefined;
 }
+
+/** The type of a `match` arm names an outcome of the matched value, so whether the backend serves
+ *  it is settled where that value is read or called. */
+const namesVariant = (node: AstNode): boolean => node.$container?.$containerProperty === "varType";
 
 /** The names of the contexts declaring each type name. */
 function contextsByTypeName(model: Model): Map<string, Set<string>> {
