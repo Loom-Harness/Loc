@@ -1,3 +1,5 @@
+version 1
+
 // Every kind of row a handler answers, in every shape an answer can have, each
 // also chosen by a condition: a row that leaves without its serializer shows its
 // hidden fields.

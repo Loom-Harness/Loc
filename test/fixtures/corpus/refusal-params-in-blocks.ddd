@@ -1,3 +1,5 @@
+version 1
+
 // A refusal in a block that works as somebody else carries no `params`, whoever asks
 // (docs/auth.md → `mask unless`): `with currentUser = Payroll` runs as a principal who
 // may read the masked `cost`, `with currentTenant = …` in another tenant.  Neither

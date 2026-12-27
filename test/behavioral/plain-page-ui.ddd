@@ -1,3 +1,5 @@
+version 1
+
 // A page written with no layout of its own must look finished and be operable
 // (`plain-page-ui.mjs`, measured on the built app at 1280 and 390 px).
 //

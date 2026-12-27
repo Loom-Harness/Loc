@@ -1,3 +1,5 @@
+version 1
+
 // shape: two `getById` loads of ONE row inside a command handler are two independent
 // handles over an aggregate with a contained collection — each handle carries
 // its own child graph and the version it read (M-T6.90).

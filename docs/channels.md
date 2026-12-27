@@ -33,6 +33,8 @@ signed-off broker design:
 [`new-plan/archive/missions/M-T4.4-broker-eventing-design.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/new-plan/archive/missions/M-T4.4-broker-eventing-design.md).
 
 ```ddd
+version 1
+
 system Acme {
   subdomain Sales {
     context Orders has handlers {

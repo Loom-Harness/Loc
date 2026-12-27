@@ -1,3 +1,5 @@
+version 1
+
 // A declared `create(…)`'s parameter list IS the `POST /<plural>` request
 // contract (`declaredCreateParamNames`, src/ir/enrich/wire-projection.ts).
 //

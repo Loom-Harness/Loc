@@ -18,6 +18,8 @@
 //     (money ± money, money × decimal), distinct from a Money value object.
 //   • `json` primitive — an opaque blob Loom never looks inside.
 
+version 1
+
 system PersistenceShapes {
 
   subdomain Ledger {

@@ -1,3 +1,5 @@
+version 1
+
 // shape: an aggregate event raised inside a `transactional` workflow whose
 // LATER save fails — the event must not outlive the rollback (banking-eval
 // B-04).

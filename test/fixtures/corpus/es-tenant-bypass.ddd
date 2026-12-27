@@ -1,3 +1,5 @@
+version 1
+
 // A retrieval over a tenant-scoped event-sourced aggregate honours its
 // `ignoring` clause (docs/tenancy.md): `Repo.all(C) ignoring tenantOwned`
 // reads every tenant's streams, and the same read without the clause keeps the

@@ -1,3 +1,5 @@
+version 1
+
 // An api written as `handlers` + `routes`: its routes run explicit
 // handlers.  The observability e2e drives them and expects the log lines and
 // counters a derived route of the same aggregate raises.

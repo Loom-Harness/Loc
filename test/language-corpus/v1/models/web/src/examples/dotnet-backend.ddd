@@ -1,0 +1,112 @@
+// Pure .NET backend — no UI, no React SPA.  A focused look at
+// what the .NET generator produces for a system declaring only
+// `platform: dotnet`: CQRS commands + queries via Mediator,
+// per-aggregate controllers, EF Core configurations, repositories,
+// FluentValidation pipeline, domain exceptions → HTTP responses.
+//
+// Same Sales domain as `sales-system.ddd` (Hono); diff it against
+// `storefront-dotnet.ddd` (.NET + embedded SPA) to see what the .NET
+// generator adds when the system also hosts a React frontend.
+//
+// Files-only in the playground (.NET doesn't boot in-browser).
+
+version 1
+
+system SalesBackend {
+
+  subdomain Sales {
+    context Sales has handlers {
+
+      enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
+
+      event OrderConfirmed { order: Order id, at: datetime }
+
+      aggregate Customer is optimisticallyConcurrent, has crud {
+        name: string check nameIsRequired: name.trim().length > 0
+        email: string
+        invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
+        derived display: string = name
+      }
+
+      aggregate Product is optimisticallyConcurrent, has crud {
+        sku: string check skuIsTooLong: sku.length <= 64
+        price: Money
+        invariant skuIsRequired: sku.trim().length > 0
+        derived display: string = sku
+      }
+
+      aggregate Order is optimisticallyConcurrent, has crud {
+        customerId: Customer id
+        status: OrderStatus
+        placedAt: datetime
+        contains lines: OrderLine[]
+
+        entity OrderLine {
+          productId: Product id
+          quantity: int
+          invariant lineQuantityMustBePositive: quantity > 0
+        }
+
+        invariant confirmedOrderMustHaveLines: lines.count > 0 when status == Confirmed
+
+        function isMutable(): bool = status == Draft
+
+        operation addLine(productId: Product id, qty: int) {
+          precondition orderMustBeDraftToAddLines: isMutable()
+          precondition quantityMustBePositive: qty > 0
+          lines += OrderLine { productId: productId, quantity: qty }
+        }
+
+        operation confirm() {
+          precondition orderMustBeDraftToConfirm: isMutable()
+          precondition orderMustHaveLines: lines.count > 0
+          status := Confirmed
+          emit OrderConfirmed { order: id, at: now() }
+        }
+      }
+
+      criterion CustomersByEmail(email: string) of Customer = this.email == email
+
+
+      criterion OrdersByCustomer(customerId: Customer id) of Order = this.customerId == customerId
+
+      // Transactional workflow — places a single-line order in
+      // one DB transaction.  Mediator runs the FluentValidation
+      // pipeline at the boundary; DomainException maps to 400.
+      workflow placeOrder transactional {
+        create(customerId: Customer id, productId: Product id, quantity: int) {
+          precondition quantityMustBePositive: quantity > 0
+          let customer = Customer.get(customerId)
+          let product = Product.get(productId)
+          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
+          send AddLine { id: order, productId: productId, qty: quantity }
+          send ConfirmOrder { id: order }
+        }
+      }
+    }
+  }
+
+  // Backend only — no `ui:` binding, no React project.  Pair with
+  // a separate frontend deployable in your own .ddd source if you
+  // want a split-deployment topology; or use `storefront-dotnet.ddd`
+  // for the single-container fullstack shape.
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+
+  api SalesApi has routes(of: Sales)
+  deployable api {
+    platform: dotnet
+    contexts: [Sales]
+    dataSources: [salesState]
+    port: 8080
+    serves: SalesApi
+  }
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term Product { plural: Products }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term placeOrder { plural: placeOrders }
+}

@@ -1,3 +1,5 @@
+version 1
+
 // An api without `routes(of:)` is scoped by its own routes.  `ShopApi` lists
 // its routes by hand, so it names no subdomain; its `httpStatus` line must
 // still reach every one of them, the hand-written handler's and the scaffolded

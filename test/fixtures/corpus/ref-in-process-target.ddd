@@ -1,3 +1,5 @@
+version 1
+
 // A reference whose target's reads are evaluated in its repository: an
 // event-sourced aggregate has no table, and a `shape: document` one keeps its
 // scope out of SQL.  The save admits such a reference through the target's

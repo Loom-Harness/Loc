@@ -24,6 +24,8 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 ## Surface
 
 ```ddd
+version 1
+
 system Billder {
   user { id: guid  email: string  tenantId: string  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }

@@ -1,3 +1,5 @@
+version 1
+
 // `ignoring` filter-bypass on the Python/FastAPI+SQLAlchemy backend
 // (named-filter-bypass.md §11).  SQLAlchemy has NO global query filter (the EF
 // Core HasQueryFilter analogue), so the generated repository AND-s each

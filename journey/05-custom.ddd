@@ -6,6 +6,8 @@
 // fully spelled out, nothing is inferred, yet it's still one declarative
 // model.
 
+version 1
+
 // Reusable component: instance-qualified action buttons.  Each `Action` wires a
 // mutation against the operation.  A component declared at file level is visible
 // to every ui.

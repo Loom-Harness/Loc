@@ -1,3 +1,5 @@
+version 1
+
 // State-based named-operation BODY emission on the vanilla foundation.  A
 // non-returning `operation reprice(qty, price) { precondition …; total := … }`
 // now renders its body: the `<op>_<agg>` context fn binds the params it reads,

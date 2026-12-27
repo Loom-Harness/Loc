@@ -10,6 +10,8 @@
 //     `if c, do: <markup>` is not valid HEEx);
 //   - a `For` with an `empty:` arm, and a nested `For`.
 
+version 1
+
 system ControlFlow {
   subdomain Shop {
     context Shop has handlers, pagedHandler(of: OrdersByCode) {

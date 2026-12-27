@@ -9,6 +9,8 @@
 // story per generated page).  The `storybook-<pack>.ddd` files hold this same
 // catalogue in the other React packs.
 
+version 1
+
 system Storybook {
 
   // Visual identity — projected by both packs to their idiom.

@@ -1,3 +1,5 @@
+version 1
+
 // What a visitor of a hand-written page reads when something is missing, down or
 // refused, and in which language (`visitor-ui.mjs`).
 //

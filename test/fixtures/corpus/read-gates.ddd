@@ -1,3 +1,5 @@
+version 1
+
 // Read-side `requires` gates (auth.md) — the three read surfaces that carry one,
 // the compile proof that every backend emits it, and the runtime proof that the
 // emitted guard DENIES.

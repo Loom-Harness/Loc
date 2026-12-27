@@ -1,3 +1,5 @@
+version 1
+
 // The scalar INTRINSIC catalogue (`src/util/intrinsics.ts`, docs/stdlib.md) in
 // the two positions a booted backend can be asked about: IN MEMORY (a derived
 // field, an invariant) and IN SQL (a queryable `find … where`, column side and

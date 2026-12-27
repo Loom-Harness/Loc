@@ -1,3 +1,5 @@
+version 1
+
 // Returning-op body statements on `foundation: vanilla` (exception-less.md, the
 // "Two-regime split" + success-path serialisation tail).  Beyond the return-only
 // `vanilla-returns.ddd`, this exercises the full body vocabulary inside an

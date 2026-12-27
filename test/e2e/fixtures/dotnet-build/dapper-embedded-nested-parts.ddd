@@ -9,6 +9,8 @@
 // its DIRECT parent's id class (`BoxId`), matching the entity `State.ParentId`.
 // Build under `dotnet build /warnaserror`.
 
+version 1
+
 system DapperEmbeddedNestedParts {
   api CartsApi has routes(of: Sales)
 

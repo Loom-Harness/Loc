@@ -1,3 +1,5 @@
+version 1
+
 // A job for every tenant: a timer listener that lists the registry and enters
 // each tenant in turn (docs/tenancy.md → "A job for every tenant").
 //

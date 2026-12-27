@@ -1,3 +1,5 @@
+version 1
+
 // LiveView page-statement coverage on the vanilla (plain Ecto) backend — port
 // of the former page-stmt-coverage fixture.  Named `action`s exercise the
 // StmtIR kinds the HEEx hoisted-handler renderStmt must emit: scalar `+=`/`-=`

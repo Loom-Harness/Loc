@@ -1,0 +1,105 @@
+// Four frontends — a React back office, an Angular operations console, a Vue
+// shop and a SvelteKit kiosk — over one backend, `admin`, so a product created
+// in the back office is listed in the shop and the kiosk.
+//
+// The playground previews every frontend: the picker above the preview
+// switches between them, and each one's API calls go to the backend its
+// `targets:` names.
+
+version 1
+
+system MultiFrontend {
+  user {
+    id: guid
+  }
+
+  auth {
+    enforcement: opt
+    provider: keycloak
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+      audience: "multifrontend-admin"
+    }
+  }
+
+  subdomain Catalog {
+    context Catalog has handlers {
+      aggregate Product is optimisticallyConcurrent, has crud {
+        sku: string check skuIsTooLong: sku.length <= 64
+        name: string check nameIsRequired: name.trim().length > 0
+        invariant skuIsRequired: sku.trim().length > 0
+      }
+    }
+  }
+
+  ui Backoffice {
+    page Home { route: "/" body: Heading { "Back office", level: 1 } }
+  }
+
+  ui Ops {
+    framework: angular
+    page Home { route: "/" body: Heading { "Operations", level: 1 } }
+  }
+
+  ui Shop {
+    framework: vue
+    page Home { route: "/" body: Heading { "Shop", level: 1 } }
+  }
+
+  ui Kiosk {
+    framework: svelte
+    page Home { route: "/" body: Heading { "Kiosk", level: 1 } }
+  }
+
+  storage primary { type: postgres }
+  resource catalogState { for: Catalog, kind: state, use: primary }
+
+  api CatalogApi has routes(of: Catalog)
+  deployable admin {
+    platform: node
+    contexts: [Catalog]
+    dataSources: [catalogState]
+    port: 3000
+    auth: required
+    serves: CatalogApi
+  }
+
+  deployable backoffice {
+    platform: web
+    design: mantine
+    targets: admin
+    ui: Backoffice
+    port: 3001
+    auth: ui
+  }
+
+  deployable shopfront {
+    platform: web
+    design: vuetify
+    targets: admin
+    ui: Shop
+    port: 3003
+  }
+
+  deployable ops {
+    platform: web
+    design: angularMaterial
+    targets: admin
+    ui: Ops
+    port: 3005
+    auth: ui
+  }
+
+  deployable kiosk {
+    platform: web
+    design: shadcnSvelte
+    targets: admin
+    ui: Kiosk
+    port: 3004
+  }
+}
+
+language Domain {
+  term Product { plural: Products }
+}

@@ -1,3 +1,5 @@
+version 1
+
 // Level rules on an event stream with no tenant (`row-rules-without-tenant`, on
 // an event-sourced aggregate), beside a `filter` and a `deny`.  The log has no
 // column for the state they read, so each is decided on the folded aggregate.

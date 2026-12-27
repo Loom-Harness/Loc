@@ -1,3 +1,5 @@
+version 1
+
 // Extern operations (extern.md): body carries only preconditions; the
 // user-supplied handler owns the mutation.
 //

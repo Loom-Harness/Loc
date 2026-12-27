@@ -1,3 +1,5 @@
+version 1
+
 // Calendar arithmetic on `date` — `addDays`, `addMonths`, `addYears`,
 // `startOfMonth`, `endOfMonth`, `monthsUntil` — with ONE end-of-month rule on
 // every backend: a month or year step clamps the day to the target month's

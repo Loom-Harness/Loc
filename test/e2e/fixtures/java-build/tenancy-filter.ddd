@@ -1,3 +1,5 @@
+version 1
+
 // DEBT-01 — principal-referencing (tenancy) capability filter on the JAVA
 // (Spring Boot + JPA/Hibernate) backend.  `filter this.tenantId ==
 // currentUser.tenantId` AND-s a SpEL-principal JPQL clause

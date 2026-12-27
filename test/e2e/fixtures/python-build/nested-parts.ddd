@@ -1,3 +1,5 @@
+version 1
+
 // Two-level collection nest: Order -> Shipment[] -> Label[]
 // The genuinely-ambiguous shape the root-FK model silently mishandles.
 system PyNest {

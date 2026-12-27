@@ -1,3 +1,5 @@
+version 1
+
 // A paged query handler whose `query` record declares the paging fields
 // (ruling 295): they are the route's own `page` / `pageSize` / `sort` / `dir` (a model
 // writes the last two `sortKey` / `sortDir`),

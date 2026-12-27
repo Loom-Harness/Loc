@@ -1,0 +1,92 @@
+version 1
+
+// A read that asks whether a row `exists` tells what is there
+// (docs/auth.md → "What an `exists` tells"): it takes the read gate of the
+// aggregate it asks about, so who may not list bookings may not find out which
+// desks are booked.  `exposed(…)` says that much may be seen.
+system ExistsReadGate {
+  roles { agent guest }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Ops {
+    context Halls has handlers {
+      aggregate Booking has crud { room: string  holder: string }
+      aggregate Desk has crud { label: string }
+      policy { read Booking requires currentUser.role == agent }
+
+      criterion Taken() of Desk = exists Booking as b where b.room == this.label
+      criterion HeldBy(holder: string) of Desk =
+        exists Booking as b where b.room == this.label && b.holder == holder
+      criterion Occupied() of Desk = exposed(exists Booking as b where b.room == this.label)
+
+      domainService Rooms {
+        operation held(holder: string): bool { return Desk.find(HeldBy(holder)) != null }
+      }
+
+      query TakenDesks { }
+      queryHandler TakenDesks(q: TakenDesks): Desk[] { let t = Desk.all(Taken())  return t }
+      query TakenPage { }
+      queryHandler TakenPage(q: TakenPage): Desk paged { let t = Desk.all(Taken())  return t }
+      query AnyHeld { holder: string }
+      queryHandler AnyHeld(q: AnyHeld): bool { let h = Rooms.held(q.holder)  return h }
+      query OccupiedDesks { }
+      queryHandler OccupiedDesks(q: OccupiedDesks): Desk[] { let t = Desk.all(Occupied())  return t }
+    }
+  }
+  api HallsApi has routes(of: Ops) {
+    route GET "/taken" send Halls.TakenDesks
+    route GET "/taken-page" send Halls.TakenPage
+    route GET "/held" send Halls.AnyHeld
+    route GET "/occupied" send Halls.OccupiedDesks
+  }
+  storage pg { type: postgres }
+  resource hallsState { for: Halls, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Halls]
+    dataSources: [hallsState]
+    serves: HallsApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "who may not read bookings is not told which desks are booked" against d {
+    as { id: "a", role: "agent" }
+    let a = HallsApi.createDesk(label: "A1")
+    let b = HallsApi.createDesk(label: "B2")
+    let held = HallsApi.createBooking(room: "A1", holder: "ann")
+    expect(HallsApi.takenDesks().count).toBe(1)
+    expect(HallsApi.takenDesks().first().label).toBe("A1")
+    expect(HallsApi.takenPage().total).toBe(1)
+    expect(HallsApi.anyHeld(holder: "ann")).toBe(true)
+    expect(HallsApi.anyHeld(holder: "bob")).toBe(false)
+
+    as { id: "g", role: "guest" }
+    expect(HallsApi.listBookings()).toThrow(403)
+    expect(HallsApi.takenDesks()).toThrow(403)
+    expect(HallsApi.takenPage()).toThrow(403)
+    // A right guess and a wrong one get the same answer.
+    expect(HallsApi.anyHeld(holder: "ann")).toThrow(403)
+    expect(HallsApi.anyHeld(holder: "bob")).toThrow(403)
+
+    // The author published this much, and no more of the booking.
+    expect(HallsApi.occupiedDesks().count).toBe(1)
+    expect(HallsApi.occupiedDesks().first().label).toBe("A1")
+
+    as { id: "a", role: "agent" }
+    expect(HallsApi.listDesks().total).toBe(2)
+    expect(HallsApi.getDeskById(id: b.id).label).toBe("B2")
+    HallsApi.updateDesk(id: b.id, label: "B3")
+    HallsApi.updateBooking(id: held.id, holder: "bob")
+    expect(HallsApi.getBookingById(id: held.id).holder).toBe("bob")
+    HallsApi.destroyBooking(id: held.id)
+    expect(HallsApi.occupiedDesks().count).toBe(0)
+    HallsApi.destroyDesk(id: a.id)
+    HallsApi.destroyDesk(id: b.id)
+  }
+}
+
+language Domain {
+  term Booking { plural: Bookings }
+  term Desk { plural: Desks }
+}

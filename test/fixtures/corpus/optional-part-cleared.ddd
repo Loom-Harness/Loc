@@ -1,3 +1,5 @@
+version 1
+
 // A single `contains x: Part?` is optional like any other `T?`: assigning null
 // removes the part and its row, and a field is read through it under a null test.
 system Registry {

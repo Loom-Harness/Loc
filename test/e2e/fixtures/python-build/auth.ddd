@@ -1,3 +1,5 @@
+version 1
+
 // Auth gate for the Python backend (docs/auth.md): `auth: required`
 // emits the User dataclass + verifier registry + middleware; a
 // `requires`-guarded operation denies with 403 (ForbiddenError), a

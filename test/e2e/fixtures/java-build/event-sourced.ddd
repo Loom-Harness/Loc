@@ -1,3 +1,5 @@
+version 1
+
 system ES {
   subdomain D {
     context Accounts has handlers {

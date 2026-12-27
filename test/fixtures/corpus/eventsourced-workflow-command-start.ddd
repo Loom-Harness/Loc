@@ -1,3 +1,5 @@
+version 1
+
 // A command starts an event-sourced workflow: what its `create` emits is
 // appended to the instance's stream, so the instance reads back as their fold.
 system EventsourcedWorkflowCommandStart {

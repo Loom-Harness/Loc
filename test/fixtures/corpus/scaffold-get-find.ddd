@@ -1,3 +1,5 @@
+version 1
+
 // The declared-find original of `scaffold-get.ddd`: the same system and the
 // same requests, read through `find byCode` / `find bySku` routes.  The two
 // wire goldens must agree request for request — that is the wire contract a

@@ -5,6 +5,8 @@
 // deployable as its own project alongside a docker-compose.yml that
 // wires them together with a shared postgres.
 
+version 1
+
 // Traceability artifacts (see docs/traceability.md).  Requirements sit
 // above the model; solutions/testCases below reference code symbols by
 // qualified name.  `ddd generate system` emits the coverage + gaps

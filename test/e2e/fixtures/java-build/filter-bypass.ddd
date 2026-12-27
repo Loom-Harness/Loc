@@ -1,3 +1,5 @@
+version 1
+
 // `ignoring` filter-bypass on the Java/Spring Boot backend (capability-emission-
 // dedup.md §11.6 — the "pay for what you use" hybrid).  Hibernate's
 // @SQLRestriction is ALWAYS-ON and unbypassable by design, so a capability some

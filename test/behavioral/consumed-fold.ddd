@@ -1,3 +1,5 @@
+version 1
+
 // Runtime fixture for consumed-fold.mjs: a projection fold fed by the broker
 // consumer.  A failing fold fails the delivery, so the broker retries it.  The
 // broker is stood in by a loopback transport, so no `test e2e` block.

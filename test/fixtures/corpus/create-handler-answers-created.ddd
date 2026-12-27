@@ -1,3 +1,5 @@
+version 1
+
 // A route answers `201 { "id": … }` when its api declares `httpStatus <Record>
 // -> 201` for the command record it sends and its handler's result is an
 // aggregate id.  `routes` writes that line for each create it routes; a

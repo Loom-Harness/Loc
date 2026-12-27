@@ -1,3 +1,5 @@
+version 1
+
 // A paged read over the request principal returns the caller's own rows.
 //
 // The paged repository method of a predicate that reads `currentUser` takes

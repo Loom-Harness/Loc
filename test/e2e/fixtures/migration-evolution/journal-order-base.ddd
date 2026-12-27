@@ -1,3 +1,5 @@
+version 1
+
 // Journal-ordering gate (F-012) — the BASE model (v1).
 //
 // Paired with journal-order-evolved.ddd (v2).  The sibling base/evolved pair

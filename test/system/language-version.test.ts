@@ -60,7 +60,9 @@ import { brokenSeams, type SeamSignatures, seamSignatures } from "../_helpers/se
 
 /** The sha256 of each committed snapshot's `manifest.json`.  A cut adds its
  *  entry; nothing edits one. */
-const FROZEN_MANIFESTS: Record<number, string> = {};
+const FROZEN_MANIFESTS: Record<number, string> = {
+  1: "37902adfc062dc2d913e9559813f345b1abcec2fb0d653ec61227bdd8a9468bf",
+};
 
 const CUT = process.env.LOOM_LANGUAGE_CORPUS_CUT === "1";
 const CENSUS_UPDATE = process.env.LOOM_LANGUAGE_CORPUS_CENSUS_UPDATE === "1";

@@ -1,3 +1,5 @@
+version 1
+
 // A projection reading a SIBLING context's aggregate applies the producer's
 // read contract — its read gate, its row scope and its masks — exactly as
 // the producer's own read would (`producerReadContract`, docs/auth.md).

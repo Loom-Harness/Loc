@@ -1,3 +1,5 @@
+version 1
+
 // A form row whose value object nests another: the "Add" button seeds the whole
 // nested shape, and the emitted React project type-checks (LOOM_TS_BUILD).
 system NestedRows {

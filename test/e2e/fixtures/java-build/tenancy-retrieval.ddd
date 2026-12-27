@@ -1,3 +1,5 @@
+version 1
+
 // DEBT-24 — a PRINCIPAL-referencing `criterion` used directly in a `find` /
 // `retrieval` `where` on java.  Unlike `tenancy-reified.ddd` (a NON-principal
 // criterion + a separate `tenantScope` capability-filter graft), here the

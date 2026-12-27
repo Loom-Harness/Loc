@@ -1,3 +1,5 @@
+version 1
+
 // Python (FastAPI) fullstack embed — Feliz arm.
 // A `platform: python` deployable hosts a `framework: feliz` ui block,
 // embedding the Feliz (Fable/F#) SPA under ClientApp/.  Feliz builds via

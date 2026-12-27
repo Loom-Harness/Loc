@@ -1,3 +1,5 @@
+version 1
+
 // A timer's job for every tenant (docs/how-do-i.md → "Run a job for every
 // tenant"): the listener runs as the system principal with no tenant, reads
 // every row of the tenant registry, and does its work inside

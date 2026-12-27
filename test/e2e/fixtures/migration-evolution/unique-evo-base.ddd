@@ -1,3 +1,5 @@
+version 1
+
 // Unique-index evolution gate — BASE model (v1).  See `runUniqueIndexEvolutionGate`
 // in support/migration-evolution-harness.ts.
 //

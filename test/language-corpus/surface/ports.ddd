@@ -1,3 +1,5 @@
+version 1
+
 // Ports: a context reaches an outside provider through a `port`, and a
 // deployable binds a hand-written `adapter` for it in `adapters:`.
 system PortsSurface {

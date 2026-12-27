@@ -1,3 +1,5 @@
+version 1
+
 // Java `hosts:` fullstack embed (M-T6.5) — Feliz (F#/Fable) arm.
 // A `platform: java` deployable `hosts:` a `framework: feliz` ui block,
 // embedding the Feliz SPA under ClientApp/.  Feliz is embeddable like the

@@ -22,6 +22,8 @@
 //   • a hand-written capability group (`filter for "tenantScoped"`) to
 //     show the surface the macros desugar into.
 
+version 1
+
 system Helpdesk {
   roles { agent }
 

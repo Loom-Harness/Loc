@@ -1,3 +1,5 @@
+version 1
+
 // The change history of a row a level rule hides, on data with no tenant: a
 // caller who may read histories still reads only those of the rows they see
 // (`row-rules-without-tenant`).

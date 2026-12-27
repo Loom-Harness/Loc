@@ -1,3 +1,5 @@
+version 1
+
 // Resource verb clients (resources.md) for the Python backend: a
 // workflow consuming all three non-persistence infrastructure kinds —
 // objectStore (s3 → boto3), queue (rabbitmq → aio-pika), api (restApi →

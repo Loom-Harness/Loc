@@ -1,3 +1,5 @@
+version 1
+
 // TPH (`sharedTable`) × a CAPABILITY — the crossing `tph.ddd` does not reach,
 // because its concretes are plain relational aggregates with no capability and
 // therefore no filter.

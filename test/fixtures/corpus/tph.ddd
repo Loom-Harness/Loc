@@ -1,3 +1,5 @@
+version 1
+
 // Table-per-hierarchy (TPH / sharedTable) inheritance (inheritance.md): an
 // abstract base + concretes share one kind-discriminated table.  Distinct from
 // the `inheritance` feature (which pairs TPH with TPC) — this is the focused

@@ -1,3 +1,5 @@
+version 1
+
 // Folded projection: a materialized read model folded from an
 // aggregate's own domain events.  `place()` emits OrderPlaced and `ship()`
 // emits OrderShipped; the `OrderBoard` projection subscribes to both and folds

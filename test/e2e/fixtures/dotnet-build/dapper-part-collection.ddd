@@ -1,3 +1,5 @@
+version 1
+
 // Dapper nested-entity-part COLLECTION-FIELD fixture: a state aggregate whose
 // contained part carries scalar / enum / value-object collection fields
 // (`tags: string[]`, `kinds: LineKind[]`, `charges: Money[]`).  A scalar or

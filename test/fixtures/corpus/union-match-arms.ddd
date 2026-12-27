@@ -1,3 +1,5 @@
+version 1
+
 // A union-returning operation whose `return match { … }` arms build DIFFERENT
 // variants.  Each arm answers its own wire tag, and an `error` variant is the
 // error path only when its own arm runs — including when it is the FIRST arm,

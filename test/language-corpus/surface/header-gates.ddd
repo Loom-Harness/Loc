@@ -1,3 +1,5 @@
+version 1
+
 // Header gates (#7657): a gate is written in the declaration header; a body
 // `requires` is legal only after a binding in a handler or workflow body.  A
 // `rateLimited` clause follows the gates.

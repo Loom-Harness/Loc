@@ -3,6 +3,8 @@
 // chain with a `field.*` code, or left off the wire when it reads aggregate
 // state) read it; the shipped example names its rules.
 
+version 1
+
 // Sales bounded context — exercises every grammar construct.
 subdomain Sales {
 context Sales has handlers {

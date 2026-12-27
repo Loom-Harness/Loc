@@ -8,6 +8,8 @@
 // value-object, single id-ref, optional fields, plus scalar / enum / id-ref
 // find predicates.
 
+version 1
+
 system DapperNet {
   api OrdersApi has routes(of: Sales)
 

@@ -1,0 +1,43 @@
+version 1
+
+// A context naming the tenancy it joins: `has multitenancy(<Registry>)`, bare or
+// qualified by the registry's subdomain.
+system TenancyJoin {
+  user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Desk {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
+        name: string
+      }
+      policy {
+        write Org requires currentUser.id != ""
+        read Org requires currentUser.id != ""
+      }
+    }
+    context Journal has handlers, multitenancy(Desk.Org) {
+      aggregate Entry is optimisticallyConcurrent {
+        line: string
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource dirState { for: Directory, kind: state, use: primary }
+  resource journalState { for: Journal, kind: state, use: primary }
+  api DeskApi has routes(of: Desk)
+  deployable api {
+    platform: node
+    contexts: [Directory, Journal]
+    serves: DeskApi
+    dataSources: [dirState, journalState]
+    port: 3000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Entry { plural: Entries }
+}

@@ -11,6 +11,8 @@
 //     the handler;
 //   - a component that adds to the store (`Cart.add(...)` via a store action).
 
+version 1
+
 system StoreShowcaseElixir {
 
   subdomain Sales {

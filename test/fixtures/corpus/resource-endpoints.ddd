@@ -1,3 +1,5 @@
+version 1
+
 // Every external-service resource client, wired from a workflow per context
 // (one resource per context and kind): each client reads its host from the
 // env var `RESOURCE_HOST_ENV` names (resources.md § Endpoint overrides), so a

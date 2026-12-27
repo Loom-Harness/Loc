@@ -1,3 +1,5 @@
+version 1
+
 // The SendGrid mailer observed at runtime.  Every leg boots this against an
 // in-process SendGrid fake (test/support/fakes/sendgrid.mjs) over the
 // emulation core, reached through the endpoint override the client reads

@@ -1,3 +1,5 @@
+version 1
+
 // `when` canCommand state gate (criterion.md, use site 2) on the vanilla (plain
 // Ecto) backend — a port of the former when fixture.  A `when`-gated operation
 // loads the record, evaluates the predicate (enum values), and 409s Disallowed

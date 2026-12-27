@@ -1,3 +1,5 @@
+version 1
+
 // A scaffolded create handler of an event-sourced aggregate's NAMED create
 // calls that create by its name:
 //

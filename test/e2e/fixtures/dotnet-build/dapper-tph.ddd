@@ -1,3 +1,5 @@
+version 1
+
 // Dapper TPH (`sharedTable`) inheritance fixture (M-T6.9 wave 4): an abstract
 // base + concrete subtypes share ONE `kind`-discriminated table named for the
 // base.  DbSchema emits the shared table (id + `kind` + base columns + the

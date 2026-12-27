@@ -1,3 +1,5 @@
+version 1
+
 // Core domain surface: enum, value object, event, aggregate with containment,
 // a derived field, an invariant, an operation, and a custom find.
 system CoreShop {

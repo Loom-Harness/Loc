@@ -1,3 +1,5 @@
+version 1
+
 system MoneyReturn {
   subdomain Core {
     context Billing has handlers {

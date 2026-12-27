@@ -1,3 +1,5 @@
+version 1
+
 // DEBT-02 — a capability `filter` on a `shape: embedded` aggregate (java).
 // An embedded aggregate's root entity is a real JPA table: its root scalars
 // (`code`, `isDeleted`) are columns, only the `contains` parts ride a jsonb

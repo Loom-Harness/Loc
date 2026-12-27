@@ -3,6 +3,8 @@
 // ride pgettext; the
 // generated app must compile warning-free with the Gettext backend on.
 
+version 1
+
 system Crud {
 
   // Authentication is not wired yet.  Adding an `auth { … }` block (with a

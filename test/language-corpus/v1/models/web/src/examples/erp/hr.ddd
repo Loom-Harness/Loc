@@ -1,0 +1,87 @@
+// ── People subdomain — split out of the Acme ERP project.
+// A top-level `subdomain` composes into the single `system` declared in
+// main.ddd (implicit-system-composition).
+
+// ════════════════════════════════════════════════════════════════════
+//  PEOPLE (HR) — auth + capabilities, on a .NET service with `auth:
+//  required`.  Capability filters/stamps and the JWT middleware compile
+//  to runtime here; the audit/softDelete macros + a hand-written tenant
+//  filter show the whole authorization surface.
+// ════════════════════════════════════════════════════════════════════
+// `tenantScoped` — a user-declared capability: the multi-tenant read filter,
+// applied per aggregate via `is tenantScoped` (the typed replacement for the
+// old `filter for "tenantScoped"` + `implements "tenantScoped"` string group).
+capability tenantScoped {
+  filter this.tenantId == currentUser.tenantId
+}
+
+subdomain People {
+
+  // The data categories a People field may be tagged with (`sensitive(pii) of this`).
+  sensitivity { pii }
+
+  // Typed permission catalogue.  `permissions.employeesManage` lowers to
+  // the stable string "people.employeesManage" on both sides of the wire.
+  permissions {
+    employeesManage,
+    departmentsManage
+  }
+
+  // Audit + soft-delete are built-in capabilities applied per aggregate:
+  // `timestamped` / `attributed` co-locate the audit columns + stamps; `softDeletable` the
+  // soft-delete columns + read filter; the `softDelete` macro adds the
+  // softDelete()/restore() operations.
+  context People has handlers {
+
+    enum EmployeeStatus { Active, OnLeave, Terminated }
+
+    aggregate Department is timestamped, attributed, softDeletable, tenantScoped, optimisticallyConcurrent has softDelete {
+      tenantId: string
+      code: string
+      name: string check departmentNameIsRequired: name.trim().length > 0
+      invariant departmentCodeIsRequired: code.length > 0
+      derived display: string = name
+    }
+
+    aggregate Employee is timestamped, attributed, softDeletable, tenantScoped, optimisticallyConcurrent has softDelete {
+      tenantId: string
+      name: PersonName
+      email: string sensitive(pii) of this check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") mask unless currentUser.role == hr
+      phone: string? sensitive(pii) of this mask unless currentUser.role == hr
+      departmentRef: Department id
+      status: EmployeeStatus = Active
+      salary: money sensitive(pii) of this check salaryCannotBeNegative: salary >= 0 mask unless currentUser.role == hr
+
+      invariant tenantIsRequired: tenantId.length > 0
+      derived display: string = name.label
+
+      // `requires` (403, gates the caller) vs `precondition` (400, gates
+      // the state).  currentUser + permissions.<name> resolve here.
+      operation promote(newSalary: money) requires currentUser.role == hr
+              || currentUser.permissions.contains(permissions.employeesManage) {
+        precondition onlyActiveEmployeesCanBePromoted: status == Active
+        precondition newSalaryMustExceedCurrentSalary: newSalary > salary
+        salary := newSalary
+      }
+      operation terminate() requires currentUser.role == hr {
+        precondition employeeCannotAlreadyBeTerminated: status != Terminated
+        status := Terminated
+      }
+      operation startLeave() {
+        precondition onlyActiveEmployeesCanStartLeave: status == Active
+        status := OnLeave
+      }
+    }
+
+    // Row-level visibility: both scope the result to the requesting
+    // user's tenant via `currentUser`.
+    criterion EmployeesInMyTenant of Employee = tenantId == currentUser.tenantId
+    criterion EmployeesByDepartment(departmentRef: Department id) of Employee = this.departmentRef == departmentRef
+    criterion DepartmentsInMyTenant of Department = tenantId == currentUser.tenantId
+  }
+}
+
+language Domain {
+  term Department { plural: Departments }
+  term Employee { plural: Employees }
+}

@@ -1,0 +1,156 @@
+// ── Procurement subdomain — split out of the Acme ERP project.
+// A top-level `subdomain` composes into the single `system` declared in
+// main.ddd (implicit-system-composition).
+
+// ════════════════════════════════════════════════════════════════════
+//  PROCUREMENT — suppliers, purchase orders and goods receipts.
+// ════════════════════════════════════════════════════════════════════
+subdomain Procurement {
+  context Procurement has handlers {
+
+    enum PurchaseOrderStatus { Draft, Approved, Received, Closed, Cancelled }
+
+    event PurchaseOrderApproved { po: PurchaseOrder id, total: money, at: datetime }
+    event GoodsReceiptPosted    { receipt: GoodsReceipt id, po: PurchaseOrder id, at: datetime }
+
+    aggregate Supplier is optimisticallyConcurrent, has crud {
+      name: string
+      contact: ContactInfo
+      address: Address
+      rating: int = 3
+      active: bool = true
+      invariant supplierNameIsRequired: name.length > 0
+      invariant ratingMustBeAtLeastOne: rating >= 1
+      invariant ratingCannotExceedFive: rating <= 5
+      derived display: string = name
+    }
+
+    aggregate PurchaseOrder is optimisticallyConcurrent, has crud {
+      reference: string
+      supplierId: Supplier id
+      status: PurchaseOrderStatus = Draft
+      priority: Priority = Normal
+      expectedAt: datetime
+      // `provenanced`: every write to `total` is captured as a rule
+      // snapshot, and the Hono backend records a runtime trace per write
+      // (two write-sites below: addLine and applyDiscount).
+      total: money provenanced
+      contains lines: PurchaseOrderLine[]
+
+      derived lineCount: int = lines.count
+      derived display: string = reference
+      invariant referenceIsRequired: reference.length > 0
+      invariant totalCannotBeNegative: total >= money("0")
+
+      function isMutable(): bool = status == Draft
+
+      operation addLine(productRef: string, qty: int, unitCost: Money) {
+        precondition linesCanOnlyBeAddedToDraftOrders: isMutable()
+        precondition quantityMustBePositive: qty > 0
+        lines += PurchaseOrderLine { productRef: productRef, qty: qty, unitCost: unitCost }
+        total := total + unitCost.amount * qty
+      }
+
+      operation applyDiscount(amount: money) {
+        precondition discountsCanOnlyBeAppliedToDraftOrders: isMutable()
+        precondition discountCannotBeNegative: amount >= money("0")
+        precondition discountCannotExceedTotal: amount <= total
+        total := total - amount
+      }
+
+      // Extern operation: the framework runs the preconditions, then
+      // dispatches to the registered handler (budget / credit check
+      // against a finance service), then re-checks invariants.  An
+      // extern body is preconditions ONLY — the handler performs the
+      // approval side effects in hand-written code.
+      operation approve() extern {
+        precondition onlyDraftOrdersCanBeApproved: isMutable()
+        precondition purchaseOrderMustHaveLines: lines.count > 0
+      }
+
+      operation markReceived() {
+        precondition purchaseOrderCannotBeCancelled: status != Cancelled
+        status := Received
+      }
+
+      operation cancel(reason: string) {
+        precondition purchaseOrderCannotAlreadyBeReceived: status != Received
+        precondition purchaseOrderCannotBeClosed: status != Closed
+        status := Cancelled
+      }
+
+      entity PurchaseOrderLine {
+        productRef: string
+        qty: int
+        unitCost: Money
+        derived lineTotal: money = unitCost.amount * qty
+        invariant lineQuantityMustBePositive: qty > 0
+      }
+
+      test "adding a line accrues the provenanced total" verifies TC-PROC-1 {
+        let po = PurchaseOrder.create(
+          reference: "PO-TEST-1",
+          supplierId: "00000000-0000-0000-0000-000000000001",
+          status: Draft,
+          priority: Normal,
+          expectedAt: "2026-01-15T00:00:00Z",
+          total: money("0")
+        )
+        po.addLine("PRD-1", 3, Money { amount: 4.00, currency: USD })
+        expect(po.lineCount).toBe(1)
+        expect(po.total).toBe(money("12"))
+      }
+    }
+
+    aggregate GoodsReceipt is optimisticallyConcurrent, has crud {
+      poId: PurchaseOrder id
+      warehouseRef: string check warehouseIsRequired: warehouseRef.trim().length > 0
+      receivedAt: datetime managed
+      notes: string?
+      derived display: string = warehouseRef
+      invariant notesAreTooLong: notes == null || notes.length <= 2000
+    }
+
+    criterion PendingApproval of PurchaseOrder = status == Draft
+
+    criterion SuppliersActive of Supplier = this.active == true
+    criterion PurchaseOrdersBySupplier(supplierId: Supplier id) of PurchaseOrder = this.supplierId == supplierId
+    criterion GoodsReceiptsByPurchaseOrder(poId: PurchaseOrder id) of GoodsReceipt = this.poId == poId
+
+    command RecordReceipt { poId: PurchaseOrder id  warehouseRef: string }
+    commandHandler RecordReceiptHandler(cmd: RecordReceipt): GoodsReceipt id {
+      let o = GoodsReceipt.create(poId: cmd.poId, warehouseRef: cmd.warehouseRef)
+      return o.id
+    }
+    command ReceivePurchaseOrder { id: PurchaseOrder id }
+    commandHandler ReceivePurchaseOrderHandler(cmd: ReceivePurchaseOrder) {
+      let o = PurchaseOrder.get(cmd.id)
+      o.markReceived()
+    }
+
+    // Transactional receipt: create the receipt row AND flip the PO to
+    // Received atomically — if `markReceived` throws, the receipt rolls
+    // back too.
+    workflow receiveGoods transactional {
+      create(poId: PurchaseOrder id, warehouseRef: string) {
+        send RecordReceipt { poId: poId, warehouseRef: warehouseRef }
+        send ReceivePurchaseOrder { id: poId }
+      }
+    }
+
+    seed default {
+      Supplier { name: "Acme Components Inc",
+                 contact: { email: "sales@acmecomponents.example", phone: "+1-555-0199" },
+                 address: { line1: "42 Supply St", city: "Detroit", region: "MI", postalCode: "48201", country: US },
+                 rating: 4, active: true }
+    }
+  }
+}
+
+language Domain {
+  term Supplier { plural: Suppliers }
+  term PurchaseOrder { plural: PurchaseOrders }
+  term PurchaseOrderLine { plural: PurchaseOrderLines }
+  term GoodsReceipt { plural: GoodsReceipts }
+  term receiveGoods { plural: receiveGoodses }
+}

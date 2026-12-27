@@ -1,3 +1,5 @@
+version 1
+
 // The read scope of an event stream: `ignoring tenantOwned` drops the tenant
 // floor and keeps the rules (`row-rules-ignoring`, on an event-sourced
 // aggregate), beside a `filter` and a `deny`.  The log has no column for the

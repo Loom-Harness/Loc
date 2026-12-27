@@ -1,3 +1,5 @@
+version 1
+
 // A model with NO `language` block: every generated identifier and route path
 // is the aggregate's name exactly as written (`/api/category`, `api.box`), and
 // the synthesised repository is `<Aggregate>Repository`.

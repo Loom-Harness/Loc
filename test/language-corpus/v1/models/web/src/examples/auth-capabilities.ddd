@@ -1,0 +1,114 @@
+// Auth + capabilities — the authorization and cross-aggregate-behaviour
+// surface that no other playground example exercises.  Targets a single
+// .NET deployable so the generated tree reads concretely as EF Core
+// artifacts — named query filters, Auth/*.cs, the AuditableInterceptor.
+// (All five backends compile the capability query filters today — .NET,
+// Hono, Java, Phoenix, and Python; see docs/capabilities.md.  .NET is
+// just the most legible to browse as static files.)  Files-only in the
+// playground (.NET doesn't boot in-browser); open the generated tree to
+// read Auth/*.cs, the EF query filters, and the AuditableInterceptor.
+//
+// Demonstrates, end to end:
+//   • system `user { ... }` JWT claim shape + `currentUser` magic id.
+//   • `auth: required` on the deployable → JWT-decode middleware.
+//   • subdomain `permissions { ... }` → typed `permissions.<name>`.
+//   • `requires <expr>` authorization gate (HTTP 403) vs `precondition`
+//     domain gate (HTTP 400).
+//   • row-level visibility: criteria filtered by
+//     `currentUser`.
+//   • the `audit` + `softDelete` capability macros (context) paired with
+//     `timestamped, attributed` + `softDeletable` (aggregate) — the canonical
+//     audit-columns + soft-delete-filter pattern.
+//   • a hand-written capability group (`filter for "tenantScoped"`) to
+//     show the surface the macros desugar into.
+
+version 1
+
+system Helpdesk {
+  roles { agent }
+
+  // The JWT claim shape the verifier hook decodes per request.  Every
+  // `currentUser.<field>` below type-checks against this block.
+  user {
+    id: string
+    role: string
+    permissions: string[]
+    tenantId: string
+  }
+  auth { provider: keycloak  enforcement: opt }
+
+  // `tenantScoped` — a user-declared capability: the multi-tenant read filter,
+  // applied per aggregate via `is tenantScoped` (the typed replacement for the
+  // old `filter for "tenantScoped"` + `implements "tenantScoped"` string group).
+  capability tenantScoped {
+    filter this.tenantId == currentUser.tenantId
+  }
+
+  subdomain Support {
+
+    // Typed permission catalogue.  `permissions.ticketsClose` lowers to
+    // the stable string "support.ticketsClose" on both sides of the wire.
+    permissions {
+      ticketsClose,
+      ticketsReassign
+    }
+
+    // Audit + soft-delete are built-in capabilities applied per aggregate
+    // (below): `timestamped` / `attributed` co-locate the audit fields + stamps, `softDeletable`
+    // the isDeleted/deletedAt state + read filter; `tenantScoped` (declared
+    // above) is the user-defined multi-tenant filter.
+    context Support has handlers {
+
+      enum TicketStatus { Open, Pending, Closed }
+
+      // `timestamped, attributed` (capabilities) add createdAt/updatedAt/createdBy/updatedBy +
+      // the create/update stamps; `softDeletable` (capability) adds
+      // isDeleted/deletedAt + the read filter; `softDelete` (macro) adds the
+      // softDelete()/restore() operations.
+      aggregate Ticket is timestamped, attributed, softDeletable, tenantScoped, optimisticallyConcurrent has softDelete {
+        tenantId: string
+        subject: string check subjectIsTooLong: subject.length <= 200
+        status: TicketStatus
+        assignee: string
+
+        invariant subjectIsRequired: subject.trim().length > 0
+
+        // `requires` (403) gates the caller; `precondition` (400) gates
+        // the state.  currentUser + permissions.<name> resolve here.
+        operation close() requires currentUser.role == agent
+                || currentUser.permissions.contains(permissions.ticketsClose) {
+          precondition ticketMustNotBeClosed: status != Closed
+          status := Closed
+        }
+
+        operation reassign(to: string) requires currentUser.role == agent
+                || currentUser.permissions.contains(permissions.ticketsReassign) {
+          precondition closedTicketCannotBeReassigned: status != Closed
+          assignee := to
+        }
+      }
+
+      // Row-level visibility: both criteria scope their result to the
+      // requesting user via `currentUser`.
+      criterion TicketsMine of Ticket = assignee == currentUser.id
+      criterion TicketsOpenInTenant of Ticket = tenantId == currentUser.tenantId && status == Open
+    }
+  }
+
+  storage primary { type: postgres }
+  resource ticketsState { for: Support, kind: state, use: primary }
+
+  api SupportApi has routes(of: Support)
+  deployable api {
+    platform: dotnet
+    contexts: [Support]
+    dataSources: [ticketsState]
+    port: 8080
+    auth: required
+    serves: SupportApi
+  }
+}
+
+language Domain {
+  term Ticket { plural: Tickets }
+}

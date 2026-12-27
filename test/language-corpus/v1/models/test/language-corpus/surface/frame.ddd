@@ -1,0 +1,99 @@
+// Surface fixture: the page frame and its SEO metadata — a ui `frame:` with an
+// area that replaces it, an area `subframe:`, a frame removed with `none`, a
+// page's `description`, `ogImage` and `canonical`, a deployable `favicon`, a ui
+// `function … extern from`, a context-qualified page link, the system `i18n`
+// block, an api `urlStyle` with an `httpStatus` override, and a read-model
+// listener (`on X.updated`).
+version 1
+
+system Shop {
+  i18n { source: "en" }
+
+  // The context sits in a subdomain so the api can serve its workflow.
+  subdomain Store {
+    context Shelves has handlers {
+      error OutOfStock {}
+      aggregate Card is optimisticallyConcurrent {
+        name: string
+        create(name: string)
+      }
+      // A workflow with state: its `updated` notice has a ui listener below.
+      workflow Restock {
+        cardId: Card id
+        count: int
+        create(cardId: Card id) { count := count + 1 }
+      }
+      query FindCard { cardId: Card id }
+      queryHandler FindCard(q: FindCard): Card {
+        if let c = Card.find(q.cardId) {
+          return c
+        } else {
+          notFound "no such card"
+        }
+      }
+    }
+  }
+
+  api ShopApi has routes(of: Store) {
+    urlStyle: resource
+    httpStatus OutOfStock -> 409
+    route GET "/cards/{cardId}" send Shelves.FindCard
+  }
+
+  ui WebApp {
+    frame: Frame {
+      banner: { start: Anchor { "Shop", to: Home() }, end: Text { "banner-end" } },
+      nav: Nav { NavLink { Home() }, NavLink { About() } },
+      notFound: Text { "no-such-page" }
+    }
+    on Restock.updated(k) { toast("restocked " + k)  refetch(Restock) }
+    function shout(text: string): string extern from "./shout"
+    page Home {
+      route: "/"
+      title: "Home"
+      description: "The shop front page"
+      ogImage: "/og/home.png"
+      canonical: "https://shop.example/"
+      body: Text { "home-body" }
+    }
+    page About { route: "/about" title: "About" body: Text { "about-body" } }
+    area Settings {
+      subframe: Subframe {
+        side: Nav { label: "Settings sections", NavLink { Settings.Profile() } },
+        top: Text { "settings-top" }
+      }
+      page Profile { route: "/settings/profile" title: "Profile" body: Text { "profile-body" } }
+    }
+    area Admin {
+      frame: Frame { banner: { start: Text { "Admin console" } } }
+      page Users { route: "/admin/users" title: "Users" body: Text { "users-body" } }
+    }
+    area Kiosk {
+      frame: none
+      page Scan { route: "/kiosk" title: "Scan" body: Text { "scan-body" } }
+    }
+  }
+
+  storage primary { type: postgres }
+  resource shelvesState { for: Shelves, kind: state, use: primary }
+  deployable api {
+    platform: node
+    contexts: [Shelves]
+    dataSources: [shelvesState]
+    serves: ShopApi
+    port: 3000
+  }
+  deployable webApp {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: WebApp
+    port: 3001
+    favicon: "./favicon.svg"
+  }
+}
+
+language Domain {
+  term Card { plural: Cards }
+  term Restock { plural: Restocks }
+}

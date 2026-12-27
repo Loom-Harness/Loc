@@ -1,3 +1,5 @@
+version 1
+
 // `is appendOnly`: a row is written once.  The capability is prelude source,
 // `precondition onUpdate, onDelete false else Immutable`, so the store refuses
 // every UPDATE and DELETE of the table's rows atomically with the write.

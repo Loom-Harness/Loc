@@ -1,0 +1,138 @@
+// Two Node backends and one message broker of each kind.  `admin` runs the
+// Catalog and `storefront` the Storefront, each context on its own storage.
+// Launching a product raises three events, each on its own channel and broker,
+// and both contexts react to all three, so the Sightings each backend lists
+// show what its own consumers received:
+//
+//   Announcements  broadcast / ephemeral  → redis    every subscriber, nothing kept
+//   Listings       queue / ephemeral      → rabbitmq one consumer per group; a
+//                                                    failing reaction is retried,
+//                                                    then dead-lettered
+//   History        queue / work           → kafka    a retained log; a consumer
+//                                                    that was away replays it
+//
+// The playground runs the three brokers in its infra worker, emulated
+// (`await __loomInspectBroker()` lists where the emulation differs from the
+// real broker).  A product with sku "POISON" fails the Listings reaction,
+// which lands in `<namespace>.dlq.<address>` after five attempts.
+
+version 1
+
+system BrokerChannels {
+  subdomain Catalog {
+    context Catalog has handlers {
+      aggregate Product is optimisticallyConcurrent, has crud {
+        sku: string check skuIsRequired: sku.trim().length > 0
+        name: string check nameIsRequired: name.trim().length > 0
+        operation launch() {
+          emit ProductAnnounced { product: id, sku: sku }
+          emit ProductListed { product: id, sku: sku }
+          emit ProductLogged { product: id, sku: sku }
+        }
+      }
+
+      // One row per envelope a backend's consumers received.
+      aggregate Sighting is optimisticallyConcurrent, has crud {
+        channel: string
+        sku: string
+        invariant poisonSkuCannotArriveOverRabbitmq: channel != "rabbitmq" || sku != "POISON"
+      }
+
+      published event ProductAnnounced { product: Product id, sku: string }
+      published event ProductListed { product: Product id, sku: string }
+      published event ProductLogged { product: Product id, sku: string }
+      channel Announcements { carries: ProductAnnounced  retention: ephemeral }
+      channel Listings { carries: ProductListed  delivery: queue  retention: ephemeral }
+      channel History { carries: ProductLogged  delivery: queue  retention: work }
+
+      workflow Announced {
+        productId: Product id
+        create(e: ProductAnnounced) by e.product {
+          send CreateSighting { channel: "redis", sku: e.sku }
+        }
+      }
+      workflow Listed {
+        productId: Product id
+        create(e: ProductListed) by e.product {
+          send CreateSighting { channel: "rabbitmq", sku: e.sku }
+        }
+      }
+      workflow Logged {
+        productId: Product id
+        create(e: ProductLogged) by e.product {
+          send CreateSighting { channel: "kafka", sku: e.sku }
+        }
+      }
+    }
+  }
+  subdomain Shop {
+    context Storefront has handlers {
+      // One row per envelope the storefront's consumers received.
+      aggregate Sighting is optimisticallyConcurrent, has crud {
+        channel: string
+        sku: string
+        invariant poisonSkuCannotArriveOverRabbitmq: channel != "rabbitmq" || sku != "POISON"
+      }
+
+      workflow Announced {
+        productId: Catalog.Product id
+        create(e: Catalog.ProductAnnounced) by e.product {
+          send CreateSighting { channel: "redis", sku: e.sku }
+        }
+      }
+      workflow Listed {
+        productId: Catalog.Product id
+        create(e: Catalog.ProductListed) by e.product {
+          send CreateSighting { channel: "rabbitmq", sku: e.sku }
+        }
+      }
+      workflow Logged {
+        productId: Catalog.Product id
+        create(e: Catalog.ProductLogged) by e.product {
+          send CreateSighting { channel: "kafka", sku: e.sku }
+        }
+      }
+    }
+  }
+
+  storage adminDb { type: postgres }
+  storage shopDb { type: postgres }
+  storage cache { type: redis }
+  storage queues { type: rabbitmq }
+  storage log { type: kafka }
+
+  resource adminState { for: Catalog, kind: state, use: adminDb }
+  resource shopState { for: Storefront, kind: state, use: shopDb }
+
+  channelSource announcementsBus { for: Announcements, use: cache }
+  channelSource listingsBus { for: Listings, use: queues }
+  channelSource historyBus { for: History, use: log }
+
+  api CatalogApi has routes(of: Catalog)
+  api ShopApi has routes(of: Shop)
+  deployable admin {
+    platform: node
+    contexts: [Catalog]
+    dataSources: [adminState]
+    channels: [announcementsBus, listingsBus, historyBus]
+    port: 3000
+    serves: CatalogApi
+  }
+
+  deployable storefront {
+    platform: node
+    contexts: [Storefront]
+    dataSources: [shopState]
+    channels: [announcementsBus, listingsBus, historyBus]
+    port: 3002
+    serves: ShopApi
+  }
+}
+
+language Domain {
+  term Product { plural: Products }
+  term Sighting { plural: Sightings }
+  term Announced { plural: Announceds }
+  term Listed { plural: Listeds }
+  term Logged { plural: Loggeds }
+}

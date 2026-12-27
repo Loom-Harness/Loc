@@ -1,3 +1,5 @@
+version 1
+
 // A create whose body reads a parameter named by a word the host language
 // keeps for itself: the parameter and its reads take one escaped name, and the
 // wire keeps the declared one.

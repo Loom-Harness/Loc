@@ -1,3 +1,5 @@
+version 1
+
 // shape: WHEN an aggregate event raised inside a `transactional` workflow
 // reaches its reactor — after the workflow commits, never inside its
 // transaction, and not at all once it rolls back (M-T4.3 item 6, D-WRITE-TX).

@@ -1,0 +1,96 @@
+// Alignment fixture for the `money` primitive type.
+//
+// Exercises every shape money should appear in:
+//   * field on an aggregate root              (wire round-trip)
+//   * `money("…")` constructor literal        (precise-decimal source form)
+//   * `money(<decimal expr>)` conversion      (the typed bridge — same
+//                                              `money(` spelling, different
+//                                              argument, different lowering)
+//   * literal promotion in money context      (bare `0` / `0.00` in
+//                                              a money-typed position
+//                                              elaborates to money —
+//                                              see invariant + preconditions
+//                                              below)
+//   * `money × decimal = money`               (closed scaling)
+//   * `money + money = money`                 (closed addition)
+//   * `money <op> money` comparison           (Phoenix `Decimal.compare/2`,
+//                                              TS `a.gt(b)`, .NET native)
+//   * `:= subtotal - amount`                  (assignment in an operation)
+//   * invariant on money                      (per-backend validator emission)
+//   * repository CRUD                         (TS hydrate via `new Decimal`,
+//                                              persist via `.toString()`;
+//                                              .NET parse/format via
+//                                              InvariantCulture; Phoenix
+//                                              Ash `:decimal`)
+//   * form input for a money parameter        (React text + pattern,
+//                                              Phoenix HEEx text + pattern)
+//
+// Kept separate from `examples/acme.ddd` and `examples/banking.ddd` —
+// those carry currency-tagged amounts in the built-in `Money` value
+// object (`amount: money`, `currency: Currency`).  This fixture covers the *primitive* form, where
+// nothing surrounds the value and money is the whole field.
+
+version 1
+
+subdomain Billing {
+context Billing has handlers {
+
+  aggregate Invoice is optimisticallyConcurrent, has crud {
+    subtotal: money
+    taxRate: decimal check taxRateCannotBeNegative: taxRate >= 0
+    surcharge: decimal check surchargeCannotBeNegative: surcharge >= 0
+
+    // money × decimal → money (commutative); money ± money → money.
+    derived tax:   money = subtotal * taxRate
+    derived total: money = subtotal + tax
+
+    // The two `money(` forms, which for a long time this fixture claimed to
+    // cover and did not — the header above lists the constructor literal
+    // FIRST, and it appeared nowhere outside a comment.  That is why nobody
+    // noticed that every parse reaching one printed four lines of Chevrotain
+    // grammar advice to stderr (audit #2864 § Papercuts / M-T9.60): the file
+    // whose job was to exercise the shape never exercised it.
+    //
+    //   `money("…")`  — STRING argument, the compile-time LITERAL.  Lowers to
+    //                   `lit("money", "2.50")`; the text reaches each backend's
+    //                   precise-decimal constructor without a float in between.
+    derived floor: money = money("2.50")
+    //   `money(x)`    — expression argument, the CONVERSION (decimal → money).
+    //                   Lowers to `convert(target: money, from: decimal)`.
+    derived surchargeAmount: money = money(surcharge)
+
+    // Money comparison + assignment.  Numeric literals (`0`, `0.00`)
+    // in money-typed positions elaborate to money via the lowering's
+    // contextual promotion — no `money("...")` wrapper needed when
+    // the surrounding context disambiguates.
+    operation applyDiscount(amount: money) {
+      precondition discountMustBePositive: amount > 0
+      precondition discountCannotExceedSubtotal: amount <= subtotal
+      subtotal := subtotal - amount
+    }
+
+    // A money literal in STATEMENT position, not just a derived initialiser —
+    // the arm that reaches each backend's `render-stmt` rather than its
+    // derived-field emitter.
+    operation addHandlingFee() {
+      subtotal := subtotal + money("1.95")
+    }
+
+    // Money invariant — every backend emits a comparable check.
+    invariant subtotalCannotBeNegative: subtotal >= 0
+  }
+
+}
+}
+
+// The deployment: one node backend hosting the context, persisted to postgres.
+system Billing {
+  storage db { type: postgres }
+  resource billingState { for: Billing, kind: state, use: db }
+  api BillingApi has routes(of: Billing)
+  deployable billing { platform: node, contexts: [Billing], dataSources: [billingState], serves: BillingApi }
+}
+
+language Domain {
+  term Invoice { plural: Invoices }
+}

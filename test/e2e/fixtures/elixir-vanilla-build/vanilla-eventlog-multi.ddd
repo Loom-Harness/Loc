@@ -1,3 +1,5 @@
+version 1
+
 // Per-context event-log collapse (event-log-architecture.md) on
 // `foundation: vanilla`.  TWO `persistedAs: eventLog` aggregates in ONE context
 // share the single `<ctx>_events` table, discriminated by `stream_type`.  This

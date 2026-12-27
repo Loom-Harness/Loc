@@ -1,3 +1,5 @@
+version 1
+
 // Collection fields on an event-sourced aggregate.  The appliers only ever
 // `+=` them, so the first event of a stream appends to a field nothing has
 // assigned: a scalar list, an `X id[]` list and a contained-part list must all

@@ -2,6 +2,8 @@
 // role is chosen from the `roles { }` catalogue, and a blank or malformed input
 // is named at its field before anything is sent.
 
+version 1
+
 system MembershipForm {
   roles {
     owner grants [membersManage]

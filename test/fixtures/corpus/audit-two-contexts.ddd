@@ -1,3 +1,5 @@
+version 1
+
 // Two contexts of one deployable use the audit store.  Each has its own table,
 // its own gate and its own address, `/audit_entries/sales` and
 // `/audit_entries/stock_room`; both answer the one record `AuditEntryResponse`.

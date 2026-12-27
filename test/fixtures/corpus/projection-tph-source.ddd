@@ -1,3 +1,5 @@
+version 1
+
 // Query-time projections whose DIRECT-TABLE arms read a source that is not a
 // plain one-table-per-aggregate row — the two crossings eval items 10 and 14b
 // found broken, pinned as positive fixtures.

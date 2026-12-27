@@ -1,0 +1,120 @@
+// Aggregate inheritance + alternative persistence shapes — two features
+// the older playground examples never touched.  See docs/inheritance.md.
+//
+//   • An `abstract aggregate` base (PaymentMethod) with two concrete
+//     subtypes that `extends` it.  `inheritanceUsing: sharedTable` maps
+//     the hierarchy Table-Per-Hierarchy (one `payment_methods` table +
+//     a `kind` discriminator).  TPH is the node/Hono backend's strategy,
+//     so this whole system previews live.  The base owns no table or
+//     repository of its own — instead each backend emits a polymorphic
+//     reader (`PaymentMethodRepository.findAll()`) that unions the
+//     concrete loaders.  `PaymentMethod id` refs work under TPH because
+//     the shared table carries a single identity.
+//
+//   • An event-sourced aggregate (LoyaltyAccount) declared
+//     `persistedAs: eventLog`: its truth is the stream of emitted events,
+//     folded back into state by the `apply(...)` bodies.  Contrast with
+//     every other example, where the aggregate's current row IS the truth.
+
+version 1
+
+system InheritanceSystem {
+
+  theme {
+    primary: "#7c3aed"
+    neutral: "#52525b"
+    radius: "md"
+  }
+
+  subdomain Wallet {
+    context Wallet has handlers {
+
+      enum CardNetwork { Visa, Mastercard, Amex }
+
+      event PointsEarned { account: LoyaltyAccount id, points: int, at: datetime }
+      event PointsRedeemed { account: LoyaltyAccount id, points: int, at: datetime }
+
+      // --- Inheritance (TPH / sharedTable) -------------------------------
+      // The abstract base: shared fields, no table / repository / routes.
+      abstract aggregate PaymentMethod is optimisticallyConcurrent {
+        holderName: string
+        last4: string
+        invariant holderNameIsRequired: holderName.trim().length > 0
+        invariant lastFourMustBeFourDigits: last4.matches("^[0-9]{4}$")
+        derived display: string = holderName
+      }
+
+      // Concrete subtypes inherit holderName / last4 and add their own.
+      // Their wire shape is id → base fields → own fields, identical
+      // across every backend's DTO.
+      aggregate CreditCard extends PaymentMethod is optimisticallyConcurrent, has crud {
+        network: CardNetwork
+        expiryMonth: int
+        expiryYear: int check expiryYearMustHaveFourDigits: expiryYear >= 1000 && expiryYear <= 9999
+        invariant expiryMonthMustBeFromOneToTwelve: expiryMonth >= 1 && expiryMonth <= 12
+      }
+
+      aggregate BankAccount extends PaymentMethod is optimisticallyConcurrent, has crud {
+        routingNumber: string check routingNumberMustContainOnlyDigits: routingNumber.matches("^[0-9]*$")
+        invariant routingNumberIsRequired: routingNumber.length > 0
+      }
+
+      // Concrete subtypes get ordinary repositories; the abstract base
+      // does not (it owns no table).  The polymorphic union reader is
+      // emitted automatically as infrastructure.
+      criterion CreditCardsByNetwork(network: CardNetwork) of CreditCard = this.network == network
+
+      // --- Event sourcing (persistedAs: eventLog) ------------------------
+      // The aggregate is reconstructed by folding its event stream.  Each
+      // operation emits an event; the matching `apply(...)` body is the
+      // ONLY place state mutates — replaying the events rebuilds `this`.
+      aggregate LoyaltyAccount persistedAs: eventLog {
+        owner: string check ownerIsRequired: owner.trim().length > 0
+        balance: int
+
+        invariant balanceCannotBeNegative: balance >= 0
+
+        operation earn(points: int) {
+          precondition pointsToEarnMustBePositive: points > 0
+          emit PointsEarned { account: id, points: points, at: now() }
+        }
+
+        operation redeem(points: int) {
+          precondition pointsToRedeemMustBePositive: points > 0
+          precondition balanceIsTooLowToRedeem: balance >= points
+          emit PointsRedeemed { account: id, points: points, at: now() }
+        }
+
+        apply(e: PointsEarned) {
+          balance := balance + e.points
+        }
+        apply(e: PointsRedeemed) {
+          balance := balance - e.points
+        }
+      }
+
+    }
+  }
+
+  ui WebApp has pages(of: [WalletApi]), home {
+  }
+
+  storage primary { type: postgres }
+  resource walletState  { for: Wallet, kind: state,    use: primary, inheritanceUsing: { PaymentMethod: sharedTable } }
+  resource walletEvents { for: Wallet, kind: eventLog, use: primary }
+
+  api WalletApi has routes(of: Wallet)
+  deployable api {
+    platform: node contexts: [Wallet]
+    dataSources: [walletState, walletEvents] port: 3000
+    serves: WalletApi
+  }
+  deployable webApp { platform: web design: shadcn targets: api ui: WebApp { WalletApi: api } port: 3001 }
+}
+
+language Domain {
+  term PaymentMethod { plural: PaymentMethods }
+  term CreditCard { plural: CreditCards }
+  term BankAccount { plural: BankAccounts }
+  term LoyaltyAccount { plural: LoyaltyAccounts }
+}

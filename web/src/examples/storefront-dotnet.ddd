@@ -11,6 +11,8 @@
 //
 // Files-only in the playground (.NET doesn't boot in-browser).
 
+version 1
+
 system StorefrontDotnet {
 
   theme {

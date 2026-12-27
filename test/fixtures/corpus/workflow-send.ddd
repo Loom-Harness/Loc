@@ -1,3 +1,5 @@
+version 1
+
 // A workflow's `send` dispatches a record to its one handler, and every block
 // is one transaction.
 //

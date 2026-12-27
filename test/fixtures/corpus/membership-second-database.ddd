@@ -1,3 +1,5 @@
+version 1
+
 // The tenancy registry and its memberships in a database that is not the deployable's
 // first: `Board` keeps its notes on `pg`, `Directory` its tenants, members and access
 // records on `reg`.  Every platform read and write of them runs there, whatever

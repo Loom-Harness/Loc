@@ -1,3 +1,5 @@
+version 1
+
 // An OPTIONAL user claim: a principal whose token carries it reaches
 // `currentUser` with it, so the gate it guards admits them, and a principal
 // whose token omits it LACKS it and is refused.  A backend that drops the claim

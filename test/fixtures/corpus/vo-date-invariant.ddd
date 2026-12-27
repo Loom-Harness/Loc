@@ -1,3 +1,5 @@
+version 1
+
 // shape: an ORDERING comparison between two `date` fields of a VALUE OBJECT,
 // judged at the wire boundary — the witness that a value-object invariant
 // over calendar dates compiles and judges on every backend.

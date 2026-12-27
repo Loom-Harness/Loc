@@ -1,3 +1,5 @@
+version 1
+
 // A durable event reaches its listener after the command's commit: the place
 // command writes one delivery row per listener, the reply goes out, and the
 // relay delivers the row to the fold in its own transaction.  The harness

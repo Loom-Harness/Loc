@@ -1,3 +1,5 @@
+version 1
+
 // `shareable` — a record shared with a person of its tenant (D-SHARING, docs/auth.md →
 // "Sharing").  A share row belongs to the SHARER's tenant and names one person; it
 // counts only while that person operates in the row's tenant, so a plain share

@@ -1,3 +1,5 @@
+version 1
+
 // A folded projection on a deployable whose boot builds its own dispatcher
 // chain.
 //

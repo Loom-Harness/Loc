@@ -1,3 +1,5 @@
+version 1
+
 // Domain types named like names the generated code binds, but in no position
 // where the two meet — the names the reserved type-name table
 // (`src/util/reserved-type-names.ts`, D-RESERVED-GENERATED-NAMES) admits.

@@ -5,6 +5,8 @@
 // deployable as its own project alongside a docker-compose.yml that
 // wires them together with a shared postgres.
 
+version 1
+
 system Acme {
 
     subdomain Catalog {

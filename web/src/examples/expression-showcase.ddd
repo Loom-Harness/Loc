@@ -25,6 +25,8 @@
 // `src/language/print/` emits, so the file round-trips through
 // `print-structural-roundtrip` and `builder-page-model`.
 
+version 1
+
 system ExpressionShowcase {
 
   subdomain Catalog {

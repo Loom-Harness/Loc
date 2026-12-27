@@ -1,3 +1,5 @@
+version 1
+
 // OIDC turnkey auth on Python/FastAPI (D-AUTH-OIDC) — an `auth { oidc }` block
 // makes the generated app a real OIDC verifier (PyJWT + the issuer's JWKS) and
 // adds the /auth/login|callback|logout redirect handshake + /auth/me probe.

@@ -1,3 +1,5 @@
+version 1
+
 // An OPTIONAL value-object field (`office: Addr?`) beside a REQUIRED one
 // (`home: Addr`) on the same aggregate — the two adjacent lines that diverged.
 //

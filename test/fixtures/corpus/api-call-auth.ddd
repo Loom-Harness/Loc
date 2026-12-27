@@ -1,3 +1,5 @@
+version 1
+
 // Typed in-system api call to a callee that requires auth: the caller's
 // client forwards the inbound request's bearer token on every call, so the callee authenticates the same
 // principal.  Both deployables declare `auth: required` — a caller that

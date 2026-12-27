@@ -1,3 +1,5 @@
+version 1
+
 // C# member-vs-type name collisions — the LEGAL NEIGHBOURS (field-test F11).
 //
 // `loom.dotnet-name-collision` refuses an aggregate member whose C# name hides

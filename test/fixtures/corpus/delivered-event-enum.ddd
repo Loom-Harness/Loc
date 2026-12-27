@@ -1,3 +1,5 @@
+version 1
+
 // A durable event with an enum value and an enum list, consumed by a fold and by
 // no workflow: the relay decodes both by itself, so it names the enum in its own
 // module.

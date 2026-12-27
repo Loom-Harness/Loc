@@ -1,0 +1,315 @@
+// Same Sales context as `sales.ddd`, wrapped in a system that
+// declares a Hono backend and a React frontend so the playground
+// can preview both halves of the stack together.
+
+version 1
+
+// ---------------------------------------------------------------------------
+// Traceability (see docs/traceability.md).  This file shows the full chain:
+//
+//   requirement  ─►  solution (entitles code)
+//        │
+//        ▼
+//   testCase (verifies requirement, covers code)
+//        ▲
+//        │ verifies
+//   test "…"  (executable unit test inside the aggregate)
+//
+// `ddd generate system` turns the aggregate `test` blocks into runnable
+// vitest specs and emits coverage + gaps reports under `.loom/`.
+// ---------------------------------------------------------------------------
+requirement US-001 {
+  type: UserStory
+  title: "A customer can place an order"
+  status: InProgress
+}
+
+requirement AC-001 parent US-001 {
+  type: AcceptanceCriteria
+  title: "An order can only be confirmed when it has at least one line"
+}
+
+requirement AC-002 parent US-001 {
+  type: AcceptanceCriteria
+  title: "Lines can only be added while the order is still a draft"
+}
+
+requirement AC-003 parent US-001 {
+  type: AcceptanceCriteria
+  title: "An order can be placed and confirmed end-to-end through the UI"
+}
+
+system SalesSystem {
+
+  // Visual identity for the React frontend — design tokens land
+  // in `src/theme.ts` as the design tokens.
+  // The four tokens are framework-agnostic ("primary"/"neutral"/
+  // "radius"/"fontFamily") so the same source applies whether the
+  // generator targets the design pack.
+  theme {
+    primary: "#0ea5e9"
+    neutral: "#64748b"
+    radius: "md"
+    fontFamily: "Inter, system-ui, sans-serif"
+  }
+
+  subdomain Sales {
+    context Sales has handlers {
+
+      enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
+
+      event OrderConfirmed { order: Order id, at: datetime }
+
+      aggregate Customer is optimisticallyConcurrent, has crud {
+        name: string check nameIsRequired: name.trim().length > 0
+        email: string
+        invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
+        invariant nameIsTooLong: name.length <= 100
+        derived display: string = name
+      }
+
+      aggregate Product is optimisticallyConcurrent, has crud {
+        sku: string
+        price: Money
+        invariant skuMustUseUppercaseLettersDigitsAndDashes: sku.matches("^[A-Z0-9][A-Z0-9-]{0,31}$")
+        derived display: string = sku
+      }
+
+      aggregate Order is optimisticallyConcurrent, has crud {
+        customerId: Customer id
+        status: OrderStatus
+        placedAt: datetime
+        contains lines: OrderLine[]
+
+        invariant confirmedOrderMustHaveAtLeastOneLine: lines.count > 0 when status == Confirmed
+
+        function isMutable(): bool = status == Draft
+
+        operation addLine(productId: Product id, qty: int) {
+          precondition onlyDraftOrdersCanTakeNewLines: isMutable()
+          precondition quantityMustBePositive: qty > 0
+          lines += OrderLine { productId: productId, quantity: qty }
+        }
+
+        operation confirm() {
+          precondition onlyDraftOrdersCanBeConfirmed: isMutable()
+          precondition orderMustHaveAtLeastOneLine: lines.count > 0
+          status := Confirmed
+          emit OrderConfirmed { order: id, at: now() }
+        }
+
+        entity OrderLine {
+          productId: Product id
+          quantity: int
+          invariant lineQuantityMustBePositive: quantity > 0
+        }
+
+        // Executable tests, linked to the test cases below via
+        // `verifies`.  They generate runnable vitest specs in the Hono
+        // project's `domain/` folder.
+        test "adding a line then confirming yields a confirmed order" verifies TC-001 {
+          let order = Order.create(
+            customerId: "00000000-0000-0000-0000-000000000001",
+            status: Draft,
+            placedAt: "2024-01-01T00:00:00Z"
+          )
+          order.addLine("00000000-0000-0000-0000-000000000002", 2)
+          order.confirm()
+          expect(order.status).toBe(Confirmed)
+          expect(order.lines.count).toBe(1)
+        }
+
+        test "lines cannot be added once the order is confirmed" verifies TC-002 {
+          let order = Order.create(
+            customerId: "00000000-0000-0000-0000-000000000001",
+            status: Draft,
+            placedAt: "2024-01-01T00:00:00Z"
+          )
+          order.addLine("00000000-0000-0000-0000-000000000002", 2)
+          order.confirm()
+          expect(order.addLine("00000000-0000-0000-0000-000000000002", 1)).toThrow()
+        }
+      }
+
+
+      // Workflow: orchestrates placement of a single-line order in
+      // one transaction.  Loads the customer + product (must exist
+      // → 404 on miss), creates the order, adds the line, confirms.
+      // Invoke via POST /workflows/place_order with body
+      //   { customerId, productId, qty }
+      workflow placeOrder transactional {
+        create(customerId: Customer id, productId: Product id, qty: int) {
+          precondition quantityMustBePositive: qty > 0
+          let product = Product.get(productId)
+          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
+          send AddLine { id: order, productId: productId, qty: qty }
+          send ConfirmOrder { id: order }
+        }
+      }
+    }
+  }
+
+  // Hono backend — runs in the playground's runtime worker
+  // (PGlite under the hood).
+  ui WebApp has pages(of: [SalesApi]), home {
+  }
+
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+
+  api SalesApi has routes(of: Sales)
+  deployable api {
+    platform: node
+    contexts: [Sales]
+    dataSources: [salesState]
+    port: 3000
+    serves: SalesApi
+  }
+
+  // React frontend — runs in an iframe, calls back into the
+  // runtime worker via the playground's postMessage shim.
+  deployable webApp {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: WebApp { SalesApi: api }
+    port: 3001
+  }
+
+  // ---------------------------------------------------------------------------
+  // System e2e tests.  The test kind is implied by the target deployable's
+  // platform: `against api` (Hono) lowers to a vitest + fetch suite;
+  // `against webApp` (React) lowers to Playwright page objects.  Both run
+  // in the playground's Tests tab — the API suite against the booted PGlite
+  // runtime, the UI suite by driving the preview iframe.
+  test e2e "create a product and read it back" against api {
+    let p = SalesApi.createProduct(sku: "WIDGET-1", price: { amount: money("9.99"), currency: USD })
+    let read = SalesApi.getProductById(id: p.id)
+    expect(read.sku).toBe("WIDGET-1")
+    // The canonical `update` (`POST /api/products/{id}/update` → 204, empty
+    // body) carries the `Money` value object inbound and must land it: the
+    // crud write path of this example had no caller at all.
+    SalesApi.updateProduct(id: p.id, sku: "WIDGET-1B", price: { amount: money("12.50"), currency: EUR })
+    let updated = SalesApi.getProductById(id: p.id)
+    expect(updated.sku).toBe("WIDGET-1B")
+    expect(updated.price.amount).toBe("12.5000")
+
+    // The list and delete paths of the same aggregate, the last two routes of
+    // this example with no caller.  `all()` reads the collection root (the
+    // paged envelope, carrying the same `Money` value object the by-id read
+    // does — a separately emitted projection on every backend), and the
+    // canonical DELETE answers 204 with no body.  This block runs first, so the
+    // one row it created is the whole table; the product is also the one no
+    // order line references, which matters because `OrderLine.productId` is a
+    // real foreign key.
+    let listed = SalesApi.listProducts()
+    expect(listed.items.length).toBe(1)
+    expect(listed.total).toBe(1)
+    SalesApi.destroyProduct(id: p.id)
+    expect(SalesApi.getProductById(id: p.id)).toThrow(404)
+    let empty = SalesApi.listProducts()
+    expect(empty.items.length).toBe(0)
+    expect(empty.total).toBe(0)
+  }
+
+  // The two remaining crud write paths of this example, neither of which had
+  // a runtime caller: a plain-scalar aggregate and the one whose update input
+  // spans an id reference, an enum and a timestamp at once.
+  test e2e "update a customer and an order through the crud write path" against api {
+    let cust = SalesApi.createCustomer(name: "Updatable", email: "up@acme.test")
+    SalesApi.updateCustomer(id: cust.id, name: "Updated", email: "up2@acme.test")
+    let readCust = SalesApi.getCustomerById(id: cust.id)
+    expect(readCust.name).toBe("Updated")
+    expect(readCust.email).toBe("up2@acme.test")
+
+    let ord = SalesApi.createOrder(customerId: cust.id, status: Draft, placedAt: "2024-01-01T00:00:00Z")
+    SalesApi.updateOrder(id: ord.id, customerId: cust.id, status: Cancelled, placedAt: "2024-02-02T12:30:00Z")
+    let readOrd = SalesApi.getOrderById(id: ord.id)
+    expect(readOrd.status).toBe(Cancelled)
+    expect(readOrd.customerId).toBe(cust.id)
+
+    // The list and delete paths of the two remaining aggregates, in the order
+    // the schema requires: `Order.customerId: Customer id` is emitted as a
+    // foreign key, so the order goes first and only then the customer it
+    // pointed at.  The delete-then-list pair proves the row actually left the
+    // table rather than only stopping resolving by id.
+    let orders = SalesApi.listOrders()
+    expect(orders.items.length).toBe(1)
+    expect(orders.total).toBe(1)
+    SalesApi.destroyOrder(id: ord.id)
+    expect(SalesApi.getOrderById(id: ord.id)).toThrow(404)
+    let noOrders = SalesApi.listOrders()
+    expect(noOrders.items.length).toBe(0)
+    expect(noOrders.total).toBe(0)
+
+    let customers = SalesApi.listCustomers()
+    expect(customers.items.length).toBe(1)
+    expect(customers.total).toBe(1)
+    SalesApi.destroyCustomer(id: cust.id)
+    expect(SalesApi.getCustomerById(id: cust.id)).toThrow(404)
+    let noCustomers = SalesApi.listCustomers()
+    expect(noCustomers.items.length).toBe(0)
+    expect(noCustomers.total).toBe(0)
+  }
+
+  test e2e "create, add a line to, and confirm an order" against api {
+    let prod = SalesApi.createProduct(sku: "WIDGET-2", price: { amount: money("5.00"), currency: USD })
+    let cust = SalesApi.createCustomer(name: "Buyer", email: "buyer@acme.test")
+    let ord = SalesApi.createOrder(customerId: cust.id, status: Draft, placedAt: "2024-01-01T00:00:00Z")
+    SalesApi.addLine(id: ord.id, productId: prod.id, qty: 3)
+    SalesApi.confirmOrder(id: ord.id)
+    let read = SalesApi.getOrderById(id: ord.id)
+    expect(read.status).toBe(Confirmed)
+    expect(read.lines.length).toBe(1)
+  }
+
+  test e2e "place and confirm an order through the UI" against webApp verifies TC-003 {
+    let prod = ui.products.create({ sku: "UI-WIDGET", price: { amount: money("5.00"), currency: "USD" } })
+    let cust = ui.customers.create({ name: "UI Buyer", email: "ui@buyer.test" })
+    let ord = ui.orders.create({ customerId: cust.id, status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
+    ui.orders.addLine(ord, { productId: prod.id, qty: 2 })
+    ui.orders.confirm(ord)
+    let read = ui.orders.getById(ord)
+    expect(read.status).toBe("Confirmed")
+    expect(read.lines.length).toBe(1)
+  }
+}
+
+solution SOL-001 for US-001 {
+  title: "Ordering flows through the Order aggregate and the placeOrder workflow"
+  entitles [
+    Sales.Sales.Order.addLine,
+    Sales.Sales.Order.confirm,
+    Sales.Sales.placeOrder
+  ]
+}
+
+testCase TC-001 verifies AC-001 {
+  title: "Add a line then confirm the order"
+  covers [
+    Sales.Sales.Order.addLine,
+    Sales.Sales.Order.confirm
+  ]
+}
+
+testCase TC-002 verifies AC-002 {
+  title: "Adding a line to a confirmed order is rejected"
+  covers [ Sales.Sales.Order.addLine ]
+}
+
+testCase TC-003 verifies AC-003 {
+  title: "Place and confirm an order end-to-end via the UI"
+  covers [
+    Sales.Sales.Order.addLine,
+    Sales.Sales.Order.confirm,
+    Sales.Sales.placeOrder
+  ]
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term Product { plural: Products }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term placeOrder { plural: placeOrders }
+}

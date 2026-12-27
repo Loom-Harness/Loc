@@ -1,3 +1,5 @@
+version 1
+
 // shape: a command handler body that calls, on one loaded row, operations whose
 // persist tail does more than write the row — one emits an event, one is
 // audited, one writes a `provenanced` field — twice each, once of them inside

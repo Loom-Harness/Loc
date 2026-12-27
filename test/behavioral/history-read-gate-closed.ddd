@@ -1,3 +1,5 @@
+version 1
+
 // A model that declares no `policy { read AuditEntry requires … }`: a row's
 // history is refused to everyone (docs/audit.md → "Who may read the trail"),
 // while the row itself is served.  Checked by `history-read-gate.mjs`.

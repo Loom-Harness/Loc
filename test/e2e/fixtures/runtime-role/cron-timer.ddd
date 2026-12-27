@@ -1,3 +1,5 @@
+version 1
+
 // A `cron:` timer whose tick is carried only by an `ephemeral` channel: the
 // deployable has no outbox, no inbox and no `every:` claim, and it serves no
 // api, so it keeps no idempotency keys: no migration chain lands in its own

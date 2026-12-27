@@ -1,3 +1,5 @@
+version 1
+
 // Value-object collections — a `<VO>[]` field persists as an id-less child
 // table on relational backends (Hono/.NET) and a `{:array, :map}` column on
 // Phoenix/Ash.  Minimal single-context example so the build gates compile

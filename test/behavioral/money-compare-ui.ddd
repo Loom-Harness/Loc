@@ -1,3 +1,5 @@
+version 1
+
 // Frontend money comparisons, booted (#3263, follow-up to #3227).
 //
 // Money is NOT a host number on any frontend, so the host operators are wrong

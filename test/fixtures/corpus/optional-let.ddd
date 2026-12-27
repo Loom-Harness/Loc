@@ -1,3 +1,5 @@
+version 1
+
 // Optional repository reads bound by a `let` (`T?`), and the `if let` that
 // narrows them, across the three bodies a repository read lowers in: routed
 // handlers, workflows (a command create and an event reactor), and a reading

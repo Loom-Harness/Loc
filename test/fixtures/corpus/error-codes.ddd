@@ -1,3 +1,5 @@
+version 1
+
 // Every refusal carries the catalog `code` a client localizes it by (#4473).
 //
 // The other fixtures' goldens already pin most codes (field.missing, a named

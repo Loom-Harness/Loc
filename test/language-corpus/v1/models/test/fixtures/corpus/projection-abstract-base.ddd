@@ -1,0 +1,178 @@
+version 1
+
+// Query-time projections `from <abstract base>` (and a `join` onto one), on
+// both inheritance layouts.  An abstract base has no table-owning repository:
+// every read goes through its polymorphic read, so each concrete's own
+// restrictions apply.  `Flat` is soft-deletable and its sibling `Shop` is not,
+// so a deleted Flat must leave every projection (list AND count) while the Shop
+// rows stay; both are `tenantOwned`, and the cross-tenant ladder in the sidecar
+// re-reads the projections as another tenant, which must see none of them.
+system ProjectionAbstractBase {
+  user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Estate {
+    tenancy using Organization
+    context Estate has handlers, multitenancy {
+      aggregate Owner is optimisticallyConcurrent has crud { name: string }
+
+      // ── TPH: one shared `units` table ────────────────────────────────────
+      abstract aggregate Unit is optimisticallyConcurrent {
+        code: string
+        rent: int
+        owner: Owner id?
+      }
+      aggregate Flat extends Unit is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
+        beds: int
+        create(code: string, rent: int, owner: Owner id?, beds: int) {
+          code := code
+          rent := rent
+          owner := owner
+          beds := beds
+        }
+      }
+      aggregate Shop extends Unit is optimisticallyConcurrent has crud { useClass: string }
+      aggregate Lease is optimisticallyConcurrent has crud { unit: Unit id  note: string }
+
+      // ── TPC: one table per concrete ──────────────────────────────────────
+      abstract aggregate Crew is optimisticallyConcurrent { name: string }
+      aggregate Driver extends Crew is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
+        licence: string
+        create(name: string, licence: string) {
+          name := name
+          licence := licence
+        }
+      }
+      aggregate Dispatcher extends Crew is optimisticallyConcurrent has crud { desk: int }
+
+      projection AllUnits {
+        unit: Unit id
+        code: string
+        rent: int
+        from Unit as u
+        select unit = u.id, code = u.code, rent = u.rent
+      }
+      // `ignoring *` reaches each concrete's read: the deleted Flat returns, and so
+      // does every other tenant's row, since `*` drops the tenant floor too.
+      projection UnitsEver {
+        code: string
+        from Unit as u ignoring *
+        select code = u.code
+      }
+      // A parameterised `where` over a base column, plus a `join` follow.
+      projection DearUnits(min: int) {
+        unit: Unit id
+        owner: string?
+        from Unit as u
+        where u.rent > min
+        join Owner as o on u.owner
+        select unit = u.id, owner = o.name
+      }
+      // The select-less form answers the base's own fields.
+      projection ShortUnits {
+        from Unit as u
+      }
+      projection UnitTotals {
+        units: int
+        total: int
+        from Unit as u
+        select units = count(), total = sum(u.rent)
+      }
+      projection UnitsByCode {
+        code: string
+        units: int
+        from Unit as u
+        group by u.code
+        select code = u.code, units = count()
+      }
+      // The base as a `join` target: a lease whose unit is hidden reads no code.
+      projection LeaseUnits {
+        lease: Lease id
+        code: string
+        from Lease as l
+        join Unit as t on l.unit
+        select lease = l.id, code = t.code
+      }
+      projection AllCrew {
+        member: string
+        from Crew as c
+        select member = c.name
+      }
+    }
+
+    context Accounts has handlers {
+      aggregate Organization is optimisticallyConcurrent { name: string }
+    }
+  }
+
+  api EstateApi has routes(of: Estate)
+  storage pg { type: postgres }
+  resource estateState { for: Estate, kind: state, use: pg, inheritanceUsing: { Unit: sharedTable, Crew: ownTable, Driver: ownTable, Dispatcher: ownTable } }
+  resource accountsState { for: Accounts, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Estate, Accounts]
+    dataSources: [estateState, accountsState]
+    serves: EstateApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a projection over an abstract base applies each concrete's read scope" against d {
+    let ann = EstateApi.createOwner(name: "Ann")
+    let flat = EstateApi.createFlat(code: "F-1", rent: 900, owner: ann.id, beds: 2)
+    let shop = EstateApi.createShop(code: "S-1", rent: 1500, owner: ann.id, useClass: "E")
+    let lease = EstateApi.createLease(unit: flat.id, note: "ground floor")
+
+    expect(EstateApi.listAllUnits().items.count()).toBe(2)
+    expect(EstateApi.getUnitTotals().units).toBe(2)
+    expect(EstateApi.getUnitTotals().total).toBe(2400)
+    expect(EstateApi.listUnitsByCode().items.count()).toBe(2)
+    expect(EstateApi.listDearUnits(min: 1000).items.count()).toBe(1)
+    expect(EstateApi.listDearUnits(min: 1000).items.first().owner).toBe("Ann")
+    expect(EstateApi.listShortUnits().items.count()).toBe(2)
+    expect(EstateApi.listLeaseUnits().items.first().code).toBe("F-1")
+
+    // Soft delete: the Flat leaves every read of the base; the Shop stays.
+    EstateApi.softDeleteFlat(id: flat.id)
+    expect(EstateApi.listAllUnits().items.count()).toBe(1)
+    expect(EstateApi.listAllUnits().items.first().code).toBe("S-1")
+    expect(EstateApi.listUnitsEver().items.count()).toBe(2)
+    expect(EstateApi.getUnitTotals().units).toBe(1)
+    expect(EstateApi.getUnitTotals().total).toBe(1500)
+    expect(EstateApi.listUnitsByCode().items.count()).toBe(1)
+    expect(EstateApi.listDearUnits(min: 0).items.count()).toBe(1)
+    expect(EstateApi.listShortUnits().items.count()).toBe(1)
+    expect(EstateApi.listLeaseUnits().items.count()).toBe(1)
+    expect(EstateApi.listLeaseUnits().items.first().code).toBe(null)
+
+    // The `ownTable` base merges its concretes' own reads.
+    let ada = EstateApi.createDriver(name: "Ada", licence: "L-1")
+    EstateApi.createDispatcher(name: "Bob", desk: 3)
+    expect(EstateApi.listAllCrew().items.count()).toBe(2)
+    EstateApi.softDeleteDriver(id: ada.id)
+    expect(EstateApi.listAllCrew().items.count()).toBe(1)
+    expect(EstateApi.listAllCrew().items.first().member).toBe("Bob")
+  }
+}
+
+language Domain {
+  term Owner { plural: Owners }
+  term Unit { plural: Units }
+  term Flat { plural: Flats }
+  term Shop { plural: Shops }
+  term Lease { plural: Leases }
+  term Crew { plural: Crews }
+  term Driver { plural: Drivers }
+  term Dispatcher { plural: Dispatchers }
+  term AllUnits { plural: AllUnitses }
+  term UnitsEver { plural: UnitsEvers }
+  term DearUnits { plural: DearUnitses }
+  term ShortUnits { plural: ShortUnitses }
+  term UnitTotals { plural: UnitTotalses }
+  term UnitsByCode { plural: UnitsByCodes }
+  term LeaseUnits { plural: LeaseUnitses }
+  term AllCrew { plural: AllCrews }
+  term Organization { plural: Organizations }
+}

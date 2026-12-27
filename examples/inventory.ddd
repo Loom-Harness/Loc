@@ -1,3 +1,5 @@
+version 1
+
 // Inventory bounded context — smaller demo with nested parts.
 subdomain Inventory {
 context Inventory has handlers {

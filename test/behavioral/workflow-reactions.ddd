@@ -1,3 +1,5 @@
+version 1
+
 // D-WORKFLOW-STEPS — the workflow-reaction checks (workflow-reactions.mjs): a
 // workflow's command `create` is one transaction, and the work that follows it
 // is a reaction to its event, one transaction of its own.  `Pay` credits `acct`

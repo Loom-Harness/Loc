@@ -1,3 +1,5 @@
+version 1
+
 // Durable channel / transactional outbox (channels.md): `delivery: queue` +
 // `retention: log` routes events through the outbox + at-least-once relay.
 system OutboxSys {

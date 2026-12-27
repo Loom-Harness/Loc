@@ -1,3 +1,5 @@
+version 1
+
 // A folded projection over tenant events AND shared ones (docs/tenancy.md →
 // "Folded projections"): each tenant's row is its own, and what a shared event
 // says is stored once and read beside every tenant's row.

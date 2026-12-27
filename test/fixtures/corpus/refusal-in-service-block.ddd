@@ -1,3 +1,5 @@
+version 1
+
 // A refusal raised inside a block that runs as a service principal is answered without
 // the values its rule read (docs/auth.md → `mask unless`): the block reads as `Booker`
 // what its caller may not.  The status, the rule's code and its text stay.  It is the

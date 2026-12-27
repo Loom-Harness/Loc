@@ -1,3 +1,5 @@
+version 1
+
 // A part, or a list of values or references, named by a word a repository's own read
 // uses for a local (`rows`, `root`, `loaded`): each loads what was stored in it, in the
 // table and the embedded shape.

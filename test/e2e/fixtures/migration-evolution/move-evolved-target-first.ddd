@@ -1,3 +1,5 @@
+version 1
+
 // Cross-context move gate, TARGET-FIRST variant — move-evolved.ddd with the
 // target context B declared BEFORE the source A.  Each runner applies a chain
 // whole before the next, so B's chain (which moves A's tables in) must still

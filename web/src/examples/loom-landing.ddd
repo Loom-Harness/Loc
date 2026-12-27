@@ -23,6 +23,8 @@
 //   /     — the marketing landing.
 //   /app  — the in-app page.
 
+version 1
+
 // ────────────────────────────────────────────────────────────────────
 // Marketing component library — top-level (`ModelMember`) components.
 // Originally inline inside `ui Landing { … }` (Phase 7 of the gap-

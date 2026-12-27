@@ -16,6 +16,8 @@
 // LiveView on plain Ecto) — pick all three from the dropdown to diff
 // the backends.
 
+version 1
+
 // ---------------------------------------------------------------------------
 // Traceability (see docs/traceability.md): requirement ─► solution
 // (entitles code); testCase (verifies + covers); aggregate `test "…"

@@ -1,3 +1,5 @@
+version 1
+
 // FK toggle gate — `unchecked` model: `Order.product` names another context's
 // `Product`.  Checked, the column is a foreign key into catalog.products;
 // `unchecked`, it is an id-only column.  The gate walks the chain both ways.

@@ -1,3 +1,5 @@
+version 1
+
 // A resource-op inside a `commandHandler` / `queryHandler` BODY — the second
 // of the two sites `loom.resource-op-outside-workflow` declares LEGAL (the
 // other is a workflow body; #2618 excluded domainService operations).

@@ -1,3 +1,5 @@
+version 1
+
 // §11c — nested entity parts on a RELATIONAL (default-shape) vanilla aggregate.
 // `contains pipelines: Pipeline[]` persists as a child TABLE (`pipelines`): the
 // part schema is table-backed (`schema "pipelines"`) with a `belongs_to` back to

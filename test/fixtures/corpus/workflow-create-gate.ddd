@@ -1,3 +1,5 @@
+version 1
+
 // A workflow a request starts authorizes each create against that caller
 // (docs/auth.md → "Gate order"), as `POST /api/<aggs>` and a command handler
 // do: the create's own `requires`, and the aggregate's `policy { write X }`.

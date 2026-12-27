@@ -1,3 +1,5 @@
+version 1
+
 // Multi-tenancy — an app-level tenant hierarchy beside flat data visibility,
 // driven at RUNTIME over a booted backend (docs/tenancy.md → "The tenant
 // registry" + "The policy {} block").  Sibling of tenancy-owned.ddd (which

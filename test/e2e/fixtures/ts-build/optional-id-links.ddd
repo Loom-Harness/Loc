@@ -1,3 +1,5 @@
+version 1
+
 // An optional id on a row no aggregate owns (a workflow instance) and on a value
 // object of a record: each link is guarded, and the React project type-checks
 // (LOOM_TS_BUILD).

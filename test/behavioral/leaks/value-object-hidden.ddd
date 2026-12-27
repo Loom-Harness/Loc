@@ -1,3 +1,5 @@
+version 1
+
 // The `internal` / `secret` fields of a value object stay off every answer of
 // the value: the read routes, an operation's and a query's answer and a payload
 // record holding it.

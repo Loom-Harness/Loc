@@ -1,3 +1,5 @@
+version 1
+
 // DEBT-02 — a capability `filter` on NON-relational aggregates (node/Hono+Drizzle).
 //   - shape: document (Cart): one `data` jsonb column → the filter is applied
 //     in-app over the rehydrated document on every read (slice 1).

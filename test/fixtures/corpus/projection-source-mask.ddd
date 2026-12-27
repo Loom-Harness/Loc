@@ -1,3 +1,5 @@
+version 1
+
 // What a query-time projection answers of a `mask unless` field of its source
 // (docs/auth.md, "Where a masked value flows"):
 //

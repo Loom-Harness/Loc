@@ -6,6 +6,8 @@
 // value-converter + ProvenanceRecord flush.  No EF ProvenanceRecord POCO /
 // EntityTypeConfiguration is emitted on the Dapper deployable.
 
+version 1
+
 system DapperProvenance {
   api OrderingApi has routes(of: Ordering)
 

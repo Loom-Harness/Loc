@@ -1,3 +1,5 @@
+version 1
+
 // Scaffolded-form semantics, rendered on React.
 //
 // `Policy` carries one field of every form-field kind the shared form model

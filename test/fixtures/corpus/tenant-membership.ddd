@@ -1,3 +1,5 @@
+version 1
+
 // A user holds one membership row per tenant they belong to.  The tenancy
 // block's `membership using Member(…)` entry unfolds to the member fields and
 // operations, the invite by e-mail, the cross-tenant erasure request and the

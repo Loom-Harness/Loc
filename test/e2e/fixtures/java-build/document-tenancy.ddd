@@ -1,3 +1,5 @@
+version 1
+
 // DEBT-02 Slice B — principal-referencing (tenancy) capability filter on a
 // `shape: document` aggregate, on the JAVA (Spring Boot + JPA/Hibernate)
 // backend.  The whole aggregate lives in one `data` jsonb column, so the filter

@@ -20,6 +20,8 @@
 //     an accessible `label:` and a `to:` link;
 //   - a projection-backed Chart.
 
+version 1
+
 system HeexShowcase {
 
   i18n {

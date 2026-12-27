@@ -1,3 +1,5 @@
+version 1
+
 // Pages whose React must compile, and compute what the model says.
 //
 // The app's own build type-checks every page; `react-compile-ui.mjs` then

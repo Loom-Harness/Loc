@@ -1,0 +1,119 @@
+version 1
+
+// The frame around every routed page (`frame:`) and its menus, in a browser.
+//
+// The ui's frame carries a banner, a navigation landmark built from `Nav` /
+// `NavSection` / `NavLink`, a footer and a not-found region; `area Admin`
+// replaces it with a frame of its own, and `area Kiosk` removes it
+// (`frame: none`).  `frame-ui.mjs` opens the BUILT app and checks the
+// landmarks each page renders in, the active menu link, that the frame stays
+// put across a navigation, and the not-found region.  `Console` and `Audit`
+// carry a `requires` gate under `auth: ui`: a menu link to one renders only
+// for a session that passes it, in a component menu and in the frame's footer.
+// `area Settings` adds a sub-frame inside the ui's frame (a side menu and a top
+// bar), and its nested `area Advanced` stacks a second one.  `About` hands two of its
+// actions to a component, which fires them.  React with the `shadcn`
+// pack only: every frozen target refuses `frame:` and `subframe:`.
+system FrameUi {
+  roles { admin auditor }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Shop {
+    context Shelves has handlers {
+      aggregate Card is optimisticallyConcurrent, has crud {
+        name: string
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+
+  ui WebApp {
+    frame: Frame {
+      banner: { start: Anchor { "Frame UI", to: Home() }, end: Text { "banner-end" } },
+      nav: MainNav {},
+      footer: Nav { label: "Footer", NavLink { Console(), label: "Console (footer)" }, Text { "frame-footer" } },
+      notFound: Text { "no-such-page" }
+    }
+    component MainNav() {
+      body: Nav {
+        NavLink { Home() },
+        NavLink { Console() },
+        NavLink { Audit() },
+        NavSection { "Reports", NavLink { Reports.Revenue() }, NavLink { About(), label: "About us" } }
+      }
+    }
+    page Home { route: "/" title: "Home" body: Text { "home-body" } }
+    page Console { route: "/console" title: "Console" requires currentUser.role == admin body: Text { "console-body" } }
+    page Audit {
+      route: "/audit"
+      title: "Audit"
+      requires currentUser.role == admin || currentUser.role == auditor
+      body: Text { "audit-body" }
+    }
+    component Share(channel: string, onShare: action(string), onReset: action) {
+      body: Stack {
+        Button { channel, onClick: onShare(channel) },
+        Button { "Reset", onClick: onReset }
+      }
+    }
+    page About {
+      route: "/about"
+      title: "About"
+      state { shared: string = "nowhere" }
+      action share(c: string) { shared := c }
+      action reset() { shared := "nowhere" }
+      body: Stack {
+        Text { "about-body" },
+        Share { channel: "By mail", onShare: share, onReset: reset },
+        Text { shared }
+      }
+    }
+    area Reports {
+      page Revenue { route: "/reports/revenue" title: "Revenue" body: Text { "revenue-body" } }
+    }
+    area Settings {
+      subframe: Subframe {
+        side: Nav { label: "Settings sections", NavLink { Settings.Profile() }, NavLink { Settings.Team() } },
+        top: Text { "settings-top" }
+      }
+      page Profile { route: "/settings/profile" title: "Profile" body: Text { "profile-body" } }
+      page Team { route: "/settings/team" title: "Team" body: Text { "team-body" } }
+      area Advanced {
+        subframe: Subframe { top: Text { "advanced-top" } }
+        page Flags { route: "/settings/advanced/flags" title: "Flags" body: Text { "flags-body" } }
+      }
+    }
+    area Admin {
+      frame: Frame { banner: { start: Text { "Admin console" } } }
+      page Users { route: "/admin/users" title: "Users" body: Text { "users-body" } }
+    }
+    area Kiosk {
+      frame: none
+      page Scan { route: "/kiosk" title: "Scan" body: Text { "scan-body" } }
+    }
+  }
+
+  storage primary { type: postgres }
+  resource shelvesState { for: Shelves, kind: state, use: primary }
+  deployable api {
+    platform: node
+    contexts: [Shelves]
+    dataSources: [shelvesState]
+    serves: ShopApi
+    port: 3000
+    auth: required
+  }
+  deployable webApp {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: WebApp
+    port: 3001
+    auth: ui
+  }
+}
+
+language Domain {
+  term Card { plural: Cards }
+}

@@ -1,3 +1,5 @@
+version 1
+
 // Two contexts of one deployable declare durable channels.  Each serves its own
 // dead letters at its own address, behind its own gate: `/dead_letters/halls`
 // shows the events of `Halls` to a porter, `/dead_letters/sales_desk` those of

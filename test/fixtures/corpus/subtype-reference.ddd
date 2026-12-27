@@ -1,3 +1,5 @@
+version 1
+
 // A reference to a subtype names a row of that subtype.  Siblings share one
 // table, so its foreign key alone would admit any of them: the save asks for the
 // kind too, on the aggregate's own field, in a list and inside a contained part.

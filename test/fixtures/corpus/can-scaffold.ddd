@@ -1,3 +1,5 @@
+version 1
+
 // `handlers` serves a permission query for every public operation
 // whose gates read no parameter:
 //

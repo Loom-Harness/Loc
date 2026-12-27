@@ -1,3 +1,5 @@
+version 1
+
 // Seeding regression fixture (database-seeding.md) — java twin of
 // examples/seeding.ddd, consumed by the java build gate via
 // `ddd generate system` → <Ctx>SeedRunner.java (LOOM_JAVA_BUILD).

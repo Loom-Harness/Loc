@@ -1,3 +1,5 @@
+version 1
+
 // A reference into ANOTHER context is checked on save when the deployable
 // reaches the producer's rows — its context is hosted beside the writer, on
 // the same storage (docs/tenancy.md → "Reference admission").  The check is

@@ -1,3 +1,5 @@
+version 1
+
 // The mailer (smtp) and outbound-api (restApi) resource kinds, observed at
 // runtime.  Every leg boots this against the harness's in-process fakes
 // (test/support/fakes/): an SMTP sink stands in for Mailpit and an HTTP

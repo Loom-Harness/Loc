@@ -1,3 +1,5 @@
+version 1
+
 // `exists <Aggregate> as <row> where <predicate>` — the existential quantifier,
 // compiled to a correlated SQL `EXISTS (SELECT 1 …)` on every backend.
 //

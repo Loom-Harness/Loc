@@ -1,3 +1,5 @@
+version 1
+
 // `tenant:` — how a request names its tenant is chosen per deployable
 // (docs/tenancy.md).  A header (or path) source only NAMES the tenant: the caller
 // has no home tenant, the named tenant passes the tenant-switch gate (membership here),

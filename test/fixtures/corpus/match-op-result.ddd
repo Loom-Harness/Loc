@@ -1,3 +1,5 @@
+version 1
+
 // A mutating operation whose result can be an `error`, bound with `let` and
 // matched in a workflow body (13-workflows.md, "Matching a mutating call's
 // result").  `withdraw` mutates FIRST and then may answer `Insufficient`; an

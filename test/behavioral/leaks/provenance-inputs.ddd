@@ -1,3 +1,5 @@
+version 1
+
 // A provenanced field computed from a masked one: the lineage lists its inputs (#6416).
 system LeakLineage {
   roles { hr staff }

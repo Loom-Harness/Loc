@@ -1,3 +1,5 @@
+version 1
+
 // Row rules, policy functions in row rules, per-role `when` and `own`
 // (D-SHARING, docs/auth.md).  Visibility composes per aggregate as
 //

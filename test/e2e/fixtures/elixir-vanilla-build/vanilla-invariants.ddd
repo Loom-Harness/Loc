@@ -1,3 +1,5 @@
+version 1
+
 // Per-field changeset constraint validators (T2.i).  Compiled by
 // build-generated-elixir-vanilla so the emitted `validate_number` /
 // `validate_length` / `validate_format` chain (derived from single-field

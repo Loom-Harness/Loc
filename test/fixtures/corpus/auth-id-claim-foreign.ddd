@@ -1,3 +1,5 @@
+version 1
+
 // An id-typed user claim whose aggregate the deployable does NOT host.
 //
 // The `user { … }` block is system-wide, so EVERY `auth: required` deployable

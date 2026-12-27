@@ -1,3 +1,5 @@
+version 1
+
 // Migration-chain gate — the model its chain starts from: a relational
 // aggregate with a part, a value-object list and references, a document
 // aggregate, and a shared-table hierarchy.

@@ -1,3 +1,5 @@
+version 1
+
 // Aggregate inheritance (inheritance.md) on the vanilla (plain Ecto) backend —
 // a port of the former inheritance fixture to `foundation: vanilla`.  Covers
 // both layouts: TPH (Party / sharedTable) and TPC (Asset / ownTable), with an

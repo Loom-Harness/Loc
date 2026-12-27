@@ -1,3 +1,5 @@
+version 1
+
 // `pagedHandler(of: <retrieval>, requires: <Policy>)` on Phoenix, COMPILED.
 //
 // The paged route is a controller action that binds `current_user` from the

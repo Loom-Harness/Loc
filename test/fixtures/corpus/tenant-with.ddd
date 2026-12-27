@@ -1,3 +1,5 @@
+version 1
+
 // `with currentTenant = x { … }` — the one construct that
 // reconfigures a provider for a scope (docs/tenancy.md → "The `with`
 // statement").

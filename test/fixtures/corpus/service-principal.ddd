@@ -1,3 +1,5 @@
+version 1
+
 // A declared service principal: `user Janitor { role: janitor }` is a member
 // of every tenant with the `janitor` role, implied by the declaration (no
 // membership row).  `with currentUser = Janitor { … }` runs a block as it, so

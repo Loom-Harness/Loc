@@ -1,3 +1,5 @@
+version 1
+
 // DEBT-24 — a PRINCIPAL-referencing `criterion` in the reified retrieval
 // query-face on .NET.  A `retrieval` whose `where:` references `currentUser`
 // builds its predicate once inside the `Specification<T>` constructor — a

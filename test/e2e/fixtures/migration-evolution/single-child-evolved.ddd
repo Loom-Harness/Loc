@@ -1,3 +1,5 @@
+version 1
+
 // Single-child uniqueness gate — EVOLVED model (v2): the containment is now single,
 // so its parent FK index is rebuilt UNIQUE.
 system SingleChild {

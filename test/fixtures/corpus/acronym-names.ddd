@@ -1,3 +1,5 @@
+version 1
+
 // Acronym-named declarations: one table name and one route segment per name.
 //
 // A table name is `plural(snake(name))` and a route segment the same spelling

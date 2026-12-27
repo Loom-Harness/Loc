@@ -1,3 +1,5 @@
+version 1
+
 // Runtime fixture for park-stamp.mjs: which parked deliveries a tenant is
 // handed.  `deliver` works in the one tenant its event names; `spread` also
 // works in another; `nest` enters a second tenant inside the first.

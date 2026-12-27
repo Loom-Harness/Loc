@@ -1,3 +1,5 @@
+version 1
+
 // `handlers` over operations that answer a value.  The generated
 // commandHandler returns the operation's result —
 //

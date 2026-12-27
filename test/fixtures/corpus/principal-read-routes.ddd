@@ -1,3 +1,5 @@
+version 1
+
 // Where the request principal reaches a routed read from somewhere other than
 // the read's own `where`, or from a paged run.  Each has two sides that must
 // agree: whether the repository method takes `currentUser`, and whether the

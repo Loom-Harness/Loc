@@ -1,3 +1,5 @@
+version 1
+
 // A value-object list on a `shape: embedded` aggregate.  The shape has no
 // child tables, so the elements ride on the root row, in one `jsonb[]` column,
 // beside the `jsonb` column each containment folds into.

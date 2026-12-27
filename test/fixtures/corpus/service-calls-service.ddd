@@ -1,3 +1,5 @@
+version 1
+
 // A reading domain service reached through another one: `Signup.canJoin` reads
 // no repository itself, it calls `Handles.isFree`, which does.  The handle has
 // to travel the whole chain: through a call by service name, a bare call of a

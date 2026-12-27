@@ -1,3 +1,5 @@
+version 1
+
 // `fail` answers a declared error, `return` a success.  A `fail` stops the body
 // where it stands and rolls back everything the body did: ahead of the body's
 // answer in an `if`, in a loop, in an arm of a `match` other statements follow,

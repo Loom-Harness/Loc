@@ -2,7 +2,7 @@
 // step (after and `before` the structural DDL), the column rename and
 // backfill, the table rename in place and across contexts, and the initial
 // fill of a folded projection (copied and `empty`).
-version 0
+version 1
 
 system Ledger {
   context Sales {

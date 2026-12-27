@@ -1,3 +1,5 @@
+version 1
+
 // DEBT-02 tail (complete) — capability `filter` on a shape: document PYTHON
 // aggregate.  A document aggregate persists as ONE jsonb (id, data, version)
 // blob, which isn't per-field queryable, so the capability predicate is

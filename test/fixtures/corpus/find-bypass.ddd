@@ -1,3 +1,5 @@
+version 1
+
 // A single-row read `Repo.find(<Criterion>) ignoring <Cap>` / `ignoring *` —
 // the capability-filter BYPASS on the row-shaped read path, crossed with the two
 // filter shapes a backend has to implement differently:

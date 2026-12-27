@@ -1,3 +1,5 @@
+version 1
+
 // Runtime auth UI-gate smoke fixture.  One backend + one gated ui, served by
 // each frontend (react/vue/svelte/angular SPAs + phoenix LiveView).  Menu
 // links + pages + an operation button are gated to distinct roles so a runtime

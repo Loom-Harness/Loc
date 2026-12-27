@@ -1,3 +1,5 @@
+version 1
+
 // M-T5.10 handler-param rewrite — Python/FastAPI compile gate for the SCAFFOLDED
 // explicit application/transport layer.  `has handlers` synthesises a
 // commandHandler/queryHandler per create / operation / find / get-by-id /

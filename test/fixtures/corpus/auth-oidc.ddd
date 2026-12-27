@@ -1,3 +1,5 @@
+version 1
+
 // OIDC authentication (auth.md): an OIDC provider config + a `requires`-guarded
 // operation; `auth: required` emits the verifier + principal middleware.
 system Helpdesk {

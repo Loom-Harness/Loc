@@ -1,3 +1,5 @@
+version 1
+
 // The tenancy registry stored `shape: document`.  Its read scope is evaluated
 // in its repository, so the switch gate (`x-tenant-context`) reads the requested
 // tenant through that: support, whom the registry rung lets read every tenant, may

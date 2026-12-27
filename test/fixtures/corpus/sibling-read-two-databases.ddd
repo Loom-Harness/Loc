@@ -1,3 +1,5 @@
+version 1
+
 // `sibling-read-policy` with `Customers` in ANOTHER database of the deployable
 // (docs/target-language.md: "the model does not change when the deployment
 // does").  Only the storage of `Customers` differs, and the answers are the same

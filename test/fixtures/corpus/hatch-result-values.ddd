@@ -1,3 +1,5 @@
+version 1
+
 // A hand-written (`extern`) handler returns domain values, and its route puts them on
 // the wire as a generated handler's: an amount at its fixed scale, a whole second
 // without a fraction, a value object as its fields without the `secret` one, an

@@ -1,0 +1,28 @@
+// ── Shared kernel: common primitives ──────────────────────────────────
+// Cross-cutting enums and small value objects every subdomain reaches for.
+
+// A workflow/record urgency used by Sales orders, Procurement approvals
+// and CRM activities alike.
+enum Priority { Low, Normal, High, Urgent }
+
+// The canonical lightweight approval lifecycle reused by purchase orders,
+// expense claims and leave requests.
+enum ApprovalStatus { Draft, Submitted, Approved, Rejected }
+
+// Units of measure for inventory quantities.
+enum UnitOfMeasure { Each, Kilogram, Litre, Metre, Box, Pallet }
+
+valueObject PersonName {
+  first: string check firstNameIsTooLong: first.length <= 100
+  last: string check lastNameIsTooLong: last.length <= 100
+  invariant firstNameIsRequired: first.length > 0
+  invariant lastNameIsRequired: last.length > 0
+  derived label: string = first + " " + last
+}
+
+valueObject ContactInfo {
+  email: string check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
+  phone: string?
+  invariant emailIsRequired: email.length > 0
+  invariant phoneMayContainOnlyDigitsSpacesAndSymbols: phone == null || phone.matches("^[-+0-9 ().]+$")
+}

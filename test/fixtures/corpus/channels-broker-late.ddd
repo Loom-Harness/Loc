@@ -1,3 +1,5 @@
+version 1
+
 // A broker that is DOWN while the backend boots.  The deployable both
 // produces and CONSUMES its kafka channel (an event-triggered workflow), so
 // every backend opens a consumer at boot.  The corpus.json asks the kit for

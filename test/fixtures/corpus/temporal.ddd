@@ -1,3 +1,5 @@
+version 1
+
 // A5 temporal — duration arithmetic in BOTH positions: in-app (a `derived`
 // evaluated over the loaded instance) and column-side (a `find … where` whose
 // predicate adds an interval to a datetime column, pushed into SQL).

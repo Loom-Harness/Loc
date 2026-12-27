@@ -1,3 +1,5 @@
+version 1
+
 // The event-stream read (docs/language-reference/10-repositories-and-queries.md):
 // `Accounts.events(id)` pages one event-sourced row's stored events, oldest
 // first.  Each element is an arm of the built-in `AccountEvent` union — the

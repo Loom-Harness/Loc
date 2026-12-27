@@ -1,3 +1,5 @@
+version 1
+
 // A value object BUILT by a domain body, whose invariant refuses the value
 // (M-T5.1, failure-taxonomy's "validation" kind).
 //

@@ -1,3 +1,5 @@
+version 1
+
 // `is timestamped, attributed` (built-in capability) on Java — the audit-columns +
 // create/update stamp bundle.  The capability types `createdBy`/`updatedBy` as
 // `User id`, the authentication PRINCIPAL's id — NOT a domain aggregate, so it

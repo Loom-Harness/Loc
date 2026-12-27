@@ -1,3 +1,5 @@
+version 1
+
 // A `decimal` field compared with an argument that is not itself a `decimal`
 // column value: an `int` parameter, and a computed `x.abs()`.  The column's type
 // decides how the argument is bound, so both reach the database as the text a

@@ -11,6 +11,8 @@ A `capability` is a *pure* mixin: its body is only `Property` / `FilterDecl` / `
 `capability <Name> { <field>* filter <expr>? stamp <event> {…}* }` declares a reusable bundle. Resolution of an `is <Name>` item is by the expander's document-wide inventory (built-ins + every `capability` declaration in the workspace), **not** a Langium cross-reference — so a capability is globally visible by name.
 
 ```ddd
+version 1
+
 system Shop {
   user { id: string  tenantId: string }
 

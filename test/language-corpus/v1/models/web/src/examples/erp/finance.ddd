@@ -1,0 +1,176 @@
+// ── Finance subdomain — split out of the Acme ERP project.
+// A top-level `subdomain` composes into the single `system` declared in
+// main.ddd (implicit-system-composition).
+
+// ════════════════════════════════════════════════════════════════════
+//  FINANCE — billing (persistence shapes) + ledger (TPC + event source).
+//  Hosted on a dedicated .NET service: EF Core implements every storage
+//  shape and the `money`/`json` primitives end-to-end.
+// ════════════════════════════════════════════════════════════════════
+subdomain Finance {
+
+  context Billing has handlers {
+
+    enum InvoiceStatus { Draft, Issued, Paid, Void }
+    enum PaymentMethod { Card, BankTransfer, Cash, Cheque }
+
+    // `money` primitive — a precise decimal with closed arithmetic
+    // (money ± money, money × decimal), distinct from the Money VO.
+    // `json` primitive — an opaque blob Loom never looks inside.
+    aggregate Invoice is optimisticallyConcurrent, has crud {
+      number: string
+      customerRef: string check customerIsRequired: customerRef.trim().length > 0
+      subtotal: money
+      taxRate: decimal = 0 check taxRateMustBeBetweenZeroAndOne: taxRate >= 0 && taxRate <= 1
+      status: InvoiceStatus = Draft
+      metadata: json
+
+      derived tax:   money = subtotal * taxRate
+      derived total: money = subtotal + tax
+      derived display: string = number
+
+      invariant invoiceNumberIsRequired: number.length > 0
+      invariant subtotalCannotBeNegative: subtotal >= 0
+
+      operation issue() {
+        precondition onlyDraftInvoicesCanBeIssued: status == Draft
+        status := Issued
+      }
+      operation pay() {
+        precondition onlyIssuedInvoicesCanBePaid: status == Issued
+        status := Paid
+      }
+      operation applyCredit(amount: money) {
+        precondition creditCanOnlyBeAppliedToDraftInvoices: status == Draft
+        precondition creditMustBePositive: amount > 0
+        precondition creditCannotExceedSubtotal: amount <= subtotal
+        subtotal := subtotal - amount
+      }
+    }
+
+    aggregate Payment is optimisticallyConcurrent, has crud {
+      invoiceRef: string check invoiceIsRequired: invoiceRef.trim().length > 0
+      amount: money check paymentAmountMustBePositive: amount > 0
+      method: PaymentMethod
+      receivedAt: datetime managed
+      derived display: string = invoiceRef
+    }
+
+    // shape: document — the whole aggregate (root + contained lines)
+    // serialises to one JSONB blob.  Document/embedded aggregates use an
+    // explicit canonical `create` (no crud hard-delete on a blob).
+    aggregate Receipt is optimisticallyConcurrent {
+      store: string check storeIsRequired: store.trim().length > 0
+      contains lines: ReceiptLine[]
+
+      create(store: string) { store := store }
+
+      derived total: money = lines.sum(l => l.amount)
+      derived display: string = store
+      invariant lineCountCannotBeNegative: lines.count >= 0
+
+      operation addLine(label: string, amount: money) {
+        precondition amountMustBePositive: amount > 0
+        lines += ReceiptLine { label: label, amount: amount }
+      }
+
+      entity ReceiptLine {
+        label: string check lineLabelIsRequired: label.trim().length > 0
+        amount: money
+        invariant lineAmountMustBePositive: amount > 0
+      }
+    }
+
+    // shape: embedded — the root (owner, label) stays queryable columns;
+    // the contained TagItem parts fold into a JSONB column.
+    aggregate TagList is optimisticallyConcurrent {
+      owner: string check ownerIsRequired: owner.trim().length > 0
+      label: string
+      contains tags: TagItem[]
+
+      create(owner: string, label: string) {
+        owner := owner
+        label := label
+      }
+
+      invariant labelIsRequired: label.length > 0
+      derived display: string = label
+
+      operation addTag(name: string) {
+        tags += TagItem { name: name }
+      }
+
+      entity TagItem {
+        name: string
+        invariant tagNameIsRequired: name.length > 0
+      }
+    }
+
+    criterion InvoicesByStatus(status: InvoiceStatus) of Invoice = this.status == status
+    criterion PaymentsByInvoice(invoiceRef: string) of Payment = this.invoiceRef == invoiceRef
+  }
+
+  context Ledger has handlers {
+
+    enum AccountKind { Asset, Liability, Equity, Revenue, Expense }
+
+    event LedgerDebited  { account: GeneralLedgerAccount id, amount: money, at: datetime }
+    event LedgerCredited { account: GeneralLedgerAccount id, amount: money, at: datetime }
+
+    // ── TPC inheritance (ownTable) ───────────────────────────────────
+    // Abstract base, no table of its own; each concrete gets its OWN
+    // table (no discriminator).  The polymorphic reader is auto-emitted
+    // as the union of the concrete loaders.
+    abstract aggregate Account is optimisticallyConcurrent {
+      name: string
+      kind: AccountKind
+      invariant accountNameIsRequired: name.length > 0
+      derived display: string = name
+    }
+
+    aggregate CashAccount extends Account is optimisticallyConcurrent, has crud {
+      location: string check locationIsRequired: location.trim().length > 0
+    }
+    aggregate BankAccount extends Account is optimisticallyConcurrent, has crud {
+      iban: string check ibanMustBeValid: iban.matches("^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$")
+      bankName: string check bankNameIsRequired: bankName.trim().length > 0
+    }
+
+    // ── Event sourcing (persistedAs: eventLog) ───────────────────────
+    // The account's truth is its event stream; the `apply(...)` bodies
+    // are the only place state mutates — replaying rebuilds the balance.
+    aggregate GeneralLedgerAccount persistedAs: eventLog {
+      code: string
+      balance: money
+
+      invariant accountCodeIsRequired: code.length > 0
+
+      operation debit(amount: money) {
+        precondition debitAmountMustBePositive: amount > 0
+        emit LedgerDebited { account: id, amount: amount, at: now() }
+      }
+      operation credit(amount: money) {
+        precondition creditAmountMustBePositive: amount > 0
+        emit LedgerCredited { account: id, amount: amount, at: now() }
+      }
+
+      apply(e: LedgerDebited)  { balance := balance - e.amount }
+      apply(e: LedgerCredited) { balance := balance + e.amount }
+    }
+
+    criterion GeneralLedgerAccountsByCode(code: string) of GeneralLedgerAccount = this.code == code
+  }
+}
+
+language Domain {
+  term Invoice { plural: Invoices }
+  term Payment { plural: Payments }
+  term Receipt { plural: Receipts }
+  term ReceiptLine { plural: ReceiptLines }
+  term TagList { plural: TagLists }
+  term TagItem { plural: TagItems }
+  term Account { plural: Accounts }
+  term CashAccount { plural: CashAccounts }
+  term BankAccount { plural: BankAccounts }
+  term GeneralLedgerAccount { plural: GeneralLedgerAccounts }
+}

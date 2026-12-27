@@ -1,3 +1,5 @@
+version 1
+
 // A workflow whose PERSISTED STATE carries an enum (#2864 D4 / T3).
 //
 // The correlation-state row's wire shape — `instanceWireShape`, the thing the

@@ -1,3 +1,5 @@
+version 1
+
 // A workflow, a handler and a hand-written handler each raise an event that carries a
 // file: no save sends it, so the raise itself checks the file (docs/auth.md).
 // `test/behavioral/file-access.mjs` drives whose file passes; here the generated check

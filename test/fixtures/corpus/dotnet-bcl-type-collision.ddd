@@ -1,3 +1,5 @@
+version 1
+
 // A domain type whose name is also a BCL type the .NET backend's `using` set
 // brings into scope.  `aggregate Task` is the case with an in-the-wild
 // reproduction: `ddd new --platform dotnet --template crud` emits exactly this

@@ -1,3 +1,5 @@
+version 1
+
 // A route that reaches a handler answers optimistic concurrency like the
 // derived routes of an `optimisticallyConcurrent` aggregate, decided by the handler's shape:
 // it loads the row by the route's path id, then

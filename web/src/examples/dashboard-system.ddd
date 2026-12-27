@@ -34,6 +34,8 @@
 // compile (TS2307).  `area Ops { page Dashboard … area Billing { page Invoices … } }`
 // keeps both depths — one level and two — in the per-PR React build matrix.
 
+version 1
+
 system DashboardShop {
     subdomain Sales {
         context Orders has handlers, dashboard {

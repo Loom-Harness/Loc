@@ -1,0 +1,94 @@
+// Backend → backend HTTP in the playground.  `shippingSvc` calls `ordersSvc`
+// through a typed `kind: api` resource: no address is authored — the compose
+// file derives `ORDERS_URL=http://orders_svc:3000`, the generated client reads
+// it, and the playground routes that address to `ordersSvc`'s in-browser app
+// (each deployable boots in its own worker with its own env).
+//
+// Try it: POST /orders on `ordersSvc` (target picker) to create an order, then
+// POST the `fulfil` workflow on `shippingSvc` with that order's id.
+
+version 1
+
+system CrossDeployable {
+  subdomain Orders {
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud {
+        code: string check orderCodeIsRequired: code.trim().length > 0
+        status: string
+      }
+    }
+  }
+  subdomain Shipping {
+    context Shipping has handlers {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
+        orderCode: string
+        status: string
+      }
+      workflow fulfil {
+        // `Order id`, not `string`: a foreign aggregate id the caller does NOT
+        // host, so the deployable has to declare the brand itself — the shape
+        // that broke every backend before `src/ir/util/foreign-ids.ts`.
+        create(orderId: Orders.Order id) {
+          let o = orders.getOrderById(orderId)
+          send CreateShipment { orderCode: o.code, status: "Pending" }
+        }
+      }
+      // The COLLECTION half.  Two things are pinned here that nothing else
+      // covers: that a caller can reach the callee's auto-`findAll` at all (the
+      // resolver's operation set has to include the ENRICHMENT-derived ops, not
+      // just the declared ones), and that the response is the callee's paged
+      // envelope rather than nothing — reading `.total` off it is what makes a
+      // client returning void a compile error instead of a silent no-op.
+      // (Deliberately a `match` on the count rather than a string conversion:
+      //  there is no `toString` intrinsic in the stdlib, and writing one anyway
+      //  compiles on node/.NET/Java — which have a native method of that name —
+      //  while failing at RUNTIME on Python and Elixir.)
+      workflow census {
+        create(label: string) {
+          let listing = orders.listOrders()
+          let note = match { listing.total > 0 => "SEEN", else => "EMPTY" }
+          send CreateShipment { orderCode: label, status: note }
+        }
+      }
+      // The WRITE half: the caller creates a row in the CALLEE's database
+      // through the typed client.  Every other workflow here only reads, so
+      // without this the write methods (`createOrder`/`updateOrder`/
+      // `destroyOrder`) were emitted on all five backends and never exercised.
+      workflow placeOrder {
+        create(code: string) {
+          let created = orders.createOrder({ code: code, status: "Draft" })
+          send CreateShipment { orderCode: code, status: "Placed" }
+        }
+      }
+    }
+  }
+  api OrdersApi has routes(of: Orders)
+  api ShippingApi has routes(of: Shipping)
+  storage pg { type: postgres }
+  resource ordersState   { for: Orders,   kind: state, use: pg }
+  resource shippingState { for: Shipping, kind: state, use: pg }
+  // No address anywhere in this source — the binding is what makes it derivable.
+  resource orders        { for: Shipping, kind: api,   use: OrdersApi }
+  deployable ordersSvc {
+    platform: node
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: OrdersApi
+    port: 4000
+  }
+  deployable shippingSvc {
+    platform: node
+    contexts: [Shipping]
+    dataSources: [shippingState, orders]
+    port: 4001
+    serves: ShippingApi
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term fulfil { plural: fulfils }
+  term census { plural: censuses }
+  term placeOrder { plural: placeOrders }
+}

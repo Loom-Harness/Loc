@@ -5,6 +5,8 @@
 // bulk-loaded + hydrated through the root's `_Create(State)` seam, full-list-
 // replaced on save, and cascade-deleted.  Build under `dotnet build /warnaserror`.
 
+version 1
+
 system DapperParts {
   api OrdersApi has routes(of: Sales)
 

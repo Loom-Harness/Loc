@@ -1,3 +1,5 @@
+version 1
+
 // `ignoring <Cap>` / `ignoring *` filter-bypass on the vanilla (plain Ecto)
 // foundation (named-filter-bypass.md §11, Slice 2).  A read carrying an
 // `ignoring` clause OMITS the named capability's `where:` predicate from its

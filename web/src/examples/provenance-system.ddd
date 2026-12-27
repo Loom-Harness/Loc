@@ -13,6 +13,8 @@
 // unaffected (it only consumes the wire shape), so the Preview pane
 // renders the usual scaffolded CRUD while the backend records lineage.
 
+version 1
+
 system OrderingSystem {
 
   // Invoice-y indigo for the demo.

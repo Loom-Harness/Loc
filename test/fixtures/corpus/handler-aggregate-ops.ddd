@@ -1,3 +1,5 @@
+version 1
+
 // Routed command/query handlers OVER A LIVE AGGREGATE ROW — the half of the
 // explicit application layer `handler-triad` cannot reach.
 //

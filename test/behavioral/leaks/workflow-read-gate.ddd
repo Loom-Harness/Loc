@@ -1,3 +1,5 @@
+version 1
+
 // A workflow that loads a row whose read gate refuses the caller, then changes it (#4522).
 system LeakReadGate {
   roles { hr staff }

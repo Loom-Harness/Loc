@@ -1,3 +1,5 @@
+version 1
+
 // Banking bounded context — exercises optional fields, multiple
 // aggregates with cross-references, and a richer `where` filter.
 subdomain Banking {

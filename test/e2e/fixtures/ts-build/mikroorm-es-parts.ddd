@@ -1,3 +1,5 @@
+version 1
+
 // MikroORM event-sourcing + nested contained parts: an event-sourced aggregate
 // whose `apply(...)` bodies rebuild a nested containment tree in-memory from the
 // stream (no relational child tables — ES has no state table).  tsc-checked.

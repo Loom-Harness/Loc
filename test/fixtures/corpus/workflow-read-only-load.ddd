@@ -1,3 +1,5 @@
+version 1
+
 // `Badge.get(id)` under `deny write on Badge`: a body that only reads the badge
 // loads it as `GET /badges/{id}` does, so a caller who may see a badge can start
 // a workflow that copies its name; a body that changes it answers 404.

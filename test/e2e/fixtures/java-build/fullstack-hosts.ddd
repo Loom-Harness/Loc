@@ -1,3 +1,5 @@
+version 1
+
 // Java `hosts:` fullstack embed (M-T6.5) — the D-PHOENIX-SURFACE binding.
 // A `platform: java` deployable `hosts:` a separately-declared `ui { }`
 // block (which owns its `framework:`), embedding that framework's SPA

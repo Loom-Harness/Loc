@@ -1,3 +1,5 @@
+version 1
+
 // Who may read a row's history (docs/audit.md → "Who may read the trail"): the
 // entries are `AuditEntry` rows, so `policy { read AuditEntry requires … }`
 // decides it on every door to them.

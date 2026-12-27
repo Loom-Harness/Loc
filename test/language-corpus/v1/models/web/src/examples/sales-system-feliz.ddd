@@ -1,0 +1,223 @@
+// Feliz-frontend twin of `sales-system.ddd`: the same Sales context and Hono
+// (`platform: node`) backend, but the frontend deployable is `platform: feliz`
+// (F#/Fable/Elmish on the daisyUI pack) instead of react.  Kept SEPARATE so the
+// headless full-stack UI tier can drive a REAL generated Feliz client against the
+// REAL generated Hono backend (PGlite, in-process) — the round-trip the per-PR
+// React cell covers for React only.  The UI e2e spec + page objects are
+// framework-agnostic (testid driven), so flipping the frontend platform is the
+// only change from the react twin.
+
+version 1
+
+requirement US-001 {
+  type: UserStory
+  title: "A customer can place an order"
+  status: InProgress
+}
+
+requirement AC-001 parent US-001 {
+  type: AcceptanceCriteria
+  title: "An order can only be confirmed when it has at least one line"
+}
+
+requirement AC-002 parent US-001 {
+  type: AcceptanceCriteria
+  title: "Lines can only be added while the order is still a draft"
+}
+
+requirement AC-003 parent US-001 {
+  type: AcceptanceCriteria
+  title: "An order can be placed and confirmed end-to-end"
+}
+
+system SalesSystem {
+
+  // No `theme {}` block: Feliz honours no theme token yet, and a token its
+  // design cannot honour is refused (`loom.theme-token-unsupported`).
+
+  subdomain Sales {
+    context Sales has handlers {
+
+      enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
+
+      event OrderConfirmed { order: Order id, at: datetime }
+
+      aggregate Customer is optimisticallyConcurrent, has crud {
+        name: string check nameIsRequired: name.trim().length > 0
+        email: string
+        invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
+        invariant nameIsTooLong: name.length <= 100
+        derived display: string = name
+      }
+
+      aggregate Product is optimisticallyConcurrent, has crud {
+        sku: string
+        price: Money
+        // The NUMERIC surface (M-T9.38).  Four host types whose WIRE spellings
+        // differ: `money` is a fixed-scale-4 STRING (RS-12), `decimal` a JSON
+        // number (RS-24), `int` and `long` JSON integers.  The UI round-trip
+        // below fills each through the real create FORM and reads each back off
+        // the detail page, so an F#/Thoth decoder that takes the money STRING as
+        // a number — the F# twin of F1's Dart `(x as num)` — fails here rather
+        // than in production.  `dotnet fable` cannot see it: both spellings
+        // typecheck.
+        listPrice: money
+        weight: decimal check weightCannotBeNegative: weight >= 0
+        stock: int check stockCannotBeNegative: stock >= 0
+        barcode: long
+        invariant skuMustUseUppercaseLettersDigitsAndDashes: sku.matches("^[A-Z0-9][A-Z0-9-]{0,31}$")
+        derived display: string = sku
+      }
+
+      aggregate Order is optimisticallyConcurrent, has crud {
+        customerId: Customer id
+        status: OrderStatus
+        placedAt: datetime
+        contains lines: OrderLine[]
+
+        invariant confirmedOrderMustHaveAtLeastOneLine: lines.count > 0 when status == Confirmed
+
+        function isMutable(): bool = status == Draft
+
+        operation addLine(productId: Product id, qty: int) {
+          precondition onlyDraftOrdersCanTakeNewLines: isMutable()
+          precondition quantityMustBePositive: qty > 0
+          lines += OrderLine { productId: productId, quantity: qty }
+        }
+
+        operation confirm() {
+          precondition onlyDraftOrdersCanBeConfirmed: isMutable()
+          precondition orderMustHaveAtLeastOneLine: lines.count > 0
+          status := Confirmed
+          emit OrderConfirmed { order: id, at: now() }
+        }
+
+        entity OrderLine {
+          productId: Product id
+          quantity: int
+          invariant lineQuantityMustBePositive: quantity > 0
+        }
+
+        test "adding a line then confirming yields a confirmed order" verifies TC-001 {
+          let order = Order.create(
+            customerId: "00000000-0000-0000-0000-000000000001",
+            status: Draft,
+            placedAt: "2024-01-01T00:00:00Z"
+          )
+          order.addLine("00000000-0000-0000-0000-000000000002", 2)
+          order.confirm()
+          expect(order.status).toBe(Confirmed)
+          expect(order.lines.count).toBe(1)
+        }
+
+        test "lines cannot be added once the order is confirmed" verifies TC-002 {
+          let order = Order.create(
+            customerId: "00000000-0000-0000-0000-000000000001",
+            status: Draft,
+            placedAt: "2024-01-01T00:00:00Z"
+          )
+          order.addLine("00000000-0000-0000-0000-000000000002", 2)
+          order.confirm()
+          expect(order.addLine("00000000-0000-0000-0000-000000000002", 1)).toThrow()
+        }
+      }
+
+
+      workflow placeOrder transactional {
+        create(customerId: Customer id, productId: Product id, qty: int) {
+          precondition quantityMustBePositive: qty > 0
+          let product = Product.get(productId)
+          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
+          send AddLine { id: order, productId: productId, qty: qty }
+          send ConfirmOrder { id: order }
+        }
+      }
+    }
+  }
+
+  ui WebApp {
+    page Home { route: "/" body: Heading { "Sales", level: 1 } }
+  }
+
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+
+  api SalesApi has routes(of: Sales)
+  deployable api {
+    platform: node
+    contexts: [Sales]
+    dataSources: [salesState]
+    port: 3000
+    serves: SalesApi
+  }
+
+  // Feliz frontend — the only structural difference from the react twin.
+  deployable webApp {
+    platform: feliz
+    design: corporate
+    targets: api
+    ui: WebApp
+    port: 3001
+  }
+
+  // System e2e tests.  `against api` (Hono) lowers to a vitest + fetch suite;
+  // `against webApp` (feliz) lowers to Playwright page objects driven against the
+  // built Feliz bundle wired to the real Hono backend.
+  test e2e "create a product and read it back" against api {
+    let p = SalesApi.createProduct(sku: "WIDGET-1", price: { amount: money("9.99"), currency: USD }, listPrice: money("12.5000"), weight: 1.25, stock: 7, barcode: 1234567890123456)
+    let read = SalesApi.getProductById(id: p.id)
+    expect(read.sku).toBe("WIDGET-1")
+  }
+
+  test e2e "create, add a line to, and confirm an order" against api verifies TC-003 {
+    let prod = SalesApi.createProduct(sku: "WIDGET-2", price: { amount: money("5.00"), currency: USD }, listPrice: money("5.0000"), weight: 0.50, stock: 3, barcode: 1234567890123457)
+    let cust = SalesApi.createCustomer(name: "Buyer", email: "buyer@acme.test")
+    let ord = SalesApi.createOrder(customerId: cust.id, status: Draft, placedAt: "2024-01-01T00:00:00Z")
+    SalesApi.addLine(id: ord.id, productId: prod.id, qty: 3)
+    SalesApi.confirmOrder(id: ord.id)
+    let read = SalesApi.getOrderById(id: ord.id)
+    expect(read.status).toBe(Confirmed)
+    expect(read.lines.length).toBe(1)
+  }
+
+
+}
+
+solution SOL-001 for US-001 {
+  title: "Ordering flows through the Order aggregate and the placeOrder workflow"
+  entitles [
+    Sales.Sales.Order.addLine,
+    Sales.Sales.Order.confirm,
+    Sales.Sales.placeOrder
+  ]
+}
+
+testCase TC-001 verifies AC-001 {
+  title: "Add a line then confirm the order"
+  covers [
+    Sales.Sales.Order.addLine,
+    Sales.Sales.Order.confirm
+  ]
+}
+
+testCase TC-002 verifies AC-002 {
+  title: "Adding a line to a confirmed order is rejected"
+  covers [ Sales.Sales.Order.addLine ]
+}
+
+testCase TC-003 verifies AC-003 {
+  title: "Place and confirm an order end-to-end"
+  covers [
+    Sales.Sales.Order.addLine,
+    Sales.Sales.Order.confirm,
+    Sales.Sales.placeOrder
+  ]
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term Product { plural: Products }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term placeOrder { plural: placeOrders }
+}

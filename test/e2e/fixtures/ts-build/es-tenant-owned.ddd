@@ -1,3 +1,5 @@
+version 1
+
 // A `tenantOwned` event-sourced aggregate on node (stream-tenancy.ts).  The
 // stream carries its tenant as stored-event metadata: the event log gains
 // `tenant_id`, a new stream is stamped from the principal, every

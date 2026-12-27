@@ -1,3 +1,5 @@
+version 1
+
 // Fullstack `platform: dotnet` hosting a `framework: feliz` ui — the Feliz arm
 // of the .NET embed dispatch (parity with the react/vue/svelte/angular arms).
 //

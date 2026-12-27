@@ -1,3 +1,5 @@
+version 1
+
 // Seeding regression fixture (database-seeding.md) — top-level context form
 // consumed by the TS + .NET build gates:
 //   - node   → host/seed.ts                       (LOOM_TS_BUILD)

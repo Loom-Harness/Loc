@@ -1,3 +1,5 @@
+version 1
+
 // DEBT-02 — principal-referencing (tenancy) capability filter on the PYTHON
 // (FastAPI + SQLAlchemy) backend.  `filter this.tenantId ==
 // currentUser.tenantId` AND-s a principal predicate

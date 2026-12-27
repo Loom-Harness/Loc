@@ -1,3 +1,5 @@
+version 1
+
 // DEBT-24 — a PRINCIPAL-referencing `criterion` reified into the Hono
 // find/retrieval query-face.  A `criterion` whose body reads `currentUser`,
 // used by a `find` and a `retrieval`, reifies into a module-level

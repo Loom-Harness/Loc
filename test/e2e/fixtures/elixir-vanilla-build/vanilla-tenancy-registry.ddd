@@ -1,3 +1,5 @@
+version 1
+
 // Multi-tenancy Phase 1b — the DERIVED registry self-scope filter on the
 // vanilla (plain Ecto) foundation.  `tenancy using Organization`
 // makes enrichment append `this.id == currentUser.<claim>` to the registry's

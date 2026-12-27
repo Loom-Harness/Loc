@@ -1,3 +1,5 @@
+version 1
+
 // Folded projection — what a freshly allocated row starts at (D-PROJECTION-ROW-SEED).
 //
 // A fold writes only the columns its event carries, so every other column of a

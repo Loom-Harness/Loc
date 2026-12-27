@@ -1,3 +1,5 @@
+version 1
+
 // A route whose only gate is `requires true` answers an anonymous caller on an
 // `auth: required` deployable (docs/auth.md, "Anonymous routes"): it is the one
 // spelling that opts a route out of sign-in.  Every other route still needs a

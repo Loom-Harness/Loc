@@ -1,3 +1,5 @@
+version 1
+
 // A write on an existing row passes the row's read gate first, then the load
 // (through the read scope, so a row outside the caller's read rules is a 404),
 // and only then its own gates (docs/auth.md -> "Gate order").

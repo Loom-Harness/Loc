@@ -1,0 +1,45 @@
+version 1
+
+// Ports: a context reaches an outside provider through a `port`, and a
+// deployable binds a hand-written `adapter` for it in `adapters:`.
+system PortsSurface {
+  subdomain Billing {
+    context Billing has handlers {
+      aggregate Receipt is optimisticallyConcurrent, has crud { ref: string }
+      error CardDeclined { reason: string }
+      payload ChargeRef { ref: string }
+      command PayCharge { token: string }
+      port PaymentGateway {
+        effect charge(token: string, amount: int): ChargeRef or CardDeclined
+        read quote(amount: int): int
+      }
+      commandHandler Pay(cmd: PayCharge): ChargeRef or CardDeclined isolation(serializable) {
+        let r = PaymentGateway.charge(token: cmd.token, amount: PaymentGateway.quote(amount: 5))
+        match r {
+          ChargeRef c => { return c }
+          CardDeclined d => { fail d }
+        }
+      }
+    }
+  }
+  api BillingApi has routes(of: Billing) {
+    httpStatus CardDeclined -> 402
+    route POST "/pay" send Billing.PayCharge
+  }
+  storage pg { type: postgres }
+  storage stripeApi { type: restApi, config: { baseUrl: "https://api.stripe.example" } }
+  resource billingState { for: Billing, kind: state, use: pg }
+  adapter StripeGateway(apiKey: string secret, region: string?) for Billing.PaymentGateway { use: stripeApi }
+  deployable api {
+    platform: node
+    contexts: [Billing]
+    dataSources: [billingState]
+    adapters: [StripeGateway]
+    serves: BillingApi
+    port: 4000
+  }
+}
+
+language Domain {
+  term Receipt { plural: Receipts }
+}

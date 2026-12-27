@@ -1,3 +1,5 @@
+version 1
+
 // Runtime fixture for save-outbox-atomic.mjs: a document-shaped and an
 // embedded-shaped aggregate raising durable events, and two handlers that raise one
 // themselves, `Stocked` in a generated body and `Imported` in a hand-written one.  The broker is stood in by

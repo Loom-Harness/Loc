@@ -1,0 +1,26 @@
+// ── Shared kernel: geography ──────────────────────────────────────────
+// Postal addresses and coordinates, shared by Sales (ship-to), Procurement
+// (supplier), Inventory (warehouse) and HR (work location).
+
+enum Country { US, GB, DE, FR, PL, JP }
+
+valueObject Address {
+  line1: string
+  line2: string?
+  city: string check cityIsRequired: city.trim().length > 0
+  region: string
+  postalCode: string
+  country: Country
+  invariant addressLineIsRequired: line1.length > 0
+  invariant postalCodeIsRequired: postalCode.length > 0
+  derived label: string = line1 + ", " + city + " " + postalCode
+}
+
+valueObject GeoPoint {
+  lat: decimal
+  lng: decimal
+  invariant latitudeCannotBeBelowMinusNinety: lat >= -90
+  invariant latitudeCannotExceedNinety: lat <= 90
+  invariant longitudeCannotBeBelowMinusOneHundredEighty: lng >= -180
+  invariant longitudeCannotExceedOneHundredEighty: lng <= 180
+}

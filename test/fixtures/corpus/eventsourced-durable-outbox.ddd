@@ -1,3 +1,5 @@
+version 1
+
 // An event-sourced aggregate whose events a durable channel carries: each
 // append and the outbox rows of its durable events commit in ONE transaction,
 // so an event in the stream is always also owed to the relay.  The fold still

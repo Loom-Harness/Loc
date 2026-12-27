@@ -1,3 +1,5 @@
+version 1
+
 // shape: an operation answering a scalar `datetime` or `money`, served by the
 // route `routes` writes into the handler `handlers` writes.  The
 // answer crosses the wire in its canonical spelling, as the aggregate's own

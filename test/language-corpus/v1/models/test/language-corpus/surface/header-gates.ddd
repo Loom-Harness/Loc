@@ -1,0 +1,46 @@
+version 1
+
+// Header gates (#7657): a gate is written in the declaration header; a body
+// `requires` is legal only after a binding in a handler or workflow body.  A
+// `rateLimited` clause follows the gates.
+system HeaderGates {
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  roles { agent }
+  subdomain Desk {
+    context Tickets has handlers {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
+        title: string
+        open: bool = true
+        operation close() requires currentUser.role == agent when open {
+          open := false
+        }
+      }
+      aggregate Note is optimisticallyConcurrent {
+        ticket: Ticket id
+        text: string
+        create(ticket: Ticket id, text: string) requires exists Ticket as t where t.id == ticket && t.open {
+          ticket := ticket
+          text := text
+        }
+      }
+      command Reopen { ticket: Ticket id }
+      commandHandler ReopenTicket(cmd: Reopen)
+          requires currentUser.role == agent
+          rateLimited(5, per: hours(1), by: currentUser.id) {
+        let t = Ticket.get(cmd.ticket)
+        requires !t.open
+        t.update(t.title, true)
+      }
+    }
+  }
+  api DeskApi has routes(of: Desk)
+  storage pg { type: postgres }
+  resource st { for: Tickets, kind: state, use: pg }
+  deployable api { platform: node, contexts: [Tickets], dataSources: [st], serves: DeskApi, port: 3000, auth: required }
+}
+
+language Domain {
+  term Ticket { plural: Tickets }
+  term Note { plural: Notes }
+}

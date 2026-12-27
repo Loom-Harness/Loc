@@ -10,6 +10,8 @@
 // predicates, plus a context `retrieval` query bundle (where + sort + call-site
 // page → a `run<Name>` repository method, DEBT-17).
 
+version 1
+
 system MikroNode {
   api OrdersApi has routes(of: Sales)
 

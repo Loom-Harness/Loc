@@ -1,3 +1,5 @@
+version 1
+
 // A folded projection with NO `channel` — the implicit in-process subscription
 // (**D-PROJECTION-IMPLICIT-SUB**).
 //

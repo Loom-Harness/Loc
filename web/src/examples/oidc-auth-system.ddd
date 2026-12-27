@@ -13,6 +13,8 @@
 // `support.closeNotes` permission (a realm role) and goes through.  Each
 // persona sees only the notes of its own tenant (the `tenantId` claim).
 
+version 1
+
 system Desk {
   user {
     id: guid

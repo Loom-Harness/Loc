@@ -1,3 +1,5 @@
+version 1
+
 // shape: document for the Python backend: the whole aggregate tree
 // (root + contained parts) round-trips ONE jsonb column (id, data,
 // version) instead of the normalised table-per-entity tree.  Operations

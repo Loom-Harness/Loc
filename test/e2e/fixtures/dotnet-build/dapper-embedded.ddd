@@ -6,6 +6,8 @@
 // tables.  The flat `Map` hydrates each containment from its JSONB column.
 // Build under `dotnet build /warnaserror`.
 
+version 1
+
 system DapperEmbedded {
   api CartsApi has routes(of: Sales)
 

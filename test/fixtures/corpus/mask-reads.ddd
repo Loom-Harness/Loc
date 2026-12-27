@@ -1,3 +1,5 @@
+version 1
+
 // `mask unless` on the two read paths that carry a masked value besides the
 // field itself (docs/language-reference/07-invariants-derived-functions.md →
 // "mask unless"):

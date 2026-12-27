@@ -1,3 +1,5 @@
+version 1
+
 // PARAMETERISED query-time projections read through `handlers`
 // (ruling 947): a scalar parameter — decimal, bool, date, an enum, an optional
 // `T?` besides `int` and `X id` — becomes a field of the read's `<Handler>Query`

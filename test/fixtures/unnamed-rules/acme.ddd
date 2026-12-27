@@ -3,6 +3,8 @@
 // chain with a `field.*` code, or left off the wire when it reads aggregate
 // state) read it; the shipped example names its rules.
 
+version 1
+
 // Acme system — exercises system / module / deployable.
 //
 // Two modules group bounded contexts; two deployables ship subsets of

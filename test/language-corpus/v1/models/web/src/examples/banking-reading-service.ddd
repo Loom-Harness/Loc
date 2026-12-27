@@ -1,0 +1,72 @@
+version 1
+
+// Domain-services rev.4 Slice 1 — the `reading` tier on TS / Hono (trailblazer).
+//
+// `Registration.isEmailAvailable` is a READING-tier domainService: it runs a
+// read-only repository query (`Account.findBy(holder: …)`), so its generated declaration
+// takes a read-port handle (`accounts: AccountRepository`) that the orchestrating
+// `RegisterAccount` workflow constructs and supplies.  `FeeQuote` is a PURE
+// service (no handle — byte-identical to the pre-rev.4 shell).
+//
+// The api e2e block reads a created account back on PGlite.  (The
+// workflow→service handle wiring is proven by the per-PR TS compile gate; the
+// api e2e DSL has no workflow accessor.)
+system Banking {
+
+  subdomain Accounts {
+    context Accounts has handlers {
+
+      aggregate Account is optimisticallyConcurrent, has crud {
+        holder: string check holderIsRequired: holder.trim().length > 0
+        balance: Money
+        unique (holder)
+      }
+
+
+      // ── reading tier ── read-only repo query, orchestrated by a workflow.
+      domainService Registration {
+        operation isEmailAvailable(holder: string): bool {
+          return Account.findBy(holder: holder) == null
+        }
+      }
+
+      // ── pure tier ── no infrastructure; stays byte-identical.
+      domainService FeeQuote {
+        operation forAmount(amount: Money): Money {
+          return Money { amount: amount.amount, currency: amount.currency }
+        }
+      }
+
+      workflow RegisterAccount transactional {
+        create(holder: string, balance: Money) {
+          precondition holderMustNotAlreadyHaveAnAccount: Registration.isEmailAvailable(holder)
+          send CreateAccount { holder: holder, balance: balance }
+        }
+      }
+    }
+  }
+
+  storage primary { type: postgres }
+  resource accountsState { for: Accounts, kind: state, use: primary }
+  api AccountsApi has routes(of: Accounts)
+  deployable api {
+    platform: node
+    contexts: [Accounts]
+    dataSources: [accountsState]
+    port: 3000
+    serves: AccountsApi
+  }
+
+  // api e2e (Hono → vitest + fetch).  Seeds an account, then reads it back by
+  // id — runtime proof on PGlite.
+  test e2e "a created account reads back" against api {
+    let a = AccountsApi.createAccount(holder: "alice", balance: { amount: money("100"), currency: USD })
+    let found = AccountsApi.getAccountById(id: a.id)
+    expect(found.holder).toBe("alice")
+  }
+}
+
+language Domain {
+  term Account { plural: Accounts }
+  term RegisterAccount { plural: RegisterAccounts }
+}

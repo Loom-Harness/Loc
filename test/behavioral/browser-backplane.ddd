@@ -1,3 +1,5 @@
+version 1
+
 // The browser backplane checks (browser-backplane.mjs, ruling 797): an event a
 // `delivery: broadcast` channel carries, bound to a broker by a listed
 // `channelSource`, reaches the browser stream of every replica.  The model has

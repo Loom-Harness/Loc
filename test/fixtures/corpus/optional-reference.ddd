@@ -1,3 +1,5 @@
+version 1
+
 // An OPTIONAL cross-aggregate reference — `lastKnownLocation: Location id?` —
 // beside a REQUIRED one to the same aggregate (M-T1.33, audit #2864 finding T4).
 //

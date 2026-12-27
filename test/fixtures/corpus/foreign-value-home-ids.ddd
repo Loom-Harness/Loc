@@ -1,3 +1,5 @@
+version 1
+
 // A published value object declared in a context the deployable does NOT host,
 // naming types of a context it does host.
 //

@@ -1,3 +1,5 @@
+version 1
+
 // DEBT-01 — principal-referencing (tenancy) capability filter on the
 // Hono/Drizzle backend.  `filter this.tenantId == currentUser.tenantId` is
 // AND-ed into every root read, rendered against the ambient

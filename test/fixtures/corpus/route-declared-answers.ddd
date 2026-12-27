@@ -1,3 +1,5 @@
+version 1
+
 // What a hand-written route answers follows its declarations: `httpStatus
 // <Command> -> 201` moves the success arm of a `T or E` result to 201, and a
 // `command` / `query` field with a default may be left off the wire, where the

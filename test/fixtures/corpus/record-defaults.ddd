@@ -1,3 +1,5 @@
+version 1
+
 // A construction that leaves a field out holds the field's declared default, in
 // a value object, an entity part, a payload and a command alike.  A `command`
 // keeps an omitted optional field absent, and the body reads it as `null`.

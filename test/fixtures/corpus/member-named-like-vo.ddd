@@ -1,3 +1,5 @@
+version 1
+
 // A member named after a VALUE OBJECT — `amount: decimal` beside
 // `valueobject Amount` (M-T6.69).
 //

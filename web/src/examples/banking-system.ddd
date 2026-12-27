@@ -3,6 +3,8 @@
 // Same body as `banking.ddd` — just lifted into a `system` block
 // with a node backend + a `web` deployable rendering a React ui.
 
+version 1
+
 // ---------------------------------------------------------------------------
 // Traceability (see docs/traceability.md).  Full chain end to end:
 //   requirement ─► solution (entitles code); testCase (verifies + covers);

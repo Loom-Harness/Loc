@@ -1,3 +1,5 @@
+version 1
+
 // A query-time projection that COMPUTES on another read model's stored row, or
 // on a workflow's instance: a member of a value object the row keeps as two
 // columns, a sum of money the row keeps as text, a comparison.  Each is worked

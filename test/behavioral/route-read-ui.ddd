@@ -20,6 +20,8 @@
 // `use` handle, and straight from the call; `SeatFacts` makes one call twice, with
 // different arguments.
 
+version 1
+
 system RouteReadUiSystem {
   subdomain Desk {
     context Support has handlers, dashboard {

@@ -1,3 +1,5 @@
+version 1
+
 // A vanilla (plain Ecto) Phoenix backend that EMBEDS a Feliz SPA — the Feliz
 // (Fable/Feliz/Elmish F#) sibling of vanilla-embed-angular.ddd.  `platform:
 // elixir` `hosts:` a `ui { framework: feliz }`: the orchestrator emits the
