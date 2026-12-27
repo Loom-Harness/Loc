@@ -22,7 +22,7 @@ system Tx {
         name: string
       }
       criterion ByName(n: string) of Job = name == n
-      workflow sweep transactional {
+      workflow sweep transactional: default {
         create(needle: string) {
           let matched = Job.all(ByName(needle), page: { offset: 0, limit: 100 })
           for j in matched {

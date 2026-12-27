@@ -461,7 +461,7 @@ export const messages = {
     name: unknown;
   }) =>
     `reads projection '${p.member}' (\`${p.name}.${p.member}\`), which a ui ` +
-    `cannot consume. Only an UNKEYED QUERY-TIME projection (no 'keyed by', a 'from … select' ` +
+    `cannot consume. Only an UNKEYED QUERY-TIME projection (no 'key:', a 'from … select' ` +
     `comprehension — whole-table singleton or 'group by' list) is readable from a page today. ` +
     `A keyed projection returns rows parameterised by key and a folded one is read by key off ` +
     `its materialized table; neither has a frontend client yet, so this would emit an ` +

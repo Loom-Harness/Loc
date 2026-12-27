@@ -436,7 +436,7 @@ system DevPlatform {
             }
 
             // Transactional workflow with explicit isolation level.
-            workflow promoteToProduction transactional(serializable) {
+            workflow promoteToProduction transactional: serializable {
               create(buildId: Build id) requires currentUser.role == admin {
                   send PromoteBuild { id: buildId, env: "production" }
               }
@@ -973,7 +973,7 @@ system DevPlatform {
 // ---------------------------------------------------------------------------
 solution SOL-001 for US-001 {
     title: "Projects own their pipelines; registerProject orchestrates setup"
-    entitles [
+    entitles: [
         Projects.Catalog.Project.rename,
         Projects.Catalog.Project.archive,
         Projects.Catalog.registerProject,
@@ -983,7 +983,7 @@ solution SOL-001 for US-001 {
 
 solution SOL-002 for US-002 {
     title: "Builds promote through the Delivery context"
-    entitles [
+    entitles: [
         Delivery.Builds.Build.promote,
         DeliveryApi
     ]
@@ -991,12 +991,12 @@ solution SOL-002 for US-002 {
 
 testCase TC-001 verifies AC-001 {
     title: "Renaming a project to empty is rejected"
-    covers [ Projects.Catalog.Project.rename ]
+    covers: [ Projects.Catalog.Project.rename ]
 }
 
 testCase TC-002 verifies US-002 {
     title: "Promote a passing build"
-    covers [
+    covers: [
         Delivery.Builds.Build.promote
     ]
 }

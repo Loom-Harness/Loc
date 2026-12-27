@@ -531,7 +531,7 @@ for an absent key. A workflow's `List<W>Instances` is paged the same way. The ke
 422.
 
 A query-time projection is read the same way, at its derived path: a
-projection answering rows, `keyed by` or not, by `List<P>` (`P.all()`; a keyed
+projection answering rows, `key:` or not, by `List<P>` (`P.all()`; a keyed
 query-time projection has no read by key), one answering a single
 aggregate row by `Get<P>` (`P.get()`), and a parameterised one through a
 record named like the handler, carrying its parameters (`P(query.max).all()`).  Its

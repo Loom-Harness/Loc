@@ -82,8 +82,8 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   event-sourced create route *in place* means hoisting the gate out of `_init`
   to each backend's own chokepoint.
 - **`projection`s — both kinds** — the same optional `requires` gate, declared
-  on the projection HEADER (`projection X keyed by k requires <expr> { … }`,
-  after `keyed by`, like every other gate in the language), evaluated against
+  on the projection HEADER (`projection X key: k requires <expr> { … }`,
+  after `key:`, like every other gate in the language), evaluated against
   `currentUser` before the read; failure → 403.  It is the projection twin of
   the policy read gate, currentUser-only (a source-row reference is rejected by
   `loom.projection-gate-not-current-user`), and it enforces on all five

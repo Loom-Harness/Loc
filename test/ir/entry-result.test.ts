@@ -57,7 +57,7 @@ async function errorCodes(src: string): Promise<string[]> {
 }
 
 const PAY = (ret: string, arms: string, before = "") => `
-  workflow Pay transactional {
+  workflow Pay transactional: default {
     create(account: Account id, amt: int): ${ret} {
       let a = Account.get(account)
       ${before}
@@ -226,7 +226,7 @@ describe("expected-failure result — validation", () => {
 
   it("accepts `return this` on a correlated workflow", async () => {
     const codes = await errorCodes(
-      SYS(`workflow Hold transactional {
+      SYS(`workflow Hold transactional: default {
         holdOf: Account id
         create(account: Account id): Hold or Declined {
           holdOf := account
@@ -239,7 +239,10 @@ describe("expected-failure result — validation", () => {
 
   it("accepts the result on an elixir-hosted context", async () => {
     const codes = await errorCodes(
-      SYS(`workflow W transactional { create(n: int): int or Declined { return n } }`, "elixir"),
+      SYS(
+        `workflow W transactional: default { create(n: int): int or Declined { return n } }`,
+        "elixir",
+      ),
     );
     expect(codes).toEqual([]);
   });

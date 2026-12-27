@@ -13,13 +13,13 @@
 // start, as a `transactional` one does, and every other body still commits each
 // save on its own, a listed known difference.
 //
-// The isolation level is the workflow's own `transactional(<level>)`, else
+// The isolation level is the workflow's own `transactional: <level>`, else
 // its context's state dataSource `isolationLevel:`.  It is the level of EVERY
 // transaction a `transactional` workflow opens: its command `create`s and its
 // reactions alike.  A workflow without `transactional` pins no level anywhere;
 // its transactions run at the connection default.
 //
-// A command handler's level is its own `isolation(<level>)`, else its context's
+// A command handler's level is its own `isolationLevel: <level>`, else its context's
 // state dataSource `isolationLevel:`.  It applies when the handler commits
 // alone: inside a workflow's transaction the handler runs at the level that
 // transaction already has, and naming another is refused
@@ -126,13 +126,13 @@ export interface BodyIsolation {
  *
  *  - a workflow's command `create` holds one from its start when
  *    `workflowRunsInTransaction` says so; only a `transactional` workflow pins
- *    a level: its own `transactional(<level>)`, else its owning context's state
+ *    a level: its own `transactional: <level>`, else its owning context's state
  *    dataSource `isolationLevel:`;
  *  - a reaction always holds one; it runs at the workflow's level when the
  *    workflow is `transactional` (the same level as its command `create`),
  *    else at the connection default;
  *  - a command handler always holds one (D-HANDLER-TX), at its own
- *    `isolation(<level>)`, else its context's state dataSource
+ *    `isolationLevel: <level>`, else its context's state dataSource
  *    `isolationLevel:`; a query handler writes nothing and holds none.
  *
  *  `ctx` is the body's OWNING context (a merged multi-context deployable's
@@ -166,7 +166,7 @@ export function bodyIsolation(
   }
 }
 
-/** Whether a handler names its level itself (`isolation(…)`).  One it only has from its
+/** Whether a handler names its level itself (`isolationLevel: …`).  One it only has from its
  *  data source is a default: sent from an open transaction, the handler runs at that
  *  one's level. */
 export const namesIsolation = (h: CommandHandlerIR | QueryHandlerIR): boolean =>

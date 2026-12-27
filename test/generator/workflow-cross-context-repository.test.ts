@@ -54,7 +54,7 @@ system CrossContextTest {
         status: string
         operation assign() { status := "Assigned" }
       }
-      workflow scheduleWorkOrder transactional {
+      workflow scheduleWorkOrder transactional: default {
         create(workOrderId: WorkOrder id, assignTo: Directory.Technician id) {
           let tech = Technician.get(assignTo)
           let wo = WorkOrder.get(workOrderId)

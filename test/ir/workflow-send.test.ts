@@ -53,7 +53,7 @@ system S {
       // it; every body therefore also raises loom.handler-duplicate.
       commandHandler AuditTwo(cmd: Audit) { }
       queryHandler StockHandler(q: Stock): int { return 1 }
-      workflow Place${opts.header ?? " transactional"} {
+      workflow Place${opts.header ?? " transactional: default"} {
         n: int
         create(qty: int) {
 ${body}
@@ -238,7 +238,7 @@ describe("validators", () => {
   it("asks no keyword of a create that sends a command", async () => {
     const diags = await codesFor(LONE, { header: "" });
     expect(diags.filter((d) => d.severity === "error").map((d) => d.code)).toEqual(
-      (await codesFor(LONE, { header: " transactional" }))
+      (await codesFor(LONE, { header: " transactional: default" }))
         .filter((d) => d.severity === "error")
         .map((d) => d.code),
     );
@@ -291,7 +291,7 @@ describe("validators", () => {
 
     const transactional = await codesFor(`          send Billing.Charge { amount: 1 }`, {
       billingStorage: true,
-      header: " transactional",
+      header: " transactional: default",
     });
     expect(transactional.map((d) => d.code)).toContain("loom.workflow-step-cross-storage");
     expect(transactional.map((d) => d.code)).not.toContain("loom.effect-in-transaction");

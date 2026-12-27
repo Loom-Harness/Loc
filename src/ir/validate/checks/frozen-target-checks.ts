@@ -496,7 +496,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       })),
   },
   "clause:isolation@commandHandler": {
-    label: "`isolation(<level>)`",
+    label: "`isolationLevel: <level>`",
     backend: (ctx) =>
       (ctx.commandHandlers ?? [])
         .filter((h) => h.isolation)

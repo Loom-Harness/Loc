@@ -168,7 +168,7 @@ system Sys {
 });
 
 // ---------------------------------------------------------------------------
-// resolveWorkflowIsolation — workflow.transactional(<level>) overrides the
+// resolveWorkflowIsolation — workflow.transactional: <level> overrides the
 // state-kind dataSource's `isolationLevel:` default; otherwise the dataSource
 // value flows through; otherwise undefined.
 // ---------------------------------------------------------------------------
@@ -186,7 +186,7 @@ describe("resolveWorkflowIsolation", () => {
 system Sys {
   subdomain M { context C has handlers {
     aggregate A is optimisticallyConcurrent { x: int }
-    workflow doIt transactional(serializable) {
+    workflow doIt transactional: serializable {
       create() { }
     }
   } }
@@ -207,7 +207,7 @@ system Sys {
 system Sys {
   subdomain M { context C has handlers {
     aggregate A is optimisticallyConcurrent { x: int }
-    workflow doIt transactional {
+    workflow doIt transactional: default {
       create() { }
     }
   } }
@@ -228,7 +228,7 @@ system Sys {
 system Sys {
   subdomain M { context C has handlers {
     aggregate A is optimisticallyConcurrent { x: int }
-    workflow doIt transactional {
+    workflow doIt transactional: default {
       create() { }
     }
   } }
@@ -249,7 +249,7 @@ system Sys {
   subdomain M { context C has handlers {
     aggregate A is optimisticallyConcurrent { x: int }
     aggregate B persistedAs: eventLog { y: int }
-    workflow doIt transactional {
+    workflow doIt transactional: default {
       create() { }
     }
   } }

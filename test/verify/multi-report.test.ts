@@ -33,8 +33,8 @@ const MODEL = `
     test e2e "lifecycle round-trips" against api verifies TC-002 { expect(1 + 1).toBe(2) }
     test e2e "no technician" against api {}
   }
-  testCase TC-001 verifies R-001 { covers [ Core.Ops.WorkOrder.complete ] }
-  testCase TC-002 verifies R-002 { covers [ Core.Ops.WorkOrder.complete ] }
+  testCase TC-001 verifies R-001 { covers: [ Core.Ops.WorkOrder.complete ] }
+  testCase TC-002 verifies R-002 { covers: [ Core.Ops.WorkOrder.complete ] }
 `;
 
 /** The unit runner's report, as `vitest --reporter=json` writes it. */
@@ -133,7 +133,7 @@ describe("a declared test with no `verifies` is not an unknown test", () => {
         deployable dotnetApi { platform: dotnet  contexts: [Core]  serves: none }
         test e2e "creates" against honoApi verifies TC-001 { expect(1 + 1).toBe(2) }
       }
-      testCase TC-001 verifies R-001 { covers [ Core.Core.W.touch ] }
+      testCase TC-001 verifies R-001 { covers: [ Core.Core.W.touch ] }
     `);
     const v = computeVerification(
       two.traceability!,
@@ -200,7 +200,7 @@ describe("why a declared test has no result", () => {
         } } }
         deployable api { platform: node  contexts: [C]  serves: none }
       }
-      testCase TC-001 verifies R-001 { covers [ M.C.A.go ] }
+      testCase TC-001 verifies R-001 { covers: [ M.C.A.go ] }
     `);
     const execTests = twoUnits.traceability!.execTests;
     const attribution = attributeResults(twoUnits.traceability!, [
@@ -302,7 +302,7 @@ describe("--from-playwright adapter", () => {
         deployable webApp { platform: web design: shadcn  targets: api  ui: WebApp { CoreApi: api } }
         test e2e "creates a widget in the UI" against webApp verifies TC-001 { expect(1 + 1).toBe(2) }
       }
-      testCase TC-001 verifies R-001 { covers [ Core.Core.Widget.touch ] }
+      testCase TC-001 verifies R-001 { covers: [ Core.Core.Widget.touch ] }
     `);
     const v = computeVerification(
       ui.traceability!,

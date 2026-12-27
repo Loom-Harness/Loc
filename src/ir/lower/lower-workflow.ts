@@ -190,11 +190,12 @@ export function lowerWorkflow(wf: Workflow, env: Env, ctx: BoundedContext): Work
   // Facade over the primary (unnamed, command-triggered) create so the backend
   // emitters keep reading `params`/`statements`/`savesAtExit` unchanged (A2-S5f).
   const primary = creates.find((c) => c.name === null && c.triggerKind === "command") ?? creates[0];
+  const level = menuValue(wf, "transactional");
   return {
     name: wf.name,
     params: primary?.params ?? [],
     transactional: !!wf.transactional,
-    isolation: menuValue(wf, "isolation") as IsolationLevel | undefined,
+    isolation: (level === "default" ? undefined : level) as IsolationLevel | undefined,
     statements: primary?.statements ?? [],
     savesAtExit: primary?.savesAtExit ?? [],
     creates,
@@ -313,9 +314,9 @@ function ctxAggRepoMaps(ctx: BoundedContext): {
   return { aggsByName, reposByName, repoForAgg };
 }
 
-/** `isolation(<level>)` on a command handler's header. */
+/** `isolationLevel: <level>` on a command handler's header. */
 function isolationOf(h: CommandHandler): Pick<CommandHandlerIR, "isolation"> {
-  const level = menuValue(h, "isolation");
+  const level = menuValue(h, "isolationLevel");
   return level ? { isolation: level as IsolationLevel } : {};
 }
 

@@ -25,8 +25,8 @@ const SOURCE = `
     test e2e "session can be started" against api verifies TC-002 { expect(1 + 1).toBe(2) }
   }
 
-  testCase TC-001 verifies AC-001 { covers [ Identity.Auth.LoginSession.start ] }
-  testCase TC-002 verifies AC-002 { covers [ Identity.Auth.LoginSession.start ] }
+  testCase TC-001 verifies AC-001 { covers: [ Identity.Auth.LoginSession.start ] }
+  testCase TC-002 verifies AC-002 { covers: [ Identity.Auth.LoginSession.start ] }
 `;
 
 function verify(loom: EnrichedLoomModel, results: TestOutcome[]) {
@@ -103,8 +103,8 @@ describe("computeVerification", () => {
         } }
         deployable api { platform: node  contexts: [C]  serves: none }
       }
-      testCase T1 verifies R1 { covers [ M.C.Alpha.go ] }
-      testCase T2 verifies R2 { covers [ M.C.Beta.go ] }
+      testCase T1 verifies R1 { covers: [ M.C.Alpha.go ] }
+      testCase T2 verifies R2 { covers: [ M.C.Beta.go ] }
     `);
     // Same name, different suites: Alpha passes, Beta fails.
     const v = verify(loom, [
@@ -126,8 +126,8 @@ describe("computeVerification", () => {
         } }
         deployable api { platform: node  contexts: [C]  serves: none }
       }
-      testCase T1 verifies R1 { covers [ M.C.Alpha.go ] }
-      testCase T2 verifies R2 { covers [ M.C.Beta.go ] }
+      testCase T1 verifies R1 { covers: [ M.C.Alpha.go ] }
+      testCase T2 verifies R2 { covers: [ M.C.Beta.go ] }
     `);
     // One suiteless "create works" result. It cannot be attributed to either
     // Alpha's or Beta's test (the name is shared), so NEITHER requirement may

@@ -295,7 +295,7 @@ consumes it and not only `ephemeral` channels carry it, so a model with no
 channel at all still delivers its listeners through these rows. Every row of one raise shares a
 `message_id`, which is the event id each listener claims in the consumer inbox,
 and a keyed listener's row carries its `order_key` (the handler's `by`, or the
-projection's `keyed by` field).
+projection's `key:` field).
 
 The delivery columns are added to `__outbox` beside the original ones, each
 nullable or defaulted, so an existing table reaches the shape through an
@@ -511,7 +511,7 @@ return subscribeRealtime(onEvent, () => {
 A ui listens to a folded projection, or to a workflow with state, with `on <Name>.updated(k)`. After the fold saves a row, or a workflow's command or reaction commits an instance, the producing process tells the browser stream its key and nothing else; the browser reads the row through the authorised read. A handler supports `toast(<expr>)` and `refetch(…)`, with `k` bound to the key as text.
 
 ```ddd
-projection OrderBoard keyed by order {
+projection OrderBoard key: order {
   order: Order id
   placed: int
   on(e: OrderPlaced) { placed := placed + 1 }

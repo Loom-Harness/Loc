@@ -222,7 +222,7 @@ system Helpdesk {
       aggregate Ticket { subject: string  open: bool }
       ${reads("Ticket")}
       event Opened { ticket: Ticket id  subject: string }
-      projection TicketBook keyed by ticket ${foldedGate}{
+      projection TicketBook key: ticket ${foldedGate}{
         ticket: Ticket id
         subject: string
         on(e: Opened) { ticket := e.ticket  subject := e.subject }

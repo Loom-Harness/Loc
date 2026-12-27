@@ -82,7 +82,7 @@ function feedContext(indent: string): string {
     '    send CreateNote { text: "fed" }',
     "  }",
     "}",
-    "projection Tally keyed by product {",
+    "projection Tally key: product {",
     "  product: Catalog.Product id",
     "  seen: int",
     "  on(e: Catalog.ProductLogged) {",

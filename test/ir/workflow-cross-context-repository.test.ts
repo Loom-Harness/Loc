@@ -45,7 +45,7 @@ system WorkflowCrossContext {
         partId: Inventory.Part id
         note: string
       }
-      workflow consume transactional {
+      workflow consume transactional: default {
         create(ticketId: Ticket id, partId: Inventory.Part id, qty: int) {
           let part = Part.get(partId)
           part.decrement(qty)
@@ -87,7 +87,7 @@ system CrossContextTest {
         o.assign()
       }
 
-      workflow scheduleWorkOrder transactional {
+      workflow scheduleWorkOrder transactional: default {
         create(workOrderId: WorkOrder id, assignTo: Directory.Technician id) {
           let tech = Technician.get(assignTo)
           precondition tech.skills.count > 0
@@ -125,7 +125,7 @@ system SameContextTest {
         o.assign()
       }
 
-      workflow scheduleWorkOrder transactional {
+      workflow scheduleWorkOrder transactional: default {
         create(workOrderId: WorkOrder id, assignTo: Technician id) {
           let tech = Technician.get(assignTo)
           precondition tech.skills.count > 0

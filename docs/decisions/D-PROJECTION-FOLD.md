@@ -1,6 +1,6 @@
 # D-PROJECTION-FOLD — a projection fold means the same thing on every backend, and one plan says what
 
-**Reference:** [ch 10 § Folded — `keyed by` + `on(e: Event)`](../language-reference/10-repositories-and-queries.md#folded--keyed-by--one-event)
+**Reference:** [ch 10 § Folded — `key:` + `on(e: Event)`](../language-reference/10-repositories-and-queries.md#folded--key--one-event)
 
 **Status:** owner ruling, 2026-11-13.
 

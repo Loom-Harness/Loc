@@ -17,7 +17,7 @@ system PublicPagesUi {
   user { id: string  role: string }
   auth {
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
-    claims: { role: "realm_access.roles" }
+    claims: { role: "access.role" }
   }
   subdomain Town {
     context Board has handlers {

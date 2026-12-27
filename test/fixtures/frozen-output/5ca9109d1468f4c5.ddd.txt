@@ -18,7 +18,7 @@ system Shop {
         operation deactivate() { inStock := false }
         operation rename(newName: string) { name := newName }
       }
-      workflow restock transactional {
+      workflow restock transactional: default {
         create(sku: string, qty: int) { precondition qty > 0  send CreateProduct { name: sku, price: 0, inStock: false, status: Status.active, contact: Contact { email: sku, phone: sku } } }
       }
     }

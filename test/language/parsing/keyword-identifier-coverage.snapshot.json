@@ -1370,20 +1370,6 @@
     "paramName",
     "stateField"
   ],
-  "isolation": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
   "isolationLevel": [
     "callArg",
     "enumValue",
@@ -1456,20 +1442,6 @@
     "stateField"
   ],
   "keyPrefix": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
-  "keyed": [
     "callArg",
     "enumValue",
     "fieldName",

@@ -78,14 +78,18 @@ const ROWS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   },
   Solution: {
     title: `requirement R { }  solution T for R { title: "a"  title: "b" }`,
-    entitles: `requirement R { }  solution T for R { entitles [A]  entitles [B] }`,
+    entitles: `requirement R { }  solution T for R { entitles: [A]  entitles: [B] }`,
   },
   TestCase: {
     title: `requirement R { }  testCase T verifies R { title: "a"  title: "b" }`,
-    covers: `requirement R { }  testCase T verifies R { covers [A]  covers [B] }`,
+    covers: `requirement R { }  testCase T verifies R { covers: [A]  covers: [B] }`,
   },
   Aggregate: {
     persistedAs: inContext("aggregate B persistedAs: eventLog persistedAs: state { n: int }"),
+  },
+  Workflow: {
+    persistedAs: inContext("workflow W persistedAs: eventLog persistedAs: eventLog { }"),
+    transactional: inContext("workflow W transactional: default transactional: serializable { }"),
   },
   PropertyTail: {
     sensitive: inContext("aggregate B { x: string sensitive(pii) sensitive(phi) }"),

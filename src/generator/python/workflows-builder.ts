@@ -473,7 +473,7 @@ function workflowRoute(
     // texts the source-map anchors on stay exactly the text in the file.
     "    try:",
   ];
-  // A `transactional(<level>)` workflow (or its state dataSource's
+  // A `transactional: <level>` workflow (or its state dataSource's
   // `isolationLevel:`) pins the request transaction's isolation before any
   // query runs — parity with the .NET BeginTransactionAsync(IsolationLevel.X)
   // and Java @Transactional(isolation = …) paths.

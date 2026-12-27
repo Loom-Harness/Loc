@@ -16,7 +16,7 @@ system WorkflowResultValues {
         operation charge(amt: money) { balance := balance - amt }
       }
 
-      workflow Pay transactional {
+      workflow Pay transactional: default {
         create(account: Account id, amt: money, at: datetime): Receipt or Declined {
           let a = Account.get(account)
           let left = a.balance - amt
@@ -34,7 +34,7 @@ system WorkflowResultValues {
         }
       }
 
-      workflow Hold transactional {
+      workflow Hold transactional: default {
         holdOf: Account id
         amount: money
         rate: decimal

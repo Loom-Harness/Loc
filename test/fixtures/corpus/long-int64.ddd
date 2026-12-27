@@ -98,7 +98,7 @@ system LongInt64 {
       }
 
       channel Seen { carries: [VideoSeen]  delivery: queue  retention: log }
-      projection SeenBoard keyed by video {
+      projection SeenBoard key: video {
         video: Video id
         last: long
         sum: long

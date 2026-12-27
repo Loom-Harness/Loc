@@ -48,7 +48,7 @@ const DURABLE = (platform: string) => `system OS {
         orderId: Order id
         create(p: OrderPlaced) by p.order { orderId := p.order }
       }
-      workflow Replay transactional {
+      workflow Replay transactional: default {
         create(o: Order id) {
           let x = Order.get(o)
           emit OrderPlaced { order: x.id, at: now() }

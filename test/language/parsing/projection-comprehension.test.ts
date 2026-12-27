@@ -1,6 +1,6 @@
 // Grammar coverage for the generalised `projection` — the LINQ/SQL-shaped
 // query-time comprehension (read-path-architecture.md rev.13 § "projection
-// generalises").  Covers the optional `(params)`, optional `keyed by`, and the
+// generalises").  Covers the optional `(params)`, optional `key:`, and the
 // inline `from … as` / `where` / `join … as … on` / `order by` / `select`
 // clauses; plus the domain-word floor (`order`/`select`/`join` stay usable as
 // ordinary identifiers).
@@ -26,7 +26,7 @@ describe("parsing — projection comprehension", () => {
     const { model, errors } = await parseString(
       wrap(`
         criterion InRegion(region: string) of Order as o = o.region == region
-        projection OrdersInRegion(region: string) keyed by orderId {
+        projection OrdersInRegion(region: string) key: orderId {
           orderId: Order id  lineCount: int  customerName: string
           from Order as o
           where InRegion(region) && o.status == Confirmed
@@ -46,7 +46,7 @@ describe("parsing — projection comprehension", () => {
     expect(proj.selects.map((s) => s.field)).toEqual(["orderId", "lineCount", "customerName"]);
   });
 
-  it("parses a SINGLETON projection (no `keyed by`)", async () => {
+  it("parses a SINGLETON projection (no `key:`)", async () => {
     const { model, errors } = await parseString(
       wrap(`
         projection SalesDashboard {
@@ -140,7 +140,7 @@ describe("parsing — projection comprehension", () => {
   it("still parses today's folded projection (no query clauses) unchanged", async () => {
     const { errors } = await parseString(
       wrap(`
-        projection OrderBook keyed by order {
+        projection OrderBook key: order {
           order: Order id  status: OrderStatus
           on(e: OrderPlaced) { status := Confirmed }
         }
@@ -152,7 +152,7 @@ describe("parsing — projection comprehension", () => {
   it("round-trips the comprehension through the structural printer", async () => {
     const src = wrap(`
       criterion InRegion(region: string) of Order as o = o.region == region
-      projection OrdersInRegion(region: string) keyed by orderId {
+      projection OrdersInRegion(region: string) key: orderId {
         orderId: Order id  customerName: string
         from Order as o
         where InRegion(region) && o.status == Confirmed
@@ -167,7 +167,7 @@ describe("parsing — projection comprehension", () => {
       .find((p) => p.name === "OrdersInRegion")!;
     const printed = printStructural(proj);
     // The printed clauses are present and well-formed …
-    expect(printed).toContain("projection OrdersInRegion(region: string) keyed by orderId");
+    expect(printed).toContain("projection OrdersInRegion(region: string) key: orderId");
     expect(printed).toContain("from Order as o");
     expect(printed).toContain("join Customer as c on o.customerId");
     expect(printed).toContain("select orderId = o.id, customerName = c.name");
@@ -247,12 +247,12 @@ describe("parsing — projection comprehension", () => {
   });
 
   it("keeps `order` / `select` / `join` usable as domain identifiers (field / key)", async () => {
-    // `order` as a field name AND as the `keyed by` key; `select`/`join` as fields.
+    // `order` as a field name AND as the `key:` key; `select`/`join` as fields.
     const { errors } = await parseString(`
       context Sales {
         aggregate Widget { order: int  select: string  join: bool }
         event Ping { order: Widget id }
-        projection Overview keyed by order {
+        projection Overview key: order {
           order: Widget id  select: string
           on(e: Ping) { }
         }

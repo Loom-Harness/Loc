@@ -1857,7 +1857,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
           o.addCredit(cmd.amount)
         }
 
-        workflow topUp transactional {
+        workflow topUp transactional: default {
       create(customerId: Customer id, amount: decimal) {
           precondition amount > 0
           send AddCreditCustomer { id: customerId, amount: amount }
@@ -2137,7 +2137,7 @@ language Domain { term Customer { plural: Customers } }
             o.addCredit(cmd.amount)
           }
 
-          workflow w transactional(${level}) {
+          workflow w transactional: ${level} {
       create(customerId: Customer id, amount: decimal) {
             send AddCreditCustomer { id: customerId, amount: amount }
           }
@@ -2965,8 +2965,8 @@ language Domain { term A { plural: As } }
         system S {
           subdomain M { context C has handlers { aggregate A { operation go() {} } } }
         }
-        solution SOL-001 for US-001 { title: "x"  entitles [ M.C.A.go ] }
-        testCase TC-001 verifies AC-001 { title: "t"  covers [ M.C.A.go ] }
+        solution SOL-001 for US-001 { title: "x"  entitles: [ M.C.A.go ] }
+        testCase TC-001 verifies AC-001 { title: "t"  covers: [ M.C.A.go ] }
       
 language Domain { term A { plural: As } }
 `);
@@ -2998,7 +2998,7 @@ language Domain { term A { plural: As } }
       const { errors } = await parse(`
         requirement US-001 { type: UserStory  title: "x" }
         system S { subdomain M { context C has handlers { aggregate A { operation go() {} } } } }
-        solution SOL-001 for US-001 { entitles [ M.C.A.missing ] }
+        solution SOL-001 for US-001 { entitles: [ M.C.A.missing ] }
       
 language Domain { term A { plural: As } }
 `);

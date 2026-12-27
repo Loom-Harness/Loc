@@ -49,7 +49,7 @@ const SORTED = [
    *  the quantified aggregate's repository (`guardedOpCalls`,
    *  `src/ir/validate/checks/exists-checks.ts`). */
   "call:guardedOp@body",
-  /** `isolation(<level>)` on a command handler: the handler's transaction pins
+  /** `isolationLevel: <level>` on a command handler: the handler's transaction pins
    *  the level (`bodyIsolation`, `src/ir/plan/workflow-transaction.ts`). */
   "clause:isolation@commandHandler",
   /** A `port` declared in a context (target-language.md §10): its adapter

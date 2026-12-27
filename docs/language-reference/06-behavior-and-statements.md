@@ -1577,7 +1577,7 @@ system Shop {
         operation withTax(base: int): int { return base + base.divTrunc(5) }
       }
 
-      workflow checkout transactional {
+      workflow checkout transactional: default {
         orderId: Order id
         create(target: Order id) by target {
           send PlaceOrder { id: target }

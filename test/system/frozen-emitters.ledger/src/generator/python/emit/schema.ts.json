@@ -1,0 +1,6 @@
+{
+  "kind": "byte-identical",
+  "why": "comments name the header settings by their new spelling; no output changes",
+  "reviewUntil": "2027-01-26",
+  "hash": "21524a9d7c7d5b0dd5c312a2f12d6096eaa4d3a8d55c4e48733394d070f892bc"
+}
