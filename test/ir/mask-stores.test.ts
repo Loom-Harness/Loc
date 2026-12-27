@@ -554,7 +554,7 @@ describe("a masked event field of another context", () => {
   const model = (reader: string) => `system S {
     roles { hr }
     user { id: guid  role: string }
-    auth { provider: keycloak  enforcement: opt }
+    auth { provider: keycloak }
     subdomain Core { context Src has handlers {
       published event Moved { who: Acct id, pay: int ${MASK} }
       aggregate Acct { n: int  operation go() { emit Moved { who: id, pay: 1 } } }
@@ -606,7 +606,7 @@ describe("two contexts declaring one event name", () => {
     const { model: ast, errors } = await parseString(`system S {
       roles { hr }
       user { id: guid  role: string }
-      auth { provider: keycloak  enforcement: opt }
+      auth { provider: keycloak }
       subdomain Core {
         context Src has handlers {
           published event Moved { who: Acct id, pay: int ${MASK} }
@@ -652,7 +652,7 @@ describe("one event name declared twice with different masks", () => {
     const { model: ast, errors } = await parseString(`system S {
       roles { hr staff }
       user { id: guid  role: string }
-      auth { provider: keycloak  enforcement: opt }
+      auth { provider: keycloak }
       subdomain Core {
         ${otherFirst ? `${other}\n${src}` : `${src}\n${other}`}
         context Views has handlers {
