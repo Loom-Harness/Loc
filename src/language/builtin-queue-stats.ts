@@ -1,9 +1,9 @@
-// Whether a context calls a queue's `stats()` verb, read off the AST: the macro
-// layer splices the built-in `QueueStats` record into such a context, and the
-// AST validator refuses an authored declaration of the name there.
+// The queue-stats library: `payload QueueStats { depth: int, consumers: int }`,
+// what a queue's `stats()` verb answers.  Seen by a context that calls the verb.
 
-import { AstUtils } from "langium";
-import { QUEUE_STATS_VERB } from "../util/queue-stats.js";
+import { type AstNode, AstUtils } from "langium";
+import { field, payload, primType } from "../macros/api/index.js";
+import { QUEUE_STATS_FIELDS, QUEUE_STATS_TYPE, QUEUE_STATS_VERB } from "../util/queue-stats.js";
 import { projectSystemMembers } from "./composed-roots.js";
 import {
   type BoundedContext,
@@ -32,3 +32,11 @@ export function callsQueueStats(ctx: BoundedContext): boolean {
   }
   return false;
 }
+
+/** The library's declarations, built fresh. */
+export const queueStatsMembers = (): AstNode[] => [
+  payload(
+    QUEUE_STATS_TYPE,
+    QUEUE_STATS_FIELDS.map((f) => field(f.name, primType("int"))),
+  ),
+];

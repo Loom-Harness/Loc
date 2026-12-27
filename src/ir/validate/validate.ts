@@ -43,6 +43,7 @@ import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
 import { validateEventKeys } from "./checks/event-key-checks.js";
 import { validateEventDefaults, validateEventStreamReads } from "./checks/event-stream-checks.js";
+import { validateEventLogStarts } from "./checks/eventlog-start-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
 import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
@@ -97,6 +98,7 @@ import {
 } from "./checks/query-checks.js";
 import { validateRateLimitReach } from "./checks/rate-limit-checks.js";
 import {
+  reactorReach,
   validateObserverGates,
   validateReactorGates,
   validateSeedGates,
@@ -118,6 +120,7 @@ import { validateRootTypeNames } from "./checks/root-type-name-checks.js";
 import { validateRowRuledEvents } from "./checks/row-ruled-event-checks.js";
 import { validateSavePreconditions } from "./checks/save-precondition-checks.js";
 import { validateSeedRequiredFields } from "./checks/seed-required-checks.js";
+import { validateSendAnswers } from "./checks/send-answer-checks.js";
 import { validateSensitiveFlow } from "./checks/sensitive-flow-checks.js";
 import {
   validateSensitiveCommandResults,
@@ -511,9 +514,14 @@ function validateLoomModelIn(
   // storage gate (sharedTable is implemented for Hono only, v1).
   const backendPlatformsByContext = backendPlatformsHostingEachContext(loom);
   const systemOfContext = new Map<BoundedContextIR, SystemIR>();
+  /** The whole system a context is declared in, every other context included. */
+  const rawSystemOf = new Map<BoundedContextIR, EnrichedLoomModel["systems"][number]>();
   for (const sys of loom.systems) {
     for (const m of sys.subdomains)
-      for (const c of m.contexts) systemOfContext.set(c, contextView(sys, c.name));
+      for (const c of m.contexts) {
+        systemOfContext.set(c, contextView(sys, c.name));
+        rawSystemOf.set(c, sys);
+      }
   }
   // Per-context checks apply uniformly whether the context is
   // bundled in a system's modules or sits at the top level.
@@ -561,6 +569,7 @@ function validateLoomModelIn(
     validateDeclaredCreateParams(c, diags);
     validateEventSourcedDiscipline(c, diags);
     validateApplierBodies(c, diags);
+    validateEventLogStarts(c, diags);
     validatePartConstructionOwner(c, diags);
     validateProjections(c, diags, systemOfContext.get(c));
     validateAggregateConstructible(c, diags);
@@ -599,6 +608,7 @@ function validateLoomModelIn(
       withReadsBeforeWrites(c, live),
       diags,
       host,
+      reactorReach(rawSystemOf.get(c)),
       member?.context === c ? member.aggregate.name : undefined,
     );
     validateSeedGates(c, diags);
@@ -685,6 +695,7 @@ function validateLoomModelIn(
   validateApiHttpStatuses(loom, diags);
   validateDeployableOrigins(loom, diags);
   validateWorkflowSends(loom, diags);
+  validateSendAnswers(loom, diags);
   for (const ctx of allContexts(loom)) validateWorkflowChanges(ctx, diags);
   validateVariantMatch(loom, diags);
   // A find's `X or NotFound` / `X option` (and an `or`-returning operation's

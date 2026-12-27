@@ -21,10 +21,10 @@ export const EMITTED_FINDING_PINS: Readonly<Record<string, Readonly<Record<strin
  *  compared both ways (a prose tally is a cache with no invalidation). */
 export const PIN_CLASS_CENSUS: Readonly<Record<string, number>> = {};
 
-/** Reads the census cannot LOCATE yet, so it checks nothing about them.  An
- *  event stream is read from its context's event log, whose name no aggregate
- *  matches (#7980); the fixture's `test e2e` drives the tenant scope of these
- *  reads.  Ratchets both ways, like the findings above. */
+/** Reads the census cannot LOCATE, so it checks nothing about them.  A frozen
+ *  backend reads an event stream from its context's event log, whose name no
+ *  aggregate matches; its output is locked, and the fixture's `test e2e` drives the
+ *  tenant scope of these reads.  Ratchets both ways, like the findings above. */
 const EVENT_STREAM_READS: readonly string[] = [
   "Order.all",
   "Order.findFirstByCodeIgnoringTenantOwned",
@@ -32,28 +32,10 @@ const EVENT_STREAM_READS: readonly string[] = [
   "Order.findAllByByCodeIgnoringTenantOwned",
   "Order.<byId>",
 ];
-const NO_TENANT_STREAM_READS: readonly string[] = [
-  "Entry.all",
-  "Entry.findAllByAnyEntryIgnoringAll",
-  "Entry.<byId>",
-  "Secret.all",
-  "Secret.<byId>",
-];
 export const UNLOCATED_READ_PINS: Readonly<Record<string, readonly string[]>> = {
-  "corpus/absent-claim-stream × node": ["Entry.all", "Entry.<byId>"],
-  "corpus/es-tenant-bypass × node": EVENT_STREAM_READS,
   "corpus/es-tenant-bypass × java": EVENT_STREAM_READS,
   "corpus/es-tenant-bypass × python": EVENT_STREAM_READS,
   "corpus/es-tenant-bypass × elixir": EVENT_STREAM_READS,
-  "corpus/row-rules-without-tenant-stream × node": NO_TENANT_STREAM_READS,
-  "corpus/row-rules-without-tenant-stream × mikroorm": NO_TENANT_STREAM_READS,
-  "corpus/row-rules-ignoring-stream × node": [
-    "Entry.all",
-    "Entry.findAllByAnyEntryIgnoringTenantOwned",
-    "Entry.<byId>",
-    "Secret.all",
-    "Secret.<byId>",
-  ],
 };
 
 /** Reads the model declares and node emits, but nothing in the app calls: a

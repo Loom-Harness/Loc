@@ -140,7 +140,7 @@ function staticSystem(profile: FrameworkProfile): string {
               Paper {
                 Table {
                   Column { "Code", c => c },
-                  rows: codes, keyExpr: "idx",
+                  rows: codes, key: c => c,
                   page: pageNum, pageSize: 2, testid: "orders-list"
                 }
               },

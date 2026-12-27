@@ -15,12 +15,16 @@ import type {
   DeclaredSystemIR,
   EnrichedAggregateIR,
   ExprIR,
+  StmtIR,
   SystemIR,
+  WorkflowStmtIR,
 } from "../../types/loom-ir.js";
+import type { OriginRef } from "../../types/origin.js";
+import { type BodyExclusions, eachContextBody } from "../../util/bodies.js";
 import { fieldMask } from "../../util/mask-of.js";
 import { isDocumentShaped, resolveDataSourceConfig } from "../../util/resolve-datasource.js";
 import { stampValueReadsAggregate } from "../../util/stamp-self-read.js";
-import { walkExprDeep } from "../../util/walk.js";
+import { walkExprDeep, walkStmtExprsDeep, walkWorkflowStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 // ---------------------------------------------------------------------------
@@ -219,9 +223,46 @@ const GUARD_FAMILIES: readonly string[] = ["java", "dotnet", "node", "python", "
 function readsPrincipal(e: ExprIR | undefined): boolean {
   let found = false;
   walkExprDeep(e, (node) => {
-    if (node.kind === "ref" && (node.refKind === "current-user" || node.name === "currentUser")) {
+    if (node.kind !== "ref") return;
+    // A parameter, local or field that is named so is a value of its own.
+    if (
+      node.refKind === "current-user" ||
+      (node.refKind === "unknown" && node.name === "currentUser")
+    )
       found = true;
-    }
+  });
+  return found;
+}
+
+/** The bodies a request runs, which read its caller; `requires` lines of the
+ *  aggregate's own actions are reported as gates. */
+const NO_CALLER_OF_THEIR_OWN: BodyExclusions = {
+  expr: "a gate, mask, stamp or filter has its own rule",
+  test: "a test names the caller it acts as",
+  applier: "a fold reads its event",
+  observer: "an observer reads the cause of a change, which stands without a caller",
+  "read-observer": "an observer reads the cause of a read, which stands without a caller",
+  "projection-fold": "a fold reads its event",
+  "workflow-reactor": "an event or a timer starts it, and it has no caller on any deployable",
+};
+
+/** Whether `s` reads the caller of the request, outside a `with currentUser =`
+ *  block, which names its own. */
+function stmtReadsCaller(s: StmtIR | WorkflowStmtIR, form: "stmts" | "workflow"): boolean {
+  let found = false;
+  const expr = (e: ExprIR): void => {
+    found ||= readsPrincipal(e);
+  };
+  if (form === "stmts") {
+    walkStmtExprsDeep(s as StmtIR, expr);
+    return found;
+  }
+  const st = s as WorkflowStmtIR;
+  walkWorkflowStmtChildren(st, {
+    expr,
+    workflowStmt: (c) => {
+      if (st.kind !== "with-user") found ||= stmtReadsCaller(c, "workflow");
+    },
   });
   return found;
 }
@@ -277,6 +318,24 @@ export function validateGuardPrincipalWithoutAuth(
           }
         }
       }
+      eachContextBody(ctx, NO_CALLER_OF_THEIR_OWN, (b) => {
+        if (b.form !== "stmts" && b.form !== "workflow") return;
+        const { form } = b;
+        const read = (b.stmts as readonly (StmtIR | WorkflowStmtIR)[]).some(
+          (s) => !(b.aggregate && s.kind === "requires") && stmtReadsCaller(s, form),
+        );
+        if (!read) return;
+        diags.push({
+          severity: "error",
+          message: diagMessage("loom.guard-principal-without-auth#body", {
+            dep: dep.name,
+            body: b.source,
+          }),
+          source: `${sys.name}/${dep.name}`,
+          origin: (b.decl as { origin?: OriginRef }).origin ?? dep.origin,
+          code: "loom.guard-principal-without-auth",
+        });
+      });
       for (const repo of ctx.repositories) {
         for (const f of repo.finds) {
           if (readsPrincipal(f.requires)) report(ctxName, `find ${repo.name}.${f.name}`);

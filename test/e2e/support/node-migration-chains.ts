@@ -19,14 +19,20 @@ export function nodeMigrationChains(
   for (const p of files.keys()) {
     const deployable = /^([^/]+)\/migrations\/chains\.json$/.exec(p)?.[1];
     if (!deployable) continue;
-    const { chains } = JSON.parse(read(p)) as { chains: { folder: string }[] };
-    const steps = chains.flatMap(({ folder }) => {
+    const { chains } = JSON.parse(read(p)) as { chains: { folder: string; through?: string }[] };
+    // A chain listed in several passes goes on where its last pass stopped.
+    const seen = new Set<string>();
+    const steps = chains.flatMap(({ folder, through }) => {
       const dir = `${deployable}/migrations/${folder}`;
       const { entries } = JSON.parse(read(`${dir}/meta/_journal.json`)) as {
         entries: { idx: number; tag: string }[];
       };
-      return [...entries]
-        .sort((a, b) => a.idx - b.idx)
+      const ordered = [...entries].sort((a, b) => a.idx - b.idx);
+      const end =
+        through === undefined ? ordered.length : ordered.findIndex((e) => e.tag === through) + 1;
+      return ordered
+        .slice(0, end)
+        .filter(({ tag }) => !seen.has(tag) && seen.add(tag))
         .map(({ tag }) => ({ name: `${tag}.sql`, sql: read(`${dir}/${tag}.sql`) }));
     });
     if (steps.length > 0) byDeployable.set(deployable, steps);

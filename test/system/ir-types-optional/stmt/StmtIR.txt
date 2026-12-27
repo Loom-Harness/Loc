@@ -1,0 +1,8 @@
+[call].store
+[call].targetPrivate
+[emit].inOrg
+[requires].maskLookup — only on the gate enrichment puts ahead of a lookup by a masked field
+[requires].maskWriteOf
+[return].armVariants
+[return].variantShape
+[return].variantTag
