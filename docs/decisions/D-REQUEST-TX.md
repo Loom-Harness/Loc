@@ -1,0 +1,35 @@
+# D-REQUEST-TX — a request is one transaction, and a body joins it
+
+**Reference:** [ch 13 § `transactional` & isolation](../language-reference/13-workflows.md#transactional--isolation)
+
+**Status:** decided with the owner's approval of the tenant plan (27 December 2026).
+
+**Question.** Where does a generated node app open its database transactions: in each
+repository, handler and fold, or once around the request?
+
+**Decision.** Once.  `platform/request-transaction.ts` opens it with the first store call and
+commits it before the answer goes out.
+- **A read is a snapshot.**  A `GET` runs at `REPEATABLE READ, READ ONLY`.  At this level a
+  read-only transaction is never refused for a conflict, so nothing has to be repeated.
+- **A body joins.**  `work.join` adds no savepoint.  A body that fails inside it ends the
+  whole transaction, also when somebody catches the error: nothing has undone what it stored
+  until then, so the commit is refused and the answer is a 500.  Code that catches a failure
+  and goes on opens the body with `work.transaction`, a savepoint.
+- **A joined body is still a body of its own**: it has its own copies of the rows it loads.
+- **No connection waits for another service.**  A query, or a workflow start that holds no
+  transaction, that calls one opens a short transaction per store call and gives up the
+  snapshot.  A command handler and a `transactional` workflow keep theirs: they promise that
+  what they did before the call is undone with it.
+- **A cached by-id answer** is stored only when the cache was asked before the transaction
+  opened: the snapshot may be older than the mark the cache gives.
+- **A root is written by id and tenant**, the tenant its row was loaded in.
+
+**Rationale.** A page and its total read in two transactions can disagree, and a request that
+fails halfway through several bodies must keep nothing.  A savepoint per repository call
+costs two round trips and protects nobody when no one catches the error.
+
+**Rejected.** *A savepoint around every body*: twice the round trips.  *Retrying a refused
+transaction*: `D-FAILURE-MODEL` leaves that to the caller.  *One transaction over two
+databases*: PostgreSQL has none without a coordinator.
+
+**Enforced by:** `test/kit/node-work.test.ts`, `test/kit/node-request-transaction.test.ts`, `test/system/node-transaction-census.test.ts`, `test/ir/plan/outside-calls.test.ts`, `test/generator/typescript/by-id-cache-store.test.ts`

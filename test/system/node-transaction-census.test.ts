@@ -1,4 +1,4 @@
-// Who opens a transaction in a generated node app, and whose failure is caught.
+// Who opens a transaction in a generated node app, and whose failure is caught (D-REQUEST-TX).
 //
 //   await work.join(async (work) => { … })          // in the request's transaction
 //   await work.transaction(async (work) => { … })   // in a savepoint of it

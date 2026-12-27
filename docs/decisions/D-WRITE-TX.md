@@ -25,7 +25,7 @@ opens one for the same set rather than inserting outside one.
   rather than inventing a rule.** node/drizzle drains `aggregate.pullEvents()`
   BEFORE the write transaction, records the durable ones on that same `tx`
   handle, and dispatches only the remainder after commit
-  (`src/generator/typescript/repository-save-builder.ts:247-255`). .NET's
+  (`src/generator/typescript/repository-save-builder.ts`). .NET's
   relational path does the same, with the reason written into the emitter:
   *"DispatchAsync AFTER the commit, on a second SaveChangesAsync, loses an
   event"* (`src/generator/dotnet/emit/repository.ts:455-463`).

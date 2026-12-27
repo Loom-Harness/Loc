@@ -1,5 +1,5 @@
 // The transaction of a request (`kit/node/platform/request-transaction.ts`), in a hono
-// app over a handle that writes down what reaches the database.
+// app over a handle that writes down what reaches the database (D-REQUEST-TX).
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { oneTransaction } from "~/platform/request-transaction";

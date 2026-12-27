@@ -137,7 +137,7 @@ async (httpCtx) => {
   const workflowEvents: Events.DomainEvent[] = [];
   const customers = new CustomerRepository(work);
   const customer = await customers.getById(customerId);
-  await work.transaction(async (work) => {
+  await work.join(async (work) => {
     const order = (await dispatchCreateOrder(work, { customerId: customerId, status: OrderStatus.Draft, placedAt: placedAt })) as unknown as Ids.OrderId;
     workflowEvents.push({ type: "OrderPlaced", order: order, at: placedAt });
     await work.raise(raisedBy(work.caller, workflowEvents)); // sent once this commits
@@ -248,7 +248,7 @@ responses: { 200: { description: "OK", content: { "application/json": { schema: 
 async (c) => {
   …
   let workflowResult!: string;
-  await work.transaction(async (work) => {
+  await work.join(async (work) => {
     const account = (await dispatchCreateAccount(work, { owner: owner, number: number, balance: 0 })) as unknown as Ids.AccountId;
     workflowResult = account;
   });
@@ -669,7 +669,7 @@ workflow Labeller {
 // host/workflows.ts (node)
 const o = (await orders.findByCode(c, { limit: 1 }))[0] ?? null;
 const text = o !== null ? o.status : "missing";
-await work.transaction(async (work) => {
+await work.join(async (work) => {
   await dispatchCreateNote(work, { text: text });
 });
 ```
@@ -689,7 +689,7 @@ workflow Bump {
 ```ts
 // host/workflows.ts (node)
 const p = await provs.getById(x);
-await work.transaction(async (work) => {
+await work.join(async (work) => {
   const provs = new ProvRepository(work);
   if (p.rank > 0) {
     await dispatchBumpProv(work, { id: x });
@@ -915,7 +915,7 @@ await run.save(state);
 ```ts
 // host/workflows.ts — the on() reactor: load instance by correlation, run, save
 export async function fulfillmentOnPaymentReceived(work: Work<StoreCaller>, paid: Events.PaymentReceived): Promise<void> {
-  await work.transaction(async (work) => {
+  await work.join(async (work) => {
     await fulfillmentOnPaymentReceivedApply(work, paid);
   });
 }
@@ -982,7 +982,7 @@ workflow ShipOnPlacement {
 ```ts
 // host/workflows.ts — no load, no state save, no unrouted outcome
 export async function shipOnPlacementOnOrderPlaced(work: Work<StoreCaller>, e: Events.OrderPlaced): Promise<void> {
-  await work.transaction(async (work) => {
+  await work.join(async (work) => {
     await shipOnPlacementOnOrderPlacedApply(work, e);
   });
 }
@@ -1259,7 +1259,7 @@ commandHandler ImportOrders(cmd: Import)
 // node
 if (!(currentUser.role === "manager")) throw new ForbiddenError(…);
 if (__entry) await countCall(db, "Sales.ImportOrders", String(currentUser.id), 5, 3600000);
-const __response = await work.transaction(async (work) => { … });
+const __response = await work.join(async (work) => { … });
 ```
 
 - **What is counted.** Each request, once, where it enters: after every `requires` of the header, so a caller they refuse uses no quota, and ahead of the body's transaction, so a call whose body fails still counts. A handler a workflow reaches with `send` is not counted, because the workflow's own `create` is the entry. That is what `__entry` says: only the route sets it.
@@ -1285,7 +1285,7 @@ aggregate Report rateLimited(20, per: minutes(1), by: currentUser.id) has crud {
 // node, dispatchExportReport
 if (!(currentUser.role === "agent")) throw new ForbiddenError(…);
 if (__entry) await countCall(db, "Ops.Report.export", String(currentUser.id), 5, 3600000);
-const __response = await work.transaction(async (work) => { … o.export(); … });
+const __response = await work.join(async (work) => { … o.export(); … });
 ```
 
 - **The key** reads only `currentUser`, because the call is counted before the row is loaded. To count by a field of the request, put the clause on the handler.
@@ -1309,13 +1309,15 @@ workflow transferCredit transactional(serializable) {
 }
 ```
 
+On node the transaction is the request's own, which the block joins ([One transaction per request](../workflow.md#one-transaction-per-request)).
+
 The isolation level is threaded into each backend's native transaction API, for every transaction the workflow opens — its command `create`s and its reactions alike.
 
 ::: tabs backend
 == node
 ```ts
 // host/workflows.ts — POST /api/workflows/transfer_credit
-await work.transaction(async (work) => {
+await work.join(async (work) => {
   if (!(amount > 0)) throw new DomainError("Business rule violated", "precondition");
   await dispatchDeductCredit(work, { id: payer, amount: amount });
   await dispatchAddCredit(work, { id: payee, amount: amount });

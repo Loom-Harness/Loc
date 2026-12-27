@@ -1,3 +1,5 @@
+// An answer read from a snapshot older than its mark is not stored (D-REQUEST-TX).
+
 import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IN_MEMORY_CACHE_MAX_ENTRIES } from "../../../src/ir/plan/cache.js";

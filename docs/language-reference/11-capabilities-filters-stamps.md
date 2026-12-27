@@ -305,7 +305,7 @@ _observeOnUpdate(persisted: Order): { into: "Ledger"; input: CreateInput<typeof 
   return appended;
 }
 
-// order.repository.ts, inside `save`'s `work.transaction(async (work) => …)`
+// order.repository.ts, inside `save`'s `work.join(async (work) => …)`
 if (persisted !== null) await this._writeAppended(order._observeOnUpdate(persisted), work);
 
 private async _writeAppended(rows: readonly { into: "Ledger"; input: CreateInput<typeof Ledger> }[], work: Work<StoreCaller>): Promise<void> {

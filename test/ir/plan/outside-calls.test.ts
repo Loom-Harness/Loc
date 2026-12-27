@@ -1,5 +1,5 @@
 // Which bodies wait for another service while no transaction of the request may be open
-// (`callsOutside`).
+// (`callsOutside`, D-REQUEST-TX).
 
 import { describe, expect, it } from "vitest";
 import { callsOutside } from "../../../src/ir/plan/outside-effects.js";

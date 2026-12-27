@@ -91,7 +91,7 @@ workflow Finish {
 
 ```ts
 // node — host/workflows.ts
-await work.transaction(async (work) => {
+await work.join(async (work) => {
   await dispatchCloseOrder(work, { id: id });
 });
 ```
@@ -430,7 +430,7 @@ responses: { 200: { description: "OK", content: { "application/json": { schema: 
 async (c) => {
   …
   let workflowResult!: number;
-  await work.transaction(async (work) => {
+  await work.join(async (work) => {
     const accounts = new AccountRepository(work);
     await dispatchWithdrawAccount(work, { id: fromAccount, amount: amount });
     await dispatchDepositAccount(work, { id: toAccount, amount: amount });
@@ -710,6 +710,10 @@ The forms differ in when the transaction opens:
 | plain `workflow W { … }` without state that sends none | none while the body runs; at its end one short transaction writes the outbox rows, and commits | committed rows |
 | `workflow W transactional[(level)] { … }` | one, held from the first read, at the declared level; every send joins it | what the sent handlers wrote |
 
+On node the row that holds no transaction while it reads joins the request's one
+([One transaction per request](#one-transaction-per-request)), unless the body calls
+another service: then the table holds as it stands.
+
 Either way the operations' events are buffered while the transaction is open
 and dispatched once it has committed, and the workflow's own non-durable `emit`s
 go last; a rollback discards them.
@@ -726,7 +730,8 @@ workflow Settle {
 ```
 
 ```ts
-// node — host/workflows.ts
+// node — host/workflows.ts.  The error is caught here, so the block gets a savepoint in the
+// request's transaction (`work.transaction`) instead of joining it (`work.join`).
 if (n === 0) {
   workflowResult = { type: "Refused", ...(({ reason: "nothing to settle" }) as Record<string, unknown>) };
   throw rollback;
@@ -807,7 +812,7 @@ commandHandler Reserve(cmd: Reserve): int isolation(serializable) { … }
 
 ```ts
 // node — ledger/dispatch.ts
-const result = await work.transaction(async (work) => { … }, "serializable");
+const result = await work.join(async (work) => { … }, "serializable");
 ```
 
 A transaction Postgres refuses, because it could not be serialized or because of a
@@ -835,7 +840,7 @@ workflow TouchThenCheck {
 
 ```ts
 // node — host/workflows.ts
-await work.transaction(async (work) => {
+await work.join(async (work) => {
   const orders = new OrderRepository(work);
   await dispatchTouchOrder(work, { id: o });
   const touched = await orders.getById(o);
@@ -846,6 +851,47 @@ await work.transaction(async (work) => {
 A row a sent command removed reads as absent in the same way.
 
 <!-- gate: `test/fixtures/corpus/workflow-reads-own-writes.ddd`, `test/fixtures/corpus/workflow-reads-after-delete.ddd` -->
+
+### One transaction per request
+
+On node each HTTP request is one database transaction (`D-REQUEST-TX`):
+
+```ddd
+query OpenOrders { }
+queryHandler OpenOrders(q: OpenOrders): int { … }          // one snapshot for all its reads
+commandHandler CloseOrder(cmd: CloseOrder) { … }           // joins the request's transaction
+```
+
+```ts
+// node — host/app.ts
+app.use("*", oneTransaction(requestWork, holdWork));
+
+// ordering/dispatch.ts
+await work.join(async (work) => { … });                    // no savepoint of its own
+```
+
+- It opens with the first store call and commits before the answer goes out.  A request
+  that reaches no store opens none, and a commit that fails is the answer.
+- A `GET` runs at `REPEATABLE READ, READ ONLY`: a list and its total come from one snapshot,
+  and the database refuses a write.  A read that is recorded (`is readAudited`,
+  `observe onRead`) stores its record in a second transaction, before the answer.
+- Any other request runs at the level its route's body names, else at the connection's
+  default.
+- A query handler, and a workflow start that holds no transaction, that calls another
+  service (a port, an `api` resource, a mailer, a stored file) has none around it.  Each of
+  its store calls is a transaction of its own, so no connection waits for the service, and
+  two of its reads may see different states.
+- A body whose failure is caught gets a savepoint.  Hand-written code may catch what a
+  generated function throws, so each one it calls has one too.
+- The count of `rateLimited`, the sign-in and the tenant gate have ended before it opens.
+- An app that keeps state in several databases has one transaction per body instead: none
+  spans two databases.
+
+<!-- gate: `test/kit/node-request-transaction.test.ts`, `test/system/node-transaction-census.test.ts` -->
+
+An `UPDATE` or a `DELETE` of an aggregate's root names the tenant its row was loaded in
+beside its id.  Where no such row is left it answers as for a changed one: 409 on a
+versioned aggregate.
 
 ### Sequences and compensation
 
@@ -940,7 +986,7 @@ Generators emit explicit settings only when the keyword is
 supplied:
 
 - **.NET**: `await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct)` (etc.).
-- **Hono**: `await work.transaction(async (work) => { ... }, "serializable")` (etc.), whichever ORM the deployable uses.
+- **Hono**: `await work.join(async (work) => { ... }, "serializable")` (etc.), whichever ORM the deployable uses.
 - **Python**: `await session.connection(execution_options={"isolation_level": "SERIALIZABLE"})` (etc.).
 - **Java**: `@Transactional(isolation = Isolation.SERIALIZABLE)` (etc.).
 
@@ -1048,7 +1094,7 @@ host/app.ts                   — mounts the workflows router under /workflows
 ```
 
 A plain workflow's handler reads on the request's `work` and opens
-`work.transaction(async (work) => {...})` at the first command it sends; each send
+`work.join(async (work) => {...})` at the first command it sends; each send
 is a call of the target context's `dispatch<Record>(work, {...})`, and the state
 row and the durable outbox rows are written in the same transaction.  The other
 events go out after the commit.  A `transactional` workflow holds one transaction
