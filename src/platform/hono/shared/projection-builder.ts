@@ -593,15 +593,15 @@ function rowSerializer(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[]
     return sees === undefined ? `${f.name}: ${value}` : `${f.name}: ${sees} ? ${value} : null`;
   });
   const recorded = recordsProjection(p, ctx);
-  const head = (name: string, served: readonly string[]): string[] => [
-    `export function ${name}(`,
+  const head = (name: string, served: readonly string[], exported = "export "): string[] => [
+    `${exported}function ${name}(`,
     `  r: ${storedProjectionRow(p)},`,
     ...(masks.size > 0 ? [`  currentUser: ${TT.User},`] : []),
     ...served,
     ") {",
   ];
   const shown = [
-    ...head(recorded ? rowShownName(p) : rowSerializerName(p), []),
+    ...(recorded ? head(rowShownName(p), [], "") : head(rowSerializerName(p), [])),
     `  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({`,
     ...fields.map((f) => `    ${f},`),
     "  });",
