@@ -1,5 +1,4 @@
 import type { RepoOp } from "../../util/repository-contract.js";
-import type { Written } from "../util/written-name.js";
 import type { Bypassing, LoadPlanIR, SortTermIR } from "./context.js";
 import type {
   ExprIR,
@@ -8,6 +7,7 @@ import type {
   VariantArmBinding,
   VariantSubject,
 } from "./expr.js";
+import type { Written } from "./origin.js";
 import type { ElseBranch, Messaged, PathIR } from "./stmt.js";
 import type { Sourced, TypeIR } from "./types.js";
 

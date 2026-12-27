@@ -3,7 +3,7 @@ import type { RepoOp } from "../../util/repository-contract.js";
 import type { DurationUnit } from "../../util/temporal.js";
 import type { Bypassing, BypassReadIR, KeyLookupIR } from "./context.js";
 import type { DataSourceKind, LoomInterface } from "./deployment.js";
-import type { OriginRef } from "./origin.js";
+import type { OriginRef, Written } from "./origin.js";
 import type { StmtIR } from "./stmt.js";
 import type { PrimitiveName, Sourced, TypeIR } from "./types.js";
 
@@ -94,14 +94,7 @@ export type ExprIR =
     | { kind: "literal"; lit: LiteralKind; value: string; origin?: OriginRef }
     | { kind: "this" }
     | { kind: "id" }
-    | ({
-        kind: "ref";
-        name: string;
-        type?: TypeIR;
-        /** The author's name for the binding, where the IR's is another
-         *  (`util/written-name.ts`). */
-        written?: string;
-      } & RefTarget)
+    | ({ kind: "ref"; name: string; type?: TypeIR } & RefTarget & Written)
     | {
         kind: "member";
         receiver: ExprIR;
@@ -494,9 +487,7 @@ export interface VariantSubject {
 }
 
 /** One variant arm's binding — shared by every variant-match arm. */
-export interface VariantArmBinding {
-  /** `binding` as the author wrote it, where the IR's is another. */
-  written?: string;
+export interface VariantArmBinding extends Written {
   /** The name the narrowed variant value is bound to; absent when the arm
    *  binds nothing (`V => …`). */
   binding?: string;
