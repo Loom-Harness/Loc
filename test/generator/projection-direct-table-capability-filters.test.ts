@@ -114,7 +114,7 @@ async function fileContaining(src: string, needle: string): Promise<string> {
 
 describe("direct-table projection — node (Hono/Drizzle)", () => {
   it("ANDs the capability filter into the whole-table AND grouped aggregation", async () => {
-    const f = await fileContaining(softDeleteSystem("node"), "query-projections");
+    const f = await fileContaining(softDeleteSystem("node"), "query-projections.store");
     expect(f).toContain(
       "db.select({ total: count() }).from(schema.orders).where(not(eq(schema.orders.isDeleted, true)))",
     );
@@ -124,9 +124,9 @@ describe("direct-table projection — node (Hono/Drizzle)", () => {
   });
 
   it("scopes a tenantOwned source to the caller, and honours `ignoring *`", async () => {
-    const f = await fileContaining(tenancySystem("node"), "query-projections");
+    const f = await fileContaining(tenancySystem("node"), "query-projections.store");
     expect(f).toContain(
-      "db.select({ total: count() }).from(schema.orders).where(eq(schema.orders.tenantId, requireCurrentUser().operatingTenant))",
+      "db.select({ total: count() }).from(schema.orders).where(eq(schema.orders.tenantId, userOf(work.caller).operatingTenant))",
     );
     // The scope helper needs its import — an undefined name would not compile,
     // which is how a filter that is applied differs from one that is merely
@@ -141,7 +141,7 @@ describe("direct-table projection — node (Hono/MikroORM)", () => {
   const mikro = "node { persistence: mikroorm }";
 
   it("applies the source's schema filters to the QueryBuilder read", async () => {
-    const f = await fileContaining(softDeleteSystem(mikro), "query-projections");
+    const f = await fileContaining(softDeleteSystem(mikro), "query-projections.store");
     // Three direct-table reads (whole-table, grouped, a page of the grouped),
     // each applying the filters the Order schema declares — a QueryBuilder is
     // not filtered by itself.
@@ -152,7 +152,7 @@ describe("direct-table projection — node (Hono/MikroORM)", () => {
   });
 
   it("scopes a tenantOwned source to the caller, and honours `ignoring *`", async () => {
-    const f = await fileContaining(tenancySystem(mikro), "query-projections");
+    const f = await fileContaining(tenancySystem(mikro), "query-projections.store");
     // The scoped read applies every filter; the `ignoring *` read switches the
     // tenant one off by name.
     expect(f).toContain("await qb.applyFilters({});");

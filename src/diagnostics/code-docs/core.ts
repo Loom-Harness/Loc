@@ -35,6 +35,7 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/ir/validate/checks/backend-syntax-checks.ts --------------------
   "loom.unknown-method": "05-expressions.md#member-access--calls",
   "loom.duplicate-declaration": "03-domain-modeling.md#aggregate",
+  "loom.duplicate-argument": "03-domain-modeling.md#aggregate",
   "loom.duplicate-operation":
     "23-domain-services-and-seeds.md#domainservice--a-stateless-calculator",
   "loom.unknown-name": "05-expressions.md#member-access--calls",

@@ -27,7 +27,7 @@
         "method": "GET",
         "path": "/api/bookings",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
@@ -37,7 +37,7 @@
         "method": "GET",
         "path": "/api/bookings/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
@@ -47,7 +47,7 @@
         "method": "GET",
         "path": "/api/taken",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
@@ -57,7 +57,7 @@
         "method": "GET",
         "path": "/api/taken-page",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
@@ -67,12 +67,11 @@
         "method": "GET",
         "path": "/api/held?holder=ann",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
       }
-    ],
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    ]
   }
 }

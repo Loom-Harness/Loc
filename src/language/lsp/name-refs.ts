@@ -40,10 +40,13 @@ import {
   isSendRhs,
   isSendTarget,
   isUserBlock,
+  isWithExpr,
   type LanguageTerm,
   type SendTarget,
 } from "../generated/ast.js";
 import { envForNode } from "../type-system.js";
+import { typingFor } from "../typing/shared.js";
+import { changeableDecl } from "../typing/ty.js";
 import { collectApiCallSites } from "./api-call-refs.js";
 
 /** One token to rewrite when the target takes a new name. */
@@ -62,6 +65,7 @@ export const USE_SITE_TYPES: ReadonlySet<string> = new Set([
   "EmitField",
   "ObjectFieldInit",
   "LoadSegment",
+  "WithField",
   "UiParamBinding",
   "LanguageTerm",
 ]);
@@ -206,6 +210,12 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
       for (const entry of node.entries)
         if (built && entry.name === name && memberNamed(built, name) === target)
           push(at(entry, "name"));
+    } else if (isWithExpr(node)) {
+      const type = typingFor(node).synthAt(node);
+      const decl = type && changeableDecl(type);
+      if (decl && memberNamed(decl, name) === target)
+        for (const change of node.changes)
+          for (const field of change.fields) if (field.name === name) push(at(field, "name"));
     } else if (isLoadPath(node)) {
       const owner =
         AstUtils.getContainerOfType(node, isRetrieval) ??

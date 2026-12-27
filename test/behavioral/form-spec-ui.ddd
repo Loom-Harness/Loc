@@ -14,8 +14,8 @@
 // pre-filled with the defaults the server would otherwise fill — `now()` from
 // the clock, `currentUser.region` from the session — and an untouched submit
 // stores what the form showed; its `auditable` stamps are never in the form or
-// the request (D-FORM-PREFILL).  The session is the backend's dev-stub principal, which the
-// UI runners pick with `x-dev-claims`.
+// the request (D-FORM-PREFILL).  The UI runners pick the
+// session's principal with a signed token.
 //
 // `test/generator/_frontend/form-spec-census.test.ts` generates this system on
 // every frontend and fails on a kind a target renders as a stub.  The behavioural
@@ -24,6 +24,7 @@
 // every BACKEND leg iterates.
 system FormSpecUi {
   user { id: string  region: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Cover {
     context Cover has handlers {
@@ -176,9 +177,9 @@ system FormSpecUi {
         label: string
         held: bool
         count: int managed = 0
-        invariant count <= 1
         create() { }
         operation bump() {
+          precondition count < 1
           count := count + 1
         }
         destroy requires !held {

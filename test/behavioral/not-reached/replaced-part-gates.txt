@@ -1,0 +1,3 @@
+d POST /api/jobs/{id}/archive (refused)
+d POST /api/jobs/{id}/price (refused)
+d POST /api/jobs/{id}/restep (refused)

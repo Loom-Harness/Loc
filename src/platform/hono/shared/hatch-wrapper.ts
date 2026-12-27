@@ -42,10 +42,17 @@ import type {
 import type { EntryResult } from "../../../ir/util/entry-result.js";
 import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
+import { gateActs } from "./body-acts.js";
+import {
+  inTransaction,
+  type OpenedAt,
+  raiseCollected,
+  sentHandlerLevel,
+  WORK,
+} from "./body-frame.js";
 import { refusalAnswers } from "./handler-answer.js";
 import { hatchResultTs } from "./hatch-result.js";
-import { txWrapperCall } from "./routes-builder.js";
-import { honoWorkflowStmtTarget, transactionOpts } from "./workflow-builder.js";
+import { honoWorkflowStmtTarget } from "./workflow-builder.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
@@ -65,6 +72,7 @@ export interface HatchAnswer {
 }
 
 export interface HatchWrapperEnv {
+  readonly handler: Handler;
   /** The user's impl function (`placeOrderImpl`). */
   readonly implFn: string;
   /** References to the generated `ctx` and request types (the contract
@@ -73,7 +81,6 @@ export interface HatchWrapperEnv {
   readonly requestType: string;
   /** Parameter name → the local the route bound it to. */
   readonly paramExprs: ReadonlyMap<string, string>;
-  readonly usingMikro: boolean;
   /** The declared result, absent on a handler that returns nothing: the contract
    *  type the body's value has, and the serialized `__result` with the lines
    *  ahead of it. */
@@ -102,12 +109,14 @@ export function renderHatchWrapper(
 ): string[] {
   const out: string[] = [];
   let inTx = false;
-  let txOpts = "";
+  let level: OpenedAt;
   // The events the hand-written body raised, their files checked in its unit of work.
-  const admits = (pad: string, handle: string): string[] =>
+  const admits = (pad: string): string[] =>
     hatch.ctx.emit && Object.keys(bodyRaisedFilePaths(ctx)).length > 0
-      ? [`${pad}for (const ev of workflowEvents) await ${T.admitEventFiles}(ev, ${handle});`]
+      ? [`${pad}for (const ev of workflowEvents) await ${T.admitEventFiles}(ev, ${WORK});`]
       : [];
+  const raised = (pad: string): string[] =>
+    hatch.ctx.emit ? [...admits(pad), raiseCollected(pad)] : [];
   for (const step of hatch.steps) {
     switch (step.kind) {
       case "gates": {
@@ -120,7 +129,15 @@ export function renderHatchWrapper(
           bodyGatePlan(step.gates, ctx, "request"),
           new Map(env.paramExprs),
           byIdLoadScope({ statements: step.gates, savesAtExit: [] }, ctx),
-          "db",
+          gateActs(ctx, step.gates),
+          "this",
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          gateActs(ctx, step.gates),
         );
         out.push(...renderWorkflowStmtChunks(step.gates, target, "    ").flat());
         if (env.count) out.push(env.count);
@@ -128,9 +145,8 @@ export function renderHatchWrapper(
       }
       case "unit-of-work": {
         inTx = step.transaction.holdsTransaction;
-        txOpts = transactionOpts(step.transaction.level, env.usingMikro);
-        out.push(`    const workflowEvents: ${TT.Events}.DomainEvent[] = [];`);
-        if (inTx) out.push(`    const __deferred = ${T.deferredDispatcher}(events);`);
+        level = sentHandlerLevel(env.handler, step.transaction.level);
+        if (hatch.ctx.emit) out.push(`    const workflowEvents: ${TT.Events}.DomainEvent[] = [];`);
         break;
       }
       case "call": {
@@ -146,23 +162,30 @@ export function renderHatchWrapper(
           // a sentinel the wrapper catches, so the body's writes roll back.
           out.push(`    const __rollback = new Error("expected failure");`);
           out.push(`    try {`);
-          out.push(`      await ${txWrapperCall(env.usingMikro)}`);
-          out.push(...callLines(hatch, env, "        ", "tx", "__deferred"));
-          out.push(`        if (${errorTest(declaredErrors)}) throw __rollback;`);
-          out.push(...admits("        ", "tx"));
-          out.push(...recorded("        "));
-          out.push(`      }${txOpts});`);
+          out.push(
+            ...inTransaction({
+              pad: "      ",
+              body: [
+                ...callLines(hatch, env, "        "),
+                `        if (${errorTest(declaredErrors)}) throw __rollback;`,
+                ...recorded("        "),
+                ...raised("        "),
+              ],
+              level,
+            }),
+          );
           out.push(`    } catch (err) {`);
           out.push(`      if (err !== __rollback) throw err;`);
           out.push(`    }`);
         } else if (inTx) {
-          out.push(`    await ${txWrapperCall(env.usingMikro)}`);
-          out.push(...callLines(hatch, env, "      ", "tx", "__deferred"));
-          out.push(...admits("      ", "tx"));
-          out.push(...recorded("      "));
-          out.push(`    }${txOpts});`);
+          const body = [
+            ...callLines(hatch, env, "      "),
+            ...recorded("      "),
+            ...raised("      "),
+          ];
+          out.push(...inTransaction({ pad: "    ", body, level }));
         } else {
-          out.push(...callLines(hatch, env, "    ", "db", "events"));
+          out.push(...callLines(hatch, env, "    "));
         }
         // Nothing was committed or announced for a declared error; answer it.
         if (failing) {
@@ -174,14 +197,11 @@ export function renderHatchWrapper(
         }
         break;
       }
-      case "commit": {
-        // The transaction callback returned: the unit of work has committed,
-        // so the aggregate events its repositories buffered are released.
-        if (inTx) out.push(`    await __deferred.flush();`);
+      // Raised in the transaction, the events go out as it commits.
+      case "commit":
         break;
-      }
       case "events": {
-        out.push(`    for (const ev of workflowEvents) await events.dispatch(ev);`);
+        if (!inTx) out.push(...raised("    "));
         break;
       }
       default: {
@@ -236,16 +256,10 @@ function nothingReturned(hatch: HandlerHatch, promised: string, pad: string): st
 }
 
 /** The log event, the span and the call, at `pad`. */
-function callLines(
-  hatch: HandlerHatch,
-  env: HatchWrapperEnv,
-  pad: string,
-  handle: string,
-  dispatcher: string,
-): string[] {
+function callLines(hatch: HandlerHatch, env: HatchWrapperEnv, pad: string): string[] {
   const owner = JSON.stringify(hatch.owner);
   const repos = hatch.ctx.repositories.map(
-    (r) => `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${openOnWork(repositoryRef(r.aggName), "__work")}`,
+    (r) => `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${openOnWork(repositoryRef(r.aggName), WORK)}`,
   );
   // Typed locals rather than literals in the call: a body that declares its
   // own, narrower type for either argument still accepts a member the model
@@ -255,14 +269,18 @@ function callLines(
     ...(byParams
       ? [`${pad}  const __request: ${env.requestType} = ${requestExpr(hatch, env)};`]
       : []),
-    `${pad}  const __work = ${T.ambientWork}(${handle}, ${dispatcher});`,
     `${pad}  const __ctx: ${env.ctxType} = {`,
-    ...(hatch.role === "command" ? [`${pad}    work: __work,`] : []),
+    ...(hatch.role === "command" ? [`${pad}    work: ${T.handOn}(${WORK}),`] : []),
     `${pad}    repositories: { ${repos.join(", ")} },`,
     ...(hatch.ctx.emit
-      ? [`${pad}    emit: (event) => {`, `${pad}      workflowEvents.push(event);`, `${pad}    },`]
+      ? [
+          `${pad}    emit: (event) => {`,
+          `${pad}      ${T.mayRaiseOn}(${WORK});`,
+          `${pad}      workflowEvents.push(event);`,
+          `${pad}    },`,
+        ]
       : []),
-    ...(hatch.ctx.principal ? [`${pad}    currentUser: __work.caller.user,`] : []),
+    ...(hatch.ctx.principal ? [`${pad}    currentUser: ${WORK}.caller.user,`] : []),
     ...(hatch.ctx.ports.length > 0
       ? [
           `${pad}    ports: ${T.portCalls}.${hatch.owner.split(".")[0]},`,

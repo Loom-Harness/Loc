@@ -8,6 +8,8 @@
 //
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
+import { bearer } from "../support/bearer.mjs";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -41,9 +43,9 @@ export function boot(pglite) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** The dev-stub header of a caller: both callers carry the SAME tenant claim. */
+/** The sign-in of a caller: both callers carry the SAME tenant claim. */
 const claimsOf = (id) =>
-  Buffer.from(JSON.stringify({ id, tenantId: "shared", email: `${id}@x.test` })).toString("base64");
+  bearer({ id, tenantId: "shared", email: `${id}@x.test` });
 
 /** A browser of `tenant` on the stream: counts the frames it reads per event type. */
 async function browser(app, user, org) {
@@ -51,7 +53,7 @@ async function browser(app, user, org) {
   const res = await app.fetch(
     new Request("http://x/api/realtime/events", {
       signal: abort.signal,
-      headers: { "x-dev-claims": claimsOf(user), "x-tenant": org },
+      headers: { authorization: claimsOf(user), "x-tenant": org },
     }),
   );
   const reader = res.body.getReader();
@@ -98,7 +100,7 @@ async function run(mod) {
           method: "POST",
           headers: {
             "content-type": "application/json",
-            "x-dev-claims": claimsOf(user),
+            authorization: claimsOf(user),
             "x-tenant": org,
           },
           body: JSON.stringify(body ?? {}),
@@ -138,7 +140,7 @@ async function run(mod) {
     const noteRead = await (
       await booted.app.fetch(
         new Request(`http://x/api/notes/${made.body.id}`, {
-          headers: { "x-dev-claims": claimsOf("ann"), "x-tenant": ACME },
+          headers: { authorization: claimsOf("ann"), "x-tenant": ACME },
         }),
       )
     ).json();
@@ -168,7 +170,7 @@ async function run(mod) {
     );
     const read = await booted.app.fetch(
       new Request(`http://x/api/products/${product.body.id}`, {
-        headers: { "x-dev-claims": claimsOf("ann"), "x-tenant": ACME },
+        headers: { authorization: claimsOf("ann"), "x-tenant": ACME },
       }),
     );
     const row = await read.json();
@@ -200,7 +202,6 @@ export async function runRealtimeOrgChecks() {
     const entry = join(workDir, "app.mts");
     writeFileSync(entry, appSource(join(genDir, "d")));
     process.env.LOG_LEVEL ??= "silent";
-    process.env.DEV_AUTH = "1";
     const bundle = join(workDir, `app-${Date.now()}.mjs`);
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     return await run(await import(pathToFileURL(bundle).href));
@@ -210,6 +211,7 @@ export async function runRealtimeOrgChecks() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runRealtimeOrgChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;

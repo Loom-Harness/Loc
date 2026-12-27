@@ -546,18 +546,13 @@ describe("pack-chrome i18n — back-to-home + root error boundary", () => {
 describe("pack-chrome i18n — select placeholder", () => {
   const SELECT_BODY = `Stack {
     Heading { "Pick one" },
-    SelectField { "Choice", bind: choice, options: ["a", "b"] }
+    SelectField { "Choice", bind: status, options: ["a", "b"] }
   }`;
 
-  /** The one-page system, with a `choice` state field for the picker to bind. */
-  const SELECT_SYSTEM = (frontend: string, design: string) =>
-    SYSTEM(frontend, design, SELECT_BODY).replace(
-      `page Home { route: "/" body:`,
-      `page Home { route: "/" state { choice: string = "" } body:`,
-    );
-
   it("React (shadcn): binds the placeholder through t() keyed to the catalog", async () => {
-    const files = await generateSystemFiles(forReferencePair(SELECT_SYSTEM("react", "shadcn")));
+    const files = await generateSystemFiles(
+      forReferencePair(SYSTEM("react", "shadcn", SELECT_BODY)),
+    );
     const page = pageOf(files, "home.tsx");
     expect(page).toContain(`placeholder={t("chrome.selectPlaceholder", "Select…")}`);
     // Renders into the PAGE, so `t` must be on the page's own import block —

@@ -1,4 +1,3 @@
-extern-handler-contracts.ddd d/sales-api/order.routes.ts repository sales/order.repository
 extern-handler-contracts.ddd d/sales-api/routes.ts handler-impl sales/as-agg-list-handler-impl
 extern-handler-contracts.ddd d/sales-api/routes.ts handler-impl sales/as-agg-union-handler-impl
 extern-handler-contracts.ddd d/sales-api/routes.ts handler-impl sales/as-aggregate-handler-impl
@@ -21,5 +20,4 @@ extern-handler-contracts.ddd d/sales-api/routes.ts handler-impl sales/as-union-h
 extern-handler-contracts.ddd d/sales-api/routes.ts handler-impl sales/as-value-object-handler-impl
 extern-handler-contracts.ddd d/sales-api/routes.ts handler-impl sales/nothing-handler-impl
 extern-handler-contracts.ddd d/sales-api/routes.ts handler-impl sales/recount-handler-impl
-extern-handler-contracts.ddd d/sales-api/routes.ts host-schema host/schema
 extern-handler-contracts.ddd d/sales-api/routes.ts repository sales/order.repository

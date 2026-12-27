@@ -35,6 +35,7 @@
 //
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -52,6 +53,7 @@ const J = JSON.stringify;
 function entrySource(deplDir, unwritten) {
   return `
 ${MIGRATOR_IMPORT}
+import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
@@ -60,7 +62,7 @@ import { createInProcessDispatcher, startOutboxRelay } from ${J(join(deplDir, "h
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const claims = (tenantId, permissions) =>
-  Buffer.from(JSON.stringify({ id: "u-" + tenantId, tenantId, permissions })).toString("base64");
+  bearer({ id: "u-" + tenantId, tenantId, permissions });
 
 export async function run() {
   const pglite = new PGlite();
@@ -71,15 +73,15 @@ export async function run() {
     const db = drizzle(pglite, { schema });
     ${applyMigrationsStmt(deplDir)}
     process.env.SCRAPE_TOKEN = "scrape";
-    // Boot as deployed (the dev-stub verifier, the tenancy registry), then
+    // Boot as deployed (the sign-in, the tenancy registry), then
     // swap boot's relay for one with a short interval.
-    const booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
+    const booted = await bootApp(db, { infra: "in-process" });
     await booted.stop();
     const app = booted.app;
     const send = async (who, method, path, body) => {
       const r = await app.fetch(new Request("http://x" + path, {
         method,
-        headers: { "content-type": "application/json", "x-dev-claims": who },
+        headers: { "content-type": "application/json", authorization: who },
         body: body === undefined ? undefined : JSON.stringify(body),
       }));
       const text = await r.text();
@@ -271,6 +273,7 @@ export async function runDeadLetterChecks() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runDeadLetterChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;

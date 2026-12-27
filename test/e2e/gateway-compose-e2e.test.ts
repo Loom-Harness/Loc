@@ -32,18 +32,12 @@
 // proxy's CA into each image (the generated Dockerfiles copy `certs/`).
 
 import { execFileSync, execSync } from "node:child_process";
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { writeGenerated } from "../_helpers/gateway-example.js";
+import { generateGatewayFiles } from "../_helpers/generate.js";
 import { withPlurals } from "../_helpers/plurals.js";
 
 const ENABLED = process.env.LOOM_GATEWAY_E2E === "1";
@@ -173,11 +167,7 @@ describe.skipIf(!ENABLED)("gateway — one origin over the parts it gathers", ()
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "loom-gateway-"));
     out = join(dir, "out");
-    writeFileSync(join(dir, "sys.ddd"), withPlurals(FIXTURE));
-    execSync(`node ${join(process.cwd(), "bin/cli.js")} generate system sys.ddd -o out`, {
-      cwd: dir,
-      stdio: "pipe",
-    });
+    writeGenerated(out, await generateGatewayFiles(withPlurals(FIXTURE)));
     buildImages();
     try {
       // `--wait` holds until every service's healthcheck passes; a part's

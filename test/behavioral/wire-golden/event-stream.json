@@ -330,15 +330,31 @@
       "seq": 19,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "permissions": [],
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 20,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "permissions": [
+          "ops.manage"
+        ],
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 21,
       "method": "POST",
       "path": "/api/accounts/{id}/deposit",
       "status": 422,
@@ -359,20 +375,13 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 22,
       "method": "POST",
       "path": "/api/accounts",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
       }
-    },
-    {
-      "seq": 22,
-      "method": "POST",
-      "path": "/api/accounts/{id}/deposit",
-      "status": 204,
-      "body": ""
     },
     {
       "seq": 23,
@@ -383,6 +392,27 @@
     },
     {
       "seq": 24,
+      "method": "POST",
+      "path": "/api/accounts/{id}/deposit",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/accounts/{id}/events",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/accounts/{id}/events",
+        "instance": "/api/accounts/{id}/events",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
       "method": "GET",
       "path": "/api/accounts/{id}/events",
       "status": 403,
@@ -396,7 +426,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 27,
       "method": "GET",
       "path": "/api/accounts/{id}/events",
       "status": 200,
@@ -431,7 +461,21 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/accounts/{id}",
+        "instance": "/api/accounts/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 403,
@@ -445,7 +489,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 30,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 200,
@@ -456,7 +500,21 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/accounts",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/accounts",
+        "instance": "/api/accounts",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
       "method": "GET",
       "path": "/api/accounts",
       "status": 403,
@@ -470,7 +528,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 33,
       "method": "GET",
       "path": "/api/accounts",
       "status": 200,
@@ -493,7 +551,21 @@
       ]
     },
     {
-      "seq": 30,
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/accounts/{id}/events?page=2&pageSize=2",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/accounts/{id}/events",
+        "instance": "/api/accounts/{id}/events",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
       "method": "GET",
       "path": "/api/accounts/{id}/events?page=2&pageSize=2",
       "status": 403,
@@ -507,7 +579,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 36,
       "method": "GET",
       "path": "/api/accounts/{id}/events?page=2&pageSize=2",
       "status": 200,
@@ -528,7 +600,21 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 37,
+      "method": "GET",
+      "path": "/api/accounts/{id}/events",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/accounts/{id}/events",
+        "instance": "/api/accounts/{id}/events",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
       "method": "GET",
       "path": "/api/accounts/{id}/events",
       "status": 403,
@@ -542,7 +628,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 39,
       "method": "GET",
       "path": "/api/accounts/{id}/events",
       "status": 404,
@@ -559,7 +645,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 40,
       "method": "POST",
       "path": "/api/cards",
       "status": 201,
@@ -568,7 +654,21 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/cards/{id}/events",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/cards/{id}/events",
+        "instance": "/api/cards/{id}/events",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
       "method": "GET",
       "path": "/api/cards/{id}/events",
       "status": 200,
@@ -590,7 +690,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 43,
       "method": "GET",
       "path": "/api/cards/{id}/events",
       "status": 200,

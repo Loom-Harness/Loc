@@ -9,6 +9,7 @@
 system FileAccess {
   roles { hr staff }
   user { id: string  tenantId: string  role: string  cleared: bool  standing: Standing? }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Work has handlers {

@@ -18,6 +18,11 @@ system ReadAuditTenant {
     tenancy using Org
     context Directory has handlers {
       aggregate Org is optimisticallyConcurrent { name: string }
+      // The tenants the callers and the blocks name.
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
     }
     context Sales is readAudited has handlers, multitenancy {
       policy { read AuditEntry requires currentUser.role == auditor }

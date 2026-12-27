@@ -7,7 +7,7 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 
 | You bring | Loom |
 | --- | --- |
-| Validation attributes, FluentValidation, guard clauses | `invariant name: expr` (always true), `precondition name: expr` (argument check, in the body), `when expr` (state gate, header), `requires expr` (who may, header) |
+| Validation attributes, FluentValidation, guard clauses | `invariant name: expr` (always true; an operation body that breaks it is a bug, 500), `precondition name: expr` (a refusal the caller should expect, 422, in the body), `when expr` (state gate, header), `requires expr` (who may, header) |
 | An `if (status != X) throw` at the top of a method | `operation submit() when status == Draft { … }` — one `when` per transition |
 | Domain-service check against another aggregate | `operation commit(sprint: Sprint id) requires exists Sprint as s where s.id == sprint && s.product == this.product { … }` |
 | A method on a child entity | Parts declare no operations. Put the operation on the aggregate and take the part's key: `operation completeTask(name: string)`. Assigning through `let t = parts.where(…).first` is refused (#5179); rebuild the list or remove + add |

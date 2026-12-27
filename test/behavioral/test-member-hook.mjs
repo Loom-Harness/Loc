@@ -18,7 +18,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
+import { startMockIssuer } from "./oidc-mock.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -113,7 +115,7 @@ export async function runTestMemberHookChecks() {
   try {
     const ddd = join(genDir, "model.ddd");
     const model = readFileSync(join(REPO, "test/fixtures/corpus/test-members.ddd"), "utf8");
-    writeFileSync(ddd, model.replaceAll("__PLATFORM__", "node"));
+    writeFileSync(ddd, withAuthBlock(model.replaceAll("__PLATFORM__", "node")));
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", ddd, "-o", join(genDir, "out")], { stdio: "pipe" });
     const entry = join(workDir, "app.mts");
     writeFileSync(entry, appSource(join(genDir, "out", "d")));
@@ -126,6 +128,7 @@ export async function runTestMemberHookChecks() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  await startMockIssuer();
   const checks = await runTestMemberHookChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);

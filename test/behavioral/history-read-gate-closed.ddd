@@ -4,6 +4,7 @@
 system HistoryReadGateClosed {
   roles { auditor  clerk }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Vaults {
     context Vault has handlers {

@@ -820,7 +820,8 @@ listener failure.
   position counts the body's calls from 0. The base is a digest of the id of
   the message that started the reaction and the handler it runs, else of the
   `Idempotency-Key` the workflow's own request carried, its caller and the
-  workflow, else a fresh id for the one execution. A body run again for the
+  workflow, else a fresh id for the one execution. A workflow start that a
+  `send` reaches takes that send's own key as its base. A body run again for the
   same message, or for the same caller's request, sends the same keys in the
   same order; two reactions to one event, or two callers, never share one.
 - **The callee answers each key once.** A deployable another deployable calls

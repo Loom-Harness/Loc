@@ -317,27 +317,24 @@
       "seq": 25,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 26,
-      "method": "POST",
-      "path": "/api/emps/{id}/reset",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Emp {id} not found",
-        "instance": "/api/emps/{id}/reset",
-        "params": {
-          "type": "Staff.Emp"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "role": "agent"
       }
     },
     {
@@ -377,6 +374,23 @@
     {
       "seq": 29,
       "method": "POST",
+      "path": "/api/emps/{id}/reset",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Emp {id} not found",
+        "instance": "/api/emps/{id}/reset",
+        "params": {
+          "type": "Staff.Emp"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
       "path": "/api/emps/{id}/regrade",
       "status": 422,
       "body": {
@@ -396,7 +410,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 31,
       "method": "POST",
       "path": "/api/emps",
       "status": 201,
@@ -405,7 +419,21 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/emps/{id}/regrade",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/emps/{id}/regrade",
+        "instance": "/api/emps/{id}/regrade",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
       "method": "POST",
       "path": "/api/emps/{id}/regrade",
       "status": 403,
@@ -419,14 +447,28 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 34,
       "method": "POST",
       "path": "/api/emps/{id}/regrade",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 33,
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/emps/{id}/propose",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/emps/{id}/propose",
+        "instance": "/api/emps/{id}/propose",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
       "method": "POST",
       "path": "/api/emps/{id}/propose",
       "status": 403,
@@ -440,14 +482,28 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 37,
       "method": "POST",
       "path": "/api/emps/{id}/propose",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 35,
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/any-over?over=5",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/any-over",
+        "instance": "/api/any-over",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
       "method": "GET",
       "path": "/api/any-over?over=5",
       "status": 403,
@@ -461,14 +517,28 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 40,
       "method": "GET",
       "path": "/api/any-over?over=5",
       "status": 200,
       "body": true
     },
     {
-      "seq": 37,
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/desks-over?over=5",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/desks-over",
+        "instance": "/api/desks-over",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
       "method": "GET",
       "path": "/api/desks-over?over=5",
       "status": 403,
@@ -482,7 +552,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 43,
       "method": "GET",
       "path": "/api/desks-over?over=5",
       "status": 200,

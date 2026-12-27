@@ -1,7 +1,7 @@
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
+import { parseHelper } from "../../_helpers/versioned.js";
 
 // `loom.user-visible-concat` (M-T1.11, i18n-strings.md) — string `+` in a
 // user-visible page slot is untranslatable and flagged an ERROR (the template→ICU

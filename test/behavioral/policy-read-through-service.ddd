@@ -11,6 +11,7 @@
 system PolicyReadThroughService {
   roles { agent clerk }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Books {
     context Ledger has handlers {
       aggregate Account is optimisticallyConcurrent, has crud {

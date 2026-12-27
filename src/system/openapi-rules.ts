@@ -17,6 +17,8 @@
 //                    `{ allowed }` answer
 //     invariants     each rule a save of a written aggregate checks, with the
 //                    `errors[].code` a refusal carries when the rule is named
+//                    and `brokenByBody: 500` where an operation body runs: a
+//                    state it computes that breaks the rule is a bug
 //     preconditions  the operation's own `precondition`s
 //     references     each persisted reference and where it must resolve
 //                    (`row-tenant`: refused like a missing row outside it)
@@ -28,7 +30,7 @@
 // JSON-Schema keyword: only some rules are expressible there, and a rule half
 // translated would read as the whole rule.
 
-import { type EntryRules, entryRules } from "../ir/plan/entry-rules.js";
+import { type EntryRules, entryRules, refusal } from "../ir/plan/entry-rules.js";
 import { type Entry, entrySurface, httpEntries } from "../ir/plan/entry-surface.js";
 import type { BoundedContextIR, DeployableIR, SystemIR } from "../ir/types/loom-ir.js";
 
@@ -69,6 +71,8 @@ function renderRules(entry: Entry, rules: EntryRules, tenancy: boolean): Json {
       aggregate: s.aggregate,
       rule: i.source,
       ...(i.key ? { code: i.key } : {}),
+      // Absent, a break refuses the request (422).
+      ...(i.defect ? { brokenByBody: refusal("internal").status } : {}),
     })),
   );
   if (invariants.length > 0) out.invariants = invariants;

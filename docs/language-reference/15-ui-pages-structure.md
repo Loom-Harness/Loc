@@ -99,7 +99,7 @@ export default function Home() {
 
 Other `PageProp`s: `title:` (an expression, so it may interpolate), `requires <expr>` (auth gate — renders a client-side `<Forbidden/>` guard on `auth: ui` frontends; see [`../auth.md`](../auth.md)), `state { … }` / `derived` / `action` (below), and the SEO props `description:` / `ogImage:` / `canonical:` (plain string literals, projected into `index.html`).
 
-**Route parameters.** `route:` takes a `STRING`; declared parameters (`page OrderConsole(customerId: string)`) type the framework's route-param hook, and every declared name the body references is destructured from it. `id` is magic: a `/…/:id` route binds `id` (and instance-op effects and `OperationForm` resolve against it) even when the page declares no parameter list.
+**Route parameters.** `route:` takes a `STRING` that starts with `/` and writes a parameter as a whole part, `/:id` (`loom.page-route-invalid`). Every declared parameter is in the route, and where a page calls its api (React with `shadcn`) every part of the route is declared (`loom.page-route-params`); declared parameters (`page OrderConsole(customerId: string)`) type the framework's route-param hook, and every declared name the body references is destructured from it. `id` is magic: a `/…/:id` route binds `id` (and instance-op effects and `OperationForm` resolve against it) even when the page declares no parameter list.
 
 
 Two pages that resolve to the same emit path are rejected by `loom.ui-page-path-collision` (a page's identity is its area path plus its name), and two pages claiming the same scaffold archetype slot by `loom.ui-page-slot-collision` — only one of them would be reachable from the router. A name in a rendered slot that resolves to no route param, `state` field, `derived` binding, lambda parameter or store field raises `loom.unresolved-page-ref` (the walker would otherwise emit a comment and silently drop the content).
@@ -111,6 +111,32 @@ A `component` is a typed function from parameters (and optional local `state` / 
 A call names only the component's own parameters: `OrderActions { ordr: o }` is `loom.component-unknown-arg`.
 
 A `slot?` parameter declares an optional slot: its props field is optional, and a call may leave it out.
+
+Firing an `action(T)` parameter takes one `T`, and firing a bare `action` takes nothing (`loom.call-arg-type`, `loom.call-arg-count`). The action a caller passes for it accepts a `T`, or takes no parameter (`loom.component-prop-type`):
+
+```ddd
+component Pick(n: int, onPick: action(int)) { body: Button("Pick", onClick: onPick(n)) }
+
+page Home {
+  route: "/"
+  state { picked: int = 0  note: string = "" }
+  action keep(v: int) { picked := v }
+  action write(v: string) { note := v }
+  body: Stack {
+    Pick { n: 1, onPick: keep },
+    Pick { n: 1, onPick: write }   // Prop 'onPick' of component 'Pick' expects 'action(int)' but got 'action(string)'.
+  }
+}
+```
+
+```tsx
+// react — src/components/Pick.tsx
+export interface PickProps {
+  n: number;
+  onPick: (arg: number) => void;
+}
+<Button onClick={() => onPick(n)}>{t("Web.component.Pick.button.rmyty0", "Pick")}</Button>
+```
 
 A `component` may not take the name of a walker primitive (`Alert`, `Card`, `Table`, …): the page would render the primitive and never your component (`loom.component-shadows-stdlib`). A `valueObject`, `enum` or `domainService` may.
 
@@ -425,7 +451,7 @@ The store gates:
 `QueryView { of:, loading:, error:, empty:, data:, single?: }` branches on the four async states of a repository find. A `data: o => …` lambda binds the loaded record; the `o` parameter resolves in the lambda's scope (so an aggregate-param component can consume it). A `/…/:id` route binds `id` for the read.
 
 ```ddd
-page OrderConsole {
+page OrderConsole(id: Order id) {
   route: "/console/:id"
   body: QueryView {
     of: SalesApi.getOrderById(id: id),

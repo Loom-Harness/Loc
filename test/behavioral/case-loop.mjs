@@ -135,8 +135,8 @@ export function makeCaseLoop(leg, wire) {
       const failures = [];
       for (const r of out.results ?? []) {
         // `skip` is a THIRD outcome, not a quiet pass and not a failure: the
-        // authz ladder reports an arm its auth flavour cannot express (a
-        // dev-stub system has no anonymous caller) as skipped, so the gap stays
+        // authz ladder reports an arm the case cannot express (no principal of
+        // another tenant, say) as skipped, so the gap stays
         // visible in the log instead of being counted as a rung that held — or
         // as one that broke.
         if (r.status === "skip") {

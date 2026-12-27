@@ -333,3 +333,35 @@ describe("a masked column of a projection's row", () => {
     expect(await refusals(handler)).toEqual([]);
   });
 });
+
+describe("a copy of a computed value", () => {
+  const made = "function made(p: int): V = V { n: p, m: 0 }";
+  const copied = (changes: string, answer: string, returns: string) =>
+    query(
+      returns,
+      `let c = Card { pay: e.pay, name: e.name }  let d = (e.rate > 0 ? c : Card { pay: e.pay, name: "x" }) with { ${changes} }  return ${answer}`,
+    );
+  it.each([
+    ["a hidden field it keeps", copied('name: "y"', "d.pay", "int?"), 1],
+    ["the whole of it", copied('name: "y"', "d", "Card"), 1],
+    ["a hidden value put in", copied("name: e.badge", "d.name", "string"), 1],
+    ["the field beside it", copied('name: "y"', "d.name", "string"), 0],
+    ["the hidden field replaced", copied("pay: 0", "d", "Card"), 0],
+    [
+      "one of two clear ones a hidden value chose",
+      query(
+        "string",
+        'let k = Card { pay: 1, name: "k" }  let j = Card { pay: 2, name: "j" }  let d = (e.pay > 5 ? k : j) with { pay: 3 }  return d.name',
+      ),
+      1,
+    ],
+    ["one a function built", query("int", "return (e.made(e.pay) with { m: 0 }).n"), 1],
+    [
+      "one a function built, without it",
+      query("int", "return (e.made(e.rate) with { m: 0 }).n"),
+      0,
+    ],
+  ])("%s", async (_what, context, hits) => {
+    expect(await found(`valueObject V { n: int  m: int } ${context}`, made)).toHaveLength(hits);
+  });
+});
