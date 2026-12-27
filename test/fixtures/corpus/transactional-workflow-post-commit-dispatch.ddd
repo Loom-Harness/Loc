@@ -62,7 +62,12 @@ system TransactionalWorkflowPostCommitDispatch {
       // The consumer: records the peer's balance as it reads it.
       workflow onDebit {
         a: Acct id
-        create(e: Debited) by e.acct {
+        create(e: Debited) by e.acct { }
+      }
+
+      // Runs on every debit; `onDebit` starts once per account.
+      workflow Journal {
+        on(e: Debited) {
           let p = Acct.get(e.peer)
           send CreateAudit { note: "debited", peerBalance: p.balance }
         }
@@ -153,6 +158,7 @@ language Domain {
   term Acct { plural: Accts }
   term Audit { plural: Audits }
   term onDebit { plural: onDebits }
+  term Journal { plural: Journals }
   term debitOnce { plural: debitOnces }
   term debitThenOverdraw { plural: debitThenOverdraws }
 }
