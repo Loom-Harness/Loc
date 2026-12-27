@@ -14,6 +14,7 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../sr
 const ALLOWED: Readonly<Record<string, string>> = {
   "ir/lower/lower-expr.ts": "stamps a call's target as the aggregate's own",
   "ir/lower/lower-stmt.ts": "stamps a call's target as the aggregate's own",
+  "language/internal-comma.ts": "a private operation after a field reads one way",
   "language/lsp/ddd-hover.ts": "prints the word",
   "language/print/print-structural.ts": "prints the word",
   "language/served-operation.ts": "the decision",

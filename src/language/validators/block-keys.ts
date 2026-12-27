@@ -12,6 +12,7 @@ import {
 } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import type { Model } from "../generated/ast.js";
+import { commaDecides } from "../internal-comma.js";
 import { modelContents } from "./model-contents.js";
 
 interface BlockKeys {
@@ -152,13 +153,16 @@ function separatorFlags(block: CstNode, stopAt: ReadonlySet<string>): boolean[] 
   let depth = 0;
   let members = 0;
   let comma = false;
+  let last: AstNode | undefined;
   for (let i = open + 1; i < children.length; i++) {
     const c = children[i]!;
     const t = c.text;
     if (isCompositeCstNode(c)) {
       // A composite right after `:` is a clause's value, not a member.
       if (depth === 0 && children[i - 1]?.text !== ":") {
-        if (members > 0) flags.push(comma);
+        // A comma that decides what `internal` belongs to is no style.
+        if (members > 0 && !commaDecides(last, c.astNode)) flags.push(comma);
+        last = c.astNode;
         members++;
         // A member rule may swallow its own trailing comma.
         comma = t.trimEnd().endsWith(",");

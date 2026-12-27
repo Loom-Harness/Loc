@@ -2269,11 +2269,13 @@ Unique:
 // place at every callable, as it sits before `from` on a ui `function` /
 // `component`.
 
+// Behind a field `internal` is that field's modifier, so an operation takes the
+// word only after a comma there (`internal-comma.ts`).
 fragment CallableLeadModifiers:
-    (private?='private')?;
+    (private?='private' | internal?='internal')?;
 
 fragment CallableSigModifiers:
-    (internal?='internal')? (extern?='extern')?;
+    (extern?='extern')?;
 
 // A callable's gates live in its header (D-HEADER-GATES): one `requires` clause
 // per gate, in the order they run, then the `when` state gate.  Each clause

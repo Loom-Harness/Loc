@@ -83,6 +83,8 @@ export const messages = {
   // legality itself is declared data (`CALLABLE_SITES`,
   // `src/language/callable-sites.ts`); this is only its wording.  Before
   // M-T5.21 these were bare parse errors with nothing to say why.
+  "loom.callable-modifier-not-allowed-here#internal": (p: { label: unknown }) =>
+    `'internal' stands in front of an aggregate operation only, not ${p.label}.`,
   "loom.callable-modifier-not-allowed-here#lifecycle": (p: { feature: unknown; label: unknown }) =>
     `'${p.feature}' is not allowed on ${p.label}. A lifecycle action has no LOADED instance to gate: the framework allocates (create) or removes (destroy) around the body, so a 'when' canCommand predicate has nothing to evaluate. A lifecycle action carries a header 'requires' gate. Drop the modifier, or move the rule to the operation that owns the state.`,
   "loom.callable-modifier-not-allowed-here#applier": (p: { feature: unknown; label: unknown }) =>
@@ -173,8 +175,8 @@ export const messages = {
     `'when' on operation '${p.name}' references parameter '${p.param}' — a 'when' gate is a predicate over the aggregate's state only (its can-${p.name} query has no arguments). Move argument-aware checks into a 'precondition' in the body.`,
 
   // --- the M-T9.56 drain of `statements.ts` -------------------------------
-  "loom.operation-private-internal": (p: { name: unknown }) =>
-    `'${p.name}' is both 'private' and 'internal'. Keep 'private' for the aggregate's own bodies, or 'internal' for workflows and handlers too.`,
+  "loom.operation-internal-comma": (p: { field: unknown; op: unknown }) =>
+    `'internal' between '${p.field}' and '${p.op}' reads two ways. Write a comma: '${p.field}: …, internal operation ${p.op}(…)' makes the operation internal, '${p.field}: … internal, operation ${p.op}(…)' hides the field.`,
   "loom.when-private-operation": (p: { name: unknown }) =>
     `'when' on private operation '${p.name}' gates the domain method but exposes nothing — a private operation has no HTTP entry point, so no can-${p.name} query is emitted for a UI to read the gate.`,
   "loom.when-not-bool": (p: { branch?: unknown; actual: unknown }) =>

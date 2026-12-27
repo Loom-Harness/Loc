@@ -14,11 +14,11 @@ system InternalOperation {
         status: Status immutable = Open
         paidAt: string immutable = ""
         create(code: string)
-        operation markPaid(at: string) internal requires currentUser.isSystem when status == Open {
+        internal operation markPaid(at: string) requires currentUser.isSystem when status == Open {
           status := Paid
           paidAt := at
         }
-        operation close(by: string) internal { status := Closed  paidAt := by }
+        internal operation close(by: string) { status := Closed  paidAt := by }
         // A sibling's body calls it by its bare name.
         operation shut() { close("shut") }
         // Asks for the listener.

@@ -42,12 +42,14 @@ import {
   isParameter,
   isPostfixChain,
   isPreconditionStmt,
+  isProperty,
   isRequiresStmt,
   isStore,
   isTestBlock,
   isThisRef,
   isUi,
 } from "../generated/ast.js";
+import { missingComma } from "../internal-comma.js";
 import { isPatchStmt } from "../patch-stmt.js";
 import {
   type Env,
@@ -126,12 +128,17 @@ export function checkOperation(op: Operation, agg: Aggregate, accept: Validation
     }
   }
 
-  if (op.private && op.internal) {
-    accept("error", diagMessage("loom.operation-private-internal", { name: op.name }), {
-      node: op,
-      property: "internal",
-      code: "loom.operation-private-internal",
-    });
+  const members = op.$container.members;
+  const before = members[(op.$containerIndex ?? 0) - 1];
+  if (before && missingComma(before, op)) {
+    accept(
+      "error",
+      diagMessage("loom.operation-internal-comma", {
+        field: isProperty(before) ? before.name : "",
+        op: op.name,
+      }),
+      { node: before, property: "access", code: "loom.operation-internal-comma" },
+    );
   }
 
   // Build env with parameters and walk body

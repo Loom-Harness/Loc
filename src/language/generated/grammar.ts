@@ -16644,13 +16644,27 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
       "fragment": true,
       "name": "CallableLeadModifiers",
       "definition": {
-        "$type": "Assignment",
-        "feature": "private",
-        "operator": "?=",
-        "terminal": {
-          "$type": "Keyword",
-          "value": "private"
-        },
+        "$type": "Alternatives",
+        "elements": [
+          {
+            "$type": "Assignment",
+            "feature": "private",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "private"
+            }
+          },
+          {
+            "$type": "Assignment",
+            "feature": "internal",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "internal"
+            }
+          }
+        ],
         "cardinality": "?"
       },
       "entry": false,
@@ -16661,29 +16675,14 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
       "fragment": true,
       "name": "CallableSigModifiers",
       "definition": {
-        "$type": "Group",
-        "elements": [
-          {
-            "$type": "Assignment",
-            "feature": "internal",
-            "operator": "?=",
-            "terminal": {
-              "$type": "Keyword",
-              "value": "internal"
-            },
-            "cardinality": "?"
-          },
-          {
-            "$type": "Assignment",
-            "feature": "extern",
-            "operator": "?=",
-            "terminal": {
-              "$type": "Keyword",
-              "value": "extern"
-            },
-            "cardinality": "?"
-          }
-        ]
+        "$type": "Assignment",
+        "feature": "extern",
+        "operator": "?=",
+        "terminal": {
+          "$type": "Keyword",
+          "value": "extern"
+        },
+        "cardinality": "?"
       },
       "entry": false,
       "parameters": []
