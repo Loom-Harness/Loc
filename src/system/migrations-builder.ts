@@ -6064,12 +6064,6 @@ function flattenValueObject(
   });
 }
 
-/** `<prefix>_<leaf>`, or the bare leaf at the root of an unprefixed flatten
- *  (the value-collection child table starts at `""`). */
-function joinColumnPath(prefix: string, leaf: string): string {
-  return prefix ? `${prefix}_${leaf}` : leaf;
-}
-
 /** `(a IS NULL AND b IS NULL AND o IS NULL) OR (a IS NOT NULL AND b IS NOT
  *  NULL)` — an optional value object is wholly absent (every leaf NULL) or
  *  present (every required leaf `a`, `b` set; an optional leaf `o` either
