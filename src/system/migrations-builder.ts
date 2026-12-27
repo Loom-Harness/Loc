@@ -675,7 +675,7 @@ function withLineageColumns(agg: AggregateIR, table: TableShape): TableShape {
   for (const f of agg.fields) {
     if (!f.provenanced) continue;
     table.columns.push({
-      name: `${columnOf(f)}_provenance`,
+      name: `${valueColumn(f.name)}_provenance`,
       type: { kind: "json" },
       nullable: true,
       lineageOf: f.name,

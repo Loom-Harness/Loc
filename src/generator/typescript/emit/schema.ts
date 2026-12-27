@@ -1081,7 +1081,7 @@ function emitTable(
   for (const f of fields) {
     if (!f.provenanced) continue;
     lines.push(
-      `  ${tsProvSibling(f.name)}: ${T.jsonb}("${columnOf(f)}_provenance").$type<import("${NODE_MODULES.provenance}").ProvLineage>(),`,
+      `  ${tsProvSibling(f.name)}: ${T.jsonb}("${valueColumn(f.name)}_provenance").$type<import("${NODE_MODULES.provenance}").ProvLineage>(),`,
     );
   }
   // Index callback — Drizzle's pgTable accepts a second arg

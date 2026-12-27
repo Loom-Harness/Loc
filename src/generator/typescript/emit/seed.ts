@@ -27,7 +27,7 @@ import type {
   SeedRowIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
-import { columnNamed } from "../../../ir/util/column-name.js";
+import { columnOf } from "../../../ir/util/column-name.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
@@ -265,6 +265,15 @@ const CREATING = [
   "",
 ];
 
+/** The column of each name a raw row gives a value to: a field's, or one of the
+ *  table's own (`id`, the `kind` of a shared table). */
+const columnIn =
+  (fields: readonly FieldIR[]) =>
+  (name: string): string => {
+    const field = fields.find((f) => f.name === name);
+    return field ? columnOf(field) : name;
+  };
+
 /** Render one `async function seed<Dataset>(db, requested)`. */
 function renderDatasetFn(
   dataset: string,
@@ -290,8 +299,11 @@ function renderDatasetFn(
       ? // raw path (D-SEED-XREF): direct INSERT with explicit id + FK columns,
         // qualified with the aggregate's dataSource schema (see `SchemaFor`).
         rawInsert(
-          renderSeedRowInsert(e.table, e.row.fields, schemaFor(e.row.aggregate), (field) =>
-            columnNamed(fieldsOf.get(e.row.aggregate) ?? [], field),
+          renderSeedRowInsert(
+            e.table,
+            e.row.fields,
+            schemaFor(e.row.aggregate),
+            columnIn(fieldsOf.get(e.row.aggregate) ?? []),
           ),
         )
       : `  await atRow(${JSON.stringify(marker)}, ${i + 1}, ${JSON.stringify(e.row.aggregate)}, async () => ${repoVar(e.row.aggregate)}.insert(await ${createFn.get(e.row.aggregate)}(work, ${renderInput(e.row, typesByAgg.get(e.row.aggregate))})));`,
