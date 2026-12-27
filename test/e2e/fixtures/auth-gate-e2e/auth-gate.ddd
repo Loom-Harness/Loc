@@ -48,7 +48,7 @@ system Gatekeeper {
     page Public { route: "/public" body: Heading { "Public" } }
     page Admin { route: "/admin" requires currentUser.role == admin body: Heading { "Admin Area" } }
     page Super { route: "/super" requires currentUser.role == superadmin body: Heading { "Super Area" } }
-    page Job {
+    page Job(id: Job id) {
       route: "/jobs/:id"
       body: QueryView {
         of: OpsApi.Job.byId(id),

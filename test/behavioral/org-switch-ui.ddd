@@ -8,6 +8,7 @@
 // React with the `shadcn` pack only: every frozen target refuses `OrgSwitch`.
 system OrgSwitchUi {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   roles { admin grants [membersManage] }
 
   subdomain Core {

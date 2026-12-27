@@ -10,9 +10,10 @@
 // An observer appends a row with `Agg.create(…)` (the `append` statement);
 // `observerAppends` is the one reader of those statements for the save step.
 //
-// `test/system/observer-plan-census.test.ts` forbids any generator, platform
-// package or the system composer from reading `AggregateIR.observers` itself,
-// or from finding the `append` statements of a body on its own.
+// The member is not on the `AggregateIR` a generator holds
+// (`../types/lowered.ts`), and `test/system/observer-plan-census.test.ts`
+// forbids a generator, platform package or the system composer from finding
+// the `append` statements of a body on its own.
 
 import type {
   AggregateIR,
@@ -22,12 +23,14 @@ import type {
   ObserverIR,
   StmtIR,
 } from "../types/loom-ir.js";
+import { loweredAggregate } from "../types/lowered.js";
+import { hasObservers } from "../util/has-observers.js";
 import { walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
 import { recordsOverrides } from "./override-record.js";
 
 /** Every `observe` member of `agg`, in run order. */
 export function observersOf(agg: AggregateIR): readonly ObserverIR[] {
-  return agg.observers ?? [];
+  return loweredAggregate(agg).observers ?? [];
 }
 
 /** The observers that fire on `event`, in run order. */
@@ -40,10 +43,7 @@ export function observesAt(agg: AggregateIR, event: ObserveEventIR): boolean {
   return observersAt(agg, event).length > 0;
 }
 
-/** True when `agg` carries any observer. */
-export function hasObservers(agg: AggregateIR): boolean {
-  return observersOf(agg).length > 0;
-}
+export { hasObservers };
 
 /** True when an observer firing on `event` reads the row before the write
  *  (`persisted`) — the one case a save must load the stored row first. */

@@ -144,11 +144,11 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
     const ledger = pick("ledger.repository");
     expect(doc).toContain("// policy { deny write on Doc } — no row is in write scope.");
     expect(doc).toMatch(
-      /async getById\(id: Ids\.DocId\): Promise<StoredDoc> \{\n[^\n]*\n\s*throw new AggregateNotFoundError/,
+      /async getById\(id: Ids\.DocId\): Promise<LoadedDoc> \{\n[^\n]*\n\s*throw new AggregateNotFoundError/,
     );
     expect(ledger).toContain("// policy { deny write on Ledger } — no row is in write scope.");
     expect(ledger).toMatch(
-      /async getById\(id: Ids\.LedgerId\): Promise<StoredLedger> \{\n[^\n]*\n\s*throw new AggregateNotFoundError/,
+      /async getById\(id: Ids\.LedgerId\): Promise<LoadedLedger> \{\n[^\n]*\n\s*throw new AggregateNotFoundError/,
     );
     expect(doc).not.toContain("if (!(false))");
     expect(ledger).not.toContain("if (!(false))");
@@ -243,7 +243,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
     const ledger = [...out].find(([p]) => p.includes("ledger.repository"))?.[1] ?? "";
     expect(doc).toContain("// policy { deny write on Doc } — no row is in write scope.");
     expect(doc).toMatch(
-      /async getById\(id: Ids\.DocId\): Promise<StoredDoc> \{\n[^\n]*\n\s*throw new AggregateNotFoundError/,
+      /async getById\(id: Ids\.DocId\): Promise<LoadedDoc> \{\n[^\n]*\n\s*throw new AggregateNotFoundError/,
     );
     expect(ledger).toContain("// policy { deny write on Ledger } — no row is in write scope.");
     // No `if (!(false))` constant-condition body.

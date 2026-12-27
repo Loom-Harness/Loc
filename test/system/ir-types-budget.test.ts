@@ -30,10 +30,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: a save-time precondition's `capabilityOrigin` is absent on a
   // hand-written one (only a capability splice has an origin), the `builtin`
   // mark, absent on every aggregate a model declares, and an aggregate's
-  // `derivedSurface`, absent outside a deployable's view of it.  An aggregate's
-  // `observers` are absent when it declares none (every builtin and test-built
-  // aggregate), an observer's `guard` without a `when`, and its
-  // `capabilityOrigin` on a hand-written one, as for a precondition, and an
+  // `derivedSurface`, absent outside a deployable's view of it.  An
+  // observer's `guard` is absent without a `when`, its `capabilityOrigin` on a
+  // hand-written one, as for a precondition, and an
   // `in { … }` test line's `tenant` and `reason` (each absent when the line omits it).
   // A `fail send` test line's `context` is absent when the author writes the
   // record unqualified.  An aggregate's `readObservers` are absent when it
@@ -47,7 +46,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // where the reach has a tenant floor to sit on, or no rule narrows a read.
   // `derivedSurface.writtenRoutes` is absent on a frozen backend's view, which
   // derives every route.
-  "aggregate.ts": 31,
+  "aggregate.ts": 30,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -95,8 +94,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // unknown-permission sentinel, and an `object` `absent` only
   // where a constructed command leaves an optional field out.  A
   // variant arm carries `ok` only when it is the `Ok` arm of an operation that
-  // answers nothing.
-  "expr.ts": 48,
+  // answers nothing.  A value object's `call` and an `object` carry `withCopy`
+  // only where the author wrote `x with { … }`, which a frozen target refuses.
+  "expr.ts": 50,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
@@ -113,8 +113,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `keyPrefix` and `ttl` are absent when not declared.  A system's `roles`
   // is absent when it declares no catalogue.  An aggregate's
   // `writeScopeFilter` is absent where nothing narrows its writes beyond its
-  // reads.
-  "lowered.ts": 7,
+  // reads, and its `observers` when it declares no `observe` member.
+  "lowered.ts": 8,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
@@ -137,8 +137,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `with currentTenant = …` block (the event is raised in the
   // operation's own tenant).
   // A returned match arm's `arms`: present only where the arm's value is itself
-  // a `match`.
-  "stmt.ts": 11,
+  // a `match`.  A `requires`' `maskLookup`: present only on the gate enrichment
+  // puts ahead of a lookup by a masked field.
+  "stmt.ts": 12,
 
   // Kept: the declared-or-absent system blocks (`user`, `auth`,
   // `theme`, the service principals — absent keeps a system that declares

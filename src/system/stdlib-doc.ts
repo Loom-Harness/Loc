@@ -161,6 +161,11 @@ export function renderStdlibMarkdown(): string {
       (s) => `| \`${s.name}\` | \`${renderCollectionSignature(s)}\` |`,
     ),
     "",
+
+    "`list + item` is no op of this table: it is the one operator on a list, a new",
+    "list with the item at its end.  See",
+    "[Adding an item](language-reference/05-expressions.md#adding-an-item--list--item).",
+    "",
   );
 
   // ---- value-object intrinsics -------------------------------------------

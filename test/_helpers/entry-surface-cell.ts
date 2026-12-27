@@ -9,7 +9,11 @@ import { routeSlot } from "../../src/ir/util/api-surface.js";
 import { contextForEmission, systemForEmission } from "../../src/system/deployable-view.js";
 import { kName } from "../../src/system/kubernetes.js";
 import { serviceSlug } from "../../src/util/service-slug.js";
-import { generateSystemFiles, generateSystemFilesAndLoom } from "./generate.js";
+import {
+  generateGatewayFiles,
+  generateGatewayFilesAndLoom,
+  generateSystemFilesAndLoom,
+} from "./generate.js";
 import {
   deployableFiles,
   gatewayRoutes,
@@ -40,6 +44,8 @@ export interface Cell {
   readonly source: string;
   /** A corpus template instantiated on one backend (`ddd` carries it). */
   readonly templated: boolean;
+  /** The model has a gateway, which version 1 refuses. */
+  readonly gateway?: boolean;
 }
 
 export interface Finding {
@@ -89,7 +95,9 @@ export async function censusCell(cell: Cell): Promise<CellResult> {
   });
   let generated: Awaited<ReturnType<typeof generateSystemFilesAndLoom>>;
   try {
-    generated = await generateSystemFilesAndLoom(cell.source);
+    generated = await (cell.gateway ? generateGatewayFilesAndLoom : generateSystemFilesAndLoom)(
+      cell.source,
+    );
   } catch (e) {
     // Not generatable standalone — `ddd-source-census.test.ts` owns that.
     return { ...result(), skipped: String(e).slice(0, 300) };
@@ -102,7 +110,7 @@ export async function censusCell(cell: Cell): Promise<CellResult> {
     const contexts = sys.subdomains.flatMap((s) => s.contexts);
     for (const d of sys.deployables) {
       if (d.gathers !== undefined) {
-        k8s ??= await generateSystemFiles(cell.source, { emitKubernetes: true });
+        k8s ??= await generateGatewayFiles(cell.source, { emitKubernetes: true });
         gateways++;
         const where = `${cell.ddd} → ${d.name}`;
         const ddd = cell.templated ? cell.ddd : `${cell.ddd} [gateway]`;

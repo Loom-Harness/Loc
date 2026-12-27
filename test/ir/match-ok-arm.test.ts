@@ -24,7 +24,7 @@ system S {
   deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
   ui Web {
     framework: ${opts.frontend ?? "react"}
-    page Board {
+    page Board(id: Order id) {
       route: "/board/:id"
       state { note: string = "" }
       ${body}

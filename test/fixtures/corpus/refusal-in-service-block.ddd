@@ -1,0 +1,130 @@
+// A refusal raised inside a block that runs as a service principal is answered without
+// the values its rule read (docs/auth.md → `mask unless`): the block reads as `Booker`
+// what its caller may not.  The status, the rule's code and its text stay.  It is the
+// block that decides, not the caller, so an agent who may read the order gets none
+// either.
+//
+//   - `relay` is open to everybody (`requires true`) and sends `Close` as `Booker`;
+//   - `CloseAs` calls the operation in the block, `CapAs` breaks a value object's rule
+//     there and `FewAs` one of the handler itself;
+//   - `CloseAround` breaks the rule before the block, or after it, as the caller, where
+//     the values ride as in `CloseHere`.
+//
+// What differs is in the response bodies, so the wire golden holds it.  The caller
+// without a token is the fixture's authz ladder: a `test e2e` block signs in.
+system RefusalInServiceBlock {
+  roles { agent  guest }
+  user { id: string  role: string }
+  user Booker { role: agent }
+
+  subdomain Desk {
+    context Shop has handlers {
+      aggregate Order is optimisticallyConcurrent {
+        total: int
+        create(total: int) requires currentUser.role == agent { total := total }
+        operation close(limit: int) requires currentUser.role == agent {
+          precondition cheap: total < limit
+          total := 0
+        }
+      }
+      policy { read Order requires currentUser.role == agent }
+      valueObject Cap { limit: int  invariant small: limit < 10 }
+
+      command Close { id: Order id, limit: int }
+      commandHandler CloseHere(cmd: Close): int requires currentUser.role == agent {
+        let o = Order.get(cmd.id)
+        o.close(cmd.limit)
+        return 1
+      }
+      command Relay { id: Order id, limit: int }
+      workflow relay transactional {
+        create(cmd: Relay): int requires true {
+          with currentUser = Booker { send Close { id: cmd.id, limit: cmd.limit } }
+          return 1
+        }
+      }
+      command CloseAs { id: Order id, limit: int }
+      commandHandler CloseAsBooker(cmd: CloseAs): int requires currentUser.role == agent {
+        with currentUser = Booker {
+          let o = Order.get(cmd.id)
+          o.close(cmd.limit)
+        }
+        return 1
+      }
+      command CapAs { id: Order id }
+      commandHandler CapAsBooker(cmd: CapAs): int requires currentUser.role == agent {
+        with currentUser = Booker {
+          let o = Order.get(cmd.id)
+          let c = Cap { limit: o.total }
+        }
+        return 1
+      }
+      command FewAs { id: Order id }
+      commandHandler FewAsBooker(cmd: FewAs): int requires currentUser.role == agent {
+        with currentUser = Booker {
+          let o = Order.get(cmd.id)
+          precondition few: o.total < 10
+        }
+        return 1
+      }
+      command CloseAround { id: Order id, before: int, after: int }
+      commandHandler CloseAroundIt(cmd: CloseAround): int requires currentUser.role == agent {
+        let o = Order.get(cmd.id)
+        o.close(cmd.before)
+        with currentUser = Booker { let n = Order.create(total: 1) }
+        o.close(cmd.after)
+        return 1
+      }
+    }
+  }
+
+  api ShopApi has routes(of: Desk) {
+    route POST "/orders/{id}/relay" send Shop.Relay
+    route POST "/orders/{id}/close-here" send Shop.Close
+    route POST "/orders/{id}/close-as" send Shop.CloseAs
+    route POST "/orders/{id}/cap-as" send Shop.CapAs
+    route POST "/orders/{id}/few-as" send Shop.FewAs
+    route POST "/orders/{id}/close-around" send Shop.CloseAround
+  }
+  storage primary { type: postgres }
+  resource shopState { for: Shop, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Shop]
+    dataSources: [shopState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a refusal inside the block answers no value its rule read, whoever asks" against d {
+    as { id: "ann", role: "agent" }
+    let order = ShopApi.createOrder(total: 901)
+    expect(ShopApi.relay(id: order.id, limit: 5)).toThrow(422)
+    expect(ShopApi.closeAsBooker(id: order.id, limit: 5)).toThrow(422)
+    expect(ShopApi.capAsBooker(id: order.id)).toThrow(422)
+    expect(ShopApi.fewAsBooker(id: order.id)).toThrow(422)
+    expect(ShopApi.listOrders().total).toBe(1)
+
+    as { id: "gus", role: "guest" }
+    expect(ShopApi.getOrderById(id: order.id)).toThrow(403)
+    expect(ShopApi.relay(id: order.id, limit: 5)).toThrow(422)
+    expect(ShopApi.relay(id: order.id, limit: 902)).toBe(1)
+  }
+
+  test e2e "outside the block it answers them as before" against d {
+    as { id: "ann", role: "agent" }
+    let order = ShopApi.createOrder(total: 40)
+    expect(ShopApi.closeHere(id: order.id, limit: 5)).toThrow(422)
+    expect(ShopApi.closeOrder(id: order.id, limit: 5)).toThrow(422)
+    expect(ShopApi.closeAroundIt(id: order.id, before: 5, after: 90)).toThrow(422)
+    expect(ShopApi.closeAroundIt(id: order.id, before: 50, after: 0)).toThrow(422)
+    expect(ShopApi.closeAroundIt(id: order.id, before: 50, after: 60)).toBe(1)
+    expect(ShopApi.getOrderById(id: order.id).total).toBe(0)
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term relay { plural: relays }
+}

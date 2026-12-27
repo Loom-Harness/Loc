@@ -1,7 +1,3 @@
-ephemeral-listeners.ddd d/shop-api/deadLetter.routes.ts repository orders/deadLetter.repository
-ephemeral-listeners.ddd d/shop-api/order.routes.ts repository orders/order.repository
-ephemeral-listeners.ddd d/shop-api/receipt.routes.ts repository orders/receipt.repository
-ephemeral-listeners.ddd d/shop-api/routes.ts host-schema host/schema
 ephemeral-listeners.ddd d/shop-api/routes.ts repository orders/deadLetter.repository
 ephemeral-listeners.ddd d/shop-api/routes.ts repository orders/order.repository
 ephemeral-listeners.ddd d/shop-api/routes.ts repository orders/receipt.repository

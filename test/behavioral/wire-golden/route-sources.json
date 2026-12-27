@@ -48,13 +48,95 @@
     },
     {
       "seq": 4,
+      "method": "GET",
+      "path": "/api/tallied?amounts=1.50&amounts=2.25&days=2026-01-01&days=2026-01-02&ids=<uuid>&ids=<uuid>&sizes=2&sizes=3&tones=Dry&tones=Warm",
+      "status": 200,
+      "body": {
+        "amount": "3.7500",
+        "firstDay": "2026-01-02",
+        "ids": 2,
+        "tones": 2,
+        "total": 5
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/tallied?amounts=1.50&days=2026-01-02&ids=<uuid>&sizes=7",
+      "status": 200,
+      "body": {
+        "amount": "1.5000",
+        "firstDay": "2026-01-02",
+        "ids": 1,
+        "tones": -1,
+        "total": 7
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/tagged?tags=late",
+      "status": 200,
+      "body": "late"
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/tagged?tags=blue&tags=red",
+      "status": 200,
+      "body": "red"
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/tallied?amounts=1&days=2026-01-02&ids=nope&sizes=1",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.malformed-id",
+            "message": "Expected UUID.",
+            "pointer": "/ids/{id}"
+          }
+        ],
+        "instance": "/api/tallied",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/tagged",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "tags is required",
+            "pointer": "/tags"
+          }
+        ],
+        "instance": "/api/tagged",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
       "method": "POST",
       "path": "/api/signup",
       "status": 200,
       "body": "a@b.c"
     },
     {
-      "seq": 5,
+      "seq": 11,
       "method": "POST",
       "path": "/api/signup",
       "status": 422,
@@ -75,14 +157,14 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 12,
       "method": "POST",
       "path": "/api/upload",
       "status": 200,
       "body": 405
     },
     {
-      "seq": 7,
+      "seq": 13,
       "method": "POST",
       "path": "/api/upload",
       "status": 413,
@@ -96,7 +178,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 14,
       "method": "PATCH",
       "path": "/api/notes",
       "status": 405,
@@ -110,7 +192,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 15,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,

@@ -11,6 +11,12 @@
     "python",
     "vanilla"
   ],
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "restore() writes `deletedAt := null`; lowering types a bare null as string"
+    }
+  },
   "behavioural": {
     "xfail": {
       "mikroorm": {
@@ -59,7 +65,7 @@
         "method": "GET",
         "path": "/api/audit_entries/00000000-0000-4000-8000-0000000000a1",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 404
         }
@@ -69,6 +75,22 @@
         "method": "GET",
         "path": "/api/orders/{id}/history",
         "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "a note's history, gated by the same policy line",
+        "method": "GET",
+        "path": "/api/notes/{id}/history",
+        "seed": {
+          "path": "/api/notes",
+          "body": {
+            "text": "authz ladder probe"
+          }
+        },
+        "arms": {
           "anonymous": null,
           "unauthorized": 403,
           "authorized": 200
@@ -76,10 +98,9 @@
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 403,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   }
 }

@@ -217,27 +217,24 @@
       "seq": 15,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "name": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 16,
-      "method": "POST",
-      "path": "/api/items/{id}/move",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Item {id} not found",
-        "instance": "/api/items/{id}/move",
-        "params": {
-          "type": "Sales.Item"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "name": "name"
       }
     },
     {
@@ -276,6 +273,23 @@
     },
     {
       "seq": 19,
+      "method": "POST",
+      "path": "/api/items/{id}/move",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/move",
+        "params": {
+          "type": "Sales.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
       "method": "POST",
       "path": "/api/items/{id}/rename",
       "status": 422,

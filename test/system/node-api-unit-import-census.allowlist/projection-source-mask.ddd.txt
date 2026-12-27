@@ -1,5 +1,2 @@
-projection-source-mask.ddd d/people-api/desk.routes.ts repository staff/desk.repository
-projection-source-mask.ddd d/people-api/emp.routes.ts repository staff/emp.repository
-projection-source-mask.ddd d/people-api/routes.ts host-schema host/schema
 projection-source-mask.ddd d/people-api/routes.ts repository staff/desk.repository
 projection-source-mask.ddd d/people-api/routes.ts repository staff/emp.repository

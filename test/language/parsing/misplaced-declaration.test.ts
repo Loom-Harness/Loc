@@ -73,8 +73,8 @@ describe("a declaration in the wrong scope says where it belongs", () => {
     });
 
     it("`aggregate` at the top level of the file", async () => {
-      expect(await onlyError("aggregate Task { done: bool }")).toBe(
-        "1:1 'aggregate' declarations belong inside `context { … }`, not at the top level " +
+      expect(await onlyError("\naggregate Task { done: bool }")).toBe(
+        "2:1 'aggregate' declarations belong inside `context { … }`, not at the top level " +
           "of the file — put it in a `context <Name> { … }` block.",
       );
     });

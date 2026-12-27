@@ -78,7 +78,7 @@ async function loweredBypass(slot: string): Promise<{ all?: boolean; caps?: stri
 
 async function nodeRead(slot: string): Promise<string> {
   const files = await generateSystemFiles(source(slot));
-  const key = [...files.keys()].find((k) => k.endsWith("host/query-projections.ts"));
+  const key = [...files.keys()].find((k) => k.endsWith("host/query-projections.store.ts"));
   return files.get(key ?? "") ?? "";
 }
 

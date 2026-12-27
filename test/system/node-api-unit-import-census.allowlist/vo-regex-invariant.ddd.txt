@@ -1,3 +1,1 @@
-vo-regex-invariant.ddd d/codes-api/berth.routes.ts repository codes/berth.repository
-vo-regex-invariant.ddd d/codes-api/routes.ts host-schema host/schema
 vo-regex-invariant.ddd d/codes-api/routes.ts repository codes/berth.repository

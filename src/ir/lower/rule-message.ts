@@ -2,7 +2,8 @@
 // A rule's user-facing text identity — the `MessageIR` a NAMED `invariant` /
 // field `check` / `precondition` lowers to.
 //
-// The key is the rule's model-identity key `<Ctx>.<Owner>.rule.<name>`
+// The key is the rule's model-identity key: `<Ctx>.<Owner>.rule.<name>`, or
+// `<Ctx>.<Agg>.<action>.rule.<name>` for a `precondition` of an aggregate action
 // (`src/util/model-text-key.ts`), so a reword never orphans a translation and
 // every backend, client validator and catalog agree on one code.  The English
 // default is the sentence form of the name ("Name required"); a translator's
@@ -12,7 +13,13 @@
 // message (`src/generator/_i18n/rule-text.ts`).
 // ---------------------------------------------------------------------------
 
-import { type RuleNode, ruleContext, ruleNameOf, ruleOwner } from "../../language/rule-names.js";
+import {
+  type RuleNode,
+  ruleAction,
+  ruleContext,
+  ruleNameOf,
+  ruleOwner,
+} from "../../language/rule-names.js";
 import { modelTextEntry } from "../../util/model-text-key.js";
 import type { MessageIR } from "../types/loom-ir.js";
 
@@ -26,6 +33,7 @@ export function lowerRuleMessage(node: RuleNode): MessageIR | undefined {
     ctx: ruleContext(node),
     type: owner.name,
     facet: "rule",
+    action: ruleAction(node),
     member: name,
   });
   return { key: entry.key, text: entry.defaultText };

@@ -10,16 +10,18 @@
 // from the wrong key all emit fine and render English or crash.  This leg
 // ships a `fr` translator tree (`i18n-ui/locales/fr/`) beside the fixture,
 // builds each frontend with its own toolchain, serves the bundle plus the
-// generated Hono backend (PGlite, in-process, dev-stub auth) from ONE origin,
+// generated Hono backend (PGlite, in-process) from ONE origin,
 // opens it in headless Chromium with `locale: "fr-FR"`, and reads the TRANSLATED
 // text off the rendered DOM.  Nothing is mocked: `/auth/me` is answered by the
-// real backend for the principal `x-dev-claims` names.
+// real backend for the principal its signed token names.
 //
 // Usage:  npm ci (in this dir, once) ; node i18n-ui.mjs [static|vue|svelte|angular ...]
 //         (default: all four)
 //         LOOM_UI_MUTATE=<module.mjs> — mutation-proof seam, as in run-ui.mjs
 // Exit code is non-zero if any frontend errors or any probe fails.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
+import { bearer } from "../support/bearer.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -46,7 +48,7 @@ const PRINCIPAL = {
   viewer: { id: "u-viewer", role: "viewer" },
 };
 const claimsHeader = (p) => ({
-  "x-dev-claims": Buffer.from(JSON.stringify(p)).toString("base64"),
+  authorization: bearer(p),
 });
 
 /** Open `path` as `principal` in `locale`; wait until `until(text)` holds (or
@@ -224,9 +226,7 @@ async function runFrontend(framework) {
       await mutate.default({ genDir: out, frontendDir, caseName: framework });
     }
     const distDir = buildFrontend(frontendDir, { log: (m) => process.stdout.write(`    ${m}`) });
-    const { startServer } = await buildServerModule(findNodeDeployable(out), workDir, {
-      devStub: true,
-    });
+    const { startServer } = await buildServerModule(findNodeDeployable(out), workDir);
     server = await startServer({ distDir });
     const origin = `http://127.0.0.1:${server.port}`;
     process.stdout.write(`    stack on :${server.port}\n`);
@@ -313,6 +313,7 @@ for (const fw of frontends) {
 let pass = 0;
 let fail = 0;
 let errored = 0;
+await startMockIssuer();
 for (const fw of frontends) {
   process.stdout.write(`\n▶ i18n-ui on ${fw}  (${FIXTURE.slice(REPO.length + 1)})\n`);
   let out;

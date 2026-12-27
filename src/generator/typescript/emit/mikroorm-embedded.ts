@@ -29,7 +29,7 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
-import { markedWrites, saveOpening, storedRowType } from "../marked-rows.js";
+import { removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import { renderTsType } from "../render-expr.js";
@@ -43,6 +43,7 @@ import {
   serializeField,
 } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
+import { storedLocal } from "../repository-find-hydrate.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { implementedPorts, repoPortImportSlot } from "../repository-port-builder.js";
 import { projectFieldEntries } from "../repository-save-builder.js";
@@ -51,7 +52,6 @@ import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
   rowGone,
-  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -59,11 +59,9 @@ import {
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import {
   aggregateIsAudited,
-  hasUpdateOnlyStamps,
   stampImportLine,
   stampInsertCall,
   stampUpdateCall,
-  stampUpsertCall,
 } from "./audit-stamp.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 import { mikroFilterOrRefuse, mikroGetByIdLines } from "./mikroorm-filter.js";
@@ -119,28 +117,30 @@ function embeddedHydrateLocals(
     if (!isRefCollectionType(f.type)) continue;
     const target = f.type.element.targetName;
     out.push(
-      `${indent}const ${f.name} = ((${rowVar}.${f.name} ?? []) as string[]).map((s) => ${T.Ids}.${target}Id(s));`,
+      `${indent}const ${storedLocal(f.name)} = ((${rowVar}.${f.name} ?? []) as string[]).map((s) => ${T.Ids}.${target}Id(s));`,
     );
   }
   // Value-object collections (`<VO>[]`) fold onto an inline jsonb column, so
   // deserialise each into its `<field>` local (the embedded analogue of the
   // relational `valueCollRowDeclLines`).
   for (const f of valueCollFieldsOf(agg)) {
-    out.push(`${indent}const ${f.name} = ${deserializeField(f.type, `${rowVar}.${f.name}`, ctx)};`);
+    out.push(
+      `${indent}const ${storedLocal(f.name)} = ${deserializeField(f.type, `${rowVar}.${f.name}`, ctx)};`,
+    );
   }
   for (const c of agg.contains) {
     const fromDoc = `${N.stem(c.partName)}FromDoc`;
     if (c.collection)
       out.push(
-        `${indent}const ${c.name} = ((${rowVar}.${c.name} ?? []) as ${docType(c.partName)}[]).map((x) => ${fromDoc}(x));`,
+        `${indent}const ${storedLocal(c.name)} = ((${rowVar}.${c.name} ?? []) as ${docType(c.partName)}[]).map((x) => ${fromDoc}(x));`,
       );
     else if (c.optional)
       out.push(
-        `${indent}const ${c.name} = ${rowVar}.${c.name} == null ? null : ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
+        `${indent}const ${storedLocal(c.name)} = ${rowVar}.${c.name} == null ? null : ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
       );
     else
       out.push(
-        `${indent}const ${c.name} = ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
+        `${indent}const ${storedLocal(c.name)} = ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
       );
   }
   return out;
@@ -191,17 +191,6 @@ export function renderMikroEmbeddedRepository(
   const rootRow = `{ ${rootEntries.join(", ")} }`;
 
   const audited = aggregateIsAudited(agg);
-  const upsertCall = audited
-    ? [
-        ...(hasUpdateOnlyStamps(agg)
-          ? [
-              `    const existed = (await em.count(${row}, { id: aggregate.id as string }, { filters: false })) > 0;`,
-            ]
-          : []),
-        `    await em.upsert(${row}, ${stampUpsertCall(agg, "rootRow", "existed", workStamp())});`,
-      ].join("\n")
-    : `    await em.upsert(${row}, rootRow);`;
-
   // Versioned optimistic-concurrency save (M-T3.4, default-on via `crud`) —
   // the embedded analogue of the relational `versionedSaveLines` and the drizzle
   // embedded builder's guarded write.  `rootEntries` already carries `version:
@@ -219,8 +208,7 @@ export function renderMikroEmbeddedRepository(
     // The save's statements are scoped by id (and version) alone: they bypass
     // the read scope, so a loaded-`ignoring` aggregate stays savable and a
     // soft-deleted row is still found as existing.
-    `    const existing = await em.findOne(${row}, { id: aggregate.id as string }, { filters: false });`,
-    `    if (existing === null && !${T.isStored}(aggregate)) {`,
+    `    if (isNew) {`,
     `      await em.insert(${row}, ${insertValues});`,
     savedVersionOnInsert("      "),
     `    } else {`,
@@ -372,7 +360,7 @@ export function renderMikroEmbeddedRepository(
       : deletesByRowVersion(agg)
         ? lines(...mikroRowVersionDeleteMethod(agg, { idType: idVar, row, cleanup: [] }))
         : lines(
-            `  async delete(id: ${idVar}): Promise<void> {`,
+            `  async #delete(id: ${idVar}): Promise<void> {`,
             ...queryLines([
               `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
             ]),
@@ -439,22 +427,21 @@ export function renderMikroEmbeddedRepository(
           ? versionedSaveLines
           : [
               `    const rootRow = ${rootRow};`,
-              `    if (${T.isStored}(aggregate)) {`,
+              `    if (isNew) {`,
+              `      await em.insert(${row}, ${audited ? stampInsertCall(agg, "rootRow", workStamp()) : "rootRow"});`,
+              `    } else {`,
               `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string }, ${audited ? stampUpdateCall(agg, "rootRow", workStamp()) : "rootRow"}, { filters: false });`,
               rowGone("      ", "affected === 0", agg.name),
-              `    } else {`,
-              ...upsertCall.split("\n").map((l) => `  ${l}`),
               `    }`,
             ],
     ),
     versioned && applySavedVersion("    "),
-    rowSaved("    "),
     `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     `  }`,
     deleteMethod ? "" : null,
     deleteMethod || null,
     "",
-    markedWrites(agg, ctx),
+    removeMethod(agg, ctx),
     ...findMethods.flatMap((m) => ["", m]),
     ...runMethods.flatMap((m) => ["", m]),
     "",

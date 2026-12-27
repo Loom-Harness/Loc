@@ -695,33 +695,33 @@
       "seq": 40,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 41,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 42,
       "method": "POST",
       "path": "/api/emps",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 42,
-      "method": "GET",
-      "path": "/api/projections/pay_band",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/projections/pay_band",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
       }
     },
     {
@@ -741,12 +741,12 @@
     {
       "seq": 44,
       "method": "GET",
-      "path": "/api/projections/well_paid?min=1",
+      "path": "/api/projections/pay_band",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/projections/well_paid",
+        "instance": "/api/projections/pay_band",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -769,6 +769,20 @@
     {
       "seq": 46,
       "method": "GET",
+      "path": "/api/projections/well_paid?min=1",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/projections/well_paid",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "GET",
       "path": "/api/reports/well_paid?min=1",
       "status": 403,
       "body": {
@@ -781,7 +795,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 48,
       "method": "GET",
       "path": "/api/reports/well_paid?min=1",
       "status": 403,

@@ -40,7 +40,7 @@ async function routesFile(readClause: string): Promise<string> {
   };
   const route = file("api/routes.ts");
   expect(route).toContain('path: "/tickets/by_subject",');
-  expect(route).toContain("dispatchGetTicketBySubject(db, events, query");
+  expect(route).toContain("dispatchGetTicketBySubject(work, query");
   const dispatch = file("tickets/dispatch.ts");
   if (readClause.includes("currentUser")) {
     expect(route).toContain('.get("currentUser")');
@@ -62,13 +62,11 @@ describe("Hono single-row read requires gate", () => {
 
   // A routed queryHandler's `requires currentUser…` gate (the one `getHandler`
   // splices, or a hand-written one) reads `currentUser`, so the route hands the
-  // request's user to the dispatcher, which binds it as the user type before
+  // request's work to the dispatcher, which binds its user before
   // the gate reads it — or the project does not type-check.
   it("binds currentUser from the request before the gate reads it", async () => {
     const rf = await routesFile("requires currentUser.role == agent ");
-    expect(rf).toContain(
-      'const currentUser = caller as import("../platform/auth/user-types").User;',
-    );
+    expect(rf).toContain("const currentUser = work.caller.user;");
     expect(rf).toContain(
       'if (!((!currentUser.isSystem) && (currentUser.role === "agent"))) throw new ForbiddenError("Forbidden: read Ticket requires currentUser.role == \\"agent\\"");',
     );
