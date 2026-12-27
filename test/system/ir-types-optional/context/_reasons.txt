@@ -1,0 +1,18 @@
+Kept: the read clauses a find may lack (`requires`, `filter`,
+`criterionRef`, `defaultSort`) and its four synthesis flags, the history
+find, a policy rule's `when` (absent = every caller) and `where` (absent = the
+whole level), a row rule's `crossTenant` mark (absent = a share), an event's
+`crossTenant` mark (absent = a tenant event), a channel's key, a
+union payload's variants, a monomorphized payload's carrier, a domain
+service op's return and its `origin` (absent on a synthesised op), a retrieval's criterion,
+the shared `Bypassing`
+stance, `readsDefaultDenied`, `readsBeforeWrites` (absent on a frozen
+backend's view of the context), and the enrichment-derived maps and sibling
+pools (absent on a loose, single-context lowering), a seed row's
+`label` (absent on an unlabelled row), the marks of a declaration that
+belongs to no one context: a payload's `systemLevel` and the `builtin` of an
+enum, value object and payload (absent on a context's own declaration),
+`joinsTenancy` with its registry (absent on a context that writes no
+`has multitenancy`, or names none), and a context's own `readObservers`
+(absent when it declares none).  `derivedSurface.writtenRoutes` is absent on
+a frozen backend's view, which derives every route.

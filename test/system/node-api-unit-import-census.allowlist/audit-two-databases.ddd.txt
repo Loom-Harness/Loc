@@ -1,0 +1,4 @@
+audit-two-databases.ddd d/shop-api/routes.ts repository sales/auditEntry.repository
+audit-two-databases.ddd d/shop-api/routes.ts repository sales/lead.repository
+audit-two-databases.ddd d/shop-api/routes.ts repository stock-room/auditEntry.repository
+audit-two-databases.ddd d/shop-api/routes.ts repository stock-room/item.repository

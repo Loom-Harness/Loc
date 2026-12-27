@@ -1,0 +1,5 @@
+Kept: an operation `emit`'s `inOrg`, absent on every emit outside a
+`with currentTenant = …` block (the event is raised in the
+operation's own tenant).
+A returned match arm's `arms`: present only where the arm's value is itself
+a `match`.

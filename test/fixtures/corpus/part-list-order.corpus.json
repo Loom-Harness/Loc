@@ -1,0 +1,12 @@
+{
+  "title": "a part list (`contains lines: Line[]`) reads back in the order its parts were added: five in one request, one later, nested parts too",
+  "doc": "language",
+  "backends": ["node"],
+  "note": "The order is the ids' (UUIDv7, increasing within a process), so there is no position column.  Only node makes part ids that way and reads by them; the frozen backends promise no order here.",
+  "typing": {
+    "ir-differs": {
+      "n": 4,
+      "why": "bare empty lists (`notes: []`): the pass types them never[], the IR's empty list literal carries the string placeholder"
+    }
+  }
+}

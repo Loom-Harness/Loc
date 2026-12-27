@@ -96,6 +96,9 @@ export const messages = {
     `'${p.name}' is a field, and a test runs outside any instance. Read it from the value you built: 'x.${p.name}'.`,
   "loom.unknown-name#not-a-value": (p: { name: unknown; what: unknown }) =>
     `'${p.name}' names ${p.what}, which is not a value. Read a row of it, or name the value you mean.`,
+  "loom.unknown-name#date-call":
+    "`date(…)` is no function: a date is not written out in an expression. Take it as a parameter " +
+    "or a field, or reckon from `today()` (`today().addDays(30)`).",
   "loom.unknown-name#not-callable": (p: { name: unknown; what: unknown }) =>
     `'${p.name}' names ${p.what}, not a function. Write it without the parentheses, or call a function.`,
   "loom.duplicate-declaration": (p: { ctx: unknown; kind: unknown; name: unknown }) =>
@@ -497,6 +500,9 @@ export const messages = {
   "loom.parse-error#reserved-name": (p: { found: unknown; expected: unknown }) =>
     `'${p.found}' is a Loom keyword, so it cannot be used as a ${p.expected} here. ` +
     `Rename it — '${p.found}Ref' or a domain-specific synonym.`,
+  "loom.parse-error#built-in-name": (p: { found: unknown }) =>
+    `'${p.found}' is a declaration Loom provides, so a model cannot declare it. To use the built-in, delete ` +
+    `this declaration; to keep your own, give it another name, such as 'App${p.found}'.`,
   "loom.parse-error#ignoring-on-aggregate": () =>
     "'ignoring' cannot sit on an aggregate: a capability applies to every row of it. Write " +
     "the clause on the one statement that needs it — a read ('<Aggregate>.all(C) ignoring X') or a " +

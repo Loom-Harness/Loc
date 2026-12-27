@@ -36,15 +36,13 @@
     }
   },
   "authzGate": {
-    "explicitHandler GET /api/audit_entries": "trailGate",
-    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "explicitHandler GET /api/audit_entries/wards": "trailGate",
+    "explicitHandler GET /api/audit_entries/wards/{id}": "trailGate",
     "explicitHandler GET /api/trail/{row}": "trailGate",
     "explicitHandler GET /api/visits/{id}/history": "trailGate",
-    "find GET /api/audit_entries": "trailGate",
     "find GET /api/patients": "maskIsNotAStatus",
     "find GET /api/referrals": "maskIsNotAStatus",
     "find GET /api/visits": "maskIsNotAStatus",
-    "getById GET /api/audit_entries/{id}": "trailGate",
     "getById GET /api/patients/{id}": "maskIsNotAStatus",
     "getById GET /api/referrals/{id}": "maskIsNotAStatus",
     "getById GET /api/visits/{id}": "maskIsNotAStatus",
