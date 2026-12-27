@@ -50,7 +50,9 @@ Left:
 4. A test for finding uploaded files (`fileTables`, files-store-builder.ts) in a part with
    several owners: the code is changed and untested.
 5. ARCHB9 rewrites the saves of parts (#8690 slice 2, `child-rows.ts`, on #5179). It lands
-   first; move the save half of #8682 onto it. The three requests are in ARCHB9's inbox.
+   first; move the save half of #8682 onto it. Asked of ARCHB9: compare rows per part table,
+   not per clause; a list of owner columns per row, not one `parentId`; deletes before
+   inserts, because the single clauses have a unique index.
 6. ARCHB10 adds `tenant_id` to `partKeys` for #8825; keep the entry open for it.
 
 `diagnostic-message-hygiene` fails on two sites of column-name-checks.ts. They come from
