@@ -1,5 +1,5 @@
 // A part list reads back in the order its parts were added
-// (`test/fixtures/corpus/part-list-order.ddd`), on both node adapters.
+// (`part-order.ddd`), on both node adapters.
 //
 // The list has no position column.  It is read ordered by id, and rests on two
 // things this script presses on: ids made in one request, within a millisecond,
@@ -13,7 +13,7 @@
 
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -23,7 +23,7 @@ import { reportChecks, runOnMikroApp } from "./mikro-app.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
 process.env.LOG_LEVEL ??= "warn";
-const MODEL = join(REPO, "test/fixtures/corpus/part-list-order.ddd");
+const MODEL = join(HERE, "part-order.ddd");
 const J = JSON.stringify;
 
 const TIMES = 300;
@@ -103,9 +103,7 @@ export async function runPartOrderChecks() {
   const workDir = join(HERE, ".work", "part-order");
   mkdirSync(workDir, { recursive: true });
   try {
-    const src = join(genDir, "system.ddd");
-    writeFileSync(src, readFileSync(MODEL, "utf8").replace("__PLATFORM__", "node"));
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", join(genDir, "out")], { stdio: "pipe" });
+    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", MODEL, "-o", join(genDir, "out")], { stdio: "pipe" });
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
     writeFileSync(entry, entrySource(join(genDir, "out", "d")));

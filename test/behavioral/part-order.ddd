@@ -1,4 +1,4 @@
-// shape: a part list reads back in the order its parts were added.
+// A part list reads back in the order its parts were added.
 //
 // A part list has no position of its own: it is read ordered by the parts' ids,
 // and an id is a UUIDv7, which one process makes in increasing order also within
@@ -6,7 +6,7 @@
 // theirs has, each with nested parts of its own; `add` adds one more later.  The
 // single read, the list and the read by id all answer them in the order written.
 //
-// `test/behavioral/part-order.mjs` runs `fill` a few hundred times on both node
+// `part-order.mjs` runs `fill` a few hundred times on both node
 // adapters, and moves rows about in the table between the write and the read.
 system PartListOrder {
   subdomain Shop {
@@ -38,30 +38,13 @@ system PartListOrder {
   resource cartsState { for: Carts, kind: state, use: pg }
 
   deployable d {
-    platform: __PLATFORM__
+    platform: node
     contexts: [Carts]
     dataSources: [cartsState]
     serves: CartsApi
     port: 4000
   }
 
-  // The recorded answers hold every line and note in order.
-  test e2e "a part list reads back in the order its parts were added" against d {
-    let c = CartsApi.createCart(name: "c")
-    CartsApi.fillCart(id: c.id)
-    let filled = CartsApi.getCartById(id: c.id)
-    expect(filled.lines.length).toBe(5)
-    expect(filled.lines.first().sku).toBe("d")
-    expect(filled.lines.first().notes.first().text).toBe("z")
-    CartsApi.addCart(id: c.id, sku: "0")
-    let later = CartsApi.getCartById(id: c.id)
-    expect(later.lines.length).toBe(6)
-    expect(later.lines.first().sku).toBe("d")
-    let listed = CartsApi.listCarts()
-    expect(listed.items.first().lines.first().sku).toBe("d")
-    CartsApi.updateCart(id: c.id, name: "c2")
-    CartsApi.destroyCart(id: c.id)
-  }
 }
 
 language Domain {
