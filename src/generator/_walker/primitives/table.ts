@@ -73,12 +73,15 @@ function refArgName(call: ExprIR & { kind: "call" }, name: string): string | und
 
 /** Do these rows key on their position?  Those with no `id` do. */
 function keysOnIndex(rowsArg: ExprIR | undefined, ctx: WalkContext): boolean {
-  if (rowsArg?.kind === "ref")
-    return ctx.target.framework === "react" && ctx.projectionRows?.has(rowsArg.name) === true;
+  const ofProjection = (e: ExprIR): boolean =>
+    e.kind === "ref" &&
+    ctx.target.framework === "react" &&
+    ctx.projectionRows?.has(e.name) === true;
+  if (rowsArg?.kind === "ref") return ofProjection(rowsArg);
   if (rowsArg?.kind !== "member") return false;
-  // `rows.items` of a paged list is its page of records, even where the
-  // aggregate has an `items` of its own.
-  if (rowsArg.receiverType.kind === "genericInstance") return false;
+  // `rows.items` of a paged list is its page of rows, even where the aggregate
+  // has an `items` of its own.
+  if (rowsArg.receiverType.kind === "genericInstance") return ofProjection(rowsArg.receiver);
   if (readsPlainArray(rowsArg, ctx)) return true;
   const live = ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
   return !live && containmentRowKey(rowsArg, ctx) !== undefined;
