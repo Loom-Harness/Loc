@@ -2143,6 +2143,9 @@ export function generateTypeScriptForContexts(
         usingMikro,
         admits: admission?.membership !== undefined,
         seats: membershipSeats,
+        cached: cachedReads.find(
+          (r) => r.aggregate === membership.aggregate.name && r.context === membership.context.name,
+        ),
       }),
     );
   }

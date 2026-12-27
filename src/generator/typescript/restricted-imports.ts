@@ -67,7 +67,7 @@ const KINDS = {
   /** `*.gates.ts`: acts on an aggregate's row. */
   gates: isGatesFile,
   /** `platform/gate.ts`: what each row has passed. */
-  gateRecords: (path) => path === "platform/gate.ts",
+  gateRecords: (path) => path === NODE_FILES.gate,
   /** `platform/cache/by-id-cache.ts`: a copy of the rows, kept elsewhere. */
   byIdCache: (path) => path === NODE_FILES.byIdCache,
   /** The tables, their barrels, and the row scopes stores filter by. */

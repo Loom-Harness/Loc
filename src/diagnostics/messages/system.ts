@@ -143,6 +143,8 @@ export const messages = {
     resource: unknown;
   }) =>
     `aggregate '${p.aggregate}' has a read scope, mask or derived field that reads other rows (an \`exists\` row rule, a policy function over a reference, a field followed through an \`X id\`), so cache resource '${p.resource}' does not cache its by-id read: a write to one of those rows would change the answer without evicting it.  The other aggregates of the context are cached.`,
+  "loom.cache-read-uncached#reads-the-clock": (p: { aggregate: unknown; resource: unknown }) =>
+    `aggregate '${p.aggregate}' has a read scope, mask or derived field that reads the clock (\`now()\`, \`today()\`), so cache resource '${p.resource}' does not cache its by-id read: the answer changes as time passes, and no write evicts it.  The other aggregates of the context are cached.`,
   "loom.cache-writer-not-evicting": (p: {
     deployable: unknown;
     context: unknown;
