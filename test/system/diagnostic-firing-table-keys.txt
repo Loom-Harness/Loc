@@ -317,6 +317,7 @@ loom.param-default-unsupported
 loom.parameter-default-type-mismatch
 loom.parse-error
 loom.part-get-placement
+loom.part-write-lost
 loom.partnership-no-tenancy
 loom.partnership-not-bound
 loom.partnership-not-tenant-owned

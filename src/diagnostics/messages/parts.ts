@@ -102,6 +102,9 @@ export const messages = {
     `To read one, write \`${p.list}.where(x => x.id == …).first\`.`,
   "loom.part-get-placement#receiver": (p: { list: unknown }) =>
     `\`${p.list}\` is a list made from the aggregate's parts, and \`get\` reads a containment itself: write \`<containment>.get(id)\`.`,
+  "loom.part-write-lost": (p: { name: unknown; member: unknown }) =>
+    `The write to '${p.member}' through '${p.name}' would be stored nowhere: the body took that part out of the aggregate before. ` +
+    `Write to it first, or leave the write out. A part put back is a new one: write what it should hold when you build it.`,
   "loom.assign-to-derived": (p: { path: unknown }) =>
     `Cannot assign to derived property '${p.path}'.`,
   "loom.assign-to-id": (p: { path: unknown }) =>

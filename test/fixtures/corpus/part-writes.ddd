@@ -59,7 +59,7 @@ system PartWrites {
         }
         operation drop(line: RelLine id) {
           let l = lines.get(line)
-          lines -= l
+          lines := lines.where(x => x.id != l.id)
           l.qty := -1
         }
         operation tryQty(line: RelLine id, q: int): string or TooFew {
@@ -129,7 +129,7 @@ system PartWrites {
         }
         operation drop(line: EmbLine id) {
           let l = lines.get(line)
-          lines -= l
+          lines := lines.where(x => x.id != l.id)
           l.qty := -1
         }
         operation tryQty(line: EmbLine id, q: int): string or TooFew {
@@ -199,7 +199,7 @@ system PartWrites {
         }
         operation drop(line: DocLine id) {
           let l = lines.get(line)
-          lines -= l
+          lines := lines.where(x => x.id != l.id)
           l.qty := -1
         }
         operation tryQty(line: DocLine id, q: int): string or TooFew {
@@ -215,6 +215,11 @@ system PartWrites {
           return bill.city
         }
       }
+
+      // Hand-written code holds the row's parts to read them: `tsc` refuses each way
+      // of changing one past the operations (`hatches/part-writes/node/`).
+      command MeddleDoc { doc: Doc id }
+      commandHandler MeddleDoc(cmd: MeddleDoc): string extern;
 
       // One part type in several places: what is put in a second place is a part of
       // its own, so a later write reaches only the one it names.
@@ -311,7 +316,10 @@ system PartWrites {
       }
     }
   }
-  api A has routes(of: D) { httpStatus TooFew -> 422 }
+  api A has routes(of: D) {
+    httpStatus TooFew -> 422
+    route POST "/doc/meddle" send C.MeddleDoc
+  }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, shape: { Emb: embedded, Doc: document, Swap: document } }
   resource ev { for: C, kind: eventLog, use: pg }
@@ -483,6 +491,9 @@ system PartWrites {
     expect(copy.marks.where(x => x.id == mark.id).count()).toBe(0)
     A.dropDoc(id: e.id, line: line.id)
     expect(A.getDocById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("2|4")
+
+    // Past the compiler too: the row's parts take no change from outside its module.
+    expect(A.meddleDoc(doc: e.id)).toBe("unchanged")
 
     // An id of no line of this row.
     expect(A.changeQtyDoc(id: e.id, line: "00000000-0000-4000-8000-000000000001", q: 3)).toThrow(404)

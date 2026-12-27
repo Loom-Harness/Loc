@@ -14,7 +14,7 @@
 
 import { LIST_PLUS_ITEM, PART_COPY, PART_GET } from "../../util/collection-ops.js";
 import { exprKey } from "../enrich/mask-flow.js";
-import type { AggregateIR, ExprIR, StmtIR, TypeIR } from "../types/loom-ir.js";
+import type { AggregateIR, ExprIR, PathIR, StmtIR, TypeIR } from "../types/loom-ir.js";
 import { walkStmtExprsDeep } from "../util/walk.js";
 import { partWritesOf, partWritingBodies, selectsPartById } from "./part-writes.js";
 
@@ -116,7 +116,7 @@ function inBody(stmts: readonly StmtIR[], outer: Scope): StmtIR[] {
         else scope.fresh.delete(s.name);
         return s;
       case "assign":
-        return { ...s, value: owned(s.value, placeOf(s), scope) };
+        return { ...s, value: owned(s.value, writtenPlace(s.target), scope) };
       // An item added to the list it is in stands there twice.
       case "add":
         return { ...s, value: owned(s.value, "", scope) };
@@ -151,14 +151,20 @@ function inBody(stmts: readonly StmtIR[], outer: Scope): StmtIR[] {
 }
 
 /** The containment a statement writes, as the expression that reads it. */
-function placeOf(s: Extract<StmtIR, { kind: "assign" }>): string {
-  const { into, segments } = s.target;
+export function writtenPlace({ into, segments }: PathIR): string {
   return into ? `${exprKey(into.ref)}.${into.member}` : segments.join(".");
 }
 
+/** The containment `e` names by its path, in the spelling of `writtenPlace`. */
+export function readPlace(e: ExprIR): string | undefined {
+  if (e.kind === "paren") return readPlace(e.inner);
+  if (e.kind === "ref" && e.refKind === "this-prop") return e.name;
+  return e.kind === "member" ? `${exprKey(e.receiver)}.${e.member}` : undefined;
+}
+
 /** The containment `e` reads a part or a list of them out of, in the spelling
- *  of `placeOf`; undefined when that is not known. */
-function sourceOf(e: ExprIR, lets: ReadonlyMap<string, ExprIR>): string | undefined {
+ *  of `writtenPlace`; undefined when that is not known. */
+export function sourceOf(e: ExprIR, lets: ReadonlyMap<string, ExprIR>): string | undefined {
   switch (e.kind) {
     case "paren":
       return sourceOf(e.inner, lets);
@@ -230,7 +236,7 @@ function isBuilt(e: ExprIR, scope: Scope): boolean {
 }
 
 /** The `let` whose value `e` names, through any `let` that only renames it. */
-function letOf(e: ExprIR, lets: ReadonlyMap<string, ExprIR>): string | undefined {
+export function letOf(e: ExprIR, lets: ReadonlyMap<string, ExprIR>): string | undefined {
   if (e.kind === "paren") return letOf(e.inner, lets);
   if (e.kind !== "ref" || e.refKind !== "let") return undefined;
   const bound = lets.get(e.name);

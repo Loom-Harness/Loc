@@ -3522,6 +3522,9 @@ system S {
   "loom.part-get-placement": orderOps(
     "contains lines: Line[]  entity Line { n: int }  function f(l: Line id): int = lines.get(l).n",
   ),
+  "loom.part-write-lost": orderOps(
+    "contains lines: Line[]  entity Line { n: int }  operation p(l: Line id) { let x = lines.get(l)  lines -= x  x.n := 1 }",
+  ),
   "loom.partnership-no-tenancy": `
 system S {
   user { id: string  permissions: string[] }

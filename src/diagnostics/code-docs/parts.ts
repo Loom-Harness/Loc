@@ -10,6 +10,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.entity-field-modifier": "03-domain-modeling.md#entity-parts--contains",
   "loom.entity-field-optional-collection": "04-type-system.md#collections--t",
   "loom.entity-part-param-unsupported": "03-domain-modeling.md#entity-parts--contains",
+  "loom.part-write-lost": "06-behavior-and-statements.md#assignment-----",
   "loom.part-get-placement": "06-behavior-and-statements.md#assignment-----",
   "loom.assign-to-derived": "06-behavior-and-statements.md#assignment-----",
   "loom.assign-to-local": "06-behavior-and-statements.md#assignment-----",

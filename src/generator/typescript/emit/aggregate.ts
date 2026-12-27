@@ -210,6 +210,7 @@ export function renderAggregate(
     snapshottedAggregates(ctx).has(agg.name) ? renderToSnapshot(agg, ctx) : undefined,
     crossOrg,
   );
+  const classes = `${partsRendered.map((p) => `${p}\n`).join("\n")}${rootRendered}`;
   // Every name the classes use from another module is a reference in their
   // text; the import finalizer fills the slots from it.
   return (
@@ -227,9 +228,24 @@ export function renderAggregate(
       tsImportSlot(obsModule("als")),
       tsImportSlot(authModule("user-types")),
       "",
-      partsRendered.map((p) => `${p}\n`).join("\n") + rootRendered,
+      ...partHooks(classes),
+      classes,
     ) + "\n\n"
   );
+}
+
+/** The keys of what an aggregate's bodies do to its parts.  The module exports none,
+ *  so code outside it, which holds a row's parts as the classes themselves, cannot
+ *  change one past the operation's gates. */
+function partHooks(classes: string): string[] {
+  const used = ["assign", "copy", "settle"].filter((hook) => classes.includes(`[${hook}$](`));
+  return used.length === 0
+    ? []
+    : [
+        "// Only this module changes a part: the keys are not exported.",
+        ...used.map((hook) => `const ${hook}$: unique symbol = Symbol("${hook}");`),
+        "",
+      ];
 }
 
 /** The name of the generated private invariant-check method.  It is
@@ -903,8 +919,8 @@ function renderEntity(
       const slot = `this.${tsBackingSlot(c.name)}`;
       const args = [check, ...(emitTrace ? [check === "false" ? '"<fold>"' : "__op"] : [])];
       return c.collection
-        ? `    for (const part of ${slot}) part.settle$(${args.join(", ")});`
-        : `    ${slot}?.settle$(${args.join(", ")});`;
+        ? `    for (const part of ${slot}) part[settle$](${args.join(", ")});`
+        : `    ${slot}?.[settle$](${args.join(", ")});`;
     });
   const changed = e.isRoot ? undefined : e.partWrites.written.get(e.name);
   const settles = !e.isRoot && e.partWrites.settled.has(e.name);
@@ -919,7 +935,7 @@ function renderEntity(
       ? [
           "",
           "  /** @internal The aggregate changes this part in place; its rules are checked at the end of the body. */",
-          `  assign$(changes: { ${[...changed].map((m) => `${m}?: ${memberType(m)}`).join("; ")} }): void {`,
+          `  [assign$](changes: { ${[...changed].map((m) => `${m}?: ${memberType(m)}`).join("; ")} }): void {`,
           ...[...changed].map(
             (m) => `    if (changes.${m} !== undefined) this.${tsBackingSlot(m)} = changes.${m};`,
           ),
@@ -931,7 +947,7 @@ function renderEntity(
       ? [
           "",
           "  /** @internal The end of a body: the rules of each part it changed. */",
-          `  settle$(check: boolean${emitTrace ? ", __op: string" : ""}): void {`,
+          `  [settle$](check: boolean${emitTrace ? ", __op: string" : ""}): void {`,
           ...settleParts("check"),
           ...(checked
             ? [
@@ -955,13 +971,13 @@ function renderEntity(
       ),
       ...e.contains.map((c) => {
         const slot = `this.${tsBackingSlot(c.name)}`;
-        return `${c.name}: ${c.collection ? `${slot}.map((part) => part.copy$(${mints ? "id" : ""}))` : `${slot}?.copy$(${mints ? "id" : ""}) ?? null`}`;
+        return `${c.name}: ${c.collection ? `${slot}.map((part) => part[copy$](${mints ? "id" : ""}))` : `${slot}?.[copy$](${mints ? "id" : ""}) ?? null`}`;
       }),
     ].join(", ");
     partWriteBlock.push(
       "",
       "  /** @internal A part of its own with the value of this one, for the body that puts it in a second place. */",
-      `  copy$(${mints ? "id: () => string | undefined" : ""}): ${e.name} {`,
+      `  [copy$](${mints ? "id: () => string | undefined" : ""}): ${e.name} {`,
       `    ${checked ? "const copy = " : "return "}${e.name}._rehydrate({ ${state} });`,
       ...(checked ? ["    copy._touched$ = this._touched$;", "    return copy;"] : []),
       "  }",

@@ -245,7 +245,7 @@ function tsStmtTarget(
     const { into } = target;
     if (!into) return undefined;
     const part = rx(into.ref);
-    return `${INDENT}${part}.assign$({ ${into.member}: ${value(`${part}.${into.member}`)} });`;
+    return `${INDENT}${part}[assign$]({ ${into.member}: ${value(`${part}.${into.member}`)} });`;
   };
   return {
     backendName: "TS",

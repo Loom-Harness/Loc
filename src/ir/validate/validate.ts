@@ -58,6 +58,7 @@ import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
 import { validateLoopGateImplication } from "./checks/loop-gate-implication-checks.js";
+import { validateLostPartWrites } from "./checks/lost-part-checks.js";
 import {
   validateBrokerEventMasks,
   validateExposures,
@@ -575,6 +576,7 @@ function validateLoomModelIn(
     validateAggregateConstructible(c, diags);
     validateWorkflowUnusedParams(c, diags);
     validateUnusedLets(c, diags);
+    validateLostPartWrites(c, diags);
     validateWorkflows(
       c,
       diags,

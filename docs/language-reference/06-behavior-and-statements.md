@@ -553,8 +553,8 @@ aggregate Order has crud {
 ```ts
 public changeQty(line: Ids.LineId, q: number): void {
   const l = partOf(this._lines, "Line", line);
-  l.assign$({ qty: q });
-  l.assign$({ tags: [...l.tags, "changed"] });
+  l[assign$]({ qty: q });
+  l[assign$]({ tags: [...l.tags, "changed"] });
   assertKept("Order.changeQty", () => this._assertInvariants());
 }
 ```
@@ -568,7 +568,7 @@ public changeQty(line: Ids.LineId, q: number): void {
 - `get` reads a containment itself, in an operation, a `create` or an `apply` (`loom.part-get-placement`). Elsewhere a part is read with `lines.where(l => l.id == x).first`.
 - An id never changes (`loom.assign-to-id`), and a masked field takes the same write gate in a part as in the aggregate ([auth](17-auth.md)).
 - A part put in a second place (`quote := spare`, `others += l`), or once more in its own list (`lines += l`), is a copy with a new id, down to the parts inside it: a later write reaches only the one it names. A part the body built (`let l = Line { … }  lines += l`) is stored itself the first time, under the id the body reads off it. In the fold of an event a copy has the same id on every replay.
-- A reference outlives its part's place: after `lines -= l`, or a `lines := lines.where(…)` that leaves `l` out, a write through `l` changes a part nobody stores, and its invariants are not checked.
+- A write through a reference to a part the body has taken out (`lines -= l`, `lines := []`, a new `bill`) is refused (`loom.part-write-lost`), in one of two branches too. A `lines := lines.where(…)` that leaves `l` out, or an operation the body calls, is not seen: a write through `l` after it changes a part nobody stores, and its invariants are not checked.
 - A body that changes a part and then answers its `error` stores nothing, and the caller sees that error, not a broken invariant.
 - In an event-sourced aggregate the write stands in the `apply` that folds the event; an operation there only emits.
 
