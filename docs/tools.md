@@ -1621,6 +1621,14 @@ something answers 500 instead: one that already sent a changing statement, and
 any request other than a read in an app that calls other systems (a port, an
 api, mail, a queue, files, a channel broker) or runs `extern` code.
 
+A request whose transaction Postgres refuses because another one was changing the
+same rows (a serialization failure, `40001`, or a deadlock, `40P01`) answers **409**
+(`problem.concurrent-write`) without `Retry-After`, and logs `conflict`. Nothing of
+it is stored and the app does not retry it; the client may send it again. Where the
+route may already have done something outside the database (sent a mail, changed a
+stored file, queued a job, called another service, run `extern` code), the answer
+names it.
+
 A `platform: node` backend refuses a request body that is too large with **413**
 (`problem.content-too-large`), before it holds the body in memory and before
 sign-in. A body that states its length is refused by that; one sent in chunks is
