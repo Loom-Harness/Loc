@@ -24,10 +24,12 @@ import { requiresSignIn } from "../../../../ir/plan/entry-surface.js";
 import { bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
 import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
 import { byIdLoadScope } from "../../../../ir/plan/index.js";
+import { linkOnlyRoutes } from "../../../../ir/plan/link-tenant.js";
 import { aggregateWireMasked } from "../../../../ir/plan/mask-points.js";
 import { pageMethodName } from "../../../../ir/plan/query-method.js";
 import { entryLimits } from "../../../../ir/plan/rate-limit.js";
 import { readCall } from "../../../../ir/plan/read-signature.js";
+import { tenantSourceOf } from "../../../../ir/plan/tenant-source.js";
 import { pagedReturn } from "../../../../ir/stdlib/generics.js";
 import {
   type ApiIR,
@@ -36,6 +38,7 @@ import {
   type FindIR,
   type RouteIR,
 } from "../../../../ir/types/loom-ir.js";
+import { tenantContextPlan } from "../../../../ir/util/current-tenant.js";
 import {
   pagedRowRead,
   pagedRunArgs,
@@ -47,6 +50,7 @@ import {
   returnedListRead,
 } from "../../../../ir/util/paged-run.js";
 import { type RoutedParamSource, routedParamBindings } from "../../../../ir/util/routed-handler.js";
+import { LINK_TENANT_PARAM } from "../../../../util/principal.js";
 import { blankTsLiterals } from "../../../../util/ts-scan.js";
 import { gateActs } from "../body-acts.js";
 import { WORK } from "../body-frame.js";
@@ -408,6 +412,28 @@ export function emitRouteHandler(
     ...bindsWork(written, database),
     ...written,
     `  },`,
+    ...(readsLinkTenant(api.name, route, ctx, cacheHost)
+      ? [`  [${JSON.stringify(LINK_TENANT_PARAM)}],`]
+      : []),
     `);`,
   ];
+}
+
+/** Whether the runtime reads the tab's tenant from the query of `route`: a link a
+ *  browser follows, on a deployable that consults the operating tenant. */
+function readsLinkTenant(
+  apiName: string,
+  route: RouteIR,
+  ctx: EnrichedBoundedContextIR,
+  host: CacheHost | undefined,
+): boolean {
+  if (!host || route.method !== "GET") return false;
+  const { sys, deployable } = host;
+  const source = tenantSourceOf(sys, deployable);
+  if (source?.kind === "path" || !tenantContextPlan(sys, deployable.contextNames, source).gate)
+    return false;
+  const api = sys.apis.find((a) => a.name === apiName);
+  if (!api) return false;
+  const links = linkOnlyRoutes([{ ...api, routes: [route] }], [ctx], sys.subdomains);
+  return links.length > 0;
 }

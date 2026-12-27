@@ -242,6 +242,16 @@ api BillingApi has routes(of: Billing) {
 - `query "…"`, `path "…"` and `form "…"` bind a field to a query parameter, a path placeholder or a field of a form body under that wire name, which may differ from the field's own (a legacy URL or form keeps its names, the record keeps its own). Each carries one text value: a scalar, an id or an enum, optional only on a query or form value. `path "c"` names a placeholder `{c}` of the route path.
 - `part "…"` binds a `bytes(max: N)` or `string` field to a part of a `multipart/form-data` body; a `bytes` part past its maximum answers **413**. A form body is `application/x-www-form-urlencoded`, or `multipart/form-data` once a field is a `part`. A form or part needs a method with a body, and no other field may ride JSON beside it.
 
+A route reads what it declares and refuses the rest: a query key or a JSON field, at any depth, that neither the record nor the runtime's paging declares answers **422** and names the key and the accepted ones.
+
+```ts
+// GET /api/orders?status=open, on a list with no such parameter
+{ "status": 422, "errors": [{ "pointer": "/status", "message": "status is unknown; accepted: page, pageSize, sort, dir",
+  "code": "field.unknown", "params": { "field": "status", "accepted": ["page", "pageSize", "sort", "dir"] } }] }
+```
+
+To filter on the server, declare the parameter: a `query` record with a `status` field and a handler that uses it. A route with a `raw body`, `form` or `part` binding ignores an extra key, because a foreign client dictates that format, and events and stored rows are not checked. The frozen backends ignore extra keys everywhere ([RS-50](../conformance-semantics.md)).
+
 `part` and `raw body` are for wire formats a foreign client dictates (a webhook, a legacy form post). An app stores and serves its own files with [`File`](04-type-system.md) and `/files`.
 
 ```ddd

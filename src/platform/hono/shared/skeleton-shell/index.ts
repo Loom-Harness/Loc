@@ -16,6 +16,7 @@
 // applies) and the deployable's port.
 
 import { claimShapes, UUID_PATTERN } from "../../../../generator/_auth/claim-decode.js";
+import { kitFile } from "../../../../generator/_kit/kit.js";
 import { referencedDeleteAnswer } from "../../../../ir/plan/referenced-delete.js";
 import type { TypeIR } from "../../../../ir/types/loom-ir.js";
 import {
@@ -54,6 +55,7 @@ export const SHELL_FILES = {
   auth: "src/auth.ts",
   db: "src/db.ts",
   http: "src/http.ts",
+  knownInput: "src/known-input.ts",
   contract: "src/contract.ts",
   routes: "src/routes.ts",
 } as const;
@@ -71,6 +73,7 @@ export function renderNodeShell(input: SkeletonShellInput, pins: BackendPins): S
   out.set(SHELL_FILES.auth, authTs(input));
   out.set(SHELL_FILES.db, dbTs(input.schemaManifest));
   out.set(SHELL_FILES.http, httpTs());
+  out.set(SHELL_FILES.knownInput, kitFile("node", "platform/known-input.ts"));
   out.set(SHELL_FILES.contract, contractTs(doc, ops));
   out.set(SHELL_FILES.routes, routesTs(input, ops));
   return { files: out, agentFiles: [SHELL_FILES.routes] };
@@ -500,6 +503,7 @@ import type { Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import { type CurrentUser, verifyToken } from "./auth.js";
+import { type InputSchema, unknownKeys } from "./known-input.js";
 
 /** One operation of the contract (src/contract.ts). */
 export interface Operation {
@@ -600,13 +604,15 @@ function hasKey(input: unknown, path: ReadonlyArray<PropertyKey>): boolean {
 }
 
 /** The 422 a request that does not match the contract's types answers. */
-function invalid(c: Context, input: unknown, error: z.ZodError, prefix: string): Response {
-  const errors = error.issues.map((issue) => {
-    const path = [...(prefix ? [prefix] : []), ...issue.path];
+function invalid(c: Context, input: unknown, issues: readonly z.core.$ZodIssue[], unknown: ReturnType<typeof unknownKeys> = []): Response {
+  const errors: object[] = issues.map((issue) => {
+    const path = issue.path;
     return hasKey(input, issue.path) || issue.path.length === 0
       ? { pointer: pointerOf(path), message: issue.message, code: ${JSON.stringify(fieldCode("type-mismatch"))} }
       : { pointer: pointerOf(path), message: \`\${String(issue.path[issue.path.length - 1])} ${fieldSentenceSuffix("missing")}\`, code: ${JSON.stringify(fieldCode("missing"))} };
   });
+  for (const { path, message, params } of unknown)
+    errors.push({ pointer: pointerOf(path), message, code: params.code, params: params.values });
   return problem(c, "field-invalid", ${JSON.stringify(fieldInvalid)}, { errors });
 }
 
@@ -628,9 +634,12 @@ export function mount<O extends Operation>(
       return problem(c, "unauthenticated", "sign-in required");
     }
     const params = op.params.safeParse(c.req.param());
-    if (!params.success) return invalid(c, c.req.param(), params.error, "");
+    if (!params.success) return invalid(c, c.req.param(), params.error.issues);
     const query = op.query.safeParse(c.req.query());
-    if (!query.success) return invalid(c, c.req.query(), query.error, "");
+    // What the contract does not declare is refused by name, not dropped.
+    const strayQuery = unknownKeys(op.query as unknown as InputSchema, c.req.query());
+    if (!query.success || strayQuery.length > 0)
+      return invalid(c, c.req.query(), query.error?.issues ?? [], strayQuery);
     let input: unknown;
     if (op.body) {
       try {
@@ -639,7 +648,9 @@ export function mount<O extends Operation>(
         return problem(c, "malformed-body", ${JSON.stringify(wireFixedDetail("malformed-body"))});
       }
       const parsed = op.body.safeParse(input);
-      if (!parsed.success) return invalid(c, input, parsed.error, "");
+      const stray = unknownKeys(op.body as unknown as InputSchema, input);
+      if (!parsed.success || stray.length > 0)
+        return invalid(c, input, parsed.error?.issues ?? [], stray);
       input = parsed.data;
     }
     const answer = await body({

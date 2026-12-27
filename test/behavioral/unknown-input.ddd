@@ -1,0 +1,56 @@
+// A request carries only what its route reads (docs/conformance-semantics.md,
+// RS-50).  `unknown-input.mjs` sends each route a key it does not declare, which
+// the typed client of a `test e2e` block cannot.
+//
+//   - `Order` has a value object, a list of them and an update, so an unknown
+//     field can sit at any depth.
+//   - `Card` is stored as one JSON document: a stored key the model no longer has
+//     must still read.
+//   - `Hook` and `Signup` take bytes and a form, whose format a foreign client
+//     dictates: what it adds is left alone.
+system UnknownInput {
+  subdomain Sales {
+    context Sales has handlers {
+      enum Status { open  closed }
+      valueObject Address { street: string  city: string? }
+      aggregate Order is optimisticallyConcurrent has crud {
+        code: string
+        status: Status
+        ship: Address
+        others: Address[]
+        operation close() { status := closed }
+        operation rename(code: string) { code := code }
+      }
+      aggregate Card has crud { title: string }
+      query Search { status: Status  text: string? }
+      response Found { text: string }
+      queryHandler Searching(q: Search): Found { return Found { text: q.text ?? "none" } }
+      command Hook { payload: bytes(max: 1000)  source: string }
+      commandHandler TakeHook(c: Hook): string { return c.source }
+      command Signup { email: string }
+      commandHandler TakeSignup(c: Signup): string { return c.email }
+      command Ship { order: Order id  to: Address }
+      commandHandler Shipping(c: Ship): string { return c.to.street }
+    }
+  }
+  api SalesApi has routes(of: Sales) {
+    route GET "/search" send Sales.Search
+    route POST "/hook" send Sales.Hook { payload: raw body, source: header "X-Source" }
+    route POST "/signup" send Sales.Signup { email: form "e_mail" }
+    route POST "/ship" send Sales.Ship
+  }
+  storage primary { type: postgres }
+  resource state { for: Sales, kind: state, use: primary, shape: { Card: document } }
+  deployable d {
+    platform: node
+    contexts: [Sales]
+    dataSources: [state]
+    serves: SalesApi
+    port: 4000
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Card { plural: Cards }
+}

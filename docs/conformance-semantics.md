@@ -2295,6 +2295,31 @@ the conforming backends, and the fix that established it.
 - **Provenance.** #8307, #8309, #8329. Tier: **behavioral** —
   `test/behavioral/wire-golden/stored-number-range.json`.
 
+### RS-50 · A request key the route does not declare is a 422 at that key, never dropped
+- **Guarantee.** An HTTP request carries only what its route reads. A query key
+  the route does not declare, or a field its JSON body record does not declare,
+  is refused with `field.unknown` at that key. The answer names the key and
+  lists the accepted ones, in the message and in `params: { field, accepted }`,
+  beside the other faults of the same input (a misspelt field also leaves a
+  required one missing). Nested records, lists of records and the matching arm
+  of a union are checked the same way. An answer lists at most 20 such keys.
+- **What the runtime reads.** `page`, `pageSize`, `sort` and `dir` are declared
+  by the routes that page. The `tenant` query parameter is accepted on the
+  link-only `GET` routes that read it, and nowhere else. Headers are not checked.
+- **Trigger.** `GET /api/orders?status=open` on a list with no such parameter;
+  `POST /api/orders {"code": "A", "colour": "red"}`.
+- **Observable.** `422`, `errors: [{ pointer: "/status", code: "field.unknown",
+  params: { field: "status", accepted: ["page", "pageSize", "sort", "dir"] } }]`.
+- **Not part of the guarantee (named).** A route whose body is a `raw body` or a
+  form: a foreign client dictates that format, so what it adds, to the body or
+  the query, is ignored. An operation without parameters reads no body (RS-39).
+  An event and a stored row are not requests, so a key that another version of
+  the model wrote is still accepted.
+- **Conforms.** node (both persistence adapters). The frozen backends drop the
+  key.
+- **Provenance.** #3868. Tier: **behavioral** — `test/behavioral/unknown-input.mjs`,
+  since the typed client of a `test e2e` block cannot send such a key.
+
 ## Adding a rule
 
 When a cross-backend runtime bug is fixed:

@@ -83,6 +83,7 @@ export const NODE_FILES = {
   writeOnly: "platform/write-only.ts",
   reply: "platform/reply.ts",
   route: "platform/route.ts",
+  knownInput: "platform/known-input.ts",
   probeWires: "platform/probes.wire.ts",
   store: "platform/store.ts",
   settledWrites: "platform/settled-writes.ts",

@@ -21,6 +21,7 @@ const DIR = "src/platform/hono/shared/skeleton-shell";
 /** The modules the shell may import, from the repository root. */
 const ALLOWED = new Set([
   "src/generator/_auth/claim-decode.ts",
+  "src/generator/_kit/kit.ts",
   "src/ir/plan/referenced-delete.ts",
   "src/ir/types/loom-ir.ts",
   "src/ir/util/wire-policy.ts",

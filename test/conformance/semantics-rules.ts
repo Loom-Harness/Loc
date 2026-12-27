@@ -1936,6 +1936,21 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     ],
     tier: "behavioral",
   },
+  {
+    id: "RS-50",
+    title: "A request key the route does not declare is a 422 at that key, never dropped",
+    trigger:
+      "`GET /api/orders?status=open` on a list with no such parameter; a create body with a field the record does not declare, at any depth",
+    observable:
+      "`422` with `errors[].code: field.unknown` at the key's pointer, `params: { field, accepted }`; a raw-body or form route ignores it",
+    conforms: ["node"],
+    provenance: [
+      "#3868 (owner, 2026-12-27); test/behavioral/unknown-input.mjs asks the booted node app; the frozen backends drop the key",
+    ],
+    observedBy: ["wire"],
+    gates: ["test/kit/node-known-input.test.ts"],
+    tier: "behavioral",
+  },
 ];
 
 // ---------------------------------------------------------------------------
