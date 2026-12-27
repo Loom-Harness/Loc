@@ -7,7 +7,7 @@ import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
 import { CANONICAL_NODE_TYPES, canonicalForm } from "../../src/language/canonical-form.js";
 import { isFunctionDecl, reflection } from "../../src/language/generated/ast.js";
-import { parseString } from "../_helpers/parse.js";
+import { parseErrorsOf, parseString } from "../_helpers/parse.js";
 import { SYNTHETIC_NODES } from "../_helpers/synthetic-nodes.js";
 
 const model = (decl: string): string => `
@@ -36,8 +36,8 @@ context C {
 
 /** The form of `function f(…): … = <body>`'s body, or of the whole declaration. */
 async function formOf(decl: string, whole = false): Promise<string> {
-  const { model: root, errors } = await parseString(model(decl), { validate: false });
-  expect(errors).toEqual([]);
+  expect(parseErrorsOf(model(decl))).toEqual([]);
+  const { model: root } = await parseString(model(decl), { validate: false });
   const fn = AstUtils.streamAllContents(root).find((n) => isFunctionDecl(n) && n.name === "f")!;
   if (!isFunctionDecl(fn)) throw new Error("no f");
   return canonicalForm(whole ? fn : fn.body!);

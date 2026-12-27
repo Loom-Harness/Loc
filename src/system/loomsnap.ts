@@ -94,7 +94,7 @@ function addEntry(
     },
     op: prov.op,
     expression: { text: prov.exprText, ast: stmt.value },
-    ...(prov.uses ? { uses: prov.uses } : {}),
+    ...(prov.uses.length > 0 ? { uses: prov.uses } : {}),
     source: prov.source,
   };
 }

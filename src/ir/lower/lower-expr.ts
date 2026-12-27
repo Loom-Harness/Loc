@@ -4240,7 +4240,7 @@ export function provSiteFor(
     target: { type: hit.type, field: hit.prop.name },
     op,
     exprText,
-    ...(uses.length > 0 ? { uses } : {}),
+    uses,
     source: { path: docPath, span },
   };
 }

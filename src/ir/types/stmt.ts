@@ -226,7 +226,7 @@ export interface ProvSite {
   /** Source text of the RHS expression (structure, no runtime values). */
   exprText: string;
   /** The formulas the expression reaches by name (`ruleClosure`,
-   *  `src/language/rule-closure.ts`); absent when it reaches none. */
-  uses?: readonly RuleUse[];
+   *  `src/language/rule-closure.ts`); empty when it reaches none. */
+  uses: readonly RuleUse[];
   source: { path: string; span: { start: number; end: number } };
 }
