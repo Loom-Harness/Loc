@@ -43,7 +43,6 @@ import type { LangiumCoreServices, ParseResult } from "langium";
 import { LangiumParserErrorMessageProvider } from "langium";
 import { diagMessage } from "../diagnostics/messages.js";
 import { nearestName } from "../util/edit-distance.js";
-import { DddGrammar } from "./generated/grammar.js";
 import {
   isFieldNameKeyword,
   isGrammarKeyword,
