@@ -9,6 +9,7 @@
 
 import type { AggregateIR, ExprIR, ParamIR, UiApiParamIR } from "../../ir/types/loom-ir.js";
 import type { LoadedPack } from "../_packs/loader.js";
+import type { StateNow } from "../_walker/state-now.js";
 import { type WalkResult, walkBody } from "../_walker/walker-core.js";
 import {
   emptyWalkerModel,
@@ -52,6 +53,8 @@ export function walkBodyToTsx(
   storeReserved?: ReadonlySet<string>,
   /** See `WalkEnv.awaiting`. */
   awaiting?: ReadonlyMap<string, string[]>,
+  /** See `WalkEnv.stateNow`. */
+  stateNow?: StateNow,
 ): WalkResult {
   return walkBody(
     body,
@@ -75,5 +78,6 @@ export function walkBodyToTsx(
     navGates,
     storeReserved,
     awaiting,
+    stateNow,
   );
 }

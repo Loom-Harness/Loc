@@ -779,6 +779,17 @@ export interface WalkerTarget {
    *  rendered via `renderExpression`. */
   renderStateWrite(ref: StateRef, value: string): string;
 
+  /** The value a state has while an action runs, for a state planned as a cell
+   *  (`state-now.ts`). */
+  renderStateNow?(name: string): string;
+
+  /** A change of a state from its own current value, bound to the state's name
+   *  in `value`. */
+  renderStateUpdate?(name: string, value: string): string;
+
+  /** The value a store's field has while an action runs. */
+  renderStoreFieldNow?(ref: { storeName: string; field: string }): string;
+
   /** Render a write to a MULTI-SEGMENT state target (`order.shipping.zip
    *  := v`, `cart.items += x`).  `segments` is the full dotted path (its
    *  root is a `state` field); `valueJs` is the already-rendered RHS.

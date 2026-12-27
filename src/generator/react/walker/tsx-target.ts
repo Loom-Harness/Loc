@@ -66,7 +66,7 @@ import {
   startsEmpty,
 } from "../state-type.js";
 import { renderReactDataGridChild } from "./data-grid-child.js";
-import { reactStateSetter } from "./state-setter.js";
+import { reactStateNow, reactStateSetter } from "./state-setter.js";
 
 /** The clock read `now()` renders as. */
 export const CLOCK_READ_JS = "new Date().toISOString()";
@@ -199,6 +199,12 @@ export const tsxTarget: LiveWalkerTarget = {
     const setter = reactStateSetter(name);
     return `${setter}(${value})`;
   },
+
+  renderStateNow: (name) => `${reactStateNow(name)}.current`,
+
+  renderStateUpdate: (name, value) => `${reactStateSetter(name)}((${name}) => ${value})`,
+
+  renderStoreFieldNow: (ref) => `${storeHookName(ref.storeName)}.getState().${ref.field}`,
 
   /** Immutable nested update: build the spread inside-out, then call the
    *  root's setter — `setOrder({ ...order, shipping: { ...order.shipping,

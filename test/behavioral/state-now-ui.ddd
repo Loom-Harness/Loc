@@ -1,0 +1,139 @@
+// What an action reads after it, or anything else, has changed a state, on the
+// built app (`state-now-ui.mjs`, `textProbe: "state-now"`): the value the state
+// has at that moment, in pages, components and stores.
+valueObject Place { row: string  number: int }
+system StateNowUi {
+  subdomain Core {
+    context Desk has handlers {
+      error Busy { why: string }
+      aggregate Seat has crud {
+        name: string
+        operation take(): Seat or Busy {
+          if name == "taken" { fail Busy { why: "taken" } }
+          name := "taken"
+          return this
+        }
+      }
+    }
+  }
+  api DeskApi has routes(of: Core) { httpStatus Busy -> 409 }
+
+  ui WebApp has pages(of: [DeskApi]) {
+    store Till {
+      state { sum: int = 1, before: int = 0, log: string[] = [], cash: money = 1 }
+      action twice() { sum += 10  sum += 1 }
+      action copy() { sum += 1  let held = sum  before := held  sum := sum * 2 }
+      action both() { twice()  before := sum }
+      action note(line: string) { log += line  log += `after {line}` }
+      action pay() { cash += 2  cash := cash + 3 }
+      action take(id: Seat id) {
+        sum += 1
+        match await DeskApi.takeSeat(id: id) {
+          Seat s => { sum += 10 }
+          else => { sum += 100 }
+        }
+        before := sum
+        copy()
+      }
+      action begin(id: Seat id) { sum := 5  take(id) }
+    }
+    store Audit {
+      state { seen: int = 0 }
+      action look() { seen := Till.sum }
+      action bump() { Till.twice()  seen := Till.sum }
+    }
+    component Counter(onDone: action) {
+      state { n: int = 0, last: int = 0 }
+      derived double: int = n * 2
+      action step() { n += 1  n += 1  last := double }
+      body: Stack {
+        Button { "Step", onClick: step, testid: "step" },
+        Button { "Done", onClick: onDone, testid: "done" },
+        Text { `{string(n)} {string(last)}`, testid: "steps" }
+      }
+    }
+    page Now(id: Seat id) {
+      route: "/now/:id"
+      state {
+        ran: int = 0, copy: int = 0, typed: string = "a", sent: string = "",
+        lines: string[] = [], cash: money = 1, from: string = "",
+        place: Place = Place { row: "A", number: 1 }
+      }
+      derived double: int = ran * 2
+      derived label: string = `is {string(double)}`
+      action plus() { ran += 10  ran += 1 }
+      action assign() { ran := ran + 10  ran := ran + 1 }
+      action read() { ran += 1  copy := ran }
+      action readDerived() { ran += 1  copy := double  from := label }
+      action bump() { ran += 1 }
+      action nested() { bump()  bump()  copy := ran }
+      action list() { lines += "x"  lines += "y" }
+      action pay() { cash += 2  cash += 3 }
+      action take() {
+        ran += 1
+        match await DeskApi.takeSeat(id: id) {
+          Seat s => { ran += 10 }
+          else => { ran += 100 }
+        }
+        ran += 1000
+        sent := typed
+      }
+      action move() { place.row := "B"  place.number += 1  place.number += 1 }
+      action till() { Till.twice()  copy := Till.sum }
+      body: Stack {
+        Button { "Plus", onClick: plus, testid: "plus" },
+        Button { "Assign", onClick: assign, testid: "assign" },
+        Button { "Read", onClick: read, testid: "read" },
+        Button { "Read derived", onClick: readDerived, testid: "read-derived" },
+        Button { "Nested", onClick: nested, testid: "nested" },
+        Button { "List", onClick: list, testid: "list" },
+        Button { "Pay", onClick: pay, testid: "pay" },
+        Button { "Take", onClick: take, testid: "take" },
+        Button { "Bump", onClick: bump, testid: "bump" },
+        Button { "Till", onClick: till, testid: "till" },
+        Button { "Move", onClick: move, testid: "move" },
+        Field { "Typed", bind: typed, testid: "typed" },
+        Text { string(ran), testid: "ran" },
+        Text { string(copy), testid: "copy" },
+        Text { from, testid: "from" },
+        Text { `{place.row}{string(place.number)}`, testid: "place" },
+        Text { sent, testid: "sent" },
+        Text { lines.join(","), testid: "lines" },
+        Text { string(cash), testid: "cash" },
+        Counter { onDone: bump }
+      }
+    }
+    page Shared(id: Seat id) {
+      route: "/shared/:id"
+      body: Stack {
+        Button { "Twice", onClick: Till.twice, testid: "twice" },
+        Button { "Copy", onClick: Till.copy, testid: "copy-it" },
+        Button { "Both", onClick: Till.both, testid: "both" },
+        Button { "Note", onClick: Till.note("a"), testid: "note" },
+        Button { "Pay", onClick: Till.pay, testid: "pay" },
+        QueryView {
+          of: DeskApi.getSeatById(id: id),
+          single: true,
+          data: s => Stack {
+            Button { "Take", onClick: Till.take(s.id), testid: "take" },
+            Button { "Begin", onClick: Till.begin(s.id), testid: "begin" }
+          }
+        },
+        Button { "Look", onClick: Audit.look, testid: "look" },
+        Button { "Bump", onClick: Audit.bump, testid: "audit-bump" },
+        Text { string(Till.sum), testid: "sum" },
+        Text { string(Till.before), testid: "before" },
+        Text { Till.log.join(","), testid: "log" },
+        Text { string(Till.cash), testid: "cash" },
+        Text { string(Audit.seen), testid: "seen" }
+      }
+    }
+    page Home { route: "/" body: Text { "desk" } }
+  }
+
+  storage pg { type: postgres }
+  resource deskState { for: Desk, kind: state, use: pg }
+  deployable api { platform: node, contexts: [Desk], dataSources: [deskState], serves: DeskApi, port: 3000 }
+  deployable web { platform: web, design: shadcn, targets: api, ui: WebApp { DeskApi: api }, port: 3001 }
+}
+language Domain { term Seat { plural: Seats } }

@@ -68,6 +68,7 @@ import {
   innerNames,
   storeReservedNames,
 } from "../../_walker/shared/store-reads.js";
+import { planStateNow, STORE_NOW } from "../../_walker/state-now.js";
 import type { DataBinding } from "../../_walker/target.js";
 import {
   awaitingActions,
@@ -106,7 +107,7 @@ import {
   unshadowShell,
 } from "./shadowing.js";
 import { indentJsx } from "./shared/args.js";
-import { reactStateSetter } from "./state-setter.js";
+import { reactStateNow, reactStateSetter } from "./state-setter.js";
 import { CLOCK_READ_JS, tsxTarget } from "./tsx-target.js";
 
 /** Map each aggregate-typed param to its aggregate name, so the
@@ -333,6 +334,7 @@ function renderPageModule(
   const derivedNames = new Set(derived.map((d) => d.name));
   // Planned before the walk, so every use site and the hoisted binding agree.
   const storeReserved = storeReservedNames({ stateNames, paramNames, derived, actions, body });
+  const stateNow = cells ? planStateNow({ state, derived, actions, body }) : undefined;
   const {
     tsx,
     imports,
@@ -370,6 +372,7 @@ function renderPageModule(
     navGates,
     storeReserved,
     awaitingActions(actions, (store, action) => storeMemberLocal(store, action, storeReserved)),
+    stateNow,
   );
   // Page-derived bindings → hoisted `useMemo` computeds, in declaration
   // order (a derived may reference state, params, and EARLIER derived).
@@ -457,6 +460,7 @@ function renderPageModule(
     const actx: WalkContext = {
       target: tsxTarget,
       storeReserved,
+      ...(stateNow ? { stateNow } : {}),
       ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
       imports,
       pack,
@@ -706,7 +710,8 @@ function renderPageModule(
   // `useEffect` joins the same React import line.
   const reactSpecifiers: string[] = [];
   if (usesFragment) reactSpecifiers.push("Fragment");
-  if (effectiveUsesState || clock.decl) reactSpecifiers.push("useState");
+  if (state.some((f) => effectiveUsesState && !stateNow?.cells.has(f.name)) || clock.decl)
+    reactSpecifiers.push("useState");
   if (usesEffect) reactSpecifiers.push("useEffect");
   if (usesMemo) reactSpecifiers.push("useMemo");
   // Body specifiers append AFTER the shell's, in their own sorted order — the
@@ -727,7 +732,12 @@ function renderPageModule(
     ...(cells && i18nPrefix !== undefined ? { i18nPrefix } : {}),
   };
   const stateLines = effectiveUsesState
-    ? state.map((f) => `  ${renderUseState(f, pack, session, cells, scope)}\n`).join("")
+    ? state
+        .map(
+          (f) =>
+            `  ${renderUseState(f, pack, session, cells, scope, stateNow?.cells.has(f.name))}\n`,
+        )
+        .join("")
     : "";
   // A money-typed `state {}` field renders as `useState<Decimal>(new
   // Decimal("0"))` — pull decimal.js into scope (the dep is added to
@@ -808,6 +818,7 @@ ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedL
   );
 }
 `;
+  if (/\buseCell</.test(stateLines)) addImportToMap(imports, "../platform/use-cell", "useCell");
   const packImports = renderImportLines(
     isBuiltinFrozenPack(pack.manifest.name) ? imports : importsSaidIn(belowImports, imports),
     srcImportPrefix,
@@ -922,6 +933,7 @@ export function renderStoreWiring(
       `import { ${storeImports(storeName, usedStores.get(storeName)!).join(", ")} } from "${srcImportPrefix}stores/${kebabFile(snake(storeName))}";`,
     );
     for (const member of [...usedStores.get(storeName)!].sort()) {
+      if (member === STORE_NOW) continue;
       const hooked = storeAwaitingAction(member);
       if (hooked !== undefined) {
         const local = storeMemberLocal(storeName, hooked, reserved);
@@ -1232,6 +1244,7 @@ function renderComponentModule(
   const derivedNames = new Set(derived.map((d) => d.name));
   // Planned before the walk, so every use site and the hoisted binding agree.
   const storeReserved = storeReservedNames({ stateNames, paramNames, derived, actions, body });
+  const stateNow = cells ? planStateNow({ state, derived, actions, body }) : undefined;
   const {
     tsx,
     imports,
@@ -1269,6 +1282,7 @@ function renderComponentModule(
     navGates,
     storeReserved,
     awaitingActions(actions, (store, action) => storeMemberLocal(store, action, storeReserved)),
+    stateNow,
   );
   // Component-derived bindings → hoisted `useMemo` computeds (same as the
   // page shell). Body refs resolve to the bare const via `derivedNames`.
@@ -1342,6 +1356,7 @@ function renderComponentModule(
     const actx: WalkContext = {
       target: tsxTarget,
       storeReserved,
+      ...(stateNow ? { stateNow } : {}),
       ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
       imports,
       pack,
@@ -1465,7 +1480,8 @@ function renderComponentModule(
       : "";
   const reactSpecifiers: string[] = [];
   if (usesFragment) reactSpecifiers.push("Fragment");
-  if (compUsesState || clock.decl) reactSpecifiers.push("useState");
+  if (state.some((f) => compUsesState && !stateNow?.cells.has(f.name)) || clock.decl)
+    reactSpecifiers.push("useState");
   if (usesMemo) reactSpecifiers.push("useMemo");
   // See the page assembly above — body specifiers append, never re-sort.
   for (const n of [...bodyReactSpecifiers].sort()) {
@@ -1577,7 +1593,12 @@ function renderComponentModule(
     ...(cells && i18nPrefix !== undefined ? { i18nPrefix } : {}),
   };
   const stateLines = compUsesState
-    ? state.map((f) => `  ${renderUseState(f, pack, session, cells, scope)}\n`).join("")
+    ? state
+        .map(
+          (f) =>
+            `  ${renderUseState(f, pack, session, cells, scope, stateNow?.cells.has(f.name))}\n`,
+        )
+        .join("")
     : "";
   // A `money` prop types as `Decimal`, and asks for decimal.js through a
   // sentinel rather than an import line — the file binds that name ONCE, with
@@ -1632,6 +1653,7 @@ ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${
   );
 }
 `;
+  if (/\buseCell</.test(stateLines)) addImportToMap(imports, "../platform/use-cell", "useCell");
   const packImports = renderImportLines(
     isBuiltinFrozenPack(pack.manifest.name) ? imports : importsSaidIn(belowImports, imports),
   );
@@ -1859,6 +1881,8 @@ function renderUseState(
   session: { usesCurrentUser: boolean },
   cells: StateTypes | undefined,
   scope: InitScope,
+  /** An action asks for the state's value at that moment. */
+  cell = false,
 ): string {
   const setter = reactStateSetter(field.name);
   const tsType = cells ? cells.cell(field) : stateTypeAsTsString(field.type);
@@ -1866,6 +1890,8 @@ function renderUseState(
     field.init !== undefined
       ? renderInitExpr(field.init, pack, session, scope)
       : zeroValueForType(field.type);
+  if (cell)
+    return `const [${field.name}, ${setter}, ${reactStateNow(field.name)}] = useCell<${tsType}>(${init});`;
   return `const [${field.name}, ${setter}] = useState<${tsType}>(${init});`;
 }
 

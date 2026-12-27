@@ -33,6 +33,28 @@ accessor). This keeps one effect-handler form across the language and, for the
 [MVU/Elmish study](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/fable-elmish-frontend.md), keeps the `Model → Html`
 view pure so `Msg`/`update` project straight off the action list.
 
+### An action reads the value a state has at that moment
+
+The statements of an action run in order, and each reads what the ones before it
+wrote. `+=` adds to the current value, a `derived` value is computed again, and
+after a `match await` a state holds what it was set to in the meantime. The same
+holds for a store's fields.
+
+```ddd
+state { n: int = 0, seen: int = 0 }
+action step() { n += 1  n += 1  seen := n }    // n is 2, seen is 2
+```
+
+```tsx
+const [n, setN, nNow] = useCell<number>(0);
+const step = () => { setN(nNow.current + 1); setN(nNow.current + 1); setSeen(nNow.current); };
+```
+
+`useCell` (`src/platform/use-cell.ts`) is a `useState` whose current value a
+handler can ask for. A state no action reads after a change stays a `useState`, and
+its `+=` goes through the setter: `setN((n) => n + 1)`. This is the live React
+pack; a frozen frontend renders its state as before.
+
 ## What belongs in a lambda vs an action
 
 The split is **read vs write**, not "no state." A **render-tree lambda** — a

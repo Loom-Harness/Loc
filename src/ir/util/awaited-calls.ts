@@ -35,8 +35,10 @@ export function awaitingStoreActions(ui: Pick<UiIR, "stores">): ReadonlySet<stri
       for (const top of action.body) {
         walkStmtsDeep(top, (s) => {
           if (s.kind === "variant-match") awaiting.add(key);
-          if (s.kind === "call" && s.target === "store-action" && s.store)
-            calls.add(`${s.store}.${s.name}`);
+          if (s.kind !== "call") return;
+          if (s.target === "store-action" && s.store) calls.add(`${s.store}.${s.name}`);
+          // A bare call names an action of the same store.
+          if (s.target === "action") calls.add(`${store.name}.${s.name}`);
         });
       }
     }

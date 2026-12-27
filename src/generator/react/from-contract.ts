@@ -551,6 +551,8 @@ export function generateReactFromContract(
   // stream and Playwright console capture pick it up.
   if (livePack) {
     out.set("src/platform/use-action.ts", kitFile("react", "src/platform/use-action.ts"));
+    if ([...out.values()].some((text) => text.includes('/platform/use-cell"')))
+      out.set("src/platform/use-cell.ts", kitFile("react", "src/platform/use-cell.ts"));
   }
   out.set("src/logger.ts", kitFile("react", "src/logger.ts"));
   // The ROOT boundary sits OUTSIDE App.tsx, so it can't reuse the app-shell's
