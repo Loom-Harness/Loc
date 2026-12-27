@@ -2,7 +2,7 @@
 
 Identity and access for a Loom system, in one place: the system-scope `user` claim shape, the `auth { … }` OIDC config that generates a real verifier, the per-subdomain `permissions` catalogue (with `implies` grant hierarchy), the `requires` gate (HTTP 403), named `policy` functions, the `policy { … }` block (the own-tenant `local` floor and its `deny` carve-outs), `mask unless` field redaction, the magic `currentUser`, and `sensitive(...)` tagging. Reach for this chapter when a request must be checked against *who the caller is* — distinct from `precondition`, which checks *what state the aggregate is in* (403 vs 422). Loom owns no auth runtime: declaring this surface generates the typed principal, the middleware, the verifier, the gates and the query filters; the IdP owns credentials, MFA and consent.
 
-> **Grammar:** `UserBlock` / `UserField` / `UserFieldName`, `AuthBlock`, `OidcConfig`, `AuthConfigValue`, `ClaimsMap` / `ClaimEntry`, `SessionMode`, `Enforcement`, `AuthMode`, `PermissionsBlock` / `PermissionDecl`, `PolicyDecl` / `PolicyReadRule` / `PolicyVerb` / `ReadLevel`, `RequiresStmt`, `RequiresProp`, `SensitivityClause`, `Property`'s `mask unless`, `TenancyBlock` · **Validators:** `loom.auth-without-user`, `loom.auth-no-user-block`, `loom.duplicate-auth-block`, `loom.duplicate-user-block`, `loom.user-duplicate-field`, `loom.auth-unknown-provider`, `loom.auth-missing-issuer`, `loom.auth-missing-client-id`, `loom.auth-unknown-claim-field`, `loom.duplicate-permission`, `loom.unknown-permission`, `loom.permission-implies-self`, `loom.permission-implies-unknown`, `loom.policy-*`, `loom.field-mask-*`, `loom.currentuser-not-in-request-scope`, `loom.default-deny-ungated`, `loom.audit-history-ungated`, `loom.policy-read-gate-not-current-user`, `loom.projection-gate-not-current-user`, `loom.workflow-gate-not-current-user`, `loom.workflow-currentuser-find`, `loom.guard-principal-without-auth`, `loom.stamp-principal-without-auth`, `loom.current-user-needs-auth-ui`, `loom.auth-ui-misplaced`, `loom.auth-ui-missing`, `loom.auth-ui-target-open`, `loom.auth-ui-unsupported-framework` · **Docs:** [`../auth.md`](../auth.md), [`../tenancy.md`](../tenancy.md)
+> **Grammar:** `UserBlock` / `UserField` / `UserFieldName`, `AuthBlock`, `OidcConfig`, `AuthConfigValue`, `ClaimsMap` / `ClaimEntry`, `Enforcement`, `AuthMode`, `PermissionsBlock` / `PermissionDecl`, `PolicyDecl` / `PolicyReadRule` / `PolicyVerb` / `ReadLevel`, `RequiresStmt`, `RequiresProp`, `SensitivityClause`, `Property`'s `mask unless`, `TenancyBlock` · **Validators:** `loom.auth-without-user`, `loom.auth-no-user-block`, `loom.duplicate-auth-block`, `loom.duplicate-user-block`, `loom.user-duplicate-field`, `loom.auth-unknown-provider`, `loom.auth-missing-issuer`, `loom.auth-missing-client-id`, `loom.auth-unknown-claim-field`, `loom.duplicate-permission`, `loom.unknown-permission`, `loom.permission-implies-self`, `loom.permission-implies-unknown`, `loom.policy-*`, `loom.field-mask-*`, `loom.currentuser-not-in-request-scope`, `loom.default-deny-ungated`, `loom.audit-history-ungated`, `loom.policy-read-gate-not-current-user`, `loom.projection-gate-not-current-user`, `loom.workflow-gate-not-current-user`, `loom.workflow-currentuser-find`, `loom.guard-principal-without-auth`, `loom.stamp-principal-without-auth`, `loom.current-user-needs-auth-ui`, `loom.auth-ui-misplaced`, `loom.deployable-clause-misplaced`, `loom.auth-ui-missing`, `loom.auth-ui-target-open`, `loom.auth-ui-unsupported-framework` · **Docs:** [`../auth.md`](../auth.md), [`../tenancy.md`](../tenancy.md)
 
 All five backends emit auth files. The middleware, verifier seam, `requires`→403 mapping, `permissions.<name>` lowering, the `policy { … }` rules and `mask unless` redaction are structurally identical across them — the divergence is host-language syntax and, for Elixir, the topology (a plug plus context-function guards rather than route-level throws). The frontends consume only the session probe; the `auth: ui` page gate is covered in [UI pages](15-ui-pages-structure.md) and [`../auth.md`](../auth.md#ui-gate--page--requires-expr-).
 
@@ -15,7 +15,6 @@ system Helpdesk {
   auth {
     provider: keycloak
     oidc { issuer: env("OIDC_ISSUER")  clientId: "helpdesk-web"  clientSecret: env("OIDC_CLIENT_SECRET")  scopes: ["openid", "profile"] }
-    sessions: cookie
     enforcement: opt
     claims: { role: "realm_access.roles", permissions: "resource_access.helpdesk.roles" }
   }
@@ -213,14 +212,13 @@ if bypass_path?(conn.request_path), do: conn, else:
     Two ways to turn it on, and the env one needs no regeneration: **`OIDC_AUDIENCE` in the deploy environment** (it supplies an audience when the model declares none, and overrides the declared value when it does — every backend reads it), or **`audience: env("OIDC_AUDIENCE")`** in the `oidc { … }` block. An empty value (`OIDC_AUDIENCE=""`, or unset) skips the check only when the model declares no `audience:`; under a declared one it **rejects every token** (fail closed).
 
     It is **not** defaulted to `clientId`, because the generator's own Keycloak realm mints access tokens with `aud: account` unless an audience mapper is configured — the default would break the shipped demo. See [`../auth.md`](../auth.md#token-audience-aud).
-- `sessions: cookie | jwt` (default `cookie`), `enforcement: denyByDefault | opt` (default `denyByDefault` — an `auth` block that names no `enforcement:` is deny-by-default; write `enforcement: opt` for the opt-in posture — see [`requires`](#requires--the-authorization-gate-http-403)).
+- `enforcement: denyByDefault | opt` (default `denyByDefault` — an `auth` block that names no `enforcement:` is deny-by-default; write `enforcement: opt` for the opt-in posture — see [`requires`](#requires--the-authorization-gate-http-403)).
 - `claims: { field: "dotted.claim.path" }` — maps an IdP claim path onto a `user` field; an unknown target field is `loom.auth-unknown-claim-field`.
 
 ```ddd
 auth {
   provider: keycloak
   oidc { issuer: env("OIDC_ISSUER")  clientId: "helpdesk-web"  clientSecret: env("OIDC_CLIENT_SECRET")  scopes: ["openid", "profile"] }
-  sessions: cookie
   claims: { role: "realm_access.roles", permissions: "resource_access.helpdesk.roles" }
 }
 ```

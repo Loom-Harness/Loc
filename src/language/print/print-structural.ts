@@ -398,7 +398,6 @@ function printAuthBlock(node: AuthBlock): string {
     if (o.scopes.length) oidcItems.push(`scopes: [${o.scopes.map(quote).join(", ")}]`);
     items.push(block("oidc", () => oidcItems));
   }
-  if (node.sessions) items.push(`sessions: ${node.sessions}`);
   if (node.claims) {
     // ClaimsMap entries are comma-separated in the grammar (`(',' entry)*`),
     // so join with `,\n` — a bare newline fails to re-parse with 2+ claims.
@@ -488,7 +487,6 @@ function printConnectionSource(node: import("../generated/ast.js").ConnectionSou
 function printApi(node: Api): string {
   const head = `api ${node.name}${printHeader(node.header)}`;
   const items: string[] = [];
-  if (node.urlStyle) items.push(`urlStyle: ${node.urlStyle}`);
   for (const s of node.statuses ?? []) items.push(`httpStatus ${s.error} -> ${s.code}`);
   // Explicit transport bindings (unfoldable-api-derivation.md, Layer 4):
   //   route POST "/orders" send Ordering.PlaceOrder

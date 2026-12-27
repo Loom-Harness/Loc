@@ -8,12 +8,6 @@
 // (what the served spec claims) render from `deriveAggregateOperations`; this
 // suite scrapes both and holds them to the derivation, so a renderer defect on
 // either side fails here.
-//
-// The fixture runs under `urlStyle: resource`, which pins the java-only fix
-// this slice shipped: java was the only backend ignoring `routeSlug`, so a
-// resource-styled op mounted at `/{id}/cancel` while the other four (and
-// every generated client) used `/{id}/cancels`.  With the fixture styled,
-// a regression to `snake(op.name)` breaks the mount-set equality below.
 
 import { describe, expect, it } from "vitest";
 import type { BoundedContextIR, LoomModel } from "../../../src/ir/types/loom-ir.js";
@@ -38,7 +32,7 @@ system P {
       policy { read Order requires currentUser.role == admin }
     }
   }
-  api SalesApi has routes(of: D) { urlStyle: resource }
+  api SalesApi has routes(of: D)
   user { id: string  role: string }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }

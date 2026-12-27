@@ -112,6 +112,43 @@ const SPA_MISSING_UI: Record<string, (d: Deployable, accept: ValidationAcceptor)
     }),
 };
 
+/** Whether a backend deployable serves no page at all: its platform has no ui,
+ *  or renders one only when a `ui:` / `hosts:` clause binds it. */
+function rendersNoUi(d: Deployable, hasUiBinding: boolean): boolean {
+  return (
+    !hasUiBinding &&
+    !isFrontendPlatform(d.platform) &&
+    (!platformMountsUi(d.platform) || factsFor(d.platform)?.rendersUiOnlyWhenBound === true)
+  );
+}
+
+function misplaced(
+  node: Deployable,
+  property: "auth" | "contextRefs" | "design" | "favicon" | "origins",
+  message: string,
+  accept: ValidationAcceptor,
+): void {
+  accept("error", message, { node, property, code: "loom.deployable-clause-misplaced" });
+}
+
+/** `design:` and `favicon:` style the pages of the ui a deployable renders.  A
+ *  gateway's own clause list refuses them there. */
+function checkUiOnlyClauses(
+  d: Deployable,
+  hasUiBinding: boolean,
+  accept: ValidationAcceptor,
+): void {
+  if (!rendersNoUi(d, hasUiBinding) || isGatewayPlatform(d.platform)) return;
+  for (const clause of ["design", "favicon"] as const)
+    if (d[clause] !== undefined)
+      misplaced(
+        d,
+        clause,
+        diagMessage("loom.deployable-clause-misplaced", { name: d.name, clause }),
+        accept,
+      );
+}
+
 export function checkDeployable(
   d: Deployable,
   siblings: Deployable[],
@@ -208,6 +245,20 @@ export function checkDeployable(
 
   // Frontend platforms (`web`, `feliz`, `flutter`).
   if (isFrontendPlatform(d.platform)) {
+    if (d.contextRefs.length > 0)
+      misplaced(
+        d,
+        "contextRefs",
+        diagMessage("loom.deployable-clause-misplaced#contexts", { name: d.name }),
+        accept,
+      );
+    if (d.origins.length > 0)
+      misplaced(
+        d,
+        "origins",
+        diagMessage("loom.deployable-clause-misplaced#origins", { name: d.name }),
+        accept,
+      );
     const target = d.targets?.ref;
     if (!target) {
       accept("error", diagMessage("loom.frontend-targets-missing", { name: d.name }), {
@@ -241,25 +292,23 @@ export function checkDeployable(
     }
     // Without the guard there is no sign-in at all, and nothing else says why
     // the app's calls are refused.
-    if (d.auth !== "ui" && target.auth === "required") {
+    if (d.auth === "required") {
+      misplaced(
+        d,
+        "auth",
+        diagMessage("loom.deployable-clause-misplaced#auth", { name: d.name }),
+        accept,
+      );
+    } else if (d.auth !== "ui" && target.auth === "required") {
       accept(
         "warning",
         diagMessage("loom.auth-ui-missing", { name: d.name, targetName: target.name }),
         { node: d, property: "name", code: "loom.auth-ui-missing" },
       );
     }
-    if ((d.contextRefs ?? []).length > 0) {
-      accept(
-        "warning",
-        diagMessage("loom.frontend-contexts-ignored", {
-          name: d.name,
-          targetName: target.name,
-        }),
-        { node: d, property: "contextRefs", code: "loom.frontend-contexts-ignored" },
-      );
-    }
     void siblings;
   } else {
+    checkUiOnlyClauses(d, hasUiBinding, accept);
     if (d.targets) {
       accept(
         "error",
@@ -435,9 +484,8 @@ function reportUnknownDesignPack(d: Deployable, design: string, accept: Validati
  *       so it can't read the custom pack's `pack.json` to check the
  *       format; the warning surfaces the unchecked surface so a
  *       typo still gets attention.
- *    3. `design:` set on a deployable with no UI mount and on a
- *       platform that doesn't render UI either → warning that the
- *       value is dropped at lowering and has no effect. */
+ *    3. `design:` set on a deployable that renders no ui → refused by
+ *       `checkUiOnlyClauses`, with `favicon:`. */
 export function checkDeployableDesignPack(
   d: Deployable,
   hasUiBinding: boolean,
@@ -448,30 +496,8 @@ export function checkDeployableDesignPack(
     reportDesignRequired(d, hasUiBinding, explicitFramework, accept);
     return;
   }
-  // Case 3 — design set on a non-UI deployable.  Lowering in
-  // `src/ir/lower/lower.ts` (the `qualifyDesign` call ~line 762)
-  // silently drops `design` for deployables that render no ui
-  // (neither a frontend nor a Phoenix LiveView mount), so a hono+design or dotnet+design (no `ui:`)
-  // combination silently does nothing today.  Warn before the
-  // silent drop costs the user a debugging session.
-  if (!hasUiBinding && !platformMountsUi(d.platform)) {
-    // The value is inert here, but a bare name that is no built-in pack is
-    // still a wrong name, not just an unused one.
-    if (parseBuiltinDesignRef(d.design) == null && !designIsQuoted(d)) {
-      reportUnknownDesignPack(d, d.design, accept);
-      return;
-    }
-    accept(
-      "warning",
-      diagMessage("loom.design-pack-ignored", {
-        design: d.design,
-        name: d.name,
-        platform: d.platform,
-      }),
-      { node: d, property: "design", code: "loom.design-pack-ignored" },
-    );
-    return;
-  }
+  // Case 3 — a deployable that renders no ui (`checkUiOnlyClauses` refuses it).
+  if (rendersNoUi(d, hasUiBinding)) return;
   const framework = explicitFramework ?? expectedFrameworkFor(d.platform, hasUiBinding);
   // Feliz has no component-library pack: its `design:` slot selects a daisyUI
   // THEME (`data-theme`), not a pack family.  Validate against the built-in
@@ -506,11 +532,11 @@ export function checkDeployableDesignPack(
   // Warning, not error, on the Case-3 precedent above: the value is inert, not
   // wrong, and the `.ddd` still generates.
   if (designSlot === "inert") {
-    accept(
-      "warning",
-      diagMessage("loom.design-pack-ignored#flutter", { design: d.design, name: d.name }),
-      { node: d, property: "design", code: "loom.design-pack-ignored" },
-    );
+    accept("warning", diagMessage("loom.design-pack-ignored", { design: d.design, name: d.name }), {
+      node: d,
+      property: "design",
+      code: "loom.design-pack-ignored",
+    });
     return;
   }
   const expectedFormat = expectedPackFormatFor(framework);

@@ -95,9 +95,7 @@ const NO_READER_DEBT: Readonly<Record<string, string>> = {
   readonly: "#4636",
   resourceInterfaces: "#4636",
   rootEnums: "#4636",
-  sessions: "#4636",
   testCaseId: "#4636",
-  urlStyle: "#4636",
   verifiesTestCase: "#4636",
 };
 

@@ -25,7 +25,7 @@ import { REPO_ROOT } from "../../_helpers/ddd-corpus.js";
 
 const SHIPPED: Record<string, string[] | null> = {
   ActionIR: ["body", "name", "params"],
-  ApiIR: ["errorStatuses", "name", "routes", "sourceModule", "urlStyle"],
+  ApiIR: ["errorStatuses", "name", "routes", "sourceModule"],
   ApiOperationParamIR: ["location", "name", "type"],
   ComponentIR: ["actions", "body", "derived", "extern", "externPath", "name", "params", "state"],
   ContractAggregate: ["context", "createRequest", "display", "history", "name", "parts"],

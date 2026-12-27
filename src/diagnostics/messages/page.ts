@@ -28,6 +28,13 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.page-metadata-misplaced": (p: {
+    ui: unknown;
+    page: unknown;
+    keys: unknown;
+    landing: unknown;
+  }) =>
+    `ui '${p.ui}': ${p.page} sets ${p.keys}, but the app has one 'index.html', and it takes them from the landing page (${p.landing}). Write them there, or remove them.`,
   "loom.page-unlinked": (p: { page: unknown; route: unknown }) =>
     `Page '${p.page}' (${p.route}) is unlinked: no menu entry or link points to it. ` +
     'It still builds; link it from the frame\'s `nav:` (`NavLink { Page() }`, for a page without parameters) or from a page (`Anchor { "Open", to: Page(…) }`), or reach it by URL on purpose.',
@@ -58,17 +65,9 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/deployable.ts
   // ----------------------------------------------------------------------
-  "loom.design-pack-ignored": (p: { design: unknown; name: unknown; platform: unknown }) =>
-    `Design pack '${p.design}' set on deployable '${p.name}' (platform '${p.platform}' has no UI mount) — value is ignored at generation.`,
-  // Same code, different reason.  The bare entry above is the no-UI-mount case;
-  // Flutter DOES mount a UI, so that wording would be false for it — but the
-  // outcome is the same one the user needs to hear (the value is dropped), so
-  // it stays one code and splits only the message.
-  "loom.design-pack-ignored#flutter": (p: { design: unknown; name: unknown }) =>
-    `Design '${p.design}' on Flutter deployable '${p.name}' has no effect. ` +
-    `Flutter has no design-pack menu — it renders Material 3 widgets ` +
-    `procedurally, so 'design:' is dropped at lowering and the generated ` +
-    `project is identical without it. Remove the 'design:' line.`,
+  "loom.design-pack-ignored": (p: { design: unknown; name: unknown }) =>
+    `Design '${p.design}' on Flutter deployable '${p.name}' has no effect: ` +
+    `Flutter renders Material 3 widgets and takes no design pack. Remove the 'design:' line.`,
   // The theme is QUOTED: a bare `design: light` is a parse error.
   "loom.design-theme-unknown": (p: {
     design: unknown;

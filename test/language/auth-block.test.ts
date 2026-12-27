@@ -50,7 +50,6 @@ describe("auth block — parsing & lowering", () => {
           issuer: env("OIDC_ISSUER")
           clientId: env("OIDC_CLIENT_ID")
         }
-        sessions: cookie
         claims: { role: "realm_access.roles", email: "email" }
         enforcement: denyByDefault
       }`),
@@ -62,7 +61,6 @@ describe("auth block — parsing & lowering", () => {
     expect(auth.provider).toBe("keycloak");
     expect(auth.oidc.issuer).toEqual({ kind: "env", env: "OIDC_ISSUER" });
     expect(auth.oidc.clientId).toEqual({ kind: "env", env: "OIDC_CLIENT_ID" });
-    expect(auth.sessions).toBe("cookie");
     expect(auth.enforcement).toBe("denyByDefault");
     expect(auth.claims).toEqual([
       { field: "role", path: "realm_access.roles" },
@@ -84,7 +82,6 @@ describe("auth block — parsing & lowering", () => {
     expect(auth.oidc.issuer).toEqual({ kind: "literal", value: "https://accounts.google.com" });
     // defaults: sessions=cookie, enforcement=denyByDefault (the language
     // default since M-T3.1; it was `opt`)
-    expect(auth.sessions).toBe("cookie");
     expect(auth.enforcement).toBe("denyByDefault");
   });
 

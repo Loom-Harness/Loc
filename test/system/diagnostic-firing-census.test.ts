@@ -1727,7 +1727,8 @@ system P {
     { ui: true },
   ),
   "loom.design-pack-ignored": topology(
-    "deployable api2 { platform: node contexts: [Orders] dataSources: [st] design: shadcn port: 3002  serves: none }",
+    'deployable web { platform: flutter targets: api ui: PhoneApp design: shadcn port: 3001 }  ui PhoneApp { framework: flutter  page Home { route: "/"  body: Text { "h" } } }',
+    { ui: true },
   ),
   // Driven with the CLI's disk-backed pack reader (see FIXTURE_HOST_OPTIONS):
   // the path names no directory, so the pack has no `pack.json`.
@@ -2478,9 +2479,6 @@ system P {
   "loom.frame-subframe-value": uiMembers("area A { subframe: none }"),
   "loom.frame-subframe-with-frame": uiMembers("area A { frame: none  subframe: Subframe { } }"),
   "loom.frame-value": uiMembers('frame: Text { "x" }'),
-  "loom.frontend-contexts-ignored": topology(
-    "deployable web { platform: web design: shadcn targets: api contexts: [Orders] port: 3001 }",
-  ),
 
   // A `component` param whose declared type the shared TypeScript prop layer
   // has no spelling for.  This USED to be `amount: money` — wave C2 packet 2k

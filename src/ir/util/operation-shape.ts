@@ -240,7 +240,7 @@ export function commandOperation(
   // A write that addresses a row passes the by-id read's gate first, on a
   // backend that orders reads before writes.
   const writesReadGated = statuses?.readsBeforeWrites === true && byId?.requires !== undefined;
-  const slug = snake(op.routeSlug ?? op.name);
+  const slug = snake(op.name);
 
   return shape(
     agg,
@@ -281,7 +281,7 @@ export function gateProbeOperation(
   const base = aggregateBase(agg.name);
   const resolveStatus = statusResolver(statuses);
   const byId = byIdRouteFind(repo);
-  const slug = snake(op.routeSlug ?? op.name);
+  const slug = snake(op.name);
 
   return shape(
     agg,

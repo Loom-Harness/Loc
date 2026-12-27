@@ -47,7 +47,7 @@ system Sys {
   subdomain Sales { context Sales has handlers { aggregate Order is optimisticallyConcurrent { name: string } } }
   storage pg    { type: postgres }
   storage files { type: s3,       config: { bucket: "app-files" } }
-  storage bus   { type: rabbitmq, config: { vhost: "/" } }
+  storage bus   { type: rabbitmq }
   storage cache { type: redis }
   resource salesState { for: Sales, kind: state,       use: pg }
   resource salesFiles { for: Sales, kind: objectStore, use: files }

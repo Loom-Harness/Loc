@@ -141,7 +141,13 @@ export const ROWS_A: Record<string, SlotRow> = {
   },
   "Deployable.design": {
     resolves: "loom.design-pack-unknown",
-    fixture: fx(deployed().replace("platform: node", "platform: node design: ghost"), "ghost"),
+    fixture: fx(
+      deployed().replace(
+        "deployable api",
+        'ui W { page Home { route: "/" body: Text { "h" } } }  deployable web { platform: web targets: api ui: W design: ghost }  deployable api',
+      ),
+      "ghost",
+    ),
   },
   "Deployable.favicon": {
     free: "a path to an image beside the .ddd, copied at generate time; a path is not a declared name",

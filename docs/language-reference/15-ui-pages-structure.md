@@ -97,7 +97,7 @@ export default function Home() {
 
 (User-visible strings route through the `t()` catalog — see [the i18n translator workflow](../tools.md#i18n-translator-workflow-ddd-i18n).)
 
-Other `PageProp`s: `title:` (an expression, so it may interpolate), `requires <expr>` (auth gate — renders a client-side `<Forbidden/>` guard on `auth: ui` frontends; see [`../auth.md`](../auth.md)), `state { … }` / `derived` / `action` (below), and the SEO props `description:` / `ogImage:` / `canonical:` (plain string literals, projected into `index.html`).
+Other `PageProp`s: `title:` (an expression, so it may interpolate), `requires <expr>` (auth gate — renders a client-side `<Forbidden/>` guard on `auth: ui` frontends; see [`../auth.md`](../auth.md)), `state { … }` / `derived` / `action` (below), and the SEO props `description:` / `ogImage:` / `canonical:` (plain string literals).  The app is one `index.html`, so these three belong to its landing page, the one at `/` or else the first page; on another page they are `loom.page-metadata-misplaced`.
 
 **Route parameters.** `route:` takes a `STRING` that starts with `/` and writes a parameter as a whole part, `/:id` (`loom.page-route-invalid`). Every declared parameter is in the route, and where a page calls its api (React with `shadcn`) every part of the route is declared (`loom.page-route-params`); declared parameters (`page OrderConsole(customerId: string)`) type the framework's route-param hook, and every declared name the body references is destructured from it. `id` is magic: a `/…/:id` route binds `id` (and instance-op effects and `OperationForm` resolve against it) even when the page declares no parameter list.
 

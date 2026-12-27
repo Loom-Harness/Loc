@@ -84,9 +84,6 @@ export function buildOperationSpec(
   return {
     name: op.name,
     requestName: `${operationNameOf(ctx.payloads, agg, op.name)}Request`,
-    // URL segment from routeSlug (D-URLSTYLE); name stays the verb
-    // for the C# action method + command type.
-    routeSlug: op.routeSlug,
     cmdArgs: operationCommandArgs(op, ctx, ns),
     // Wire-shape key set for --trace's wire_in line.  Param names
     // are lowerCamel in the IR — same form the JSON wire uses

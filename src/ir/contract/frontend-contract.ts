@@ -455,7 +455,6 @@ const projectionRule = record<ContractProjection>("ContractProjection", {
 const apiRule = record<ApiIR>("ApiIR", {
   name: keep,
   sourceModule: keep,
-  urlStyle: keep,
   errorStatuses: (v) => ({ ...(v as Record<string, number>) }),
   routeStatuses: drop,
   baseReadSlots: drop,

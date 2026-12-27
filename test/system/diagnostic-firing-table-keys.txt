@@ -178,7 +178,6 @@ loom.frame-subframe-ui
 loom.frame-subframe-value
 loom.frame-subframe-with-frame
 loom.frame-value
-loom.frontend-contexts-ignored
 loom.frontend-prop-type-unsupported
 loom.frontend-targets-invalid
 loom.frontend-targets-missing

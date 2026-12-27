@@ -248,7 +248,6 @@ AuthBlock:
         (
             ('provider' ':' provider=ID ','?)
           | ('oidc' oidc=OidcConfig ','?)
-          | ('sessions' ':' sessions=SessionMode ','?)
           | ('claims' ':' claims=ClaimsMap ','?)
           | ('enforcement' ':' enforcement=Enforcement ','?)
         )*
@@ -282,9 +281,6 @@ ClaimsMap:
 // admissible.
 ClaimEntry:
     field=LooseName ':' path=STRING;
-
-SessionMode returns string:
-    Word;
 
 Enforcement returns string:
     Word;
@@ -703,8 +699,7 @@ Api:
     'api' name=ID header=DeclHeader?
         ('{'
             (
-                ('urlStyle' ':' urlStyle=('literal' | 'resource') ','?)
-              | (statuses+=ApiStatus ','?)
+                (statuses+=ApiStatus ','?)
               | (routes+=Route ','?)
             )*
         '}')?;
@@ -2453,11 +2448,11 @@ SoftKeywordsExceptSort returns string:
       | 'readonly'     | 'reply'
        | 'requirement' | 'resource' | 'response' | 'retention'
       | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'seed' | 'select'
-      | 'send' | 'sensitive' | 'sensitivity'  | 'serves' | 'service' | 'sessions' | 'share'
+      | 'send' | 'sensitive' | 'sensitivity'  | 'serves' | 'service' | 'share'
       | 'shape'   | 'slot' 
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
       | 'subdomain'  | 'tablePrefix' | 'targets' | 'term' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
-      | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'updated' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user' | 'using'
+      | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'updated' | 'ui' | 'unchecked' | 'use' | 'user' | 'using'
  | 'valueObject' | 'verifies'   | 'workflow' | 'write'
       | 'enum' | 'import' | 'extends' | 'system' | 'aggregate' | 'web'
       | 'step' | 'undo' | 'final' | 'version';

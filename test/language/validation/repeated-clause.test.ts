@@ -26,7 +26,6 @@ const ROWS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   AuthBlock: {
     provider: inSystem("auth { provider: keycloak  provider: okta }"),
     oidc: inSystem(`auth { oidc { issuer: "a" }  oidc { issuer: "b" } }`),
-    sessions: inSystem("auth { sessions: cookie  sessions: cookie }"),
     claims: inSystem(`auth { claims: { a: "x" }  claims: { b: "y" } }`),
     enforcement: inSystem("auth { enforcement: opt  enforcement: denyByDefault }"),
   },
@@ -71,7 +70,6 @@ const ROWS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     index: resource("index: [A.n]"),
     config: resource(`config: { a: "b" }`),
   },
-  Api: { urlStyle: inSystem("api P { urlStyle: literal  urlStyle: resource }") },
   Storage: {
     type: storage("type: postgres"),
     instance: storage("instance: a"),

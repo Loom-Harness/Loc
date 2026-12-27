@@ -789,32 +789,6 @@ export class DddValidator {
         });
       }
     }
-    // urlStyle conflict: a subdomain surfaced by two apis with
-    // different `urlStyle` makes its aggregates' route slugs
-    // ambiguous.  Enrichment takes the first-declared style; warn on
-    // the rest so the conflict is visible (D-URLSTYLE).
-    const urlStyleBySubdomain = new Map<string, "literal" | "resource">();
-    for (const api of apis) {
-      const sub = apiCoveredSubdomainName(api);
-      if (!sub) continue;
-      const style: "literal" | "resource" = api.urlStyle === "resource" ? "resource" : "literal";
-      const prior = urlStyleBySubdomain.get(sub);
-      if (prior === undefined) {
-        urlStyleBySubdomain.set(sub, style);
-      } else if (prior !== style) {
-        localOnly(
-          "warning",
-          diagMessage("loom.subdomain-conflicting-urlstyle", {
-            name: api.name,
-            style,
-            sub,
-            prior,
-          }),
-          { node: api, property: "urlStyle", code: "loom.subdomain-conflicting-urlstyle" },
-        );
-      }
-    }
-
     // Storage declaration checks.
     //   - Names unique within the system.
     //   - Type is a registered sourceType (`checkStorageType`).

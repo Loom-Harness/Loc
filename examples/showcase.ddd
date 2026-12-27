@@ -101,7 +101,6 @@ system DevPlatform {
             audience: "loom-api"
             scopes: ["openid", "profile"]
         }
-        sessions: jwt
         claims: {
             role: "role",
             permissions: "realm_access.roles"
@@ -719,14 +718,10 @@ system DevPlatform {
             }
         }
 
-        // Kitchen-sink page — the remaining walker primitives + the page
-        // metadata props (description / ogImage / canonical) + Sticky.
+        // Kitchen-sink page — the remaining walker primitives + Sticky.
         page Kitchen(id: Project id) {
             route: "/kitchen/:id"
             title: "Kitchen sink"
-            description: "Every remaining primitive on one page"
-            ogImage: "/og-kitchen.png"
-            canonical: "https://console.example.com/kitchen"
             state {
                 notes: string = ""
                 vis: string = "Private"
@@ -817,7 +812,7 @@ system DevPlatform {
         targets: api
         ui: Console { ProjectsApi: api, DeliveryApi: api }
         port: 3001
-        auth: required
+        auth: ui
         design: shadcn
     }
 
