@@ -18,19 +18,25 @@ import {
   tsMoneyIntegerDigits,
 } from "../../../src/generator/typescript/codec-spelling.js";
 import { moneyWire } from "../../../src/ir/enrich/codec.js";
-import type { TypeIR } from "../../../src/ir/types/loom-ir.js";
+import type { PrimitiveName, TypeIR } from "../../../src/ir/types/loom-ir.js";
+
+const prim = (name: PrimitiveName) => ({ kind: "primitive", name }) as const;
 
 describe("drizzle columns", () => {
   it("spells each scalar column as the schema emitter always has", () => {
     expect(spellMarkers(drizzleScalarColumn(prim("int"), "n"))).toBe('integer("n")');
-    expect(spellMarkers(drizzleScalarColumn(prim("long"), "n"))).toBe('bigint("n", { mode: "number" })');
+    expect(spellMarkers(drizzleScalarColumn(prim("long"), "n"))).toBe(
+      'bigint("n", { mode: "number" })',
+    );
     expect(spellMarkers(drizzleScalarColumn(prim("decimal"), "n"))).toBe('numeric("n")');
     expect(spellMarkers(drizzleScalarColumn(prim("money"), "n"))).toBe(
       'numeric("n", { precision: 19, scale: 4 })',
     );
     expect(spellMarkers(drizzleScalarColumn(prim("string"), "n"))).toBe('text("n")');
     expect(spellMarkers(drizzleScalarColumn(prim("bool"), "n"))).toBe('boolean("n")');
-    expect(spellMarkers(drizzleScalarColumn(prim("date"), "n"))).toBe('date("n", { mode: "string" })');
+    expect(spellMarkers(drizzleScalarColumn(prim("date"), "n"))).toBe(
+      'date("n", { mode: "string" })',
+    );
     expect(spellMarkers(drizzleScalarColumn(prim("datetime"), "n"))).toBe(
       'timestamp("n", { withTimezone: true })',
     );
@@ -46,25 +52,25 @@ describe("drizzle columns", () => {
 
 describe("MikroORM scalars", () => {
   it("maps each scalar as the entity emitter always has", () => {
-    expect(mikroScalar("int")).toEqual({ mikro: "integer", ts: "number" });
-    expect(mikroScalar("long")).toEqual({ mikro: "bigint", ts: "number" });
-    expect(mikroScalar("decimal")).toEqual({
+    expect(mikroScalar(prim("int"))).toEqual({ mikro: "integer", ts: "number" });
+    expect(mikroScalar(prim("long"))).toEqual({ mikro: "bigint", ts: "number" });
+    expect(mikroScalar(prim("decimal"))).toEqual({
       mikro: "decimal",
       ts: "string",
       columnType: "numeric",
     });
-    expect(mikroScalar("money")).toEqual({
+    expect(mikroScalar(prim("money"))).toEqual({
       mikro: "decimal",
       ts: "string",
       columnType: "numeric(19,4)",
     });
-    expect(mikroScalar("bool")).toEqual({ mikro: "boolean", ts: "boolean" });
-    expect(mikroScalar("date")).toEqual({ mikro: "date", ts: "string" });
-    expect(mikroScalar("datetime")).toEqual({ mikro: "datetime", ts: "Date" });
-    expect(mikroScalar("guid")).toEqual({ mikro: "uuid", ts: "string" });
-    expect(mikroScalar("json")).toEqual({ mikro: "json", ts: "unknown" });
-    expect(mikroScalar("string")).toEqual({ mikro: "string", ts: "string" });
-    expect(mikroScalar("File")).toEqual({ mikro: "json", ts: "unknown" });
+    expect(mikroScalar(prim("bool"))).toEqual({ mikro: "boolean", ts: "boolean" });
+    expect(mikroScalar(prim("date"))).toEqual({ mikro: "date", ts: "string" });
+    expect(mikroScalar(prim("datetime"))).toEqual({ mikro: "datetime", ts: "Date" });
+    expect(mikroScalar(prim("guid"))).toEqual({ mikro: "uuid", ts: "string" });
+    expect(mikroScalar(prim("json"))).toEqual({ mikro: "json", ts: "unknown" });
+    expect(mikroScalar(prim("string"))).toEqual({ mikro: "string", ts: "string" });
+    expect(mikroScalar(prim("File"))).toEqual({ mikro: "json", ts: "unknown" });
   });
 });
 
