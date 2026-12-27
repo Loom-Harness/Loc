@@ -12,26 +12,15 @@
 // the part itself, with the id the body may have read off it, and a later one a
 // copy.
 
-import { LIST_PLUS_ITEM, PART_COPY, PART_GET } from "../../util/collection-ops.js";
-import { exprKey } from "../enrich/mask-flow.js";
+import { LIST_PLUS_ITEM, PART_COPY } from "../../util/collection-ops.js";
 import type { AggregateIR, ExprIR, PathIR, StmtIR, TypeIR } from "../types/loom-ir.js";
 import { walkStmtExprsDeep } from "../util/walk.js";
+import { heldWrites } from "./lost-parts.js";
+import { letOf, sourceOf, writtenPlace } from "./part-places.js";
 import { partWritesOf, partWritingBodies, selectsPartById } from "./part-writes.js";
 
 type Host = Pick<AggregateIR, "parts" | "operations" | "creates" | "appliers"> &
   Partial<Pick<AggregateIR, "functions">>;
-
-/** Collection ops whose answer is elements of the receiver. */
-const KEEPS_ELEMENTS: ReadonlySet<string> = new Set([
-  "where",
-  "first",
-  "firstOrNull",
-  "sortBy",
-  "distinct",
-  "take",
-  "skip",
-  PART_GET,
-]);
 
 /** The part `t` is, or is a list of. */
 function partOf(t: TypeIR | undefined): string | undefined {
@@ -63,15 +52,23 @@ interface Scope {
   lets: ReadonlyMap<string, ExprIR>;
   /** The `let`s that hold a part the body built and has not stored yet. */
   fresh: Set<string>;
+  /** The reference a write goes through, where its part may have left (`heldWrites`). */
+  held: ReadonlyMap<StmtIR, ExprIR>;
 }
 
 /** `stmts`, with a copy (`PART_COPY`) of each stored part a statement puts in
- *  another place. */
+ *  another place, and a check (`PART_HELD`) where a write may reach a part that has left. */
 export function withPartCopies(agg: Host, stmts: readonly StmtIR[]): StmtIR[] {
   const changeable = changeableParts(agg);
   return changeable.size === 0
     ? [...stmts]
-    : inBody(stmts, { agg, changeable, lets: new Map(), fresh: new Set() });
+    : inBody(stmts, {
+        agg,
+        changeable,
+        lets: new Map(),
+        fresh: new Set(),
+        held: heldWrites(agg, stmts),
+      });
 }
 
 /** The parts some body copies, and the parts those hold. */
@@ -108,6 +105,11 @@ function inBody(stmts: readonly StmtIR[], outer: Scope): StmtIR[] {
     for (const name of before) if (left.some((f) => !f.has(name))) scope.fresh.delete(name);
     return out;
   };
+  const targetOf = (s: Extract<StmtIR, { target: PathIR }>): PathIR => {
+    const ref = scope.held.get(s);
+    const { into } = s.target;
+    return ref && into ? { ...s.target, into: { ...into, ref } } : s.target;
+  };
   return stmts.map((s): StmtIR => {
     switch (s.kind) {
       case "let":
@@ -116,10 +118,14 @@ function inBody(stmts: readonly StmtIR[], outer: Scope): StmtIR[] {
         else scope.fresh.delete(s.name);
         return s;
       case "assign":
-        return { ...s, value: owned(s.value, writtenPlace(s.target), scope) };
+        return {
+          ...s,
+          target: targetOf(s),
+          value: owned(s.value, writtenPlace(s.target), scope),
+        };
       // An item added to the list it is in stands there twice.
       case "add":
-        return { ...s, value: owned(s.value, "", scope) };
+        return { ...s, target: targetOf(s), value: owned(s.value, "", scope) };
       case "if": {
         const [thenBody, elseBody] = branches(s.thenBody, s.elseBody);
         return { ...s, thenBody: thenBody!, ...(elseBody ? { elseBody } : {}) };
@@ -133,12 +139,13 @@ function inBody(stmts: readonly StmtIR[], outer: Scope): StmtIR[] {
           ...(elseBody ? { elseBody } : {}),
         };
       }
+      case "remove":
+        return { ...s, target: targetOf(s) };
       case "append":
       case "call":
       case "emit":
       case "expression":
       case "precondition":
-      case "remove":
       case "requires":
       case "return":
         return s;
@@ -148,40 +155,6 @@ function inBody(stmts: readonly StmtIR[], outer: Scope): StmtIR[] {
       }
     }
   });
-}
-
-/** The containment a statement writes, as the expression that reads it. */
-export function writtenPlace({ into, segments }: PathIR): string {
-  return into ? `${exprKey(into.ref)}.${into.member}` : segments.join(".");
-}
-
-/** The containment `e` names by its path, in the spelling of `writtenPlace`. */
-export function readPlace(e: ExprIR): string | undefined {
-  if (e.kind === "paren") return readPlace(e.inner);
-  if (e.kind === "ref" && e.refKind === "this-prop") return e.name;
-  return e.kind === "member" ? `${exprKey(e.receiver)}.${e.member}` : undefined;
-}
-
-/** The containment `e` reads a part or a list of them out of, in the spelling
- *  of `writtenPlace`; undefined when that is not known. */
-export function sourceOf(e: ExprIR, lets: ReadonlyMap<string, ExprIR>): string | undefined {
-  switch (e.kind) {
-    case "paren":
-      return sourceOf(e.inner, lets);
-    case "ref": {
-      if (e.refKind === "this-prop") return e.name;
-      const bound = e.refKind === "let" ? lets.get(e.name) : undefined;
-      return bound && sourceOf(bound, lets);
-    }
-    case "member":
-      return `${exprKey(e.receiver)}.${e.member}`;
-    case "method-call":
-      return e.isCollectionOp && KEEPS_ELEMENTS.has(e.member)
-        ? sourceOf(e.receiver, lets)
-        : undefined;
-    default:
-      return undefined;
-  }
 }
 
 function typeOf(e: ExprIR): TypeIR | undefined {
@@ -233,14 +206,6 @@ function isBuilt(e: ExprIR, scope: Scope): boolean {
     default:
       return false;
   }
-}
-
-/** The `let` whose value `e` names, through any `let` that only renames it. */
-export function letOf(e: ExprIR, lets: ReadonlyMap<string, ExprIR>): string | undefined {
-  if (e.kind === "paren") return letOf(e.inner, lets);
-  if (e.kind !== "ref" || e.refKind !== "let") return undefined;
-  const bound = lets.get(e.name);
-  return (bound && letOf(bound, lets)) ?? e.name;
 }
 
 /** `e` as it is stored at `place`; at none (`""`), as a part of its own. */

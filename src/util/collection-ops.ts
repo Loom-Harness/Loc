@@ -116,6 +116,11 @@ export const PART_GET = "get";
  *  (`src/ir/plan/part-copies.ts`).  No spelling of the language. */
 export const PART_COPY = "partCopy";
 
+/** The IR's name for the check that a list still holds the part a write goes
+ *  through, on `list.partHeld(part, "<field>")` (`src/ir/plan/lost-parts.ts`).  No
+ *  spelling of the language. */
+export const PART_HELD = "partHeld";
+
 const BY_NAME = new Map(COLLECTION_OP_SIGNATURES.map((o) => [o.name, o]));
 
 export function isCollectionOp(name: string): boolean {

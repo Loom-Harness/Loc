@@ -4,14 +4,19 @@
 // A body that shows it is refused: the part was taken out by name, or the list or
 // part it stood in was replaced by something not made from it.  Taken out in one of
 // two branches counts, since the write after them is lost whenever that one ran.
-// What a body does not show (a `where` that leaves the part out, an operation it
-// calls) is the author's.
+//
+// What a body only allows (a `where` may leave the part out, an operation it calls
+// may remove it) is checked when it runs: the write then asks the list whether it
+// still holds the part, and fails when it does not.  The check stands at the write,
+// not at the end of the body, since a part may be written first and removed after.
 
-import type { ExprIR, PathIR, StmtIR } from "../types/loom-ir.js";
+import { PART_HELD } from "../../util/collection-ops.js";
+import type { AggregateIR, ExprIR, PathIR, StmtIR, TypeIR } from "../types/loom-ir.js";
 import { isPartGet } from "../util/collection-op-site.js";
 import { blockAlwaysReturns } from "../util/if-normal-form.js";
-import { walkExprDeep } from "../util/walk.js";
-import { letOf, readPlace, sourceOf, writtenPlace } from "./part-copies.js";
+import { mapExprChildren, walkExprDeep, walkStmtChildren, walkStmtsDeep } from "../util/walk.js";
+import { letOf, readPlace, sourceOf, writtenPlace } from "./part-places.js";
+import { partWritingBodies } from "./part-writes.js";
 
 export interface LostPartWrite {
   write: StmtIR;
@@ -20,41 +25,123 @@ export interface LostPartWrite {
   member: string;
 }
 
+type Host = Pick<AggregateIR, "operations">;
+
 interface Scope {
   lets: Map<string, ExprIR>;
   /** The locals whose part has left. */
   gone: Set<string>;
+  /** The locals whose part may have. */
+  doubted: Set<string>;
 }
 
-export function lostPartWrites(body: readonly StmtIR[]): LostPartWrite[] {
-  const out: LostPartWrite[] = [];
-  inBody(body, { lets: new Map(), gone: new Set() }, out);
+interface Found {
+  lost: LostPartWrite[];
+  /** The writes to check when they run, each with the reference that checks it. */
+  held: Map<StmtIR, ExprIR>;
+  /** The operations that may take a part out of the aggregate. */
+  removers: ReadonlySet<string>;
+}
+
+export const lostPartWrites = (agg: Host, body: readonly StmtIR[]): LostPartWrite[] =>
+  judge(agg, body).lost;
+
+/** The writes of `body` whose part may have left, each with the reference that checks it. */
+export const heldWrites = (agg: Host, body: readonly StmtIR[]): ReadonlyMap<StmtIR, ExprIR> =>
+  judge(agg, body).held;
+
+/** Whether some body of the aggregate checks a write when it runs. */
+export const checksHeldParts = (agg: Host & Parameters<typeof partWritingBodies>[0]): boolean =>
+  partWritingBodies(agg).some((body) => heldWrites(agg, body).size > 0);
+
+function judge(agg: Host, body: readonly StmtIR[]): Found {
+  const found: Found = { lost: [], held: new Map(), removers: removersOf(agg) };
+  inBody(body, { lets: new Map(), gone: new Set(), doubted: new Set() }, found);
+  return found;
+}
+
+/** Whether a statement, or one inside it, puts something else where parts stood. */
+function removesPart(top: StmtIR): boolean {
+  let removes = false;
+  walkStmtsDeep(top, (s) => {
+    if (s.kind === "remove") removes ||= isPart(s.elementType);
+    if (s.kind === "assign") removes ||= isPart(s.targetType);
+  });
+  return removes;
+}
+
+function isPart(t: TypeIR): boolean {
+  if (t.kind === "optional") return isPart(t.inner);
+  if (t.kind === "array") return isPart(t.element);
+  return t.kind === "entity" && t.declKind === "part";
+}
+
+/** The operations the expressions of `s` itself run, its nested statements left out. */
+function callsOf(s: StmtIR): string[] {
+  const names = s.kind === "call" && s.target === "private-operation" ? [s.name] : [];
+  walkStmtChildren(s, (top) =>
+    walkExprDeep(top, (e) => {
+      if (e.kind === "call" && e.callKind === "private-operation") names.push(e.name);
+    }),
+  );
+  return names;
+}
+
+/** The operations that take a part out, themselves or through one they call. */
+function removersOf(agg: Host): ReadonlySet<string> {
+  const out = new Set<string>();
+  const calls = new Map<string, string[]>();
+  for (const o of agg.operations) {
+    if (o.statements.some(removesPart)) out.add(o.name);
+    const called: string[] = [];
+    for (const top of o.statements) walkStmtsDeep(top, (s) => called.push(...callsOf(s)));
+    calls.set(o.name, called);
+  }
+  for (let grew = out.size > 0; grew; ) {
+    grew = false;
+    for (const [name, called] of calls) {
+      if (out.has(name) || !called.some((c) => out.has(c))) continue;
+      out.add(name);
+      grew = true;
+    }
+  }
   return out;
 }
 
-function inBody(stmts: readonly StmtIR[], scope: Scope, out: LostPartWrite[]): void {
+function inBody(stmts: readonly StmtIR[], scope: Scope, found: Found): void {
   /** The bodies of which one runs, each from here; what one takes out is gone after. */
   const branches = (bodies: readonly (readonly StmtIR[])[]): void => {
-    const before = new Set(scope.gone);
+    const before = { gone: [...scope.gone], doubted: [...scope.doubted] };
     for (const body of bodies) {
-      const gone = new Set(before);
-      inBody(body, { lets: new Map(scope.lets), gone }, out);
-      if (!blockAlwaysReturns(body)) for (const name of gone) scope.gone.add(name);
+      const gone = new Set(before.gone);
+      const doubted = new Set(before.doubted);
+      inBody(body, { lets: new Map(scope.lets), gone, doubted }, found);
+      if (blockAlwaysReturns(body)) continue;
+      for (const name of gone) scope.gone.add(name);
+      for (const name of doubted) scope.doubted.add(name);
     }
   };
   /** Whether `s` writes through a local whose part has left, reported when it does. */
   const isLost = (s: Extract<StmtIR, { target: PathIR }>): boolean => {
     const { into } = s.target;
     const through = into && letsIn(into.ref).find((name) => scope.gone.has(name));
-    if (!into || through === undefined) return false;
-    out.push({ write: s, name: through, member: into.member });
-    return true;
+    if (!into) return false;
+    if (through !== undefined) {
+      found.lost.push({ write: s, name: through, member: into.member });
+      return true;
+    }
+    if (letsIn(into.ref).some((name) => scope.doubted.has(name)))
+      found.held.set(s, checked(into.ref, into.member, scope.lets));
+    return false;
   };
   for (const s of stmts) {
+    if (callsOf(s).some((name) => found.removers.has(name)))
+      leave(scope, scope.doubted, () => true);
     switch (s.kind) {
       case "let":
         scope.lets.set(s.name, s.expr);
         scope.gone.delete(s.name);
+        scope.doubted.delete(s.name);
         break;
       case "if":
         branches([s.thenBody, s.elseBody ?? []]);
@@ -70,7 +157,7 @@ function inBody(stmts: readonly StmtIR[], scope: Scope, out: LostPartWrite[]): v
         break;
       case "remove": {
         const taken = isLost(s) ? undefined : letOf(s.value, scope.lets);
-        if (taken !== undefined) leave(scope, (name) => name === taken);
+        if (taken !== undefined) leave(scope, scope.gone, (name) => name === taken);
         break;
       }
       case "append":
@@ -99,9 +186,13 @@ const letsIn = (e: ExprIR): string[] => {
 
 /** The parts `value` puts in the place of what stood at `place`. */
 function replaced(scope: Scope, place: string, value: ExprIR): void {
-  if (madeFrom(value, place, scope.lets)) return;
-  const kept = letsIn(value);
-  leave(scope, (name, get) => !kept.includes(name) && placesOf(get).includes(place));
+  const made = madeFrom(value, place, scope.lets);
+  const kept = made ? [] : letsIn(value);
+  leave(
+    scope,
+    made ? scope.doubted : scope.gone,
+    (name, get) => !kept.includes(name) && placesOf(get).includes(place),
+  );
 }
 
 /** Whether `value` is made from the list at `place`, so it may still hold its parts. */
@@ -128,10 +219,30 @@ function placesOf(get: ExprIR): string[] {
 const innerOf = (e: Extract<ExprIR, { kind: "member" | "paren" }>): ExprIR =>
   e.kind === "paren" ? e.inner : e.receiver;
 
-/** Marks the references `left` names as gone, with the ones reached through them. */
-function leave(scope: Scope, left: (name: string, get: ExprIR) => boolean): void {
+/** Puts in `into` the references `left` names, with the ones reached through them. */
+function leave(
+  scope: Scope,
+  into: Set<string>,
+  left: (name: string, get: ExprIR) => boolean,
+): void {
   for (const [name, get] of scope.lets) {
     if (!isPartGet(get)) continue;
-    if (left(name, get) || letsIn(get).some((n) => scope.gone.has(n))) scope.gone.add(name);
+    if (left(name, get) || letsIn(get).some((n) => into.has(n))) into.add(name);
   }
+}
+
+/** `ref`, with each reference in it checked against the list it was selected from. */
+function checked(ref: ExprIR, member: string, lets: ReadonlyMap<string, ExprIR>): ExprIR {
+  const get = ref.kind === "ref" && ref.refKind === "let" ? lets.get(ref.name) : undefined;
+  if (get?.kind !== "method-call" || !isPartGet(get))
+    return mapExprChildren(ref, (c) => checked(c, member, lets));
+  return {
+    kind: "method-call",
+    receiver: checked(get.receiver, member, lets),
+    member: PART_HELD,
+    args: [ref, { kind: "literal", lit: "string", value: member }],
+    receiverType: get.receiverType,
+    ...(get.resultType ? { resultType: get.resultType } : {}),
+    isCollectionOp: true,
+  };
 }

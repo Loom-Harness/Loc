@@ -9,7 +9,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 export function validateLostPartWrites(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   eachContextBody(ctx, {}, (b) => {
     if (b.form !== "stmts" || !b.aggregate) return;
-    for (const { write, name, member } of lostPartWrites(b.stmts)) {
+    for (const { write, name, member } of lostPartWrites(b.aggregate, b.stmts)) {
       diags.push({
         severity: "error",
         code: "loom.part-write-lost",

@@ -1,11 +1,13 @@
 // A write through a reference whose part the body has taken out (`lost-parts.ts`).
 
 import { describe, expect, it } from "vitest";
+import { heldWrites } from "../../src/ir/plan/lost-parts.js";
+import { allContexts } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../_helpers/index.js";
 
-async function lost(op: string): Promise<number> {
-  const loom = await buildLoomModel(`
+const modelOf = (op: string) =>
+  buildLoomModel(`
 system S { subdomain D { context C {
   aggregate Order {
     name: string
@@ -18,9 +20,16 @@ system S { subdomain D { context C {
       let l = lines.get(line)
       ${op}
     }
+    private operation prune() { lines := lines.where(x => x.qty > 0) }
+    private operation tidy() { rename()  prune() }
+    private operation rename() { name := "x" }
+    function big(of: int): bool = of > 1
   }
 } } }`);
-  return validateLoomModel(loom).filter((d) => d.code === "loom.part-write-lost").length;
+
+async function lost(op: string): Promise<number> {
+  return validateLoomModel(await modelOf(op)).filter((d) => d.code === "loom.part-write-lost")
+    .length;
 }
 
 describe("a write through a part that has left", () => {
@@ -57,5 +66,33 @@ describe("a write through a part that has left", () => {
     ],
   ])("is legal: %s", async (_, op) => {
     expect(await lost(op)).toBe(0);
+  });
+});
+
+/** How many writes ask the list for their part when they run. */
+async function held(op: string): Promise<number> {
+  const agg = allContexts(await modelOf(op))[0]!.aggregates[0]!;
+  return heldWrites(agg, agg.operations.find((o) => o.name === "go")!.statements).size;
+}
+
+describe("a write whose part may have left asks for it when it runs", () => {
+  it.each([
+    ["after a `where`", "lines := lines.where(x => x.qty > 0)  l.qty := 1", 1],
+    ["each write after it", "lines := lines.where(x => x.qty > 0)  l.qty := 1  l.tag := name", 2],
+    ["after an operation that removes parts", "prune()  l.qty := 1", 1],
+    ["after one that calls such an operation", "tidy()  l.qty := 1", 1],
+    ["a part inside it", "let m = l.marks.get(mark)  prune()  m.label := name", 1],
+    ["in one branch", "if n > 0 { prune() }  l.qty := 1", 1],
+    ["not before it", "l.qty := 1  prune()", 0],
+    ["not after an operation that removes none", "rename()  l.qty := 1", 0],
+    ["not after a function", "if big(n) { name := name }  l.qty := 1", 0],
+    ["not through a reference selected after", "prune()  let k = lines.get(line)  k.qty := 1", 0],
+    [
+      "not after another list changed",
+      'lines += Line { qty: 1, tag: "", marks: [] }  l.qty := 1',
+      0,
+    ],
+  ])("%s", async (_, op, n) => {
+    expect(await held(op)).toBe(n);
   });
 });

@@ -50,18 +50,26 @@ system PartWrites {
           let l = this.lines.get(line)
           if l.box != null { l.box.width := w } else { l.box := RelBox { width: 1 } }
         }
-        // The line stands in the list once more, as a line of its own; then it
-        // leaves, and what is written to it after that is stored nowhere.
+        // The line stands in the list once more, as a line of its own.
         operation again(line: RelLine id) {
           let l = lines.get(line)
           lines += l
           l.qty := 40
         }
-        operation drop(line: RelLine id) {
+        operation drop(line: RelLine id) { lines := lines.where(x => x.id != line) }
+        // A write to a line that may have left asks the list first.
+        operation keepOver(line: RelLine id, min: int) {
           let l = lines.get(line)
-          lines := lines.where(x => x.id != l.id)
-          l.qty := -1
+          lines := lines.where(x => x.qty > min)
+          l.qty := l.qty + 1
         }
+        operation markAfter(line: RelLine id, mark: RelMark id) {
+          let l = lines.get(line)
+          let m = l.marks.get(mark)
+          prune(50)
+          m.label := "late"
+        }
+        private operation prune(min: int) { lines := lines.where(x => x.qty > min) }
         operation tryQty(line: RelLine id, q: int): string or TooFew {
           let l = lines.get(line)
           l.qty := q
@@ -120,18 +128,26 @@ system PartWrites {
           let l = this.lines.get(line)
           if l.box != null { l.box.width := w } else { l.box := EmbBox { width: 1 } }
         }
-        // The line stands in the list once more, as a line of its own; then it
-        // leaves, and what is written to it after that is stored nowhere.
+        // The line stands in the list once more, as a line of its own.
         operation again(line: EmbLine id) {
           let l = lines.get(line)
           lines += l
           l.qty := 40
         }
-        operation drop(line: EmbLine id) {
+        operation drop(line: EmbLine id) { lines := lines.where(x => x.id != line) }
+        // A write to a line that may have left asks the list first.
+        operation keepOver(line: EmbLine id, min: int) {
           let l = lines.get(line)
-          lines := lines.where(x => x.id != l.id)
-          l.qty := -1
+          lines := lines.where(x => x.qty > min)
+          l.qty := l.qty + 1
         }
+        operation markAfter(line: EmbLine id, mark: EmbMark id) {
+          let l = lines.get(line)
+          let m = l.marks.get(mark)
+          prune(50)
+          m.label := "late"
+        }
+        private operation prune(min: int) { lines := lines.where(x => x.qty > min) }
         operation tryQty(line: EmbLine id, q: int): string or TooFew {
           let l = lines.get(line)
           l.qty := q
@@ -190,18 +206,26 @@ system PartWrites {
           let l = this.lines.get(line)
           if l.box != null { l.box.width := w } else { l.box := DocBox { width: 1 } }
         }
-        // The line stands in the list once more, as a line of its own; then it
-        // leaves, and what is written to it after that is stored nowhere.
+        // The line stands in the list once more, as a line of its own.
         operation again(line: DocLine id) {
           let l = lines.get(line)
           lines += l
           l.qty := 40
         }
-        operation drop(line: DocLine id) {
+        operation drop(line: DocLine id) { lines := lines.where(x => x.id != line) }
+        // A write to a line that may have left asks the list first.
+        operation keepOver(line: DocLine id, min: int) {
           let l = lines.get(line)
-          lines := lines.where(x => x.id != l.id)
-          l.qty := -1
+          lines := lines.where(x => x.qty > min)
+          l.qty := l.qty + 1
         }
+        operation markAfter(line: DocLine id, mark: DocMark id) {
+          let l = lines.get(line)
+          let m = l.marks.get(mark)
+          prune(50)
+          m.label := "late"
+        }
+        private operation prune(min: int) { lines := lines.where(x => x.qty > min) }
         operation tryQty(line: DocLine id, q: int): string or TooFew {
           let l = lines.get(line)
           l.qty := q
@@ -258,6 +282,7 @@ system PartWrites {
       event Relabelled { log: Log id  line: LogLine id  mark: LogMark id  label: string }
       event Moved { log: Log id  city: string }
       event Repeated { log: Log id  line: LogLine id }
+      event Kept { log: Log id  line: LogLine id  min: int }
       // Event-sourced: an operation raises the event, and `apply` changes the part.
       aggregate Log persistedAs: eventLog {
         name: string
@@ -281,6 +306,7 @@ system PartWrites {
         operation relabel(line: LogLine id, mark: LogMark id, label: string) {
           emit Relabelled { log: id, line: line, mark: mark, label: label }
         }
+        operation keepOver(line: LogLine id, min: int) { emit Kept { log: id, line: line, min: min } }
         operation again(line: LogLine id) { emit Repeated { log: id, line: line } }
         operation moveTo(city: string) { emit Moved { log: id, city: city } }
         apply(e: Opened) { name := "x" }
@@ -306,6 +332,11 @@ system PartWrites {
           let l = lines.get(e.line)
           lines += l
           l.qty := 40
+        }
+        apply(e: Kept) {
+          let l = lines.get(e.line)
+          lines := lines.where(x => x.qty > e.min)
+          l.qty := l.qty + 1
         }
         apply(e: Moved) {
           if bill != null {
@@ -379,6 +410,11 @@ system PartWrites {
     let copy = two.where(x => x.qty == 4).first()
     expect(copy.marks.map(x => x.label).join("|")).toBe("z|y|new")
     expect(copy.marks.where(x => x.id == mark.id).count()).toBe(0)
+    // The write lands while the line is held, and fails the request once it has left.
+    A.keepOverRel(id: e.id, line: line.id, min: 1)
+    expect(A.keepOverRel(id: e.id, line: line.id, min: 100)).toThrow(500)
+    expect(A.markAfterRel(id: e.id, line: line.id, mark: mark.id)).toThrow(500)
+    expect(A.getRelById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("41|2|4")
     A.dropRel(id: e.id, line: line.id)
     expect(A.getRelById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("2|4")
 
@@ -434,6 +470,11 @@ system PartWrites {
     let copy = two.where(x => x.qty == 4).first()
     expect(copy.marks.map(x => x.label).join("|")).toBe("z|y|new")
     expect(copy.marks.where(x => x.id == mark.id).count()).toBe(0)
+    // The write lands while the line is held, and fails the request once it has left.
+    A.keepOverEmb(id: e.id, line: line.id, min: 1)
+    expect(A.keepOverEmb(id: e.id, line: line.id, min: 100)).toThrow(500)
+    expect(A.markAfterEmb(id: e.id, line: line.id, mark: mark.id)).toThrow(500)
+    expect(A.getEmbById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("41|2|4")
     A.dropEmb(id: e.id, line: line.id)
     expect(A.getEmbById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("2|4")
 
@@ -489,6 +530,11 @@ system PartWrites {
     let copy = two.where(x => x.qty == 4).first()
     expect(copy.marks.map(x => x.label).join("|")).toBe("z|y|new")
     expect(copy.marks.where(x => x.id == mark.id).count()).toBe(0)
+    // The write lands while the line is held, and fails the request once it has left.
+    A.keepOverDoc(id: e.id, line: line.id, min: 1)
+    expect(A.keepOverDoc(id: e.id, line: line.id, min: 100)).toThrow(500)
+    expect(A.markAfterDoc(id: e.id, line: line.id, mark: mark.id)).toThrow(500)
+    expect(A.getDocById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("41|2|4")
     A.dropDoc(id: e.id, line: line.id)
     expect(A.getDocById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("2|4")
 
@@ -528,8 +574,13 @@ system PartWrites {
     expect(two.where(x => x.id == line.id).count()).toBe(1)
     expect(A.getLogById(id: e.id).lines.map(x => x.id).join("|")).toBe(two.map(x => x.id).join("|"))
 
+    // The fold's write to a line that has left fails the request, and no event is stored.
+    A.keepOverLog(id: e.id, line: line.id, min: 1)
+    expect(A.keepOverLog(id: e.id, line: line.id, min: 100)).toThrow(500)
+    expect(A.getLogById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("41|2|9")
+
     // The stream holds the events; the changed part is their fold.
-    expect(A.logEvents(id: e.id).total).toBe(6)
+    expect(A.logEvents(id: e.id).total).toBe(7)
 
     // An id of no line of this row.
     expect(A.changeQtyLog(id: e.id, line: "00000000-0000-4000-8000-000000000001", q: 3)).toThrow(404)

@@ -13,7 +13,7 @@ import type { BinOp, ExprIR, LiteralKind, TypeIR } from "../../ir/types/loom-ir.
 import { isPartGet } from "../../ir/util/collection-op-site.js";
 import { isPrincipalIsSystem } from "../../ir/util/system-principal.js";
 import { MONEY } from "../../util/builtin-type-names.js";
-import { PART_COPY } from "../../util/collection-ops.js";
+import { PART_COPY, PART_HELD } from "../../util/collection-ops.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { intrinsicKey } from "../../util/intrinsics.js";
 import type { MoneyOp } from "../../util/money-algebra.js";
@@ -604,6 +604,11 @@ function renderMethodCall(
     const element = e.receiverType.kind === "array" ? e.receiverType.element : undefined;
     const part = element?.kind === "entity" ? element.name : "Part";
     return `${T.partOf}(${recv}, ${JSON.stringify(part)}, ${args[0]})`;
+  }
+  if (e.isCollectionOp && e.member === PART_HELD) {
+    const element = e.receiverType.kind === "array" ? e.receiverType.element : undefined;
+    const part = element?.kind === "entity" ? element.name : "Part";
+    return `${T.heldPart}(${recv}, ${args[0]}, ${JSON.stringify(part)}, ${args[1]})`;
   }
   if (e.isCollectionOp && e.member === PART_COPY) {
     const copy = `[copy$](${ctx.foldPartIds ? "() => this._foldPartId()" : ""})`;

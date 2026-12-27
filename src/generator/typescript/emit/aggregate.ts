@@ -222,7 +222,14 @@ export function renderAggregate(
       tsImportSlot(barrel("services")),
       tsImportSlot(barrel("events")),
       tsImportSlot(NODE_MODULES.errors, {
-        order: ["DisallowedError", "DomainError", "ForbiddenError", "assertKept", "partOf"],
+        order: [
+          "DisallowedError",
+          "DomainError",
+          "ForbiddenError",
+          "assertKept",
+          "heldPart",
+          "partOf",
+        ],
       }),
       tsImportSlot(NODE_MODULES.provenance),
       tsImportSlot(obsModule("als")),
