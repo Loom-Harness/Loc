@@ -1,6 +1,6 @@
 # Serious open bugs until v1 (BUGLIST)
 
-State of 27 December, about 15:55 UTC, main 611df4a521 (V12 in). Criteria: HANDOVER-BUG9.md on claude/bug9-handover.
+State of 27 December, about 17:55 UTC, main 85847bfbf1. Criteria: HANDOVER-BUG9.md on claude/bug9-handover.
 
 | Class | Issues |
 |---|---|
@@ -10,7 +10,8 @@ State of 27 December, about 15:55 UTC, main 611df4a521 (V12 in). Criteria: HANDO
 | in train R or the one after it | 8905 8865 8733 8783 8866 |
 | in V13 (incl. waiting members) | 8728 8879 8848 8811 8750 8821 |
 | fix on a branch, in no train | 8919 8926 8927 |
-| claimed, no fix pushed | 8300 8878 8862 8884 8886 8907 8909 8925 8902 8928 8930 8931 8670 8929 8906 8870 8893 8916 8065 8935 8936 |
+| claimed, no fix pushed | 8300 8878 8862 8884 8886 8907 8909 8925 8902 8928 8930 8931 8670 8929 8906 8870 8893 8916 8065 8935 8936 8937 8939 8940 8942 8943 8944 8945 8948 |
 | unheld |  |
 
 Holders set by the coordinator on 27 December: 8929 EVT2; 8906 ARCH1; 8870 BUG15; 8893 LEAK1; 8916 8065 TOOL1; 8935 8936 WEB1.
+Later holders: 8942 8616 TOOL1; 8944 8945 UI1; 8948 BUG15; 8937 UI1; 8939 BUGX; 8940 BUG15; 8943 claimed on claude/workflow-start-once.
