@@ -36,13 +36,13 @@ const rowRule = (rule: string): string =>
   bindUiApis(`
 system S {
   roles { manager }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain Core {
     tenancy using Org
     context Catalog {
       aggregate Org has crud { name: string }
       aggregate Category is tenantOwned has crud { name: string }
-      aggregate CategoryShare is tenantOwned has crud { category: Category id  grantee: string }
+      aggregate CategoryShare is tenantOwned has crud { category: Category id  grantee: Org id }
       policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
       policy {
         ${rule}
@@ -89,7 +89,7 @@ export const ROWS_B: Record<string, SlotRow> = {
   "MacroCall.registry": {
     resolves: "loom.tenancy-join-unknown",
     fixture: fx(
-      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org is optimisticallyConcurrent { name: string } } context C has multitenancy(Missing), handlers { aggregate T is optimisticallyConcurrent { name: string } } } }`,
+      `system S { user { id: string  tenantId: Org id } subdomain D { tenancy using Org context R { aggregate Org is optimisticallyConcurrent { name: string } } context C has multitenancy(Missing), handlers { aggregate T is optimisticallyConcurrent { name: string } } } }`,
       "Missing",
     ),
   },

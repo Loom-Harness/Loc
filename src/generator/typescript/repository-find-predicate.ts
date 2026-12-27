@@ -155,16 +155,6 @@ const MAKE_INTERVAL_ARG: Record<DurationUnit, string> = {
   minutes: "mins",
 };
 
-/** Emitted source for "is this claim a well-formed UUID?" — the JS side of the
- *  malformed-tenant-claim guard (M-T3.7(c)).  Postgres accepts the canonical
- *  8-4-4-4-12 hex form for a `uuid` column, so that is exactly what this
- *  admits; anything else would make the driver's bind fail, and we route it to
- *  the always-false term instead.  Case-insensitive because Postgres normalises
- *  the input, so an upper-case claim is a VALID one.  Shared with the MikroORM
- *  persistence adapter, which ANDs the same filters into its own reads. */
-export const GUID_CLAIM_RE_LITERAL =
-  "/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i";
-
 export interface DrizzleLowering {
   /** The TypeScript source for the whole expression. */
   expr: string;
