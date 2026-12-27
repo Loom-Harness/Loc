@@ -2,6 +2,7 @@
 // holds (`seed-refused.mjs`).  No check of the model can see it.
 system SeedRefused {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     context Desk has handlers {
       aggregate Slot is optimisticallyConcurrent {

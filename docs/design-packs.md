@@ -296,10 +296,12 @@ markup text node or a user-facing attribute** — that scan is what stops the ne
 hardcoded word from shipping untranslatable.
 
 ### `helpers` — optional
-Pack-specific lookup tables consulted by helpers in templates.  Today
-the only registered helper is `lucide`, used by the shadcn pack to
-translate Tabler-style icon names from the DSL (`IconPlus`) to
-Lucide's names (`Plus`).
+Pack-specific lookup tables; each table is a template helper of its name.  A
+key the table does not hold answers the table's `"*"` entry, or the key itself
+where it has none.  The shadcn pack uses `lucide` to translate Tabler-style icon
+names from the DSL (`IconPlus`) to Lucide's names (`Plus`), and `alertVariant`,
+`badgeVariant` and `badgeClass` to turn a `color:` into a variant it ships and
+its classes.
 
 ### `stack` — required for `tsx` packs
 
@@ -463,7 +465,7 @@ currency?, decimals?)`:
   (`moneyText(value, currency, decimals, localized, getLocale())`); the locale
   comes from the pack's own locale adapter.
 
-All three knobs are user-declared `Money(…)` arguments; there is no
+All three knobs are user-declared `Money { … }` arguments; there is no
 pack-manifest knob.  A new pack that hand-rolls its own money formatter fails
 `test/generator/_packs/money-display-cross-pack.test.ts`, which bans `"USD"`,
 `style: "currency"` and `Number(` on the money path across every pack at once.
@@ -502,6 +504,9 @@ The body walker dispatches every page-metamodel node through
   `-multiline-field`, `-number-field`, `-paper`, `-password-field`,
   `-query-view`, `-select-field`, `-skeleton`, `-stack`, `-stat`, `-table`,
   `-tabs`, `-text`, `-toggle`, `-toolbar`.
+- **Optional**: `primitive-pager`, the pager under a `Table` (`page`, `pages`,
+  `previousJs`, `nextJs`, `chrome.prevText`, `chrome.nextText`, `countText`). A
+  pack without it gets the target's unstyled one.
 - **JSX-only** (HEEx renders these inline): `primitive-code-block`,
   `-file-upload`, `-icon`, `-modal`, `-section`, `-sticky`.
 - **Also required** on the JSX formats: `primitive-modal-controlled` (the
@@ -556,7 +561,7 @@ helper, but supplied per render by the walker because its output is
 framework-shaped.  `primitive-anchor` has one:
 
 - `navAttr "<attr>"` — the whole link attribute (leading space included) for
-  the `Anchor(to:)` destination.  The PACK picks the attribute name (`to` on a
+  the `Anchor { to: }` destination.  The PACK picks the attribute name (`to` on a
   React `RouterLink`, `href` on a plain `<a>`, `routerLink` on Angular); the
   walker picks the spelling, so a literal path renders `to="/orders"` while a
   computed one (`to: "/greet/" + who`) renders the framework's bound form
@@ -706,10 +711,11 @@ LOOM_REACT_BUILD=1 npx vitest run test/e2e/generated-react-build.test.ts
 
 ### Side-by-side visual check
 
-The playground ships three storybook examples (`storybook-mantine.ddd`,
-`storybook-shadcn.ddd`, `storybook-components.ddd`).  Generate yours
-against the storybook examples and visually compare against Mantine
-and shadcn output for the same DDL.
+The playground ships a component storybook per React pack
+(`storybook-components.ddd` in shadcn, `storybook-<pack>.ddd` in the others) and
+`storybook-shadcn.ddd` for the pages built from an api.  Generate yours against
+`storybook-components.ddd` and compare it with the shadcn output for the same
+source.
 
 ## 8a. The spacing and chrome contract
 
@@ -758,7 +764,7 @@ controls.  Anything else is a deviation, and the gate names it.
 |---|---|
 | `stack.gap` | `md` — the page's vertical rhythm |
 | `group.gap` | `sm` — adjacent controls |
-| `toolbar.gap` | `md`, cross-axis **centred**, main-axis **space-between** |
+| `toolbar.gap` | `md`, cross-axis **centred**, main-axis **space-between**; `shadcn` keeps a toolbar of controls alone together at `sm`, since it has no title side |
 | `paper.padding` | `md` |
 | `card.padding` | `md` — body AND header, when the pack splits them |
 | `keyValueRow.gap` | `sm`, with the label a **fixed 140px column** and the value adjacent to it — never `space-between`, which strands the value 1000px away on a wide screen |

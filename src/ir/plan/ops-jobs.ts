@@ -32,6 +32,7 @@ import type { TableShape } from "../types/migrations-ir.js";
 import { databaseOf } from "../util/databases.js";
 import { classifyTenantStance, TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
 import { eventLogTable } from "./event-log.js";
+import { foldTables } from "./fold-parts.js";
 import type { ChainHistory } from "./migration-chains.js";
 import { workflowInstanceRowScope } from "./route-scope.js";
 import type { SystemTables } from "./system-tables.js";
@@ -81,16 +82,21 @@ function finalTables(histories: readonly ChainHistory[]): FinalTable[] {
   );
 }
 
-/** Is `t` the table of audit entries, change records or access records?  The
+/** The columns that date a row of `t`, where it is the table of audit entries, change
+ *  records or access records.  An access record has two: the app moves `lastSeen`, so
+ *  it alone could date a row back into the purge.  The
  *  change records are told from an author's own `audit_records` by their key. */
-function agedColumn(t: TableShape): string | undefined {
-  if (t.name === AUDIT_RECORDS_TABLE && t.primaryKey[0] === AUDIT_RECORDS_PK) return "at";
-  for (const [builtin, column] of [
-    [AUDIT_STORE.name, "at"],
-    [ACCESS_RECORD_AGGREGATE.name, snake(ACCESS_RECORD_FIELDS.lastSeen)],
+function agedColumns(t: TableShape): readonly string[] | undefined {
+  if (t.name === AUDIT_RECORDS_TABLE && t.primaryKey[0] === AUDIT_RECORDS_PK) return ["at"];
+  for (const [builtin, columns] of [
+    [AUDIT_STORE.name, ["at"]],
+    [
+      ACCESS_RECORD_AGGREGATE.name,
+      [snake(ACCESS_RECORD_FIELDS.firstSeen), snake(ACCESS_RECORD_FIELDS.lastSeen)],
+    ],
   ] as const) {
     const named = t.declaration === undefined || t.declaration === builtin;
-    if (named && t.name === tableNameFor(builtin)) return column;
+    if (named && t.name === tableNameFor(builtin)) return columns;
   }
   return undefined;
 }
@@ -110,7 +116,9 @@ function ownedTables(ctx: BoundedContextIR, sys: Pick<SystemIR, "tenancy">): Set
       .filter((a) => classifyTenantStance(a, sys) === "tenantOwned")
       .map((a) => aggregateTableName(a, ctx.aggregates)),
     ...(logged ? [eventLogTable(ctx.name)] : []),
-    ...ctx.projections.filter((p) => foldTenancyFor(p)).map(projectionTableName),
+    ...foldTables(ctx.projections)
+      .filter((p) => foldTenancyFor(p))
+      .map(projectionTableName),
     ...instances.map(workflowStateTable),
   ]);
 }
@@ -149,7 +157,7 @@ export function tenantPurge(
     });
   };
   for (const t of all) {
-    if (agedColumn(t.table) !== undefined) continue;
+    if (agedColumns(t.table) !== undefined) continue;
     const has = (column: string): boolean => t.table.columns.some((c) => c.name === column);
     if (t.chain.kind === "deployable") {
       const { outbox, upload } = systemTables.name;
@@ -180,7 +188,10 @@ export function tenantPurge(
   const derived = new Map(
     contexts.map((c) => [
       c.name,
-      new Set([...c.projections.map(projectionTableName), ...c.workflows.map(workflowStateTable)]),
+      new Set([
+        ...foldTables(c.projections).map(projectionTableName),
+        ...c.workflows.map(workflowStateTable),
+      ]),
     ]),
   );
   return {
@@ -188,7 +199,7 @@ export function tenantPurge(
       .filter(
         ({ table, chain }) =>
           chain.kind === "context" &&
-          agedColumn(table) === undefined &&
+          agedColumns(table) === undefined &&
           !isProvenance(table) &&
           !derived.get(chain.name)?.has(table.name),
       )
@@ -218,9 +229,10 @@ export function tenantPurge(
   };
 }
 
-/** A table the audit purge deletes from, and the column its rows age by. */
+/** A table the audit purge deletes from, and the columns that must all lie before the
+ *  cutoff. */
 export interface AgedTable extends TableName {
-  readonly at: string;
+  readonly at: readonly string[];
 }
 
 /** Every table the audit retention covers: the per-context change records, the
@@ -229,7 +241,7 @@ export function agedTables(histories: readonly ChainHistory[]): InDatabases<Aged
   const seen = new Set<string>();
   return finalTables(histories).flatMap((t) => {
     const { schema, name } = t.table;
-    const at = agedColumn(t.table);
+    const at = agedColumns(t.table);
     const key = `${schema ?? ""}.${name}`;
     if (at === undefined || seen.has(key)) return [];
     seen.add(key);

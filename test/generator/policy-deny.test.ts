@@ -18,6 +18,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string) => `
   system Shop {
     user { id: guid  tenantId: string }
+    auth { provider: keycloak  enforcement: opt }
     subdomain S {
       tenancy using Org
       context C has handlers {
@@ -82,6 +83,7 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
   const shapesSystem = `
     system Shop {
       user { id: guid  tenantId: string }
+      auth { provider: keycloak  enforcement: opt }
       subdomain S {
         tenancy using Org
         context C has handlers {
@@ -199,6 +201,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
   const blobSystem = `
     system Shop {
       user { id: guid  tenantId: string }
+      auth { provider: keycloak  enforcement: opt }
       subdomain S {
         tenancy using Org
         context C has handlers {

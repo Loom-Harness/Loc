@@ -166,12 +166,12 @@ system Acme {
 
   ui WebApp has pages(of: [SalesApi, CatalogApi]), home { }
 
-  // React frontend targets any backend; design pack swappable.
+  // The React frontend targets any backend.
   deployable webApp {
     platform: web
     targets:  api
     ui: WebApp { SalesApi: api, CatalogApi: api }
-    design:   shadcn       // or mantine, mui, chakra
+    design:   shadcn
     port:     3001
   }
 
@@ -257,8 +257,9 @@ row a `loom.*-unsupported` diagnostic the compiler raises) and in
 **Thirteen design packs.** Mantine, shadcn/ui, MUI, Chakra (React),
 Vuetify, shadcnVue (Vue), Flowbite, shadcnSvelte (Svelte), Angular
 Material, PrimeNG, Spartan/NG (Angular), and the Phoenix HEEx packs
-(coreComponents, daisyui) ship in-tree.  The page DSL is identical;
-only the rendering changes.  Bring your own &mdash; design packs are
+(coreComponents, daisyui) ship in-tree.  shadcn/ui on React renders the
+whole page DSL; the others are frozen and render static pages, without
+api calls.  Bring your own &mdash; design packs are
 just templates against a small page contract.
 
 **Browser playground.** Typed editor with LSP support, visual system
@@ -375,7 +376,7 @@ The headline references:
 | Doc | Contents |
 | --- | --- |
 | [`language-reference/`](docs/language-reference/README.md) | The language reference &mdash; every construct, with the code it generates. |
-| [`page-metamodel.md`](docs/page-metamodel.md) | The `ui` / `page` / `component` / `scaffold` surface and the closed walker-stdlib primitive set. |
+| [`page-metamodel.md`](docs/page-metamodel.md) | The `ui` / `page` / `component` surface, the page macros and the closed walker-stdlib primitive set. |
 | [`architecture.md`](docs/architecture.md) | System-level composition &mdash; `module`, `deployable`, `api`, `storage`, `ui` and how they wire together. |
 | [`generators.md`](docs/generators.md) | Per-platform feature matrix &mdash; what each backend emits, file-by-file. |
 | [`design-packs.md`](docs/design-packs.md) | Design-pack authoring guide; how to add your own pack version. |

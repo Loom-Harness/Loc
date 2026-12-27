@@ -29,6 +29,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platformDecl: string, authLine = ", auth: required") => `
   system PS {
     user { id: guid  name: string }
+    auth { provider: keycloak  enforcement: opt }
     subdomain D { context Shop has handlers {
       aggregate Order is timestamped, attributed { code: string }
     }}
@@ -132,6 +133,7 @@ describe("lifecycle-stamp backend support gate", () => {
   const esTenant = (platform: string, extra = "") => `
     system T {
       user { id: guid  tenantId: string }
+      auth { provider: keycloak  enforcement: opt }
       subdomain S { tenancy using Org context C has handlers {
         event Opened is tenantOwned { ledger: Ledger id }
         aggregate Ledger persistedAs: eventLog is tenantOwned {

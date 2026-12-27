@@ -1,0 +1,10 @@
+Kept: a binding's per-kind knobs (absent = not declared, which the
+capability check tells apart from a declared knob), a frontend's target /
+design / ui binding, a backend's realization axes, `auth`, `favicon`, and
+the subdomain's `migrationsOwner` (absent for a frontend-only subdomain),
+and a gateway's `gathers` / `apps` (absent on every other deployable, and
+`apps` on a gateway that lists none), and a subdomain's `sensitivityTags`
+(absent when it declares no `sensitivity` catalogue), and a deployable's
+`tenant` source (absent when it declares no `tenant:` clause) and its
+`adapterNames` (absent when it binds no adapter, so a model without ports
+lowers to the IR it always did).

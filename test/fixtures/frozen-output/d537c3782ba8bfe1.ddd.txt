@@ -21,22 +21,7 @@ system FormsDemo {
   api ShopApi has routes(of: S)
   ui MobileApp {
     framework: flutter
-    page NewProduct {
-      route: "/products/new"
-      body: Stack {
-        Heading { "New Product", level: 1 },
-        CreateForm { of: Product }
-      }
-    }
-
-    page ProductAdmin {
-      route: "/products/:id/admin"
-      body: Stack {
-        Heading { "Admin", level: 1 },
-        OperationForm { of: Product, op: discount },
-        DestroyForm { of: Product }
-      }
-    }
+    page Home { route: "/" body: Heading { "MobileApp", level: 1 } }
   }
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }

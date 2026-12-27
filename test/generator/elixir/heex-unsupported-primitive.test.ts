@@ -22,7 +22,7 @@ system Demo {
       route: "/"
       body: Stack {
         Text { "before" },
-        Tab("Stray", Text { "orphan" }),
+        Tab { "Stray", Text { "orphan" } },
         Text { "after" }
       }
     }

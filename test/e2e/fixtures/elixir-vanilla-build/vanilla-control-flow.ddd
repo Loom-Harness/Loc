@@ -1,18 +1,14 @@
 // LiveView control flow over the shared walker core.
 //
-// A hand-written page whose body reaches every control-flow shape the HEEx
+// A hand-written page whose body reaches the control-flow shapes the HEEx
 // target renders through the shared seams, so `mix compile --warnings-as-errors`
 // covers them:
-//   - a `match` whose markup arms gate distinct parameterised loads — each
-//     load runs in `handle_params` only under its own arm's condition;
-//   - a multi-word `state` field bound to a `Field` and passed into a read;
+//   - a multi-word `state` field bound to a `Field`;
 //   - a `match` with no `else` (the `cond` needs a fallback clause), and one
 //     that mixes a markup arm with a term arm;
 //   - a ternary with markup branches (the `if` block form — the expression form
 //     `if c, do: <markup>` is not valid HEEx);
-//   - a `For` with an `empty:` arm, and a nested `For`;
-//   - two `QueryView`s on one page whose `data:` lambdas share a param — each
-//     loads into its own assign.
+//   - a `For` with an `empty:` arm, and a nested `For`.
 
 system ControlFlow {
   subdomain Shop {
@@ -42,54 +38,15 @@ system ControlFlow {
   resource shopState { for: Shop, kind: state, use: primary, index: [Order.code] }
 
   ui Web {
-    page Both {
-      route: "/both"
-      title: "Both"
-      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc", orderPageNum: int = 1, orderSortKey: string = "", orderSortDir: string = "asc" }
-      body: Stack {
-        QueryView {
-          of: ShopApi.Customer.all(pageNum, 20, sortKey, sortDir),
-          paged: true,
-          data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages, Column { "Name", c => Text { c.name }, sortable: true, field: "name" } }
-        },
-        QueryView {
-          of: ShopApi.Order.all(orderPageNum, 20, orderSortKey, orderSortDir),
-          paged: true,
-          data: rows => Table { rows: rows.items, page: orderPageNum, sortKey: orderSortKey, sortDir: orderSortDir, serverPaged: true, totalPages: rows.totalPages, Column { "Code", o => Text { o.code }, sortable: true, field: "code" } }
-        }
-      }
-    }
-
     page Filters {
       route: "/filters"
       title: "Filters"
       state {
         orderCode: string = ""
         tags: string[] = [ ]
-        pageNum: int = 1
-        sortKey: string = ""
-        sortDir: string = "asc"
       }
       body: Stack {
         Field { "Code", bind: orderCode },
-        match {
-          orderCode != "" => QueryView {
-            of: ShopApi.Order.findAllByOrdersByCode(orderCode),
-            data: found => For {
-              each: found,
-              empty: Empty { "No order with that code." },
-              o => Card {
-                Text { o.code },
-                EnumBadge { o.stage }
-              }
-            }
-          }
-          else => QueryView {
-            of: ShopApi.Order.all(pageNum, 20, sortKey, sortDir),
-            paged: true,
-            data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages, Column { "Code", o => Text { o.code }, sortable: true, field: "code" } }
-          }
-        },
         match {
           orderCode == "x" => Alert { "Exactly x" }
         },
@@ -100,6 +57,7 @@ system ControlFlow {
         orderCode == "" ? Badge { "no code" } : Text { orderCode },
         For {
           each: tags,
+          empty: Empty { "No tags." },
           t => Stack {
             Badge { t },
             For { each: tags, u => Text { u } }
@@ -115,7 +73,7 @@ system ControlFlow {
     contexts: [Shop]
     dataSources: [shopState]
     serves: ShopApi
-    ui: Web { ShopApi: shopApp }
+    ui: Web
     port: 4000
   }
 }

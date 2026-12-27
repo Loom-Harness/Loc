@@ -1766,14 +1766,14 @@ the conforming backends, and the fix that established it.
   `datetime` in a provenance lineage and inside a channel (CloudEvents)
   envelope or realtime frame. The lineage half is booted by
   `corpus/provenance-money` on every backend. In the envelope, node
-  spells `time` and a realtime frame's `datetime` and `money` as a REST read
-  does (`test/behavioral/realtime-tenant.mjs`), but still serializes a `datetime`
-  in the envelope's `data` with `JSON.stringify` (`.000Z` on a whole second); python
+  spells `time`, and a `datetime` and a `money` in a realtime frame and in the
+  envelope's `data`, as a REST read does
+  (`test/behavioral/realtime-tenant.mjs`, `test/behavioral/mixed-durability.mjs`); python
   spells all three through `iso()`; .NET spells all three through the same wire
   instant (`CanonicalInstant`); java spells all three through
   `javaInstantWire`; elixir spells the envelope `time` and a `datetime` in
   `data` through `<App>.Datetime.wire/1`, and its realtime frame is not yet
-  audited (#3394). None of the envelope is goldened. Elixir's audit and provenance `at` is the same millisecond
+  audited (#3394). The envelope is goldened on no backend. Elixir's audit and provenance `at` is the same millisecond
   `<App>.Datetime` instant (its column is a `datetime`, so `timestamptz`). A deployed
   elixir database created before this rule keeps its `timestamp(0)` columns until
   an operator alters them — see [`migrations.md`](migrations.md).
@@ -2090,12 +2090,12 @@ the conforming backends, and the fix that established it.
 - **Trigger.** `test/fixtures/corpus/field-mask.ddd` — `auth: required`,
   `user { id, role, permissions }`, a change-audited aggregate;
   create, the audited `promote`, the crud update, then the history read as
-  the dev-stub principal, whose injected claims carry two keys the `user` block
+  a caller whose token carries two claims the `user` block
   does not declare (`tenantId`, `orgId`). The auth-less null actor is
   `audit-history.ddd`'s golden.
 - **The split when raised (wave C3 3d, D1).** Four shapes for one principal:
-  node stored the principal object as-is — under the dev stub the merged claim
-  bag, undeclared claims included; .NET serialised its `User` record, PascalCase
+  node stored the principal object as-is, undeclared
+  claims included; .NET serialised its `User` record, PascalCase
   keys plus computed tenancy members; python never passed an actor, so `null`;
   java handed Jackson the `User` record; elixir carried only `{ id }`.
 - **Per-backend shape.** node `audit/actor.ts` → `auditActor()`; .NET

@@ -1,0 +1,4 @@
+{
+  "test/system/give-up-surfacing.test.ts#b9cee4d66c :: nobody-knows": {"n": 1, "why": "`Bars.create`, a call on a name nothing declares, which the model makes so that the walker gives up"},
+  "test/system/give-up-surfacing.test.ts#b9cee4d66c :: unknown{unresolved-name}": {"n": 1, "why": "`Bars.create`, a call on a name nothing declares, which the model makes so that the walker gives up"}
+}

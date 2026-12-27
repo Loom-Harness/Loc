@@ -50,6 +50,7 @@ import {
   apiFiles,
   barrel,
   dispatchModule,
+  inContext,
   NODE_MODULES,
 } from "../../../generator/typescript/layout.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
@@ -168,7 +169,8 @@ export function buildExplicitRoutesFile(
           : undefined,
         sentRecords,
         databaseOf(ctx.name),
-      ),
+        contexts,
+      ).map((l) => inContext(l, ctx.name)),
     );
   }
   if (routeBlocks.length === 0) return undefined;

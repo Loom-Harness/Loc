@@ -42,11 +42,11 @@ system MatchExpr {
       route: "/board"
       state { score: int = 0 }
       body: Stack {
-        Text(match {
+        Text { match {
           score > 10 => "hot"
           score > 5 => "warm"
           else => "cold"
-        })
+        } }
       }
     }
   }
@@ -78,7 +78,10 @@ async function pageFor(framework: string, match: (path: string) => boolean): Pro
 describe("`match` in expression position", () => {
   it("folds into a ternary chain on every JSX-family frontend", async () => {
     const react = await pageFor("react", (p) => p.endsWith("src/pages/board.tsx"));
-    expect(react).toContain(`((score > 10) ? "hot" : ((score > 5) ? "warm" : "cold"))`);
+    // The reference pair translates each arm's text.
+    expect(react).toMatch(
+      /\(\(score > 10\) \? t\("[\w.]+", "hot"\) : \(\(score > 5\) \? t\("[\w.]+", "warm"\) : t\("[\w.]+", "cold"\)\)\)/,
+    );
 
     const vue = await pageFor("vue", (p) => p.endsWith("src/pages/board.vue"));
     expect(vue).toContain(`((score > 10) ? "hot" : ((score > 5) ? "warm" : "cold"))`);

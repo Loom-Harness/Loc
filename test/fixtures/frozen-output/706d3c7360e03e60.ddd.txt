@@ -8,17 +8,13 @@
     }
     api DemoApi has routes(of: M)
     ui DemoUi {
-      page Landing { route: "/:id" body: QueryView {
-        of: DemoApi.Doc.byId(id),
-        empty: Empty { "not found" },
-        data: rec => Text { rec.name }
-      } }
+      page Home { route: "/" body: Heading { "DemoUi", level: 1 } }
     }
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg, shape: { Note: document } }
     deployable phoenixApp {
       platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: DemoApi, port: 4000
-      ui: DemoUi { DemoApi: phoenixApp }
+      ui: DemoUi
     }
   }
 

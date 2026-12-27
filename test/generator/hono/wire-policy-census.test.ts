@@ -88,7 +88,7 @@ const WAIVERS: { file: string; line: string; reason: string }[] = [
     file: "src/platform/hono/shared/auth-emit.ts",
     line: "*",
     reason:
-      "the auth surface (OIDC callback/refresh, dev-claims header, current-tenant switch, 401) is its own contract (docs/auth.md), not a request-input refusal",
+      "the auth surface (OIDC callback/refresh, current-tenant switch, 401) is its own contract (docs/auth.md), not a request-input refusal",
   },
 ];
 
@@ -139,7 +139,8 @@ describe("node wire-policy census — ingress", () => {
     string: /^(z\.string\(\)|moneySchema|.*UuidString\b)/,
     boolean: /^z\.boolean\(\)/,
     object: /^z\.object\(/,
-    any: /^z\.unknown\(\)/,
+    // Any value; the shared schema bounds only how deep it nests.
+    any: /^JsonValue$/,
   };
 
   // `AuditEntry` is never a body field (`loom.audit-entry-position`), so its

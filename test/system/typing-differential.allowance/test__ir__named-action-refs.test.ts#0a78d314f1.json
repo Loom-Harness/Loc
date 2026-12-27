@@ -1,3 +1,0 @@
-{
-  "test/ir/named-action-refs.test.ts#0a78d314f1 :: ir-differs": {"n": 3, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

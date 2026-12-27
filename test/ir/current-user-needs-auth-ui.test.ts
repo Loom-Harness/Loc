@@ -49,13 +49,13 @@ async function currentUserErrors(source: string): Promise<string[]> {
 function sys(opts: { where: "page" | "action" | "requires" | "component"; auth?: string }): string {
   const user = "user { id: string email: string }";
   const auth = opts.auth ? opts.auth : "";
-  const read = "Text(`hello ${currentUser.email}`)";
+  const read = "Text { `hello ${currentUser.email}` }";
   const uiBody =
     opts.where === "requires"
       ? `page X {
              route: "/x"
              requires currentUser.email == "root@example.com"
-           body: Stack { Text("hello") }
+           body: Stack { Text { "hello" } }
          }`
       : opts.where === "page"
         ? `page X { route: "/x"  body: Stack { ${read} } }`
@@ -66,7 +66,7 @@ function sys(opts: { where: "page" | "action" | "requires" | "component"; auth?:
              route: "/x"
              state { greeting: string = "" }
              action greet() { greeting := currentUser.email }
-           body: Stack { Button("greet", onClick: greet) }
+           body: Stack { Button { "greet", onClick: greet } }
          }`;
   return bindUiApis(`
 system S {
@@ -119,8 +119,8 @@ describe("loom.current-user-needs-auth-ui", () => {
 
   it("stays silent on a ui with no currentUser read at all", async () => {
     const clean = sys({ where: "page" }).replace(
-      "Text(`hello ${currentUser.email}`)",
-      'Text("hello")',
+      "Text { `hello ${currentUser.email}` }",
+      'Text { "hello" }',
     );
     expect(await currentUserErrors(clean)).toEqual([]);
   });

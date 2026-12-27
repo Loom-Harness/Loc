@@ -1,9 +1,8 @@
-// The LiveView twin of `vanilla-tenancy.ddd`: every LiveView read over a
-// principal-filtered aggregate — the scaffolded paged list and by-id detail,
-// and a hand-written page reading a criterion's paged find — threads the socket's
-// `current_user` into its context function, so `mix compile
-// --warnings-as-errors` checks every call against the arity the context
-// module declares.
+// The twin of `vanilla-tenancy.ddd` with a LiveView ui hosted beside the
+// principal-filtered context: `mix compile --warnings-as-errors` checks the
+// tenant-scoped reads, a criterion's paged find among them, against the arity the
+// context module declares.  The page is static, because LiveView renders no api
+// call.
 system TenancyShopLive {
   user {
     id: string
@@ -44,15 +43,8 @@ system TenancyShopLive {
   resource ledgerState { for: Ledger, kind: state, use: primary, index: [Account.tenantId, Account.balance] }
 
   api LedgerApi has routes(of: Core), pagedRoute(of: AccountsWithMinBalance)
-  ui Web has scaffold(subdomains: [Core], api: [LedgerApi]) {
-    page Rich {
-      route: "/rich"
-      state { min: int = 0 }
-      body: QueryView {
-        of: Account.findAllByAccountsWithMinBalance(min),
-        data: rows => Stack { For { each: rows, a => Text { a.tenantId } } }
-      }
-    }
+  ui Web {
+    page Home { route: "/" body: Heading { "Web", level: 1 } }
   }
   deployable api {
     platform: elixir
@@ -62,7 +54,7 @@ system TenancyShopLive {
     dataSources: [ledgerState]
     port: 4000
     auth: required
-    ui: Web { LedgerApi: api }
+    ui: Web
   }
 }
 

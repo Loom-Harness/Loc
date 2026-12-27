@@ -3,7 +3,7 @@ import type { RepoOp } from "../../util/repository-contract.js";
 import type { DurationUnit } from "../../util/temporal.js";
 import type { Bypassing, BypassReadIR, KeyLookupIR } from "./context.js";
 import type { DataSourceKind, LoomInterface } from "./deployment.js";
-import type { OriginRef } from "./origin.js";
+import type { OriginRef, Written } from "./origin.js";
 import type { StmtIR } from "./stmt.js";
 import type { PrimitiveName, Sourced, TypeIR } from "./types.js";
 
@@ -94,11 +94,7 @@ export type ExprIR =
     | { kind: "literal"; lit: LiteralKind; value: string; origin?: OriginRef }
     | { kind: "this" }
     | { kind: "id" }
-    | ({
-        kind: "ref";
-        name: string;
-        type?: TypeIR;
-      } & RefTarget)
+    | ({ kind: "ref"; name: string; type?: TypeIR } & RefTarget & Written)
     | {
         kind: "member";
         receiver: ExprIR;
@@ -415,14 +411,14 @@ export type ExprIR =
      * (`"Tasks"`), both built by `src/util/model-text-key.ts`.
      *
      * UI-only: the validator (`loom.model-text-outside-ui`) keeps it out of every
-     * domain-logic position, so the backend `ExprTarget`s never see one.  A
-     * frontend renders it as a call into its translation runtime
-     * (`t(key, defaultText)`), or as the bare default when the UI has no runtime.
+     * domain-logic position, so no backend `ExprTarget` sees one.  A frontend
+     * renders it as `t(key, defaultText)`, or as the bare default without a runtime.
      */
     | {
         kind: "modelText";
         key: string;
         defaultText: string;
+        values?: { name: string; expr: ExprIR }[]; // its `{name}` holes (`_walker/screen-texts.ts`)
       }
     /**
      * Predicate-arms expression — first arm whose
@@ -491,7 +487,7 @@ export interface VariantSubject {
 }
 
 /** One variant arm's binding — shared by every variant-match arm. */
-export interface VariantArmBinding {
+export interface VariantArmBinding extends Written {
   /** The name the narrowed variant value is bound to; absent when the arm
    *  binds nothing (`V => …`). */
   binding?: string;

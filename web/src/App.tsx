@@ -176,9 +176,7 @@ import { MobileShell } from "./layout/MobileShell";
 import { countRender, useCtxStore } from "./layout/ctx-store";
 import { FooterBar } from "./layout/FooterBar";
 import {
-  type AuthStubConfig,
   authHeaders,
-  DEFAULT_AUTH_STUB,
   NO_OIDC,
   type OidcState,
   EXPLORER_MODES,
@@ -561,19 +559,8 @@ export default function App(): JSX.Element {
     "problems",
   );
 
-  // Playground auth stub (Phase 7) — claims injected into dispatched
-  // requests so an `auth: required` system is explorable as different
-  // users.  Read via a ref by the memoised authed dispatcher below so
-  // editing it doesn't re-mount the preview iframe.
-  const [authStub, setAuthStub] = usePersistedState<AuthStubConfig>(
-    "loom.authStub",
-    DEFAULT_AUTH_STUB,
-  );
-  const authStubRef = useRef(authStub);
-  authStubRef.current = authStub;
   // The fake identity provider as the last boot set it up, and the token the
-  // Auth panel minted (sent as `Authorization: Bearer` while the booted
-  // backends verify OIDC tokens).
+  // Auth panel minted, sent as `Authorization: Bearer`.
   const [oidc, setOidc] = useState<OidcState>(NO_OIDC);
   // The booted system's declared `storage`s — what the Infrastructure panel
   // lists its tabs against.  Set on each successful boot.
@@ -691,7 +678,7 @@ export default function App(): JSX.Element {
         const headers = {
           ...req.headers,
           ...(cookie ? { cookie } : {}),
-          ...authHeaders(authStubRef.current, oidcRef.current),
+          ...authHeaders(oidcRef.current),
         };
         const out = await engine.dispatch({ ...req, headers }, explicit ?? target);
         if (out.ok && out.response.setCookies) jar.store(out.response.setCookies);
@@ -704,7 +691,7 @@ export default function App(): JSX.Element {
         const setup = oidcRef.current.setup;
         return followNavigation(path, {
           dispatch,
-          issuers: oidcRef.current.active ? (setup?.realms.map((r) => r.issuer) ?? []) : [],
+          issuers: setup?.realms.map((r) => r.issuer) ?? [],
           apiBase: API_BASE_PATH,
           choosePersona: (issuer) => ui.choosePersona(issuer, setup?.personas.map((p) => p.username) ?? []),
           authorize: async (url, persona) => {
@@ -1840,11 +1827,8 @@ export default function App(): JSX.Element {
         const compose = lastGeneratedFilesRef.current.find((f) => f.path === "docker-compose.yml");
         return compose ? composeServiceEnv(compose.content, slug) : {};
       };
-      // Under `auth { oidc }` the backends boot their generated OIDC verifier
-      // against the infra worker's identity provider, unless the Auth panel
-      // asks for the dev stub.
+      // The backends verify tokens of the infra worker's identity provider.
       const idp = oidcSetup(lastGeneratedFilesRef.current, backends.map((b) => b.slug), envOf);
-      const realVerifier = idp !== null && authStubRef.current.verifier !== "stub";
       const plan = bootPlan(backends, planned.plan, planned.storages, (storageKey) => {
         if (!isDesktop || memoryStorageRequested()) return { dataDir: ":memory:", island: null };
         const island =
@@ -1852,18 +1836,17 @@ export default function App(): JSX.Element {
             ? fnv1a32(`${workspace.activeId}\u0000${current.entryPath}\u0000${storageKey}`)
             : islandKey;
         return { dataDir: `opfs-ahp://loom-${island}`, island };
-      }, envOf, planned.restSpecs, realVerifier ? idp : null);
+      }, envOf, planned.restSpecs, idp);
       const res = await engine.boot(plan.plan, { fresh: opts?.fresh });
       if (res.ok) {
         previewCookiesRef.current.clear();
         setInfraResources(planned.resources);
         // A token minted against the same realm still verifies (the signing
-        // key outlives a boot); one for another realm, or a stub boot, drops it.
+        // key outlives a boot); one for another realm is dropped.
         setOidc((prev) => ({
           setup: idp,
-          active: realVerifier,
           token:
-            realVerifier && prev.token && prev.setup?.realms[0]?.issuer === idp?.realms[0]?.issuer ? prev.token : null,
+            prev.token && prev.setup?.realms[0]?.issuer === idp?.realms[0]?.issuer ? prev.token : null,
         }));
         // A boot that starts the app has brought the database to the
         // chain's head.
@@ -2182,9 +2165,8 @@ export default function App(): JSX.Element {
       if (body !== null && body.length > 0) {
         headers["content-type"] = "application/json";
       }
-      // The Auth panel's identity — a minted bearer token or the dev-stub
-      // claims — so a `requires`-gated route can be exercised as different users.
-      Object.assign(headers, authHeaders(authStub, oidc));
+      // The Auth panel's minted bearer token, so a `requires`-gated route can be exercised as different users.
+      Object.assign(headers, authHeaders(oidc));
       const target = reqTarget && bootedBackends.includes(reqTarget) ? reqTarget : undefined;
       const result = await engine.dispatch({ url, method: reqMethod, headers, body }, target);
       dispatch({ type: "DISPATCH_DONE", result });
@@ -3154,10 +3136,9 @@ export default function App(): JSX.Element {
     createEmptySourceFolder: sources.createEmptyFolder,
     deleteEmptySourceFolder: sources.deleteEmptyFolder,
     clearSourceError: sources.clearError,
-    setAuthStub,
     mintOidcToken: async (persona: string, claims: Record<string, unknown>): Promise<void> => {
       const engine = engineRef.current;
-      if (!engine?.infraService || !oidcRef.current.active) {
+      if (!engine?.infraService || !oidcRef.current.setup) {
         throw new Error("Boot a system with auth { oidc } first.");
       }
       const set = await engine.infraService<TokenSet>("oidc", "mint", { persona, claims });
@@ -3307,7 +3288,6 @@ export default function App(): JSX.Element {
       previewFrontends,
       previewFrontend: activeFrontend?.slug ?? null,
       setPreviewFrontend,
-      authStub,
       oidc,
       infraResources,
       editorSourceTick,
@@ -3423,7 +3403,6 @@ export default function App(): JSX.Element {
       authedRuntime,
       previewFrontends,
       activeFrontend,
-      authStub,
       oidc,
       infraResources,
       editorSourceTick,

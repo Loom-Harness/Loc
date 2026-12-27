@@ -25,6 +25,7 @@ import {
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH, AUTH_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
+import { servedPerContext } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
@@ -52,7 +53,7 @@ import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
 import { baseRoutesImport, baseRoutesMount } from "../base-reader-builder.js";
-import { databaseUnavailableArmLines } from "../database-unavailable-arm.js";
+import { databaseArmLines } from "../database-arms.js";
 import { indexRowTooLargeArm } from "../index-row-arm.js";
 import {
   authModule,
@@ -515,7 +516,8 @@ export function renderHttpIndex(
   const checkSchema = !usingMikro && options.checkSchema === true;
   // Abstract bases (aggregate-inheritance.md) own only the shared TPH table —
   // no domain module, repository, or routes — so they're never mounted here.
-  const aggregates = ctx.aggregates.filter((a) => !a.isAbstract);
+  // A built-in each context holds has written routes only.
+  const aggregates = ctx.aggregates.filter((a) => !a.isAbstract && !servedPerContext(a));
   // Polymorphic base reads (aggregate-inheritance.md) — the paged
   // `GET /api/<bases>` of each abstract base whose read is routed, on either
   // persistence adapter.
@@ -678,7 +680,7 @@ export function renderHttpIndex(
   const fileRoutes = fileUpload
     ? [
         `  // File upload — multipart POST, stores raw bytes in the '${fileUpload.resource}' object store,`,
-        `  // returns a FileRef { url, key, contentType, size } to persist on a File field.`,
+        `  // returns a FileRef { url, key, contentType, size, name } to persist on a File field.`,
         `  app.post("${FILES_PATH}", async (c) => {`,
         `    const body = await c.req.parseBody();`,
         `    const file = body["file"];`,
@@ -689,7 +691,7 @@ export function renderHttpIndex(
         `    }`,
         `    const bytes = new Uint8Array(await file.arrayBuffer());`,
         `    const contentType = file.type || "application/octet-stream";`,
-        `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${files!.uploaded}(await ${files!.upload}(${T.requestWork}(c), bytes, contentType)), 201);`,
+        `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${files!.uploaded}(await ${files!.upload}(${T.requestWork}(c), bytes, contentType, file.name)), 201);`,
         `  });`,
         `  // File download — only to a caller entitled to the row that holds it.`,
         `  app.get("${FILES_PATH}/:key", async (c) => {`,
@@ -1170,7 +1172,7 @@ export function renderHttpIndex(
       `    return frameworkProblem(c, ${wireStatus("no-route")}, ${tsSentence("no-route", "${c.req.method} ${c.req.path}")});`,
       "  });",
       "  app.onError((err, c) => {",
-      ...databaseUnavailableArmLines(),
+      ...databaseArmLines(),
       ...rootDomainLadder,
       // HTTPException is what Hono itself throws for the faults it detects
       // (unreadable body, an aborted request); anything else reaching here is

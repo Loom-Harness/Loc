@@ -11,24 +11,25 @@ import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const grid = (
-  design: string,
-): string => `QueryView { of: ${design === "shadcn" ? "SalesApi.listCustomer()" : "SalesApi.Customer.all"}, data: rows => DataGrid(
-  Column("Name", o => o.name, sortable: true, filterable: true),
-  Column("Tier", o => o.tier, sortable: true),
-  rows: rows, multiSort: true, columnVisibility: true, testid: "customers-grid") }`;
+// The rows are page state: a frozen pack renders no api read, and the grid's
+// wiring does not depend on where its rows come from.
+const GRID = `DataGrid {
+  Column { "Name", o => o.name, sortable: true, filterable: true },
+  Column { "Tier", o => o.tier, sortable: true },
+  rows: people, multiSort: true, columnVisibility: true, testid: "customers-grid" }`;
 
 async function genPage(design: string): Promise<string> {
   const files = await generateSystemFiles(
     bindUiApis(`
     system S {
       subdomain Sales { context Orders has handlers {
-        aggregate Customer is optimisticallyConcurrent { name: string  tier: int }
- } }
+        valueObject Person { name: string  tier: int }
+        aggregate Customer is optimisticallyConcurrent { name: string }
+      } }
       api SalesApi has routes(of: Sales)
       storage pg { type: postgres }
       ui WebApp {
-        page X { route: "/x"  body: ${grid(design)} }
+        page X { route: "/x"  state { people: Person[] }  body: ${GRID} }
       }
       resource ordersState { for: Orders, kind: state, use: pg }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }

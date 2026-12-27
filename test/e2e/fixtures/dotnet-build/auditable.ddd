@@ -9,6 +9,7 @@
 // `dotnet build /warnaserror`.
 system PS {
   user { id: guid  name: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context Shop has handlers {
       aggregate Order is timestamped, attributed, optimisticallyConcurrent {

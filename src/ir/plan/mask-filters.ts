@@ -3,7 +3,8 @@
 // Which rows a read answers tells what its predicate compared: harmless for
 // the hash of a token, an oracle for a four-digit code.  A `mask unless`
 // member in a predicate puts its mask on the read as a gate
-// (`src/ir/enrich/mask-gates.ts`).  Nobody passes a `secret`'s, so the
+// (`src/ir/enrich/mask-gates.ts`), and one in a predicate that picks the rows
+// of every read is refused (`row-predicate-masks.ts`).  Nobody passes a `secret`'s, so the
 // predicate itself says that the answer may tell: `exposed(hash == h)`, or
 // `getBy(hash: exposed(h))` where the predicate is the key's.
 //
@@ -34,7 +35,7 @@ import {
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
 import { forApiRead } from "../util/wire-access.js";
-import { type MaskScope, maskScope } from "./mask-scope.js";
+import { homeOf, type MaskScope, maskScope, scopesOf } from "./mask-scope.js";
 
 /** One read whose answer tells what it compared a `secret` with. */
 export interface SecretFilter {
@@ -74,20 +75,12 @@ export function secretFilters(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
 ): SecretFilters {
-  const scopes = new Map(contexts.map((c) => [c, maskScope(c)] as const));
-  const own = scopes.get(ctx) ?? maskScope(ctx);
-  const homeOf = (owner: string): BoundedContextIR => {
-    const declares = (c: BoundedContextIR): boolean =>
-      [...c.aggregates.flatMap((a) => [a, ...a.parts]), ...c.valueObjects].some(
-        (h) => h.name === owner,
-      );
-    return declares(ctx) ? ctx : (contexts.find(declares) ?? ctx);
-  };
-  const scopeOf = (owner: string): MaskScope => scopes.get(homeOf(owner)) ?? own;
+  const own = maskScope(ctx);
+  const scopeOf = scopesOf(ctx, contexts);
   // The hidden fields of the events a stored-event column was found to hold.
   const inStoredEvent = new Set<string>();
   const columnLabel = (owner: string, member: string): Label => {
-    const home = homeOf(owner);
+    const home = homeOf(owner, ctx, contexts);
     const agg = home.aggregates.find((a) => a.name === owner);
     if (!agg || storedEventField(agg) !== member) return scopeOf(owner).memberLabel(owner, member);
     const vias = home.events.flatMap((e) => {

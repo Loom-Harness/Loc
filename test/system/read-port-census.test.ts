@@ -44,6 +44,24 @@ function internals(files: ReadonlyMap<string, string>, dir: string): RegExp[] {
   ];
 }
 
+/** The patterns that betray a use of `producer`'s internals in `reader`'s code.
+ *  A built-in both contexts hold gives both an internal of one name, so there
+ *  only an import out of the producer's folder tells whose it is. */
+function foreignInternals(
+  files: ReadonlyMap<string, string>,
+  reader: string,
+  producer: string,
+): RegExp[] {
+  const own = new Set(internals(files, reader).map((re) => re.source));
+  return internals(files, producer).map((re) =>
+    own.has(re.source)
+      ? new RegExp(
+          `import (?:type )?\\{[^}]*${re.source}[^}]*\\} from "[^"]*/${path.basename(producer)}/`,
+        )
+      : re,
+  );
+}
+
 interface Scan {
   pairs: number;
   ports: number;
@@ -73,7 +91,7 @@ function scanTree(
     for (const producer of contexts) {
       if (reader.database === producer.database) continue;
       out.pairs++;
-      const patterns = internals(files, dirOf(producer.name));
+      const patterns = foreignInternals(files, dirOf(reader.name), dirOf(producer.name));
       expectReach(`storage internals of ${producer.name}`, patterns.length, 1);
       for (const [p, content] of files) {
         if (!p.startsWith(`${dirOf(reader.name)}/`)) continue;
@@ -182,6 +200,22 @@ describe("read-port census", () => {
       { name: "B", database: "two" },
     ]);
     expect(scan.violations).toHaveLength(1);
+  });
+
+  it("catches the other holder's half of a built-in both contexts keep", () => {
+    const ports = "export interface AuditEntryRepositoryPort {}\n";
+    const reads = (from: string) =>
+      new Map([
+        ["d/a/repository-ports.ts", ports],
+        ["d/b/repository-ports.ts", ports],
+        ["d/a/dispatch.ts", `import { AuditEntryRepository } from "${from}";`],
+      ]);
+    const contexts = [
+      { name: "A", database: "one" },
+      { name: "B", database: "two" },
+    ];
+    expect(scanTree(reads("./auditEntry.repository"), "d", contexts).violations).toEqual([]);
+    expect(scanTree(reads("../b/auditEntry.repository"), "d", contexts).violations).toHaveLength(1);
   });
 
   it("catches a projection that reads the other database's rows itself", () => {

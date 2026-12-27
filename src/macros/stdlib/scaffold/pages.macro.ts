@@ -1,6 +1,5 @@
-import { apiCoveredSubdomain } from "../../../language/api-subdomain.js";
+import { apiContexts, apiCoveredSubdomain } from "../../../language/api-subdomain.js";
 import type { Api, UiMember } from "../../../language/generated/ast.js";
-import { apiContexts } from "../../../language/scaffold-api.js";
 import type { Aggregate, BoundedContext, MacroFacts, Page, Ui, Workflow } from "../../api/index.js";
 import { aggregatesIn, defineMacro, workflowsIn } from "../../api/index.js";
 import { defaultFrame } from "./_frame.js";
@@ -84,9 +83,9 @@ function routedWorkflowPages(
       .map((ref) => ref?.record),
   );
   const routes = (...names: string[]): boolean => whole || names.every((n) => listed.has(n));
-  const start = workflowStartTargets(ctx).find((t) => t.workflow === wf)?.record;
+  const start = workflowStartTargets(ctx).find((t) => t.workflow === wf && t.primary)?.record;
   return [
-    ...(start !== undefined && routes(start) ? [pageForWorkflow(wf, ui, api.name)] : []),
+    ...(start !== undefined && routes(start) ? [pageForWorkflow(wf, ui, api.name, start)] : []),
     ...(workflowIsObservable(wf) &&
     routes(
       queryRecordName(instanceListHandlerName(wf.name)),

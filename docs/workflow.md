@@ -543,6 +543,10 @@ changes an aggregate; a workflow gets them through the handlers it sends to.
   the end unless an operation changes it afterwards.
 - **Loaded aggregates** (`Order.get` etc.) are saved only if at
   least one operation was invoked on them inside the body.
+- **A row the body changed and then removes** is saved just before the removal
+  (or before the `if`, `match` or loop that holds it): the change raises its
+  events and leaves its history, and then the row goes. This holds on the live
+  backend; a frozen one saves such a row at the end of the body.
 - **There is no save statement.**  An explicit `Order.save(x)` (or
   `insert` / `update` / `add` / `commit`) in a workflow or handler body
   is an error, `loom.workflow-explicit-save`: the exit save above is the
@@ -781,6 +785,10 @@ commandHandler Reserve(cmd: Reserve): int isolation(serializable) { … }
 const result = await work.transaction(async (work) => { … }, "serializable");
 ```
 
+A transaction Postgres refuses, because it could not be serialized or because of a
+deadlock, answers 409 `problem.concurrent-write` on node, and is not repeated
+([Two requests that change the same rows](language-reference/13-workflows.md#two-requests-that-change-the-same-rows)).
+
 A sent handler runs in the block's open transaction, whose level is already
 fixed.  A handler that names another one is refused there
 (`loom.workflow-send-isolation`): declare the workflow
@@ -870,7 +878,8 @@ body needs its answer.  An effect (an email, an enqueue, a stored object, a
 `post` or any non-`GET` call to another service) does not roll back with the
 database, so the compiler names it with the advisory
 **`loom.effect-in-transaction`** (under `Suggestions:`; it never fails a
-build).  An effect that must happen exactly when a command's change commits
+build).  It names the effect of a workflow that opens its transaction only where it
+writes as well: the call runs before the commit all the same.  An effect that must happen exactly when a command's change commits
 belongs in a reactor on an event the command emits; a reaction's own effect
 repeats if its event is redelivered, so make it safe to repeat.  A query
 handler that makes an effect call is refused with the error

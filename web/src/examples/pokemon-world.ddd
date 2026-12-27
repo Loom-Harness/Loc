@@ -254,14 +254,14 @@ system PokemonWorld {
         port: 8080
     }
 
-    ui Trainerdex has scaffold(subdomains: [Roster, Combat], api: [RosterApi]) {
+    ui Trainerdex has pages(of: [RosterApi, CombatApi]), home {
     }
 
     deployable web {
         platform: web
-        design: mantine
+        design: shadcn
         targets: api
-        ui: Trainerdex { RosterApi: api }
+        ui: Trainerdex { RosterApi: api, CombatApi: api }
         port: 3001
     }
 

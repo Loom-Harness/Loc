@@ -54,10 +54,13 @@ import type {
   ContainmentIR,
   DeployableIR,
   ExprIR,
+  StmtIR,
   SystemIR,
   TypeIR,
+  WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
+import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { isTphConcrete } from "../util/inheritance.js";
 import { declaringContext } from "../util/projection-source.js";
 import { byIdRouteFind } from "../util/read-gates.js";
@@ -275,4 +278,41 @@ export function foreignReferences(
     });
   }
   return out;
+}
+
+/** Whether a supplied value is certainly there: a value that can be absent
+ *  leaves an optional reference empty, and an empty one is not checked. */
+function certainlyPresent(value: ExprIR): boolean {
+  if (value.kind === "literal" && value.lit === "null") return false;
+  const type = "memberType" in value ? value.memberType : "type" in value ? value.type : undefined;
+  return (type as TypeIR | undefined)?.kind !== "optional";
+}
+
+/** Which of `refs`, references of `agg`, a call statement of a body writes with
+ *  a value its save is sure to check: a create's fields, or the fields the
+ *  called operation assigns.  Root fields only, and not a list, which may be
+ *  empty. */
+export function writtenReferences(
+  call: WorkflowStmtIR,
+  agg: AggregateIR,
+  refs: readonly ForeignReference[],
+): ForeignReference[] {
+  const values = new Map<string, ExprIR>();
+  const assigned = (body: readonly StmtIR[]): void => {
+    for (const st of body) {
+      if (st.kind === "assign" && st.target.segments.length === 1)
+        values.set(st.target.segments[0]!, st.value);
+    }
+  };
+  if (call.kind === "factory-let") {
+    assigned(canonicalCreate(agg)?.statements ?? []);
+    for (const f of call.fields) values.set(f.name, f.value);
+  } else if (call.kind === "op-call") {
+    assigned(agg.operations.find((o) => o.name === call.op)?.statements ?? []);
+  }
+  return refs.filter((r) => {
+    const value = values.get(r.field);
+    if (value === undefined || r.via.length > 0 || r.collection) return false;
+    return !r.optional || certainlyPresent(value);
+  });
 }

@@ -10,6 +10,7 @@
 // RequestContextHolder, the process dictionary) beside the calls that read it.
 system ACA {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Orders {
     context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {

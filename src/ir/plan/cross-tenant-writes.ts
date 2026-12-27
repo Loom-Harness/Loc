@@ -26,17 +26,24 @@ import type {
 } from "../types/loom-ir.js";
 import { hasTenantOwned, TENANT_OWNED_CAPABILITY } from "../util/tenant-stance.js";
 import { walkExprDeep, walkStmtExprsDeep, walkWorkflowStmtChildren } from "../util/walk.js";
+import { writtenName } from "../util/written-name.js";
 
 export type CrossTenantCtx = Pick<
   BoundedContextIR,
   "aggregates" | "repositories" | "retrievals" | "domainServices"
 >;
 
+/** The binding that holds a row: its IR name, and the author's for a message. */
+export interface RowBinding {
+  readonly name: string;
+  readonly written: string;
+}
+
 /** One write to a row that may be of another tenant. */
 export interface CrossTenantWrite {
   /** The binding that holds the row.  Absent when the write names the row by an
    *  expression (`remove(js.first)`): no binding is there to check. */
-  readonly row?: string;
+  readonly row?: RowBinding;
   /** What the statement does, for a message: `Job.close()`, `remove(j)`. */
   readonly what: string;
   /** The row was not read across tenants: it is bound outside the block. */
@@ -50,7 +57,7 @@ export interface CrossTenantWritePlan {
   /** Writes inside a block, by statement: the rows that must be of `tenant`. */
   readonly guarded: ReadonlyMap<
     WorkflowStmtIR,
-    { readonly org: ExprIR; readonly rows: readonly string[] }
+    { readonly org: ExprIR; readonly rows: readonly RowBinding[] }
   >;
   /** Every name the body binds to a row of any tenant. */
   readonly rows: ReadonlySet<string>;
@@ -292,14 +299,15 @@ const STMT: {
     const blocks = w.boundIn.get(s.target) ?? new Set([w.block]);
     bindResult(w, s.result, across, blocks);
     return across || crossesInto(w, s.aggName, blocks)
-      ? [{ row: s.target, what: `${s.aggName}.${s.op}()` }]
+      ? [{ row: { name: s.target, written: writtenName(s) }, what: `${s.aggName}.${s.op}()` }]
       : [];
   },
   "repo-delete": (s, w) => {
     const across = carries(w.ctx, s.entity, w.rows);
     if (!across && !crossesInto(w, s.aggName, blocksOf(w, s.entity))) return [];
     if (s.entity.kind === "ref") {
-      return [{ row: s.entity.name, what: `remove(${s.entity.name})` }];
+      const written = writtenName(s.entity);
+      return [{ row: { name: s.entity.name, written }, what: `remove(${written})` }];
     }
     return [{ what: "remove(…)", ...(across ? {} : { boundOutside: true as const }) }];
   },
@@ -332,7 +340,7 @@ export function crossTenantWrites(
   ctx: CrossTenantCtx,
 ): CrossTenantWritePlan {
   const outside: CrossTenantWrite[] = [];
-  const guarded = new Map<WorkflowStmtIR, { org: ExprIR; rows: string[] }>();
+  const guarded = new Map<WorkflowStmtIR, { org: ExprIR; rows: RowBinding[] }>();
   const rows = new Set<string>();
   const visit = (s: WorkflowStmtIR, scope: Walk): void => {
     const org = scope.block?.org;
@@ -342,7 +350,7 @@ export function crossTenantWrites(
       scope,
       body,
     );
-    const named: string[] = [];
+    const named: RowBinding[] = [];
     for (const w of writes) {
       if (org === undefined || w.row === undefined) outside.push(w);
       else named.push(w.row);

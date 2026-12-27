@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-// this-relative op-param default seeding (Slice 5) — a `this.<field>` default
-// on an operation seeds the op-modal's `defaultValues` from the loaded record,
-// threaded as a `record` prop into the module-scope op-form component
-// (mantine's `seedsOpFormRecord` opt-in).  Exercised through an instance-
-// qualified `OperationForm { order.confirm }` where `order` is in scope.
+// this-relative op-param default seeding — a `this.<field>` default on an operation
+// seeds the op dialog's `defaultValues` from the loaded record, threaded as a
+// `record` prop into the module-scope dialog component.  Exercised through an
+// instance-qualified `OperationForm { order.confirm }` where `order` is in scope.
 
 const SRC = `
   system S {
@@ -29,28 +28,29 @@ const SRC = `
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
-    deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+    deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
   }
 `;
 
-describe("this-relative op-form seeding (mantine)", () => {
+describe("this-relative op-form seeding", () => {
   it("threads the record prop and seeds defaultValues from it", async () => {
     const files = await generateSystemFiles(SRC);
     const tsx = files.get("web/src/components/OrderPanel.tsx");
     expect(tsx, "OrderPanel component generated").toBeDefined();
-    // defaultValues seed reads the threaded record prop.
-    expect(tsx!).toMatch(/defaultValues:\s*\{[^}]*memo:\s*record\.customerId/);
-    // Component takes a typed record prop.
-    expect(tsx!).toMatch(/function ConfirmForm\(\{ mut, record, onClose \}/);
+    // The dialog takes the typed record prop…
+    expect(tsx!).toMatch(/function ConfirmOrderDialog\(\{ mutation, record \}/);
     expect(tsx!).toMatch(/record:\s*OrderResponse/);
-    // Opener + trigger pass the in-scope instance as the record.
-    expect(tsx!).toMatch(/openConfirmModal\(confirm, order\)/);
+    // …seeds defaultValues from it, and the call site passes the instance.
+    expect(tsx!).toMatch(/defaultValues:\s*\{[^}]*memo:\s*record\.customerId/);
+    expect(tsx!).toMatch(/<ConfirmOrderDialog mutation=\{ confirm \} record=\{ order \} \/>/);
     // Response type imported.
-    expect(tsx!).toMatch(/OrderResponse/);
+    expect(tsx!).toMatch(
+      /import (?:type )?\{[^}]*\bOrderResponse\b[^}]*\} from "\.\.\/api\/order"/,
+    );
   });
 
   // The instance can also be a QueryView data-lambda binding (a hand-written
-  // Detail-shaped page) — there the trigger must pass the RENDERED receiver
+  // Detail-shaped page) — there the call site must pass the RENDERED receiver
   // (`<hook>.data`, non-null-asserted past the closure-lost `data &&`
   // narrowing), not the raw source name (which is not a JS identifier in the
   // emitted scope), and `<Agg>Response` must be imported explicitly (the
@@ -72,7 +72,7 @@ describe("this-relative op-form seeding (mantine)", () => {
         page OrderConsole(id: Order id) {
           route: "/orders/:id"
           body: QueryView {
-            of: SalesApi.Order.byId(id),
+            of: SalesApi.getOrderById(id: id),
             single: true,
             empty: Empty { "not found" },
             data: o => Card { Modal { OperationForm { o.confirm }, trigger: Button { "Confirm" }, title: "Confirm" } }
@@ -82,7 +82,7 @@ describe("this-relative op-form seeding (mantine)", () => {
       storage loomDb { type: postgres }
       resource salesState { for: Sales, kind: state, use: loomDb }
       deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
-      deployable web { platform: web design: mantine targets: api ui: WebApp { SalesApi: api } port: 3001 }
+      deployable web { platform: web design: shadcn targets: api ui: WebApp { SalesApi: api } port: 3001 }
     }
   `;
 
@@ -90,44 +90,13 @@ describe("this-relative op-form seeding (mantine)", () => {
     const files = await generateSystemFiles(LAMBDA_SRC);
     const tsx = files.get("web/src/pages/order-console.tsx");
     expect(tsx, "OrderConsole page generated").toBeDefined();
-    // Trigger passes the RENDERED lambda binding (non-null-asserted), not the
+    // The call site passes the RENDERED lambda binding (non-null-asserted), not the
     // raw source name `o` (undefined in the emitted scope).
-    expect(tsx!).toMatch(/openConfirmModal\(confirm, order\.data!\)/);
-    expect(tsx!).not.toMatch(/openConfirmModal\(confirm, o\)/);
-    // The Response type the record prop is typed as is imported (the shell
-    // imports it for component params only, not data-lambda bindings).
-    expect(tsx!).toMatch(/import \{[^}]*\bOrderResponse\b[^}]*\} from "\.\.\/api\/order"/);
-  });
-
-  it("passes the rendered receiver on shadcn's self-contained OpModal too", async () => {
-    const files = await generateSystemFiles(
-      LAMBDA_SRC.replace(
-        "design: mantine targets: api ui: WebApp { SalesApi: api } port: 3001",
-        'design: "shadcn@v4" targets: api ui: WebApp { SalesApi: api } port: 3001',
-      ).replace("SalesApi.Order.byId(id)", "SalesApi.getOrderById(id: id)"),
-    );
-    const tsx = files.get("web/src/pages/order-console.tsx");
-    expect(tsx, "OrderConsole page generated").toBeDefined();
     expect(tsx!).toMatch(
       /<ConfirmOrderDialog mutation=\{ confirm \} record=\{ order\.data! \} \/>/,
     );
+    // The Response type the record prop is typed as is imported (the shell
+    // imports it for component params only, not data-lambda bindings).
     expect(tsx!).toMatch(/import \{[^}]*\bOrderResponse\b[^}]*\} from "\.\.\/api\/order"/);
-  });
-
-  it("threads the record on shadcn (self-contained OpModal) too", async () => {
-    const files = await generateSystemFiles(
-      SRC.replace(
-        "design: mantine targets: api ui: WebApp port: 3001",
-        'design: "shadcn@v4" targets: api ui: WebApp port: 3001',
-      ),
-    );
-    const tsx = files.get("web/src/components/OrderPanel.tsx");
-    expect(tsx, "OrderPanel component generated").toBeDefined();
-    // Self-contained OpModal component takes the typed record prop…
-    expect(tsx!).toMatch(/function ConfirmOrderDialog\(\{ mutation, record \}/);
-    expect(tsx!).toMatch(/record:\s*OrderResponse/);
-    // …seeds defaultValues from it, and the instantiation passes the instance.
-    expect(tsx!).toMatch(/defaultValues:\s*\{[^}]*memo:\s*record\.customerId/);
-    expect(tsx!).toMatch(/<ConfirmOrderDialog mutation=\{ confirm \} record=\{ order \} \/>/);
   });
 });
