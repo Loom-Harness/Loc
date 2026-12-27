@@ -11,6 +11,7 @@ system Grants {
     clerk
   }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Shop {
     permissions { ordersClose }

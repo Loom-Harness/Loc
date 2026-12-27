@@ -1153,6 +1153,7 @@ language Domain { term Customer { plural: Customers } }
           id: string
           role: string
         }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Sales {
           context Orders has handlers {
             aggregate Order is optimisticallyConcurrent {
@@ -1287,6 +1288,7 @@ language Domain { term Order { plural: Orders } }
           id: string
           role: string
         }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Sales {
           context Orders has handlers {
             aggregate Order is optimisticallyConcurrent {
@@ -1361,6 +1363,7 @@ language Domain { term Order { plural: Orders } }
         system Acme {
           roles { admin }
           user { id: string  role: string }
+          auth { provider: keycloak  enforcement: opt }
           subdomain Sales {
             context Orders has handlers {
               aggregate Order is optimisticallyConcurrent {
@@ -1402,6 +1405,7 @@ language Domain { term Order { plural: Orders } }
           id: string
           role: string
         }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Sales {
           context Orders has handlers {
             aggregate Order is optimisticallyConcurrent {
@@ -1464,6 +1468,7 @@ language Domain { term Order { plural: Orders } }
       system S {
         roles { manager }
         user { id: guid  role: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Sales {
           context Orders has handlers {
             aggregate Order is optimisticallyConcurrent {
@@ -1521,6 +1526,7 @@ language Domain { term Order { plural: Orders } }
       system S {
         roles { manager }
         user { id: guid  role: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Sales {
           context Orders has handlers {
             aggregate Order is optimisticallyConcurrent {

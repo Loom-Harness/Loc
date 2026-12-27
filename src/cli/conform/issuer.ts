@@ -2,7 +2,7 @@
 // (`src/emulation/oidc.ts`) behind a loopback HTTP server.  The server under
 // test trusts it through its issuer setting (harness contract H2); the gate
 // mints every caller's token from it, and the variants a server must refuse
-// (forged, expired, another issuer).
+// (forged, expired, another issuer or audience).
 //
 // Transport only: discovery, JWKS and signing are the provider's.
 
@@ -26,6 +26,7 @@ export async function startIssuer(opts: {
   host?: string;
   port?: number;
   clientId: string;
+  /** What every token's `aud` carries; `clientId` when left out. */
   audience?: string;
 }): Promise<GateIssuer> {
   const host = opts.host ?? "127.0.0.1";
@@ -62,7 +63,7 @@ export async function startIssuer(opts: {
   });
   const port = (server.address() as AddressInfo).port;
   issuer = `http://${host === "0.0.0.0" ? "127.0.0.1" : host}:${port}`;
-  const audience = opts.audience ?? "";
+  const audience = opts.audience ?? opts.clientId;
   provider.configure({
     realms: [{ issuer, clientId: opts.clientId, audience }],
     personas: [{ username: PERSONA, claims: {} }],
@@ -80,7 +81,9 @@ export async function startIssuer(opts: {
         ? access(claims, { signWith: "foreign" })
         : kind === "expired"
           ? access(claims, { expiresIn: -120 })
-          : access({ ...claims, iss: `http://127.0.0.1:1/${randomUUID()}` }),
+          : kind === "wrong-audience"
+            ? access(claims, { audience: `other-${randomUUID()}` })
+            : access({ ...claims, iss: `http://127.0.0.1:1/${randomUUID()}` }),
     stop: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections?.();

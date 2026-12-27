@@ -59,7 +59,7 @@ describe("react — scaffolded boolean cells render readable text", () => {
     for (const [path, content] of onCallPages) {
       // The bool field goes through the Yes/No ternary.
       expect(content, `${path} renders onCall via Yes/No ternary`).toMatch(
-        /onCall \? "Yes" : "No"/,
+        /onCall \? t\("[\w.]+", "Yes"\) : t\("[\w.]+", "No"\)/,
       );
       // ...and never as a bare boolean JSX child (which renders blank).
       expect(content, `${path} has no bare {…onCall} child`).not.toMatch(/\{\s*\w+\.onCall\s*\}/);

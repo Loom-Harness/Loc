@@ -25,6 +25,7 @@
 import { diagMessage } from "../../diagnostics/messages.js";
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { BoundedContextIR, ParamIR, TypeIR, ValueObjectIR } from "../../ir/types/loom-ir.js";
+import { FROZEN_FILE_REF_TS } from "../../util/file-ref.js";
 import { lowerFirst } from "../../util/naming.js";
 import { clientTypeTs } from "./client-type.js";
 
@@ -38,7 +39,7 @@ import { clientTypeTs } from "./client-type.js";
  *  a name the rest of the frontend does not use.  The global DOM `File` is a
  *  different type entirely and must NOT be what a `component Doc(f: File)`
  *  binds — that mistake is exactly what `unknown` used to hide on Angular. */
-export const FILE_REF_TS = "{ url: string; key: string; contentType: string; size: number }";
+export const FILE_REF_TS = FROZEN_FILE_REF_TS;
 
 /** The aggregates a prop may name: an aggregate-typed prop is its wire DTO. */
 export interface AggregateNames {
