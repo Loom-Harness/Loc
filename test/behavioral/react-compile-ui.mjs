@@ -192,5 +192,19 @@ export async function reactCompileProbe(page, origin) {
   await page.waitForTimeout(1500);
   await say("writes-n", "4", "after the workflow");
 
+  // One operation behind an action's button and an `Action` button of one page.
+  await page.goto(`${origin}/twice/${task.id}`);
+  await say("more-count", "3", "twice");
+  const counts = (n, when) =>
+    page
+      .getByTestId("more-count")
+      .getByText(n, { exact: true })
+      .waitFor({ timeout: 15000 })
+      .catch(() => why.push(`twice: the count is not ${n} after ${when}`));
+  await page.getByTestId("more-add").click();
+  await counts("4", "the action");
+  await page.getByRole("button", { name: "More", exact: true }).first().click();
+  await counts("5", "the `Action` button");
+
   return why;
 }

@@ -21,6 +21,7 @@ system ReactCompileUi {
         doc: File?
         operation attach(doc: File) { doc := doc }
         operation bump() { n := n + 1 }
+        operation more() { n := n + 1 }
         derived display: string = title
       }
       projection Titled { item: Task id  code: string  from Task as x select item = x.id, code = x.title }
@@ -138,6 +139,17 @@ system ReactCompileUi {
         Text { task.data.n + 1, testid: "use-count" },
         Button { "Say", onClick: say, testid: "use-say" }
       }
+    }
+    // One operation called from an `action`, an `Action` button and a form.
+    page Twice(id: Task id) {
+      route: "/twice/:id"
+      action add() { match await SalesApi.moreTask(id: id) { Ok => { toast("added") }  else => { toast("refused") } } }
+      body: QueryView { of: SalesApi.getTaskById(id: id), single: true, data: t => Stack {
+        Text { t.n, testid: "more-count" },
+        Button { "Add", onClick: add, testid: "more-add" },
+        Action { t.more, testid: "more-action" },
+        Modal { trigger: Button { "Ask" }, OperationForm { SalesApi.moreTask } }
+      } }
     }
     page Search {
       route: "/search"
