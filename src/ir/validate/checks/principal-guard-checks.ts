@@ -19,6 +19,7 @@ import type {
   SystemIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
+import { loweredFind, loweredProjectionQuery } from "../../types/lowered.js";
 import type { OriginRef } from "../../types/origin.js";
 import { type BodyExclusions, eachContextBody } from "../../util/bodies.js";
 import { fieldMask } from "../../util/mask-of.js";
@@ -338,13 +339,15 @@ export function validateGuardPrincipalWithoutAuth(
       });
       for (const repo of ctx.repositories) {
         for (const f of repo.finds) {
-          if (readsPrincipal(f.requires)) report(ctxName, `find ${repo.name}.${f.name}`);
+          if (readsPrincipal(loweredFind(f).requires))
+            report(ctxName, `find ${repo.name}.${f.name}`);
         }
       }
       // A query-time projection's gate is the twin of `FindIR.requires`, and
       // lives on its comprehension rather than on the projection itself.
       for (const p of ctx.projections ?? []) {
-        if (readsPrincipal(p.query?.requires)) report(ctxName, `projection ${p.name}`);
+        if (readsPrincipal(p.query && loweredProjectionQuery(p.query).requires))
+          report(ctxName, `projection ${p.name}`);
       }
       // A `mask unless` predicate is the READ-side sibling of a `requires`
       // gate: a caller check over `currentUser` (docs/auth.md § "mask unless").

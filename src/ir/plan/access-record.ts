@@ -14,11 +14,14 @@
 import { ACCESS_RECORD } from "../../util/builtin-type-names.js";
 import type { AggregateIR, BoundedContextIR, SystemIR } from "../types/loom-ir.js";
 import { registryContextName, systemReadsTenantContext } from "../util/current-tenant.js";
+import { tenantFieldName } from "../util/tenant-field.js";
 
 /** The built-in `AccessRecord` aggregate and the context it lives in. */
 export interface AccessRecordPlan {
   readonly aggregate: AggregateIR;
   readonly context: BoundedContextIR;
+  /** The field naming the tenant that was entered. */
+  readonly tenantField: string;
 }
 
 /** The built-in access record of `sys` — in the tenancy registry's context,
@@ -29,7 +32,7 @@ export function accessRecord(sys: SystemIR): AccessRecordPlan | undefined {
     for (const context of sd.contexts) {
       for (const aggregate of context.aggregates) {
         if (aggregate.builtin && aggregate.name === ACCESS_RECORD) {
-          return { aggregate, context };
+          return { aggregate, context, tenantField: tenantFieldName(aggregate) };
         }
       }
     }

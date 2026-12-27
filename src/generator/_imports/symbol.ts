@@ -149,14 +149,6 @@ export function mapMarkers(
   );
 }
 
-/** `text` with everything outside its markers passed through `change`. */
-export function mapUnmarked(text: string, change: (plain: string) => string): string {
-  return text
-    .split(new RegExp(`(${OPEN}[^${CLOSE}]*${CLOSE})`))
-    .map((part, i) => (i % 2 === 1 ? part : change(part)))
-    .join("");
-}
-
 /** Spell every marker without deriving imports — for a fragment of a module
  *  that is matched against the finalized text (source-map fragments). */
 export function spellMarkers(text: string): string {

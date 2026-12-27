@@ -465,6 +465,8 @@ await runAsPrincipal({ service: "Janitor" }, { site: "Sales:1663" }, async (curr
 });
 ```
 
+A gate in the block is judged for the block's principal. It does not close the route that runs the block, so a public handler (`requires true`) can do gated work as a service principal; a gate the principal can never pass is `loom.service-gate-unsatisfiable`.
+
 A `with` block, of `currentUser` or `currentTenant`, saves the rows it changes at its own end, and a row the body changed ahead of it is saved just before it. Each change is recorded, stamped and written as the principal and in the tenant that made it.
 
 An unknown role is `loom.role-unknown`; a setting other than `role`, a missing role or a duplicate principal is `loom.role-service-principal`. Rendered on `platform: node`; the frozen backends refuse the `with` block. The reference is [`language-reference/17-auth.md`](language-reference/17-auth.md#service-principals).
@@ -2105,22 +2107,33 @@ operation take() requires currentUser.agentId != null { }
 
 ```ts
 // node — auth/oidc.ts
-const REQUIRED_CLAIMS: readonly (readonly [string, null])[] = [["sub", null], ["realm_access.roles", null]];
+const CLAIMS = [
+  ["sub", "string", "required"],
+  ["role", "string", "required"],
+  ["permissions", "string", "list"],
+  ["agentId", "string", "optional"],
+];
 function toUser(payload: JWTPayload): UserClaims | null {
-  if (REQUIRED_CLAIMS.some(([path, format]) => claim(payload, path) == null)) return null; // → 401
+  if (!describesPrincipal(payload)) return null; // → 401: a required claim is absent, or one has another type
   return {
-    id: claim(payload, "sub") as string,
+    id: claimAs(claim(payload, "sub"), "string") as string,
     // …
-    agentId: (claim(payload, "agentId") ?? null) as string | null, // absent → null → 403
+    agentId: (claimAs(claim(payload, "agentId"), "string") ?? null) as string | null, // absent → null → 403
   };
 }
 ```
 
 - **Optional claim, absent** → `null` / `None` / `nil`. A
   `!= null` gate denies (403). The token still verifies.
-- **Identifier claim, malformed** → treated as absent. A `guid` or `X id` claim
-  that is present but not a UUID (`"demo-agent"`) would otherwise be non-null
-  and pass a `!= null` gate. A list claim drops its malformed elements.
+- **Identifier claim, malformed, on a frozen backend** → treated as absent. A
+  `guid` or `X id` claim that is present but not a UUID (`"demo-agent"`) would
+  otherwise be non-null and pass a `!= null` gate. A list claim drops its
+  malformed elements.
+- **A claim of another type than the declared, node** → the token is rejected
+  (401), whether or not the claim is optional and also for one element of a list.
+  This includes an identifier that is no UUID. Read as absent, it would pass a gate such as
+  `currentUser.suspendedUntil == null`. An empty text counts as absent for a claim
+  that is not a `string`.
 - **Required scalar claim, absent or malformed** → the token is rejected (401)
   on node, Python and Elixir, and for typed claims on .NET and Java. A required
   **string** claim that is absent still maps to `""` on .NET and Java.
@@ -2135,12 +2148,12 @@ operation assign() requires currentUser.assignee != null { }
 ```
 
 ```ts
-// node — auth/oidc.ts: `assignee: "not-a-uuid"` → null → 403
+// node — auth/oidc.ts: `assignee: "not-a-uuid"` → the token is rejected (401), absent → null → 403
 assignee: (claimAs(claim(payload, "assignee"), "uuid") ?? null) as Ids.TicketId | null,
 ```
 
 ```python
-# python — app/platform/auth/oidc.py
+# python — app/platform/auth/oidc.py: `"not-a-uuid"` → None → 403
 assignee=cast(TicketId | None, _claim_as(_claim(payload, "assignee"), "uuid")),
 ```
 
@@ -2298,11 +2311,29 @@ model: a caller without permissions is `as { permissions: [] }`
 them — reach `currentUser`. .NET and Java decode each into the
 declared type (an `X id` claim is built through the generated `XId` type; a
 number may arrive as a JSON number or a numeric string; a `datetime` as
-ISO-8601 or epoch seconds). Node, Python and Elixir carry the JSON value, except
-that an identifier claim (`guid`, or an `X id`) must be a UUID. An optional
-claim that is absent or can't be decoded is `null`. A **required** one rejects
-the token with 401. Value-object, enum, `money` and `json` claims are not decoded on
-.NET/Java; they keep the type default.
+ISO-8601 or epoch seconds). Node does the same for every type, `money`, `date` and
+enum claims included, and leaves only `json` and value-object claims as the token
+sent them. A `bool` may arrive as `"true"` or `"false"`, a list sent as one bare
+value is a list of one, and `scope` and `scp` are split on their spaces. On node a
+`string` claim is read only from text: map a claim that holds a list, such as
+`realm_access.roles`, onto a `string[]` field. Python and Elixir carry the JSON
+value, except that an identifier claim (`guid`, or an `X id`) must be a UUID. An optional
+claim that is absent is `null`, and a **required** one rejects the token with 401. One
+that can't be decoded rejects the token on node; .NET and Java count it as absent.
+Value-object, enum, `money` and `json` claims are not decoded on .NET/Java; they keep
+the type default.
+
+Node logs `auth_claim_mismatch` at `warn` the first time a claim arrives in another type,
+or a required one is missing. It names the claim, the declared type and the type that
+arrived, never the value:
+
+```json
+{ "event": "auth_claim_mismatch", "claim": "realm_access.roles", "declared": "string", "arrived": "list" }
+```
+
+If callers get 401 although they can sign in, look for this event, then declare the
+field as the type the provider sends (here `roles: string[]`, tested with
+`currentUser.roles.contains("agent")`) or map it to another claim.
 
 ## Playground: the in-browser identity provider
 
@@ -2840,7 +2871,10 @@ exactly when it reaches one of the routes the entry surface marks anonymous
 - `/metrics`, `/openapi.json` and `/info`, which check the scrape token instead
   (`SCRAPE_TOKEN`, [observability](observability.md));
 - the dev-only test reset, and the OIDC sign-in handshake under `auth { oidc }`;
-- every route whose only gate is `requires true` (an anonymous caller has no
+- every route whose only gate is `requires true`, not counting the gates inside a
+  `with currentUser = <service principal>` block, which are judged for that principal
+  ([how to write one](language-reference/17-auth.md#work-a-visitor-may-not-do-themselves);
+  an anonymous caller has no
   tenant, so such a route reaches no tenant-owned rows and starts no workflow
   that keeps an instance: `loom.anonymous-route-tenant-data`).
 

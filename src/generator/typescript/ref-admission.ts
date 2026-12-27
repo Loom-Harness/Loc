@@ -56,13 +56,9 @@ import {
 } from "./emit/read-port.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { OWN_CALLER, openOnWork, WORK_USER } from "./open-repository.js";
-import { renderTsExpr } from "./render-expr.js";
+import { renderModuleExpr } from "./render-module-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
-import {
-  drizzleScopeCall,
-  drizzleScopeFnName,
-  repoTableName,
-} from "./repository-find-predicate.js";
+import { drizzleScopeCall, drizzleScopeFn, repoTableName } from "./repository-find-predicate.js";
 import { DB, T } from "./ts-symbols.js";
 
 /** A reference into another context the save checks, with the producer's
@@ -96,18 +92,6 @@ export function hasAdmittedReferences(
   foreign: readonly ForeignProbe[] = [],
 ): boolean {
   return ownProbes(agg, ctx).length > 0 || foreign.length > 0;
-}
-
-/** The aggregates whose tables the save's admission probes read, once each. */
-export function admittedTargets(
-  agg: AggregateIR,
-  ctx: BoundedContextIR,
-  foreign: readonly ForeignProbe[] = [],
-): AggregateIR[] {
-  const names = new Set(ownProbes(agg, ctx).map((p) => p.ref.target));
-  const own = ctx.aggregates.filter((a) => names.has(a.name));
-  const others = [...new Map(probedHere(foreign).map((f) => [f.target.name, f.target])).values()];
-  return [...own, ...others].filter((t) => !throughRepository(t));
 }
 
 /** The module-level helper: the refusal a probe miss throws.  Empty when the
@@ -148,14 +132,14 @@ export function refAdmissionLines(
       out.push(...repositoryProbe(target, values, valuesExpr(r), stored, [], "      "));
       return;
     }
-    const table = `schema.${repoTableName(target, ctx)}`;
+    const table = `${T.schema}.${repoTableName(target, ctx)}`;
     out.push(
       `      const ${values} = ${valuesExpr(r)};`,
       `      if (${values}.length > 0) {`,
       ...drizzleHeldLines(r, agg, ctx, "tx", held, "        "),
       `        const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `        if (${fresh}.length > 0) {`,
-      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(and(inArray(${table}.id, ${fresh}), ${kindOnly ? `${drizzleScopeFnName(target)}({ write: true })` : drizzleScopeCall(target, ctx, { by: OWN_CALLER })}));`,
+      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(${T.and}(${T.inArray}(${table}.id, ${fresh}), ${kindOnly ? `${drizzleScopeFn(target)}({ write: true })` : drizzleScopeCall(target, ctx, { by: OWN_CALLER })}));`,
       `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `        }`,
       `      }`,
@@ -175,13 +159,13 @@ export function refAdmissionLines(
       out.push(...repositoryProbe(target, values, valuesExpr(ref), stored, gate, "      "));
       return;
     }
-    const table = `schema.${repoTableName(target, producer)}`;
+    const table = `${T.schema}.${repoTableName(target, producer)}`;
     const scope = hasTenantRegistry(target)
       ? undefined
       : drizzleScopeCall(target, producer, { by: OWN_CALLER });
     const where = scope
-      ? `and(inArray(${table}.id, ${fresh}), ${scope})`
-      : `inArray(${table}.id, ${fresh})`;
+      ? `${T.and}(${T.inArray}(${table}.id, ${fresh}), ${scope})`
+      : `${T.inArray}(${table}.id, ${fresh})`;
     out.push(
       `      const ${values} = ${valuesExpr(ref)};`,
       `      if (${values}.length > 0) {`,
@@ -229,31 +213,31 @@ function drizzleHeldLines(
       ? associationsOf(agg).find((a) => a.fieldName === r.field)
       : undefined;
   if (assoc) {
-    const join = `schema.${joinTableConstName(assoc)}`;
+    const join = `${T.schema}.${joinTableConstName(assoc)}`;
     out.push(
-      `${pad}const ${held} = ${set}((await ${db}.select({ ref: ${join}.${joinColumnName(assoc.targetFk)} }).from(${join}).where(eq(${join}.${joinColumnName(assoc.ownerFk)}, aggregate.id as string))).map((row) => row.ref as string));`,
+      `${pad}const ${held} = ${set}((await ${db}.select({ ref: ${join}.${joinColumnName(assoc.targetFk)} }).from(${join}).where(${T.eq}(${join}.${joinColumnName(assoc.ownerFk)}, aggregate.id as string))).map((row) => row.ref as string));`,
     );
     return out;
   }
   if (r.via.length === 0) {
-    const own = `schema.${tsTableConst(tableOwnerName(agg, ctx.aggregates))}`;
+    const own = `${T.schema}.${tsTableConst(tableOwnerName(agg, ctx.aggregates))}`;
     out.push(
-      `${pad}const ${held} = ${set}((await ${db}.select({ ref: ${own}.${r.field} }).from(${own}).where(eq(${own}.id, aggregate.id as string))).map((row) => row.ref as string));`,
+      `${pad}const ${held} = ${set}((await ${db}.select({ ref: ${own}.${r.field} }).from(${own}).where(${T.eq}(${own}.id, aggregate.id as string))).map((row) => row.ref as string));`,
     );
     return out;
   }
-  const chain = partChain(r, agg).map((p) => `schema.${tsTableConst(p.name)}`);
+  const chain = partChain(r, agg).map((p) => `${T.schema}.${tsTableConst(p.name)}`);
   let parents = "[aggregate.id as string]";
   chain.slice(0, -1).forEach((table, depth) => {
     const ids = `__parentIds__${depth}`;
     out.push(
-      `${pad}const ${ids} = (await ${db}.select({ id: ${table}.id }).from(${table}).where(inArray(${table}.parentId, ${parents}))).map((row) => row.id as string);`,
+      `${pad}const ${ids} = (await ${db}.select({ id: ${table}.id }).from(${table}).where(${T.inArray}(${table}.parentId, ${parents}))).map((row) => row.id as string);`,
     );
     parents = ids;
   });
   const leaf = chain[chain.length - 1]!;
   out.push(
-    `${pad}const ${held} = ${set}((await ${db}.select({ ref: ${leaf}.${r.field} }).from(${leaf}).where(inArray(${leaf}.parentId, ${parents}))).map((row) => row.ref as string));`,
+    `${pad}const ${held} = ${set}((await ${db}.select({ ref: ${leaf}.${r.field} }).from(${leaf}).where(${T.inArray}(${leaf}.parentId, ${parents}))).map((row) => row.ref as string));`,
   );
   return out;
 }
@@ -388,7 +372,7 @@ function foreignGateLines(
   caller: string,
 ): string[] {
   if (!ref.gate || hasTenantRegistry(target)) return [];
-  const gate = renderTsExpr(ref.gate, { thisName: "this", principalExpr: caller });
+  const gate = renderModuleExpr(ref.gate, { thisName: "this", principalExpr: caller });
   return [`${pad}if (!(${gate})) throw ${REFUSE}();`];
 }
 

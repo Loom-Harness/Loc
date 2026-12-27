@@ -8,7 +8,7 @@
 import { TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
 import type { AggregateIR, BoundedContextIR, SystemIR } from "../types/loom-ir.js";
 import { macroNameOf } from "../types/origin.js";
-import { TENANT_OWNED_TENANT_ID_FIELD } from "./tenant-stance.js";
+import { tenantFieldName } from "./tenant-field.js";
 
 /** The membership aggregate of `sys` and its context, or `undefined` when the
  *  tenancy binds none. */
@@ -37,11 +37,13 @@ export function writtenByMembershipEntry(agg: Pick<AggregateIR, "origin">): bool
 /** The predicate of the one-active-membership index, over its columns. */
 export const MEMBERSHIP_ACTIVE_PREDICATE = "status = 'active'";
 
-/** The one-active-membership index (`AggregateIR.activeUniqueKey`). */
-export const MEMBERSHIP_ACTIVE_KEY = {
-  fields: [TENANT_OWNED_TENANT_ID_FIELD, "user"],
-  where: MEMBERSHIP_ACTIVE_PREDICATE,
-} as const;
+/** The one-active-membership index of the membership aggregate `agg`
+ *  (`AggregateIR.activeUniqueKey`). */
+export function membershipActiveKey(
+  agg: Pick<AggregateIR, "name" | "fields">,
+): NonNullable<AggregateIR["activeUniqueKey"]> {
+  return { fields: [tenantFieldName(agg), "user"], where: MEMBERSHIP_ACTIVE_PREDICATE };
+}
 
 /** The membership table's two database-clock times, which no model member
  *  carries: when the row was written, and when it last became `revoked` or

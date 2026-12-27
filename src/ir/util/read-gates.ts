@@ -1,4 +1,5 @@
 import { PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
+
 // The aggregate's canonical LIST and BY-ID reads, and the gate on them.
 //
 // Every aggregate serves one list endpoint (`GET /<aggs>`), backed by the
@@ -30,6 +31,7 @@ import { PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
 // computed at each emission site.
 
 import type { ExprIR, FindIR, RepositoryIR, SystemIR } from "../types/loom-ir.js";
+import { type LoweredFindIR, loweredFind } from "../types/lowered.js";
 
 /** The repository find backing the aggregate's list endpoint — the
  *  enrichment-injected `all`, or the author's own `find all(...)` when they
@@ -48,7 +50,7 @@ export function listReadFind(repo: RepositoryIR | undefined): FindIR | undefined
  *  The emitted route must evaluate this BEFORE the query and answer 403 on
  *  failure, exactly as a named find's gate does. */
 export function listReadGate(repo: RepositoryIR | undefined): ExprIR | undefined {
-  return listReadFind(repo)?.requires;
+  return loweredFind(listReadFind(repo))?.requires;
 }
 
 // ── The by-id read ──────────────────────────────────────────────────────────
@@ -71,10 +73,10 @@ export const BY_ID_FIND_NAME = "byId";
 export function byIdRouteFind(repo: RepositoryIR | undefined): FindIR | undefined {
   if (!repo) return undefined;
   const listRead = listReadFind(repo);
-  const policyGate = listRead?.defaultDenied ? undefined : listRead?.requires;
+  const policyGate = listRead?.defaultDenied ? undefined : loweredFind(listRead)?.requires;
   if (!policyGate && !repo.readsDefaultDenied) return undefined;
   const idType = { kind: "id", targetName: repo.aggregateName } as const;
-  return {
+  const byId: LoweredFindIR = {
     ...PLAIN_FIND_FLAGS,
     name: BY_ID_FIND_NAME,
     params: [{ name: "id", type: idType }],
@@ -86,6 +88,7 @@ export function byIdRouteFind(repo: RepositoryIR | undefined): FindIR | undefine
     synthesized: true,
     ...(policyGate ? {} : { defaultDenied: true }),
   };
+  return byId;
 }
 
 /** The synthesised deny gate (`false`) stamped on an undeclared read under

@@ -39,7 +39,7 @@ import { walkStmtChildren } from "./walk.js";
  *  `variant-match` arms/else), at any depth.  Unlike `walkStmtDeep` it does not
  *  enter lambda blocks: a `return` inside a lambda ends the lambda, not the
  *  body that holds it. */
-function walkBranchStmts(s: StmtIR, visit: (s: StmtIR) => void): void {
+export function walkBranchStmts(s: StmtIR, visit: (s: StmtIR) => void): void {
   visit(s);
   walkStmtChildren(
     s,

@@ -171,8 +171,12 @@ function readDecls(): Map<string, Decl> {
  *  holds the node still leads to it. */
 function foldLowered(decls: Map<string, Decl>): void {
   const folded = new Set<string>();
+  const shared = new Set<string>();
   for (const [name, d] of decls) {
-    if (!name.startsWith("Lowered")) continue;
+    if (!name.startsWith("Lowered")) {
+      for (const b of d.bases) shared.add(b);
+      continue;
+    }
     const [narrow, ...added] = d.bases;
     const node = narrow === undefined ? undefined : decls.get(narrow);
     if (!node) throw new Error(`${name} extends no declared node`);
@@ -183,7 +187,9 @@ function foldLowered(decls: Map<string, Decl>): void {
     folded.add(name);
     for (const a of added) folded.add(a);
   }
-  for (const name of folded) decls.delete(name);
+  // A base a plain node extends too (`ReadGated` on `PageIR`) stays: that node's
+  // sites are read through it.
+  for (const name of folded) if (!shared.has(name)) decls.delete(name);
 }
 
 /** Names whose reachability makes a field an expression site. `StmtIR` /

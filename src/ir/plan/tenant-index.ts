@@ -11,37 +11,45 @@
 import type { AggregateIR } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
 import { isTphBase, isTphConcrete, tableOwnerName } from "../util/inheritance.js";
-import { TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
+import { tenantField } from "../util/tenant-field.js";
 import { walkExprDeep } from "../util/walk.js";
 
-function comparesTenantColumn(agg: AggregateIR): boolean {
-  if (!agg.fields.some((f) => f.name === TENANT_OWNED_TENANT_ID_FIELD)) return false;
+/** The tenant field one of `agg`'s own context filters compares, if any does. */
+function comparedTenantField(agg: AggregateIR): string | undefined {
+  const tenant = tenantField(agg)?.name;
+  if (tenant === undefined) return undefined;
   let found = false;
   for (const filter of loweredAggregate(agg).contextFilters) {
     walkExprDeep(filter, (e) => {
       if (e.kind !== "binary" || e.op !== "==") return;
       found ||= [e.left, e.right].some(
         (side) =>
-          (side.kind === "ref" && side.name === TENANT_OWNED_TENANT_ID_FIELD) ||
-          (side.kind === "member" &&
-            side.receiver.kind === "this" &&
-            side.member === TENANT_OWNED_TENANT_ID_FIELD),
+          (side.kind === "ref" && side.name === tenant) ||
+          (side.kind === "member" && side.receiver.kind === "this" && side.member === tenant),
       );
     });
   }
-  return found;
+  return found ? tenant : undefined;
 }
 
-/** Whether the reads of the table `agg` owns compare its tenant column.  A TPH
- *  base's shared table carries the column when any concrete of the hierarchy
- *  does, so the filter may live only on a subtype. */
+/** The tenant field the reads of the table `agg` owns compare, or undefined when
+ *  they compare none.  A TPH base's shared table carries the column when any
+ *  concrete of the hierarchy does, so the filter may live only on a subtype. */
+export function tableTenantReadField(
+  agg: AggregateIR,
+  pool: readonly AggregateIR[],
+): string | undefined {
+  const own = comparedTenantField(agg);
+  if (own !== undefined || !isTphBase(agg, pool)) return own;
+  for (const c of pool) {
+    if (!isTphConcrete(c, pool) || tableOwnerName(c, pool) !== agg.name) continue;
+    const field = comparedTenantField(c);
+    if (field !== undefined) return field;
+  }
+  return undefined;
+}
+
+/** Whether the reads of the table `agg` owns compare its tenant column. */
 export function tableReadsByTenant(agg: AggregateIR, pool: readonly AggregateIR[]): boolean {
-  if (comparesTenantColumn(agg)) return true;
-  return (
-    isTphBase(agg, pool) &&
-    pool.some(
-      (c) =>
-        isTphConcrete(c, pool) && tableOwnerName(c, pool) === agg.name && comparesTenantColumn(c),
-    )
-  );
+  return tableTenantReadField(agg, pool) !== undefined;
 }

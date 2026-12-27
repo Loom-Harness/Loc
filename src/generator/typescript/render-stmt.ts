@@ -24,10 +24,10 @@ import {
   datesOf,
   holdsDates,
   ownValueOf,
-  renderTsExpr,
   renderTsExprWithMarks,
   type TsRenderContext,
 } from "./render-expr.js";
+import { renderModuleExpr } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
 
@@ -239,7 +239,7 @@ function tsStmtTarget(
   exprCtx?: TsRenderContext,
   auditOwner?: string,
 ): LiveStmtTarget {
-  const rx = (e: ExprIR): string => renderTsExpr(e, exprCtx);
+  const rx = (e: ExprIR): string => renderModuleExpr(e, exprCtx);
   // A write into a contained part: the part takes its new member whole.
   const intoPart = (target: PathIR, value: (held: string) => string): string | undefined => {
     const { into } = target;
@@ -551,7 +551,7 @@ function withTrace(
 ): string {
   if (!emitProvenance || !prov) return base;
   const targetLit = JSON.stringify(prov.target);
-  const inputs = collectLeaves(value, renderTsExpr)
+  const inputs = collectLeaves(value, (e) => renderModuleExpr(e))
     .map((l) => `{ path: ${JSON.stringify(l.path)}, value: ${tsLineageValue(l.value, l.type)} }`)
     .join(", ");
   const { tmp, lin } = provTempNames(index);

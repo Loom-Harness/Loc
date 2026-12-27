@@ -72,14 +72,19 @@ import type {
 } from "../types/loom-ir.js";
 import { isShorthandProjection, PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
 import type { LoweredAggregateIR } from "../types/lowered.js";
-import { loweredAggregate, loweredUniqueKey } from "../types/lowered.js";
+import {
+  loweredAggregate,
+  loweredFind,
+  loweredUniqueKey,
+  loweredWorkflow,
+} from "../types/lowered.js";
 import { apiSubdomains } from "../util/api-scope.js";
 import { explicitRouteSlot } from "../util/api-surface.js";
 import { aggServesHistory, buildHistoryFind } from "../util/audit-history.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { isTpcConcrete, isTphConcrete } from "../util/inheritance.js";
 import { fieldMask } from "../util/mask-of.js";
-import { MEMBERSHIP_ACTIVE_KEY, membershipAggregateOf } from "../util/membership-aggregate.js";
+import { membershipActiveKey, membershipAggregateOf } from "../util/membership-aggregate.js";
 import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
 import { responseWireFor } from "../util/response-wire.js";
@@ -661,7 +666,10 @@ function applyWorkflowTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSu
             workflows: c.workflows.map((w) => ({
               ...w,
               instanceTenancy: {
-                tenantlessReadable: readsTokenPermissionsOnly(w.instanceReadGate, sys),
+                tenantlessReadable: readsTokenPermissionsOnly(
+                  loweredWorkflow(w).instanceReadGate,
+                  sys,
+                ),
               },
             })),
           },
@@ -744,7 +752,7 @@ function applyMembershipActiveKey(m: EnrichedSubdomainIR, sys: SystemIR): Enrich
             ...c,
             aggregates: c.aggregates.map((a) =>
               a.name === membership.aggregate.name
-                ? { ...a, activeUniqueKey: MEMBERSHIP_ACTIVE_KEY }
+                ? { ...a, activeUniqueKey: membershipActiveKey(a) }
                 : a,
             ),
           },
@@ -2550,7 +2558,9 @@ function ensureHistoryFind(
     // place must not rewrite the other).
     const history = buildHistoryFind(
       agg,
-      conjoinPredicates([listRead?.requires, trail].filter((g) => g !== undefined)),
+      conjoinPredicates(
+        [listRead && loweredFind(listRead).requires, trail].filter((g) => g !== undefined),
+      ),
     );
     if (listRead?.bypassAll) history.bypassAll = true;
     if (listRead?.bypassCaps) history.bypassCaps = [...listRead.bypassCaps];

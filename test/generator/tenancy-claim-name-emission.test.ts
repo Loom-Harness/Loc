@@ -7,9 +7,9 @@
 // from one reaching for the default.
 //
 // This pins the emitted result on all five backends: what a compile cannot see
-// is a backend whose gate reads the `TENANT_OWNED_TENANT_ID_FIELD` constant off
-// the principal instead of the declared claim (on a typed backend that is a
-// compile error, on a dynamic one a per-request 500 — neither is in the corpus).
+// is a backend whose gate reads the tenant field's name off the principal
+// instead of the declared claim (on a typed backend that is a compile error, on a
+// dynamic one a per-request 500 — neither is in the corpus).
 //
 // Both halves matter, so both are asserted:
 //   - the ROW column stays `tenantId` (the capability owns it), and
