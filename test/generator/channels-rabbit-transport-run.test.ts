@@ -244,6 +244,32 @@ describe("rabbitmq transport: an event whose consumer has never run", () => {
   });
 });
 
+describe("one channel on two rabbitmq brokers", () => {
+  it("keeps each consumer's queue to the broker the consumer reads", async () => {
+    const files = await generateSystemFiles(
+      SOURCE.replace(
+        "context Orders",
+        "context Billing { workflow Bill { orderId: Orders.Order id  create(p: Orders.OrderPlaced) by p.order { } } }\n    context Orders",
+      )
+        .replace("storage bus {", "storage bus2 { type: rabbitmq }\n  storage bus {")
+        .replace(
+          "deployable api {",
+          "channelSource second { for: Lifecycle, use: bus2 }\n  resource bills { for: Billing, kind: state, use: primary }\n  deployable ship { platform: node contexts: [Billing] dataSources: [bills] channels: [second] port: 3001 serves: none }\n  deployable api {",
+        )
+        .replace("channels: [lifecycleBus]", "channels: [lifecycleBus, second]"),
+    );
+    const queuesOf = (path: string) =>
+      (JSON.parse(files.get(path)!) as { queues: { name: string }[] }).queues
+        .map((q) => q.name)
+        .filter((n) => !n.includes(".dlq."));
+    expect(queuesOf("broker-init/bus-definitions.json")).toEqual([QUEUE]);
+    expect(queuesOf("broker-init/bus2-definitions.json")).toEqual([QUEUE, `${ADDRESS}.ship`]);
+    // `api` publishes on `bus`, its first binding.
+    const [, source] = [...files].find(([p]) => /^api\/.*channels\.ts$/.test(p))!;
+    expect(awaitedIn(source)).toEqual({ [ADDRESS]: [QUEUE] });
+  });
+});
+
 describe("rabbitmq transport: what else can go wrong with a broker", () => {
   afterEach(() => void vi.useRealTimers());
 

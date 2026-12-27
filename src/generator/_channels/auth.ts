@@ -191,16 +191,22 @@ export function renderRabbitDefinitions(
   )}\n`;
 }
 
-/** Each queue a deployable consumes a RabbitMQ channel from, and the address it is
- *  bound to. */
-export function rabbitConsumerQueues(sys: DeclaredSystemIR): Map<string, string> {
+/** A queue a deployable consumes a RabbitMQ channel from, the address it is bound to,
+ *  and the broker it is on: two storages can carry the same address. */
+export interface RabbitConsumerQueue {
+  queue: string;
+  address: string;
+  storageName: string;
+}
+
+export function rabbitConsumerQueues(sys: DeclaredSystemIR): RabbitConsumerQueue[] {
   const ctxByName = contextsByName(sys);
-  const queues = new Map<string, string>();
+  const queues: RabbitConsumerQueue[] = [];
   for (const d of sys.deployables) {
     const consumed = consumedEventNames(d, ctxByName);
     for (const b of brokerChannelBindings(d, sys))
       if (b.transport === "rabbitmq" && b.events.some((e) => consumed.has(e)))
-        queues.set(b.group, b.address);
+        queues.push({ queue: b.group, address: b.address, storageName: b.storageName });
   }
   return queues;
 }
@@ -257,7 +263,9 @@ function rabbitTopology(
     for (const b of brokerChannelBindings(d, sys))
       if (b.storageName === storageName && b.transport === "rabbitmq") addresses.add(b.address);
   const consumerQueues = new Map(
-    [...rabbitConsumerQueues(sys)].filter(([, address]) => addresses.has(address)),
+    rabbitConsumerQueues(sys)
+      .filter((q) => q.storageName === storageName)
+      .map((q) => [q.queue, q.address]),
   );
   if (addresses.size === 0) return { exchanges: [], queues: [], bindings: [] };
   const sortedAddresses = [...addresses].sort();

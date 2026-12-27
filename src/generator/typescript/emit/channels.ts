@@ -1,5 +1,6 @@
 import { fansOutToReplicas } from "../../../ir/plan/channel-plan.js";
 import { ref } from "../../_imports/symbol.js";
+
 // Generated `http/channels.ts` — the broker transport module (M-T4.4
 // slices 2–4, design §4–5).  Emitted only when the deployable wires at
 // least one broker-bound channelSource via `channels:`; channel-less
@@ -32,6 +33,7 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
+import type { RabbitConsumerQueue } from "../../_channels/auth.js";
 import {
   type BrokerBinding,
   brokerStartPosition,
@@ -100,8 +102,8 @@ export function renderChannelsModule(
   /** The deployable's merged context: the records and value objects the
    *  envelope's `data` is encoded through. */
   ctx?: EnrichedBoundedContextIR,
-  /** Every RabbitMQ consumer queue of the system, with its address. */
-  consumerQueues: ReadonlyMap<string, string> = new Map(),
+  /** Every RabbitMQ consumer queue of the system. */
+  consumerQueues: readonly RabbitConsumerQueue[] = [],
 ): string {
   const topo = topologyOf(bindings);
   const sharedCarried = carriedEvents
@@ -143,11 +145,21 @@ export function renderChannelsModule(
     .filter((b) => b.retention === "ephemeral" && b.events.some((ev) => captured.has(ev)))
     .map((b) => b.address);
   // A channel that keeps an event for a consumer that has never run: its queues are
-  // there before the first publish.
+  // there before the first publish.  An address is published to on its first binding's
+  // broker (`transportForAddress`), so only the queues on that one count.
   const awaited = unique
+    .filter((b, i) => unique.findIndex((o) => o.address === b.address) === i)
     .filter((b) => b.transport === "rabbitmq" && b.retention === "work")
-    .map((b) => [b.address, [...consumerQueues].flatMap(([q, a]) => (a === b.address ? [q] : []))])
-    .filter(([, queues]) => queues!.length > 0);
+    .map(
+      (b) =>
+        [
+          b.address,
+          consumerQueues
+            .filter((q) => q.address === b.address && q.storageName === b.storageName)
+            .map((q) => q.queue),
+        ] as const,
+    )
+    .filter(([, queues]) => queues.length > 0);
   const carried = carriedEvents.filter((e) => routed.has(e.name));
   const dataEncoders = ctx
     ? eventWireEncoders(

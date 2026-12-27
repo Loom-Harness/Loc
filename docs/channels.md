@@ -344,7 +344,9 @@ delivery row at a time, above):
   without them, a `platform: node` publisher declares the missing queues of a
   `retention: work` channel itself before it publishes. If its user may not, an
   event that no queue takes stays in the outbox, with those behind it, until
-  one does.
+  one does. With the generated rights, load the new definitions into the broker
+  before you deploy a new consumer: until its queue exists, it misses the events
+  that another consumer's queue takes.
 - **A broker that is down at start.** On `platform: node` an app starts without
   its RabbitMQ or Kafka broker and connects once the broker is there; events
   wait in the outbox meanwhile. The first try comes before the port opens, and
