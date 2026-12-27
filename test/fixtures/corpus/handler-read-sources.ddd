@@ -148,6 +148,7 @@ system HandlerReadSources {
     let overall = ShopApi.overallOf()
     expect(overall.total).toBe("9.0000")
     expect(overall.twice).toBe("18.0000")
+    expect(ShopApi.getOverall().total).toBe("9.0000")
     expect(ShopApi.totalAgainHandler(product: p.id)).toBe("9.0000")
     expect(ShopApi.dueOfHandler(product: p.id)).toBe("9.0000")
     let parts = ShopApi.partsOfHandler(product: p.id)

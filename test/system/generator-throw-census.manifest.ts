@@ -1767,9 +1767,13 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
   "src/generator/typescript/restricted-imports.ts#assertAllowedImports$2": {
     invariant:
-      "Which module an emitter writes an import into is the emitter's choice, never the model's: a restricted import outside its kinds of module is a generator bug.",
+      "What a repository, a route or the workflow routes may not import is the emitter's choice, never the model's; every corpus project is written through the rule, and `restricted-imports.test.ts` fires it.",
   },
   "src/generator/typescript/restricted-imports.ts#assertAllowedImports$3": {
+    invariant:
+      "Which module an emitter writes an import into is the emitter's choice, never the model's: a restricted import outside its kinds of module is a generator bug.",
+  },
+  "src/generator/typescript/restricted-imports.ts#assertAllowedImports$4": {
     invariant:
       "No emitter exports a restricted name but the barrels of the tables, which the rule admits; the model's own exports are declarations.",
   },
