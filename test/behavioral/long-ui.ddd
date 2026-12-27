@@ -25,12 +25,13 @@ system LongUi {
     route GET "/videos/seen/{min}" send Media.ListSeenAtLeast
   }
   ui Web has pages(of: [MediaApi]), home {
-    // The page's own `long` fills a path segment and a query key.
-    page Seen {
-      route: "/seen"
+    // The page's `long` comes off its address and fills the read's path segment.
+    page Seen(min: long) {
+      route: "/seen/:min"
       title: "Seen"
-      state { min: long = 9007199254740993, floor: int = 7 }
+      state { floor: int = 7 }
       body: Stack {
+        Text { `from {min}` }
         QueryView { of: MediaApi.listSeenAtLeast(min: min, floor: floor), data: found => For { found, v => Text { v.title } } }
       }
     }

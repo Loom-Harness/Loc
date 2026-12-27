@@ -246,14 +246,15 @@ const STATIC_TEXT_PROBES = {
 };
 
 /** The probe of a case that declares `"textAfter"`, read once the emitted suite has
- *  stored its rows.  `long-route`: the page hands its `long` to a read, in the path and
- *  in the query, and shows the one row past it. */
+ *  stored its rows.  `long-route`: the page reads a `long` off its address, shows it and
+ *  hands it to a read, which answers the one row past it. */
 const TEXT_PROBES_AFTER = {
   "long-route": {
-    name: "long route probe: /seen reads the row past 2^53 through its own long",
-    route: "/seen",
+    name: "long route probe: a page keeps the digits of the long in its address",
+    route: "/seen/9007199254740993",
     done: /Longer/,
-    judge: (text) => (text.includes("Longer") ? [] : ["the row is not on the page"]),
+    judge: (text) =>
+      ["from 9007199254740993", "Longer"].filter((t) => !text.includes(t)).map((t) => `missing ${t}`),
   },
 };
 

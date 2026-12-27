@@ -877,7 +877,7 @@ export function generateReactFromContract(
     out.set(REACT_REF_LABEL_PATH, REACT_REF_LABEL);
   }
   // A `long` has its JSON form from this module, so the entry loads it first.
-  if (holdsLong(ui) || [...out.values()].some((c) => /"[./]*\/long"/.test(c))) {
+  if (holdsLong(ui) || [...out.values()].some((c) => /"\.[./]*(?:\/lib)?\/long"/.test(c))) {
     out.set("src/lib/long.ts", LONG_MODULE_TS);
     out.replace("src/lib/form-text.ts", formTextModuleTs("zod", "digits"));
     out.replace("src/main.tsx", `import "./lib/long";\n${out.get("src/main.tsx")}`);

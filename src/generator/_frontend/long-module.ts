@@ -13,11 +13,6 @@ import { parseFormText, refuseFormText } from "./form-text";
 
 // A 64-bit integer is its decimal digits in JSON: a JSON number is exact only
 // to 2^53.
-declare global {
-  interface BigInt {
-    toJSON(): string;
-  }
-}
 Object.defineProperty(BigInt.prototype, "toJSON", {
   value(this: bigint): string {
     return this.toString();
