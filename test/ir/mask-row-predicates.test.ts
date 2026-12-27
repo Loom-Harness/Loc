@@ -20,6 +20,7 @@ const model = ({ members = "", policy, ctx = "", caps = "", platform = "node" }:
 system S {
   roles { hr clerk }
   user { id: string  role: string  desk: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
     context Accounts has handlers {

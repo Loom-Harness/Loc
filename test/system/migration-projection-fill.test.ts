@@ -201,6 +201,7 @@ describe("a fold that also takes shared events", () => {
 ${o.step ? `migration "add-board" { ${o.step} }` : ""}
 system Shop {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Orgs has handlers {

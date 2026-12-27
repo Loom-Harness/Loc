@@ -12,6 +12,7 @@ import { parseString } from "../../_helpers/parse.js";
 const model = (op: string, platform = "node") => `
 system S {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context C has handlers {
       valueObject Geo { lat: int  lng: int }
