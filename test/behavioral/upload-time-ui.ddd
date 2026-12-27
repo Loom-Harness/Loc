@@ -9,6 +9,7 @@ system UploadTime {
         startsAt: datetime
         listedAt: datetime = now()
         poster: File?
+        soldOut: bool?
       }
     }
   }

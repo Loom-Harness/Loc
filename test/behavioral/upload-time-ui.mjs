@@ -49,7 +49,8 @@ export async function uploadTimeProbe(browser, origin) {
   const prefill = await page.getByTestId("shows-op-update-input-startsAt").inputValue();
   if (prefill !== TYPED) why.push(`update form holds ${prefill}, not ${TYPED}`);
 
-  // An edit of the title leaves the times alone, seconds included.
+  // An edit of the title leaves the times alone, seconds included, and an unset
+  // `bool?` unset.
   const stamped = "2027-03-01T10:30:45.678Z";
   const { id: other } = await (
     await page.request.post(`${origin}/api/shows`, {
@@ -64,6 +65,7 @@ export async function uploadTimeProbe(browser, origin) {
   await saved;
   const edited = await (await page.request.get(`${origin}/api/shows/${other}`)).json();
   if (edited.title !== "King Lear") why.push(`the edit saved the title ${edited.title}`);
+  if (edited.soldOut !== null) why.push(`editing the title set soldOut to ${edited.soldOut}`);
   for (const at of ["startsAt", "listedAt"]) {
     if (Date.parse(edited[at]) !== Date.parse(stamped)) {
       why.push(`editing the title changed ${at} from ${stamped} to ${edited[at]}`);

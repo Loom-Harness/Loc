@@ -219,7 +219,7 @@ export function formSeedTs(
   const entries = spec.fields.map((f) => {
     const fromRecord =
       seedCtx.recordVar !== undefined && f.prefill.from === "record"
-        ? recordSeedTs(f, seedCtx.recordVar, ctx, payloadFields, seedCtx.instants)
+        ? recordSeedTs(f, seedCtx.recordVar, ctx, payloadFields, seedCtx.instants, blankFiles)
         : null;
     const seed = fromRecord ?? (f.default ? renderDefaultSeed(f.default, seedCtx) : null);
     return `${f.name}: ${seed ?? zeroSeedTs(f) ?? (parsedTextBlank(f) ? '""' : initialValueTs(f.type, ctx, false, payloadFields, false, blankFiles))}`;
@@ -268,6 +268,8 @@ function recordSeedTs(
   ctx: AnyTypeScope,
   payloadFields?: PayloadFieldsOf,
   instants = false,
+  /** An unset `bool?` stays unset: the reference frontend. */
+  keepsUnset = false,
 ): string {
   const carrier = f.prefill.from === "record" && f.prefill.carrier ? ".value" : "";
   const read = `${recordVar}.${f.name}${carrier}`;
@@ -294,6 +296,7 @@ function recordSeedTs(
   if (f.kind === "optionalValueObject") return `${read} ? { ...${read} } : null`;
   if (!f.optional) return read;
   if (textLike) return `${read} ?? ""`;
+  if (keepsUnset && f.kind === "bool") return `${read} ?? null`;
   return `${read} ?? ${initialValueTs(f.type, ctx, false, payloadFields)}`;
 }
 
