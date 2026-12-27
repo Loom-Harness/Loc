@@ -161,6 +161,7 @@ function collectStmtEffects(st: WorkflowStmtIR, scope: readonly EffectScopeIR[],
         target: {
           kind: "aggregate",
           name: st.target,
+          ...(st.written === undefined ? {} : { written: st.written }),
           aggName: st.aggName,
           op: st.op,
           ...(st.result && isGuardedCall(st) ? { result: st.result.name } : {}),
@@ -300,6 +301,7 @@ function pushLocalOpMutation(
     target: {
       kind: "aggregate",
       name: recv.kind === "ref" ? recv.name : undefined,
+      ...(recv.kind === "ref" && recv.written !== undefined ? { written: recv.written } : {}),
       nested: true,
       ...(cx.answer ? { inAnswer: true as const } : {}),
       aggName: t.name,

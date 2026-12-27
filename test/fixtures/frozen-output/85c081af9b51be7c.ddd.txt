@@ -9,7 +9,7 @@ system P {
       route: "/cart"
       state { price: decimal = 0  pricey: bool = false }
       action evaluate() { pricey := price > 10 }
-      body: Button("go", onClick: evaluate)
+      body: Button { "go", onClick: evaluate }
     }
   }
   storage primary { type: postgres }

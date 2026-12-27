@@ -15,8 +15,9 @@ system RtShop {
     }
   }
   api SalesApi has routes(of: Sales)
-  ui SalesAdmin has scaffold(subdomains: [Sales]) {
+  ui SalesAdmin {
     on Sales.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }
+    page Home { route: "/" body: Heading { "SalesAdmin", level: 1 } }
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }

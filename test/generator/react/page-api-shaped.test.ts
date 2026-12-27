@@ -1,6 +1,6 @@
-// On the reference pair a page calls an api, never an aggregate, a workflow or a
-// projection by name: the refusal covers reads and calls wherever they stand, and
-// names the api form to write.  Other targets keep the aggregate-shaped form.
+// A page calls an api, never an aggregate, a workflow or a projection by name: the
+// refusal covers reads and calls wherever they stand, on every target, and names
+// the api form to write.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
@@ -56,7 +56,7 @@ const act = (call: string) => `
 const read = (of: string) => `
       body: QueryView { of: ${of}, data: rows => Text { "x" } }`;
 
-describe("aggregate-shaped calls on the reference pair", () => {
+describe("aggregate-shaped calls on a page", () => {
   it("refuses an awaited operation and names the api call", async () => {
     for (const call of ["SalesApi.Order.confirm()", "Order.confirm()"]) {
       const found = await shaped(act(call));
@@ -103,7 +103,7 @@ describe("aggregate-shaped calls on the reference pair", () => {
       const [found] = await shaped(`body: ${written}`);
       expect(found).toContain(`\`${api}\``);
       expect(await shaped(`body: ${api}`)).toEqual([]);
-      expect(await shaped(`body: ${written}`, "mantine")).toEqual([]);
+      expect(await shaped(`body: ${written}`, "mantine")).toEqual([found]);
     }
   });
 
@@ -126,8 +126,11 @@ describe("aggregate-shaped calls on the reference pair", () => {
     }
   });
 
-  it("leaves a frozen design pack as it was", async () => {
-    expect(await shaped(act("SalesApi.Order.confirm()"), "mantine")).toEqual([]);
-    expect(await shaped(read("SalesApi.OrderTotals"), "mantine")).toEqual([]);
+  it("refuses them on a frozen design pack as well", async () => {
+    expect(await shaped(act("SalesApi.Order.confirm()"), "mantine")).toEqual(
+      await shaped(act("SalesApi.Order.confirm()")),
+    );
+    const [found] = await shaped(read("SalesApi.OrderTotals"), "mantine");
+    expect(found).toContain("`SalesApi.getOrderTotals()`");
   });
 });

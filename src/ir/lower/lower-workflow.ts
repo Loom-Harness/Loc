@@ -86,6 +86,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { macroNameOf } from "../types/origin.js";
+import { renamedBindings } from "./body-names.js";
 import { lowerCallableParams } from "./callable-params.js";
 import { gatedBody } from "./header-gates.js";
 import { type HoistableRead, hoistableReads, hoistableReadsInExpr } from "./hoist-reads.js";
@@ -128,10 +129,12 @@ import {
   findEntityByName,
   findPayloadByName,
   inWorkflow,
+  irNameOf,
   lowerAtom,
   lowerType,
   matchedType,
   withLocal,
+  writtenOf,
 } from "./lower-types.js";
 import { originFor } from "./origin.js";
 import {
@@ -528,11 +531,13 @@ function lowerEntryBody(
       statements.push({ ...l.stmt, thenBody: [], savesInThen: [] });
       const bound = hoistAnswer(
         guard.ret.value,
-        withLocal(l.envAfter, l.stmt.var, "let", {
-          kind: "entity",
-          name: l.stmt.aggName,
-          declKind: "aggregate",
-        }),
+        withLocal(
+          l.envAfter,
+          guard.ifLet.var,
+          "let",
+          { kind: "entity", name: l.stmt.aggName, declKind: "aggregate" },
+          { irName: l.stmt.var },
+        ),
       );
       const value = lowerExpr(guard.ret.value, bound);
       const a: ReturnType<typeof answered> = variants
@@ -591,11 +596,12 @@ function lowerIfLetResults(
 ): { match: ExprIR; tags: ReturnTag[] } {
   const aggName = lowered.stmt?.kind === "if-let" ? lowered.stmt.aggName : "Unknown";
   const varType: TypeIR = { kind: "entity", name: aggName, declKind: "aggregate" };
+  const irName = env.renamed?.get(ifLet) ?? ifLet.var;
   const answerOf = (ret: ReturnStmt | undefined, at: Env) =>
     ret ? branchAnswerOf(ret.value, at, variants) : undefined;
   const thenAnswer = answerOf(
     hit,
-    withLocal(env.branchEnvs?.get(ifLet.thenBody) ?? env, ifLet.var, "let", varType),
+    withLocal(env.branchEnvs?.get(ifLet.thenBody) ?? env, ifLet.var, "let", varType, { irName }),
   );
   const elseAnswer = answerOf(miss, env.branchEnvs?.get(ifLet.elseBody) ?? env);
   const only = thenAnswer && elseAnswer ? undefined : (thenAnswer ?? elseAnswer);
@@ -605,7 +611,13 @@ function lowerIfLetResults(
   return {
     match: {
       kind: "match",
-      subject: { kind: "ref", name: ifLet.var, refKind: "let", type: subjectType },
+      subject: {
+        kind: "ref",
+        name: irName,
+        refKind: "let",
+        type: subjectType,
+        ...writtenAs(ifLet.var, irName),
+      },
       subjectType,
       subjectShape: "absence",
       arms: [],
@@ -706,10 +718,12 @@ function lowerArmResults(
               [arm.binding, { ...subject, type: varType }],
             ]),
           }
-        : withLocal(own, arm.binding, "match-binding", varType);
+        : withLocal(own, arm.binding, "match-binding", varType, {
+            irName: env.renamed?.get(arm),
+          });
     variantArms.push({
       varType,
-      ...(arm.binding ? { binding: arm.binding } : {}),
+      ...(arm.binding ? { binding: env.renamed?.get(arm) ?? arm.binding } : {}),
       value: tagged(ret.value, armEnv),
       isError: isErrorVariantTag(variantTag(varType), env),
     });
@@ -776,7 +790,7 @@ function localOf(
   if (!source || !isNameRef(source)) return undefined;
   const t = env.locals.get(source.name)?.type;
   if (t?.kind !== "optional" || t.inner.kind !== "entity") return undefined;
-  return { name: source.name, aggName: t.inner.name };
+  return { name: irNameOf(env, source.name), aggName: t.inner.name };
 }
 
 type SaveEntry = { name: string; aggName: string; repoName: string };
@@ -847,7 +861,11 @@ function lowerWorkflowStatement(
     { aggsByName, reposByName, repoForAgg },
     pre,
   );
-  const lowered = lowerWorkflowStatementInner(stmt, hoisted, aggsByName, reposByName, repoForAgg);
+  const lowered = renamedLet(
+    stmt,
+    hoisted,
+    lowerWorkflowStatementInner(stmt, hoisted, aggsByName, reposByName, repoForAgg),
+  );
   const withPre = pre.length > 0 ? { pre } : {};
   if (!lowered.stmt) return { ...lowered, ...withPre };
   return {
@@ -856,6 +874,33 @@ function lowerWorkflowStatement(
     stmt: { ...lowered.stmt, origin: lowered.stmt.origin ?? originFor(stmt) },
   };
 }
+
+/** A lowered `let` under the name the IR gives it (`body-names.ts`): the
+ *  statement, the saved binding, and the local the statements after it read. */
+function renamedLet(stmt: Statement, env: Env, lowered: LoweredWorkflowStmt): LoweredWorkflowStmt {
+  const irName = isLetStmt(stmt) ? env.renamed?.get(stmt) : undefined;
+  const st = lowered.stmt;
+  if (!isLetStmt(stmt) || !irName || !st) return lowered;
+  const local = lowered.envAfter.locals.get(stmt.name);
+  return {
+    ...lowered,
+    stmt: {
+      ...st,
+      ...("name" in st ? { name: irName, written: stmt.name } : {}),
+      ...("result" in st && st.result
+        ? { result: { ...st.result, name: irName, written: stmt.name } }
+        : {}),
+    } as WorkflowStmtIR,
+    envAfter: local
+      ? withLocal(lowered.envAfter, stmt.name, local.kind, local.type, { ...local, irName })
+      : lowered.envAfter,
+    ...(lowered.binding ? { binding: { ...lowered.binding, name: irName } } : {}),
+  };
+}
+
+/** `source` beside an IR name that is not it (`Written`). */
+const writtenAs = (source: string, irName: string): { written?: string } =>
+  source === irName ? {} : { written: source };
 
 /** Is `stmt` a loop over every tenant (`for o in Org.all()`)? */
 function listsTenants(stmt: Statement): boolean {
@@ -943,7 +988,10 @@ function withBodyNames(env: Env, body: readonly Statement[]): Env {
       else if (isForStmt(n) || isIfLetStmt(n)) names.add(n.var);
     }
   }
-  return { ...env, bodyNames: names };
+  const params = [...env.locals].filter(([, l]) => l.kind === "param").map(([name]) => name);
+  const renamed = renamedBindings(body, params);
+  for (const name of renamed.values()) names.add(name);
+  return { ...env, bodyNames: names, renamed };
 }
 
 /** `send <Record> { … }`, bare or bound by a `let` (`binder`). */
@@ -1081,7 +1129,8 @@ function lowerWorkflowStatementInner(
       name: varAggName,
       declKind: "aggregate",
     };
-    const bodyEnv = withLocal(env, stmt.var, "let", varType);
+    const irName = env.renamed?.get(stmt) ?? stmt.var;
+    const bodyEnv = withLocal(env, stmt.var, "let", varType, { irName });
     const { statements: body } = lowerWorkflowStatements(
       stmt.body,
       bodyEnv,
@@ -1090,14 +1139,15 @@ function lowerWorkflowStatementInner(
       repoForAgg,
     );
     const savesPerIteration = computeSaves(body, repoForAgg, {
-      name: stmt.var,
+      name: irName,
       aggName: varAggName,
       repoName,
     });
     return {
       stmt: {
         kind: "for-each",
-        var: stmt.var,
+        var: irName,
+        ...writtenAs(stmt.var, irName),
         varAggName,
         body,
         savesPerIteration,
@@ -1138,11 +1188,12 @@ function lowerWorkflowStatementInner(
     const repoName = repo?.name ?? (boundLocal ? (repoForAgg.get(aggName) ?? "") : "");
     const saveRepoName = repoForAgg.get(aggName) ?? repositoryName(aggName);
     const varType: TypeIR = { kind: "entity", name: aggName, declKind: "aggregate" };
-    const thenBody = lowerAnsweringBranch(stmt.thenBody, withLocal(env, stmt.var, "let", varType), {
-      aggsByName,
-      reposByName,
-      repoForAgg,
-    });
+    const irName = env.renamed?.get(stmt) ?? stmt.var;
+    const thenBody = lowerAnsweringBranch(
+      stmt.thenBody,
+      withLocal(env, stmt.var, "let", varType, { irName }),
+      { aggsByName, reposByName, repoForAgg },
+    );
     const loweredElse = lowerAnsweringBranch(stmt.elseBody ?? [], env, {
       aggsByName,
       reposByName,
@@ -1154,7 +1205,7 @@ function lowerWorkflowStatementInner(
       s.kind === "not-found" && aggName !== "Unknown" ? { ...s, subject: aggName } : s,
     );
     const savesInThen = computeSaves(thenBody, repoForAgg, {
-      name: stmt.var,
+      name: irName,
       aggName,
       repoName: saveRepoName,
     });
@@ -1162,7 +1213,8 @@ function lowerWorkflowStatementInner(
     return {
       stmt: {
         kind: "if-let",
-        var: stmt.var,
+        var: irName,
+        ...writtenAs(stmt.var, irName),
         op: keySource
           ? "load-by-key-optional"
           : byIdFind
@@ -1262,14 +1314,17 @@ function lowerWorkflowStatementInner(
     ];
     const arms = stmt.varArms.map((arm) => {
       const varType = lowerAtom(arm.varType, env);
+      const binding = arm.binding ? (env.renamed?.get(arm) ?? arm.binding) : undefined;
       const armEnv = !arm.binding
         ? env
-        : withLocal(env, arm.binding, absenceSubject ? "let" : "match-binding", varType);
+        : withLocal(env, arm.binding, absenceSubject ? "let" : "match-binding", varType, {
+            irName: binding,
+          });
       const body = lowerBranch(arm.body, armEnv);
       const binder =
-        arm.binding && varType.kind === "entity" && aggsByName.has(varType.name)
+        binding && varType.kind === "entity" && aggsByName.has(varType.name)
           ? {
-              name: arm.binding,
+              name: binding,
               aggName: varType.name,
               repoName: repoForAgg.get(varType.name) ?? repositoryName(varType.name),
             }
@@ -1278,7 +1333,7 @@ function lowerWorkflowStatementInner(
       const savesInArm = computeSaves(body, repoForAgg, binder);
       return {
         varType,
-        ...(arm.binding ? { binding: arm.binding } : {}),
+        ...(binding ? { binding, ...writtenAs(arm.binding!, binding) } : {}),
         isError,
         body,
         savesInArm: isError || endsInFail(body) ? savesInArm : withGuardSaves(savesInArm),
@@ -1817,7 +1872,13 @@ function lowerWorkflowStatementInner(
             op: "remove",
             repoName: ownRepo,
             aggName,
-            entity: { kind: "ref", name: lv.head, refKind: row.kind, type: row.type },
+            entity: {
+              kind: "ref",
+              name: irNameOf(env, lv.head),
+              ...writtenOf(env, lv.head),
+              refKind: row.kind,
+              type: row.type,
+            },
           },
           envAfter: env,
         };
@@ -1834,7 +1895,13 @@ function lowerWorkflowStatementInner(
               lv.tail[0]!,
               lv.args ?? [],
               args,
-              { kind: "ref", name: lv.head, refKind: local.kind, type: local.type },
+              {
+                kind: "ref",
+                name: irNameOf(env, lv.head),
+                ...writtenOf(env, lv.head),
+                refKind: local.kind,
+                type: local.type,
+              },
               local.type,
               env,
             )
@@ -1842,7 +1909,8 @@ function lowerWorkflowStatementInner(
       return {
         stmt: {
           kind: "op-call",
-          target: lv.head,
+          target: irNameOf(env, lv.head),
+          ...writtenOf(env, lv.head),
           aggName: aggName ?? "Unknown",
           op: rowPatch?.op ?? lv.tail[0]!,
           args: patched?.args ?? args,
@@ -1942,7 +2010,7 @@ function lowerBoundMutatingCall(
   if (!expr || !isPostfixChain(expr) || expr.suffixes.length !== 1) return undefined;
   const suffix = expr.suffixes[0]!;
   if (!isMemberSuffix(suffix) || !suffix.call || !isNameRef(expr.head)) return undefined;
-  const target = expr.head.name;
+  const target = irNameOf(env, expr.head.name);
   const op = suffix.member;
   const aggName = aggNameForLocal(env, target);
   const agg = aggName ? aggsByName.get(aggName) : undefined;
@@ -1964,6 +2032,7 @@ function lowerBoundMutatingCall(
     stmt: {
       kind: "op-call",
       target,
+      ...writtenOf(env, target),
       aggName,
       op,
       args: lowered.args,

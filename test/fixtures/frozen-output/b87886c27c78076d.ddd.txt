@@ -15,14 +15,7 @@
     api CatalogApi has routes(of: Sales)
     ui WebApp {
       framework: angular
-      page VenueNew {
-        route: "/"
-        body: CreateForm { of: Venue, testid: "venues-new" }
-      }
-      page VenuePlan {
-        route: "/plan/:id"
-        body: OperationForm { of: Venue, op: plan, testid: "venues-plan" }
-      }
+      page Home { route: "/" body: Heading { "WebApp", level: 1 } }
     }
     storage primary { type: postgres }
     resource venuesState { for: Catalog, kind: state, use: primary }

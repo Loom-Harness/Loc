@@ -53,6 +53,10 @@ describe("a call on a row with no name", () => {
     ["a created row", 'let c = Cust.create(name: "a")  return c.bump()'],
     ["a created row, in a sum", 'let c = Cust.create(name: "a")  return c.bump() + 1'],
     ["a row changed before", "let c = Cust.get(q.id)  c.rename(q.n)  return c.bump()"],
+    [
+      "a name two scopes use",
+      'if let c = Cust.find(q.id) { c.rename(q.n) }  let c = Cust.create(name: "a")  return c.bump()',
+    ],
     ["a row only read before", "let c = Cust.get(q.id)  return c.bump()"],
   ])("is refused in the return: %s", async (_what, body) => {
     const errs = await errors(

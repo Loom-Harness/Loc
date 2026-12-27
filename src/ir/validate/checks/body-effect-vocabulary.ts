@@ -54,6 +54,7 @@ import type {
 import type { OriginRef } from "../../types/origin.js";
 import { aggregateOpResolver } from "../../util/domain-service-tier.js";
 import { bodyEffects, type EffectBodyIR } from "../../util/effects.js";
+import { writtenName } from "../../util/written-name.js";
 import { checkGuardedCallResults } from "./call-result-checks.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -221,13 +222,12 @@ function scopeCovers(outer: readonly EffectScopeIR[], inner: readonly EffectScop
 
 /** `loom.workflow-mutation-unsaved` — every aggregate mutation of a local the
  *  body bound to an aggregate (a load, a create, a loop, `if let` or `match`
- *  arm variable)
- *  is covered by a save of that local in its scope or an enclosing one.  The
- *  body saves before it evaluates its answer, so no save covers a mutation in
- *  the `return`.  A
- *  mutation of any other name is the symptom of an error reported elsewhere
- *  (`loom.workflow-unknown-binding`, `loom.workflow-cross-context-repository`),
- *  not a second defect. */
+ *  arm variable) is covered by a save of that local in its scope or an enclosing
+ *  one.  The body saves before it evaluates its answer, so no save covers a
+ *  mutation in the `return`.  A call statement on any other name is the symptom
+ *  of an error reported elsewhere (`loom.workflow-unknown-binding`,
+ *  `loom.workflow-cross-context-repository`), not a second defect; inside an
+ *  expression it is a change to a row with no name, which nothing saves. */
 function checkMutationsSaved(
   effects: readonly EffectIR[],
   site: Site,
@@ -268,7 +268,8 @@ function checkMutationsSaved(
     const covered =
       !t.inAnswer && persists.some((p) => p.name === t.name && scopeCovers(p.scope, e.scope));
     if (covered) continue;
-    const call = `${t.name}.${t.op}`;
+    const written = writtenName({ ...t, name: t.name });
+    const call = `${written}.${t.op}`;
     const key = `${t.name}\u0000${call}`;
     if (reported.has(key)) continue;
     reported.add(key);
@@ -280,7 +281,7 @@ function checkMutationsSaved(
         : diagMessage("loom.workflow-mutation-unsaved", {
             owner: site.owner,
             call,
-            name: t.name,
+            name: written,
           }),
       source: site.source,
       origin: site.origin,
