@@ -42,6 +42,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { AstUtils, CstUtils } from "langium";
 import ts from "typescript";
+import { parseView } from "./rewrite/spellings.mjs";
 
 const OUT = (p) => import(new URL(`../out/${p}`, import.meta.url).href);
 const { loadDocuments } = await OUT("cli/project.js");
@@ -420,8 +421,9 @@ function retypeClaim(all, doc, claims, at, notes) {
 async function rewriteModel(file) {
   const text = fs.readFileSync(file, "utf8");
   // A corpus fixture is a template: parse it with a platform of the same
-  // length, so every offset is the file's own.
-  const parsed = text.replaceAll("__PLATFORM__", "node        ");
+  // length.  Another step's rename is mapped back through `back`.
+  const { view, back } = parseView(text);
+  const parsed = view.replaceAll("__PLATFORM__", "node        ");
   const { all } = await loadDocuments(file, { file, text: parsed });
   const doc = all.find((d) => path.resolve(d.uri.fsPath) === path.resolve(file));
   const root = doc.parseResult.value;
@@ -490,7 +492,7 @@ async function rewriteModel(file) {
       if (NO_ROW.has(t))
         notes.push(`seed: needs rows and names ${JSON.stringify(t)}, which gets none`);
     }
-    const rows = seedEdit(root, text, [...used].sort(), notes);
+    const rows = seedEdit(root, parsed, [...used].sort(), notes);
     if (rows.length) notes.push("row added to the registry's seed");
     edits.push(...rows);
   }
@@ -512,7 +514,8 @@ async function rewriteModel(file) {
     if (leaf.hidden && leaf.text.includes(OLD)) notes.push(`${at(leaf.offset)}: comment (hand)`);
   }
   const broken = doc.parseResult.parserErrors.length > 0;
-  return { text, out: apply(text, edits), notes, verdicts, broken };
+  const own = edits.map((e) => ({ ...e, start: back(e.start), end: back(e.end) }));
+  return { text, out: apply(text, own), notes, verdicts, broken };
 }
 
 const apply = (text, edits) =>
