@@ -26,11 +26,18 @@ type Lets = ReadonlyMap<string, ExprIR>;
 const isPartList = (t: TypeIR | undefined): boolean =>
   t?.kind === "optional" ? isPartList(t.inner) : t?.kind === "array" && t.element.kind === "entity";
 
-/** True when `e` makes a part, or names one a `let` of this body makes. */
-function makesPart(e: ExprIR, lets: Lets): boolean {
-  if (e.kind === "paren") return makesPart(e.inner, lets);
-  const bound = e.kind === "ref" ? lets.get(e.name) : undefined;
-  return e.kind === "new" || bound?.kind === "new";
+const isPart = (t: TypeIR | undefined): boolean =>
+  t?.kind === "optional" ? isPart(t.inner) : t?.kind === "entity";
+
+/** True when `e` names a part that is there already: a value object is no part,
+ *  and a part made here, or bound by a `let` that makes it, is new. */
+function isStoredPart(e: ExprIR, lets: Lets): boolean {
+  if (e.kind === "paren") return isStoredPart(e.inner, lets);
+  if (e.kind === "member") return isPart(e.memberType);
+  if (e.kind === "method-call") return e.isCollectionOp === true && isPartList(e.receiverType);
+  if (e.kind !== "ref") return false;
+  const bound = lets.get(e.name);
+  return bound ? bound !== e && isStoredPart(bound, lets) : isPart(e.type);
 }
 
 /** True when `e` is a list of parts in an order that is not the one they were
@@ -61,7 +68,7 @@ function isReordered(e: ExprIR, lets: Lets, seen: ReadonlySet<string> = new Set(
       return !builds && sorted(e.receiver);
     }
     case "list":
-      return e.elements.some((x, i) => i > 0 && !makesPart(x, lets));
+      return e.elements.some((x, i) => i > 0 && isStoredPart(x, lets));
     // No list of parts, or one in the order they are made.
     case "literal":
     case "this":

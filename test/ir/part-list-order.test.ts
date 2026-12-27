@@ -11,11 +11,12 @@ const model = (body: string, shape = "") => `
 system S {
   subdomain D {
     context C has handlers {
+      valueObject Tone { hue: string }
       aggregate Cart has crud {
         name: string
         tags: string[]
         contains lines: Line[]
-        entity Line { sku: string  rank: int  contains notes: Note[] }
+        entity Line { sku: string  rank: int  contains notes: Note[]  tones: Tone[] = [] }
         entity Note { text: string }
         derived ordered: Line[] = lines.sortBy(l => l.sku)
         operation go() { ${body} }
@@ -75,6 +76,10 @@ describe("a part list set to a sorted one", () => {
     [
       "one part kept, then new ones",
       'let n = Line { sku: "n", rank: 1, notes: [] }  lines := [lines.first(), n, Line { sku: "a", rank: 2, notes: [] }]',
+    ],
+    [
+      "value objects in a new part",
+      'lines += Line { sku: "a", rank: 1, notes: [], tones: [Tone { hue: "r" }, Tone { hue: "g" }] }',
     ],
     ["values written out", 'tags := [tags.where(t => t != "x").first(), "x", tags.first()]'],
     ["a sort of plain values", "tags := tags.sortBy(t => t)"],
