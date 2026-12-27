@@ -149,8 +149,8 @@ describe("loom.current-user-needs-auth-ui under auth: required", () => {
   ] as const) {
     it(`rejects a currentUser read in ${where} on a frontend deployable`, async () => {
       const src = onFrontend("page").replace(
-        "body: Stack { Text(`hello ${currentUser.email}`) }",
-        `${member} body: Stack { Text(g) }`,
+        "body: Stack { Text { `hello ${currentUser.email}` } }",
+        `${member} body: Stack { Text { g } }`,
       );
       expect(await currentUserErrors(src)).toHaveLength(1);
     });
@@ -158,18 +158,18 @@ describe("loom.current-user-needs-auth-ui under auth: required", () => {
 
   it("rejects a currentUser read in a page title", async () => {
     const src = onFrontend("page").replace(
-      "body: Stack { Text(`hello ${currentUser.email}`) }",
-      'title: currentUser.email body: Stack { Text("hello") }',
+      "body: Stack { Text { `hello ${currentUser.email}` } }",
+      'title: currentUser.email body: Stack { Text { "hello" } }',
     );
     expect(await currentUserErrors(src)).toHaveLength(1);
   });
 
   it("rejects a currentUser read in a frame region", async () => {
     const src = onFrontend("page")
-      .replace("Text(`hello ${currentUser.email}`)", 'Text("hello")')
+      .replace("Text { `hello ${currentUser.email}` }", 'Text { "hello" }')
       .replace(
         "ui WebApp {",
-        "ui WebApp { frame: Frame { banner: { start: Text(currentUser.email) } }",
+        "ui WebApp { frame: Frame { banner: { start: Text { currentUser.email } } }",
       );
     expect(src).toContain("frame: Frame");
     const errs = await currentUserErrors(src);
@@ -184,7 +184,10 @@ describe("loom.current-user-needs-auth-ui under auth: required", () => {
   });
 
   it("stays silent on the same deployable with no currentUser read", async () => {
-    const clean = onFrontend("page").replace("Text(`hello ${currentUser.email}`)", 'Text("hello")');
+    const clean = onFrontend("page").replace(
+      "Text { `hello ${currentUser.email}` }",
+      'Text { "hello" }',
+    );
     expect(await currentUserErrors(clean)).toEqual([]);
   });
 

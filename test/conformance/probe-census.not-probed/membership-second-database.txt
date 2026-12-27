@@ -27,6 +27,8 @@ d: requires on POST /api/members/{id}/erase :: the model exposes no invite route
 d: requires on POST /api/members/{id}/leave :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on POST /api/members/{id}/revoke :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on POST /api/partners :: no member of any role satisfies currentUser.permissions.contains("core.orgsLink")
+d: requires on POST /api/partners/link :: no member of any role satisfies currentUser.permissions.contains("core.orgsLink")
+d: requires on POST /api/partners/unlink :: no member of any role satisfies currentUser.permissions.contains("core.orgsLink")
 d: tenancy-floor on DELETE /api/partners/{id} :: no member of any role satisfies currentUser.permissions.contains("core.orgsLink")
 d: tenancy-floor on GET /api/access_records :: no member of any role satisfies currentUser.id == "sam"
 d: tenancy-floor on GET /api/access_records/{id} :: no member of any role satisfies currentUser.id == "sam"

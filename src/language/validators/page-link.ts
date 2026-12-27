@@ -7,6 +7,7 @@
 import type { ValidationAcceptor } from "langium";
 import { AstUtils } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
 import {
   type Expression,
   isBuilderEntry,
@@ -14,6 +15,7 @@ import {
   isPostfixChain,
   isUi,
   type Model,
+  type Ui,
 } from "../generated/ast.js";
 import {
   isLinkPosition,
@@ -44,6 +46,11 @@ function checkPathLink(to: Expression, accept: ValidationAcceptor): void {
   });
 }
 
+/** `name` is an element or a component of the ui: written as a link target, it was
+ *  meant as a page. */
+const meansMarkup = (ui: Ui, name: string): boolean =>
+  isWalkerPrimitive(name) || rendersMarkup(ui, name);
+
 export function checkPageLinks(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if ((isBuilderEntry(node) || isCallArg(node)) && node.name === "to") {
@@ -60,7 +67,7 @@ export function checkPageLinks(model: Model, accept: ValidationAcceptor): void {
       // named like: its markup is not a target.
       const meansPage =
         !!ui &&
-        (shape.path.length > 1 ? namesArea(ui, shape.path[0]!) : rendersMarkup(ui, shape.path[0]!));
+        (shape.path.length > 1 ? namesArea(ui, shape.path[0]!) : meansMarkup(ui, shape.path[0]!));
       if (shape && ui && meansPage && isLinkPosition(node)) {
         accept(
           "error",
