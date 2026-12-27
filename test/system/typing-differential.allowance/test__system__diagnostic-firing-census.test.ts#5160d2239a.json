@@ -1,0 +1,4 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#5160d2239a :: nobody-knows": {"n": 1, "why": "`nosuchthing`, a name nothing declares, which the model uses to be refused"},
+  "test/system/diagnostic-firing-census.test.ts#5160d2239a :: unknown{unresolved-name}": {"n": 1, "why": "`nosuchthing`, a name nothing declares, which the model uses to be refused"}
+}

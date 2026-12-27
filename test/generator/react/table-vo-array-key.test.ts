@@ -25,10 +25,10 @@ const page = (table: string) =>
       }
     }
     ui WebApp {
-      page ProductBreaks {
+      page ProductBreaks(id: Product id) {
         route: "/products/:id"
         body: QueryView {
-          of:      CatalogApi.Product.byId(id),
+          of:      CatalogApi.getProductById(id: id),
           single:  true,
           loading: Skeleton {},
           error:   Alert { "err" },
@@ -40,7 +40,7 @@ const page = (table: string) =>
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: CatalogApi, port: 3000 }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+    deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
   }
 `);
 

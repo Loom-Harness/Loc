@@ -354,7 +354,7 @@ describe("parsing & validation of examples", () => {
 // Page metamodel — grammar smoke tests.
 //
 // The page metamodel adds six declaration-level keywords (`ui`, `page`,
-// `component`, `scaffold`, `state`, `menu`) and two expression-level
+// `component`, `state`, `menu`) and two expression-level
 // reserved tokens (`match`, `else`).  No IR / lowering / validator
 // support yet — these tests confirm only that the grammar accepts the
 // new constructs and that the existing identifier surface (especially
@@ -402,21 +402,11 @@ describe("page metamodel — grammar smoke tests", () => {
     expect(errors).toEqual([]);
   });
 
-  it("parses a `ui` block with a `scaffold modules: …` directive", async () => {
+  it("parses a `ui` block with a page macro", async () => {
     const { errors } = await parseSnippet(`
       system Acme {
         subdomain Sales { context S has handlers { } }
-        ui WebApp has scaffold(subdomains: [Sales]) {
-        }
-      }
-    `);
-    expect(errors).toEqual([]);
-  });
-
-  it("parses every scaffold selector kind", async () => {
-    const { errors } = await parseSnippet(`
-      system Acme {
-        ui A has scaffold(subdomains: [M], contexts: [S], aggregates: [Order, Customer], workflows: [placeOrder], views: [ActiveOrders]) {
+        ui WebApp has pages(of: [SalesApi]), home {
         }
       }
     `);

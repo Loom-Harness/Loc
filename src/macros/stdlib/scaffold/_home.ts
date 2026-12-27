@@ -34,14 +34,7 @@ export function homePages(
 
   const out: Page[] = [];
   if (!declaresRootPage(members)) {
-    out.push(
-      homePage(
-        { aggregates: listed.size, workflows: runnable.length },
-        [...listed.keys()],
-        ui,
-        (agg) => listed.get(agg),
-      ),
-    );
+    out.push(homePage({ aggregates: listed.size, workflows: runnable.length }, listed, ui));
   }
   if (runnable.length > 0) out.push(workflowsIndexPage(runnable, ui));
   return out;

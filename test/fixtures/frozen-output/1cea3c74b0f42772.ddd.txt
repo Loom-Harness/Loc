@@ -12,7 +12,7 @@ system Helpdesk {
   resource st { for: Tickets, kind: state, use: primary }
   api SupportApi has routes(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
-  ui WebApp has scaffold(subdomains: [Support]) {
+  ui WebApp {
     framework: vue
     page Secret { route: "/secret" requires currentUser.role == agent body: Heading { "secret" } }
     page Public { route: "/public" body: Heading { "public" } }

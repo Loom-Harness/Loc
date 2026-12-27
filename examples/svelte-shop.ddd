@@ -91,64 +91,14 @@ system SvelteShop {
     storage primarySql { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primarySql }
 
-    ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+    ui WebApp {
         framework: svelte
         on Orders.OrderConfirmed(e) { toast("Order " + e.order + " confirmed") }
 
         component WelcomeCard(name: string) {
             body: Card { "Welcome", Stack { Text { name }, Slot {} } }
         }
-
-        // `DestroyForm` hoists `useDeleteCustomer()` — the ONE mutation hook
-        // that takes no hook-time argument, where every other one takes an id
-        // accessor.  Svelte's shell wrapped all of them in a thunk, so this
-        // page used to emit `useDeleteCustomer(() => )` — a parse error no
-        // svelte matrix example reached, because none carried a DestroyForm.
-        page CustomerRemove {
-            route: "/customers/:id/remove"
-            title: "Remove customer"
-            body: Stack { DestroyForm { of: Customer } }
-        }
-
-        page Welcome {
-            route: "/welcome"
-            title: "Welcome"
-            state {
-                count: int = 0
-                showDetails: bool = false
-            }
-            action bump() { count := count + 1 }
-            body: Stack {
-                Heading { "Svelte shop", level: 1 },
-                WelcomeCard { "friend", Text { "(slot content)" } },
-                Group {
-                    Button { "Bump", onClick: bump, testid: "bump" },
-                    Toggle { "Show details", bind: showDetails },
-                    Stat { "Count", count }
-                },
-                Tabs {
-                    Tab { "Customers", Text { "Manage customers from the sidebar." } },
-                    Tab { "Orders", Text { "Orders tab body." } },
-                    testid: "home-tabs"
-                },
-                Anchor { "Go to customers", to: "/customers", testid: "go-customers" },
-                // Projection read (M-T1.3 Phase 1).  Single-record by
-                // construction — a singleton returns ONE object, so the walker
-                // must not apply collection semantics to it.  `Money { … }`
-                // wraps the decimal figure, which is a Decimal client-side.
-                QueryView {
-                    of: SalesApi.RevenueSnapshot,
-                    loading: Loader { },
-                    error: Alert { "Could not load revenue" },
-                    empty: Text { "No confirmed orders yet" },
-                    data: r => Group {
-                        Stat { "Confirmed orders", r.confirmed },
-                        Stat { "Revenue", Money { r.revenue } },
-                        testid: "revenue-snapshot"
-                    }
-                }
-            }
-        }
+      page Home { route: "/" body: Heading { "WebApp", level: 1 } }
     }
 
     deployable api {
@@ -163,7 +113,7 @@ system SvelteShop {
         platform: web
         design: shadcnSvelte
         targets: api
-        ui: WebApp { SalesApi: api }
+        ui: WebApp
         port: 3002
     }
 

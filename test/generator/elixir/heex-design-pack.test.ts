@@ -31,7 +31,9 @@ system PackWire {
     }
   }
   api SalesApi has routes(of: Sales)
-  ui Admin has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  ui Admin {
+    page Home { route: "/"  body: Card { Heading { "Customers" }, Button { "Refresh", to: "/" } } }
+  }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable phoenixApp {
@@ -40,7 +42,7 @@ system PackWire {
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
-    ui: Admin { SalesApi: phoenixApp }
+    ui: Admin
     port: 4000
   }
 }
@@ -93,7 +95,7 @@ describe("HEEx design-pack wiring", () => {
     }
 
     // The vocabulary itself: daisyui components, coreComponents utilities.
-    // (`btn-primary` is now the DEFAULT arm of `<.button>`'s `variant` case
+    // (`btn-primary` is the DEFAULT arm of `<.button>`'s `variant` case
     // rather than a fixed `"btn btn-primary btn-sm"` literal — the pack owns
     // the rank mapping so a `Button { variant: … }` reaches Phoenix instead of
     // leaking as an undeclared attribute.)
