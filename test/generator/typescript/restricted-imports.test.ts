@@ -4,7 +4,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { RESTRICTED_IMPORTS } from "../../../src/generator/typescript/restricted-imports.js";
+import {
+  MODULE_BOUNDS,
+  RESTRICTED_IMPORTS,
+} from "../../../src/generator/typescript/restricted-imports.js";
 import { TsOutputMap } from "../../../src/generator/typescript/ts-output.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
@@ -16,14 +19,7 @@ const corpus = (name: string): string =>
 
 describe("the table", () => {
   // What each rule guards, and a module of every kind it admits.
-  const cases: Readonly<
-    Record<string, { line: string; admits: readonly string[]; refuses?: string }>
-  > = {
-    "a repository answers rows": {
-      line: 'import { orderWire } from "./order.wire";',
-      admits: ["host/files.store.ts", "sales/dispatch.ts", "sales-api/routes.ts"],
-      refuses: "sales/order.repository.ts",
-    },
+  const cases: Readonly<Record<string, { line: string; admits: readonly string[] }>> = {
     "only a serializer module": {
       line: 'import { wire } from "../platform/wire";',
       admits: ["sales/order.wire.ts", "sales/record-wires.ts"],
@@ -134,14 +130,28 @@ describe("the table", () => {
   const caseOf = (why: string) => Object.entries(cases).find(([start]) => why.startsWith(start));
 
   it.each(RESTRICTED_IMPORTS.map((r) => [r.why, r] as const))("%s", (why, rule) => {
-    const [, { line, admits, refuses = "sales/bus.ts" }] = caseOf(why) ?? [
-      "",
-      { line: "", admits: [] },
-    ];
+    const [, { line, admits }] = caseOf(why) ?? ["", { line: "", admits: [] }];
     expect(line, "a rule without a case here").not.toBe("");
-    expect(write(refuses, line)).toThrow(why);
+    expect(write("sales/bus.ts", line)).toThrow(why);
     for (const file of admits) expect(write(file, line), file).not.toThrow();
     expect(admits.length).toBeGreaterThanOrEqual(rule.only.length > 1 ? rule.only.length : 1);
+  });
+});
+
+describe("the bounds of a module", () => {
+  const cases: Readonly<Record<string, { line: string; bound: string; free: string }>> = {
+    "a repository answers rows": {
+      line: 'import { orderWire } from "./order.wire";',
+      bound: "sales/order.repository.ts",
+      free: "sales/dispatch.ts",
+    },
+  };
+
+  it.each(MODULE_BOUNDS.map((b) => b.why))("%s", (why) => {
+    const found = Object.entries(cases).find(([start]) => why.startsWith(start))?.[1];
+    expect(found, "a bound without a case here").toBeDefined();
+    expect(write(found!.bound, found!.line)).toThrow(why);
+    expect(write(found!.free, found!.line)).not.toThrow();
   });
 });
 
