@@ -9,7 +9,7 @@
 // ---------------------------------------------------------------------------
 
 import type { DeclaredSystemIR, ProvSite, StmtIR } from "../types/loom-ir.js";
-import { branchesContain } from "./if-normal-form.js";
+import { walkBranchStmts } from "./if-normal-form.js";
 
 /** FNV-1a 32-bit, rendered as 8 lowercase hex chars.  Deterministic and
  *  pure — adequate for content-addressing source spans, not for crypto. */
@@ -44,13 +44,23 @@ export function stmtHasProv(s: StmtIR): s is ProvStmt {
   return (s.kind === "assign" || s.kind === "add" || s.kind === "remove") && s.prov !== undefined;
 }
 
-/** An operation carries provenance iff any of its statements — a write in an
- *  `if` branch or a `match` arm included — is an instrumented write-site.
- *  Drives the per-aggregate "needs a save + provenance-flush transaction"
- *  decision in the routes layer: a write that runs only on some paths still
- *  captures lineage on those paths, which the flush must drain. */
+/** The instrumented write-sites of an operation, a write in an `if` branch or a
+ *  `match` arm included: a write that runs only on some paths captures its
+ *  lineage on those paths.  The save's flush and the captured snapshot both read
+ *  this list, so no write stamps an id the capture does not hold. */
+export function opProvWrites(op: { statements: readonly StmtIR[] }): ProvStmt[] {
+  const writes: ProvStmt[] = [];
+  for (const s of op.statements)
+    walkBranchStmts(s, (n) => {
+      if (stmtHasProv(n)) writes.push(n);
+    });
+  return writes;
+}
+
+/** Whether an operation carries provenance.  Drives the per-aggregate "needs a
+ *  save + provenance-flush transaction" decision in the routes layer. */
 export function opHasProvSite(op: { statements: readonly StmtIR[] }): boolean {
-  return op.statements.some((s) => branchesContain(s, stmtHasProv));
+  return opProvWrites(op).length > 0;
 }
 
 /** True iff any aggregate operation in the system contains an

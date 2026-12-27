@@ -7,7 +7,7 @@ import type {
   StmtIR,
   TypeIR,
 } from "../ir/types/loom-ir.js";
-import { hasAnyProvSite, stmtHasProv } from "../ir/util/prov-id.js";
+import { hasAnyProvSite, opProvWrites } from "../ir/util/prov-id.js";
 import { emissionSink } from "../util/emission-sink.js";
 
 // ---------------------------------------------------------------------------
@@ -66,9 +66,7 @@ export function buildLoomSnap(
 function collectContext(ctx: BoundedContextIR, doc: LoomSnapDoc): void {
   for (const agg of ctx.aggregates) {
     for (const op of agg.operations) {
-      for (const s of op.statements) {
-        if (stmtHasProv(s)) addEntry(doc, agg, s.prov, s);
-      }
+      for (const s of opProvWrites(op)) addEntry(doc, agg, s.prov, s);
     }
   }
 }

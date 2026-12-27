@@ -44,9 +44,8 @@ import {
   tsServiceSiblingScope,
 } from "../../_symbols/plan.js";
 import { readOnlyRow } from "../gates-builder.js";
-import { aggregateModule, barrel, NODE_MODULES } from "../layout.js";
+import { aggregateModule, barrel, entityModule, NODE_MODULES } from "../layout.js";
 import { renderTsType, rowsOf, type TsRenderContext } from "../render-expr.js";
-import { MODULE_TYPES } from "../render-module-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
 import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
 import { renderOperationReturnType } from "./aggregate.js";
@@ -77,7 +76,6 @@ function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
     tsServiceOpFn(ctx.domainServices, svc.name, op.name);
   const scope: TsRenderContext = {
     thisName: "this",
-    ...MODULE_TYPES,
     freeCall: tsServiceSiblingScope(ctx.domainServices, svc),
     queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
     readOnlyRows: rowsOf(ctx),
@@ -100,8 +98,7 @@ function serviceType(t: TypeIR, ctx: BoundedContextIR): string {
     if (kind !== "entity") return refType(tsNamed(barrel("value-objects"), name));
     const agg = ctx.aggregates.find((a) => a.name === name);
     if (agg) return readOnlyRow(agg, ctx);
-    const owner = ctx.aggregates.find((a) => a.parts.some((p) => p.name === name));
-    return refType(tsNamed(aggregateModule(owner?.name ?? name), name));
+    return refType(tsNamed(entityModule(name, ctx), name));
   });
 }
 
