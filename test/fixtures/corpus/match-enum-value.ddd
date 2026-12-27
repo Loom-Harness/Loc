@@ -118,11 +118,17 @@ system MatchEnumValue {
   }
 
   test e2e "a handler answers from the arm that ran, not from the changed value" against d {
+    let earlier = SupportApi.listTickets().total
     let t = SupportApi.createTicket(title: "x", stage: New, note: "")
     expect(SupportApi.moveOn(ticket: t.id).text).toBe("started")
     expect(SupportApi.moveOn(ticket: t.id).text).toBe("finished x")
     expect(SupportApi.moveOn(ticket: t.id).text).toBe("nothing to do")
     expect(SupportApi.getTicketById(id: t.id).note).toBe("closed")
+    SupportApi.updateTicket(id: t.id, title: "x", stage: New, note: "")
+    expect(SupportApi.moveOn(ticket: t.id).text).toBe("started")
+    expect(SupportApi.listTickets().total).toBe(earlier + 1)
+    SupportApi.destroyTicket(id: t.id)
+    expect(SupportApi.listTickets().total).toBe(earlier)
   }
 
   test e2e "an arm may fail with a declared error" against d {

@@ -16,6 +16,7 @@
 [list].elementType
 [literal].origin
 [match].otherwise
+[match].overEnum — only a `match` written over an enum value, which a frozen target refuses
 [match].subject
 [method-call].isIntrinsicMatcher
 [method-call].throwKind
