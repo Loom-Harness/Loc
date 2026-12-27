@@ -140,8 +140,36 @@ export async function signOutProbe(page, origin) {
     const now = await name.inputValue();
     if (now !== "half typed") throw new Error(`the field now holds ${JSON.stringify(now)}`);
   });
+  // With no message from the other tab, coming back to this one makes it ask.
+  for (const [how, wake] of [
+    ["gets the focus", () => window.dispatchEvent(new Event("focus"))],
+    ["is restored by the back button", () => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))],
+  ]) {
+    await check(`a tab starts over when it ${how}`, async () => {
+      await logIn(page, "demo");
+      const back = await page.context().newPage();
+      await back.addInitScript(() => delete window.BroadcastChannel);
+      await back.goto(`${origin}/`);
+      const who = back.getByTestId("who");
+      await who.waitFor({ timeout: 30000 });
+      const first = await who.innerText();
+      await logIn(page, "clerk");
+      if ((await who.innerText()) !== first) throw new Error("the tab had started over before, so nothing was proven");
+      await back.evaluate(wake);
+      await back.waitForFunction(
+        (before) => {
+          const now = document.querySelector('[data-testid="who"]')?.textContent;
+          return now && now !== before;
+        },
+        first,
+        { timeout: 10000 },
+      );
+      await back.close();
+    });
+  }
   // A tab that slept hears of nothing, so only the api can stop its next request.
   await check("a tab that missed the other sign-in cannot write under it", async () => {
+    await logIn(page, "demo");
     const asleep = await page.context().newPage();
     await asleep.addInitScript(() => {
       delete window.BroadcastChannel;
