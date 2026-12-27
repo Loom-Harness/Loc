@@ -50,6 +50,7 @@ import {
 import { callGates } from "../../plan/gate-ladder.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import { queuedAuditSubjects } from "../../plan/handler-audit.js";
+import { handlerHatch } from "../../plan/handler-hatch.js";
 import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { ignoresStamps } from "../../plan/imported-stamps.js";
@@ -116,6 +117,15 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 import { foreignExists, guardedOpCalls } from "./exists-checks.js";
 import type { ConstructUse } from "./target-capability-checks.js";
 import { mountedUis } from "./ui-framework-checks.js";
+
+/** The rules that decide which rows of an aggregate a caller may write.  A share
+ *  counts whichever access it opens: a row it opens to be read is one a write
+ *  has to be asked about. */
+const writeRowRules = (ctx: BoundedContextIR): { aggregate: string; source: string }[] => [
+  ...(ctx.policyWriteLevels ?? []),
+  ...(ctx.policyDenies ?? []).filter((d) => d.access === "write"),
+  ...(ctx.policyRowRules ?? []),
+];
 
 const hiddenValueObjectFields = (ctx: BoundedContextIR): ConstructUse[] =>
   ctx.valueObjects.flatMap((vo) =>
@@ -937,6 +947,30 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       [...(ctx.policyReadLevels ?? []), ...(ctx.policyWriteLevels ?? [])]
         .filter((l) => l.level === "crossTenant")
         .map((l) => ({ what: `\`${l.source}\``, source: `${ctx.name}/policy` })),
+  },
+  "policy:writeRule@externHandler": {
+    label: "a hand-written (`extern`) handler beside write row rules",
+    backend: (ctx) => {
+      const byName = new Map(ctx.aggregates.map((a) => [a.name, a]));
+      const ruleOf = (name: string): string | undefined => {
+        for (let a = byName.get(name); a; a = byName.get(a.extendsAggregate ?? "")) {
+          const rule = writeRowRules(ctx).find((r) => r.aggregate === a!.name);
+          if (rule) return rule.source;
+        }
+        return undefined;
+      };
+      return [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].flatMap((h) => {
+        const reached = handlerHatch(h, ctx, undefined)?.ctx.repositories ?? [];
+        const rule = reached.map((r) => ruleOf(r.aggName)).find((r) => r !== undefined);
+        if (rule === undefined) return [];
+        return [
+          {
+            what: `extern handler '${ctx.name}.${h.name}' (\`${rule}\`)`,
+            source: `${ctx.name}/handler/${h.name}`,
+          },
+        ];
+      });
+    },
   },
   "primitive:InstanceView@body": {
     label: "`InstanceView`",

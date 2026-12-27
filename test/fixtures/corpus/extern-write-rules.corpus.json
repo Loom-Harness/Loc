@@ -4,7 +4,7 @@
   "backends": [
     "node"
   ],
-  "note": "Node only: the hand-written body is under hatches/extern-write-rules/node/, and the frozen backends refuse its gate with `loom.target-frozen-unsupported` (`gate:requires@extern`).",
+  "note": "Node only: the hand-written body is under hatches/extern-write-rules/node/, and hand-written handlers with write row rules are not supported on the frozen backends (`loom.target-frozen-unsupported`, `policy:writeRule@externHandler`).",
   "apiCaller": {
     "//": "The registry serves no rows here; the subject is the rows a body writes.",
     "uncalled": {
@@ -58,39 +58,39 @@
   "behavioural": {
     "xfail": {
       "dotnet": {
-        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
+        "//": "A hand-written handler beside write row rules is supported on node only; a frozen backend refuses it at generation (policy:writeRule@externHandler).",
         "issue": "#6842",
         "expect": "error",
         "match": "loom.target-frozen-unsupported",
-        "reason": "frozen target: an extern handler's gates render on node only"
+        "reason": "frozen target: a hand-written handler beside write row rules is supported on node only"
       },
       "dapper": {
-        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
+        "//": "A hand-written handler beside write row rules is supported on node only; a frozen backend refuses it at generation (policy:writeRule@externHandler).",
         "issue": "#6842",
         "expect": "error",
         "match": "loom.target-frozen-unsupported",
-        "reason": "frozen target: an extern handler's gates render on node only"
+        "reason": "frozen target: a hand-written handler beside write row rules is supported on node only"
       },
       "java": {
-        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
+        "//": "A hand-written handler beside write row rules is supported on node only; a frozen backend refuses it at generation (policy:writeRule@externHandler).",
         "issue": "#6842",
         "expect": "error",
         "match": "loom.target-frozen-unsupported",
-        "reason": "frozen target: an extern handler's gates render on node only"
+        "reason": "frozen target: a hand-written handler beside write row rules is supported on node only"
       },
       "python": {
-        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
+        "//": "A hand-written handler beside write row rules is supported on node only; a frozen backend refuses it at generation (policy:writeRule@externHandler).",
         "issue": "#6842",
         "expect": "error",
         "match": "loom.target-frozen-unsupported",
-        "reason": "frozen target: an extern handler's gates render on node only"
+        "reason": "frozen target: a hand-written handler beside write row rules is supported on node only"
       },
       "elixir": {
-        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
+        "//": "A hand-written handler beside write row rules is supported on node only; a frozen backend refuses it at generation (policy:writeRule@externHandler).",
         "issue": "#6842",
         "expect": "error",
         "match": "loom.target-frozen-unsupported",
-        "reason": "frozen target: an extern handler's gates render on node only"
+        "reason": "frozen target: a hand-written handler beside write row rules is supported on node only"
       }
     }
   }

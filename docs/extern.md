@@ -644,6 +644,10 @@ context's repositories on the handler's transaction, so tenant scope, row rules
 and audit apply to every write as in a generated body; an error thrown by the
 body rolls the transaction back.
 
+A hand-written handler in a context with write row rules (`allow write …`, `deny write …`
+or a share) is supported on `platform: node`; the frozen backends refuse it
+(`loom.target-frozen-unsupported`).
+
 On node the unit of work lasts as long as the body. Three mistakes store nothing, and
 the log names them:
 
