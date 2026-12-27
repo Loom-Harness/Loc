@@ -141,10 +141,10 @@ export const CHROME_MESSAGES: Record<string, string> = {
   [chromeKey("emptyPage")]: "Empty page",
   // What an `InstanceView` shows when its read fails or answers nothing.
   [chromeKey("instanceLoadFailed")]: "Couldn't load this record.",
-  // What a screen reader says for a `Chart` without a `label:`; the holes are
-  // the labels of the two fields it plots.
-  [chromeKey("barChart")]: "Bar chart: {y} by {x}",
-  [chromeKey("lineChart")]: "Line chart: {y} by {x}",
+  // What a screen reader says for a `Chart` without a `label:`, before the
+  // labels of the two fields it plots.
+  [chromeKey("barChart")]: "Bar chart",
+  [chromeKey("lineChart")]: "Line chart",
   [chromeKey("instanceMissing")]: "No record matches that id.",
 };
 

@@ -524,10 +524,12 @@ export function implicitModelTextEntries(
         rendersBadge = true;
         const axes = chartAxisTexts(e, model);
         if (!axes) return;
-        for (const t of [axes.x, axes.y]) out.push({ key: t.key, message: t.defaultText });
-        const name = chartChromeName(e);
-        if (!(e.argNames ?? []).includes("label"))
-          out.push({ key: chromeKey(name), message: CHROME_MESSAGES[chromeKey(name)]! });
+        // The tooltip names the series; the rest of the name gives way to a `label:`.
+        const named = (e.argNames ?? []).includes("label");
+        for (const t of named ? [axes.y] : [axes.x, axes.y])
+          out.push({ key: t.key, message: t.defaultText });
+        const key = chromeKey(chartChromeName(e));
+        if (!named) out.push({ key, message: CHROME_MESSAGES[key]! });
       } else if (e.name === "SelectField" && opts.pickerLabels) {
         rendersBadge = true;
       }

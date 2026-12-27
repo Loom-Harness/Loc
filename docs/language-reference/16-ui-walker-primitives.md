@@ -871,7 +871,7 @@ Pack inventory: `ls designs/` — React `mantine` (v7/v9), `shadcn` (v3/v4), `mu
 
 A `Chart` plots a **grouped** query-time projection (`group by`) as a line or bar series. `kind:` is `"line"` or `"bar"` (kind-discriminated — there is no `LineChart`; `loom.chart-kind-invalid` otherwise), `of:` names the projection through an api handle, `x:`/`y:` are plain accessor lambdas over the declared row (`loom.chart-accessor-not-field`); a singleton projection has one row and nothing to chart (`loom.chart-of-not-grouped`).
 
-On React with `shadcn` a chart's name for screen readers is `label:` (`Chart { …, label: "Revenue by region" }`), or "Bar chart: Revenue by Visibility", made of the labels of its two fields; the tooltip names the series by its field's label. All of them are catalog texts. A frozen target refuses `label:` (`loom.target-frozen-unsupported`) and keeps the name shown below.
+On React with `shadcn` a chart's name for screen readers is `label:` (`Chart { …, label: "Revenue by region" }`), or "Bar chart, Revenue, Visibility", its kind and the labels of its two fields; the tooltip names the series by its field's label. All of them are catalog texts. A frozen target refuses `label:` (`loom.target-frozen-unsupported`) and keeps the name shown below.
 
 ```ddd
 projection SalesByVisibility {

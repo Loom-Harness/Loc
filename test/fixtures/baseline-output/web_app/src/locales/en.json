@@ -250,6 +250,7 @@
   "chrome.goBack": "Go back",
   "chrome.next": "Next",
   "chrome.notFound": "Not found",
+  "chrome.notifications": "Notifications",
   "chrome.opNotAllowed": "Not available in the current state",
   "chrome.openMenu": "Open menu",
   "chrome.operationDone": "Done",

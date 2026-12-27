@@ -1,5 +1,5 @@
 {
-  "chrome.barChart": "Barres : {y} par {x}",
+  "chrome.barChart": "Barres",
   "chrome.forbiddenBody": "Vous n'avez pas accès à cette page.",
   "chrome.forbiddenTitle": "Interdit",
   "chrome.notifications": "Annonces",

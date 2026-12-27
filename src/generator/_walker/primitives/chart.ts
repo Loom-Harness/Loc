@@ -106,8 +106,8 @@ function wholePage(of: ExprIR, ctx: WalkContext): ExprIR {
 }
 
 /** The chart's accessible name and its series' name in the tooltip, on the
- *  reference pair: the author's `label:`, else a sentence over the labels of
- *  the two fields. */
+ *  reference pair: the author's `label:`, else its kind and the labels of the
+ *  two fields. */
 function chartNames(
   call: ExprIR & { kind: "call" },
   ctx: WalkContext,
@@ -115,23 +115,13 @@ function chartNames(
 ): { ariaName: string; seriesName?: string } {
   const axes = chartAxisTexts(call, ctx.model);
   const own = localizedNamedValue(call, ctx, "chartLabel");
-  if (!axes) return { ariaName: own ?? JSON.stringify(fallback) };
-  const labelOf = (t: { key: string; defaultText: string }): string =>
-    localizedModelText(ctx, t.key, t.defaultText);
-  const y = labelOf(axes.y);
-  return {
-    ariaName:
-      own ??
-      (ctx.i18nPrefix
-        ? localizedPageChromeValue(ctx, chartChromeName(call), [
-            { name: "y", expr: y },
-            { name: "x", expr: labelOf(axes.x) },
-          ])
-        : JSON.stringify(
-            `${stringNamed(call, "kind") === "line" ? "Line" : "Bar"} chart: ${axes.y.defaultText} by ${axes.x.defaultText}`,
-          )),
-    seriesName: y,
-  };
+  const literal = (text: string): string => ctx.target.exprLiteral("string", text);
+  if (!axes) return { ariaName: own ?? literal(fallback) };
+  const y = localizedModelText(ctx, axes.y.key, axes.y.defaultText);
+  const x = localizedModelText(ctx, axes.x.key, axes.x.defaultText);
+  const kind = localizedPageChromeValue(ctx, chartChromeName(call));
+  // The parts stand side by side: no sentence takes a translated noun.
+  return { ariaName: own ?? `[${kind}, ${y}, ${x}].join(", ")`, seriesName: y };
 }
 
 export function emitChart(

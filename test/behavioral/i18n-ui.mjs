@@ -191,7 +191,7 @@ function probes(invoiceId) {
         ...expected(v.desk, {
           options: ["Petit", "Grand"],
           stored: "Large",
-          named: "Barres : Nombre par Étiquette",
+          named: "Barres, Nombre, Étiquette",
           label: "Factures par étiquette",
           rule: "Non respecté : who given",
           error: "Il reste 2 places",

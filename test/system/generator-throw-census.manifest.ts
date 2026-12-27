@@ -1526,11 +1526,11 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "`withAttemptKeys` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
   },
-  "src/generator/react/from-contract.ts#generateReactFromContract": {
+  "src/generator/react/from-contract.ts#reactProject": {
     guardedBy: ["loom.web-deployable-missing-ui"],
     note: "A react deployable without ui:/hosts: is rejected (verified: parse reports the error).",
   },
-  "src/generator/react/from-contract.ts#generateReactFromContract$2": {
+  "src/generator/react/from-contract.ts#reactProject$2": {
     invariant:
       "uiName comes from a resolved Langium cross-reference (an unresolved ui name is a linking error), a project has exactly one system, and the Frontend Contract carries every ui of the system, so the ui is always in the contract's uis. (src/ir/lower/lower-deployment.ts:34-35)",
   },
