@@ -4,12 +4,10 @@
 
 import { AstUtils } from "langium";
 import { apiContexts } from "./api-subdomain.js";
-import { apiCoveredSubdomain } from "./api-subdomain.js";
 import { projectNodes } from "./composed-roots.js";
 import { headerCalls } from "./decl-header.js";
 import {
   type Aggregate,
-  type Api,
   type BoundedContext,
   isAggregate,
   isApi,
