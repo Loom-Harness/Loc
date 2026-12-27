@@ -1063,8 +1063,10 @@ export function emitUserComponent(
 function recordOf(arg: ExprIR, type: TypeIR | undefined, ctx: WalkContext): string | undefined {
   const t = type?.kind === "optional" ? type.inner : type;
   if (t?.kind === "id") return emitArgument(asPropValue(arg, t), ctx);
-  if (t?.kind === "entity" && ctx.aggregatesByName.has(t.name))
-    return `${emitArgument(asPropValue(arg, t), ctx)}?.id`;
+  if (t?.kind === "entity" && ctx.aggregatesByName.has(t.name)) {
+    const record = emitArgument(asPropValue(arg, t), ctx);
+    return `${/^[\w.?!]+$/.test(record) ? record : `(${record})`}?.id`;
+  }
   return undefined;
 }
 
