@@ -28,24 +28,27 @@ system Favourites {
       criterion FavoritedWhileNamed(p: Profile id, name: string) of Article = exists Profile as u where u.username == name && this.favoritedBy.contains(p)
       criterion FavoritedByProfile(p: Profile id) of Article = this.favoritedBy.contains(p)
 
-      queryHandler ByName(name: string): Article[] {
-        let r = Article.all(FavoritedByName(name))
+      query ByName { name: string }
+      queryHandler ByName(q: ByName): Article[] {
+        let r = Article.all(FavoritedByName(q.name))
         return r
       }
-      queryHandler WhileNamed(p: Profile id, name: string): Article[] {
-        let r = Article.all(FavoritedWhileNamed(p, name))
+      query WhileNamed { p: Profile id  name: string }
+      queryHandler WhileNamed(q: WhileNamed): Article[] {
+        let r = Article.all(FavoritedWhileNamed(q.p, q.name))
         return r
       }
-      queryHandler ByProfile(p: Profile id): Article[] {
-        let r = Article.all(FavoritedByProfile(p))
+      query ByProfile { p: Profile id }
+      queryHandler ByProfile(q: ByProfile): Article[] {
+        let r = Article.all(FavoritedByProfile(q.p))
         return r
       }
     }
   }
   api BlogApi has routes(of: Catalog) {
-    route GET "/articles/by_name/{name}" -> Blog.ByName
-    route GET "/articles/while_named/{p}/{name}" -> Blog.WhileNamed
-    route GET "/articles/by_profile/{p}" -> Blog.ByProfile
+    route GET "/articles/by_name/{name}" send Blog.ByName
+    route GET "/articles/while_named/{p}/{name}" send Blog.WhileNamed
+    route GET "/articles/by_profile/{p}" send Blog.ByProfile
   }
   storage primary { type: postgres }
   resource blogState { for: Blog, kind: state, use: primary }

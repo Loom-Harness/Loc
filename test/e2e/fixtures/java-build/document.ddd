@@ -12,8 +12,9 @@ system DOC {
         operation bump() { viewCount := viewCount + 1 }
       }
       criterion ArticlesPopular(min: int) of Article = this.viewCount >= min
-      queryHandler ListPopular(min: int): Article paged {
-        let r = Article.all(ArticlesPopular(min))
+      query ListPopular { min: int }
+      queryHandler ListPopular(q: ListPopular): Article paged {
+        let r = Article.all(ArticlesPopular(q.min))
         return r
       }
     }

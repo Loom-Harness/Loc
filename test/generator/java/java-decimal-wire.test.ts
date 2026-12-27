@@ -73,14 +73,15 @@ system Money {
                orders = count()
       }
 
-      queryHandler GetUnitFactor(orderId: Order id): decimal {
-        let o = Order.get(orderId)
+      query GetUnitFactor { orderId: Order id }
+      queryHandler GetUnitFactor(q: GetUnitFactor): decimal {
+        let o = Order.get(q.orderId)
         return o.unitFactor
       }
     }
   }
   api SalesApi has routes(of: Sales) {
-    route GET "/orders/{orderId}/unit-factor" -> Orders.GetUnitFactor
+    route GET "/orders/{orderId}/unit-factor" send Orders.GetUnitFactor
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }

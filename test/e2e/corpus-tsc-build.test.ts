@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { corpusProjectDirs, generateCorpusCase } from "../fixtures/corpus/harness.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
+import { ownIds } from "./support/job-shard.js";
 import { limiter, PARALLELISM, sh } from "./support/parallel.js";
 import { sharedDependencies } from "./support/shared-deps.js";
 
@@ -17,7 +18,7 @@ import { sharedDependencies } from "./support/shared-deps.js";
 // truth (one `.ddd` per feature, no per-backend duplicate).
 //
 // Slow — opt-in via LOOM_TS_BUILD=1; LOOM_CORPUS_TSC_CASE=<feature-id> narrows
-// it to one feature.
+// it to one feature, LOOM_COMPILE_SHARD=i/N to one of N slices.
 //
 // One job runs every feature, PARALLELISM at a time (support/parallel.ts).
 // The per-feature cost was a full `npm install` into each generated project,
@@ -36,10 +37,10 @@ const TS_COMPILE_SKIP: Record<string, string> = {};
 
 // Every corpus feature the manifest declares to generate on `node`, minus the
 // documented compile-tier skips.
-const nodeFeatures = CORPUS.filter((f) => f.backends.includes("node"))
+const allNodeFeatures = CORPUS.filter((f) => f.backends.includes("node"))
   .filter((f) => !(f.id in TS_COMPILE_SKIP))
-  .filter((f) => !CASE || f.id === CASE)
   .map((f) => f.id);
+const nodeFeatures = CASE ? allNodeFeatures.filter((id) => id === CASE) : ownIds(allNodeFeatures);
 
 const HATCHES = fileURLToPath(new URL("../fixtures/corpus/hatches", import.meta.url));
 

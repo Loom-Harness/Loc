@@ -56,9 +56,10 @@ system S {
           stock := stock - qty
         }
       }
-      commandHandler Bump(amount: int, floor: int): int {
-        precondition amount + 1 > floor
-        return amount
+      command Bump { amount: int  floor: int }
+      commandHandler Bump(cmd: Bump): int {
+        precondition cmd.amount + 1 > cmd.floor
+        return cmd.amount
       }
     }
   }

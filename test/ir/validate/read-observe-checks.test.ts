@@ -159,8 +159,8 @@ describe("a disclosure no record can name", () => {
         await errors({
           ctx: visit,
           members: `entity NoteLine { ${part} }  contains lines: NoteLine[]`,
-          context: `queryHandler Lines(v: Visit id): ${returns}Response[] {
-            let o = Visit.get(v)
+          context: `query Lines { v: Visit id }  queryHandler Lines(q: Lines): ${returns}Response[] {
+            let o = Visit.get(q.v)
             return ${returns === "NoteLine" ? "o.lines" : "o.lines.first().bits"}
           }`,
         })
@@ -191,13 +191,14 @@ describe("a disclosure no record can name", () => {
         contains stages: Stage[]
       }
       criterion Coded(wanted: string) of Job = code == wanted
-      queryHandler StagesOf(wanted: string): ${returns} { ${body} }`;
+      query StagesOf { wanted: string }
+      queryHandler StagesOf(q: StagesOf): ${returns} { ${body} }`;
     const refused = async (visit: string, returns: string, body: string) =>
       (await errors({ tenancy: true, context: lines(visit, returns, body) })).filter(
         (e) => e.code === UNNAMED && TENANT.test(e.message),
       ).length;
     const read = (ignoring: string, answer: string) => `
-      let found = Job.find(Coded(wanted)) ${ignoring}
+      let found = Job.find(Coded(q.wanted)) ${ignoring}
       if let j = found { return ${answer} } else { notFound }`;
     const across = "ignoring tenantOwned";
     expect(await refused("readAudited", "StageResponse[]", read(across, "j.stages"))).toBe(1);
@@ -215,7 +216,8 @@ describe("a disclosure no record can name", () => {
         await errors({
           ctx,
           context: `${projection}
-            queryHandler Written(ward: string): P[] extern;`,
+            query Written { ward: string }
+            queryHandler Written(q: Written): P[] extern;`,
         })
       )
         .filter((e) => e.code === UNNAMED)
@@ -241,7 +243,8 @@ describe("a disclosure no record can name", () => {
       channel Bells { carries: Rung  delivery: queue  retention: work }
       workflow Bell { visitId: Visit id  create(e: Rung) by e.visit { } }
       ${gate ? `policy { ${gate} }` : ""}
-      queryHandler Stuck(): DeadLetter paged { let r = DeadLetter.all()  return r }`;
+      query Stuck { }
+      queryHandler Stuck(q: Stuck): DeadLetter paged { let r = DeadLetter.all()  return r }`;
     const tagged = `sensitive(phi) of this ${MASK}`;
     const on = { ctx: "is disclosureAudited" };
     expect(await codes({ ...on, context: parked(tagged) })).toEqual([CODE]);
@@ -253,8 +256,9 @@ describe("a disclosure no record can name", () => {
   it("a copy in a handler's answer, exposed or behind the mask's own gate", async () => {
     const handler = (gate: string, value: string) => `
       response Note { text: string }
-      queryHandler NoteOf(id: Visit id): Note ${gate} {
-        let v = Visits.get(id)
+      query NoteOf { id: Visit id }
+      queryHandler NoteOf(q: NoteOf): Note ${gate} {
+        let v = Visits.get(q.id)
         return Note { text: ${value} }
       }`;
     const copies: [string, string][] = [
