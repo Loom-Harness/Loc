@@ -27,10 +27,16 @@ import {
   isValueObject,
   type Model,
 } from "./generated/ast.js";
+import { scanLanguageVersion, versionLineEdit } from "./language-version.js";
 import { addressOf, isAddressable } from "./print/outline.js";
 import { withSharedDocument } from "./shared-services.js";
 
 export type { ModelPatch };
+
+/** The address of the file's `version` line.  `replace` leaves the file with
+ *  exactly one, as its first statement, whether it had none, one or several;
+ *  `remove` leaves it with none (an imported file states no version). */
+export const VERSION_TARGET = "version";
 
 export interface PatchApplied {
   op: ModelPatch["op"];
@@ -191,6 +197,33 @@ function notFoundMessage(target: string, known: readonly string[]): string {
   return lines.join("\n");
 }
 
+/** The edits of a patch on `VERSION_TARGET`. */
+function versionEdits(patch: ModelPatch, model: Model, text: string): Edit[] {
+  const lines = (model.versions ?? []).flatMap((v) => (v.$cstNode ? [v.$cstNode] : []));
+  const removal = (cst: { offset: number; end: number }): Edit => {
+    const from = lineStart(text, cst.offset);
+    let to = cst.end;
+    while (text[to] === " " || text[to] === "\t" || text[to] === "\r") to++;
+    const ownLine =
+      text.slice(from, cst.offset).trim() === "" && (to >= text.length || text[to] === "\n");
+    return ownLine
+      ? { start: from, end: Math.min(to + 1, text.length), newText: "" }
+      : { start: cst.offset, end: cst.end, newText: "" };
+  };
+  if (patch.op === "remove") {
+    if (lines.length === 0) throw new Error("the file has no 'version' line to remove");
+    return lines.map(removal);
+  }
+  const version = /^\s*version\s+(\d+)\s*;?\s*$/.exec(patch.source ?? "")?.[1];
+  if (patch.op !== "replace" || version === undefined) {
+    throw new Error("the 'version' line takes 'replace' with a source 'version N', or 'remove'");
+  }
+  // The line that already opens the file stays; every other one goes.
+  const opening = scanLanguageVersion(text)?.offset;
+  const edit = versionLineEdit(text, Number(version));
+  return [...(edit ? [edit] : []), ...lines.filter((l) => l.offset !== opening).map(removal)];
+}
+
 /** Offset of the start of the line containing `offset`. */
 function lineStart(text: string, offset: number): number {
   let i = offset;
@@ -346,6 +379,15 @@ async function resolveIn(
   const known = [...map.keys()].sort();
 
   for (const patch of patches) {
+    if (patch.target === VERSION_TARGET) {
+      try {
+        const found = versionEdits(patch, doc.parseResult.value, source);
+        edits.push(...found.map((edit) => ({ edit, patch })));
+      } catch (err) {
+        errors.push({ patch, message: err instanceof Error ? err.message : String(err) });
+      }
+      continue;
+    }
     if (ambiguous.has(patch.target)) {
       errors.push({
         patch,

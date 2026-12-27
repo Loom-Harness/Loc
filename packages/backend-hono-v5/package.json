@@ -11,7 +11,7 @@
   "loom": {
     "kind": "backend",
     "family": "node",
-    "loomVersion": "v5",
+    "backendVersion": "v5",
     "core": "^1.0.0"
   }
 }

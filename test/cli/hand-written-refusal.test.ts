@@ -9,11 +9,13 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { generateSystemResult } from "../_helpers/generate.js";
+import { asRoot } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const cli = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../bin/cli.js");
 
-const model = (platform: string): string => `system S {
+const model = (platform: string): string =>
+  asRoot(`system S {
   subdomain M {
     context Desk has handlers {
       aggregate Order {
@@ -29,7 +31,7 @@ const model = (platform: string): string => `system S {
   resource deskState { for: Desk, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}  contexts: [Desk]  dataSources: [deskState]  serves: DeskApi  port: 4000 }
 }
-`;
+`);
 const HANDLER = "out/d/desk/ship-by-hand-handler-impl.ts";
 const REFUSED = `d/desk/ship-by-hand-handler-impl.ts:1: loom.handwritten-import-refused
   imports 'own' from '../platform/work'`;

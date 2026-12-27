@@ -14,13 +14,13 @@ import { makeHonoPlatform } from "../shared/index.js";
 import { BACKEND_PINS } from "./pins.js";
 
 /** The descriptor the resolver discovers this package by.  `family:
- *  "node"` names the JS runtime platform; `loomVersion: "v5"` is the
+ *  "node"` names the JS runtime platform; `backendVersion: "v5"` is the
  *  package's own version — driven by the zod 4 / TS 6 majors rather than
  *  a Hono major (Hono stays 4.x). */
 export const loomManifest: LoomBackendManifest = {
   kind: "backend",
   family: "node",
-  loomVersion: "v5",
+  backendVersion: "v5",
   core: "^1.0.0",
 };
 

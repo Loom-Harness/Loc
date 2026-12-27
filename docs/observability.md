@@ -345,7 +345,8 @@ database password; a real deployment replaces it in both places.
 {
   "build": "9fa38644…5e1918a9e3",
   "schema": { "deployable": "20260101000000_api_runtime", "contexts": { "Accounts": "20260102000000_accounts_initial", "Sales": null } },
-  "toolchain": "0.1.0"
+  "toolchain": "0.1.0",
+  "language": 0
 }
 ```
 
@@ -363,6 +364,8 @@ database password; a real deployment replaces it in both places.
   nothing, or a deployable with no database, reports `null`.  A deployable
   that shares another's database reads the same ledgers.
 - `toolchain` — the version of the toolchain that generated the project.
+- `language` — the language version the model is written for, its
+  [`version` line](language-reference/01-lexical-structure.md#language-version).
 
 On Kubernetes the token is a key of the generated `Secret` (and of the Helm
 chart's `secrets:` values).  A `prometheus.io/*` annotation cannot carry a

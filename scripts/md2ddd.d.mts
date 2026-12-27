@@ -13,7 +13,7 @@ export const GENERATED_MARKER: string;
 /** Convert one Markdown document to Loom source, keeping every token's line and column. */
 export function tangle(
   md: string,
-  opts?: { mapImport?: (spec: string) => string },
+  opts?: { mapImport?: (spec: string) => string; version?: number },
 ): { text: string; warnings: TangleWarning[]; imports: string[] };
 
 /** Convert an entry Markdown file and every Markdown file it imports. */

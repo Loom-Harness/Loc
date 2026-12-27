@@ -37,6 +37,7 @@ import { DddParserErrorMessageProvider } from "./parse-errors.js";
 import { DddTokenBuilder, DddValueConverter } from "./template-support.js";
 import { invalidateTyping, registerTypingRoot } from "./typing/shared.js";
 import { composedRoots } from "./validators/composition.js";
+import { rootRoleMayChange } from "./validators/file-statements.js";
 
 export type DddAddedServices = {
   validation: {
@@ -121,6 +122,10 @@ function hasUnresolvedByNameXref(document: LangiumDocument): boolean {
 class DddIndexManager extends DefaultIndexManager implements VersionedIndex {
   contentVersion = 0;
 
+  constructor(private readonly shared: LangiumSharedServices) {
+    super(shared);
+  }
+
   override async updateContent(
     document: LangiumDocument,
     cancelToken?: Cancellation.CancellationToken,
@@ -138,6 +143,8 @@ class DddIndexManager extends DefaultIndexManager implements VersionedIndex {
     if (super.isAffected(document, changedUris)) return true;
     if (changedUris.size === 0) return false;
     if (hasUnresolvedByNameXref(document)) return true;
+    if (rootRoleMayChange(document, changedUris, this.shared.workspace.LangiumDocuments))
+      return true;
     const deps = getMacroRefDeps(document);
     if (!deps) return false;
     if (deps.unresolved) return true;

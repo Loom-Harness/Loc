@@ -13,12 +13,12 @@
 //                                               an aggregate source is supported)
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { allContexts, isShorthandProjection } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { validate } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const wrap = (body: string, platform = "node"): string => `

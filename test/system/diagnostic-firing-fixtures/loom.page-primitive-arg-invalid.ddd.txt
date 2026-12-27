@@ -1,4 +1,3 @@
-version 0
 system S {
   subdomain D { context C has handlers { aggregate Order has crud { code: string } } }
   api A has routes(of: D)

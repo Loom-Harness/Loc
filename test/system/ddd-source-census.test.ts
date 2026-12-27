@@ -30,24 +30,15 @@
 // Both ratchet on an EXACT set: a pin that stops matching (the file was fixed,
 // renamed or deleted) fails as stale, so the fix deletes its pin in the same PR.
 
-import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, normalize, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { parseRawResult, parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const REPO = resolve(import.meta.dirname, "..", "..");
-
-/** Every `.ddd` git tracks — the whole population, by construction. */
-function trackedDddFiles(): string[] {
-  return execSync("git ls-files '*.ddd'", { cwd: REPO, encoding: "utf8" })
-    .trim()
-    .split("\n")
-    .filter(Boolean)
-    .sort();
-}
 
 /** `__PLATFORM__`-tokenized corpus fixtures are templates, not sources — the
  *  runners substitute a backend before parsing, and so does this census.

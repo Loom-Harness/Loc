@@ -95,7 +95,7 @@ nothing to write @ 10-repositories-and-queries.md#retrieval <= `where` without a
 loom.removed-event-sourced @ 13-workflows.md#apply--the-persistedas-eventlog-fold <= `eventSourced` is removed.
 nothing to write @ 20-observability-provenance.md#provenanced-fields <= On a partial update an omitted `provenanced` field keeps its value and its lineage; only the fields the update writes get new lineage.
 nothing to write @ 03-domain-modeling.md#valueobject <= A value object is stored as columns on every backend and adapter, one schema for all;
-loom.collection-mutation-non-collection @ 06-behavior-and-statements.md#counting-in-a-number <= In an operation the number has to be there: an optional one is refused, and the message names `n := (n ?? 0) + …`.
+todo @ todo <= In an operation the number has to be there: an optional one is refused, and the message names `n := (n ?? 0) + …`.
 loom.assign-into-value-object @ 06-behavior-and-statements.md#assignment----- <= A value object never changes: a write into one of its fields or lists is refused, and the model replaces the value:
 nothing to write @ 03-domain-modeling.md#valueobject <= Loading trusts the store: value-object and part invariants are not re-run when a row is read.
 loom.valueobject-no-required-field @ 03-domain-modeling.md#valueobject <= An optional value object stored as columns is absent when all of its required columns are empty, on every backend; a value object with no required field gets a hint, since it can never read as absent.
@@ -473,6 +473,7 @@ nothing to write @ 01-lexical-structure.md#language-version <= Within a major, `
 loom.version-mismatch @ 01-lexical-structure.md#language-version <= `ddd diff` against a baseline of an older language version refuses with `loom.version-mismatch`;
 nothing to write @ 01-lexical-structure.md#language-version <= Before a version's cut, every corpus model must validate and the surface the corpus does not reach is a ratcheted register, empty at the cut.
 unenforced #6235 until 2027-03-31 @ not built <= After `version 1`, a 1.x release may refuse a model an earlier 1.x accepted only if that model's generated app never built.
+todo @ todo <= Frozen targets are left out: generating for one warns that it is experimental, a 1.x release may start refusing something there or change its output, and the release notes say when it does.
 loom.throw-kind-outside-tothrow @ 18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test <= `expect(call).toThrow()` accepts any thrown refusal (invariant, precondition, state gate, `requires`) and `toThrow(precondition \| invariant)` pins which rule refused.
 loom.test-verifies-without-expect @ 18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test <= A `verifies` test with no `expect` is an error.
 no syntax in ctx: scenario "a" { } @ 19-requirements-traceability.md#requirement <= There is no `scenario` construct.

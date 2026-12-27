@@ -98,7 +98,7 @@ function locate(
 
 export function langiumDiagnosticToJson(d: Diagnostic, doc: LangiumDocument): JsonDiagnostic {
   const { ast, node, sourceText } = locate(d, doc);
-  const fixHint = ast ? fixHintFor(d, doc, ast) : undefined;
+  const fixHint = fixHintFor(d, doc, ast);
   return {
     code: codeOf(d),
     severity: severityOf(d),

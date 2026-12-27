@@ -45,7 +45,7 @@ system NodeDataSafety {
         share: decimal
         paid: money
         retired: bool
-        filter !retired
+        filter not retired
         create(count: int, total: long, share: decimal, paid: money, retired: bool) { }
         operation add(n: int, ms: long, part: decimal, fee: money) {
           count += n

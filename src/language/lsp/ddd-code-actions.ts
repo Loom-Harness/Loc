@@ -86,7 +86,6 @@ export class DddCodeActionProvider implements CodeActionProvider {
     const candidates: Candidate[] = [];
     for (const diag of params.context.diagnostics) {
       const node = this.locateDiagnosticNode(document, diag);
-      if (!node) continue;
       const hint = fixHintFor(diag, document, node);
       if (!hint) continue;
       if (hint.patch) {

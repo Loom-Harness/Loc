@@ -3,13 +3,13 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import type { WorkflowStmtIR } from "../../../src/ir/types/loom-ir.js";
 import { allContexts } from "../../../src/ir/types/loom-ir.js";
 import { buildSequenceDiagram, buildWorkflowDiagram } from "../../../src/system/mermaid.js";
 import { parseString } from "../../_helpers/parse.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const model = (body: string) => `
 system S { subdomain D { context C {

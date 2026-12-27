@@ -1,9 +1,9 @@
 // The `version` line of a model written inside a test.
 //
-// A model root states its language version, and a test's inline model is a root.
-// The number is the toolchain's, never the test's concern, so the helpers write
-// the line and an inline model leaves it out.  A test ABOUT the line writes it
-// itself and calls the product directly.
+// Every model root states its language version (`loom.version-missing`), and a
+// test's inline model is a root.  The number is the toolchain's, never the
+// test's concern, so the helpers write the line and an inline model leaves it
+// out.  A test ABOUT the line writes it itself and calls the product directly.
 //
 // The line goes in front of the model's own first line, so every line number a
 // test reads off a diagnostic is the one it wrote.

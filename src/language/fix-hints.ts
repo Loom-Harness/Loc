@@ -32,6 +32,7 @@
 import { type AstNode, AstUtils, GrammarUtils, type LangiumDocument } from "langium";
 import type { Diagnostic } from "vscode-languageserver-types";
 import type { JsonFixHint } from "../diagnostics/contract.js";
+import { LANGUAGE_VERSION } from "../util/toolchain-version.js";
 import {
   type Aggregate,
   isAggregate,
@@ -51,6 +52,7 @@ import {
   type Ui,
   type Workflow,
 } from "./generated/ast.js";
+import { VERSION_TARGET } from "./model-patch.js";
 import { applyPagedForm, pagedFormEdits, unpagedTable } from "./paged-table.js";
 import { addressOf, isAddressable } from "./print/outline.js";
 import { pagesReplacement, replacePageCalls } from "./scaffold-api.js";
@@ -288,6 +290,24 @@ type FixHintProvider = (
   doc: LangiumDocument,
   node: AstNode,
 ) => JsonFixHint | undefined;
+
+/** Repairs of the file itself: its `version` line stands on no declaration, so
+ *  these need no node. */
+const statesVersion: JsonFixHint = {
+  kind: "insert-decl",
+  summary: `Start the file with 'version ${LANGUAGE_VERSION}'.`,
+  patch: { op: "replace", target: VERSION_TARGET, source: `version ${LANGUAGE_VERSION}` },
+};
+const DOCUMENT_HINTS: Record<string, JsonFixHint> = {
+  "loom.version-missing": statesVersion,
+  "loom.version-misplaced": statesVersion,
+  "loom.version-repeated": { ...statesVersion, summary: "Keep one 'version' line." },
+  "loom.version-not-root": {
+    kind: "replace-text",
+    summary: "Remove the 'version' line.",
+    patch: { op: "remove", target: VERSION_TARGET },
+  },
+};
 
 const PROVIDERS: Record<string, FixHintProvider> = {
   // `customer: Customer` → `customer: Customer id`
@@ -601,7 +621,10 @@ const PROVIDERS: Record<string, FixHintProvider> = {
  *  the wording catalog — a provider keyed to a code nothing emits is a fix no
  *  user can reach, which is exactly how the editor shipped a dead quick fix for
  *  `loom.framework-mismatch` through every green run. */
-export const FIX_HINT_CODES: readonly string[] = Object.keys(PROVIDERS);
+export const FIX_HINT_CODES: readonly string[] = [
+  ...Object.keys(DOCUMENT_HINTS),
+  ...Object.keys(PROVIDERS),
+];
 
 /**
  * Build a fix-hint for a CST-backed diagnostic, or `undefined` when no provider
@@ -610,8 +633,9 @@ export const FIX_HINT_CODES: readonly string[] = Object.keys(PROVIDERS);
 export function fixHintFor(
   d: Diagnostic,
   doc: LangiumDocument,
-  node: AstNode,
+  node: AstNode | undefined,
 ): JsonFixHint | undefined {
   const code = typeof d.code === "string" ? d.code : undefined;
-  return code ? PROVIDERS[code]?.(d, doc, node) : undefined;
+  if (!code) return undefined;
+  return DOCUMENT_HINTS[code] ?? (node ? PROVIDERS[code]?.(d, doc, node) : undefined);
 }

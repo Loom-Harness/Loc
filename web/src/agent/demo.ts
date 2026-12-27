@@ -17,12 +17,15 @@ import type {
   ValidateReport,
 } from "../../../src/api/index.js";
 import { callTool as catalogCallTool } from "../../../src/tools/index.js";
+import { LANGUAGE_VERSION } from "../../../src/util/toolchain-version.js";
 import type { TurnExtras } from "./turn.js";
 
 /** The model the scripted agent "authors" from the prompt.  Validated + full-
  *  system-generated in CI (`agent-demo.test.ts`) so the demo can't rot into a
  *  broken source. */
-export const TASK_TRACKER_DDD = `system TaskTracker {
+export const TASK_TRACKER_DDD = `version ${LANGUAGE_VERSION}
+
+system TaskTracker {
   subdomain Work {
     context Work has handlers {
       enum Status { Todo, Doing, Done }

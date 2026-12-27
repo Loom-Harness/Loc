@@ -67,7 +67,7 @@ describe("discoverBackendsFs — warning diagnostics", () => {
   }
 
   it("warns and skips a malformed backend manifest (missing fields)", async () => {
-    await addPkg("bad-backend", { kind: "backend", family: "node" }); // no loomVersion/core
+    await addPkg("bad-backend", { kind: "backend", family: "node" }); // no backendVersion/core
     const out = await discoverBackendsFs(dir);
     expect(out).toEqual([]);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("missing/invalid field"));
@@ -77,7 +77,7 @@ describe("discoverBackendsFs — warning diagnostics", () => {
     await addPkg("mystery-backend", {
       kind: "backend",
       family: "cobol",
-      loomVersion: "v1",
+      backendVersion: "v1",
       core: "^1.0.0",
     });
     const out = await discoverBackendsFs(dir);
@@ -89,7 +89,7 @@ describe("discoverBackendsFs — warning diagnostics", () => {
     await addPkg("future-backend", {
       kind: "backend",
       family: "node",
-      loomVersion: "v5",
+      backendVersion: "v5",
       core: "^2.0.0", // running contract is 1.0.0
     });
     const out = await discoverBackendsFs(dir);

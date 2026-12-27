@@ -7,7 +7,8 @@
 import { describe, expect, it } from "vitest";
 import { allContexts } from "../../src/ir/types/loom-ir.js";
 import { resolveToSource } from "../../src/ir/types/origin.js";
-import { asRoot, buildLoomModel } from "../_helpers/index.js";
+import { buildLoomModel } from "../_helpers/index.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 const SOURCE = asRoot(`
   system Shop {

@@ -14,13 +14,18 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 export const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 
-/** Every `.ddd` git tracks — the whole population, by construction rather than
- *  by a list someone maintains. */
+/** A frozen snapshot of the language corpus: a copy of models counted at their
+ *  own paths, in the words of its version, which nothing edits.  Its gate is
+ *  `test/system/language-version.test.ts`. */
+export const FROZEN_SNAPSHOT = /^test\/language-corpus\/v\d+\//;
+
+/** Every `.ddd` git tracks, but for the frozen snapshots — the whole population,
+ *  by construction rather than by a list someone maintains. */
 export function trackedDddFiles(): string[] {
   return execSync("git ls-files '*.ddd'", { cwd: REPO_ROOT, encoding: "utf8" })
     .trim()
     .split("\n")
-    .filter(Boolean)
+    .filter((f) => f && !FROZEN_SNAPSHOT.test(f))
     .sort();
 }
 

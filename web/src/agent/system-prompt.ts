@@ -9,6 +9,7 @@
 // ---------------------------------------------------------------------------
 
 import { TOOLS, type ToolDef } from "../../../src/tools/index.js";
+import { LANGUAGE_VERSION } from "../../../src/util/toolchain-version.js";
 
 /** Build the system prompt: a short Loom brief plus the live tool inventory
  *  (names + one-line descriptions, sourced from the tool set the loop actually
@@ -42,6 +43,7 @@ generate it. Work in a tight loop:
    manifest to the user.
 
 Rules of thumb:
+- A model starts with \`version ${LANGUAGE_VERSION}\`, the language version it is written for.
 - Cross-aggregate references use \`X id\` (e.g. \`customer: Customer id\`), never a
   bare aggregate name in a field type.
 - Use \`loom_read_model\` to inspect the resolved wire shape and \`loom_outline\`

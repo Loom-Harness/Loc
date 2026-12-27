@@ -36,11 +36,11 @@ describe("fs-discovery — workspace symlink discovery", () => {
   it("discovers @loom/backend-hono-v5 by its package.json loom key", async () => {
     const fs = await discoverBackendsFs(repoRoot);
     const hono = fs.filter((b) => b.manifest.family === "node");
-    expect(hono.map((b) => b.manifest.loomVersion)).toEqual(["v5"]);
+    expect(hono.map((b) => b.manifest.backendVersion)).toEqual(["v5"]);
     expect(hono[0]?.manifest).toMatchObject({
       kind: "backend",
       family: "node",
-      loomVersion: "v5",
+      backendVersion: "v5",
     });
     expect(hono[0]?.manifest.core).toMatch(/^\^?\d/);
   });
@@ -50,8 +50,8 @@ describe("fs-discovery — workspace symlink discovery", () => {
     // the identical PlatformSurface, so every downstream resolver
     // is unaffected by the source swap.
     const fs = await discoverBackendsFs(repoRoot);
-    const match = (b: { manifest: { family: string; loomVersion: string } }) =>
-      b.manifest.family === "node" && b.manifest.loomVersion === "v5";
+    const match = (b: { manifest: { family: string; backendVersion: string } }) =>
+      b.manifest.family === "node" && b.manifest.backendVersion === "v5";
     const fsHono = fs.find(match)!;
     const inTreeHono = defaultBuiltInBackends().find(match)!;
     expect(fsHono.surface).toBe(inTreeHono.surface);
@@ -75,7 +75,7 @@ describe("installFsBackendSource — composition with in-tree default", () => {
   it("merges fs + in-tree so backends without a workspace package still resolve", async () => {
     await installFsBackendSource(repoRoot);
     const set = discoverBackends();
-    const families = set.map((b) => `${b.manifest.family}@${b.manifest.loomVersion}`);
+    const families = set.map((b) => `${b.manifest.family}@${b.manifest.backendVersion}`);
     // dotnet@v10 and elixir@v1 have no workspace package yet,
     // but they MUST still appear via the in-tree fallback — otherwise
     // resolution silently breaks for `platform: dotnet` etc.
@@ -89,7 +89,7 @@ describe("installFsBackendSource — composition with in-tree default", () => {
   it("does not double-count a backend present in both fs and in-tree", async () => {
     await installFsBackendSource(repoRoot);
     const honoEntries = discoverBackends().filter(
-      (b) => b.manifest.family === "node" && b.manifest.loomVersion === "v5",
+      (b) => b.manifest.family === "node" && b.manifest.backendVersion === "v5",
     );
     expect(honoEntries.length).toBe(1);
   });

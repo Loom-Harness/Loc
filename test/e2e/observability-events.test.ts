@@ -5,7 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { TOOLCHAIN_VERSION } from "../../src/util/toolchain-version.js";
+import { LANGUAGE_VERSION, TOOLCHAIN_VERSION } from "../../src/util/toolchain-version.js";
 import { generateBackendProject } from "./support/backend-project.js";
 import { requireDocker } from "./support/docker-probe.js";
 import { driveHandlerRoutes, expectHandlerObservability } from "./support/handler-obs.js";
@@ -302,6 +302,7 @@ describe.skipIf(!ENABLED)(
           build: null,
           schema: expected,
           toolchain: TOOLCHAIN_VERSION,
+          language: LANGUAGE_VERSION,
         });
 
         // Prometheus scrape (M-T7.1): /metrics exposes the default runtime

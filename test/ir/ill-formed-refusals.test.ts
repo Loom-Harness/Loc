@@ -3,7 +3,7 @@
 // reads an aggregate is impure.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 const codes = async (src: string): Promise<string[]> =>
   (await validate(src)).diagnostics.filter((d) => d.severity === "error").map((d) => d.code ?? "");
@@ -22,7 +22,7 @@ describe("a fold reading an aggregate", () => {
       aggregate T has crud { n: int  operation go() { emit Went { t: id } } }
       event Went { t: T id }
       channel Ch { carries: Went  retention: ephemeral }
-      projection P keyed by t { t: T id  n: int  on(e: Went) { let x = T.get(e.t)  n := x.n } } } } }`;
+      projection P key: t { t: T id  n: int  on(e: Went) { let x = T.get(e.t)  n := x.n } } } } }`;
     expect(await codes(src)).toEqual(["loom.projection-fold-impure"]);
   });
 });

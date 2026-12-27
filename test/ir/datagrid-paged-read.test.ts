@@ -3,8 +3,8 @@
 // in a browser (`test/behavioral/paged-ui.pw.ts`).
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 const CODE = "loom.datagrid-paged-read";
 const GRID = `Column { "N", o => o.name }`;

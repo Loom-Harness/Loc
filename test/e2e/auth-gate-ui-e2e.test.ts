@@ -5,6 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 import { sampleWireBody, type WireOpenApiDocument } from "../_helpers/wire-sample.js";
 import { start as startIssuer } from "../support/fakes/oidc.mjs";
 import { hasDocker as dockerAvailable } from "./support/docker-probe.js";
@@ -143,7 +144,7 @@ function generateAs(fw: string, work: string): string {
     )
     .replace(/design: \w+/, `design: ${design}`)
     .replace("ui: WebApp\n", fw === "react" ? "ui: WebApp { OpsApi: api }\n" : "ui: WebApp\n");
-  fs.writeFileSync(path.join(work, "main.ddd"), injected);
+  fs.writeFileSync(path.join(work, "main.ddd"), asRoot(injected));
   run(
     `node ${cli} scaffold ${work}/main.ddd -o ${work}/out && node ${cli} generate system ${work}/main.ddd -o ${work}/out`,
     repoRoot,

@@ -2,7 +2,7 @@
 // at validation on a ui that takes new rendering, at the page that wrote it.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 const model = (body: string, root = "", design = "shadcn") => `${root}
 system S {
