@@ -2400,7 +2400,9 @@ them — reach `currentUser`. .NET and Java decode each into the
 declared type (an `X id` claim is built through the generated `XId` type; a
 number may arrive as a JSON number or a numeric string; a `datetime` as
 ISO-8601 or epoch seconds). Node, Python and Elixir carry the JSON value, except
-that an identifier claim (`guid`, or an `X id`) must be a UUID. An optional
+that an identifier claim (`guid`, or an `X id`) must be a UUID. Node also reads a list and
+a `bool` in their declared shape: a list sent as one bare value is a list of one, `scope`
+and `scp` are split on their spaces, and `"true"` / `"false"` are the two bools. An optional
 claim that is absent or can't be decoded is `null`. A **required** one rejects
 the token with 401. Value-object, enum, `money` and `json` claims are not decoded on
 .NET/Java; they keep the type default.

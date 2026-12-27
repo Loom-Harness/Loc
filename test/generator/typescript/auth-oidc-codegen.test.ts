@@ -79,7 +79,7 @@ function emittedToUser(oidc: string): (payload: Record<string, unknown>) => unkn
   );
   // The identifier-claim decoders are emitted only when a claim needs one.
   const formats = oidc.includes("const CLAIM_FORMATS")
-    ? `${oidc.slice(oidc.indexOf("const CLAIM_FORMATS"), oidc.indexOf("type ClaimFormat"))}type ClaimFormat = keyof typeof CLAIM_FORMATS;\n${pick("function claimAs(")}\n${pick("function claimList(")}\n`
+    ? `${oidc.slice(oidc.indexOf("const CLAIM_FORMATS"), oidc.indexOf("type ClaimFormat"))}type ClaimFormat = keyof typeof CLAIM_FORMATS;\n${pick("function claimAs(")}\n${pick("function claimList(")}\n${oidc.includes("function splitScopes(") ? pick("function splitScopes(") : ""}`
     : "";
   const src = `type JWTPayload = Record<string, unknown>; type UserClaims = unknown;\n${pick("function claim(")}\n${formats}${required}\n${pick("function toUser(")}\nreturn toUser;`;
   const js = ts.transpileModule(src, {
@@ -123,7 +123,7 @@ describe("hono OIDC turnkey auth — codegen", () => {
     expect(oidc).toContain('role: claim(payload, "realm_access.roles")');
     expect(oidc).toContain('id: claim(payload, "sub")');
     expect(oidc).toContain('email: claim(payload, "email")');
-    expect(oidc).toContain('permissions: claim(payload, "permissions")');
+    expect(oidc).toContain('permissions: claimList(claim(payload, "permissions"), "text")');
     expect(oidc).toContain("export function registerOidcVerifier()");
   });
 
@@ -182,6 +182,52 @@ describe("hono OIDC turnkey auth — codegen", () => {
     expect(toUser({ ...base, owner: "demo-owner" }), "required id malformed").toBeNull();
     expect(toUser({ ...base, owner: undefined }), "required id absent").toBeNull();
     expect((toUser(base) as Record<string, unknown>).watched).toEqual([]);
+  });
+
+  // JavaScript answers for the wrong shape: a string has an `includes` of its own,
+  // which finds "flow.run" in "flow.runAudit", and the string "false" is truthy.
+  it("a list claim is a list and a bool a bool, whatever shape the token sends", async () => {
+    const files = await generateSystemFiles(
+      OIDC.replace(
+        "user { id: string role: string email: string permissions: string[] }",
+        "user { id: string role: string email: string permissions: string[] scopes: string[] groups: string[]? emailVerified: bool vip: bool? levels: int[] }",
+      ).replace(
+        'claims: { role: "realm_access.roles" }',
+        'claims: { role: "realm_access.roles", scopes: "scope" }',
+      ),
+    );
+    const toUser = emittedToUser(findFile(files, /auth\/oidc\.ts$/));
+    const base = { sub: "u1", realm_access: { roles: "agent" }, email: "a@b.c" };
+    const user = (claims: object) =>
+      toUser({ ...base, emailVerified: true, ...claims }) as Record<string, unknown> | null;
+
+    // `scope` is one string of names; no other claim is split.
+    const scoped = user({ scope: "flow.runAudit  openid" })!;
+    expect(scoped.scopes).toEqual(["flow.runAudit", "openid"]);
+    expect((scoped.scopes as string[]).includes("flow.run")).toBe(false);
+    expect(user({ scope: ["a", "b"] })!.scopes).toEqual(["a", "b"]);
+    expect(user({ permissions: "site admin", groups: "staff" })).toMatchObject({
+      permissions: ["site admin"],
+      groups: ["staff"],
+    });
+    expect(user({ permissions: ["a", 7, { a: 1 }, null], levels: 3 })).toMatchObject({
+      permissions: ["a"],
+      levels: [3],
+    });
+    expect(user({ permissions: { admin: true } })!.permissions).toEqual([]);
+    expect(user({})).toMatchObject({ permissions: [], scopes: [], groups: null, vip: null });
+
+    for (const [sent, read] of [
+      [false, false],
+      ["false", false],
+      ["true", true],
+      ["yes", null],
+      [1, null],
+    ] as const) {
+      expect(user({ vip: sent })!.vip, `vip: ${JSON.stringify(sent)}`).toBe(read);
+    }
+    expect(user({ emailVerified: "false" })!.emailVerified).toBe(false);
+    expect(user({ emailVerified: "no" }), "a required bool that is none").toBeNull();
   });
 
   it("a verified token missing a REQUIRED scalar claim is rejected; a missing required array is not", async () => {

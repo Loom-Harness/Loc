@@ -1,6 +1,10 @@
 import { audienceDeclared, audienceUnsetReason } from "../../../generator/_auth/audience.js";
 import { bootRequiredAuthEnv } from "../../../generator/_auth/boot-required.js";
-import { claimShapes, UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
+import {
+  type ClaimShape,
+  claimShapes,
+  UUID_PATTERN,
+} from "../../../generator/_auth/claim-decode.js";
 import {
   DEV_AUTH_ENV,
   DEV_CLAIMS_HEADER,
@@ -1659,6 +1663,29 @@ function systemValueFor(f: FieldIR): string {
 // auth runtime beyond "validate a token"; the IdP owns everything else.
 // ---------------------------------------------------------------------------
 
+/** The claims whose list is one space-separated string: `scope` (RFC 8693, RFC
+ *  9068) and Entra's `scp`.  No other claim is split: a role may hold a space,
+ *  and its words are not roles. */
+const SCOPE_CLAIM = /(^|\.)(scope|scp)$/;
+
+/** How node reads a claim of each shape it checks. */
+const CLAIM_READERS = {
+  uuid: `(v: unknown) => (typeof v === "string" && /${UUID_PATTERN}/.test(v) ? v : null)`,
+  text: `(v: unknown) => (typeof v === "string" ? v : null)`,
+  bool: `(v: unknown) => (v === true || v === "true" ? true : v === false || v === "false" ? false : null)`,
+} as const;
+
+/** The shape node checks a claim, or each element of a list claim, against. */
+function nodeClaimFormat(s: ClaimShape): keyof typeof CLAIM_READERS | null {
+  if (s.format !== null) return s.format;
+  const bare = s.field.type.kind === "optional" ? s.field.type.inner : s.field.type;
+  const element = bare.kind === "array" ? bare.element : bare;
+  if (element.kind === "primitive" && element.name === "bool") return "bool";
+  const text =
+    element.kind === "enum" || (element.kind === "primitive" && element.name === "string");
+  return s.list && text ? "text" : null;
+}
+
 function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): string {
   const bootRequired = [
     ...bootRequiredAuthEnv(auth).map((r) => [r.setting, r.vars]),
@@ -1729,14 +1756,24 @@ function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): str
   // rejects the token (→ 401).  A required ARRAY claim stays out of that check:
   // an IdP omits an empty list routinely, and the middleware reads it as `[]`.
   const shapes = claimShapes(user.fields, auth);
-  const formatted = shapes.some((s) => s.format !== null);
-  const toUserLines = shapes.map(({ field: f, path, optional, list, format }) => {
+  //
+  // A `bool` and a list are decoded as well, since JavaScript answers for the
+  // wrong shape: the string "false" is truthy, and `"flowRunAudit".includes(
+  // "flowRun")` holds, so either would let a caller through a gate.
+  const listed = shapes.some((s) => s.list);
+  const formats = new Set(shapes.map(nodeClaimFormat).filter((x) => x !== null));
+  if (listed) formats.add("text");
+  const formatted = formats.size > 0;
+  const toUserLines = shapes.map((s) => {
+    const { field: f, path, optional, list } = s;
     const t = f.optional
       ? renderModuleType({ kind: "optional", inner: f.type })
       : renderModuleType(f.type);
     const raw = `claim(payload, ${JSON.stringify(path)})`;
-    if (format !== null && list) {
-      const read = `claimList(${raw}, ${JSON.stringify(format)})`;
+    const format = nodeClaimFormat(s);
+    if (list) {
+      const values = SCOPE_CLAIM.test(path) ? `splitScopes(${raw})` : raw;
+      const read = `claimList(${values}, ${JSON.stringify(format)})`;
       return optional
         ? `    ${f.name}: (${raw} == null ? null : ${read}) as ${t},`
         : `    ${f.name}: ${read} as ${t},`;
@@ -1748,30 +1785,41 @@ function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): str
   });
   const requiredClaims = shapes
     .filter((s) => !s.optional && !s.list)
-    .map(
-      (s) =>
-        `[${JSON.stringify(s.path)}, ${s.format === null ? "null" : JSON.stringify(s.format)}]`,
-    );
-  const formatHelpers = formatted
-    ? `
+    .map((s) => `[${JSON.stringify(s.path)}, ${JSON.stringify(nodeClaimFormat(s))}]`);
+  const formatHelpers = [
+    formatted
+      ? `
+/** How a claim of each declared shape is read: the value, or null when the
+ *  token's does not have that shape. */
 const CLAIM_FORMATS = {
-  uuid: /${UUID_PATTERN}/,
+${[...formats].map((x) => `  ${x}: ${CLAIM_READERS[x]},`).join("\n")}
 } as const;
 type ClaimFormat = keyof typeof CLAIM_FORMATS;
 
-/** A claim value in its declared wire format (a UUID for a guid id), or null
- *  when it is absent or does not match. */
-function claimAs(value: unknown, format: ClaimFormat): string | null {
-  return typeof value === "string" && CLAIM_FORMATS[format].test(value) ? value : null;
-}
-
-/** A list claim with its malformed elements dropped; not a list → empty. */
-function claimList(value: unknown, format: ClaimFormat): string[] {
-  if (!Array.isArray(value)) return [];
-  return value.map((v) => claimAs(v, format)).filter((v): v is string => v !== null);
+function claimAs(value: unknown, format: ClaimFormat): string | boolean | null {
+  return CLAIM_FORMATS[format](value);
 }
 `
-    : "";
+      : "",
+    listed
+      ? `
+/** A list claim with its malformed elements dropped.  A provider may send a
+ *  list of one as the bare value; an absent one is empty. */
+function claimList(value: unknown, format: ClaimFormat | null): unknown[] {
+  const all: unknown[] = Array.isArray(value) ? value : value == null ? [] : [value];
+  return format === null ? all : all.map((v) => claimAs(v, format)).filter((v) => v !== null);
+}
+`
+      : "",
+    shapes.some((s) => s.list && SCOPE_CLAIM.test(s.path))
+      ? `
+/** \`scope\` holds its names in one string, separated by spaces (RFC 9068). */
+function splitScopes(value: unknown): unknown {
+  return typeof value === "string" ? value.split(" ").filter((v) => v !== "") : value;
+}
+`
+      : "",
+  ].join("");
   const requiredType = formatted
     ? "readonly (readonly [string, ClaimFormat | null])[]"
     : "readonly (readonly [string, null])[]";
