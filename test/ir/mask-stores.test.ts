@@ -516,6 +516,7 @@ describe("masked projection columns from event fields", () => {
     const { model: ast, errors } = await parseString(`system S {
       roles { hr }
       user { id: guid  role: string }
+      auth { provider: keycloak  enforcement: opt }
       subdomain Core { context Src has handlers {
         published event Moved { who: Acct id, pay: int }
         ${aggregate}

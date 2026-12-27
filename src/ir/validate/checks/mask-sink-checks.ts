@@ -157,7 +157,6 @@ export function validateMaskSinks(
     diags.push(storeRefused(leak, `${ctx.name}/${leak.unit}`));
   for (const leak of maskedStateLoggedInClear(ctx, contexts).leaks) {
     const { owner, field, event, eventField } = leak;
-    const at = { field, event, eventField };
     const source = `${ctx.name}/${owner}`;
     if (leak.projection) {
       const hidden = leak.secret ? "secret" : "mask unless";
@@ -165,7 +164,9 @@ export function validateMaskSinks(
         severity: "error",
         code: "loom.mask-flow",
         message: diagMessage("loom.mask-flow#logged-projection", {
-          ...at,
+          field,
+          event,
+          eventField,
           projection: owner,
           hidden,
         }),
@@ -177,8 +178,13 @@ export function validateMaskSinks(
       severity: "error",
       code: "loom.mask-flow",
       message: leak.secret
-        ? diagMessage("loom.mask-flow#secret-logged", { ...at, aggregate: owner })
-        : diagMessage("loom.mask-flow#logged", { ...at, aggregate: owner }),
+        ? diagMessage("loom.mask-flow#secret-logged", {
+            field,
+            event,
+            eventField,
+            aggregate: owner,
+          })
+        : diagMessage("loom.mask-flow#logged", { field, event, eventField, aggregate: owner }),
       source,
     });
   }
