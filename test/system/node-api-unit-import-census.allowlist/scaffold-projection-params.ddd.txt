@@ -1,2 +1,0 @@
-scaffold-projection-params.ddd d/ranking-api/routes.ts repository ranking/matchResult.repository
-scaffold-projection-params.ddd d/ranking-api/routes.ts repository ranking/run.repository

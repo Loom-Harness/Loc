@@ -1,1 +1,0 @@
-member-named-like-vo.ddd d/claims-api/routes.ts repository claiming/claim.repository

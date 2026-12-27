@@ -1,2 +1,0 @@
-workflow-if.ddd d/rank-api/routes.ts repository ranks/note.repository
-workflow-if.ddd d/rank-api/routes.ts repository ranks/prov.repository

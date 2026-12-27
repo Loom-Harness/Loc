@@ -173,8 +173,8 @@ describe("node datetime wire form — raw persistence rows", () => {
         const wire = files.get("d/c/record-wires.ts")!;
         expect(wire).toMatch(/InstanceWire\(r: /);
         expect(wire).toContain(`startedAt: (r.startedAt as Date)${TRIM}`);
-        const routes = files.get("d/a/routes.ts")!;
-        expect(routes).toMatch(
+        const dispatch = files.get("d/c/dispatch.ts")!;
+        expect(dispatch).toMatch(
           /wirePage\(await \w+InstancePage\([^)]*\), \(item\) => \w+InstanceWire\(/,
         );
       });

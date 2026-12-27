@@ -56,6 +56,26 @@ const ENTRIES: ReadonlySet<string> = new Set([
 
 const base = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
+const SHARED_UNITS: ReadonlySet<string> = new Set(["host", "platform", "kernel", "migrations"]);
+
+/** An api unit's modules: they hold HTTP code, and no context folder has one. */
+const isRoutesFile = (path: string): boolean => /(^|\/)(?:[^/]+\.)?routes(?:\.ts)?$/.test(path);
+
+/** What a context lets an api unit read: its entries, its records, its published names,
+ *  and its serializers, the form in which it lets a value out. */
+const ENTRY_POINT =
+  /^(?:public|ids|events|dispatch|bus|value-objects|record-wires)$|\.(?:query|wire)$/;
+
+/** Whether `module` is inside a context, and no entry to it. */
+function insideContext(module: string): boolean {
+  const [unit, ...rest] = module.split("/");
+  const file = rest.join("/");
+  if (file === "") return false;
+  if (SHARED_UNITS.has(unit!))
+    return unit === "host" && /^(?:schema|entities|repository-ports|read-scopes)$/.test(file);
+  return !ENTRY_POINT.test(file) && !isRoutesFile(module);
+}
+
 /** The kinds of module a rule can admit.  A module may be of several. */
 const KINDS = {
   /** `*.store.ts`, `*.repository.ts`: reads and writes its rows. */
@@ -66,6 +86,8 @@ const KINDS = {
   serializer: isSerializerFile,
   /** Anything but `*.repository.ts`. */
   notARepository: (path) => !path.endsWith(".repository.ts"),
+  /** Anything but an api unit's `routes.ts` and `*.routes.ts`. */
+  notARoute: (path) => !isRoutesFile(path),
   /** `*.gates.ts`: acts on an aggregate's row. */
   gates: isGatesFile,
   /** The tables, their barrels, and the row scopes stores filter by. */
@@ -147,6 +169,15 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: "*",
     only: ["notARepository"],
     why: "a repository answers rows; the module that shows one to a caller serializes it",
+  },
+  {
+    // A route that opened a repository would read past the gates and masks its context's
+    // entry applies.
+    from: insideContext,
+    names: "*",
+    only: ["notARoute"],
+    handedOnBy: ["notARoute"],
+    why: "a route reaches a context through its entries (`dispatch.ts`, `*.query.ts`), never its repositories or classes",
   },
   // The answers that take a raw string: a route that could import one could
   // write `JSON.stringify(row)` past the door.

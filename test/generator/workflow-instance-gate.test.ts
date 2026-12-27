@@ -104,9 +104,8 @@ const NODE_GUARD =
 
 describe("workflow instance-read gate", () => {
   it("node: gates BOTH instance routes, each before its read", async () => {
-    const routes = await fileEndingWith("node", READ_GATE, "sales-api/routes.ts");
     const dispatch = await fileEndingWith("node", READ_GATE, "orders/dispatch.ts");
-    const list = routes.slice(routes.indexOf('operationId: "listFulfilmentInstances"'));
+    const list = dispatch.slice(dispatch.indexOf("export async function pageList"));
     expect(list.indexOf(NODE_GUARD)).toBeGreaterThan(-1);
     expect(list.indexOf("readFulfilmentInstancePage(work, ")).toBeGreaterThan(
       list.indexOf(NODE_GUARD),

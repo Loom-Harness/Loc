@@ -107,13 +107,15 @@ describe("typescript generator — paged reads (P3b)", () => {
     expect(api).toContain('sort: z.enum(["id", "code", "region", ""]).default("id"),');
     expect(api).toContain('dir: z.enum(["asc", "desc", ""]).default("asc")');
     // Handler passes the controls through and maps page items through the serializer.
-    expect(api).toContain(
-      "await warehouses.all(queryParams.page, queryParams.pageSize, queryParams.sort, queryParams.dir);",
+    const dispatch = [...all].find(([p]) => p.endsWith("/dispatch.ts"))![1];
+    expect(api).toContain("await pageListWarehouses(work, query, queryParams);");
+    expect(dispatch).toContain(
+      "await warehouses.all(page.page, page.pageSize, page.sort, page.dir);",
     );
     // The paged read declares the named carrier its derived route registers.
     expect(api).toContain(
       '200: { description: "OK", content: { "application/json": { schema: WarehousePaged } } }',
     );
-    expect(api).toContain("wirePage(result, (item) => warehouseWire(item))");
+    expect(dispatch).toContain("wirePage(result, (item) => warehouseWire(item))");
   });
 });

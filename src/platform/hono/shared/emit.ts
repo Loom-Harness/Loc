@@ -82,6 +82,7 @@ import { TS_RUNTIME } from "../../../generator/_symbols/plan.js";
 import type { SourceMapRecorder } from "../../../generator/_trace/sourcemap.js";
 import { buildAggregateWireFile } from "../../../generator/typescript/aggregate-wire.js";
 import {
+  buildBaseQueryFile,
   buildBaseReaderFile,
   buildBaseRoutesFile,
   buildBaseUnionFile,
@@ -1843,6 +1844,7 @@ export function generateTypeScriptForContexts(
   for (const { ctx, dispatch } of dispatchFiles) {
     if (!dispatch) continue;
     out.set(dispatch.path, dispatch.content);
+    if (dispatch.entries.length === 0) continue;
     const bus = buildContextBusFile(ctx, dispatch.entries);
     out.set(bus.path, bus.content);
   }
@@ -2526,9 +2528,17 @@ export function generateTypeScriptForContexts(
       if (routedPolymorphicRead(base, ctx)) {
         place(
           ctx.name,
+          "base-query",
+          base.name,
+          buildBaseQueryFile(base, masked, ctx),
+          base.origin,
+          baseConstruct,
+        );
+        place(
+          ctx.name,
           "http-routes",
           base.name,
-          buildBaseRoutesFile(base, read, masked, ctx),
+          buildBaseRoutesFile(base, read, ctx),
           base.origin,
           baseConstruct,
         );
@@ -2573,9 +2583,17 @@ export function generateTypeScriptForContexts(
       if (routedPolymorphicRead(base, ctx)) {
         place(
           ctx.name,
+          "base-query",
+          base.name,
+          buildBaseQueryFile(base, masked, ctx),
+          base.origin,
+          baseConstruct,
+        );
+        place(
+          ctx.name,
           "http-routes",
           base.name,
-          buildBaseRoutesFile(base, read, masked, ctx),
+          buildBaseRoutesFile(base, read, ctx),
           base.origin,
           baseConstruct,
         );

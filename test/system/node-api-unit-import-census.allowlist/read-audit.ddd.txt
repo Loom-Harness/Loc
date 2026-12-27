@@ -1,6 +1,0 @@
-read-audit.ddd d/care-api/routes.ts repository vault/box.repository
-read-audit.ddd d/care-api/routes.ts repository vault/opened.repository
-read-audit.ddd d/care-api/routes.ts repository wards/auditEntry.repository
-read-audit.ddd d/care-api/routes.ts repository wards/patient.repository
-read-audit.ddd d/care-api/routes.ts repository wards/referral.repository
-read-audit.ddd d/care-api/routes.ts repository wards/visit.repository

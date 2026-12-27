@@ -1,4 +1,0 @@
-admitted-type-names.ddd d/names-api/routes.ts repository names/ledger.repository
-admitted-type-names.ddd d/names-api/routes.ts repository names/order.repository
-admitted-type-names.ddd d/names-api/routes.ts repository names/queue.repository
-admitted-type-names.ddd d/names-api/routes.ts repository names/waitForDatabaseAsync.repository

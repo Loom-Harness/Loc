@@ -1,3 +1,0 @@
-exists-cross-context.ddd d/core-api/routes.ts repository desk/pass.repository
-exists-cross-context.ddd d/core-api/routes.ts repository directory/org.repository
-exists-cross-context.ddd d/core-api/routes.ts repository docs/doc.repository

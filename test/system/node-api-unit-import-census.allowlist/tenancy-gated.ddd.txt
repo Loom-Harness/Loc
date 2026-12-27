@@ -1,4 +1,0 @@
-tenancy-gated.ddd d/billing-api/routes.ts repository accounts/organization.repository
-tenancy-gated.ddd d/billing-api/routes.ts repository billing/invoice.repository
-tenancy-gated.ddd d/billing-api/routes.ts repository billing/payment.repository
-tenancy-gated.ddd d/billing-api/routes.ts repository plans/plan.repository

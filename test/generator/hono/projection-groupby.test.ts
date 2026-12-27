@@ -79,7 +79,7 @@ const GATED = `
 describe("hono grouped aggregation `requires` gate", () => {
   it("reads currentUser and throws 403 BEFORE the grouped query", async () => {
     const files = await generateSystemFiles(withPlurals(GATED));
-    const routes = [...files].find(([k]) => k.endsWith("api/routes.ts"))![1];
+    const routes = [...files].find(([k]) => k.endsWith("/dispatch.ts"))![1];
     const p = [...files].find(([k]) => k.endsWith("host/query-projections.store.ts"))![1];
     expect(routes).toContain("const currentUser = work.caller.user;");
     expect(routes).toContain(

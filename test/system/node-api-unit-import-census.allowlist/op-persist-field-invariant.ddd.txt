@@ -1,1 +1,0 @@
-op-persist-field-invariant.ddd d/stock-api/routes.ts repository stock/counter.repository

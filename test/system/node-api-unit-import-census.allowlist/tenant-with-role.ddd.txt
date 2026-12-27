@@ -1,4 +1,0 @@
-tenant-with-role.ddd d/people-api/routes.ts repository directory/org.repository
-tenant-with-role.ddd d/people-api/routes.ts repository people/member.repository
-tenant-with-role.ddd d/people-api/routes.ts repository people/memberErasure.repository
-tenant-with-role.ddd d/people-api/routes.ts repository people/note.repository

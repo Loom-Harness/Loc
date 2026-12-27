@@ -151,7 +151,7 @@ the shared units `host/`, `platform/` and `kernel/`.  For a deployable hosting
 │   ├── order.ts                     # Order class + OrderLine part class(es)
 │   ├── order.test.ts                # vitest from `test "name" { … }` blocks (when present)
 │   ├── order.repository.ts          # findById / getById / save / find* / all()
-│   └── dispatch.ts  bus.ts          # the context's command handlers and typed bus (when it has any)
+│   └── dispatch.ts  bus.ts          # the context's handlers, `dispatch<Record>` and `page<Record>`, and its typed bus (when it has any)
 ├── products/ …
 ├── sales-api/
 │   ├── order.routes.ts              # OpenAPIHono router with createRoute() + Zod request/response schemas
@@ -159,6 +159,8 @@ the shared units `host/`, `platform/` and `kernel/`.  For a deployable hosting
 └── catalog-api/product.routes.ts
 ```
 
+A route parses its request, calls an entry of the context and answers what it returns;
+generation refuses one that imports a repository or a class of a context.
 A context's per-aggregate route files live in the first served api that exposes
 it; a deployable that serves no api puts them in `api/`.  The routes themselves
 are mounted from each api's `routes.ts`.  The layout is decided in

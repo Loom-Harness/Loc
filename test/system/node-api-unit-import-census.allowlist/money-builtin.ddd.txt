@@ -1,1 +1,0 @@
-money-builtin.ddd d/shop-api/routes.ts repository shop/product.repository

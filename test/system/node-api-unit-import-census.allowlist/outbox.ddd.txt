@@ -1,3 +1,0 @@
-outbox.ddd d/fulfillment-api/routes.ts repository fulfillment/deadLetter.repository
-outbox.ddd d/fulfillment-api/routes.ts repository fulfillment/order.repository
-outbox.ddd d/fulfillment-api/routes.ts repository fulfillment/shipment.repository

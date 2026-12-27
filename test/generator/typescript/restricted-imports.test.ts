@@ -19,6 +19,11 @@ describe("the table", () => {
   const cases: Readonly<
     Record<string, { line: string; admits: readonly string[]; refuses?: string }>
   > = {
+    "a route reaches a context": {
+      line: 'import { OrderRepository } from "../sales/order.repository";',
+      admits: ["sales/dispatch.ts", "sales/order.query.ts", "host/files.store.ts"],
+      refuses: "sales-api/routes.ts",
+    },
     "a repository answers rows": {
       line: 'import { orderWire } from "./order.wire";',
       admits: ["host/files.store.ts", "sales/dispatch.ts", "sales-api/routes.ts"],
@@ -155,6 +160,34 @@ describe("a generated test", () => {
     'import { withWork } from "../platform/work";',
   ])("makes no caller: %s", (line) => {
     expect(write("sales/order.test.ts", line)).toThrow();
+  });
+});
+
+describe("an api unit", () => {
+  it.each([
+    'import { OrderRepository } from "../sales/order.repository";',
+    'import type { OrderRepositoryPort } from "../sales/repository-ports";',
+    'import { orders } from "../sales/schema";',
+    'import { Order } from "../sales/order";',
+    'import { placeOrderImpl } from "../sales/place-order-handler-impl";',
+    'import * as services from "../sales/services";',
+    'import * as schema from "../host/schema";',
+  ])("does not reach inside a context: %s", (line) => {
+    for (const file of ["sales-api/routes.ts", "sales-api/order.routes.ts"])
+      expect(write(file, line), file).toThrow(/a route reaches a context through its entries/);
+  });
+
+  it.each([
+    'import { dispatchPlaceOrder, pageListOrders } from "../sales/dispatch";',
+    'import { readVehiclePage } from "../sales/vehicle.query";',
+    'import { readOrderHistory } from "../sales/order.history.query";',
+    'import { orderWire } from "../sales/order.wire";',
+    'import { OrderId } from "../sales/public";',
+    'import { readTotalsPage } from "../host/projections";',
+    'import { OrderResponse } from "./order.routes";',
+    'import { AggregateNotFoundError } from "../kernel/errors";',
+  ])("enters it where the context lets it: %s", (line) => {
+    expect(write("sales-api/routes.ts", line)).not.toThrow();
   });
 });
 

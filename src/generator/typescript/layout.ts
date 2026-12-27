@@ -197,6 +197,7 @@ export const contextFiles = (context: string) => {
     aggregateWire: (a: string) => agg(a, SERIALIZER_SUFFIX),
     historyWire: (a: string) => agg(a, `.history${SERIALIZER_SUFFIX}`),
     historyQuery: (a: string) => agg(a, ".history.query.ts"),
+    baseQuery: (a: string) => agg(a, ".query.ts"),
     eventStreamWire: (a: string) => agg(a, `.events${SERIALIZER_SUFFIX}`),
     aggregateGates: (a: string) => agg(a, GATES_SUFFIX),
     recordWires: `${dir}/${RECORD_WIRES}`,
@@ -236,6 +237,7 @@ export const contextModules = (context: string) => {
     aggregateGates: (a: string) => mod(f.aggregateGates(a)),
     historyWire: (a: string) => mod(f.historyWire(a)),
     historyQuery: (a: string) => mod(f.historyQuery(a)),
+    baseQuery: (a: string) => mod(f.baseQuery(a)),
     eventStreamWire: (a: string) => mod(f.eventStreamWire(a)),
     recordWires: mod(f.recordWires),
     readRecorder: mod(f.readRecorder),
@@ -298,6 +300,7 @@ export type HonoArtifactCategory =
   | "aggregate-wire"
   | "history-wire"
   | "history-query"
+  | "base-query"
   | "event-stream-wire"
   | "aggregate-gates"
   | "http-routes";
@@ -330,6 +333,8 @@ function pathForCategory(a: HonoArtifact): string {
       return ctx.historyWire(a.aggregateName);
     case "history-query":
       return ctx.historyQuery(a.aggregateName);
+    case "base-query":
+      return ctx.baseQuery(a.aggregateName);
     case "event-stream-wire":
       return ctx.eventStreamWire(a.aggregateName);
     case "aggregate-gates":
@@ -417,6 +422,8 @@ export const aggregateGatesModule = (name: string): string => `~@aggregate-gates
 export const historyWireModule = (name: string): string => `~@history-wire/${name}`;
 /** The virtual module of the reads of aggregate `name`'s history. */
 export const historyQueryModule = (name: string): string => `~@history-query/${name}`;
+/** The virtual module of the polymorphic reads of abstract base `name`. */
+export const baseQueryModule = (name: string): string => `~@base-query/${name}`;
 /** The virtual module of aggregate `name`'s event-stream serializer. */
 export const eventStreamWireModule = (name: string): string => `~@event-stream-wire/${name}`;
 /** The virtual module of aggregate `name`'s derived routes, in the api unit
@@ -477,6 +484,7 @@ const AGGREGATE_MODULE = {
   "aggregate-gates": "aggregateGates",
   "history-wire": "historyWire",
   "history-query": "historyQuery",
+  "base-query": "baseQuery",
   "event-stream-wire": "eventStreamWire",
 } as const;
 
@@ -548,6 +556,7 @@ export function nodeModuleResolver(
       case "aggregate-gates":
       case "history-wire":
       case "history-query":
+      case "base-query":
       case "event-stream-wire": {
         const h = held(name!, fromFile);
         return contextModules(h.context)[AGGREGATE_MODULE[kind]](h.name);

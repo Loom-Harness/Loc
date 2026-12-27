@@ -1,3 +1,0 @@
-builtin-records-ungated.ddd d/ops-api/routes.ts repository vault/auditEntry.repository
-builtin-records-ungated.ddd d/ops-api/routes.ts repository vault/deadLetter.repository
-builtin-records-ungated.ddd d/ops-api/routes.ts repository vault/note.repository

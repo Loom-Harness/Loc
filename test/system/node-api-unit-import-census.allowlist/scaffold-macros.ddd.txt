@@ -1,2 +1,0 @@
-scaffold-macros.ddd d/catalog-api/routes.ts repository catalog/item.repository
-scaffold-macros.ddd d/catalog-api/routes.ts repository catalog/product.repository

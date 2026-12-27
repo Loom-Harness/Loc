@@ -1,1 +1,0 @@
-resource-mail-api.ddd d/a/routes.ts repository sales/order.repository

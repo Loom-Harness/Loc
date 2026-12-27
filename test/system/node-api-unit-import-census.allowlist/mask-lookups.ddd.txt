@@ -1,3 +1,0 @@
-mask-lookups.ddd d/office-api/routes.ts repository rooms/badge.repository
-mask-lookups.ddd d/office-api/routes.ts repository rooms/locker.repository
-mask-lookups.ddd d/office-api/routes.ts repository rooms/memo.repository

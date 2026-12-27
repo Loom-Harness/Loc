@@ -1,1 +1,0 @@
-create-body-stamps.ddd d/club-api/routes.ts repository meetings/proposal.repository

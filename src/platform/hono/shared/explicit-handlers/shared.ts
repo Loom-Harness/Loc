@@ -91,10 +91,11 @@ export function handlerEntryKey(
   };
 }
 
-/** Whether a `dispatch<Record>` entry runs `h`: it is the one catcher of its
- *  record, and it answers no page (a page is read at a route only). */
-export function hasDispatchEntry(h: Handler, ctx: EnrichedBoundedContextIR): boolean {
-  return (
-    !(h.returnType && pagedReturn(h.returnType)) && dispatchedRecord(ctx, h.name) !== undefined
-  );
-}
+/** Whether `h` answers a page: a route alone reads one, so its entry is
+ *  `page<Record>` and the bus has none for it. */
+export const answersPage = (h: Handler): boolean => !!h.returnType && !!pagedReturn(h.returnType);
+
+/** Whether an entry of the context's dispatch module runs `h`: it is the one catcher
+ *  of its record. */
+export const hasDispatchEntry = (h: Handler, ctx: EnrichedBoundedContextIR): boolean =>
+  dispatchedRecord(ctx, h.name) !== undefined;

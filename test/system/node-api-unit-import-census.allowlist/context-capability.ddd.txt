@@ -1,2 +1,0 @@
-context-capability.ddd d/a/routes.ts repository shop/note.repository
-context-capability.ddd d/a/routes.ts repository shop/order.repository

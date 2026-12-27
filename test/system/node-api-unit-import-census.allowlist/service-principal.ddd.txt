@@ -1,2 +1,0 @@
-service-principal.ddd d/shop-api/routes.ts repository directory/org.repository
-service-principal.ddd d/shop-api/routes.ts repository sales/order.repository

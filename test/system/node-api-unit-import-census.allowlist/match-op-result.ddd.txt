@@ -1,3 +1,0 @@
-match-op-result.ddd d/bank-api/routes.ts repository ledger/account.repository
-match-op-result.ddd d/bank-api/routes.ts repository ledger/note.repository
-match-op-result.ddd d/bank-api/routes.ts repository ledger/receipt.repository
