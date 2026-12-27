@@ -46,6 +46,16 @@ describe("where a form lands", () => {
     expect(at("item-detail.tsx")).toContain('navigate("/items")');
   });
 
+  it("opens each aggregate's own page where generated pages share a name", async () => {
+    const files = await generateSystemFiles(
+      SRC("").replace("ui Web { framework: react ", "ui Web has pages(of: [Api]), home { "),
+    );
+    for (const list of ["items", "tags"])
+      expect(files.get(`w/src/pages/${list}/new.tsx`)).toContain(
+        `navigate(\`/${list}/\${created.id}\`)`,
+      );
+  });
+
   it("goes to the list without a record page", async () => {
     const page = (await appOf(NEW + LIST))("new-item.tsx");
     expect(page).toContain('navigate("/items")');
