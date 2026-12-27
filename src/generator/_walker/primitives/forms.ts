@@ -237,7 +237,8 @@ export function emitDestroyForm(
     thenJs = emitActionThen(thenArg, ctx);
   } else {
     ctx.usesNavigate = true;
-    thenJs = `navigate(${JSON.stringify(`/${routeSegmentFor(agg.name)}`)})`;
+    const list = `/${routeSegmentFor(agg.name)}`;
+    thenJs = `navigate(${JSON.stringify(hasRoute(ctx, list) ? list : "/")})`;
   }
   // Both the prompt and the button label are user-visible English the EMITTER
   // builds from the aggregate name, so neither the content-hash extraction pass
@@ -597,6 +598,24 @@ function isReferencePair(ctx: WalkContext): boolean {
   return ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
 }
 
+/** Whether the ui has a page at the fixed `route`.  A frozen target goes there
+ *  without asking. */
+const hasRoute = (ctx: WalkContext, route: string): boolean =>
+  !isReferencePair(ctx) ||
+  ctx.pageRoutes === undefined ||
+  [...ctx.pageRoutes.values()].includes(route);
+
+/** Where a form goes once a record of the aggregate routed under `segment` is
+ *  created: its page, else its list, else nowhere, with the form emptied for the
+ *  next one.  Asked where the ui's routes decide it; a frozen target opens the
+ *  record's page whether the ui has one or not. */
+function landingOf(ctx: WalkContext, segment: string): "record" | "list" | "stay" {
+  if (!isReferencePair(ctx) || ctx.pageRoutes === undefined) return "record";
+  const routes = [...ctx.pageRoutes.values()];
+  if (routes.some((r) => new RegExp(`^/${segment}/:\\w+$`).test(r))) return "record";
+  return hasRoute(ctx, `/${segment}`) ? "list" : "stay";
+}
+
 function prepareFormFields(
   ctx: WalkContext,
   fields: { name: string; type: TypeIR }[],
@@ -701,11 +720,14 @@ function prepareFormFields(
     // Each field's identity-keyed label / enum option labels.
     fieldTokens: (vm: FormFieldVM) => formFieldModelTextTokens(ctx, vm),
     optionalGroup: optionalGroupRendererFor(ctx.target.framework),
-    arrayInput: arrayInputRendererFor(ctx.target.framework),
+    arrayInput: arrayInputRendererFor(ctx.target.framework, isReferencePair(ctx)),
     rowBinding: rowBinderFor(ctx.target.framework),
     formControl: ctx.pack.manifest.formControl,
   };
   const fieldHtmls = fieldVMs.map((vm) => renderFormField(vm, ctx.pack, fieldChrome));
+  // The one part of a scalar list's field that a form does not import already.
+  if (isReferencePair(ctx) && fieldVMs.some((vm) => vm.arrayInput?.kind === "scalar"))
+    addImportsForPrimitive(ctx, "field-input-string");
   if (fieldHtmls.some((h) => h.includes(`${FIELD_ERROR_TEXT}(`))) {
     addImport(ctx, "../lib/field-error", FIELD_ERROR_TEXT);
   }
@@ -956,14 +978,20 @@ function emitFormOfAggregate(
   const slug = routeSegmentFor(agg.name);
   // `then:` replaces the default of opening the new record.
   const thenArg = namedArgValue(call, "then");
+  const landing = thenArg ? undefined : landingOf(ctx, slug);
   const redirectStmt =
     thenArg && onSubmitJs === null
       ? emitActionThen(thenArg, ctx)
-      : `navigate(\`/${slug}/\${created.id}\`)`;
+      : landing === "list"
+        ? `navigate("/${slug}")`
+        : landing === "stay"
+          ? "form.reset()"
+          : `navigate(\`/${slug}/\${created.id}\`)`;
   return renderFormOfPrimitive(ctx, call, depth, testidNamespace, prepared.fieldHtmls, onSubmitJs, {
-    mutationCall: thenArg
-      ? "await create.mutateAsync(values);"
-      : "const created = await create.mutateAsync(values);",
+    mutationCall:
+      thenArg || landing === "list" || landing === "stay"
+        ? "await create.mutateAsync(values);"
+        : "const created = await create.mutateAsync(values);",
     successMessage:
       onSubmitJs === null
         ? localizedPageChromeValue(ctx, sentenceChromeName("created", agg.name))
@@ -1042,12 +1070,16 @@ function emitFormRuns(
   const instanceRoute = isReferencePair(ctx)
     ? instancePageRoute(workflow, ctx.pageRoutes)
     : undefined;
-  const resultSegment = instanceRoute ? undefined : workflow.resultSegment;
+  const answered = instanceRoute ? undefined : workflow.resultSegment;
+  const resultSegment =
+    answered !== undefined && landingOf(ctx, answered) === "record" ? answered : undefined;
   const redirectStmt = instanceRoute
     ? `navigate(\`${instanceRoute.replace("/:id", `/\${encodeURIComponent(String(values.${workflow.instanceKey}))}`)}\`)`
     : resultSegment
       ? `navigate(\`/${resultSegment}/\${result}\`)`
-      : `navigate("/workflows")`;
+      : hasRoute(ctx, "/workflows")
+        ? `navigate("/workflows")`
+        : "form.reset()";
   const wfFormStateType = formStateTypeFor(wfPascalForImport, fields, home);
   if (wfFormStateType) addTypeImport(ctx, "../api/workflows", wfFormStateType);
   ctx.formOfs.push({
