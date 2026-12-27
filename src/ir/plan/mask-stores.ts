@@ -11,6 +11,7 @@
 import {
   conjunctsOf,
   exprKey,
+  followFold,
   followStores,
   type Label,
   type MaskStore,
@@ -19,6 +20,7 @@ import {
 } from "../enrich/mask-flow.js";
 import { existsReadGates, exposedLookups, readGatesOf } from "../enrich/mask-gates.js";
 import type {
+  AggregateIR,
   BoundedContextIR,
   ExprIR,
   FieldIR,
@@ -31,7 +33,7 @@ import type { OriginRef } from "../types/origin.js";
 import { type Body, type BodyKind, eachContextBody } from "../util/bodies.js";
 import { fieldMask } from "../util/mask-of.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
-import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
+import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { isNeverRead } from "../util/wire-access.js";
 import { brokerChannelBindings } from "./channel-bindings.js";
 import { secretFilters } from "./mask-filters.js";
@@ -371,62 +373,103 @@ const isExposed = (e: ExprIR): e is ExprIR & { kind: "paren" } =>
 
 // ── The event log ────────────────────────────────────────────────────────────
 
-/** One hidden state field an applier fills from a readable event field. */
+/** One hidden field a fold fills from a value the event stream answers. */
 export interface LoggedInClear {
   aggregate: string;
+  /** The field written: `<field>`, or `<Part>.<field>`. */
   field: string;
   event: string;
   eventField: string;
-  /** The state field is a `secret`. */
+  /** The field written is a `secret`. */
   secret: boolean;
 }
 
-/** The appliers of `ctx` that fill a masked or `secret` state field from an
- *  event field without the mask.  An event-sourced row is stored as its events, and the
- *  event stream answers each field as declared, so the value is readable there
- *  whatever the state field says.  The reads written `exposed(…)` are
- *  returned beside them. */
+/** The label of an event field the stream answers to somebody: to every reader
+ *  (`CLEAR`), or to those its mask admits (`MASKED`).  A `secret` one has none. */
+const CLEAR = "stream:";
+const MASKED = "stream-masked:";
+
+const isStreamKey = (key: string): boolean => key.startsWith(CLEAR) || key.startsWith(MASKED);
+
+/** What the folds of `agg` write into hidden fields from what the stream
+ *  answers, and each `exposed(…)` that drops such a value.  A state field holds
+ *  what any fold writes into it, so the folds are followed until no field gains
+ *  a label.  `unwaived` reads through `exposed(…)`. */
+function foldsInto(ctx: BoundedContextIR, agg: AggregateIR, unwaived?: true) {
+  const state = new Map<string, Label>();
+  const leaks = new Map<string, LoggedInClear>();
+  const dropped = new Map<ExprIR, Label>();
+  let grew = true;
+  while (grew) {
+    grew = false;
+    const scope = maskScope(ctx, unwaived ? { unwaived } : {});
+    const declared = scope.memberLabel;
+    scope.memberLabel = (owner, member) =>
+      new Map([...declared(owner, member), ...(state.get(`${owner ?? agg.name}.${member}`) ?? [])]);
+    const written = (owner: string, field: string, carried: Label): void => {
+      const from = [...carried].filter(([key]) => isStreamKey(key));
+      if (from.length === 0) return;
+      const at = `${owner}.${field}`;
+      const held = state.get(at) ?? new Map<string, ExprIR>();
+      if (from.some(([key]) => !held.has(key))) {
+        state.set(at, new Map([...held, ...from]));
+        grew = true;
+      }
+      const target = scope.fieldOf(owner, field);
+      const secret = target?.access === "secret";
+      if (!target || !(secret || fieldMask(target))) return;
+      for (const [key] of from) {
+        if (!secret && key.startsWith(MASKED)) continue;
+        const [event = "", eventField = ""] = key.slice(key.indexOf(":") + 1).split(".");
+        const name = owner === agg.name ? field : at;
+        const leak = { aggregate: agg.name, field: name, event, eventField, secret };
+        leaks.set(JSON.stringify(leak), leak);
+      }
+    };
+    for (const fold of agg.appliers) {
+      const event = ctx.events.find((e) => e.name === fold.event);
+      const arrives = new Map<string, Label>(
+        (event?.fields ?? []).map((f) => {
+          const key = `${fieldMask(f) ? MASKED : CLEAR}${fold.event}.${f.name}`;
+          return [f.name, new Map(f.access === "secret" ? [] : [[key, NOBODY]])] as const;
+        }),
+      );
+      followFold(fold, agg.name, arrives, scope, {
+        store: (s) => {
+          if (s.field !== undefined) written(s.owner, s.field, s.carried);
+        },
+        accept: (e, waived) => dropped.set(e, waived),
+      });
+    }
+  }
+  return { leaks: [...leaks.values()], dropped };
+}
+
+/** The folds of `ctx` that fill a masked or `secret` field from an event field
+ *  without the mask, however the value gets there.  An event-sourced row is
+ *  stored as its events, and the event stream answers each field as declared,
+ *  so the value is readable there whatever the field says.  The `exposed(…)`s
+ *  that accept one are returned beside them. */
 export function maskedStateLoggedInClear(ctx: BoundedContextIR): {
   leaks: LoggedInClear[];
   accepted: ReadonlySet<ExprIR>;
 } {
-  const leaks = new Map<string, LoggedInClear>();
+  const leaks: LoggedInClear[] = [];
   const accepted = new Set<ExprIR>();
   for (const agg of ctx.aggregates) {
     if (agg.persistedAs !== "eventLog") continue;
-    for (const ap of agg.appliers) {
-      const event = ctx.events.find((e) => e.name === ap.event);
-      const visit = (field: string, secret: boolean, e: ExprIR): void => {
-        const reads: string[] = [];
-        walkExprDeep(e, (n) => {
-          const fromEvent =
-            n.kind === "member" && n.receiver.kind === "ref" && n.receiver.name === ap.param;
-          const clear = fromEvent && event?.fields.find((f) => f.name === n.member);
-          if (!clear || clear.access === "secret" || (!secret && fieldMask(clear))) return;
-          reads.push(clear.name);
-        });
-        if (reads.length === 0) return;
-        if (isExposed(e)) {
-          accepted.add(e);
-          return;
-        }
-        for (const eventField of reads) {
-          const leak = { aggregate: agg.name, field, event: ap.event, eventField, secret };
-          leaks.set(JSON.stringify(leak), leak);
-        }
-      };
-      for (const top of ap.statements) {
-        walkStmtsDeep(top, (s: StmtIR) => {
-          if (s.kind !== "assign") return;
-          const name = s.target.segments[0];
-          const state = agg.fields.find((f) => f.name === name);
-          const secret = state?.access === "secret";
-          if (state && (secret || fieldMask(state))) visit(state.name, secret, s.value);
-        });
-      }
+    const found = foldsInto(ctx, agg);
+    leaks.push(...found.leaks);
+    if (found.dropped.size === 0) continue;
+    const through = new Set(
+      foldsInto(ctx, agg, true).leaks.map((l) => `${l.event}.${l.eventField}`),
+    );
+    for (const [e, waived] of found.dropped) {
+      const keys = [...waived.keys()].filter(isStreamKey);
+      if (keys.some((k) => through.has(k.slice(k.indexOf(":") + 1)))) accepted.add(e);
     }
   }
-  return { leaks: [...leaks.values()], accepted };
+  return { leaks, accepted };
 }
 
 // ── The broker ───────────────────────────────────────────────────────────────
