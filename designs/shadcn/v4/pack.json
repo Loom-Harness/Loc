@@ -3,6 +3,7 @@
   "version": "v4",
   "stack": "v3",
   "formControl": "form.control",
+  "datetimeInput": "instant",
   "emits": {
     "theme": "theme.hbs",
     "main": "main.hbs",

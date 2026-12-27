@@ -598,6 +598,9 @@ function isReferencePair(ctx: WalkContext): boolean {
   return ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
 }
 
+/** Whether the pack's datetime control takes an instant. */
+const takesInstants = (ctx: WalkContext): boolean => ctx.pack.manifest.datetimeInput === "instant";
+
 /** Whether the ui has a page at the fixed `route`.  A frozen target goes there
  *  without asking. */
 const hasRoute = (ctx: WalkContext, route: string): boolean =>
@@ -655,7 +658,7 @@ function prepareFormFields(
     initialValuesTs(
       fieldsForHelpers,
       home,
-      { recordVar: seedRecordVar },
+      { recordVar: seedRecordVar, instants: takesInstants(ctx) },
       createInput ? clientSeedsJs(ctx, home, fieldsForHelpers) : undefined,
       payloadFields,
       blanksEnums(ctx),
@@ -767,7 +770,7 @@ function clientSeedsJs(
     if (!clientPrefilled(spec)) continue;
     const expr = spec.prefill.expr;
     if (clientPrefillSource(expr) === "clock") {
-      seeds.set(f.name, () => clockInputJs(spec.kind));
+      seeds.set(f.name, () => clockInputJs(spec.kind, takesInstants(ctx)));
       continue;
     }
     if (!ctx.authUi) continue;
@@ -1213,7 +1216,7 @@ function emitFormOfOperation(
     formSeedTs(
       spec,
       home,
-      { recordVar: seedRecordVar },
+      { recordVar: seedRecordVar, instants: takesInstants(ctx) },
       ctx.model.formSpecEnv(home).payloadFields,
       blanksEnums(ctx),
     ),

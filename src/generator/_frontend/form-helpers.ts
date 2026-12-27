@@ -219,7 +219,7 @@ export function formSeedTs(
   const entries = spec.fields.map((f) => {
     const fromRecord =
       seedCtx.recordVar !== undefined && f.prefill.from === "record"
-        ? recordSeedTs(f, seedCtx.recordVar, ctx, payloadFields)
+        ? recordSeedTs(f, seedCtx.recordVar, ctx, payloadFields, seedCtx.instants)
         : null;
     const seed = fromRecord ?? (f.default ? renderDefaultSeed(f.default, seedCtx) : null);
     return `${f.name}: ${seed ?? zeroSeedTs(f) ?? (parsedTextBlank(f) ? '""' : initialValueTs(f.type, ctx, false, payloadFields, false, blankFiles))}`;
@@ -257,7 +257,9 @@ function parsedTextBlank(f: FormFieldSpec): boolean {
 
 /** A record-prefilled field's seed.  The response carries the wire value, which
  *  is the form value for every kind but `datetime`: its ISO instant is cut to
- *  the `datetime-local` input's `YYYY-MM-DDTHH:mm`.  An absent optional value
+ *  the `datetime-local` input's `YYYY-MM-DDTHH:mm`, unless the control takes
+ *  the instant (`instants`): the cut would drop the seconds of a value the user
+ *  never touched.  An absent optional value
  *  seeds the kind's empty input — `""` for the text-like kinds (the request
  *  schema reads an empty optional input as `null`), the zero otherwise. */
 function recordSeedTs(
@@ -265,6 +267,7 @@ function recordSeedTs(
   recordVar: string,
   ctx: AnyTypeScope,
   payloadFields?: PayloadFieldsOf,
+  instants = false,
 ): string {
   const carrier = f.prefill.from === "record" && f.prefill.carrier ? ".value" : "";
   const read = `${recordVar}.${f.name}${carrier}`;
@@ -272,10 +275,11 @@ function recordSeedTs(
     parsedTextBlank(f) ||
     f.kind === "string" ||
     f.kind === "date" ||
+    f.kind === "datetime" ||
     f.kind === "enum" ||
     f.kind === "ref" ||
     f.kind === "optionalRef";
-  if (f.kind === "datetime") {
+  if (f.kind === "datetime" && !instants) {
     return f.optional ? `${read}?.slice(0, 16) ?? ""` : `${read}.slice(0, 16)`;
   }
   // A collection or an object is copied: the record is the read cache's value,
