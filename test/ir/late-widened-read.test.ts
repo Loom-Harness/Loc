@@ -12,7 +12,13 @@ import { parseString } from "../_helpers/parse.js";
 const WIDE = "Job.all(ByCode(c)) ignoring tenantOwned";
 
 /** `handler` and `workflow` are the bodies under test; the rest is what they call. */
-const model = (p: { handler?: string; workflow?: string; reactor?: string; split?: boolean }) => `
+const model = (p: {
+  handler?: string;
+  workflow?: string;
+  reactor?: string;
+  answer?: string;
+  split?: boolean;
+}) => `
 language Domain { term Job { plural: Jobs } term Org { plural: Orgs } term Tally { plural: Tallies } }
 system S {
   user { id: string  tenantId: string }
@@ -48,7 +54,7 @@ system S {
       commandHandler H(cmd: H): int {
         let c = cmd.c
         ${p.handler ?? ""}
-        return 1
+        return ${p.answer ?? 1}
       }
       workflow W {
         create(c: string) { ${p.workflow ?? ""} }
@@ -195,6 +201,11 @@ describe(CODE, () => {
     ],
   ])("admits %s", async (_name, body) => {
     expect(await messages(body)).toEqual([]);
+  });
+
+  it("reads the answer after the body", async () => {
+    const answered = { handler: "let j = Job.create(code: c)", answer: "Stats.all(c)" };
+    expect(await messages(answered)).toEqual([expect.stringContaining("'Stats.all' reads 'Job'")]);
   });
 
   it("points at the statement whose call leads to the read", async () => {

@@ -4,8 +4,8 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { lateWidenedReads, type OrderedBody } from "../../plan/late-widened-reads.js";
 import { type SendIR, sendDelivery } from "../../plan/workflow-sends.js";
-import type { BoundedContextIR, SystemIR } from "../../types/loom-ir.js";
-import { eachContextBody } from "../../util/bodies.js";
+import type { BoundedContextIR, ExprIR, SystemIR } from "../../types/loom-ir.js";
+import { type Body, eachContextBody } from "../../util/bodies.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 export function validateLateWidenedReads(
@@ -25,44 +25,49 @@ export function validateLateWidenedReads(
       );
     },
   };
+  /** What each entry answers, evaluated after its statements. */
+  const answers = new Map<object, ExprIR>();
+  const bodies: (Body & { form: "workflow" })[] = [];
   eachContextBody(
     ctx,
     {
-      expr: "an expression writes nothing",
       stmts: "an aggregate's own body reads no repository, and a service writes nothing",
       test: "a test's steps are requests of their own",
       "workflow-primary": "the same statements as its primary create",
     },
     (body) => {
-      if (body.form !== "workflow") return;
-      const name = body.source.split("/")[1]!;
-      const handler = body.kind === "command-handler" || body.kind === "query-handler";
-      const where = `${handler ? "handler" : "workflow"} '${name}'`;
-      const ordered: OrderedBody = {
-        statements: body.stmts,
-        ...("returnValue" in body.decl && body.decl.returnValue
-          ? { returnValue: body.decl.returnValue }
-          : {}),
-      };
-      for (const late of lateWidenedReads(ordered, ctx, world)) {
-        const params = {
-          where,
-          read:
-            late.via.length === 0
-              ? `it reads '${late.aggName}'`
-              : `'${late.via.join(" → ")}' reads '${late.aggName}'`,
-          after: late.after,
-        };
-        diags.push({
-          severity: "error",
-          code: "loom.ignoring-read-after-write",
-          message: late.loop
-            ? diagMessage("loom.ignoring-read-after-write#loop", params)
-            : diagMessage("loom.ignoring-read-after-write", params),
-          source: `${ctx.name}/${name}`,
-          origin: late.at ?? ctx.origin,
-        });
-      }
+      if (body.kind === "handler-answer" || body.kind === "create-answer") {
+        if (body.form === "expr") answers.set(body.decl, body.expr);
+      } else if (body.form === "workflow") bodies.push(body);
     },
   );
+  for (const body of bodies) {
+    const name = body.source.split("/")[1]!;
+    const handler = body.kind === "command-handler" || body.kind === "query-handler";
+    const where = `${handler ? "handler" : "workflow"} '${name}'`;
+    const answer = answers.get(body.decl);
+    const ordered: OrderedBody = {
+      statements: body.stmts,
+      ...(answer ? { returnValue: answer } : {}),
+    };
+    for (const late of lateWidenedReads(ordered, ctx, world)) {
+      const params = {
+        where,
+        read:
+          late.via.length === 0
+            ? `it reads '${late.aggName}'`
+            : `'${late.via.join(" → ")}' reads '${late.aggName}'`,
+        after: late.after,
+      };
+      diags.push({
+        severity: "error",
+        code: "loom.ignoring-read-after-write",
+        message: late.loop
+          ? diagMessage("loom.ignoring-read-after-write#loop", params)
+          : diagMessage("loom.ignoring-read-after-write", params),
+        source: `${ctx.name}/${name}`,
+        origin: late.at ?? ctx.origin,
+      });
+    }
+  }
 }

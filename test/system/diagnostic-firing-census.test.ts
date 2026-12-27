@@ -1510,29 +1510,6 @@ system S {
     }
   }
 }`,
-  // A read across tenants after the body's first write.
-  "loom.ignoring-read-after-write": `
-system R {
-  user { id: string  tenantId: string }
-  subdomain S {
-    tenancy using Org
-    context C has handlers {
-      aggregate Org { name: string }
-      aggregate Job is tenantOwned { code: string  create(code: string) { code := code } }
-      criterion ByCode(c: string) of Job = this.code == c
-      command Add { c: string }
-      commandHandler Add(cmd: Add): int {
-        let j = Job.create(code: cmd.c)
-        let js = Job.all(ByCode(cmd.c)) ignoring tenantOwned
-        return 1
-      }
-    }
-  }
-}
-language Domain {
-  term Org { plural: Orgs }
-  term Job { plural: Jobs }
-}`,
   // A row read across tenants and written outside a tenant block.
   "loom.cross-tenant-write": `
 system R {

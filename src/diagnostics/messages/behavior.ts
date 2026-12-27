@@ -65,8 +65,7 @@ export const messages = {
     `read first, keep the answer in a \`let\`, then write.`,
   "loom.ignoring-read-after-write#loop": (p: { where: unknown; read: unknown; after: unknown }) =>
     `A second round of the loop in ${p.where} has already written ('${p.after}' in the first) when ` +
-    `${p.read} across tenants.  A read with \`ignoring tenantOwned\` sees committed rows only, so it ` +
-    `comes before the first write: read once before the loop and keep the answer in a \`let\`.`,
+    `${p.read} across tenants.  Such a read sees committed rows only: read once before the loop.`,
   "loom.ignoring-send": (p: { record: unknown }) =>
     `'send ${p.record} { … }' cannot take 'ignoring': the handler that runs is another unit's. ` +
     "Carry the values as fields of the command and write 'ignoring' on that handler's create " +
