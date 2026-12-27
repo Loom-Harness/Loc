@@ -164,7 +164,7 @@ describe("the shapes with no honest emission are refused", () => {
 });
 
 // A required field the parameters leave out is the body's to set, on every path
-// and before anything reads it (`createBodySets`, src/ir/plan/create-body.ts).
+// and before anything reads it (`createBodyEffect`, src/ir/plan/create-body.ts).
 describe("a required field only the create body sets", () => {
   const over = (body: string): string =>
     sys(`who: string
@@ -172,7 +172,10 @@ describe("a required field only the create body sets", () => {
       derived label: string = code + "!"
       function tag(): string = code
       private operation bump() { code := code + "1" }
-      create(who: string, rush: bool) { let fast = rush  ${body} }`);
+      private operation fill(c: string) { code := c }
+      private operation greet() { who := who + "!" }
+      private operation maybe(c: string) { if c == "a" { code := c } }
+      create(who: string, rush: bool, pick: string?) { let fast = rush  let picked = pick  ${body} }`);
 
   it.each([
     ["at the top level", `code := "a"`],
@@ -180,6 +183,12 @@ describe("a required field only the create body sets", () => {
     ["after an early branch", `if rush { code := "a" }  code := "b"`],
     ["before a read", `code := who  let l = label  precondition ok: tag().length > 0`],
     ["before a call", `code := who  bump()`],
+    ["by an operation it calls", `fill(who)  let l = label`],
+    [
+      "in every arm of a match",
+      `match pick { string p => { code := p }  none => { code := "n" } }`,
+    ],
+    ["after a call that does not read it", `greet()  code := "a"`],
   ])("is set %s", async (_at, body) => {
     expect(await codes(over(body))).toEqual([]);
   });
@@ -187,6 +196,7 @@ describe("a required field only the create body sets", () => {
   it.each([
     ["never", `precondition ok: rush`],
     ["in one branch", `if rush { code := "a" }`],
+    ["on some path of an operation it calls", `maybe(who)`],
     ["in one arm", `if rush { code := "a" } else { let x = 1 }`],
   ])("is refused when it is set %s", async (_at, body) => {
     const ds = await codes(over(body));
@@ -250,6 +260,25 @@ describe("a request value the create body replaces", () => {
     ["it restates it", "create(who: string, status: St) { status := status }"],
   ])("is accepted when %s", async (_when, create) => {
     expect(await codes(over(create))).toEqual([]);
+  });
+
+  it.each([
+    ["directly", "who := `n={total}`  total := 5"],
+    ["through a local", `let t = total  total := t + 1`],
+    ["through a function", `let t = twice()  total := 5`],
+  ])("a managed field read %s before the body sets it is refused", async (_how, body) => {
+    const src = sys(`who: string
+      total: int managed
+      function twice(): int = total * 2
+      create(title: string) { let t0 = title  ${body.startsWith("who") ? "" : 'who := "w"'}  ${body} }`);
+    expect((await codes(src)).map((d) => d.code)).toEqual(["loom.create-param-required-omitted"]);
+  });
+
+  it("a managed field the body never sets starts at its type's value", async () => {
+    const src = sys(`who: string
+      total: int managed
+      create(title: string) { let t = title  who := \`n={total}\` }`);
+    expect(await codes(src)).toEqual([]);
   });
 
   it("a field a stamp writes at the save is not the body's to set", async () => {

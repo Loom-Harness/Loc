@@ -26,9 +26,10 @@ system CreateBodyBuilds {
         derived lineCount: int = lines.count
         invariant hasLines: lines.count > 0
 
-        // A step of the body: the row has no line yet when it runs, so only the
-        // end of the create judges `hasLines`.
+        // Called by the create while the order has no line yet: only the end of the
+        // create judges `hasLines`.
         private operation surcharge(by: money) { total := total + by }
+        operation expedite() { speed := Express }
 
         // `buyer` sets its field; `first`, `gift` and `rush` are read by the body.
         // `reference`, `speed` and `total` are required and set here.
@@ -37,7 +38,7 @@ system CreateBodyBuilds {
           reference := "R-" + buyer
           total := money("2.50")
           if rush {
-            speed := Express
+            expedite()
             surcharge(money("5.00"))
           } else {
             speed := Standard

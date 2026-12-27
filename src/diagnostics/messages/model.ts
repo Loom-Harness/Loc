@@ -415,10 +415,9 @@ export const messages = {
     `Add '${p.field}' to the parameters, assign it in the body (\`${p.field} := …\`), give the ` +
     `field an \`= <default>\`, or make it optional (\`${p.field}: T?\`).`,
   "loom.create-param-required-omitted#read-early": (p: { agg: unknown; field: unknown }) =>
-    `Aggregate '${p.agg}': the \`create\` body reads '${p.field}' before it assigns it.  The ` +
-    `field is required and the parameters leave it out, so it has no value until then.  ` +
-    `Assign '${p.field}' first; a derived value, a function or a private operation of the ` +
-    `aggregate counts as a read.`,
+    `Aggregate '${p.agg}': the \`create\` body reads '${p.field}' before it assigns it, itself or ` +
+    `through a derived value, a function or an operation it uses.  The caller does not send the ` +
+    `field, so it has no value until then.  Assign '${p.field}' first.`,
   "loom.create-param-required-omitted#default": (p: { agg: unknown; field: unknown }) =>
     `Aggregate '${p.agg}': the declared \`create(…)\` leaves out '${p.field}', whose default ` +
     `is not a compile-time constant (a literal or an enum member).  A field outside the ` +

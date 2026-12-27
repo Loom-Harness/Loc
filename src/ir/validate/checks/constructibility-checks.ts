@@ -1,6 +1,6 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { forCreateInput, isConstructible } from "../../enrich/wire-projection.js";
-import { createBodySets } from "../../plan/create-body.js";
+import { createBodyEffect } from "../../plan/create-body.js";
 import type { BoundedContextIR, EnrichedAggregateIR, FieldIR } from "../../types/loom-ir.js";
 import { serverInitSeed } from "../../util/server-init-seed.js";
 import { stampedFields } from "../../util/stamped-fields.js";
@@ -87,17 +87,32 @@ export function validateServerInitialisedFields(
     if (!isConstructible(agg)) continue;
     const suppliable = new Set(forCreateInput(agg.fields).map((f) => f.name));
     const stamped = stampedFields(agg);
-    const unassigned = createBodySets(
+    const body = createBodyEffect(
       agg,
       agg.fields.map((f) => f.name),
-    ).unassigned;
+    );
     for (const f of agg.fields) {
       if (suppliable.has(f.name)) continue;
       if (f.access === "token") continue;
       if (f.optional || f.type.kind === "optional") continue;
       if (f.default !== undefined) continue;
       if (stamped.has(f.name)) continue;
-      if (!unassigned.has(f.name)) continue;
+      // The type's own start value is no value of the author's while the body
+      // still means to set the field.
+      if (body.readEarly.has(f.name) && body.targets.has(f.name)) {
+        diags.push({
+          severity: "error",
+          code: "loom.create-param-required-omitted",
+          message: diagMessage("loom.create-param-required-omitted#read-early", {
+            agg: agg.name,
+            field: f.name,
+          }),
+          source: `${ctx.name}/${agg.name}.${f.name}`,
+          origin: f.origin,
+        });
+        continue;
+      }
+      if (!body.unassigned.has(f.name)) continue;
       if (hasLanguageDefinedAbsence(f)) continue;
       diags.push({
         severity: "error",

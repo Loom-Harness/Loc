@@ -5,7 +5,7 @@ import {
   forCreateInput,
   isRequiredCreateInput,
 } from "../../enrich/wire-projection.js";
-import { createBodySets, createBodyTargets, overwrittenInputs } from "../../plan/create-body.js";
+import { createBodyEffect, overwrittenInputs } from "../../plan/create-body.js";
 import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import type {
   BoundedContextIR,
@@ -49,7 +49,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 //      `currentUser.*`, a value-object constructor) — the factory has no
 //      clock, principal or wire-shape carrier to evaluate it with.  Filling
 //      either with the type's zero would be a fabricated value.  A body that
-//      assigns the field on every path gives it one (`createBodySets`).
+//      assigns the field on every path gives it one (`createBodyEffect`).
 //
 // A third shape is a value the client sends and the body then replaces without
 // reading it (`overwrittenInputs`): it is refused rather than dropped without a
@@ -102,7 +102,7 @@ export function validateDeclaredCreateParams(ctx: BoundedContextIR, diags: LoomD
     }
     // An `onCreate` stamp runs at the save, after the body.
     const stamped = stampedFields(agg);
-    for (const field of createBodyTargets(agg)) {
+    for (const field of createBodyEffect(agg, []).targets) {
       if (!stamped.has(field)) continue;
       diags.push({
         severity: "error",
@@ -172,7 +172,7 @@ export function validateDeclaredCreateParams(ctx: BoundedContextIR, diags: LoomD
     const omitted = [...suppliable.values()].filter(
       (f) => !declared.has(f.name) && !factoryCanInitialise(f, stamped),
     );
-    const body = createBodySets(
+    const body = createBodyEffect(
       agg,
       omitted.map((f) => f.name),
     );

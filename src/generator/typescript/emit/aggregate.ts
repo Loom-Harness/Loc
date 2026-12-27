@@ -8,6 +8,7 @@ import {
   hasCreate,
   isRequiredCreateInput,
 } from "../../../ir/enrich/wire-projection.js";
+import { createBodyCallsOperation } from "../../../ir/plan/create-body.js";
 import { aggregateImportedFields } from "../../../ir/plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
 import { invariantBreakIsDefect } from "../../../ir/plan/invariant-answer.js";
@@ -143,6 +144,8 @@ interface EntityShape {
   createBody: StmtIR[];
   /** True when the create body changes the row (`createBodyWrites`). */
   createBodyWrites: boolean;
+  /** True when the create body calls an operation of the aggregate. */
+  createBodyCalls: boolean;
   /** True when the create body reads `currentUser`: the factory and the
    *  private body method then take a trailing `currentUser` argument, as an
    *  operation method does. */
@@ -257,6 +260,7 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
     inputOnlyParams: inputOnlyCreateParams(a),
     createBody: createBodyStatements(a),
     createBodyWrites: createBodyWrites(a).length > 0,
+    createBodyCalls: createBodyCallsOperation(a),
     createUsesUser: createBodyUsesCurrentUser(a),
     contains: a.contains,
     // A field, containment or callable called `inspect` takes the name: the synthesized
@@ -299,6 +303,7 @@ function partShape(p: EntityPartIR, root: AggregateIR): EntityShape {
     inputOnlyParams: [],
     createBody: [],
     createBodyWrites: false,
+    createBodyCalls: false,
     createUsesUser: false,
     contains: p.contains,
     derived: p.derived,
@@ -713,10 +718,6 @@ function renderEntity(
     // A private `patch` operation is a handler's `n.patch(cmd)`
     // (`lower-patch.ts`): called from outside the class, served by no route.
     const visibility = op.visibility === "public" || op.patch ? "public" : "private";
-    // A private operation is a step of the body that calls it, which may leave
-    // the row to be completed by a later step: the caller judges the
-    // invariants, once, at its own end.
-    const judged = visibility === "public";
     const usesUser = operationBodyUsesCurrentUser(op);
     // The authorization gate is the CALLER's job — the handler evaluates it
     // post-load, before this method is entered (op-gates.ts).
@@ -831,7 +832,7 @@ function renderEntity(
       domainFloorCodes: ctx,
       owner: e,
       ...(crossOrg.size > 0 ? { crossOrg } : {}),
-      ...(judged && op.returnType && e.invariants.length > 0
+      ...(op.returnType && e.invariants.length > 0
         ? {
             assertBeforeReturn: assertAfter(op),
             assertReturnType: retType,
@@ -886,7 +887,7 @@ function renderEntity(
     }
     if (body.length > 0) ops.push(body);
     if (e.builtin) ops.push(`    this._runtimeEffect = ${JSON.stringify(op.name)};`);
-    if (judged && !op.returnType) {
+    if (!op.returnType) {
       ops.push(`    ${assertAfter(op)};`);
     }
     ops.push("  }");
@@ -1143,15 +1144,24 @@ function renderEntity(
   // non-constructible aggregate exposes no factory; it is reconstructed
   // only via `_create` (repository hydration).  Suppressed for event-sourced
   // aggregates, which use the event-sourced factory above.
-  // The private method the factory runs the create body through — named clear
-  // of every `_<field>` backing slot, like the invariant helper.
-  const createBodyName = (() => {
-    if (e.createBody.length === 0) return undefined;
+  /** `base`, clear of every `_<field>` backing slot, like the invariant helper. */
+  const clearOfFields = (base: string): string => {
     const taken = new Set(e.fields.map((f) => tsBackingSlot(f.name)));
-    let name = "_createBody";
+    let name = base;
     while (taken.has(name)) name += "_";
     return name;
+  };
+  // The private method the factory runs the create body through.
+  const createBodyName = (() => {
+    if (e.createBody.length === 0) return undefined;
+    return clearOfFields("_createBody");
   })();
+  // An operation the create body calls judges the invariants at its own end,
+  // before the row is whole; this slot holds that check back until the body is
+  // done.  Only a body that calls one needs it.
+  const buildingSlot =
+    e.invariants.length > 0 && e.createBodyCalls ? clearOfFields("_building") : undefined;
+  if (buildingSlot) fieldDecls.push(`  private ${buildingSlot} = false;`);
   const importedInputType =
     importable.size === 0
       ? []
@@ -1214,6 +1224,7 @@ function renderEntity(
           // The create body (`createBodyStatements`) runs against the
           // constructed instance, exactly like an operation body: params as
           // locals, unlisted fields already at their declared defaults.
+          ...(buildingSlot ? [`    inst.${buildingSlot} = true;`] : []),
           ...(createBodyName
             ? [
                 `    inst.${createBodyName}(${[
@@ -1222,6 +1233,7 @@ function renderEntity(
                 ].join(", ")});`,
               ]
             : []),
+          ...(buildingSlot ? [`    inst.${buildingSlot} = false;`] : []),
           ...(e.createBodyWrites
             ? [`    inst.${assertName}(${emitTrace ? '"create"' : ""});`]
             : []),
@@ -1462,6 +1474,7 @@ function renderEntity(
     emitTrace
       ? `  private ${assertName}(__op: string): void {`
       : `  private ${assertName}(): void {`,
+    ...(buildingSlot ? [`    if (this.${buildingSlot}) return;`] : []),
     ...invariants,
     "  }",
     "",

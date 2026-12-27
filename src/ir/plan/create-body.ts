@@ -4,71 +4,167 @@
 // assigns it: the factory builds the row with a placeholder there.  So every
 // path through the body must assign it, and nothing may read it first.
 
-import type { ExprIR, StmtIR } from "../types/loom-ir.js";
+import { typeKey } from "../stdlib/unions.js";
+import type { AggregateIR, ExprIR, StmtIR } from "../types/loom-ir.js";
 import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { type CreateBodyHost, createBodyStatements } from "../util/op-gates.js";
-import { walkExprDeep, walkStmtChildren, walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
+import {
+  walkExprChildren,
+  walkStmtChildren,
+  walkStmtExprsDeep,
+  walkStmtsDeep,
+} from "../util/walk.js";
 
-export interface UnsetFields {
+/** The aggregate members a create body can reach. */
+export type CreateBodyAggregate = CreateBodyHost &
+  Pick<AggregateIR, "operations" | "functions" | "derived">;
+
+export interface CreateBodyEffect {
   /** Fields some path through the body leaves unassigned. */
   unassigned: Set<string>;
   /** Fields the body may read before it assigns them. */
   readEarly: Set<string>;
+  /** Fields the body stores into, on any path. */
+  targets: Set<string>;
+  /** The body calls an operation of the aggregate. */
+  callsOperation: boolean;
 }
 
-/** Judges `unset`, the fields nothing but the body gives a value. */
-export function createBodySets(agg: CreateBodyHost, unset: Iterable<string>): UnsetFields {
-  const readEarly = new Set<string>();
+type VariantMatch = Extract<StmtIR, { kind: "variant-match" }>;
 
-  /** What `e` reads of the row, before the fields in `open` are set.  The whole
-   *  row, a derived value and a member of the aggregate may read any of them. */
-  const read = (e: ExprIR, open: ReadonlySet<string>): void =>
-    walkExprDeep(e, (n) => {
-      if (n.kind === "ref" && n.refKind === "this-prop") {
-        if (open.has(n.name)) readEarly.add(n.name);
-      } else if (
-        n.kind === "this" ||
-        (n.kind === "ref" && (n.refKind === "this-derived" || n.refKind === "helper-fn")) ||
-        (n.kind === "call" && (n.callKind === "function" || n.callKind === "private-operation"))
-      ) {
-        for (const f of open) readEarly.add(f);
-      }
+/** Whether an arm of `m` runs for every value of its subject. */
+function coversSubject(m: VariantMatch): boolean {
+  const t = m.subjectType;
+  const variants =
+    t?.kind === "union"
+      ? t.variants
+      : t?.kind === "optional"
+        ? [t.inner, { kind: "none" as const }]
+        : [];
+  const covered = new Set(m.arms.map((a) => typeKey(a.varType)));
+  return variants.length > 0 && variants.every((v) => covered.has(typeKey(v)));
+}
+
+/** Where `s` stores, and whether it replaces what stands there. */
+function storeOf(s: StmtIR): { segments: readonly string[]; replaces: boolean } | undefined {
+  return s.kind === "assign" || s.kind === "add" || s.kind === "remove"
+    ? { segments: s.target.segments, replaces: s.kind === "assign" }
+    : undefined;
+}
+
+/** The bodies a branching statement may run, one of them; an empty one where it
+ *  may run none. */
+function pathsOf(s: StmtIR): (readonly StmtIR[])[] | undefined {
+  if (s.kind === "if") return [s.thenBody, s.elseBody ?? []];
+  if (s.kind !== "variant-match") return undefined;
+  const arms = s.arms.map((a) => a.body);
+  return s.elseBody || !coversSubject(s) ? [...arms, s.elseBody ?? []] : arms;
+}
+
+/** Whether `body` returns anywhere but in its last statement. */
+function answersEarly(body: readonly StmtIR[]): boolean {
+  let returns = 0;
+  for (const top of body) walkStmtsDeep(top, (s) => (s.kind === "return" ? returns++ : 0));
+  return returns > (body.at(-1)?.kind === "return" ? 1 : 0);
+}
+
+/** Runs the create body over `fields`, which hold no value of the body's yet,
+ *  through every operation, function and derived value it reaches. */
+export function createBodyEffect(
+  agg: CreateBodyAggregate,
+  fields: Iterable<string>,
+): CreateBodyEffect {
+  const readEarly = new Set<string>();
+  const targets = new Set<string>();
+  let callsOperation = false;
+  /** The members being run, so a recursive one is entered once. */
+  const running = new Set<string>();
+
+  const enter = (member: string, run: () => void): void => {
+    if (running.has(member)) return;
+    running.add(member);
+    run();
+    running.delete(member);
+  };
+
+  /** Runs member `name` of the aggregate; answers whether it has one. */
+  const call = (name: string, open: Set<string>): boolean => {
+    const op = agg.operations.find((o) => o.name === name);
+    if (op) {
+      callsOperation = true;
+      enter(`operation ${name}`, () => {
+        if (op.when) read(op.when, open);
+        const after = run(op.statements, open);
+        // One that answers early may stop short of its later assignments.
+        if (!answersEarly(op.statements)) settle(open, after);
+      });
+      return true;
+    }
+    const fn = agg.functions.find((f) => f.name === name);
+    if (!fn) return false;
+    enter(`function ${name}`, () => {
+      if ("expr" in fn.body) read(fn.body.expr, open);
+      else run(fn.body.stmts, open);
     });
+    return true;
+  };
+
+  /** Narrows `open` to `after`, in place. */
+  const settle = (open: Set<string>, after: ReadonlySet<string>): void => {
+    for (const f of [...open]) if (!after.has(f)) open.delete(f);
+  };
+
+  const read = (e: ExprIR, open: Set<string>): void => {
+    if (e.kind === "ref" && e.refKind === "this-prop" && open.has(e.name)) readEarly.add(e.name);
+    // The whole row, handed on: whoever gets it may read any field.
+    if (e.kind === "this") for (const f of open) readEarly.add(f);
+    const ownMember = e.kind === "method-call" && e.receiver.kind === "this";
+    walkExprChildren(e, {
+      expr: (c) => {
+        if (!(ownMember && c === e.receiver)) read(c, open);
+      },
+      // A lambda may run for no element at all.
+      stmt: (s) => void run([s], open),
+    });
+    if (e.kind === "ref" && e.refKind === "this-derived") {
+      const derived = agg.derived.find((d) => d.name === e.name);
+      if (derived) enter(`derived ${e.name}`, () => read(derived.expr, open));
+    }
+    if (e.kind === "call" && (e.callKind === "function" || e.callKind === "private-operation")) {
+      call(e.name, open);
+    }
+    if (ownMember && !call(e.member, open)) for (const f of open) readEarly.add(f);
+  };
 
   /** Runs `body` with `before` still unset; answers what is unset after it. */
-  const run = (body: readonly StmtIR[], before: ReadonlySet<string>): Set<string> => {
+  function run(body: readonly StmtIR[], before: ReadonlySet<string>): Set<string> {
     let open = new Set(before);
     for (const s of body) {
       walkStmtChildren(s, (e) => read(e, open));
-      if (s.kind === "call") for (const f of open) readEarly.add(f);
-      if (s.kind === "assign") {
-        const [field, ...inner] = s.target.segments;
-        if (inner.length === 0) open.delete(field!);
+      if (s.kind === "call") call(s.name, open);
+      const store = storeOf(s);
+      if (store) {
+        const [field, ...inner] = store.segments;
+        targets.add(field!);
+        if (store.replaces && inner.length === 0) open.delete(field!);
         else if (open.has(field!)) readEarly.add(field!);
       }
-      if (s.kind === "if" || s.kind === "variant-match") {
-        const arms = s.kind === "if" ? [s.thenBody] : s.arms.map((a) => a.body);
-        // With no `else`, the statement may do nothing.
-        open = new Set([...arms, s.elseBody ?? []].flatMap((b) => [...run(b, open)]));
+      const paths = pathsOf(s);
+      if (paths) {
+        const at = open;
+        open = new Set(paths.flatMap((b) => [...run(b, at)]));
       }
     }
     return open;
-  };
+  }
 
-  return { unassigned: run(createBodyStatements(agg), new Set(unset)), readEarly };
+  const unassigned = run(createBodyStatements(agg), new Set(fields));
+  return { unassigned, readEarly, targets, callsOperation };
 }
 
-/** The fields the body stores into, on any path. */
-export function createBodyTargets(agg: CreateBodyHost): Set<string> {
-  const out = new Set<string>();
-  for (const top of createBodyStatements(agg)) {
-    walkStmtsDeep(top, (s) => {
-      if (s.kind === "assign" || s.kind === "add" || s.kind === "remove") {
-        out.add(s.target.segments[0]!);
-      }
-    });
-  }
-  return out;
+/** Whether the create body calls an operation of the aggregate. */
+export function createBodyCallsOperation(agg: CreateBodyAggregate): boolean {
+  return createBodyEffect(agg, []).callsOperation;
 }
 
 /** The params the create reads, in its gates or its body, a restatement
@@ -85,8 +181,8 @@ export function createReadParams(agg: CreateBodyHost): Set<string> {
 
 /** The fields of `inputs` whose request value the body throws away: it assigns
  *  them on every path, and neither it nor a gate reads what the caller sent. */
-export function overwrittenInputs(agg: CreateBodyHost, inputs: readonly string[]): string[] {
-  const { unassigned, readEarly } = createBodySets(agg, inputs);
+export function overwrittenInputs(agg: CreateBodyAggregate, inputs: readonly string[]): string[] {
+  const { unassigned, readEarly } = createBodyEffect(agg, inputs);
   const read = createReadParams(agg);
   return inputs.filter((f) => !unassigned.has(f) && !readEarly.has(f) && !read.has(f));
 }
