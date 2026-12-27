@@ -51,6 +51,8 @@ export function readsEveryRow(body: ExprIR, param: string): boolean {
       const rows = named(e, "rows");
       if (rows) ofOnePage.add(rows);
     }
+    // A nested view may bind the same name to its own read.
+    if (e.kind === "lambda" && e.param === param) walkExprDeep(e.body, (c) => ofOnePage.add(c));
     if (e.kind === "ref" && e.name === param && !ofOnePage.has(e)) found = true;
   });
   return found;
