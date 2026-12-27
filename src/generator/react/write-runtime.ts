@@ -18,6 +18,9 @@ import {
 /** Where the app keeps what its server does with a repeated write. */
 export const DRAFT_PARAMS_PATH = "src/platform/draft.params.ts";
 
+/** The draft, as the generated `src/lib/write.ts` imports it. */
+const DRAFT_MODULE = "../platform/draft";
+
 /** `draft.params.ts`: a key is repeated for half the time the server keeps it. */
 export function draftParamsTs(dedupesRequests: boolean): string {
   const hours = dedupesRequests ? IDEMPOTENCY_KEY_TTL_HOURS / 2 : 0;
@@ -43,10 +46,10 @@ export const WRITE_PATH = "src/lib/write.ts";
 export const WRITE_TS = `// Auto-generated.  Do not edit by hand.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { type Draft, openDraft, type SendWrite, type WriteTarget } from "../platform/draft";
+import { type Draft, openDraft, type SendWrite, type WriteTarget } from "${DRAFT_MODULE}";
 import { showRefusalToast } from "./refusal-toast";
 
-export { EarlierSave } from "../platform/draft";
+export { EarlierSave } from "${DRAFT_MODULE}";
 
 export interface Write<I, O> {
   /** A new draft, for a form: from when it opens until it closes. */

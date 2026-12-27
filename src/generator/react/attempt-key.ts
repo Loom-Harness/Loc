@@ -4,6 +4,9 @@
 // under a fresh key.  Either key is chosen before `request` runs, so the retry
 // after a session refresh repeats it.
 
+/** The key's module, as the generated `src/api/client.ts` imports it. */
+const ATTEMPT_KEY_MODULE = "../platform/attempt-key";
+
 const SEND = `
   send: (method: string, path: string, body: unknown, headers?: Record<string, string>) =>
     request(path, {
@@ -19,7 +22,7 @@ export function withAttemptKeys(client: string, send = false): string {
   const edits: ReadonlyArray<readonly [string, string]> = [
     [
       'import { getLogger } from "../logger";',
-      'import { getLogger } from "../logger";\nimport { ATTEMPT_KEY, attemptKey } from "../platform/attempt-key";',
+      `import { getLogger } from "../logger";\nimport { ATTEMPT_KEY, attemptKey } from "${ATTEMPT_KEY_MODULE}";`,
     ],
     [
       'request(path, { method: "POST", body: JSON.stringify(body ?? {}), headers }),',
