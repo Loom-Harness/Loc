@@ -27,17 +27,18 @@
 // failure, so recovery has to clear it too") — so a nightly failure could hold
 // the `ci-red` issue SHUT while never being able to open it.
 //
-// `workflow_run.workflows` takes literal names (no expressions, no globs), so
-// the list has to be spelled out in the YAML; this test is what keeps that
-// spelling honest. Adding a main gate without alarming on it now fails the
-// fast suite, in the same audit→gate ratchet `merge-queue-readiness.test.ts`
-// applies to the merge queue.
+// `workflow_run.workflows` takes glob patterns, and one entry per gate keeps the
+// list readable, so it is spelled out in the YAML with special characters escaped;
+// this test is what keeps that spelling honest. Adding a main gate without alarming
+// on it now fails the fast suite, in the same audit→gate ratchet
+// `merge-queue-readiness.test.ts` applies to the merge queue.
 
 import { readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { UNWATCHED } from "../../scripts/ci-red-alarm.mjs";
+import { nameOfPattern } from "../_helpers/workflow-name-pattern.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const workflowsDir = path.resolve(here, "../../.github/workflows");
@@ -131,7 +132,8 @@ function watchlist(source: string): string[] {
   for (const line of lines.slice(start + 1)) {
     const m = line.match(/^ {6}- (.+)$/);
     if (!m) break;
-    out.push(stripQuotes(m[1].trim()));
+    // A double-quoted YAML string: `\\\\` is one backslash.
+    out.push(nameOfPattern(stripQuotes(m[1].trim()).replaceAll("\\\\", "\\")));
   }
   return out;
 }
