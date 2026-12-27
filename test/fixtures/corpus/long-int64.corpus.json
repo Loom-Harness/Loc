@@ -11,5 +11,16 @@
     "python",
     "vanilla"
   ],
-  "note": "A `long` on the wire is a decimal string, which the frozen backends do not render (`loom.target-frozen-unsupported`)."
+  "note": "A `long` on the wire is a decimal string, which the frozen backends do not render (`loom.target-frozen-unsupported`).",
+  "typing": {
+    "ir-differs": {
+      "n": 2,
+      "why": "two empty list literals (`[]`): the pass types their element never, the IR's empty list carries the string placeholder"
+    },
+    "unknown{no-rule}": {
+      "n": 1,
+      "why": "the seed row (`Archive`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
 }
