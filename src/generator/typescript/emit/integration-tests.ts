@@ -44,13 +44,7 @@ import { refType, tsNamed } from "../../_imports/ts.js";
 import { coerceTestArgs, testRepoReadParams } from "../../_test/arg-coercion.js";
 import { renderTestPrincipal } from "../../_test/principal-target.js";
 import { gateNames } from "../gates-builder.js";
-import {
-  aggregateGatesModule,
-  barrel,
-  NODE_FILES,
-  NODE_MODULES,
-  repositoryModule,
-} from "../layout.js";
+import { aggregateGatesModule, NODE_FILES, NODE_MODULES, repositoryModule } from "../layout.js";
 import { openOnWork, repositoryRef } from "../open-repository.js";
 import { renderModuleExpr } from "../render-module-expr.js";
 import { T } from "../ts-symbols.js";
@@ -390,7 +384,6 @@ function renderTest(
 
 /** What the suite's database is spelled as on one persistence adapter. */
 interface DatabaseLines {
-  readonly imports: string[];
   /** The connection the tests share. */
   readonly connection: string;
   /** The body of `beforeAll`: connect to `url`, then migrate. */
@@ -403,14 +396,13 @@ function drizzleLines(migrator: string | undefined): DatabaseLines {
   const migrate = ref(tsNamed(migrator ?? "drizzle-orm/node-postgres/migrator", "migrate"));
   const Pool = tsNamed("pg", "Pool");
   return {
-    imports: [`import * as schema from "${barrel("schema")}";`],
     connection: `let pool: ${refType(Pool)};`,
     connect: (url) => [
       `pool = new ${ref(Pool)}({ connectionString: ${url} });`,
-      `await ${migrate}(${T.drizzle}(pool, { schema }), { migrationsFolder: "./${NODE_FILES.migrations}" });`,
+      `await ${migrate}(${T.drizzle}(pool, { schema: ${T.schema} }), { migrationsFolder: "./${NODE_FILES.migrations}" });`,
     ],
     isolated: (wire) => [
-      `  const db = ${T.drizzle}(pool, { schema });`,
+      `  const db = ${T.drizzle}(pool, { schema: ${T.schema} });`,
       "  await db",
       "    .transaction(async (tx) => {",
       "      const scoped = tx as unknown as typeof db;",
@@ -429,7 +421,6 @@ function drizzleLines(migrator: string | undefined): DatabaseLines {
  *  refuses to without one, so it is imported once the suite's is set. */
 function mikroLines(migrator: string | undefined): DatabaseLines {
   return {
-    imports: [],
     connection: `let orm: ${refType(tsNamed("@mikro-orm/postgresql", "MikroORM"))};`,
     connect: (url) => [
       `process.env.DATABASE_URL = ${url};`,
@@ -512,7 +503,6 @@ export function renderContextIntegrationTest(
   const lines: string[] = [
     "// Auto-generated.  Do not edit by hand.",
     'import { describe, it, expect, beforeAll } from "vitest";',
-    ...database.imports,
     ...TEST_BODY_SLOTS,
   ];
   if (uses.rejection || uses.gate || uses.value) lines.push(...domainRejectionPrelude(uses, true));
