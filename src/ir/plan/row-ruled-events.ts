@@ -81,10 +81,9 @@ export function gatedRaiser(
 ): PolicyReadGateIR | undefined {
   let gate: PolicyReadGateIR | undefined;
   for (const ctx of contexts) {
-    const bodies = [...ctx.commandHandlers.map((h) => h.statements)];
     if (
       ctx.workflows.some((w) => raisedByWorkflow(w).has(event)) ||
-      bodies.some((b) => workflowEmits(b).some((e) => e.eventName === event))
+      raisedByHandlers(ctx).has(event)
     )
       return undefined;
     for (const agg of ctx.aggregates) {
@@ -95,6 +94,14 @@ export function gatedRaiser(
     }
   }
   return gate;
+}
+
+/** The events the command handlers of `ctx` raise themselves.  No row stands behind
+ *  such an event, so no read gate says who may hear of it. */
+export function raisedByHandlers(ctx: BoundedContextIR): Set<string> {
+  return new Set(
+    ctx.commandHandlers.flatMap((h) => workflowEmits(h.statements).map((e) => e.eventName)),
+  );
 }
 
 /** The events a workflow raises, from any of its bodies. */

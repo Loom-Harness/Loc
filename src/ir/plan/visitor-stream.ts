@@ -4,9 +4,10 @@
 //
 // A visitor may only learn of what it could read on a `requires true` route: an
 // event or a completion notice whose every source reads under `requires true`,
-// holds no tenant's rows and has no row rule.  It arrives as a notice, never
-// with its payload: the type and the ids of those sources, so a page refetches
-// through the public read.
+// holds no tenant's rows and has no row rule.  An event a command handler raises
+// itself has no such source, so no visitor receives it, whatever else raises it.
+// The rest arrives as a notice, never with its payload: the type and the ids of
+// those sources, so a page refetches through the public read.
 // ---------------------------------------------------------------------------
 
 import { noticeType } from "../../util/read-model-notice.js";
@@ -21,7 +22,12 @@ import {
   workflowNoticeGates,
   workflowNotices,
 } from "./read-model-notices.js";
-import { raisedBy, raisedByWorkflow, readIsRowRuled } from "./row-ruled-events.js";
+import {
+  raisedBy,
+  raisedByHandlers,
+  raisedByWorkflow,
+  readIsRowRuled,
+} from "./row-ruled-events.js";
 
 /** Each stream type a visitor receives, with the members of its frame the
  *  visitor is sent beside `type`. */
@@ -45,9 +51,10 @@ export function visitorStreamTypes(
   );
   // A tenant's event goes to its room, which a visitor never joins.
   const { tenantEventTypes } = realtimeRoomPlan(ctx, sys);
+  const fromHandlers = raisedByHandlers(ctx);
   for (const type of realtimeEventTypes(ctx)) {
     const event = ctx.events.find((e) => e.name === type);
-    if (!event || tenantEventTypes.has(type)) continue;
+    if (!event || tenantEventTypes.has(type) || fromHandlers.has(type)) continue;
     const sources = [
       ...ctx.aggregates
         .filter((a) => raisedBy(a).has(type))

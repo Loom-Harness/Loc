@@ -3017,9 +3017,12 @@ the list above never look at a token; on a `requires true` route the request dec
 | a token that is expired, forged or for another audience | 401 |
 | a token, while the identity provider cannot be reached | 503 |
 
-So a handler there may read `currentUser` once it has tested it; a read nothing
-tested is refused, the key of its `rateLimited(…, by: …)` included, and so is any read in a row filter, an operation body, an
-`observe` block or a server default (`loom.currentuser-not-in-request-scope`):
+So a handler there may read `currentUser` once it has tested it. A read nothing
+tested is refused, and so is any read in a row filter, an operation body, an
+`observe` block or a server default (`loom.currentuser-not-in-request-scope`).
+The key of `rateLimited(…, by: …)` is read ahead of the body, so it needs a test of
+its own (`by: currentUser != null ? currentUser.id : q.name`); what nobody sends
+is counted apart from the members:
 
 ```ddd
 queryHandler SayHello(q: Hello): HelloAnswer requires true {
@@ -3029,7 +3032,7 @@ queryHandler SayHello(q: Hello): HelloAnswer requires true {
 
 ```ts
 // board/dispatch.ts
-const currentUser = (caller ?? null) as User | null;
+const currentUser = (__work.caller.user ?? null) as User | null;
 return helloAnswerWire({ text: currentUser !== null ? currentUser.name : q.greeting });
 ```
 

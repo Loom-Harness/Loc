@@ -119,6 +119,7 @@ async function run(mod) {
     browsers.push(agent, clerk, visitor);
     const listing = await post("/api/listings", { title: "Room 4" });
     await post(`/api/listings/${listing.id}/retitle`);
+    await post("/api/praise", { listing: listing.id });
     const order = await post("/api/orders", { code: "O-1" });
     await post(`/api/orders/${order.id}/place`);
     await post("/api/workflows/review", { orderId: order.id });
@@ -174,8 +175,8 @@ async function run(mod) {
       { visitor: visitor.state },
     );
     check(
-      "a visitor hears of nothing else",
-      Object.keys(visitor.state.seen).join() === "ListingChanged",
+      "a visitor hears of nothing else, an event a gated handler raises included",
+      agent.state.seen.ListingPraised === 1 && Object.keys(visitor.state.seen).join() === "ListingChanged",
       { visitor: visitor.state },
     );
     check(
