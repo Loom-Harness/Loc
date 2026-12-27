@@ -135,11 +135,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dry = args.includes("--dry-run");
   for (const file of args.filter((a) => !a.startsWith("--"))) {
     const text = fs.readFileSync(file, "utf8");
-    const next = rewrite(file, text, (at) => {
-      process.exitCode = 2;
-      console.log(`    ${text.slice(0, at).split("\\n").length}: read as the old form`);
-    });
+    const listed = [];
+    const next = rewrite(file, text, (at) => listed.push(text.slice(0, at).split("\n").length));
     if (next !== text && !dry) fs.writeFileSync(file, next);
     console.log(`${next === text ? "same" : "write"} ${file}`);
+    for (const line of listed) console.log(`    ${line}: read as the old form`);
+    if (listed.length > 0) process.exitCode = 2;
   }
 }

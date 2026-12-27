@@ -75,6 +75,26 @@ immutable slug: string sensitive(pii) of this = "" check slug != ""`),
     expect(r.messages).toContain("Write 'internal total: …'");
   });
 
+  it("holds across a comment, and for `private operation`", async () => {
+    const field = await read(model("internal // why\nnote: string"));
+    expect(field.codes).toEqual(["loom.field-access-line"]);
+    const operation = await read(model("private\noperation go() { }"));
+    expect(operation.codes).toEqual(["loom.field-access-line"]);
+    expect(operation.messages).toContain("Write 'private operation go(…)'");
+  });
+
+  it("asks nothing of a member a macro wrote", async () => {
+    const src = `system S { subdomain D { context C {
+      aggregate A is timestamped, softDeletable, optimisticallyConcurrent has crud { note: string }
+    } } }`;
+    const { model: tree, codes } = await read(src);
+    const written = [...AstUtils.streamAllContents(tree)]
+      .filter(isProperty)
+      .filter((p) => p.access);
+    expect(written.length).toBeGreaterThan(2);
+    expect(codes).not.toContain("loom.field-access-line");
+  });
+
   it("prints first, with a long rule on a line of its own", async () => {
     const src = model(`immutable cost: money provenanced = 1 mask unless currentUser.role == hr
 immutable username: string check usernameIs3To250: username.length >= 3 && username.length <= 250`);
