@@ -57,6 +57,7 @@ describe("node kit: a fetch for an address a user gave", () => {
       "100.64.0.1",
       "127.0.0.1",
       "127.8.8.8",
+      "168.63.129.16",
       "169.254.169.254",
       "172.16.0.1",
       "172.31.255.255",
@@ -88,6 +89,7 @@ describe("node kit: a fetch for an address a user gave", () => {
     ])
       expect(isPublicAddress(a), a).toBe(false);
     for (const a of [
+      "168.63.129.17",
       "1.1.1.1",
       "8.8.8.8",
       "100.63.255.255",

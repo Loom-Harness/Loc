@@ -59,6 +59,7 @@ for (const [range, bits] of [
   ["10.0.0.0", 8],
   ["100.64.0.0", 10], // carrier-grade NAT, which some clouds use inside
   ["127.0.0.0", 8],
+  ["168.63.129.16", 32], // Azure's host address, in a public range but reached from every VM
   ["169.254.0.0", 16], // link-local, the cloud metadata address among them
   ["172.16.0.0", 12],
   ["192.0.0.0", 24],
