@@ -1283,7 +1283,7 @@ Every entry writes one structured `tenant-override` log line (provider, value, s
 | `with currentTenant` in a system with no tenancy | `loom.with-tenant-without-tenancy` |
 | `with currentTenant` in a deployable that does not host the tenant registry | `loom.tenancy-registry-remote-unsupported` |
 | The value is not a tenant id | `loom.with-tenant-value` |
-| The block replaces a tenant the frame has (warning) | `loom.with-tenant-override` |
+| The block replaces a tenant the frame has (warning); where the caller names the tenant, the message says which gate holds there | `loom.with-tenant-override` |
 | `with` on a frozen backend | `loom.target-frozen-unsupported` |
 
 ### Tenant-less bodies

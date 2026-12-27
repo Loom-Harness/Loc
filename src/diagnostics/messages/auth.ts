@@ -575,4 +575,16 @@ export const messages = {
     `\`with currentTenant = …\` in ${p.body}: the frame already has a tenant, and the block ` +
     "replaces it.  An explicit, audited escape hatch (every entry writes a `tenant-override` line " +
     "naming provider, value, site and `causedBy`).",
+  "loom.with-tenant-override#from-request": (p: { body: unknown; membership: unknown }) =>
+    `\`with currentTenant = …\` in ${p.body} takes its tenant from the request: any caller who ` +
+    "reaches the block can name any open tenant, one they do not belong to included.  A gate " +
+    "outside the block does not prevent it: it is judged with the caller's role and permissions " +
+    "in the tenant the request works in.  " +
+    (p.membership
+      ? "Write a gate on the role or a permission inside the block " +
+        "(`with currentTenant = t { requires currentUser.role == …  … }`): there it is judged by " +
+        "the caller's membership in the tenant named, and refuses who has none."
+      : "This system declares no `membership using`, so a gate inside the block sees the same " +
+        "role: check the value against the tenants the caller may name before the block.") +
+    "  Every entry writes a `tenant-override` audit line.",
 } satisfies Record<string, MessageEntry>;
