@@ -107,7 +107,8 @@ describe("the sweep's cells", () => {
       [...CELLS].reverse().map((c) => [c.id.replace(/\.\w+\.\w+$/, ""), c] as const),
     ).values(),
   ];
-  it("parse, and a string in each position generates", async () => {
+  // 12 to 30 s on a runner, by what runs beside it.
+  it("parse, and a string in each position generates", { timeout: 120_000 }, async () => {
     for (const cell of firstOfEach) {
       if (groupsOf(KNOWN_FAILURES, cell.id).length > 0) continue;
       const g = await generate(cell.source);
