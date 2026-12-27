@@ -984,10 +984,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
             handler: handler.name,
           },
           rowScopes: aggregateRouteTargets(ctx.name, agg.name, routeShape(action.kind)),
-          checks: [
-            ...probeReadGates.map((gate): LadderCheck => ({ step: "read", gate })),
-            ...operationEntryLadder(ref, agg, ctx),
-          ],
+          checks: readFirst(probeReadGates, operationEntryLadder(ref, agg, ctx)),
           maskPoints:
             action.kind === "create"
               ? []
@@ -1231,6 +1228,20 @@ function addressedWriteReadGate(
 ): RequiresStmtIR | undefined {
   if (!agg || (op.kind !== "operation" && op.kind !== "destroy")) return undefined;
   return addressedReadGate(ctx, agg.name);
+}
+
+/** `checks` behind the read gates of the row they are about: the gates, the load, then
+ *  the rest (`READ_FIRST_GATE_ORDER`). */
+function readFirst(
+  gates: readonly RequiresStmtIR[],
+  checks: readonly LadderCheck[],
+): readonly LadderCheck[] {
+  if (gates.length === 0) return checks;
+  return [
+    ...gates.map((gate): LadderCheck => ({ step: "read", gate })),
+    ...checks.filter((c) => c.step === "load"),
+    ...checks.filter((c) => c.step !== "load"),
+  ];
 }
 
 /** The ladder a derived aggregate route renders, by its kind. */
