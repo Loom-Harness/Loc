@@ -13,7 +13,7 @@ import {
   isUi,
   type Model,
 } from "../generated/ast.js";
-import { resolvePageLink } from "../page-link.js";
+import { isLinkPosition, pageLinkShape, resolvePageLink } from "../page-link.js";
 import { modelContents } from "./model-contents.js";
 
 /** A suggestion longer than this is left to the quick fix. */
@@ -28,6 +28,9 @@ export function checkPageElements(model: Model, accept: ValidationAcceptor): voi
     if (!AstUtils.getContainerOfType(node, (n) => isUi(n) || isComponent(n))) continue;
     // `to: Chart()` is a link to a page that shares an element's name.
     if (resolvePageLink(node)) continue;
+    // `to: Chart()` with no such page: the link is refused (`loom.link-unknown-page`).
+    if (isLinkPosition(node) && pageLinkShape(node) && AstUtils.getContainerOfType(node, isUi))
+      continue;
     const inner = call.$cstNode?.text.slice(1, -1).trim();
     const braces = inner ? `${name} { ${inner} }` : `${name} {}`;
     accept(

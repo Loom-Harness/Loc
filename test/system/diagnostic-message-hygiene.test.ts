@@ -114,7 +114,6 @@ const DEAD_PARAM_DEBT: { why: string; params: string[] }[] = [
       "loom.unknown-page-element :: where",
       "loom.unresolved-action-ref#call-references-no-sibling :: where",
       "loom.unresolved-action-ref#references-which-is-not :: where",
-      "loom.unresolved-page-ref :: where",
     ],
   },
   {

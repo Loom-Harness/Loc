@@ -55,7 +55,7 @@ const BODY_PROPERTIES = new Set([
 
 /** Files that still read bodies off the owners, with how many reads each. */
 const LEFT_TO_MIGRATE: Readonly<Record<string, number>> = {
-  "src/ir/validate/checks/api-checks.ts": 2,
+  "src/ir/validate/checks/api-checks.ts": 1,
   "src/ir/validate/checks/backend-syntax-checks.ts": 3,
   "src/ir/validate/checks/capability-checks.ts": 2,
   "src/ir/validate/checks/context-filter-checks.ts": 4,

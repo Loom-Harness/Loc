@@ -96,7 +96,7 @@ export function useCreateProduct() {
       const response = await api.post(`/products`, input);
       return z.object({ id: z.string() }).parse(response);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["products"] }),
+    onSuccess: () => void queryClient.invalidateQueries(),
   });
 }
 
@@ -106,7 +106,7 @@ export function useDeleteProduct() {
     mutationFn: async (id: string) => {
       await api.delete(`/products/${pathSegment(id)}`);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["products"] }),
+    onSuccess: () => void queryClient.invalidateQueries(),
   });
 }
 
@@ -117,9 +117,6 @@ export function useUpdateProduct(id: string) {
       const loaded = queryClient.getQueryData<ProductResponse>(["products", id]);
       await api.post(`/products/${pathSegment(id)}/update`, input, ifMatch(loaded?.rowVersion));
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["products", id] });
-      queryClient.invalidateQueries({ queryKey: ["products"] });
-    },
+    onSuccess: () => void queryClient.invalidateQueries(),
   });
 }

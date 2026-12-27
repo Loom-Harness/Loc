@@ -48,6 +48,7 @@ import { chromiumLaunchOptions, playwrightFallbackArgs } from "./browser-fallbac
 import { copyLocales, localesBeside } from "./case-source.mjs";
 import { pagePerPathProbe } from "./page-per-path-ui.mjs";
 import { createRowsProbe } from "./create-rows-ui.mjs";
+import { reopenedDialogProbe } from "./reopened-dialog-ui.mjs";
 import { uploadTimeProbe } from "./upload-time-ui.mjs";
 import {
   driveAddRider,
@@ -504,6 +505,25 @@ async function pagePerPathUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "reopened-dialog"` — the operation dialogs of
+ *  `reopened-dialog-ui.ddd`, opened more than once on one page. */
+async function reopenedDialogUiProbe(origin) {
+  const name = "reopened-dialog probe: a dialog opens on the record as it is now";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], {
+    cwd: HERE,
+    stdio: "pipe",
+  });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await reopenedDialogProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 /** `textProbe: "visitor"` — what a German visitor reads when a record is
  *  missing, the server is down or a write is refused (`visitor-ui.mjs`). */
 async function visitorUiProbe(origin) {
@@ -838,6 +858,16 @@ async function runCase(c) {
           await pagePerPathUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "page-per-path probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "reopened-dialog") {
+        results.push(
+          await reopenedDialogUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "reopened-dialog probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),
