@@ -72,7 +72,7 @@ async function genPage(
  *  through a named `action`, the only form that may carry an effect
  *  (`loom.effect-in-lambda`).  Returns the body; `writesArrayAction` is its
  *  matching `action` declaration. */
-const writesArray = (): string => `Stack { Button("pick", onClick: pick) }`;
+const writesArray = (): string => `Stack { Button { "pick", onClick: pick } }`;
 const writesArrayAction = (field: string, lit: string): string =>
   `action pick() { ${field} := ${lit} }`;
 
@@ -104,7 +104,7 @@ describe("array-typed page state — React", () => {
   it("leaves scalar state untouched", async () => {
     const page = await genPage(
       `state { note: string = "hi"  n: int }`,
-      `Stack { Text { note }, Button("inc", onClick: inc) }`,
+      `Stack { Text { note }, Button { "inc", onClick: inc } }`,
       "react",
       `action inc() { n := n + 1 }`,
     );

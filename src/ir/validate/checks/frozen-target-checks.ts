@@ -112,6 +112,7 @@ import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { forApiRead, isNeverRead } from "../../util/wire-access.js";
 import { commandCreateEntryResult, commandStarts } from "../../util/workflow-command-route.js";
+import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { foreignExists, guardedOpCalls } from "./exists-checks.js";
 import type { ConstructUse } from "./target-capability-checks.js";
@@ -609,7 +610,9 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           (h) =>
             routedPagedRun(h) &&
             h.params.some((p) =>
-              requestRecordFor(p.type, ctx)?.fields.some((f) => pagingControls(h).includes(f.name)),
+              requestRecordFor(p.type, ctx)?.fields.some((f) =>
+                pagingControls(h).some((c) => c === f.name),
+              ),
             ),
         )
         .map((h) => ({
@@ -1439,7 +1442,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
               if (own && !patched.some((a) => a.unsent)) return;
               // A private patch operation is the author's `n.patch(cmd)`.
               const call = record && st.op === `patch${upperFirst(record.name)}` ? "patch" : st.op;
-              uses.push({ what: `'${name}' \`${st.target}.${call}(…)\``, source });
+              uses.push({ what: `'${name}' \`${writtenName(st)}.${call}(…)\``, source });
             });
           }
         }
@@ -1477,7 +1480,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "a `for` over every tenant",
     backend: (ctx) =>
       tenantLoopsOf(ctx).map(({ loop, source }) => ({
-        what: `'for ${loop.var} in ${loop.varAggName}.all()' in ${source}`,
+        what: `'for ${writtenName(loop)} in ${loop.varAggName}.all()' in ${source}`,
         source,
         origin: loop.origin,
       })),

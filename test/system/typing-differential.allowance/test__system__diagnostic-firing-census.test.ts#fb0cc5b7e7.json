@@ -1,0 +1,5 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#fb0cc5b7e7 :: nobody-knows": {"n": 2, "why": "a page that reads `orders`, a name nothing declares, to be refused; its row lambda has no rows to take a type from"},
+  "test/system/diagnostic-firing-census.test.ts#fb0cc5b7e7 :: unknown{contextual-lambda}": {"n": 1, "why": "a page that reads `orders`, a name nothing declares, to be refused; its row lambda has no rows to take a type from"},
+  "test/system/diagnostic-firing-census.test.ts#fb0cc5b7e7 :: unknown{unresolved-name}": {"n": 1, "why": "a page that reads `orders`, a name nothing declares, to be refused; its row lambda has no rows to take a type from"}
+}

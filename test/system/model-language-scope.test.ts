@@ -169,9 +169,13 @@ const UNSCOPED: Record<string, string> = {
   "src/api/evolve.ts diffModels": "derives nothing itself: `evolveSystem` scopes each side",
   "src/api/migrate.ts migrationStatusModels": "delegates to `migrationStatus`",
   "src/api/migrate.ts recordMigrationModels": "delegates to `recordPendingMigrations`",
+  "src/system/chain-order.ts migrationsForDeployable": "picks recorded generations by chain name",
+  "src/system/chain-order.ts refuseUnorderedChains":
+    "reads recorded steps, whose names are settled",
   "src/system/deployable-view.ts systemForSchema": "copies the system and marks audited members",
   "src/system/deployable-view.ts viewForEmission":
     "rewrites authorization predicates, which spell no plural",
+  "src/system/give-up-report.ts unrenderedIn": "reads page paths lowering already wrote",
   "src/system/i18n-catalog.ts buildMessageCatalog": "keys and texts carry names as written",
   "src/system/i18n-catalog.ts renderMessageCatalog": "keys and texts carry names as written",
   "src/system/i18n-catalog.ts buildMessageSites": "keys and texts carry names as written",

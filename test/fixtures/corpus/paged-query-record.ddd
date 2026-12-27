@@ -1,5 +1,6 @@
 // A paged query handler whose `query` record declares the paging fields
-// (ruling 295): they are the route's own `page` / `pageSize` / `sort` / `dir`,
+// (ruling 295): they are the route's own `page` / `pageSize` / `sort` / `dir` (a model
+// writes the last two `sortKey` / `sortDir`),
 // so a request carries each once, the paged read takes them, and one that
 // leaves them off gets the first page.
 //
@@ -14,7 +15,7 @@ system PagedQueryRecord {
       }
       criterion Above(min: int) of Order = rank > min
 
-      query BigOrders { min: int  page: int  pageSize: int  sort: string?  dir: string? }
+      query BigOrders { min: int  page: int  pageSize: int  sortKey: string?  sortDir: string? }
       queryHandler BigOrders(q: BigOrders): Order paged {
         let r = Order.all(Above(q.min))
         return r

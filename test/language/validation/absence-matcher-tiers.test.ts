@@ -60,13 +60,13 @@ ${opts.unitBody}
     }
   }
 
-  ui WebApp has scaffold(subdomains: [D], api: [TicketApi]) { }
+  ui WebApp has pages(of: [TicketApi]), home { }
   api TicketApi has routes(of: D)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
 
   deployable api { platform: node, contexts: [C], dataSources: [cState], serves: TicketApi, port: 3000 }
-  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp { TicketApi: api }, port: 3001 }
+  deployable webApp { platform: web design: shadcn, targets: api, ui: WebApp { TicketApi: api }, port: 3001 }
 ${
   opts.e2eTest
     ? `

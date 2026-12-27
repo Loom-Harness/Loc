@@ -471,20 +471,11 @@ function recordUnresolved(node: AstNode, cause: string): TypeIR {
 /** The type the single typing pass recorded for `node` — a postfix suffix (the
  *  receiver type AFTER it), an assignment target, or any expression — copied
  *  into the IR.  Lowering infers nothing itself: it reads the pass's answer
- *  and nothing else.  A ui element keeps the IR's representation (design
- *  §D7): the `entity{<primitive>}` marker a builder always carried, and a
- *  `match` the type of its first arm.  A node the pass left `unknown` (or never
- *  reached) is recorded, and the model it sits in fails validation. */
+ *  and nothing else.  A node the pass left `unknown` (or never reached) is
+ *  recorded, and the model it sits in fails validation. */
 export function passType(node: AstNode | undefined, env?: Env): TypeIR {
   if (!node) return UNRESOLVED_PLACEHOLDER;
   const t = passSynth(node, env);
-  if (t?.kind === "slot") {
-    if (isBuilderCall(node)) return { kind: "entity", name: node.type, declKind: "synthetic" };
-    if (isMatchExpr(node)) {
-      const first = node.arms[0]?.value ?? node.varArms[0]?.value ?? node.elseExpr;
-      return first ? passType(first, env) : UNRESOLVED_PLACEHOLDER;
-    }
-  }
   if (!t) return recordUnresolved(node, "unreached");
   // `not-a-value` is a declaration's NAME read where a chain starts
   // (`Orders` in `Orders.getById(…)`): no value, nothing to type.
@@ -2948,7 +2939,8 @@ function uiEnumOwnersFor(name: string, node: AstNode | undefined): readonly stri
   const local = (root ? uiEnumIndexFor(root).get(name) : undefined) ?? [];
   if (local.length > 0) return local;
   const ambient = findAmbientEnumForValue(name)?.name;
-  return ambient ? [ambient] : [];
+  // A built-in enum (`Currency`) is declared in no model file.
+  return ambient ? [ambient] : projectEnumOwnersFor(name);
 }
 
 // ── Contextual resolution of a bare enum value (F-022) ────────────────────
@@ -3538,7 +3530,13 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   const handlerParam = local?.type.kind === "action" && env.actions?.has(name) === true;
   if (local && !handlerParam) {
     const refKind = local.kind;
-    return { kind: "ref", name, refKind, type: local.type };
+    return {
+      kind: "ref",
+      name: local.irName ?? name,
+      refKind,
+      type: local.type,
+      ...(local.written === undefined ? {} : { written: local.written }),
+    };
   }
   // Ambient resource handle (`files`, `jobs`, …) — a `resource X { for:
   // <thisCtx>, … }` declaration in scope, unless an inner name shadows it

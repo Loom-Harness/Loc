@@ -41,6 +41,9 @@
    `border-input`, `rounded-md`, `ring-ring`, … all resolve through
    these. */
 @theme inline {
+{{#if fontFamily}}
+  --font-sans: {{{fontFamily}}};
+{{/if}}
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-card: hsl(var(--card));

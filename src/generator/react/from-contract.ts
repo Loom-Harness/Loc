@@ -1,5 +1,6 @@
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { FrontendHost } from "../../ir/contract/host.js";
+import { gridRouteRead } from "../../ir/plan/grid-read.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
 import { replacesShell } from "../../ir/plan/page-frame.js";
 import { type ExprIR, type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
@@ -736,7 +737,7 @@ export function generateReactFromContract(
     out.set("src/lib/apps.tsx", renderAppsModule(i18nEnabled));
   }
   // Home is synthesised by the scaffold expander whenever the
-  // ui declares `has scaffold(...)`.  Explicit-page-only uis
+  // ui declares `has pages(…)`.  Explicit-page-only uis
   // (no scaffold) produce no Home page and the AppShell preparer
   // skips the `/` route — the user's explicit `/`-routed page (if
   // any) takes its place.
@@ -852,7 +853,10 @@ export function generateReactFromContract(
   if ([...out.values()].some((c) => c.includes(REF_LABEL_MARKER))) {
     out.set(REACT_REF_LABEL_PATH, REACT_REF_LABEL);
   }
-  emitShellFiles(pack, out, { brand: brandTokens(host.theme) });
+  emitShellFiles(pack, out, {
+    brand: brandTokens(host.theme),
+    fontFamily: host.theme?.fontFamily,
+  });
   emitShellGlobs(pack, out);
 
   // Value-object `==` in a page body renders `valueEquals(…)`; define it
@@ -963,12 +967,21 @@ function routeReadsOf(ui: UiIR): RouteRead[] {
     const i = (e.argNames ?? []).indexOf("href");
     if (i >= 0) links.add(e.args[i]!);
   });
+  // The reads a grid takes whole, bound by the hook that walks the pages.
+  const whole = new Set<ExprIR>();
+  forEachUiExpr(ui, ({ expr: e }) => {
+    const read = gridRouteRead(e);
+    if (read) whole.add(read);
+  });
   const reads = new Map<string, RouteRead>();
   forEachUiExpr(ui, ({ expr: e }) => {
     if (e.kind !== "call" || e.callKind !== "page-api-op" || links.has(e)) return;
     const op = e.pageApiOp;
     if (op.kind !== "route" || !op.responseType) return;
+    const seen = reads.get(op.operationId);
     reads.set(op.operationId, {
+      once: seen?.once === true || !whole.has(e),
+      everyRow: seen?.everyRow === true || whole.has(e),
       operationId: op.operationId,
       path: op.path,
       params: op.params.map((p) => ({

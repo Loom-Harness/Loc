@@ -52,13 +52,15 @@ describe("node `db:migrate` runs the generated migration runner", () => {
     expect(cli).toContain(`import { migrate } from "./migrate";`);
     expect(cli).toContain("new pg.Pool({ connectionString: url })");
     expect(cli).toContain("process.env.MIGRATOR_DATABASE_URL ?? process.env.DATABASE_URL");
-    expect(cli).toContain(`await migrate(drizzle(pool), { migrationsFolder: "./migrations" });`);
+    expect(cli).toContain("await migrate(drizzle(pool), {");
+    // The app's own role is granted by the script as it is at boot.
+    expect(cli).toContain("runtime: runtime && drizzle(runtime),");
     expect(cli).toContain("await pool.end();");
     // A failure exits non-zero, so a deploy step running it stops.
     expect(cli).toContain("process.exitCode = 1;");
     // Boot uses the same runner and the same folder.
     expect(files.get("api/host/index.ts")).toContain(
-      `import {\n  asMigrator,\n  migrate,\n} from "../platform/migrate";`,
+      `import {\n  asMigrator,\n  migrate,\n  requireRuntimeRole,\n} from "../platform/migrate";`,
     );
     expect(files.get("api/host/index.ts")).toContain(`migrationsFolder: "./migrations"`);
   });

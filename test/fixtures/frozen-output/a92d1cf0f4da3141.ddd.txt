@@ -5,13 +5,13 @@ system P {
   } }
   api A has routes(of: S)
   ui WebApp {
-    page Home { route: "/"  body: Text("home") }
+    page Home { route: "/"  body: Text { "home" } }
     
     page Detail {
       route: "/o/:id"
       state { sel: string = "" }
       action pick() { sel := string(id) }
-      body: Button("go", onClick: pick)
+      body: Button { "go", onClick: pick }
     }
   }
   storage primary { type: postgres }

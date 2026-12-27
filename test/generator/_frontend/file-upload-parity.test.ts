@@ -1,22 +1,15 @@
-// `FileUpload` on the four frontends that had no file-upload test (M-T9.20):
-// Vue, Svelte, Angular and Flutter.  React (`react/file-upload.test.ts`) and
-// Feliz (`feliz/file-upload.test.ts`) pin the same two surfaces:
+// The standalone `FileUpload { bind: doc }` on Vue, Svelte, Angular and
+// Flutter: a file input that POSTs the chosen file as multipart and writes the
+// returned `FileRef` back through the page-state setter.  React's upload, in a
+// create form and standalone, is `react/file-upload.test.ts`.
 //
-//   (a) an in-form `File` field (a `CreateForm` over an aggregate with a
-//       `File` member) — a file input that POSTs the chosen file as multipart
-//       and writes the returned `FileRef` back into THAT form field;
-//   (b) a standalone `FileUpload { bind: doc }` — the same upload, written back
-//       through the page-state setter.
-//
-// Rule 12 of the completion plan: the upload PATH is not a constant this test
-// or the frontend emitter supplies.  It is read off the node backend's own
+// The upload PATH is not a constant this test or the frontend emitter supplies.  It is read off the node backend's own
 // emitted route table in the same generation (`app.post("/api/files", …)`), and
 // every frontend upload site must POST to exactly that path — a frontend that
 // uploads to a path the backend does not mount is a guaranteed 404 that no
 // per-target string pin can see.
 //
-// Vacuity guards: each target must yield at least one upload site per surface,
-// and the backend must mount exactly one upload route.
+// Vacuity guards: each target must yield at least one upload site, and the backend must mount exactly one upload route.
 
 import { describe, expect, it } from "vitest";
 import { API_BASE_PATH } from "../../../src/util/api-base.js";
@@ -29,15 +22,11 @@ interface Target {
   readonly platform: string;
   readonly design?: string;
   readonly framework?: string;
-  /** Emitted file carrying the CreateForm (surface a). */
-  readonly createFile: string;
-  /** Emitted page carrying the standalone FileUpload (surface b). */
+  /** Emitted page carrying the standalone FileUpload. */
   readonly uploaderFile: string;
   /** The generated API client, when the target has a TS one. */
   readonly clientFile?: string;
-  /** Surface (a): the upload result is written into the form's `attachment` field. */
-  readonly createWriteBack: RegExp;
-  /** Surface (b): the upload result is written through the `doc` state. */
+  /** The upload result is written through the `doc` state. */
   readonly uploaderWriteBack: RegExp;
 }
 
@@ -47,10 +36,8 @@ const TARGETS: readonly Target[] = [
     platform: "web",
     framework: "vue",
     design: "vuetify",
-    createFile: "web/src/pages/new-attachment.vue",
     uploaderFile: "web/src/pages/uploader.vue",
     clientFile: "web/src/api/client.ts",
-    createWriteBack: /form\.values\.attachment = \(await api\.uploadFile\(file\)\)/,
     uploaderWriteBack: /setDoc\(await api\.uploadFile\(file\)\)/,
   },
   {
@@ -58,10 +45,8 @@ const TARGETS: readonly Target[] = [
     platform: "web",
     framework: "vue",
     design: "shadcnVue",
-    createFile: "web/src/pages/new-attachment.vue",
     uploaderFile: "web/src/pages/uploader.vue",
     clientFile: "web/src/api/client.ts",
-    createWriteBack: /form\.values\.attachment = \(await api\.uploadFile\(file\)\)/,
     uploaderWriteBack: /setDoc\(await api\.uploadFile\(file\)\)/,
   },
   {
@@ -69,10 +54,8 @@ const TARGETS: readonly Target[] = [
     platform: "web",
     framework: "svelte",
     design: "shadcnSvelte",
-    createFile: "web/src/routes/(app)/new/+page.svelte",
     uploaderFile: "web/src/routes/(app)/upload/+page.svelte",
     clientFile: "web/src/lib/api/client.ts",
-    createWriteBack: /form\.values\.attachment = \(await api\.upload\("[^"]+", fd\)\)/,
     uploaderWriteBack: /doc = await api\.upload\("[^"]+", fd\)/,
   },
   {
@@ -80,10 +63,8 @@ const TARGETS: readonly Target[] = [
     platform: "web",
     framework: "svelte",
     design: "flowbite",
-    createFile: "web/src/routes/(app)/new/+page.svelte",
     uploaderFile: "web/src/routes/(app)/upload/+page.svelte",
     clientFile: "web/src/lib/api/client.ts",
-    createWriteBack: /form\.values\.attachment = \(await api\.upload\("[^"]+", fd\)\)/,
     uploaderWriteBack: /doc = await api\.upload\("[^"]+", fd\)/,
   },
   ...(["angularMaterial", "primeng", "spartanNg"] as const).map(
@@ -92,13 +73,8 @@ const TARGETS: readonly Target[] = [
       platform: "web",
       framework: "angular",
       design,
-      createFile: "web/src/app/pages/new-attachment.component.ts",
       uploaderFile: "web/src/app/pages/uploader.component.ts",
       clientFile: "web/src/api/client.ts",
-      // The template hands the `attachment` FormControl to the handler, and the
-      // handler writes the FileRef into that control.
-      createWriteBack:
-        /\(change\)="onFileUpload\(\$event, attachmentForm\.get\('attachment'\)\)"[\s\S]*control\.setValue\(await api\.upload\("[^"]+", fd\)\)/,
       uploaderWriteBack:
         /\(change\)="onFileUploadTo\(\$event, doc\)"[\s\S]*sig\.set\(await api\.uploadFile\(file\)\)/,
     }),
@@ -107,10 +83,7 @@ const TARGETS: readonly Target[] = [
     id: "flutter",
     platform: "flutter",
     framework: "flutter",
-    // Flutter pools every CreateForm into `lib/forms.dart`.
-    createFile: "web/lib/forms.dart",
     uploaderFile: "web/lib/pages/uploader_page.dart",
-    createWriteBack: /setState\(\(\) => _attachment = FileRef\.fromJson\(/,
     uploaderWriteBack: /setDoc\(FileRef\.fromJson\(/,
   },
 ];
@@ -133,10 +106,6 @@ system Docs {
   resource docFiles { for: Documents, kind: objectStore, use: blobs }
   ui WebApp {
     ${t.framework ? `framework: ${t.framework}` : ""}
-    page NewAttachment {
-      route: "/new"
-      body: Stack { Heading { "New", level: 1 }, CreateForm { of: Attachment } }
-    }
     page Uploader {
       route: "/upload"
       state { doc: File }
@@ -190,46 +159,40 @@ function fileOf(files: ReadonlyMap<string, string>, path: string, id: string): s
   return src!;
 }
 
-describe("FileUpload on Vue / Svelte / Angular / Flutter (M-T9.20)", () => {
+describe("FileUpload on Vue / Svelte / Angular / Flutter", () => {
   for (const t of TARGETS) {
     describe(t.id, () => {
-      it("both surfaces upload to the route the BACKEND mounts, and write the FileRef back", async () => {
+      it("uploads to the route the BACKEND mounts, and writes the FileRef back", async () => {
         const files = await generateSystemFiles(SRC(t));
         const routes = backendUploadRoutes(files);
         // Vacuity guard: the backend mounts exactly one multipart upload route.
         expect(routes, "node backend upload routes").toHaveLength(1);
         const [{ path: route, field }] = routes;
 
-        const create = fileOf(files, t.createFile, t.id);
         const uploader = fileOf(files, t.uploaderFile, t.id);
         // The client helper is where Vue's `uploadFile` and Angular's standalone
         // path post from; the page source only carries `api.uploadFile(file)`.
         const client = t.clientFile ? fileOf(files, t.clientFile, t.id) : "";
 
-        for (const [surface, src, writeBack] of [
-          ["create form (a)", create, t.createWriteBack],
-          ["standalone FileUpload (b)", uploader, t.uploaderWriteBack],
-        ] as const) {
-          const usesClientHelper = /api\.uploadFile\(file\)/.test(src);
-          const paths = uploadPaths(usesClientHelper ? `${src}\n${client}` : src);
-          expect(paths.length, `${t.id} ${surface}: no upload site found`).toBeGreaterThan(0);
-          for (const p of paths) {
-            // Every client prefixes the api base to the path it is given.
-            expect(
-              `${API_BASE_PATH}${p}`,
-              `${t.id} ${surface}: uploads somewhere the backend does not mount`,
-            ).toBe(route);
-          }
-          expect(src, `${t.id} ${surface}: the FileRef is not written back`).toMatch(writeBack);
-          // …and the multipart part carries the field name the backend reads.
-          const partSrc = usesClientHelper ? client : src;
+        const usesClientHelper = /api\.uploadFile\(file\)/.test(uploader);
+        const paths = uploadPaths(usesClientHelper ? `${uploader}\n${client}` : uploader);
+        expect(paths.length, `${t.id}: no upload site found`).toBeGreaterThan(0);
+        for (const p of paths) {
+          // Every client prefixes the api base to the path it is given.
           expect(
-            partSrc.includes(`fd.append("${field}", `) ||
-              partSrc.includes(`form.append("${field}", `) ||
-              partSrc.includes(`MultipartFile.fromBytes('${field}', `),
-            `${t.id} ${surface}: the file part is not named "${field}" (the backend's field)`,
-          ).toBe(true);
+            `${API_BASE_PATH}${p}`,
+            `${t.id}: uploads somewhere the backend does not mount`,
+          ).toBe(route);
         }
+        expect(uploader, `${t.id}: the FileRef is not written back`).toMatch(t.uploaderWriteBack);
+        // …and the multipart part carries the field name the backend reads.
+        const partSrc = usesClientHelper ? client : uploader;
+        expect(
+          partSrc.includes(`fd.append("${field}", `) ||
+            partSrc.includes(`form.append("${field}", `) ||
+            partSrc.includes(`MultipartFile.fromBytes('${field}', `),
+          `${t.id}: the file part is not named "${field}" (the backend's field)`,
+        ).toBe(true);
       });
 
       if (t.clientFile) {

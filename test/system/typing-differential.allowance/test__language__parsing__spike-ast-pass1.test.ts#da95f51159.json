@@ -1,0 +1,4 @@
+{
+  "test/language/parsing/spike-ast-pass1.test.ts#da95f51159 :: nobody-knows": {"n": 1, "why": "`f()`, a call of a name nothing declares, in a model that is only parsed"},
+  "test/language/parsing/spike-ast-pass1.test.ts#da95f51159 :: unknown{unresolved-name}": {"n": 1, "why": "`f()`, a call of a name nothing declares, in a model that is only parsed"}
+}

@@ -40,11 +40,11 @@ system Split {
   resource productsState { for: Products, kind: state, use: primarySql }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   resource pricesState { for: Prices, kind: state, use: primarySql }
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  ui WebApp has pages(of: [SalesApi]), home { }
   deployable api        { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
   deployable catalogApi { platform: dotnet contexts: [Prices] dataSources: [pricesState] serves: PricingApi port: 8081 }
   deployable catalogWeb { platform: node contexts: [Products] dataSources: [productsState] serves: CatalogApi port: 3000 }
-  deployable webApp     { platform: web design: mantine targets: api ui: WebApp { SalesApi: api } port: 3001 }
+  deployable webApp     { platform: web design: shadcn targets: api ui: WebApp { SalesApi: api } port: 3001 }
 }
 `;
 
@@ -247,7 +247,9 @@ describe("system / module / deployable", () => {
       // starting/complete bracket it and failed sits in the catch — no
       // per-migration migration_applied seam (Python/.NET emit that).
       expect(idx).toMatch(/baseLogger\.info\(\{ event: "migrations_starting" \}\)/);
-      expect(idx).toMatch(/migrate\(owner, \{ migrationsFolder: "\.\/migrations" \}\)/);
+      expect(idx).toMatch(
+        /migrate\(owner, \{ migrationsFolder: "\.\/migrations", runtime: db \}\)/,
+      );
       expect(idx).toMatch(/baseLogger\.info\(\{ event: "migrations_complete" \}\)/);
       expect(idx).toMatch(
         /baseLogger\.error\(\{ event: "migration_failed", error: bootMigrationError\(err\) \}\)/,

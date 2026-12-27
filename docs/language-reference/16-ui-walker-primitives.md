@@ -61,7 +61,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Formatters | `Timeline` | 1 — entries | `of` | the `history(id)` audit trail |
 | Data | `QueryView` | 0 | `of`, `loading`, `error`, `forbidden`, `empty`, `data`, `single`, `paged` | reads an api/projection query |
 | Data | `InstanceView` | 0 | `of` | the state fields of one workflow instance; React with `shadcn` only |
-| Data | `Table` | container (`Column` children) | `rows`, `keyExpr`, `onRowClick`, `rowTestid`, `pageSize`, `striped`, `highlight`, `sticky`, `serverPaged`, `totalPages`, `sortKey`, `sortDir`, `page`, `filter` | |
+| Data | `Table` | container (`Column` children) | `rows`, `key`, `onRowClick`, `rowTestid`, `pageSize`, `striped`, `highlight`, `sticky`, `serverPaged`, `totalPages`, `sortKey`, `sortDir`, `page`, `filter` | |
 | Data | `DataGrid` | container (`Column` children) | `rows`, `multiSort`, `columnVisibility`, `pageSize`, `selection` | TanStack Table; not on HEEx / Flutter |
 | Data | `Column` (sub) | 2 — header, cell accessor | `field`, `sortable`, `filterable` | only inside `Table` / `DataGrid` |
 | Data | `Chart` | 0 | `of`, `kind`, `x`, `y` | grouped projection → `"line"` / `"bar"` |
@@ -77,6 +77,12 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 `Tab` and `Column` have no renderer of their own — their parent consumes them inline.
 
 ## Arity, argument and placement gates
+
+A page element is written with braces, `Button { "Go", onClick: go }`. The spelling with parentheses, `Button("Go", onClick: go)`, is refused (`loom.page-element-parentheses`), and the error shows the braces form. Parentheses call what you declare or link to: a function, an api operation, a page (`to: Orders.Detail(o.id)`).
+
+On React with the `shadcn` pack, a page the generator cannot render completely is an error in `ddd generate system`, which writes nothing: it names the file, the line and the `loom.*` code of the missing piece. A page whose `body:` is no page element at all (`body: "hi"`) is reported the same way. On a frozen ui the same piece becomes a `unrendered:` comment in the page and a warning.
+
+A primitive without a part it cannot render without (`Column { "A" }`, `For` without an item), an icon name that is not in the set, and `single: true` over a list read are refused by `ddd parse` already. `Icon { name: … }` takes a string, written out; a component that lets its caller choose the icon takes it as a `slot`: `component Row(icon: slot)`, `Row { icon: Icon { name: "check" } }`.
 
 Because every emitter reads args by name and by slot index, anything outside the vocabulary above used to vanish silently (while its string still landed in the i18n catalog). Each of these is now an error, proven with `ddd parse`:
 
@@ -585,6 +591,8 @@ Html.span [ prop.className "tabular-nums"; prop.text ("EUR" + " " + string ("12.
 <span class="badge badge-enum">Public</span>
 ```
 
+`EnumBadge { x, color: "green" }` passes the color to the pack.  The `shadcn` Badge has variants, not colors: `red` is its `destructive` variant, the other common color names are classes on an outlined badge, and a name the pack does not know is a plain outlined badge.
+
 Flutter follows the same verbatim contract (`Money.display` in the generated `lib/money.dart`, on the wire string — no float hop). `Money { x, currency: "EUR", format: "locale" }` (or the bare word `format: locale`) opts into the active locale's spelling of the same digits — `1 234,50 €` in fr — on React / Vue / Svelte / Angular (`Intl.NumberFormat` fed the decimal string), Feliz (the same call through `emitJsExpr`) and Flutter (the digits spliced into `intl`'s pattern). A Phoenix LiveView ui using it is refused: `loom.target-unsupported#money-locale-format`.
 
 `Money { m }` over a `Money` value shows `m.amount` prefixed with the code `m.currency` (`format: "locale"` uses `m.currency` too), and a dash when the value is absent. Frozen targets refuse it (`loom.target-frozen-unsupported`).
@@ -610,7 +618,7 @@ ui WebApp has pages(of: [CoreApi]), home { }
 ```ddd
 page Doc(id: Attachment id) {
   route: "/docs/:id"
-  body: QueryView { of: Docs.Attachment.byId(id), single: true,
+  body: QueryView { of: DocsApi.getAttachmentById(id: id), single: true,
     data: a => Stack { Heading { a.title, level: 2 }, FileLink { a.attachment } } }
 }
 ```
@@ -663,7 +671,7 @@ Group { Text { p.stock }, ProvenanceInfo { of: p, field: "stock" } }
 `Timeline { of: entries }` renders a change-audited aggregate's history — the `AuditEntry` records a backend serves at `GET /<agg>/{id}/history` — as an ordered list of action / time / actor / field changes. The read is the derived `history(id)` (spelled bare, `Product.history(id)`), which the scaffolded Detail page also emits as its History section. On React with the shadcn pack the page reads the route that serves it (`SalesApi.getProductHistory(id: id)`), and naming the aggregate is refused:
 
 ```ddd
-page ProductHistory {
+page ProductHistory(id: Product id) {
   route: "/products/:id/history"
   body: QueryView {
     of: Product.history(id),
@@ -905,7 +913,7 @@ All targets carry the same a11y contract — `role="img"` (`Semantics(image: tru
 
 ## The form family — `CreateForm`, `OperationForm`, `WorkflowForm`, `DestroyForm`
 
-`CreateForm` introspects an aggregate's create input and emits one input per field. On React with the shadcn pack it names the api's create, `CreateForm { SalesApi.createProduct }`; the other frontends name the aggregate, `CreateForm { of: <Aggregate> }`. Inputs are dispatched by type: `string` → text, `enum` → select, `bool` → switch, `int` → integer input, `money` → a decimal text input holding a `Decimal`, `datetime` → `datetime-local`, `File` → file input, `X id` → a picker over the target's `derived display`. The shell wires the submit to the `create` mutation with zod validation, a success toast, a redirect to the new record, and RFC-7807 field-error mapping. Extra arguments are gated: `fields:` is not a knob (`loom.page-primitive-unknown-arg`), and a hand-written create request is checked field by field (`loom.create-unknown-field`, `loom.create-server-field`, `loom.create-field-type`). The aggregate must serve a create (a `create` member, or `has crud`); a `CreateForm` over one that does not is `loom.create-form-no-create`. A field whose default the server would fill (`now()`, or an expression over `currentUser`) opens pre-filled with that value, stays editable, and is sent as shown: `placedAt: datetime = now()` is stored as the time the form showed. With no signed-in user a `currentUser` default is left blank and the server fills it.
+`CreateForm { <Api>.create<Aggregate> }` introspects the aggregate's create input and emits one input per field, dispatched by type: `string` → text, `enum` → select, `bool` → switch, `int` → integer input, `money` → a decimal text input holding a `Decimal`, `datetime` → `datetime-local`, `File` → file input, `X id` → a picker over the target's `derived display`. The shell wires the submit to the `create` mutation with zod validation, a success toast, a redirect to the new record, and RFC-7807 field-error mapping. Extra arguments are gated: `fields:` is not a knob (`loom.page-primitive-unknown-arg`), and a hand-written create request is checked field by field (`loom.create-unknown-field`, `loom.create-server-field`, `loom.create-field-type`). The aggregate must serve a create (a `create` member, or `has crud`); a `CreateForm` over one that does not is `loom.create-form-no-create`. A field whose default the server would fill (`now()`, or an expression over `currentUser`) opens pre-filled with that value, stays editable, and is sent as shown: `placedAt: datetime = now()` is stored as the time the form showed. With no signed-in user a `currentUser` default is left blank and the server fills it.
 
 ```ddd
 page ProductNew {
@@ -1036,18 +1044,18 @@ modals.open({ title: t("page.Detail.modalTitle.l0xxoj", "Close"),
 <.modal id="order-op-close-modal" close_label={pgettext("chrome.closeDialog", "Close dialog")}>
 ```
 
-The op-form spelling `OperationForm { of: Product, op: archive }` names no record, so it targets the page's `:id` route param — on a route without one it is rejected (`loom.op-form-needs-route-id`). A `Modal` has two shapes that do not combine everywhere: the **trigger** shape above, and the **state-controlled** shape `Modal { …children, open: <stateBool> }` (a children container, dialog title via `title:`). Putting an `OperationForm` inside the controlled shape is an error on React, Vue, Svelte and Flutter (`loom.modal-controlled-op-form-unsupported`); an extra positional next to the op form is `loom.page-primitive-extra-children#modal-op-form`. `WorkflowForm { runs: <wf> }` (on React with `shadcn`, the api form `WorkflowForm { Api.start<Wf> }`) and `DestroyForm { of: <Aggregate>, then: navigate(Page) }` follow the create shape over a workflow start / the aggregate's canonical destroy ([page-metamodel.md §9](../page-metamodel.md), [13-workflows](13-workflows.md)). `DestroyForm` names the **aggregate**, never a loaded record — it deletes the record at the page's `:id` route param, confirms through the pack's dialog, and navigates to `then:` (default: the aggregate's list route). It needs a canonical `destroy { }` (`has crud` gives one), and `of:` must name the aggregate TYPE — spelling `of: p` over a `QueryView` row binding, or passing the form a positional record, is `loom.destroy-form-of-unresolved`.
+The op-form spelling `OperationForm { ShopApi.archiveProduct }` names no record, so it targets the page's `:id` route param — on a route without one it is rejected (`loom.op-form-needs-route-id`). A `Modal` has two shapes that do not combine everywhere: the **trigger** shape above, and the **state-controlled** shape `Modal { …children, open: <stateBool> }` (a children container, dialog title via `title:`). Putting an `OperationForm` inside the controlled shape is an error on React, Vue, Svelte and Flutter (`loom.modal-controlled-op-form-unsupported`); an extra positional next to the op form is `loom.page-primitive-extra-children#modal-op-form`. `WorkflowForm { <Api>.start<Wf> }` and `DestroyForm { <Api>.destroy<Aggregate>, then: navigate(Page) }` follow the create shape over a workflow start / the aggregate's canonical destroy ([page-metamodel.md §9](../page-metamodel.md), [13-workflows](13-workflows.md)). `DestroyForm` names the api's delete, never a loaded record — it deletes the record at the page's `:id` route param, confirms through the pack's dialog, and navigates to `then:` (default: the aggregate's list route). It needs a canonical `destroy { }` (`has crud` gives one); passing the form a record is `loom.destroy-form-of-unresolved`.
 
 ```ddd
 workflow registerProduct {
   create(name: string) { send CreateProduct { name: name, price: 0.0 } }
 }
 // …
-page ProductNew { route: "/products/register" body: WorkflowForm { CatalogApi.startRegisterProduct, testid: "register" } }
+page ProductNew { route: "/products/register" body: WorkflowForm { ShopApi.startRegisterProduct, testid: "register" } }
 page ProductDetail(id: Product id) {
   route: "/products/:id"
-  body: QueryView { of: Shop.Product.byId(id), single: true,
-    data: p => Stack { Heading { p.name, level: 2 }, DestroyForm { of: Product, then: navigate(Home) } } }
+  body: QueryView { of: ShopApi.getProductById(id: id), single: true,
+    data: p => Stack { Heading { p.name, level: 2 }, DestroyForm { ShopApi.destroyProduct, then: navigate(Home) } } }
 }
 ```
 
@@ -1094,7 +1102,7 @@ page Products {
   route: "/products"
   state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
   body: QueryView {
-    of: Shop.Product.all(pageNum, 20, sortKey, sortDir),
+    of: ShopApi.listProducts(page: pageNum, pageSize: 20, sortKey: sortKey, sortDir: sortDir),
     paged: true,
     loading: Skeleton { count: 5 },
     error: Alert { "Couldn't load products" },
@@ -1262,6 +1270,20 @@ It renders on React with the `shadcn` pack; any other ui framework or design pac
 
 `Table { rows:, …Column }` is the portable grid: single-column sort (`Column { …, sortable: true, field: "name" }`), server or client paging (`page:` / `pageSize:` / `serverPaged:` / `totalPages:`), and one client-side substring `filter: <stateField>`. The filter renders on the six `walkBody` frontends only (`loom.table-filter-unsupported` on Phoenix) and only on a client-paged table — on a server-paged one it would narrow the current page rather than the result set (`loom.table-filter-server-paged`); a `Table { rows: rows, filter: q }` over a list read has no pager and is `loom.table-paged-read`.
 
+On React, `rows:` (and the `each:` of a `For`) also takes a read itself: `Table { rows: SalesApi.listOrders(page: p, pageSize: 10), … }` is that table inside `QueryView { of: SalesApi.listOrders(page: p, pageSize: 10), data: rows => … }`. Write the `QueryView` to say what shows while the read loads, fails or finds nothing. A list read that passes no page is `loom.table-paged-read` here too.
+
+`key: r => r.item` names what tells one row from another: a string, a whole number, an enum value or an id read off the row (`loom.table-key-invalid` otherwise). Without it a row keys on its `id`, and a row that has none (a projection's, a value object's) on its position:
+
+```ddd
+Table { rows: rows, key: r => r.code, Column { "Code", r => Text { r.code } } }
+```
+
+```tsx
+<TableRow key={ row.code }>
+```
+
+The older `keyExpr: "row.code"` is refused with `loom.removed-table-key-expr`.
+
 The search box of a client-side `Table` matches every field of the row on React, Vue, Svelte and Angular, with no override; Feliz and Flutter search the displayed columns. For a server-paged table, declare a query with a text parameter.
 
 `DataGrid` swaps the hand-rolled controls for a TanStack Table row model — multi-column sort, per-column filters, column visibility, client pagination, optional row selection — and is emitted as a hoisted child component (`<CustomersGrid rows={…} />`):
@@ -1269,11 +1291,13 @@ The search box of a client-side `Table` matches every field of the row on React,
 ```ddd
 state { picked: string[] }
 // …
-QueryView { of: Sales.Customer.all, data: rows => DataGrid {
+QueryView { of: SalesApi.listCustomers(), data: rows => DataGrid {
   Column { "Name", o => o.name, sortable: true, filterable: true },
   Column { "Tier", o => o.tier, sortable: true },
   rows: rows, selection: picked, multiSort: true, columnVisibility: true, pageSize: 25, testid: "customers-grid" } }
 ```
+
+The view around a grid reads every page of the list on React, so sorting and filtering cover all rows: a grid loads every row the caller may read, and a large list belongs in a paged `Table`.
 
 `selection:` must name a `string[]` field of the page's `state` (`loom.datagrid-selection-not-state`, `loom.datagrid-selection-not-array`). It ships on react, vue, svelte, angular and feliz; Phoenix (no client row model) and Flutter (no JS runtime) reject it with `loom.target-unsupported#datagrid` — use `Table`, whose sort and paging are server-driven there. The 15 JS packs each ship a `primitive-data-grid.hbs` for the chrome. Full design notes: [page-metamodel.md §9.1](../page-metamodel.md).
 

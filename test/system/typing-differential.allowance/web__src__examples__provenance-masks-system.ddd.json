@@ -1,4 +1,3 @@
 {
-  "web/src/examples/provenance-masks-system.ddd :: ir-differs": {"n": 109, "why": "UI page-body builder calls (Stack / Heading / QueryView / Table / Column / …) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"},
   "web/src/examples/provenance-masks-system.ddd :: unknown{no-rule}": {"n": 7, "why": "seven `seed default raw` rows: the pass has no rule for a seed row", "issue": "#6425"}
 }

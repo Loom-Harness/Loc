@@ -101,6 +101,7 @@ import {
   checkModelText,
   checkNullableReceivers,
   checkObserveJoinPoints,
+  checkPageElements,
   checkPageLinks,
   checkPageRoutes,
   checkPayloads,
@@ -111,7 +112,6 @@ import {
   checkPrimitiveTargets,
   checkProjectSingletons,
   checkPublished,
-  checkQueueStatsName,
   checkRateLimits,
   checkReadGates,
   checkRecordTypeCalls,
@@ -138,6 +138,7 @@ import {
   checkStoreActionCallArgs,
   checkStringPlaceholders,
   checkSubscriptionNameClashes,
+  checkTableKeys,
   checkTemplateHoles,
   checkTenancyDecls,
   checkTenantContextSurface,
@@ -472,7 +473,6 @@ export class DddValidator {
     guard("removed-scaffold", model, () => checkRemovedScaffold(model, accept));
     guard("value-menus", model, () => checkValueMenus(model, accept));
     guard("binding-layout", model, () => checkBindingLayout(model, accept));
-    guard("queue-stats-name", model, () => checkQueueStatsName(model, accept));
     guard("builtin-aggregate-uses", model, () => checkBuiltinAggregateUses(model, accept));
     // Seed datasets (database-seeding.md): a seed may only populate
     // aggregates of its own context, and a record may not repeat a field.
@@ -541,9 +541,11 @@ export class DddValidator {
     guard("page-links", model, () => checkPageLinks(model, accept));
     guard("api-routes", model, () => checkApiRoutes(model, accept));
     guard("gateway-apps", model, () => checkAppsPrimitive(model, accept));
+    guard("page-elements", model, () => checkPageElements(model, accept));
     guard("page-routes", model, () => checkPageRoutes(model, accept));
     // A `Table` over a paged read that shows no pager (loom.table-paged-read).
     guard("unpaged-tables", model, () => checkUnpagedTables(model, accept));
+    guard("table-keys", model, () => checkTableKeys(model, accept));
     guard("use-handles", model, () => checkUseHandles(model, accept));
     guard("frames", model, () => checkFrames(model, accept));
     guard("let-rebindings", model, () => checkLetRebindings(model, accept));
