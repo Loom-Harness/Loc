@@ -455,11 +455,11 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/_walker/walker-core.ts#emitExpr$7": {
     guardedBy: ["loom.exists-outside-query"],
   },
-  "src/generator/_walker/walker-core.ts#emitStmt": {
+  "src/generator/_walker/walker-core.ts#renderTextContent": {
     invariant:
       "Every target that runs the shared walker implements renderStoreFieldRead and renderStoreActionCall; HEEx forks its own walker (heex-target.ts:230). (tsx-target.ts:474/481, vue-target.ts:541/549, svelte-target.ts:455/462, angular-target.ts:636/645, feliz-target.ts:330/333, flutter-target.ts:287/292)",
   },
-  "src/generator/_walker/walker-core.ts#renderTextContent": {
+  "src/generator/_walker/walker-core.ts#stmtText": {
     invariant:
       "Every target that runs the shared walker implements renderStoreFieldRead and renderStoreActionCall; HEEx forks its own walker (heex-target.ts:230). (tsx-target.ts:474/481, vue-target.ts:541/549, svelte-target.ts:455/462, angular-target.ts:636/645, feliz-target.ts:330/333, flutter-target.ts:287/292)",
   },
