@@ -248,7 +248,7 @@ function busyExpr(actionName: string, ctx: WalkContext): string | undefined {
 
 /** The template values of a control that is disabled and marked `aria-busy`
  *  while `busy` holds, beside its own `disabled`. */
-export function busyControl(
+function busyControl(
   busy: string | undefined,
   disabled: string | undefined,
 ): {

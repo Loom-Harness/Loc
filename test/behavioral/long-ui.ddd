@@ -31,7 +31,7 @@ system LongUi {
       title: "Seen"
       state { floor: int = 7 }
       body: Stack {
-        Text { `from {min}` }
+        Text { `from {min}` },
         QueryView { of: MediaApi.listSeenAtLeast(min: min, floor: floor), data: found => For { found, v => Text { v.title } } }
       }
     }

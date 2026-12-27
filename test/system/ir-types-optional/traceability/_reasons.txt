@@ -1,0 +1,3 @@
+A requirement's long-form body: every key but `type` and `title` is
+optional in the source.  A promise's `sweepNotRun` is absent wherever the
+conformance gate's attack sweep ran.
