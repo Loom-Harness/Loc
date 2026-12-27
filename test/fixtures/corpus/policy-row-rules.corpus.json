@@ -165,5 +165,12 @@
       "unauthorized": 200,
       "authorized": 200
     }
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 3,
+      "why": "the seed rows (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }

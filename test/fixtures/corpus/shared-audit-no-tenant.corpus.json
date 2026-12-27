@@ -14,5 +14,12 @@
     "explicitHandler GET /api/audit_entries/pricing/{id}": "trailGate",
     "explicitHandler GET /api/audit_entries/pricing": "trailGate",
     "explicitHandler GET /api/rates/{id}/history": "trailGate"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the seed rows (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }

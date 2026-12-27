@@ -46,12 +46,12 @@ describe("filter-capability selectability validation", () => {
     const diags = await filterDiags(`
       system Demo {
         roles { agent }
-        user { id: string  tenantId: Org id }
+        user { id: string  tenantId: string }
         subdomain M { context C {
           aggregate Doc is optimisticallyConcurrent {
             subject: string
             tenantId: string
-            filter this.tenant == currentUser.tenantId
+            filter this.tenantId == currentUser.tenantId
           }
         }}
       }
