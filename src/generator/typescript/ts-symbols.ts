@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // The node backend's importable symbols, as `ref()` markers.  Interpolate one
-// — `new ${T.PgBoss}(…)` — and the module's finalizer (`TsOutputMap` →
+// — `new ${T.Redis}(…)` — and the module's finalizer (`TsOutputMap` →
 // `finalizeTsModule`) spells it and derives its import.  A project module is
 // named from the project root (`~/domain/ids`); the finalizer makes the
 // specifier relative to the importing file.  `TT` holds the same symbols for
@@ -74,6 +74,7 @@ const TS_SYM = {
   actAsUser: tsNamed(authModule("middleware"), "actAsUser"),
   migrate: tsNamed(NODE_MODULES.migrate, "migrate"),
   asMigrator: tsNamed(NODE_MODULES.migrate, "asMigrator"),
+  requireRuntimeRole: tsNamed(NODE_MODULES.migrate, "requireRuntimeRole"),
   schemaGaps: tsNamed(NODE_MODULES.migrate, "schemaGaps"),
   runSeeds: tsNamed(NODE_MODULES.seed, "runSeeds"),
   eq: tsNamed("drizzle-orm", "eq"),
@@ -241,6 +242,7 @@ const TS_SYM = {
   readPart: tsNamed(NODE_MODULES.problemDetails, "readPart"),
   answerProblem: tsNamed(NODE_MODULES.wire, "answerProblem"),
   moneySchema: tsNamed(NODE_MODULES.libSchemas, "moneySchema"),
+  JsonValue: tsNamed(NODE_MODULES.jsonValue, "JsonValue"),
   Events: tsNamespace(barrel("events"), "Events"),
   raw: tsNamed("@mikro-orm/core", "raw"),
   EntityManager: tsNamed("@mikro-orm/postgresql", "EntityManager"),

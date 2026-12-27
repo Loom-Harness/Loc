@@ -140,10 +140,10 @@ describe("MikroORM timerSource scheduling", () => {
   });
 
   it("renders one scheduler for both adapters", async () => {
-    for (const cadence of ['cron: "*/5 * * * *"', "every: 30s"]) {
-      const on = async (adapter: "drizzle" | "mikroorm") =>
-        (await emit(sys(adapter, cadence))).get("d/host/scheduler.ts");
-      expect(await on("drizzle")).toBe(await on("mikroorm"));
+    const on = async (adapter: "drizzle" | "mikroorm", cadence: string) =>
+      (await emit(sys(adapter, cadence))).get("d/host/scheduler.ts") as string;
+    for (const cadence of ["every: 30s", 'cron: "*/5 * * * *"']) {
+      expect(await on("drizzle", cadence)).toBe(await on("mikroorm", cadence));
     }
   });
 

@@ -1,17 +1,21 @@
 // `loom.seed-missing-field` — a seed row leaves out a value its aggregate needs.
 //
-// A domain row runs the aggregate's `create`, and a `raw` row is an INSERT:
-// neither has a value for a required field the row does not name, so the seeder
-// fails to compile, or fails on the first boot.  A value object written in the
-// row needs its own required fields the same way.
+// A domain row runs the aggregate's `create`, which needs its required input.  A
+// `raw` row is an INSERT past it: it needs every column the database neither
+// leaves empty nor fills by a default of its own, among them the ones `create`
+// or a stamp would have set.  Without one the seeder fails to compile, or fails
+// on the first boot.  A value object written in the row needs its own required
+// fields the same way.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import {
   createInputFields,
   isRequiredCreateInput,
   omittableCreateInputs,
 } from "../../enrich/wire-projection.js";
 import type { AggregateIR, BoundedContextIR, ExprIR, FieldIR } from "../../types/loom-ir.js";
+import { sqlLiteralColumnDefault } from "../../util/sql-renderable-expr.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 export function validateSeedRequiredFields(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
@@ -20,7 +24,27 @@ export function validateSeedRequiredFields(ctx: BoundedContextIR, diags: LoomDia
       const agg = ctx.aggregates.find((a) => a.name === row.aggregate);
       if (!agg) continue;
       const named = new Map(row.fields.map((f) => [f.name, f.value]));
-      const missing = requiredInputs(agg).filter((n) => !named.has(n));
+      const raw = seed.path === "raw";
+      const missing = (raw ? [] : requiredInputs(agg)).filter((n) => !named.has(n));
+      for (const f of raw ? requiredColumns(agg) : []) {
+        if (named.has(f.name)) continue;
+        diags.push({
+          severity: "error",
+          code: "loom.seed-missing-field",
+          message:
+            f.type.kind === "array" || f.type.kind === "valueobject"
+              ? diagMessage("loom.seed-missing-field#raw-unwritable", {
+                  aggregate: row.aggregate,
+                  field: f.name,
+                })
+              : diagMessage("loom.seed-missing-field#raw", {
+                  aggregate: row.aggregate,
+                  field: f.name,
+                }),
+          source: `${ctx.name}/seed ${seed.dataset}`,
+          origin: ctx.origin,
+        });
+      }
       for (const f of agg.fields) missing.push(...missingInside(ctx, f, named.get(f.name), f.name));
       for (const field of missing)
         diags.push({
@@ -32,6 +56,20 @@ export function validateSeedRequiredFields(ctx: BoundedContextIR, diags: LoomDia
         });
     }
   }
+}
+
+/** The fields of `agg` whose column an INSERT has to fill: required, with no
+ *  constant default the table repeats.  The row version has one of its own, and
+ *  a list of references is stored in a join table. */
+function requiredColumns(agg: AggregateIR): FieldIR[] {
+  return agg.fields.filter(
+    (f) =>
+      !f.optional &&
+      f.type.kind !== "optional" &&
+      !(f.default && sqlLiteralColumnDefault(f.default)) &&
+      !(f.type.kind === "array" && f.type.element.kind === "id") &&
+      f.name !== ROW_VERSION_FIELD,
+  );
 }
 
 /** What `create` cannot do without: its required fields, or, on an event-sourced

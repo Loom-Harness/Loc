@@ -40,8 +40,8 @@ docker compose run --rm -e AUDIT_RETENTION_DAYS=2555 api node dist/purge-audit.j
 ```
 
 - Both connect as the role that owns the tables (`MIGRATOR_DATABASE_URL`). The
-  runtime role may not delete an audit entry, so no route and no code in the app
-  can.
+  runtime role may not delete an audit entry or an access record, so no route and no
+  code in the app can.
 - Neither runs by itself, and the audit purge has no default: without
   `AUDIT_RETENTION_DAYS` it refuses. Which period the law or a contract asks for is
   not something the model knows.

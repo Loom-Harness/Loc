@@ -315,11 +315,13 @@ async function runOn(persistence) {
       const asRuntime = job("purge-audit", [], { AUDIT_RETENTION_DAYS: "30", MIGRATOR_DATABASE_URL: urlFor(RUNTIME, RUNTIME) });
       check("so the audit purge fails as that role", asRuntime.status === 1, asRuntime);
     }
-    const aged = [["people.access_records", "last_seen"], ...(twoRoles ? [["people.audit_entries", "at"]] : [])];
+    const aged = [["people.access_records", "first_seen", "last_seen"], ...(twoRoles ? [["people.audit_entries", "at"]] : [])];
     const totals = {};
-    for (const [t, at] of aged) {
+    // The app may move an access record's `last_seen`: that alone does not age the row.
+    await client.query(`update people.access_records set last_seen = now() - interval '31 days'`);
+    for (const [t, ...at] of aged) {
       totals[t] = await count(t);
-      await client.query(`update ${t} set ${at} = now() - interval '31 days' where id = (select id from ${t} where tenant_id = $1 limit 1)`, [A1]);
+      await client.query(`update ${t} set ${at.map((c) => `${c} = now() - interval '31 days'`).join(", ")} where id = (select id from ${t} where tenant_id = $1 limit 1)`, [A1]);
     }
     const rest = await dump();
     const audit = job("purge-audit", [], { AUDIT_RETENTION_DAYS: "30" });

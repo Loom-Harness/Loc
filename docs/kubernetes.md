@@ -213,7 +213,8 @@ your system; the install refuses while a required one is empty.
 
 - [ ] **Images** built and pushed: `global.image.registry`, `global.image.tag`.
 - [ ] **Database** created on your instance, with an owner role for the
-      migrations and a runtime role for the app.
+      migrations and a runtime role for the app
+      ([below](#the-two-database-roles)).
 - [ ] **Secrets** generated and set: connection strings, `secrets:`, broker
       passwords. The values file stays out of version control.
 - [ ] **Object store** credentials, if the model uses one: a cloud role on the
@@ -252,6 +253,43 @@ your system; the install refuses while a required one is empty.
 - **Hardened containers.** The `node` backend and the `web` frontend on the
   `shadcn` pack run as uid 1000 with a read-only root file system and no
   capabilities.
+
+### The two database roles
+
+A `node` backend (Drizzle) signs in to its database as two roles:
+
+| Setting | Names |
+|---|---|
+| `DATABASE_URL` | the app's own role. No superuser, and it owns no table. |
+| `MIGRATOR_DATABASE_URL` | the owner of the tables. It runs the migrations and seeds at the start and gives the app's role its rights. |
+| `RUNTIME_DB_ROLE` | the app's role by name. Unset, it is the one `DATABASE_URL` signs in as. |
+
+```sql
+CREATE ROLE shop_app LOGIN PASSWORD '…';
+GRANT CONNECT ON DATABASE shop TO shop_app;
+```
+
+The compose stack sets all three. They matter for the tables an app only ever adds
+to (`is changeAudited`, `is appendOnly`) and for the
+[access records](tenancy.md#the-access-reason-and-the-access-record) of an app whose
+callers may enter another tenant: the owner takes `UPDATE` and `DELETE` on them from
+the app's role, which binds neither a superuser nor the owner itself. Of an access
+record the app may still move `last_seen` and `count`, which every further entry of
+the day does.
+
+So an app with such a table refuses to start when the login in `DATABASE_URL`, or a
+role it can act as, is a superuser, owns the table or its schema, or holds a right that
+changes its rows (`UPDATE`, also on one column, `DELETE`, `TRUNCATE`, `TRIGGER`). The
+error names the login and the tables. An app that ran with one URL until now needs the
+second before it is updated.
+
+This keeps the app's own queries, hand-written ones included, from changing those rows.
+The service signs in as the owner while it starts and keeps `MIGRATOR_DATABASE_URL` in
+its environment, so whoever controls the process has the owner too. A `cron:` timer's mark table is created by the owner and
+written by the app's role.
+
+On `persistence: mikroorm` there is one role, `DATABASE_URL`, and nothing is revoked:
+the app itself refuses to change such a row, the database does not.
 
 ### Backup and restore
 

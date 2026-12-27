@@ -17,6 +17,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { lowerFirst, plural, snake } from "../../../util/naming.js";
+import { controlForWireKey } from "../../../util/paging-controls.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { UUID_WIRE_PATTERN } from "../../../util/uuid-wire.js";
 import { cachedHandlerRead } from "../../plan/cache.js";
@@ -204,7 +205,8 @@ function checkArguments(call: E2eCall, op: E2eOperation, t: Tested): void {
         call: name,
         arg: written,
         params,
-        suggestion: nearestName(written, names),
+        suggestion:
+          names.find((n) => n === controlForWireKey(written)) ?? nearestName(written, names),
       }),
     });
   }
@@ -267,6 +269,21 @@ function checkValue(sent: Sent, key: string, value: ExprIR, type: TypeIR, t: Tes
         key,
         declared: `${type.targetName} id`,
         name: value.name,
+      }),
+    });
+    return;
+  }
+  // An object or a list is no text either, so it is refused wherever it travels.
+  if ((value.kind === "object" || value.kind === "list") && acceptedLiteralKinds(type)) {
+    diags.push({
+      severity: "error",
+      code: "loom.e2e-body-type-mismatch",
+      source,
+      message: diagMessage("loom.e2e-body-type-mismatch#composite", {
+        call,
+        key,
+        declared: describeType(type),
+        got: value.kind === "object" ? "an object" : "a list",
       }),
     });
     return;

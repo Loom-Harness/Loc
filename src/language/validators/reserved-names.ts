@@ -88,10 +88,7 @@ export function checkReservedBuiltinNames(model: Model, accept: ValidationAccept
       "error",
       MONEY_NAMES.has(name)
         ? diagMessage("loom.parse-error#builtin-money", { found: name })
-        : diagMessage("loom.parse-error#reserved-name", {
-            found: name,
-            expected: "declaration name",
-          }),
+        : diagMessage("loom.parse-error#built-in-name", { found: name }),
       { node, property: "name", code: "loom.parse-error" },
     );
   }

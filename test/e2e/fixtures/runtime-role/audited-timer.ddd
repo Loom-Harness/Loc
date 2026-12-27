@@ -1,0 +1,18 @@
+// Append-only tables and a cron timer in one app: the audit trail is what the runtime
+// role may not change, and the timer writes its mark as that role.
+system Role {
+  user { id: string  role: string }
+  roles { admin }
+  subdomain D { context C has handlers {
+    event Tick { at: datetime }
+    policy { read AuditEntry requires currentUser.role == admin }
+    aggregate Note is changeAudited, optimisticallyConcurrent has crud { text: string }
+    workflow W { on(t: Tick) { send CreateNote { text: "tick" } } }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+  timerSource beat { for: Tick, cron: "* * * * *" }
+}
+language Domain { term Note { plural: Notes } term W { plural: Ws } }
