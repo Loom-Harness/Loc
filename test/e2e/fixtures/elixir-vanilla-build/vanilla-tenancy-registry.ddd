@@ -35,12 +35,12 @@ system TenancyRegistryShop {
       }
       // Any signed-in caller of the tenant reads; `requires true` would open the
       // read to an anonymous caller, who has no tenant.
-      policy { read Organization requires currentUser.tenantId != "" }
+      policy { read Organization requires currentUser.id != "" }
 
       aggregate Account is tenantOwned, optimisticallyConcurrent {
         balance: int
       }
-      policy { read Account requires currentUser.tenantId != "" }
+      policy { read Account requires currentUser.id != "" }
     }
   }
 

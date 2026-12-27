@@ -99,7 +99,7 @@ system ClosedOrg {
       }
 
       policy {
-        write Org requires currentUser.tenantId != ""
+        write Org requires currentUser.id != ""
         allow on Org when currentUser.staff == true
         read AccessRecord requires currentUser.role == admin
       }

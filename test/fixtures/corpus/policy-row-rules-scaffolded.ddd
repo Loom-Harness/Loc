@@ -23,6 +23,12 @@ system PolicyRowRulesScaffolded {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
+      // A share names its grantee tenant, so those tenants are registered.
+      seed default raw {
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex", rowVersion: 1 }
+        Org initech { id: "00000000-0000-4000-8000-0000000000c3", name: "Initech", rowVersion: 1 }
+        Org wayne { id: "00000000-0000-4000-8000-0000000000e5", name: "Wayne", rowVersion: 1 }
+      }
       // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == manager }
     }
@@ -32,7 +38,7 @@ system PolicyRowRulesScaffolded {
       }
       aggregate CategoryShare is optimisticallyConcurrent has crud {
         category: Category id
-        grantee: string
+        grantee: Directory.Org id
         write: bool
       }
       aggregate Product is optimisticallyConcurrent has crud {
@@ -46,13 +52,13 @@ system PolicyRowRulesScaffolded {
         label: string
       }
 
-      policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
+      policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentTenant
       policy SharedWithMe(p: Product): bool =
         exists CategoryShare as s where s.category == p.category && s.tenant == p.tenant && GranteeIsMe(s)
 
       policy {
         allow read on CategoryShare as s where GranteeIsMe(s)
-        allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenant == c.tenant && s.grantee == currentUser.tenantId
+        allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenant == c.tenant && s.grantee == currentTenant
         allow on Product as p where SharedWithMe(p)
         allow local on Note when currentUser.role == manager
         allow write local on Note when currentUser.role == manager

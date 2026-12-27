@@ -14,7 +14,7 @@ system LeakExtern {
         salary: int mask unless currentUser.role == hr
       }
       query FindEmp { emp: Emp id }
-      queryHandler FindEmp(q: FindEmp): Emp extern requires currentUser.tenantId != "";
+      queryHandler FindEmp(q: FindEmp): Emp extern requires currentUser.tenantId != null;
     }
   }
   api WorkApi has routes(of: Core) {

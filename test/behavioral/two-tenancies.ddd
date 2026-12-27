@@ -1,9 +1,8 @@
 // The model of `two-tenancies.mjs`: two tenancies in one system, each with a
-// membership, both reading their tenant from the SAME claim
-// (`loom.tenancy-claim-shared` warns), and a shared context whose event both
-// listen to.
+// membership and a claim of its own that names the tenant, and a shared context
+// whose event both listen to.
 system TwoTenancies {
-  user { id: string  email: string  emailVerified: bool  permissions: string[]  tenantId: string }
+  user { id: string  email: string  emailVerified: bool  permissions: string[]  clinic: Clinic id?  lab: Lab id? }
   auth { provider: keycloak  enforcement: opt }
   roles { doctor technician }
 
@@ -99,7 +98,7 @@ system TwoTenancies {
     serves: ClinicApi
     port: 4000
     auth: required
-    tenant: user.tenantId
+    tenant: user.clinic
   }
   deployable labs {
     platform: node
@@ -109,7 +108,7 @@ system TwoTenancies {
     serves: LabApi
     port: 4001
     auth: required
-    tenant: user.tenantId
+    tenant: user.lab
   }
   deployable reference {
     platform: node
@@ -124,7 +123,7 @@ system TwoTenancies {
   // `in { tenant: … }` names a seed row of the registry of the tenancy that the
   // block's deployable serves.
   test e2e "a doctor works in the clinic the test names" against clinics {
-    as { id: "nora", tenantId: "00000000-0000-4000-8000-00000000c001" }
+    as { id: "nora", clinic: "00000000-0000-4000-8000-00000000c001" }
     in { tenant: south }
     let v = ClinicApi.createVisit(patient: "Eve")
     expect(ClinicApi.getVisitById(id: v.id).patient).toBe("Eve")
@@ -133,7 +132,7 @@ system TwoTenancies {
   }
 
   test e2e "a technician works in a lab" against labs {
-    as { id: "lena", tenantId: "00000000-0000-4000-8000-00000000ab01" }
+    as { id: "lena", lab: "00000000-0000-4000-8000-00000000ab01" }
     in { tenant: delta }
     let s = LabApi.createSample(code: "S-9")
     settle
@@ -141,14 +140,14 @@ system TwoTenancies {
   }
 
   test e2e "a doctor is refused by the labs" against labs {
-    as { id: "nora", tenantId: "00000000-0000-4000-8000-00000000c001" }
+    as { id: "nora", clinic: "00000000-0000-4000-8000-00000000c001" }
     expect(LabApi.createSample(code: "S-10")).toThrow(403)
     in { tenant: delta }
     expect(LabApi.createSample(code: "S-10")).toThrow(403)
   }
 
   test e2e "a country has no tenant" against reference {
-    as { id: "nora", tenantId: "00000000-0000-4000-8000-00000000c001" }
+    as { id: "nora", clinic: "00000000-0000-4000-8000-00000000c001" }
     let c = GeoApi.createCountry(code: "FR")
     expect(GeoApi.getCountryById(id: c.id).code).toBe("FR")
   }

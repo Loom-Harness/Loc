@@ -9,7 +9,7 @@ system OrgCtx {
     context Books has handlers {
       aggregate Account is tenantOwned has crud {
         label: string
-        scope: string?
+        scope: Org id?
         operation note() { scope := currentTenant.tenantId }
       }
       aggregate Org has crud { name: string }

@@ -32,7 +32,7 @@ system TenantClosed {
       }
       event OrgClosing is tenantOwned { org: Org id }
       aggregate Notice is optimisticallyConcurrent, has crud {
-        org: string
+        org: Org id
       }
 
       workflow notify {

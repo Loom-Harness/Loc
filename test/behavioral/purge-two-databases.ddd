@@ -11,7 +11,7 @@ system PurgeTwo {
         create(name: string) { name := name }
       }
       aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { number: string }
-      policy { write Org requires currentUser.tenantId != "" }
+      policy { write Org requires currentUser.id != "" }
     }
     context Books has handlers {
       aggregate Posting is tenantOwned, optimisticallyConcurrent has crud { amount: int }

@@ -2126,7 +2126,10 @@ function enrichAggregate(
  * non-string operands via `convert` IR for us if needed, but because
  * we control the structure we emit the conversion explicitly so
  * downstream backends see a fully-typed tree from the start. */
-function synthesizeInspect(agg: AggregateIR, voLookup: Map<string, ValueObjectIR>): DerivedIR {
+export function synthesizeInspect(
+  agg: AggregateIR,
+  voLookup: ReadonlyMap<string, ValueObjectIR>,
+): DerivedIR {
   const STRING: TypeIR = { kind: "primitive", name: "string" };
   const lit = (value: string): ExprIR => ({ kind: "literal", lit: "string", value });
   const concat = (left: ExprIR, right: ExprIR): ExprIR => ({

@@ -49,7 +49,7 @@ system TenantContext {
     context Books has handlers, multitenancy {
       aggregate Account is optimisticallyConcurrent has crud {
         label: string
-        scope: string?
+        scope: Directory.Org id?
         // Records the operating tenant the call ran under, on the wire.
         operation note() {
           scope := currentTenant

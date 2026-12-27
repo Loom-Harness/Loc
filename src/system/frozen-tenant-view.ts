@@ -11,9 +11,19 @@
 // was given where nothing below it changes, and the same result for the same
 // object, so a view and the schema derived beside it hold the same contexts.
 
-import type { AggregateIR, BoundedContextIR, SystemIR, TypeIR } from "../ir/types/loom-ir.js";
+import { synthesizeInspect } from "../ir/enrich/enrichments.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  EnrichedAggregateIR,
+  ManualIndexIR,
+  SystemIR,
+  TypeIR,
+} from "../ir/types/loom-ir.js";
+import { loweredAggregate } from "../ir/types/lowered.js";
 import { tenancyOfContext } from "../ir/util/tenancy-view.js";
 import { hasTenantOwned } from "../ir/util/tenant-capability.js";
+import { walkExprDeep } from "../ir/util/walk.js";
 import { PRINCIPAL_OPERATING_TENANT } from "../util/principal.js";
 import { FROZEN_TENANT_FIELD, TENANT_FIELD } from "../util/tenant-names.js";
 
@@ -130,10 +140,13 @@ class Rewrite {
       );
     }
     if (n.field === TENANT_FIELD) put("field", FROZEN_TENANT_FIELD);
-    if (Array.isArray(n.fields) && n.fields.includes(TENANT_FIELD)) {
+    // A key's or an index's field list.
+    for (const key of ["fields", "columns"]) {
+      const names = n[key];
+      if (!Array.isArray(names) || !names.includes(TENANT_FIELD)) continue;
       put(
-        "fields",
-        n.fields.map((f) => (f === TENANT_FIELD ? FROZEN_TENANT_FIELD : f)),
+        key,
+        names.map((f) => (f === TENANT_FIELD ? FROZEN_TENANT_FIELD : f)),
       );
     }
   }
@@ -156,16 +169,59 @@ function once<T extends object>(value: T, build: () => T): T {
 
 type Scope = Parameters<typeof tenancyOfContext>[0];
 
+/** `ctx` with each synthesized `inspect` spelled over the rewritten fields: its text
+ *  names every field, and quotes a text where it converts an id. */
+function withInspect<C extends BoundedContextIR>(ctx: C, was: C): C {
+  const vos = new Map(ctx.valueObjects.map((v) => [v.name, v] as const));
+  return {
+    ...ctx,
+    aggregates: ctx.aggregates.map((agg, i) => {
+      const before = was.aggregates[i] as EnrichedAggregateIR;
+      if (agg === before || !before.inspectDerived) return agg;
+      // An author's own `inspect` is theirs.
+      const own = JSON.stringify(before.inspectDerived.expr);
+      if (own !== JSON.stringify(synthesizeInspect(before, vos).expr)) return agg;
+      const inspect = synthesizeInspect(agg, vos);
+      return {
+        ...agg,
+        derived: agg.derived.map((d) => (d.name === inspect.name ? inspect : d)),
+        inspectDerived: inspect,
+      };
+    }),
+  };
+}
+
+/** The read index a frozen backend's schema carries for an aggregate that spells the
+ *  tenant field and its filter by hand, without the capability: `(tenant_id, id)`. */
+export function frozenTenantIndexes(agg: AggregateIR): readonly ManualIndexIR[] {
+  if (hasTenantOwned(agg) || !agg.fields.some((f) => f.name === FROZEN_TENANT_FIELD)) return [];
+  let compared = false;
+  for (const filter of loweredAggregate(agg).contextFilters) {
+    walkExprDeep(filter, (e) => {
+      if (e.kind !== "binary" || e.op !== "==") return;
+      compared ||= [e.left, e.right].some(
+        (side) =>
+          (side.kind === "ref" && side.name === FROZEN_TENANT_FIELD) ||
+          (side.kind === "member" &&
+            side.receiver.kind === "this" &&
+            side.member === FROZEN_TENANT_FIELD),
+      );
+    });
+  }
+  return compared ? [{ entity: agg.name, columns: [FROZEN_TENANT_FIELD, "id"] }] : [];
+}
+
 /** `ctx` of `sys` as a frozen backend that hosts it emits it. */
 export function frozenTenantContext<C extends BoundedContextIR>(ctx: C, sys: Scope): C {
   const tenancy = tenancyOfContext(sys, ctx.name);
   if (!tenancy) return ctx;
-  return once(ctx, () =>
-    new Rewrite(
+  return once(ctx, () => {
+    const next = new Rewrite(
       { registry: tenancy.registryName, claims: new Set([tenancy.claimField]) },
       ownedOf([ctx]),
-    ).walk(ctx, false),
-  );
+    ).walk(ctx, false);
+    return next === ctx ? ctx : withInspect(next, ctx);
+  });
 }
 
 /** One tenancy's view as a frozen backend emits it. */

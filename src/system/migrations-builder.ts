@@ -1,6 +1,7 @@
 import { diagMessage } from "../diagnostics/messages.js";
 import { qIdent, renderDropForeignKey, renderPgType } from "../generator/sql-pg.js";
 import { renderSqlScalarExpr } from "../generator/sql-pg-expr.js";
+import { onlyFrozenHosted } from "../ir/enrich/builtin-hosting.js";
 import { idColumn, scalarCodec } from "../ir/enrich/codec.js";
 import { foldTenancyFor } from "../ir/enrich/fold-tenancy.js";
 import { timerOwner } from "../ir/enrich/hosting-facts.js";
@@ -177,6 +178,7 @@ import {
   enumValueRenameUpdates,
   moduleStoresEnum,
 } from "./enum-value-renames.js";
+import { frozenTenantIndexes } from "./frozen-tenant-view.js";
 import type { SnapshotStore } from "./snapshot.js";
 import { storedJsonChanges, storedJsonOf, withRenamedField } from "./stored-json.js";
 
@@ -3729,7 +3731,10 @@ function buildMigrationsIn(
   const manualIndexesOf = (
     agg: EnrichedAggregateIR,
     ctx: EnrichedBoundedContextIR,
-  ): readonly ManualIndexIR[] => resolveDataSourceForAggregate(agg, ctx, sys)?.manualIndexes ?? [];
+  ): readonly ManualIndexIR[] => [
+    ...(onlyFrozenHosted(sys, ctx.name) ? frozenTenantIndexes(agg) : []),
+    ...(resolveDataSourceForAggregate(agg, ctx, sys)?.manualIndexes ?? []),
+  ];
   // Context-owned saga tables land in the context's schema (same resolver
   // the backend schema emitters use), not `public`.
   const contextSchemaOf = (ctx: EnrichedBoundedContextIR): string | undefined =>
