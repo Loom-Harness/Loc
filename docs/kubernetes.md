@@ -272,9 +272,15 @@ GRANT CONNECT ON DATABASE shop TO shop_app;
 The compose stack sets all three. They matter for the tables an app only ever adds
 to (`is changeAudited`, `is appendOnly`): the owner takes `UPDATE` and `DELETE` on
 them from the app's role, which binds neither a superuser nor the owner itself.
-So an app with such a table refuses to start when `DATABASE_URL` names a superuser,
-the owner, a member of the owner or a role that still holds the right. The error
-names the role and the tables. `cron:` timers keep their queue in the `pgboss`
+So an app with such a table refuses to start when the login in `DATABASE_URL`, or a
+role it can act as, is a superuser, owns the table or its schema, or holds a right that
+changes its rows (`UPDATE`, also on one column, `DELETE`, `TRUNCATE`, `TRIGGER`). The
+error names the login and the tables. An app that ran with one URL until now needs the
+second before it is updated.
+
+This keeps the app's own queries, hand-written ones included, from changing those rows.
+The service signs in as the owner while it starts and keeps `MIGRATOR_DATABASE_URL` in
+its environment, so whoever controls the process has the owner too. `cron:` timers keep their queue in the `pgboss`
 schema, which the owner creates and the app's role works in.
 
 On `persistence: mikroorm` there is one role, `DATABASE_URL`, and nothing is revoked:

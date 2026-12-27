@@ -487,39 +487,51 @@ async function grantRuntimeRole(
     for (const schema of schemas) await grantSchema(owner, schema, role);
     for (const r of manifest.revoke) {
       if (!schemas.includes(r.schema)) continue;
-      await owner.execute(sql.raw(\`REVOKE \${r.revoke.join(", ")} ON \${q(r.schema)}.\${q(r.table)} FROM \${q(role)}\`));
+      // Everything, so that a TRUNCATE or TRIGGER right somebody once granted goes too.
+      const table = \`\${q(r.schema)}.\${q(r.table)}\`;
+      const kept = ["SELECT", "INSERT", "UPDATE", "DELETE"].filter((right) => !r.revoke.includes(right));
+      await owner.execute(sql.raw(\`REVOKE ALL ON \${table} FROM \${q(role)}\`));
+      await owner.execute(sql.raw(\`GRANT \${kept.join(", ")} ON \${table} TO \${q(role)}\`));
     }
   });
 }
 
-/** Refuse to start on a \`db\` whose role could change a table the app promises never
- *  to: a superuser, an owner (or a role that can act as one) and a role that still
- *  holds the right are not bound by the REVOKE.  \`url\` and \`migratorUrl\` are the
- *  variables that name the two roles. */
+/** Refuse to start on a \`db\` whose login could change a table the app promises never
+ *  to.  Asked of every role the login can act as, inherited or by \`SET ROLE\`: a
+ *  superuser, the owner of the table or of its schema, and a role with a right that
+ *  changes stored rows or what an insert stores.  \`url\` and \`migratorUrl\` are the
+ *  variables that name the app's login and the owner's. */
 export async function requireRuntimeRole(
   db: NodePgDatabase<any>,
   config: { migrationsFolder: string; url?: string; migratorUrl?: string },
 ): Promise<void> {
   const { url = "DATABASE_URL", migratorUrl = "MIGRATOR_DATABASE_URL" } = config;
   const open: string[] = [];
+  let login = "";
   for (const { schema, table, revoke } of readGrants(config.migrationsFolder).revoke) {
-    const { rows } = await db.execute<{ superuser: boolean; owner: boolean; allowed: boolean }>(
-      sql\`select r.rolsuper as superuser,
-                 pg_has_role(current_user, c.relowner, 'MEMBER') as owner,
-                 has_table_privilege(c.oid, \${revoke.join(", ")}) as allowed
-            from pg_catalog.pg_class c
-            join pg_catalog.pg_namespace n on n.oid = c.relnamespace
-            join pg_catalog.pg_roles r on r.rolname = current_user
-           where n.nspname = \${schema} and c.relname = \${table}\`,
+    const rights = [...revoke, "TRUNCATE", "TRIGGER"].join(", ");
+    // Before Postgres 16 a role that creates roles can make itself a member of any.
+    const { rows } = await db.execute<{ login: string; open: boolean }>(
+      sql\`select session_user as login, exists (
+                   select from pg_catalog.pg_class c
+                     join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+                     join pg_catalog.pg_roles m on pg_has_role(session_user, m.oid, 'MEMBER')
+                    where n.nspname = \${schema} and c.relname = \${table}
+                      and (m.rolsuper or m.oid in (c.relowner, n.nspowner)
+                           or (m.rolcreaterole and current_setting('server_version_num')::int < 160000)
+                           or has_table_privilege(m.oid, c.oid, \${rights})
+                           or (\${revoke.includes("UPDATE")} and has_any_column_privilege(m.oid, c.oid, 'UPDATE')))
+                 ) as open\`,
     );
-    const row = rows[0];
-    if (row?.superuser || row?.owner || row?.allowed) open.push(\`\${schema}.\${table} (\${revoke.join(", ")})\`);
+    login = rows[0]!.login;
+    if (rows[0]!.open) open.push(\`\${schema}.\${table} (\${revoke.join(", ")})\`);
   }
   if (open.length === 0) return;
   throw new Error(
-    \`\${url} signs in as "\${await signedInAs(db)}", which can change what this app never changes: \${open.join(", ")}.  \` +
-      \`Give the app a role of its own: create one that is no superuser and owns no table (CREATE ROLE app LOGIN PASSWORD '…'), \` +
-      \`name it in \${url}, and name the owner of the tables in \${migratorUrl}.  The owner migrates and gives the other role its rights at every start.\`,
+    \`\${url} signs in as "\${login}", which can change what this app never changes: \${open.join(", ")}.  \` +
+      \`Give the app a role of its own: create one that is no superuser, owns no schema or table and is in no group that has rights on them \` +
+      \`(CREATE ROLE app LOGIN PASSWORD '…'), name it in \${url}, and name the owner of the tables in \${migratorUrl}.  \` +
+      \`The owner migrates and gives the other role its rights at every start.\`,
   );
 }
 
