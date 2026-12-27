@@ -75,11 +75,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # In the merge queue: did the PR already pass this workflow on the very same tree?
+  # docs/ci-gating.md, "The same tree is not tested twice".
+  same-tree:
+    name: same-tree (generated-react-build)
+    if: github.event_name == 'merge_group'
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      issues: read
+      pull-requests: read
+    uses: ./.github/workflows/queue-same-tree.yml
+    with:
+      workflow: generated-react-build.yml
+      job: 'react build (selected examples × packs)'
+
   build:
     # Draft PRs run only the fast lane (test.yml, langium-generated, workflow-lint,
     # pr-gate); this and the rest of the fan-out fire when the PR is marked ready
     # for review -- see docs/ci-gating.md, "Draft PRs and the runner queue".
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: same-tree
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.same-tree.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     # The nightly full sweep is ~160 cells at ~60-90 s each, PARALLELISM at
     # a time; the PR / queue slice is 4 cells.
@@ -137,9 +154,13 @@ jobs:
     # that is the "cancelled reads as not-failed" trap, kept closed. Same
     # pattern as test.yml's tests-passed.
     if: ${{ !cancelled() }}
-    needs: [build]
+    needs: [build, same-tree]
     runs-on: ubuntu-latest
     steps:
+      # A skipped need passes below, so in the queue a skip must have its proof.
+      - name: fail if a queue run was skipped without proof
+        if: github.event_name == 'merge_group' && needs.same-tree.outputs.skip != 'true' && needs.build.result != 'success'
+        run: exit 1
       - name: fail if any needed job failed
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
