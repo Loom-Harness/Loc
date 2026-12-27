@@ -222,7 +222,9 @@ function scopeCovers(outer: readonly EffectScopeIR[], inner: readonly EffectScop
 /** `loom.workflow-mutation-unsaved` — every aggregate mutation of a local the
  *  body bound to an aggregate (a load, a create, a loop, `if let` or `match`
  *  arm variable)
- *  is covered by a save of that local in its scope or an enclosing one.  A
+ *  is covered by a save of that local in its scope or an enclosing one.  The
+ *  body saves before it evaluates its answer, so no save covers a mutation in
+ *  the `return`.  A
  *  mutation of any other name is the symptom of an error reported elsewhere
  *  (`loom.workflow-unknown-binding`, `loom.workflow-cross-context-repository`),
  *  not a second defect. */
@@ -263,7 +265,8 @@ function checkMutationsSaved(
       });
       continue;
     }
-    const covered = persists.some((p) => p.name === t.name && scopeCovers(p.scope, e.scope));
+    const covered =
+      !t.inAnswer && persists.some((p) => p.name === t.name && scopeCovers(p.scope, e.scope));
     if (covered) continue;
     const call = `${t.name}.${t.op}`;
     const key = `${t.name}\u0000${call}`;
@@ -272,11 +275,13 @@ function checkMutationsSaved(
     diags.push({
       severity: "error",
       code: "loom.workflow-mutation-unsaved",
-      message: diagMessage("loom.workflow-mutation-unsaved", {
-        owner: site.owner,
-        call,
-        name: t.name,
-      }),
+      message: t.inAnswer
+        ? diagMessage("loom.workflow-mutation-unsaved#returned", { owner: site.owner, call })
+        : diagMessage("loom.workflow-mutation-unsaved", {
+            owner: site.owner,
+            call,
+            name: t.name,
+          }),
       source: site.source,
       origin: site.origin,
     });

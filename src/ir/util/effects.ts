@@ -37,6 +37,8 @@ export interface EffectBodyIR {
 
 interface Cx {
   readonly out: EffectIR[];
+  /** The expression is the body's answer, evaluated after the exit saves. */
+  readonly answer?: true;
   readonly resolveAggOp?: AggregateOpResolver;
 }
 
@@ -60,7 +62,7 @@ export function bodyEffects(
   for (const st of body.statements) collectStmtEffects(st, top, cx);
   pushSaves(body.savesAtExit, top, cx);
   if (body.returnValue) {
-    collectExprEffects(body.returnValue, top, cx);
+    collectExprEffects(body.returnValue, top, { ...cx, answer: true });
     cx.out.push({ kind: "return", value: body.returnValue, scope: top });
   }
   return cx.out;
@@ -299,6 +301,7 @@ function pushLocalOpMutation(
       kind: "aggregate",
       name: recv.kind === "ref" ? recv.name : undefined,
       nested: true,
+      ...(cx.answer ? { inAnswer: true as const } : {}),
       aggName: t.name,
       op: e.member,
     },

@@ -279,6 +279,9 @@ export const messages = {
     `to the call itself ('let r = ${p.call}(…)'); a call nested inside a larger expression ` +
     `is not saved. Write the call as its own statement or 'let', and load '${p.name}' with a ` +
     `repository read if it is not one.`,
+  "loom.workflow-mutation-unsaved#returned": (p: { owner: unknown; call: unknown }) =>
+    `${p.owner}: '${p.call}' in the 'return' runs after the body has saved, so its change would ` +
+    `be lost. Call it first: \`let r = ${p.call}(…)  return r\`.`,
   "loom.workflow-mutation-unsaved#unnamed": (p: {
     owner: unknown;
     aggName: unknown;

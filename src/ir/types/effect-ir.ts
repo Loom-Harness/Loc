@@ -55,6 +55,8 @@ export type MutateTargetIR =
       name: string | undefined;
       /** The call sits inside a larger expression. */
       nested?: true;
+      /** The call stands in the body's `return`, which runs after the saves. */
+      inAnswer?: true;
       aggName: string;
       op: string;
       /** The local a call's error-carrying result is bound to
