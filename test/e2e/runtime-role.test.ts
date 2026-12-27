@@ -141,6 +141,30 @@ function refusal(
   return { code: started.status, out: `${started.stdout}${started.stderr}` };
 }
 
+/** Start the app, wait until it serves, and find that its login can neither change nor
+ *  empty the trail. */
+async function startsAndIsBound(
+  appDir: string,
+  env: { DATABASE_URL: string; PORT: string } & Record<string, string>,
+  what: string,
+): Promise<void> {
+  const child = spawn("npx", ["tsx", "host/index.ts"], {
+    cwd: appDir,
+    env: { ...process.env, ...env },
+    stdio: ["ignore", "pipe", "pipe"],
+    detached: true,
+  });
+  try {
+    const { handle } = handleFor(child, `http://127.0.0.1:${env.PORT}`);
+    await waitForReady(handle.base, handle.bootLog, 90_000);
+    for (const sql of ["UPDATE c.audit_entries SET action = 'x'", "TRUNCATE c.audit_entries"])
+      expect(run(env.DATABASE_URL, sql).out, `${what}: ${sql}`).toMatch(/permission denied/);
+    expect(run(env.DATABASE_URL, "SELECT count(*) FROM c.audit_entries").ok, what).toBe(true);
+  } finally {
+    killChild(child);
+  }
+}
+
 describe.skipIf(!ENABLED)(
   "runtime-role gate over the generated node backend (LOOM_RUNTIME_ROLE_E2E=1)",
   () => {
@@ -270,70 +294,92 @@ describe.skipIf(!ENABLED)(
       });
     }, 480_000);
 
-    it("a right on one column of a protected table is refused at the start too", async () => {
-      await withRuntimeRole(corpus("append-only.ddd"), async ({ owner, asRuntime, appDir }) => {
-        // Granted by somebody else, so no REVOKE of the owner takes it back.
-        for (const sql of [
-          "CREATE ROLE d_other",
-          "GRANT USAGE ON SCHEMA ledger TO d_other",
-          "GRANT UPDATE (memo) ON ledger.entries TO d_other",
-          `GRANT d_other TO ${ROLE}`,
-        ])
-          expect(run(owner, sql).ok, sql).toBe(true);
+    it("a login that can change a protected table, however it came by it, is refused at the start", async () => {
+      await withRuntimeRole("../runtime-role/audited-timer.ddd", async (b) => {
+        const { owner, server, appDir } = b;
+        const [LOGIN, GROUP, TABLE] = ["d_login", "d_group", "c.audit_entries"];
+
+        const owned = run(
+          owner,
+          `SELECT tableowner FROM pg_tables WHERE tablename = 'audit_entries'`,
+        );
+        const superuser = urlFor(server, server.user, server.password, "d");
+        /** Statements on top of a fresh LOGIN, itself a member of a fresh GROUP that holds
+         *  nothing yet; what the app signs in with, LOGIN unless told. */
+        const cases: Record<string, { sql: string[]; url?: string; starts?: true }> = {
+          "nothing but its own rights": { sql: [], starts: true },
+          "a leftover GRANT ALL, which the start repairs": {
+            sql: [`GRANT ALL ON ALL TABLES IN SCHEMA c TO ${LOGIN}`],
+            starts: true,
+          },
+          "a superuser": { sql: [], url: superuser },
+          "a superuser that signs in as somebody less": {
+            sql: [],
+            url: `${superuser}?options=-c%20role%3D${ROLE}`,
+          },
+          "the owner of the table": { sql: [`ALTER TABLE ${TABLE} OWNER TO ${LOGIN}`] },
+          "a member of the owner": { sql: [`ALTER TABLE ${TABLE} OWNER TO ${GROUP}`] },
+          "the owner of the schema": { sql: [`ALTER SCHEMA c OWNER TO ${LOGIN}`] },
+          "a group's right to delete": { sql: [`GRANT DELETE ON ${TABLE} TO ${GROUP}`] },
+          "a group's right to truncate": { sql: [`GRANT TRUNCATE ON ${TABLE} TO ${GROUP}`] },
+          "a group's right to set a trigger": { sql: [`GRANT TRIGGER ON ${TABLE} TO ${GROUP}`] },
+          "a group's right on one column": {
+            sql: [`GRANT UPDATE (action) ON ${TABLE} TO ${GROUP}`],
+          },
+          "a group it does not inherit from": {
+            sql: [
+              `GRANT UPDATE ON ${TABLE} TO ${GROUP}`,
+              `GRANT ${GROUP} TO ${LOGIN} WITH INHERIT FALSE`,
+            ],
+          },
+          "the predefined writers": {
+            sql: [`GRANT pg_write_all_data TO ${LOGIN} WITH INHERIT FALSE`],
+          },
+          "everybody's right": { sql: [`GRANT UPDATE ON ${TABLE} TO PUBLIC`] },
+        };
+        const reset = () => {
+          for (const sql of [
+            `ALTER TABLE ${TABLE} OWNER TO ${owned.out}`,
+            `ALTER SCHEMA c OWNER TO ${owned.out}`,
+            `REVOKE ALL ON ${TABLE} FROM PUBLIC`,
+          ])
+            expect(run(owner, sql).ok, sql).toBe(true);
+          for (const role of [LOGIN, GROUP]) {
+            run(owner, `DROP OWNED BY ${role}`);
+            run(owner, `DROP ROLE IF EXISTS ${role}`);
+          }
+        };
         try {
-          const env = { DATABASE_URL: asRuntime, MIGRATOR_DATABASE_URL: owner };
-          const { code, out } = refusal(appDir, { ...env, PORT: String(await freePort()) });
-          expect(code, out).toBe(1);
-          expect(out).toContain("can change what this app never changes: ledger.entries");
+          for (const [what, { sql, url, starts }] of Object.entries(cases)) {
+            reset();
+            for (const s of [
+              `CREATE ROLE ${GROUP}`,
+              `CREATE ROLE ${LOGIN} LOGIN PASSWORD '${LOGIN}' IN ROLE ${GROUP}`,
+              ...sql,
+            ]) {
+              const done = run(owner, s);
+              expect(done.ok, `${what}: ${done.out}`).toBe(true);
+            }
+            const env = {
+              DATABASE_URL: url ?? urlFor(server, LOGIN, LOGIN, "d"),
+              ...(url === superuser ? {} : { MIGRATOR_DATABASE_URL: owner }),
+              PORT: String(await freePort()),
+            };
+            if (starts) {
+              await startsAndIsBound(appDir, env, what);
+              continue;
+            }
+            const { code, out } = refusal(appDir, env);
+            expect(code, `${what}: ${out}`).toBe(1);
+            expect(out, what).toContain(
+              `DATABASE_URL signs in as "${url ? server.user : LOGIN}", which can change what this app never changes: ${TABLE} (UPDATE, DELETE)`,
+            );
+            expect(out).toContain("name the owner of the tables in MIGRATOR_DATABASE_URL");
+          }
         } finally {
-          run(owner, "DROP OWNED BY d_other");
-          run(owner, "DROP ROLE d_other");
+          reset();
         }
       });
-    }, 480_000);
-
-    it("a role the REVOKE does not bind is refused at the start", async () => {
-      const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-runtime-role-"));
-      const appDir = path.join(tree, "d");
-      const server = await startPgServer();
-      const pg0 = urlFor(server, server.user, server.password, "postgres");
-      const [OWNER, MEMBER] = ["d_owner", "d_member"];
-      try {
-        generate(readFixtureFile("../runtime-role/audited-timer.ddd"), "node", tree);
-        installGeneratedProject(appDir, { timeout: 180_000 });
-        resetDatabase(server, "d");
-        run(pg0, `DROP ROLE IF EXISTS ${MEMBER}`);
-        run(pg0, `DROP ROLE IF EXISTS ${OWNER}`);
-        expect(run(pg0, `CREATE ROLE ${OWNER} LOGIN PASSWORD '${OWNER}'`).ok).toBe(true);
-        expect(
-          run(pg0, `CREATE ROLE ${MEMBER} LOGIN PASSWORD '${MEMBER}' IN ROLE ${OWNER}`).ok,
-        ).toBe(true);
-        expect(run(pg0, `ALTER DATABASE d OWNER TO ${OWNER}`).ok).toBe(true);
-
-        const owner = urlFor(server, OWNER, OWNER, "d");
-        const PORT = String(await freePort());
-        const cases: Record<string, Record<string, string>> = {
-          // The member can act as the owner, so it could undo the REVOKE.
-          [OWNER]: { DATABASE_URL: owner },
-          [MEMBER]: {
-            DATABASE_URL: urlFor(server, MEMBER, MEMBER, "d"),
-            MIGRATOR_DATABASE_URL: owner,
-          },
-          [server.user]: { DATABASE_URL: urlFor(server, server.user, server.password, "d") },
-        };
-        for (const [role, env] of Object.entries(cases)) {
-          const { code, out } = refusal(appDir, { ...env, PORT });
-          expect(code, `${role}: ${out}`).toBe(1);
-          expect(out).toContain(
-            `DATABASE_URL signs in as "${role}", which can change what this app never changes: c.audit_entries (UPDATE, DELETE)`,
-          );
-          expect(out).toContain("name the owner of the tables in MIGRATOR_DATABASE_URL");
-          expect(out).not.toContain("server_listening");
-        }
-      } finally {
-        server.stop();
-        fs.rmSync(tree, { recursive: true, force: true });
-      }
-    }, 480_000);
+    }, 900_000);
   },
 );
