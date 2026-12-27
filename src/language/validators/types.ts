@@ -1219,7 +1219,7 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
       const isDate = (t: typeof lt) => t.kind === "primitive" && t.name === "date";
       const moneyHint =
         isMoney(lt) || isMoney(rt)
-          ? ` Allowed for money: money ± money, money × {int|long|decimal}, money ÷ {int|long|decimal}.`
+          ? ` Allowed for money and decimal(p, s): + - × ÷ between two of them, × ÷ by an int, a long or a decimal.`
           : isDate(lt) && (op === "+" || op === "-")
             ? ` A date moves by calendar methods: \`addDays(n)\`, \`addMonths(n)\`, \`addYears(n)\` (a negative \`n\` steps back); \`daysUntil\` / \`monthsUntil\` measure between two dates.`
             : op === "+"

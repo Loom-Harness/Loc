@@ -46,6 +46,7 @@ import * as backends from "./messages/backends.js";
 import * as behavior from "./messages/behavior.js";
 import * as bytes from "./messages/bytes.js";
 import * as core from "./messages/core.js";
+import * as decimal from "./messages/decimal.js";
 import * as e2e from "./messages/e2e.js";
 import * as eventing from "./messages/eventing.js";
 import * as frame from "./messages/frame.js";
@@ -90,6 +91,7 @@ export const MESSAGE_FAMILIES = {
   behavior,
   types,
   bytes,
+  decimal,
   port,
   handwritten,
   hosted,
@@ -134,6 +136,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...behavior.messages,
   ...types.messages,
   ...bytes.messages,
+  ...decimal.messages,
   ...port.messages,
   ...handwritten.messages,
   ...hosted.messages,

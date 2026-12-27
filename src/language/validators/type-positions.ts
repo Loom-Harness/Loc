@@ -9,6 +9,7 @@
 import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
+import { MAX_PRECISION, readDecimalSize } from "../../util/exact-decimal.js";
 import { isInferredContainment } from "../containment.js";
 import { eventStreamUnionAggregate } from "../event-stream-ast.js";
 import {
@@ -139,6 +140,22 @@ export function checkAuditEntryPositions(model: Model, accept: ValidationAccepto
         node,
         code: "loom.audit-entry-position",
       });
+  }
+}
+
+/** `decimal(p, s)` takes both sizes, each once, within what every column holds. */
+export function checkDecimalSizes(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (!isPrimitiveType(node) || node.name !== "decimal" || node.size.length === 0) continue;
+    const size = readDecimalSize(node.size);
+    if (typeof size !== "string") continue;
+    accept(
+      "error",
+      diagMessage(size === "bounds" ? "loom.decimal-size#bounds" : "loom.decimal-size", {
+        max: MAX_PRECISION,
+      }),
+      { node, code: "loom.decimal-size" },
+    );
   }
 }
 

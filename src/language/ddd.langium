@@ -2508,9 +2508,18 @@ BaseType:
 // type.  The argument reads like a call argument: positional (`bytes(65536)`)
 // or named (`bytes(max: 65536)`); the validator requires it and checks the
 // name (`loom.bytes-max`).
+//
+// `decimal(p, s)` — an exact decimal of `p` significant digits, `s` of them
+// behind the point: `decimal(28, 10)` or `decimal(precision: 28, scale: 10)`.
+// Bare `decimal` is the loose number; `money` is `decimal(19, 4)`.  The
+// validator checks the arguments (`loom.decimal-size`).
 PrimitiveType:
-    name=('int' | 'long' | 'decimal' | 'money' | 'string' | 'bool' | 'date' | 'datetime' | 'guid' | 'json' | 'File' | 'AuditEntry')
+    name=('int' | 'long' | 'money' | 'string' | 'bool' | 'date' | 'datetime' | 'guid' | 'json' | 'File' | 'AuditEntry')
+    | name='decimal' ('(' size+=DecimalSize (',' size+=DecimalSize)* ')')?
     | name='bytes' ('(' (argName=ID ':')? max=INT ')')?;
+
+DecimalSize:
+    (name=ID ':')? value=INT;
 
 // Element-shaped param type for component slot injection.  Valid only on a
 // `component`'s parameter list; values flow as JSX (`React.ReactNode`-ish in

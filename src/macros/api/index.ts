@@ -133,6 +133,7 @@ export {
   sendRoute,
   sendStmt,
   singletonProjection,
+  sizeArgs,
   targetFields,
   thisRef,
   withStmt,

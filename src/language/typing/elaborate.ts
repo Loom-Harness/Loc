@@ -19,6 +19,7 @@ import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { CURRENCY } from "../../util/builtin-type-names.js";
 import { collectionOp, isCollectionOp } from "../../util/collection-ops.js";
 import { EVENT_STREAM_META_FIELDS, eventStreamUnionName } from "../../util/event-stream.js";
+import { exactDecimalType } from "../../util/exact-decimal.js";
 import { FILE_REF_MEMBERS } from "../../util/file-ref.js";
 import { isIntrinsicMatcher } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor, intrinsicReturnType, isIntrinsicName } from "../../util/intrinsics.js";
@@ -856,7 +857,9 @@ export class Elaborator {
     // `AuditEntry` is the built-in record a history read answers: it types as
     // that record, so `return Orders.history(id)` checks against `AuditEntry[]`.
     if (isPrimitiveType(base))
-      return base.name === AUDIT_ENTRY_TYPE ? AUDIT_ENTRY : Ty.prim(base.name as PrimitiveName);
+      return base.name === AUDIT_ENTRY_TYPE
+        ? AUDIT_ENTRY
+        : { kind: "primitive", ...exactDecimalType<PrimitiveName>(base) };
     if (isSlotType(base)) return { kind: "slot" };
     if (isActionType(base))
       return base.arg
@@ -2971,7 +2974,7 @@ export function arithmetic(a: Ty, b: Ty, op: string): Ty {
   const bn = b.kind === "primitive" ? b.name : undefined;
   if (an === "money" || bn === "money") {
     if (an === "money" && bn === "money")
-      return op === "+" || op === "-" ? Ty.prim("money") : Ty.unknown("ill-typed-operands");
+      return op === "%" ? Ty.unknown("ill-typed-operands") : Ty.prim("money");
     const other = an === "money" ? bn : an;
     if (other !== "int" && other !== "long" && other !== "decimal")
       return Ty.unknown("ill-typed-operands");
