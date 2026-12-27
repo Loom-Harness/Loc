@@ -1268,6 +1268,8 @@ It renders on React with the `shadcn` pack; any other ui framework or design pac
 
 ## `Table`, `Column` and `DataGrid`
 
+On React with `shadcn`, `striped: true` shades every other row, and `sticky: true` keeps the header in view: from tablet width up a long table scrolls inside its own box, at most 80% of the window's height. A row always lights up under the pointer, with or without `highlight:`.
+
 `Table { rows:, …Column }` is the portable grid: single-column sort (`Column { …, sortable: true, field: "name" }`), server or client paging (`page:` / `pageSize:` / `serverPaged:` / `totalPages:`), and one client-side substring `filter: <stateField>`. The filter renders on the six `walkBody` frontends only (`loom.table-filter-unsupported` on Phoenix) and only on a client-paged table — on a server-paged one it would narrow the current page rather than the result set (`loom.table-filter-server-paged`); a `Table { rows: rows, filter: q }` over a list read has no pager and is `loom.table-paged-read`.
 
 On React, `rows:` (and the `each:` of a `For`) also takes a read itself: `Table { rows: SalesApi.listOrders(page: p, pageSize: 10), … }` is that table inside `QueryView { of: SalesApi.listOrders(page: p, pageSize: 10), data: rows => … }`. Write the `QueryView` to say what shows while the read loads, fails or finds nothing. A list read that passes no page is `loom.table-paged-read` here too.

@@ -217,3 +217,32 @@ test("a page reads the response record a route answers: one, a list, a page and 
   await expect(page.getByTestId("note-block")).toHaveText("B");
   await expect(page.getByTestId("note-side")).toHaveText("left");
 });
+
+test("a striped table shades every other row, and a sticky one keeps its header in view", async ({
+  page,
+}) => {
+  for (let i = 0; i < 25; i++) await seat(page, `Row ${i}`, 30 + i);
+  await page.goto("/seat-board");
+  const table = page.getByTestId("seat-table");
+  const rows = table.locator("tbody tr");
+  await expect.poll(() => rows.count()).toBeGreaterThan(20);
+  await page.mouse.move(0, 0);
+  const shade = (i: number) => rows.nth(i).evaluate((r) => getComputedStyle(r).backgroundColor);
+  await expect.poll(() => shade(1)).not.toBe(await shade(0));
+  expect(await shade(3)).toBe(await shade(1));
+
+  // Scrolled to its last row, the table still shows its column names on top.
+  const header = table.locator("th").first();
+  const gap = () =>
+    header.evaluate((th) => {
+      const box = th.closest("table")!.parentElement!;
+      return Math.round(th.getBoundingClientRect().top - box.getBoundingClientRect().top);
+    });
+  const scrolled = await table.evaluate((t) => {
+    const box = t.parentElement!;
+    box.scrollTop = box.scrollHeight;
+    return box.scrollTop;
+  });
+  expect(scrolled).toBeGreaterThan(100);
+  expect(await gap()).toBe(0);
+});
