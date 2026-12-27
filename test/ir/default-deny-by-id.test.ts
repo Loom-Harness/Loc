@@ -14,6 +14,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
+import { loweredFind } from "../../src/ir/types/lowered.js";
 import { deriveContextOperations } from "../../src/ir/util/derived-operations.js";
 import { type LoomDiagnostic, validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
@@ -94,7 +95,7 @@ system S {
     const ctx = enrichLoomModel(lowerModel(model)).systems[0]!.subdomains[0]!.contexts[0]!;
     const op = deriveContextOperations(ctx).find((o) => o.kind === "getById");
     expect(op?.find?.defaultDenied).toBe(false);
-    expect(op?.find?.requires?.kind).toBe("binary");
+    expect(loweredFind(op?.find)?.requires?.kind).toBe("binary");
   });
 
   it("is satisfied by `requires true` — the explicit public escape", async () => {
@@ -117,7 +118,11 @@ system S {
     expect(repo?.readsDefaultDenied).toBe(true);
     const op = deriveContextOperations(ctx).find((o) => o.kind === "getById");
     expect(op?.find?.defaultDenied).toBe(true);
-    expect(op?.find?.requires).toEqual({ kind: "literal", lit: "bool", value: "false" });
+    expect(loweredFind(op?.find)?.requires).toEqual({
+      kind: "literal",
+      lit: "bool",
+      value: "false",
+    });
     // …and an `enforcement: opt` model serves it ungated, as before.
     const { model: optModel } = await parseString(withPlurals(vault({ enforcement: "opt" })), {
       validate: false,

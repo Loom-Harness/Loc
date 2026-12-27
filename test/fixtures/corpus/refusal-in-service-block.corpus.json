@@ -11,7 +11,7 @@
     "vanilla"
   ],
   "authzLadder": {
-    "//": "`relay` answers every caller with the same 422, one without a token included; the golden holds what is in it: no `params`, although the block read the order.  Every other route answers 403 to a caller who may not read the order.",
+    "//": "`relaying` answers every caller with the same 422, one without a token included; the golden holds what is in it: no `params`, although the block read the order.  Every other route answers 403 to a caller who may not read the order.",
     "seed": {
       "path": "/api/orders",
       "body": {
@@ -135,7 +135,7 @@
   },
   "authzGate": {
     "//": "The ladder drives it as all three callers.",
-    "workflow POST /api/workflows/relay": "admitsEveryCaller",
+    "workflow POST /api/workflows/relaying": "admitsEveryCaller",
     "explicitHandler POST /api/orders/{id}/relay": "admitsEveryCaller"
   }
 }

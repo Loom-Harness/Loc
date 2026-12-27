@@ -20,7 +20,6 @@
 
 import {
   API_BASE_PATH,
-  AUTH_BASE_PATH,
   FILES_PATH,
   GATEWAY_APPS_PATH,
   GATEWAY_HEALTH_PATH,
@@ -30,6 +29,12 @@ import { storedEventField } from "../../util/builtin-aggregates.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
 import { snake } from "../../util/naming.js";
+import {
+  HANDSHAKE_PATHS,
+  OPERATIONS_PATHS,
+  REALTIME_EVENTS_PATH,
+  SESSION_PATH,
+} from "../../util/platform-paths.js";
 import { RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
 import { isLivePlatform, withReadsBeforeWrites } from "../enrich/builtin-hosting.js";
 import {
@@ -63,6 +68,7 @@ import { lifecycleGates, operationGates, type RequiresStmtIR } from "../util/op-
 import { declaringContext } from "../util/projection-source.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
+import { callerStatements, walkStmtsRunAsDeep } from "../util/run-as.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { commandStarts, workflowRunPath } from "../util/workflow-command-route.js";
@@ -85,6 +91,7 @@ import {
   instanceLadder,
   type LadderCheck,
   type LadderKind,
+  ladderPredicates,
   operationLadder,
   projectionLadder,
   routedGates,
@@ -581,7 +588,11 @@ export type EntryPrincipal = "caller" | "anonymous" | "scrape" | "system";
 /** The operations surfaces a live backend answers only with the scrape token
  *  (`SCRAPE_TOKEN`): the metrics exposition, the OpenAPI document and the
  *  build report (`INFO_PATH`). */
-export const SCRAPE_PATHS = ["/metrics", "/openapi.json", "/info"] as const;
+export const SCRAPE_PATHS = [
+  OPERATIONS_PATHS.metrics,
+  OPERATIONS_PATHS.openapi,
+  OPERATIONS_PATHS.info,
+] as const;
 
 /** The route reporting which model and toolchain generated the deployable. */
 export const INFO_PATH = SCRAPE_PATHS[2];
@@ -762,8 +773,8 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
 
   // Infrastructure: the probes, metrics, the OpenAPI document and the test
   // reset answer before sign-in on every backend.
-  http("health", "get", "/health", { principal: "anonymous" });
-  http("ready", "get", "/ready", { principal: "anonymous" });
+  http("health", "get", OPERATIONS_PATHS.health, { principal: "anonymous" });
+  http("ready", "get", OPERATIONS_PATHS.ready, { principal: "anonymous" });
   const scrape = live ? "scrape" : "anonymous";
   http("metrics", "get", SCRAPE_PATHS[0], { principal: scrape });
   http("openapi", "get", SCRAPE_PATHS[1], { principal: scrape });
@@ -786,12 +797,12 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   }
 
   if (signIn) {
-    http("authMe", "get", `${AUTH_BASE_PATH}/me`);
+    http("authMe", "get", SESSION_PATH);
     if (sys.auth?.oidc) {
-      http("authLogin", "get", `${AUTH_BASE_PATH}/login`, { principal: "anonymous" });
-      http("authCallback", "get", `${AUTH_BASE_PATH}/callback`, { principal: "anonymous" });
-      http("authRefresh", "post", `${AUTH_BASE_PATH}/refresh`, { principal: "anonymous" });
-      http("authLogout", "get", `${AUTH_BASE_PATH}/logout`, { principal: "anonymous" });
+      http("authLogin", "get", HANDSHAKE_PATHS.login, { principal: "anonymous" });
+      http("authCallback", "get", HANDSHAKE_PATHS.callback, { principal: "anonymous" });
+      http("authRefresh", "post", HANDSHAKE_PATHS.refresh, { principal: "anonymous" });
+      http("authLogout", "get", HANDSHAKE_PATHS.logout, { principal: "anonymous" });
     }
   }
 
@@ -855,7 +866,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (!repo?.historyFind || !mounted) continue;
       http("history", "get", `${API_BASE_PATH}/${aggregateSegment(agg.name)}/{id}/history`, {
         tenancy: tenancyOn ? classifyTenantStance(agg, sys) : "none",
-        gates: repo.historyFind.requires ? [repo.historyFind.requires] : [],
+        gates: ladderPredicates(findLadder(repo.historyFind)),
         owner: { context, aggregate: agg.name },
         rowScopes: aggregateRouteTargets(context, agg.name, "read"),
         checks: findLadder(repo.historyFind),
@@ -876,8 +887,8 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
           // whether it is open to a caller who is not signed in.
           checks: bodyLadder([
             ...workflowGates(start.statements, ctx, "start"),
-            ...sentHandlers(start, contexts).flatMap((s) =>
-              routedGates(s.routed, s.context).map((g) => g.expr),
+            ...sentHandlers({ statements: callerStatements(start.statements) }, contexts).flatMap(
+              (s) => routedGates(s.routed, s.context).map((g) => g.expr),
             ),
           ]),
           maskPoints: responsePoints(start.returnType, ctx, contexts, parked),
@@ -890,7 +901,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         });
       }
       if (wf.instanceWireShape && mounted) {
-        const gates = wf.instanceReadGate ? [wf.instanceReadGate] : [];
+        const gates = ladderPredicates(instanceLadder(wf));
         const rowScopes = [workflowInstanceTarget(context, wf.name)];
         const checks = instanceLadder(wf);
         const maskPoints: MaskPoint[] = [{ kind: "workflowInstance", context, workflow: wf.name }];
@@ -916,7 +927,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
     for (const p of mounted ? (ctx.projections ?? []) : []) {
       const base = `${API_BASE_PATH}/projections/${snake(p.name)}`;
       const owner = { context, projection: p.name };
-      const gates = p.query?.requires ? [p.query.requires] : [];
+      const gates = ladderPredicates(projectionLadder(p));
       const read = {
         tenancy: callerTenant,
         gates,
@@ -935,7 +946,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
 
     // Completion notices mount the stream too.
     if (realtimeEventTypes(ctx).size > 0 || announcedReadModels(ctx, sys).length > 0) {
-      http("realtimeEvents", "get", `${API_BASE_PATH}/realtime/events`, {
+      http("realtimeEvents", "get", REALTIME_EVENTS_PATH, {
         tenancy: tenancyOn && realtimeRoomPlan(ctx, sys).tenantScoped ? "callerTenant" : "none",
         owner: { context },
         maskPoints: [...realtimeEventTypes(ctx)].map((event) => ({
@@ -1164,7 +1175,8 @@ function operationEntryGates(
   if (op.kind === "destroy" && agg) {
     return [...readGates, ...lifecycleGates(canonicalDestroy(agg)).map((g) => g.expr)];
   }
-  if (op.find?.requires) return [op.find.requires];
+  const [findGate] = ladderPredicates(findLadder(op.find));
+  if (findGate) return [findGate];
   return [];
 }
 
@@ -1444,23 +1456,26 @@ function commandCreates(wf: WorkflowIR) {
   return wf.creates.filter((c) => c.triggerKind === "command");
 }
 
-/** Every `requires` a workflow body evaluates at `door`, in source order: its
- *  own `requires` statements and the lifecycle gates of each row it creates
- *  (`start` only) or removes. */
+const LIFECYCLE_CALLS: ReadonlySet<WorkflowStmtIR["kind"]> = new Set([
+  "repo-delete",
+  "factory-let",
+]);
+
+/** Every `requires` a workflow body evaluates for its own caller at `door`, in source
+ *  order: its own `requires` statements and the lifecycle gates of each row it creates
+ *  (`start` only) or removes.  One inside a block that runs as a service principal is
+ *  judged for that principal, where it stands. */
 function workflowGates(
   statements: readonly WorkflowStmtIR[],
   ctx: Pick<BoundedContextIR, "aggregates">,
   door: CallDoor = "in-process",
 ): ExprIR[] {
   const out: ExprIR[] = [];
-  for (const top of statements) {
-    walkWorkflowStmtsDeep(top, (s) => {
-      if (s.kind === "requires") out.push(s.expr);
-      if (s.kind === "repo-delete" || s.kind === "factory-let") {
-        out.push(...callGates(s, ctx, door).map((g) => g.expr));
-      }
-    });
-  }
+  walkStmtsRunAsDeep(statements, (s, service) => {
+    if (service !== undefined) return;
+    if (s.kind === "requires") out.push(s.expr);
+    else if (LIFECYCLE_CALLS.has(s.kind)) out.push(...callGates(s, ctx, door).map((g) => g.expr));
+  });
   return out;
 }
 

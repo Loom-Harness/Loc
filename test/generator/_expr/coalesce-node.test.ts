@@ -14,7 +14,7 @@ import { renderCsExpr } from "../../../src/generator/dotnet/render-expr.js";
 import { renderExpr as renderExExpr } from "../../../src/generator/elixir/render-expr.js";
 import { renderJavaExpr } from "../../../src/generator/java/render-expr.js";
 import { renderPyExpr } from "../../../src/generator/python/render-expr.js";
-import { renderTsExpr } from "../../../src/generator/typescript/render-expr.js";
+import { renderModuleExpr } from "../../../src/generator/typescript/render-expr.js";
 import type { ExprIR, TypeIR } from "../../../src/ir/types/loom-ir.js";
 import { mapExprChildren } from "../../../src/ir/util/walk.js";
 
@@ -45,7 +45,7 @@ function rename(e: ExprIR): ExprIR {
 // HEEx renders through the same `renderExprWith` `coalesce` arm; its refs need
 // a full page-walk context, so it is not driven from here.
 const RENDERERS: Record<string, (e: ExprIR) => string> = {
-  node: (e) => renderTsExpr(e),
+  node: (e) => renderModuleExpr(e),
   dotnet: (e) => renderCsExpr(e),
   java: (e) => renderJavaExpr(e),
   python: (e) => renderPyExpr(e),

@@ -919,9 +919,9 @@ describe(".NET generator", () => {
     expect(ctrl).toMatch(/\[Route\("api\/workflows"\)\]/);
     expect(ctrl).toMatch(/\[HttpPost\("place_order"\)\]/);
     // Action method name = PascalCase of the shared operationId
-    // `placeOrderWorkflow` (Request/Command DTO names keep `PlaceOrder…`).
+    // `startPlaceOrder` (Request/Command DTO names keep `PlaceOrder…`).
     expect(ctrl).toMatch(
-      /public async Task<IActionResult> PlaceOrderWorkflow\(\[FromBody\] PlaceOrderRequest request\)/,
+      /public async Task<IActionResult> StartPlaceOrder\(\[FromBody\] PlaceOrderRequest request\)/,
     );
     expect(ctrl).toMatch(/new PlaceOrderCommand\(\s*new CustomerId\(request\.CustomerId\)/);
   });

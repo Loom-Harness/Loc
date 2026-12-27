@@ -38,7 +38,7 @@ import { renderJavaExpr } from "../../../src/generator/java/render-expr.js";
 import { NUMERIC_PY } from "../../../src/generator/python/emit/numeric.js";
 import { renderPyExpr } from "../../../src/generator/python/render-expr.js";
 import { renderIntegers } from "../../../src/generator/typescript/numeric-codec.js";
-import { renderTsExpr } from "../../../src/generator/typescript/render-expr.js";
+import { renderModuleExpr } from "../../../src/generator/typescript/render-expr.js";
 import {
   type Expected,
   VALUE_ROWS,
@@ -161,7 +161,7 @@ function runNode(rows: readonly ValueRow[], Decimal: unknown): Map<string, Raw> 
   const { checkedInt, checkedLong } = nodeIntegers();
   for (const row of rows) {
     const names = Object.keys(row.params);
-    const code = spellMarkers(renderTsExpr(row.expr));
+    const code = spellMarkers(renderModuleExpr(row.expr));
     try {
       const fn = new Function(
         "Decimal",
