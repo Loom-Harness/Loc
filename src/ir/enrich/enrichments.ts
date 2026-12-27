@@ -2,7 +2,7 @@ import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
 import { instanceRecordName } from "../../util/instance-record.js";
-import { plural, pluralsOf, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
+import { pluralsOf, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
 import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
@@ -50,7 +50,6 @@ import type {
   LoomInterface,
   LoomModel,
   NeedIR,
-  OperationIR,
   PayloadIR,
   PolicyReadGateIR,
   ProjectionIR,
