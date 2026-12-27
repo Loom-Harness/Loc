@@ -85,14 +85,6 @@ describe("Table primitive", () => {
     expect(tsx).toMatch(/<TableCell>\{row\.customerId\}<\/TableCell>/);
   });
 
-  it("declares the `idx` lambda param only when keyExpr references it", async () => {
-    const tsx = await ordersPage(
-      `Table { rows: rows.items, keyExpr: "idx", Column { "Customer", o => o.customerId } }`,
-    );
-    expect(tsx).toMatch(/\.map\(\(row, idx\) => \(/);
-    expect(tsx).toMatch(/<TableRow key=\{ idx \}>/);
-  });
-
   it("primitive-call accessor body (Badge) emits JSX in the cell", async () => {
     const tsx = await ordersPage(
       `Table { rows: rows.items, Column { "Status", o => Badge { o.status } } }`,

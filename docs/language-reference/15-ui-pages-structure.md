@@ -554,7 +554,7 @@ A ui's navigation is its frame's `nav:` ([Frames](#frames)); the generated defau
 
 ## Typed page links
 
-A link names the page it goes to, and the compiler checks it. `Board()` is a page declared directly in the `ui`; `Admin.Users()` is a page inside `area Admin` (the path from the ui, through nested areas). A page whose `route:` has `:placeholders` declares them as parameters, and a link passes them in order: `Detail(t.id)`. A link goes where a link target goes — the `to:` of an `Anchor` or `Button`, the page of a `NavLink`, or the first argument of `navigate(…)` — and lowers to the page's route as a string, each placeholder filled by its argument.
+A link names the page it goes to, and the compiler checks it. `Board()` is a page declared directly in the `ui`; `Admin.Users()` is a page inside `area Admin` (the path from the ui, through nested areas). A page whose `route:` has `:placeholders` declares them as parameters, and a link passes them in order: `Detail(t.id)`. A link goes where a link target goes — the `to:` of an `Anchor` or `Button`, the page of a `NavLink`, or the first argument of `navigate(…)` — and lowers to the page's route as a string, each placeholder filled by its argument. On React `navigate(…)` also takes a path computed at run time (`navigate("/orders/" + code)`).
 
 ```ddd
 ui WebApp {

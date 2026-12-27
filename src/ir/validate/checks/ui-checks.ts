@@ -18,6 +18,8 @@ export {
 export { validateUiPageIdentity } from "./ui-page-identity-checks.js";
 
 import { hostReadsThroughApis } from "../../../platform/reads-through-apis.js";
+import { servedPerContext } from "../../../util/builtin-aggregates.js";
+import { plural, upperFirst } from "../../../util/naming.js";
 import { camelId } from "../../../util/openapi-ids.js";
 import { frameworksWithScope } from "../../../util/target-capabilities.js";
 import type {
@@ -47,7 +49,7 @@ import {
 import {
   checkChartArgs,
   checkControlledModalOpForm,
-  checkDataGridSelection,
+  checkDataGrid,
   checkFixedSlotArity,
   checkFrontendCollectionOps,
   checkOperationFormShape,
@@ -131,6 +133,16 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
       ),
     ),
   );
+  // A built-in several contexts hold is called by its holder's operations; the
+  // last holder's stand in for all.
+  for (const c of allContexts(loom)) {
+    for (const a of c.aggregates.filter(servedPerContext)) {
+      const held = `${upperFirst(c.name)}${a.name}`;
+      operationCalls.set(`${a.name}.all`, `list${upperFirst(c.name)}${plural(a.name)}`);
+      operationCalls.set(`${a.name}.byId`, `get${held}ById`);
+      for (const o of a.operations) operationCalls.set(`${a.name}.${o.name}`, `${o.name}${held}`);
+    }
+  }
   for (const sys of loom.systems) {
     for (const api of sys.apis) {
       for (const op of routeOperationsOf(api.routes, allContexts(loom))) {
@@ -377,7 +389,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           diags,
         );
         checkSubPrimitivePlacement(page, pageWhere(page), diags);
-        checkDataGridSelection(page.body, page.state, pageWhere(page), diags);
+        checkDataGrid(page.body, page.state, pageWhere(page), diags);
         // The `of:` receiver must be an API HANDLE — the walker's Pattern H
         // (`<apiHandle>.<Projection>`) is the only shape that hoists the
         // projection hook, so the gate accepts exactly what resolves.
@@ -503,7 +515,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkPrimitiveArgForms(comp, `component '${comp.name}'`, diags);
         if (onReferencePair) checkPrimitiveNeeds(comp, `component '${comp.name}'`, diags);
         checkSubPrimitivePlacement(comp, `component '${comp.name}'`, diags);
-        checkDataGridSelection(comp.body, comp.state, `component '${comp.name}'`, diags);
+        checkDataGrid(comp.body, comp.state, `component '${comp.name}'`, diags);
         checkChartArgs(
           comp.body,
           apiParamNames,

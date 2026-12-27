@@ -246,12 +246,19 @@ export function migrationStatements(files: ReadonlyMap<string, string>, api: Api
   const dir = `${api.root}/migrations`;
   const manifest = files.get(`${dir}/chains.json`);
   if (manifest === undefined) return [];
-  const { chains } = JSON.parse(manifest) as { chains: { folder: string }[] };
-  return chains.flatMap(({ folder }) => {
+  const { chains } = JSON.parse(manifest) as { chains: { folder: string; through?: string }[] };
+  // A chain listed in several passes goes on where its last pass stopped.
+  const applied = new Set<string>();
+  return chains.flatMap(({ folder, through }) => {
     const journal = JSON.parse(files.get(`${dir}/${folder}/meta/_journal.json`)!) as {
       entries: { tag: string }[];
     };
-    return journal.entries.flatMap(({ tag }) =>
+    const end = through === undefined ? -1 : journal.entries.findIndex((e) => e.tag === through);
+    const pass = (end < 0 ? journal.entries : journal.entries.slice(0, end + 1)).filter(
+      ({ tag }) => !applied.has(tag),
+    );
+    for (const { tag } of pass) applied.add(tag);
+    return pass.flatMap(({ tag }) =>
       files
         .get(`${dir}/${folder}/${tag}.sql`)!
         .split("--> statement-breakpoint")

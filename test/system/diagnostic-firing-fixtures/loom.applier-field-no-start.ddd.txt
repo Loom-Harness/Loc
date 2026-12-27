@@ -1,0 +1,11 @@
+system Ledger {
+  subdomain Core { context Accounts has handlers {
+    event Opened is tenantOwned { account: Account id }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      since: datetime
+      create open() { emit Opened { account: id } }
+      apply(e: Opened) { owner := "x" }
+    }
+  } }
+}
