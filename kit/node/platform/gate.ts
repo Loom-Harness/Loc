@@ -29,7 +29,6 @@ import {
   bodyOf,
   entryOf,
   type HandedWork,
-  NO_ENTRY,
   type Work,
 } from "./work";
 
@@ -45,8 +44,8 @@ interface RowRecord {
   readonly owner?: Owner | undefined;
   /** The caller the write rules of its aggregate admitted it for. */
   admits?: unknown;
-  /** The body that loaded or made it. */
-  readonly body: object;
+  /** The body that loaded or made it, if one did. */
+  readonly body: object | undefined;
   /** Undefined on a row as it was loaded, and "saved" once a changed one is stored. */
   passed?: Passed | "saved" | undefined;
   /** Stored since it was read: the database may have filled in columns. */
@@ -128,8 +127,8 @@ const copies = new WeakMap<object, Map<unknown, Map<string, WeakRef<object>>>>()
 
 const idOf = (row: object): string => String((row as { id: unknown }).id);
 
-function keep({ entry, body }: RowRecord, row: object): void {
-  if (entry === NO_ENTRY || !("id" in row)) return;
+function keep({ body }: RowRecord, row: object): void {
+  if (body === undefined || !("id" in row)) return;
   let classes = copies.get(body);
   if (classes === undefined) copies.set(body, (classes = new Map()));
   let ids = classes.get(row.constructor);
@@ -138,8 +137,8 @@ function keep({ entry, body }: RowRecord, row: object): void {
 }
 
 /** The copy of `row` that `body` holds already. */
-const copyOf = <Row extends object>(body: object, row: Row): Row | undefined =>
-  copies.get(body)?.get(row.constructor)?.get(idOf(row))?.deref() as Row | undefined;
+const copyOf = <Row extends object>(body: object | undefined, row: Row): Row | undefined =>
+  body && copies.get(body)?.get(row.constructor)?.get(idOf(row))?.deref() as Row | undefined;
 
 /** The `work` of a read whose rows are copies apart. */
 const aside = new WeakSet<object>();

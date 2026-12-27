@@ -1,6 +1,6 @@
-// A row a body reads twice is one copy: what each read's variable changes adds up,
-// and is stored once.  With two copies the second save would undo the first, or be a
-// version conflict with the request's own write.
+// A row a body reads twice is one copy (D-GATED-WRITES, RS-41): what each read's variable
+// changes adds up, and is stored once.  With two copies the second save would undo the
+// first, or be a version conflict with the request's own write.
 //
 // Every shape a row is stored in has its handlers, because each has a store of its own
 // that reads the row back.

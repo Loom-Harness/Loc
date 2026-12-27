@@ -465,8 +465,10 @@ export function own<Caller>(work: Handed<Caller>): Work<Caller> {
 export const entryOf = (work: Handed<unknown>): object => Work.entry(own(work), "a row was used after the work it was loaded or made in ended");
 
 /** The body `work` was handed to: the same object for every `work` it makes for another
- *  caller, one of its own for a handler, which opens a transaction. */
-export const bodyOf = (work: Handed<unknown>): object => Work.body(own(work));
+ *  caller, one of its own for a handler, which opens a transaction.  Undefined for code
+ *  without an entry, whose `work` has no end. */
+export const bodyOf = (work: Handed<unknown>): object | undefined =>
+  entryOf(work) === NO_ENTRY ? undefined : Work.body(own(work));
 
 /** Refuses an event raised after `work` ended: nobody would hear it. */
 export const mayRaiseOn = (work: Handed<unknown>): void => void Work.entry(own(work), "an event was raised after the work of its handler ended");
@@ -584,7 +586,7 @@ interface Several {
 }
 
 /** Code without an entry stands in this one. */
-export const NO_ENTRY = {};
+const NO_ENTRY = {};
 
 class Unbounded<out Caller> extends Work<Caller> {
   readonly #caller: () => Caller;

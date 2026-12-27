@@ -1,4 +1,5 @@
 {
+  "//": "D-GATED-WRITES, RS-41.",
   "title": "A row a handler reads twice is one copy: by id, through a list, under `if let`, and in a tenant block, in every storage shape",
   "doc": "workflow",
   "backends": [
