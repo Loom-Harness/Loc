@@ -138,6 +138,6 @@ describe("a list the lineage records whole", () => {
   });
 
   it("is accepted when nothing in it is hidden", async () => {
-    expect(await found(parts(""), "band := lines.sum(l => l.no)")).toEqual([]);
+    expect(await found(parts("", ""), "band := lines.sum(l => l.no)")).toEqual([]);
   });
 });
