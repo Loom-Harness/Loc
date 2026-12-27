@@ -63,7 +63,11 @@ import {
   needsPackChromeT,
   takeDecimalImport,
 } from "../../_walker/render-primitive.js";
-import { collectStoreReads, storeReservedNames } from "../../_walker/shared/store-reads.js";
+import {
+  collectStoreReads,
+  innerNames,
+  storeReservedNames,
+} from "../../_walker/shared/store-reads.js";
 import type { DataBinding } from "../../_walker/target.js";
 import {
   awaitingActions,
@@ -163,7 +167,7 @@ function renderActionMutations(
 /** A page module, with the names the model shares with the shell kept apart
  *  (`./shadowing.ts`). */
 export function renderCustomLayoutPage(...args: Parameters<typeof renderPageModule>): string {
-  const [name, body, , params = [], state = [], , userComponents = new Map()] = args;
+  const [name, body, pack, params = [], state = [], , userComponents = new Map()] = args;
   const [derived = [], actions = [], externComponents = new Set<string>()] = [
     args[14],
     args[17],
@@ -178,12 +182,12 @@ export function renderCustomLayoutPage(...args: Parameters<typeof renderPageModu
     next[19] = aliasedExterns(externComponents, aliases);
     out = importAliased(renderPageModule(...next), aliases);
   }
-  return unshadowShell(out, name, modelNames(params, state, derived, actions));
+  return unshadowShell(out, name, modelNames(params, state, derived, actions, body, pack));
 }
 
 /** The component twin of `renderCustomLayoutPage`. */
 export function renderUserComponentFile(...args: Parameters<typeof renderComponentModule>): string {
-  const [name, params, state, body, , userComponents] = args;
+  const [name, params, state, body, pack, userComponents] = args;
   const [derived = [], actions = [], externComponents = new Set<string>()] = [
     args[12],
     args[14],
@@ -198,7 +202,7 @@ export function renderUserComponentFile(...args: Parameters<typeof renderCompone
     next[16] = aliasedExterns(externComponents, aliases);
     out = importAliased(renderComponentModule(...next), aliases);
   }
-  return unshadowShell(out, name, modelNames(params, state, derived, actions));
+  return unshadowShell(out, name, modelNames(params, state, derived, actions, body, pack));
 }
 
 function modelNames(
@@ -206,9 +210,14 @@ function modelNames(
   state: readonly StateFieldIR[],
   derived: readonly DerivedIR[],
   actions: readonly ActionIR[],
+  body: ExprIR,
+  pack: LoadedPack,
 ): ModelNames {
+  const inner = isBuiltinFrozenPack(pack.manifest.name)
+    ? []
+    : innerNames([body, ...derived.map((d) => d.expr)], actions);
   return {
-    values: new Set([...params, ...state, ...derived].map((n) => n.name)),
+    values: new Set([...[...params, ...state, ...derived].map((n) => n.name), ...inner]),
     actions: new Set(actions.map((a) => a.name)),
   };
 }

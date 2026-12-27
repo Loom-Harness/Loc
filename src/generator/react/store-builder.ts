@@ -50,6 +50,7 @@ import {
   storeMemberLocal,
 } from "../_walker/js-target-helpers.js";
 import { addImportToMap } from "../_walker/render-primitive.js";
+import { innerNames } from "../_walker/shared/store-reads.js";
 import type { LiveWalkerTarget, StateRef } from "../_walker/target.js";
 import {
   awaitingActions,
@@ -61,6 +62,7 @@ import {
 import { emptyWalkerModel, type WalkerModel, walkerAggregatesOf } from "../_walker/walker-model.js";
 import { type StateTypes, stateType } from "./state-type.js";
 import { renderStoreWiring } from "./walker/page-shell.js";
+import { unshadowShell } from "./walker/shadowing.js";
 import { tsxTarget } from "./walker/tsx-target.js";
 
 export { storeHookName };
@@ -404,10 +406,10 @@ export function renderZustandStoreModule(
       }
     : declared;
   const module = renderStoreMembers(store, namespace, cells, i18nPrefix);
-  if (hooks.length === 0) return module;
+  if (!cells) return module;
   const [first, ...rest] = module.split("\n");
   const decimal = hooks.some((h) => /\bDecimal\b/.test(h)) && !module.includes('from "decimal.js"');
-  return [
+  const file = [
     first,
     ...(decimal ? [`import Decimal from "decimal.js";`] : []),
     // The members may import the texts' `t` already.
@@ -415,6 +417,10 @@ export function renderZustandStoreModule(
     ...rest,
     ...hooks.flatMap((h, i) => (i === 0 ? [h] : ["", h])),
   ].join("\n");
+  return unshadowShell(file, "", {
+    values: innerNames([], declared.actions),
+    actions: new Set(declared.actions.map((a) => a.name)),
+  });
 }
 
 function renderStoreMembers(

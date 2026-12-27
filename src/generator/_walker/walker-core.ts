@@ -2784,12 +2784,14 @@ function emitVariantMatch(
     // definite `string`.  Coerce with the same `id ?? ""` idiom the
     // delete-button confirm handler uses — on a detail page the id is
     // always present at runtime, so the fallback never fires.
-    // An instance named by something only the action sees (its parameter) cannot be read where
+    // An instance named by something only the action sees (its parameter, a `let`) cannot be read where
     // the hook is hoisted, so the call binds the per-call hook and hands it the record.
     let perCall = false;
     if (detected.instanceId) {
       walkExprDeep(detected.instanceId, (e) => {
-        if (e.kind === "ref" && ctx.lambdaParams.has(e.name)) perCall = true;
+        if (e.kind !== "ref") return;
+        if (ctx.lambdaParams.has(e.name)) perCall = true;
+        if (e.refKind === "let" && isReferencePair(ctx)) perCall = true;
       });
       // Nor can one named by a read's record, which is absent until it answers.
       if (isReferencePair(ctx) && instance?.includes(".data.")) perCall = true;
