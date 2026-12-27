@@ -239,6 +239,25 @@ export const messages = {
     `Name a declared member, or bind the receiver with an explicit type.`,
 
   // ----------------------------------------------------------------------
+  // src/ir/validate/checks/id-member-checks.ts
+  // ----------------------------------------------------------------------
+  "loom.member-through-id": (p: {
+    kind: unknown;
+    name: unknown;
+    read: unknown;
+    target: unknown;
+    sees: "own row" | "repositories" | "event" | "query";
+  }) =>
+    `${p.kind} '${p.name}' reads \`${p.read}\`, but an id of \`${p.target}\` names the row and does not load it. ${
+      {
+        "own row": `This body sees its own row only: pass the value in as a parameter from the handler that loads the row (\`let row = ${p.target}.get(…)\`), or show it through a projection that joins \`${p.target}\`.`,
+        repositories: `Load the row first: \`let row = ${p.target}.get(…)\`, then read it from \`row\`.`,
+        event: "A fold reads its event only: give the event a field with the value.",
+        query: `Join the row: \`join ${p.target} as row on …\`, then read it from \`row\`.`,
+      }[p.sees]
+    }`,
+
+  // ----------------------------------------------------------------------
   // src/ir/validate/checks/structural-checks.ts
   // ----------------------------------------------------------------------
   "loom.valueobject-shadows-root": (p: { name: unknown; voName: unknown }) =>
