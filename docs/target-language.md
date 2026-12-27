@@ -2,7 +2,7 @@
 
 This page describes the language Loom is heading to, section by section: what a model can say once the decided changes have landed. It is a description of the destination, not of today's compiler. The reference for what works today is [`language.md`](language.md) and [`language-reference/`](language-reference/README.md). The rules that decide between the options below are on [`principles.md`](principles.md).
 
-The destination is `version 1`: the full generator for node (Hono) with React and the `shadcn` pack, supported and with its bugs fixed, over the whole language surface with its validators and the generated documentation of the generated system. The other backends, frontends and design packs still generate, and are frozen and experimental. Any other stack gets a skeleton ([`skeleton.md`](skeleton.md)) and the conformance gate, `ddd conform`. Every construct on this page is in `version 1`. The runtime and tooling that change no `.ddd` (the runtime image with blue/green, `generate --merge` / `--check` / `eject`, runtime extras) may arrive after it, and so may `decimal(p, s)`, the one construct deliberately left out of `version 1`. From `version 1` on, a breaking change to the surface needs a version bump; until then every model lives in this repository and a change rewrites them all in the same step.
+The destination is `version 1`: the full generator for node (Hono) with React and the `shadcn` pack, supported and with its bugs fixed, over the whole language surface with its validators and the generated documentation of the generated system. The other backends, frontends and design packs still generate, and are frozen and experimental. Any other stack gets a skeleton ([`skeleton.md`](skeleton.md)) and the conformance gate, `ddd conform`. Every construct on this page is in `version 1`. The runtime and tooling that change no `.ddd` (the runtime image with blue/green, `ddd eject`, runtime extras) may arrive after it, and so may `decimal(p, s)`, the one construct deliberately left out of `version 1`. From `version 1` on, a breaking change to the surface needs a version bump; until then every model lives in this repository and a change rewrites them all in the same step.
 
 How to read it:
 
@@ -765,7 +765,8 @@ deployable api { … adapters: [StripeGateway] }
 | Outbound webhooks, foreign message formats | A hand-written adapter behind a port. | today |
 | `File` + objectStore, `FileUpload` | A file is readable only through the row that holds it; an upload no row holds yet is readable by its uploader, in the uploader's tenant. | today, changing |
 | Regeneration over edits: `.loomignore`, `scaffold --print` | Git is the record of what was generated; no ledger. Loom never edits a user's file. | today |
-| Regeneration over edits: `generate --merge`, `--check`, `eject` | Git is the record of what was generated; no ledger. Loom never edits a user's file. Packages a user adds go in the real manifest and native sidecars; a `renovate.json` is scaffolded once. | after v1 |
+| Regeneration over edits: `generate --merge`, `--check` | Git is the record of what was generated; no ledger. Loom never edits a user's file. Packages a user adds go in the real manifest and native sidecars; a `renovate.json` is scaffolded once. | today, changing |
+| `ddd eject <file> <unit>`: move one generated body into a hand-written file | Writes the generated body as the author's own file and marks the unit `extern`. | after v1 |
 
 What the wrapper cannot enforce is documented only: a hand-written body that filters wrongly inside its own tenant, or returns wrong data.
 
@@ -790,7 +791,7 @@ What the wrapper cannot enforce is documented only: a hand-written body that fil
 - A port or adapter failure the operation does not declare answers 502 `problem.upstream-failed`, like a failing resource call.
 - A resource call has one 10-second timeout. Only repeat-safe object-store calls (get or put of one key, delete, list) are retried automatically; `api` POSTs, queues and mail never are.
 - `port Payments { … }` declares a port; `port: 3000` on a deployable is a different position and does not clash.
-- `ddd eject <file> <unit>` writes the hand-written file from the generated body in the `(record, ctx)` form, rewrites the unit to `extern`, and refuses when the file exists; it arrives with `generate --merge`, after `version 1`.
+- `ddd eject <file> <unit>` writes the hand-written file from the generated body in the `(record, ctx)` form, rewrites the unit to `extern`, and refuses when the file exists; it arrives after `version 1`.
 - Regeneration tooling needs no per-language work: plain git and explicit commands, no hidden state.
 - `ddd generate system` reads a hand-written handler file only to refuse a forbidden import or cast, never to decide what to generate.
 
