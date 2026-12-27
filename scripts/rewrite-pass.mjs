@@ -58,6 +58,15 @@ export const STEPS = [
         /transactional|keyed by|keyed-by|\bisolation\s*\(/,
       ),
   },
+  {
+    id: "removed-settings",
+    script: "scripts/codemod-removed-settings.mjs",
+    files: () =>
+      mentions(
+        tracked(/\.(ddd|ddd\.txt|md|mjs|tsx?)$/),
+        /\b(urlStyle|sessions|vhost|exchange|isolationLevel|contexts|origins|design|favicon)\s*:|auth\s*:\s*required/,
+      ),
+  },
   // Changes schema names, so it lands with the tenant step's re-mint.
   {
     id: "schema",
