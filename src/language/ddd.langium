@@ -2117,7 +2117,7 @@ DomainServiceOperation:
 // "a guarded soft keyword immediately followed by `:` is an ID, never a
 // keyword" is enforced in the LEXER by `soft-keyword-colon-guard.ts` (wired
 // into `DddTokenBuilder`).  The same guard covers the other trailing clauses
-// with the same shape: the `TypeRef` union/carrier words (`or` / `paged`).
+// with the same shape: the `TypeRef` union/carrier word (`paged`).
 //
 // CONSEQUENCE FOR GRAMMAR AUTHORS: do not write a guarded keyword immediately
 // before a `':'` in any rule — it would no longer lex as that keyword.  The

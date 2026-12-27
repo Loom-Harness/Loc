@@ -108,6 +108,9 @@
     "paramName",
     "stateField"
   ],
+  "and": [
+    "memberAccess"
+  ],
   "api": [
     "callArg",
     "enumValue",
@@ -1640,6 +1643,9 @@
     "paramName",
     "stateField"
   ],
+  "not": [
+    "memberAccess"
+  ],
   "notFound": [
     "callArg",
     "enumValue",
@@ -1786,18 +1792,7 @@
   ],
   "operation": [],
   "or": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
+    "memberAccess"
   ],
   "origins": [
     "callArg",
