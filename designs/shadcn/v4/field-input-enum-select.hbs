@@ -18,8 +18,8 @@
                   {{#if clearable}}
                   <SelectItem value="__none" data-testid="{{testId}}-option-none">—</SelectItem>
                   {{/if}}
-                  {({{{enumValuesJson}}}).map((__v: string) => (
-                    <SelectItem key={__v} value={__v}>{{#if enumLabelFn}}{ ({{{enumLabelFn}}})(__v) }{{else}}{__v}{{/if}}</SelectItem>
+                  { {{{enumValuesJson}}}.map((__v: string) => (
+                    <SelectItem key={__v} value={__v}>{{#if enumLabelFn}}{ {{{enumLabelFn}}}(__v) }{{else}}{__v}{{/if}}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

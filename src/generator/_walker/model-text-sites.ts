@@ -32,10 +32,12 @@ import {
 } from "../../util/model-text-key.js";
 import { humanize } from "../../util/naming.js";
 import type { FormFieldVM } from "../_frontend/view-models.js";
+import { ENUMS_IMPORT, type NamedEnum, namedEnums } from "./enum-names.js";
 import { showsPicker } from "./form-fields-vm.js";
 import { localizedModelText } from "./i18n-emit.js";
 import type { MessageEntry } from "./i18n-extract.js";
 import { isReferencePair } from "./reference-pair.js";
+import { addImport } from "./render-primitive.js";
 import type { WalkContext } from "./walker-core.js";
 import type { WalkerAggregate, WalkerHome, WalkerModel } from "./walker-model.js";
 
@@ -55,6 +57,13 @@ function enumLabelFn(ctx: WalkContext, values: readonly string[], keys: readonly
     return `${JSON.stringify(v)}: ${localizedModelText(ctx, keys[i]!, modelTextDefaultOfKey(keys[i]!))}`;
   });
   return `((v: string | null | undefined): string => v == null ? "" : ({ ${entries.join(", ")} } as Record<string, string>)[v] ?? v)`;
+}
+
+/** The enum whose values `keys` label, by its shared name — on the reference
+ *  frontend and pack, whose pages import it from `lib/enums.ts`. */
+function sharedEnum(ctx: WalkContext, keys: readonly string[]): NamedEnum | undefined {
+  if (!isReferencePair(ctx) || keys[0] === undefined) return undefined;
+  return namedEnums(ctx.model).get(keys[0]);
 }
 
 /** The `(value → label)` entries of an enum, each label the translation call of
@@ -80,6 +89,11 @@ function enumLabelLookup(
   keys: readonly string[],
   valueExpr: string,
 ): string {
+  const shared = sharedEnum(ctx, keys);
+  if (shared) {
+    addImport(ctx, ENUMS_IMPORT, shared.label);
+    return `${shared.label}(${valueExpr})`;
+  }
   if (ctx.target.renderEnumLabelLookup) {
     return ctx.target.renderEnumLabelLookup(enumLabelEntries(ctx, values, keys), valueExpr);
   }
@@ -88,7 +102,7 @@ function enumLabelLookup(
 
 /** The pack-template tokens of one form field's identity-keyed text:
  *  `labelExpr` (the label as an expression) and, for an enum select,
- *  `enumLabelFn` (value → option label).  Empty when the site is off, so the
+ *  `enumLabelFn` (value → option label) and the list it is picked from.  Empty when the site is off, so the
  *  templates fall back to their literal spelling. */
 export function formFieldModelTextTokens(
   ctx: WalkContext,
@@ -98,7 +112,14 @@ export function formFieldModelTextTokens(
   const out: Record<string, string> = {};
   if (vm.labelKey) out.labelExpr = localizedModelText(ctx, vm.labelKey, vm.label);
   if (vm.enumValueKeys && vm.enumValuesJson) {
-    out.enumLabelFn = enumLabelFn(ctx, JSON.parse(vm.enumValuesJson), vm.enumValueKeys);
+    const shared = sharedEnum(ctx, vm.enumValueKeys);
+    if (shared) {
+      addImport(ctx, ENUMS_IMPORT, shared.label, shared.valueList);
+      out.enumLabelFn = shared.label;
+      out.enumValuesJson = shared.valueList;
+    } else {
+      out.enumLabelFn = enumLabelFn(ctx, JSON.parse(vm.enumValuesJson), vm.enumValueKeys);
+    }
   }
   return out;
 }

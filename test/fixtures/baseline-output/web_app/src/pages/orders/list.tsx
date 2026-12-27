@@ -2,7 +2,9 @@
 import { useState } from "react";
 import { useNavigate, Link as RouterLink } from "react-router";
 import { t } from "../../i18n";
+import { orderStatusLabel } from "../../lib/enums";
 import { DateTimeValue, IdValue } from "../../lib/format";
+import { SortHeader, ariaSort } from "../../lib/sort-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,10 +49,10 @@ export default function OrderList() {
             <><Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead aria-sort={ sortKey === "id" ? (sortDir === "asc" ? "ascending" : "descending") : "none" }><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "id") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("id"); setSortDir("asc"); } }}>{t("WebApp.page.List.columnHeader.o4495s", "ID")}<span aria-hidden="true">{sortKey === "id" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</span></button></TableHead>
-                  <TableHead aria-sort={ sortKey === "customerId" ? (sortDir === "asc" ? "ascending" : "descending") : "none" }><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "customerId") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("customerId"); setSortDir("asc"); } }}>{t("Orders.Order.field.customerId", "Customer Id")}<span aria-hidden="true">{sortKey === "customerId" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</span></button></TableHead>
-                  <TableHead aria-sort={ sortKey === "status" ? (sortDir === "asc" ? "ascending" : "descending") : "none" }><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "status") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("status"); setSortDir("asc"); } }}>{t("Orders.Order.field.status", "Status")}<span aria-hidden="true">{sortKey === "status" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</span></button></TableHead>
-                  <TableHead aria-sort={ sortKey === "placedAt" ? (sortDir === "asc" ? "ascending" : "descending") : "none" }><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "placedAt") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("placedAt"); setSortDir("asc"); } }}>{t("Orders.Order.field.placedAt", "Placed At")}<span aria-hidden="true">{sortKey === "placedAt" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</span></button></TableHead>
+                  <TableHead aria-sort={ariaSort("id", sortKey, sortDir)}><SortHeader field="id" sortKey={sortKey} sortDir={sortDir} onSort={(key, dir) => { setSortKey(key); setSortDir(dir); }}>{t("WebApp.page.List.columnHeader.o4495s", "ID")}</SortHeader></TableHead>
+                  <TableHead aria-sort={ariaSort("customerId", sortKey, sortDir)}><SortHeader field="customerId" sortKey={sortKey} sortDir={sortDir} onSort={(key, dir) => { setSortKey(key); setSortDir(dir); }}>{t("Orders.Order.field.customerId", "Customer Id")}</SortHeader></TableHead>
+                  <TableHead aria-sort={ariaSort("status", sortKey, sortDir)}><SortHeader field="status" sortKey={sortKey} sortDir={sortDir} onSort={(key, dir) => { setSortKey(key); setSortDir(dir); }}>{t("Orders.Order.field.status", "Status")}</SortHeader></TableHead>
+                  <TableHead aria-sort={ariaSort("placedAt", sortKey, sortDir)}><SortHeader field="placedAt" sortKey={sortKey} sortDir={sortDir} onSort={(key, dir) => { setSortKey(key); setSortDir(dir); }}>{t("Orders.Order.field.placedAt", "Placed At")}</SortHeader></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -58,7 +60,7 @@ export default function OrderList() {
                   <TableRow key={ row.id } data-testid={ ("orders-row-" + row.id) }>
                     <TableCell><RouterLink to={`/orders/${ row.id }`}><IdValue id={ row.id } /></RouterLink></TableCell>
                     <TableCell><p className="text-sm leading-relaxed">{row.customerId}</p></TableCell>
-                    <TableCell><Badge>{ ((v: string | null | undefined): string => v == null ? "" : ({ "Draft": t("Orders.OrderStatus.value.Draft", "Draft"), "Confirmed": t("Orders.OrderStatus.value.Confirmed", "Confirmed"), "Shipped": t("Orders.OrderStatus.value.Shipped", "Shipped"), "Cancelled": t("Orders.OrderStatus.value.Cancelled", "Cancelled") } as Record<string, string>)[v] ?? v)(row.status) }</Badge></TableCell>
+                    <TableCell><Badge>{ orderStatusLabel(row.status) }</Badge></TableCell>
                     <TableCell><DateTimeValue iso={ row.placedAt } /></TableCell>
                   </TableRow>
                 )) }

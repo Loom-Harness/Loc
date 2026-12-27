@@ -3,6 +3,7 @@ import { useNavigate, Link as RouterLink } from "react-router";
 import { CreateOrderRequest, useCreateOrder } from "../../api/order";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
+import { ORDER_STATUS_VALUES, orderStatusLabel } from "../../lib/enums";
 import { FormFailure } from "../../lib/form-failure";
 import { zodResolver } from "../../lib/zod-resolver";
 import { Button } from "@/components/ui/button";
@@ -70,8 +71,8 @@ export default function OrderNew() {
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {(["Draft","Confirmed","Shipped","Cancelled"]).map((value: string) => (
-                        <SelectItem key={value} value={value}>{ (((v: string | null | undefined): string => v == null ? "" : ({ "Draft": t("Orders.OrderStatus.value.Draft", "Draft"), "Confirmed": t("Orders.OrderStatus.value.Confirmed", "Confirmed"), "Shipped": t("Orders.OrderStatus.value.Shipped", "Shipped"), "Cancelled": t("Orders.OrderStatus.value.Cancelled", "Cancelled") } as Record<string, string>)[v] ?? v))(value) }</SelectItem>
+                      { ORDER_STATUS_VALUES.map((value: string) => (
+                        <SelectItem key={value} value={value}>{ orderStatusLabel(value) }</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
