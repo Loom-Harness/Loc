@@ -76,6 +76,7 @@ import {
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { operationGates, type RequiresStmtIR } from "../../util/op-gates.js";
 import { systemRefuses } from "../../util/row-scope.js";
+import { walkStmtsRunAsDeep } from "../../util/run-as.js";
 import { reactorBodies } from "../../util/system-principal.js";
 import { hasTenantOwned, hasTenantRegistry } from "../../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -139,7 +140,7 @@ function asWritten(
 /** The gates a record of `ctx` runs as its sender: its handler's own
  *  `requires`, the read gate of each row it loads, and those of the operations,
  *  creates and removes it calls. */
-function sentGates(record: string, ctx: BoundedContextIR): RequiresStmtIR[] {
+export function sentGates(record: string, ctx: BoundedContextIR): RequiresStmtIR[] {
   const sent = sentBody(ctx, record);
   if (!sent) return [];
   const { entry, statements } = sent;
@@ -331,7 +332,10 @@ export function validateReactorGates(
           );
         }
       };
-      eachStmt(body.statements, (s) => {
+      walkStmtsRunAsDeep(body.statements, (s, service) => {
+        // A gate in a block that runs as a service principal is judged for that one
+        // (`loom.service-gate-unsatisfiable`).
+        if (service !== undefined) return;
         if (!asUser.has(s)) reportReferences(s, ctx);
         if (s.kind === "requires") {
           if (gateExcludesSystem(s.expr)) report(`its own \`requires\``, s.source);

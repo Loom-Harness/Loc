@@ -21,15 +21,26 @@ export const messages = {
     `'${p.unit}' passes a value computed from the \`mask unless\` field '${p.via}' to an operation ` +
     `or a value object whose rule names it in the \`params\` of its refusal, so a refused call answers it. Hold the ` +
     `caller to the mask with \`requires\`, or check the value before the call.`,
+  "loom.mask-flow#refused": (p: { unit: unknown; via: unknown }) =>
+    `Whether '${p.unit}' is refused depends on the \`mask unless\` field '${p.via}', so a caller who may ` +
+    `not read it finds out about its value by trying. Hold the caller to the mask with \`requires\`, ` +
+    `or accept it with \`exposed(…)\` around the field.`,
+  "loom.mask-flow#rule-refuses": (p: { unit: unknown; via: unknown; rule: unknown }) =>
+    `'${p.unit}' can break the rule \`${p.rule}\`, which compares the \`mask unless\` field '${p.via}', so a ` +
+    `caller who may not read it finds out about its value by trying. Hold the caller of '${p.unit}' to ` +
+    `the mask with \`requires\`, or accept it with \`exposed(…)\` around the field in the rule.`,
+  "loom.mask-flow#row-rule": (p: { rule: unknown; aggregate: unknown; vias: unknown }) =>
+    `\`${p.rule}\` picks the rows of '${p.aggregate}' by the \`mask unless\` field '${p.vias}', so the ` +
+    `rows a caller gets tell its value to one who may not read it. Accept that with \`exposed(…)\` ` +
+    `around the field, or compare one that has no mask.`,
+  "loom.mask-flow#row-rule-generated": (p: { rule: unknown; aggregate: unknown; vias: unknown }) =>
+    `'${p.vias}' cannot be \`mask unless\`: \`${p.rule}\` picks the rows of '${p.aggregate}' by it, so the ` +
+    `rows a caller gets tell its value. Remove the mask, or the rule.`,
   "loom.mask-flow#projected": (p: { name: unknown; src: unknown; vias: unknown }) =>
-    `projection '${p.name}' answers rows of its source '${p.src}' that a \`mask unless\` on ` +
-    `'${p.vias}' hides: it has no \`select\`, or a \`filter\` of '${p.src}' compares the field. ` +
+    `projection '${p.name}' answers whole rows of its source '${p.src}', and a \`mask unless\` ` +
+    `hides '${p.vias}' of them. ` +
     `Write a \`select\`, whose masked values are null to a caller the mask refuses, or read ` +
     `'${p.src}' through its own routes.`,
-  "loom.mask-flow#joined": (p: { name: unknown; src: unknown; vias: unknown }) =>
-    `projection '${p.name}' joins '${p.src}', whose \`filter\` compares the \`mask unless\` field ` +
-    `'${p.vias}': a missing row tells what it holds. Drop the join, or read '${p.src}' through its ` +
-    `own routes.`,
   "loom.mask-flow#stored": (p: { unit: unknown; via: unknown; target: unknown }) =>
     `'${p.unit}' writes a value computed from the \`mask unless\` field '${p.via}' into '${p.target}', ` +
     `which does not carry that mask, so whoever reads '${p.target}' reads it in clear. A \`requires\` ` +
@@ -54,9 +65,20 @@ export const messages = {
     eventField: unknown;
   }) =>
     `'${p.aggregate}.${p.field}' is \`mask unless\`, but it is filled from '${p.event}.${p.eventField}', ` +
-    `which carries no mask: the event stream of '${p.aggregate}' answers the value in clear. Put the ` +
-    `same \`mask unless\` on the event field, or accept it with ` +
+    `which does not carry that mask: the event stream of '${p.aggregate}' answers the value to readers ` +
+    `the field hides it from. Put the same \`mask unless\` on the event field, or accept it with ` +
     `\`${p.field} := exposed(…)\` in the applier.`,
+  "loom.mask-flow#logged-projection": (p: {
+    projection: unknown;
+    field: unknown;
+    event: unknown;
+    eventField: unknown;
+    hidden: unknown;
+  }) =>
+    `'${p.projection}.${p.field}' is \`${p.hidden}\`, but it is filled from '${p.event}.${p.eventField}', ` +
+    `and a route answers the fields of '${p.event}' (an event stream, the browser stream or the dead ` +
+    `letters) to readers the column hides the value from. Put the same mask on the event field, or ` +
+    `accept it with \`${p.field} := exposed(…)\` in the fold.`,
   "loom.mask-flow#secret-result": (p: { unit: unknown; via: unknown }) =>
     `'${p.unit}' answers a value computed from the \`secret\` field '${p.via}', which is never ` +
     `disclosed; no \`requires\` changes that. A comparison counts: it tells a caller whether a guess ` +

@@ -1436,8 +1436,12 @@ separate mission.
 - **`ci-red-alarm.yml`** — `workflow_run` notifier; keeps two tracking
   issues when a monitored gate concludes `failure` on `main`: `ci-red` for the
   reference pair and shared code, `ci-red-frozen` for runs where only jobs of
-  frozen targets failed. The failed jobs decide (`scripts/ci-red-alarm.mjs`). The red signal that was missing. Add a workflow's `name:` to its
-  list when you add a new main gate.
+  frozen targets failed. The failed jobs decide (`scripts/ci-red-alarm.mjs`).
+  Add a workflow's `name:` to its list when you add a new main gate. The entry
+  is a glob pattern: escape a `+` as `\+`. A `workflow_run` event can fail to
+  arrive, and a job cut off by its own
+  `timeout-minutes` ends `cancelled`; so each alarm run also reports every
+  workflow whose latest run on `main` is red and is on no issue yet.
 
   **Claim the repair before you make it.** The alarm names the breakage but
   nothing claims the fix, and a main-red repair is exactly the kind of small,

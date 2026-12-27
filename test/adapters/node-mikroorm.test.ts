@@ -1160,6 +1160,7 @@ describe("mikroorm — persist-time audit stamping", () => {
   // (a `currentUser` stamp needs a request-scoped principal).
   const AUDIT_SRC = `system M {
   user { id: guid  name: string }
+  auth { provider: keycloak  enforcement: opt }
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
@@ -1304,7 +1305,7 @@ language Domain { term Order { plural: Orders } term Box { plural: Boxes } term 
     expect(errors).toEqual([]);
   });
 
-  it("folds the nested parts in-memory (no child Row tables) and imports the part classes for toWire", async () => {
+  it("folds the nested parts in-memory (no child Row tables) and imports only the classes it names", async () => {
     const { files } = await emit(ES_PARTS_SRC);
     // No relational child tables for the folded containment tree.
     const entities = files.get("api/host/entities.ts")!;
@@ -1313,9 +1314,7 @@ language Domain { term Order { plural: Orders } term Box { plural: Boxes } term 
     expect(entities).toContain("export class OEventRow");
     const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain("Order._fromEvents(");
-    // toWire projects the part shapes, so the part classes must be in scope
-    // even though the event store never touches a child table.
-    expect(repo).toContain('import {\n  Order,\n  Box,\n  Item,\n} from "./order";');
+    expect(repo).toContain('import { Order } from "./order";');
     // No containment child-table plumbing (bulk-load maps / diff-sync upserts).
     expect(repo).not.toContain("ByParent");
     expect(repo).not.toContain("parentId");
@@ -1650,6 +1649,7 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
 describe("mikroorm — a `mask unless` repository imports the User its signature names", () => {
   const masked = (header: string, layout = "") => `system M {
   user { id: guid  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   api A has routes(of: S)
   subdomain S {
     permissions { unmask }
@@ -1680,6 +1680,7 @@ language Domain { term Doc { plural: Docs } term Note { plural: Notes } }
   // spells its own create/apply pair.
   const MASKED_ES = `system M {
   user { id: guid  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   api A has routes(of: S)
   subdomain S {
     permissions { unmask }

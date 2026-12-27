@@ -30,8 +30,10 @@ import type { BoundedContextIR, DeployableIR, SystemIR } from "../types/loom-ir.
 import type { TableShape } from "../types/migrations-ir.js";
 import { valueColumn } from "../util/column-name.js";
 import { databaseOf } from "../util/databases.js";
-import { classifyTenantStance, TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
+import { tenantFieldName } from "../util/tenant-field.js";
+import { classifyTenantStance } from "../util/tenant-stance.js";
 import { eventLogTable } from "./event-log.js";
+import { foldTables } from "./fold-parts.js";
 import type { ChainHistory } from "./migration-chains.js";
 import { workflowInstanceRowScope } from "./route-scope.js";
 import type { SystemTables } from "./system-tables.js";
@@ -105,18 +107,24 @@ function agedColumns(t: TableShape): readonly string[] | undefined {
 const isProvenance = (t: TableShape): boolean =>
   t.name === PROVENANCE_TABLE && t.primaryKey[0] === "trace_id";
 
-/** The names of `ctx`'s tables whose own rows belong to a tenant. */
-function ownedTables(ctx: BoundedContextIR, sys: Pick<SystemIR, "tenancy">): Set<string> {
+/** `ctx`'s tables whose own rows belong to a tenant, by name: an aggregate's with
+ *  its tenant field, any other with none. */
+function ownedTables(
+  ctx: BoundedContextIR,
+  sys: Pick<SystemIR, "tenancy">,
+): ReadonlyMap<string, string | undefined> {
   // An event-sourced workflow's instance is its stream in the context's log.
   const instances = ctx.workflows.filter((w) => workflowInstanceRowScope(w));
   const logged = eventLogCarriesTenant(ctx) || instances.some((w) => w.eventSourced);
-  return new Set([
+  return new Map<string, string | undefined>([
     ...ctx.aggregates
       .filter((a) => classifyTenantStance(a, sys) === "tenantOwned")
-      .map((a) => aggregateTableName(a, ctx.aggregates)),
-    ...(logged ? [eventLogTable(ctx.name)] : []),
-    ...ctx.projections.filter((p) => foldTenancyFor(p)).map(projectionTableName),
-    ...instances.map(workflowStateTable),
+      .map((a) => [aggregateTableName(a, ctx.aggregates), tenantFieldName(a)] as const),
+    ...(logged ? [[eventLogTable(ctx.name), undefined] as const] : []),
+    ...foldTables(ctx.projections)
+      .filter((p) => foldTenancyFor(p))
+      .map((p) => [projectionTableName(p), undefined] as const),
+    ...instances.map((w) => [workflowStateTable(w), undefined] as const),
   ]);
 }
 
@@ -162,10 +170,12 @@ export function tenantPurge(
         add(t, { kind: "column", column: "tenant" });
       continue;
     }
-    if (!owned.get(t.chain.name)?.has(t.table.name) && !isProvenance(t.table)) continue;
+    const tables = owned.get(t.chain.name);
+    if (!tables?.has(t.table.name) && !isProvenance(t.table)) continue;
+    const field = tables?.get(t.table.name);
     if (has(TENANT_COLUMN)) add(t, { kind: "column", column: TENANT_COLUMN });
     // The one other shape of an aggregate's row: its state as a document.
-    else if (has("data")) add(t, { kind: "document", field: TENANT_OWNED_TENANT_ID_FIELD });
+    else if (has("data") && field !== undefined) add(t, { kind: "document", field });
   }
   // Parts of parts: until no table is newly reached.
   for (let grew = true; grew; ) {
@@ -185,7 +195,10 @@ export function tenantPurge(
   const derived = new Map(
     contexts.map((c) => [
       c.name,
-      new Set([...c.projections.map(projectionTableName), ...c.workflows.map(workflowStateTable)]),
+      new Set([
+        ...foldTables(c.projections).map(projectionTableName),
+        ...c.workflows.map(workflowStateTable),
+      ]),
     ]),
   );
   return {

@@ -37,7 +37,7 @@ import type {
   StmtIR,
 } from "../types/loom-ir.js";
 import { tenancySlot } from "../util/row-scope.js";
-import { TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
+import { tenantField } from "../util/tenant-field.js";
 import { walkExprDeep, walkStmtsDeep } from "../util/walk.js";
 
 /** Why a row rule is not a proven share. */
@@ -98,7 +98,7 @@ function recordOf(c: ExprIR, ctx: BoundedContextIR): ShareProof {
   const record = e.aggregate;
   const parts = conjunctsOf(e.where);
   const isS = (x: ExprIR) => x.kind === "ref" && x.refKind === "row" && x.name === e.binding;
-  if (!parts.some((p) => anchors(p, isS)))
+  if (!parts.some((p) => anchors(p, isS, ctx)))
     return { ok: false, failure: { kind: "unanchored", record } };
   if (!parts.some((p) => addresses(p, isS)))
     return { ok: false, failure: { kind: "unaddressed", record } };
@@ -132,20 +132,25 @@ function selfRecordRule(
 function writtenOnlyByItsOrg(agg: AggregateIR, ctx: BoundedContextIR): boolean {
   return (
     tenancySlot(agg) !== undefined &&
-    agg.fields.some((f) => f.name === TENANT_OWNED_TENANT_ID_FIELD) &&
+    tenantField(agg) !== undefined &&
     !ctx.policyRowRules.some((r) => r.aggregate === agg.name && r.access === "write")
   );
 }
 
-/** `s.tenantId == this.tenantId` (either order), or a conjunction holding it. */
-function anchors(e: ExprIR, isRecord: (x: ExprIR) => boolean): boolean {
-  if (e.kind === "paren") return anchors(e.inner, isRecord);
+/** The record's tenant field equals the row's (either order), or a conjunction
+ *  holding that. */
+function anchors(e: ExprIR, isRecord: (x: ExprIR) => boolean, ctx: BoundedContextIR): boolean {
+  if (e.kind === "paren") return anchors(e.inner, isRecord, ctx);
   if (e.kind !== "binary") return false;
-  if (e.op === "&&") return anchors(e.left, isRecord) || anchors(e.right, isRecord);
-  if (e.op === "||") return anchors(e.left, isRecord) && anchors(e.right, isRecord);
+  if (e.op === "&&") return anchors(e.left, isRecord, ctx) || anchors(e.right, isRecord, ctx);
+  if (e.op === "||") return anchors(e.left, isRecord, ctx) && anchors(e.right, isRecord, ctx);
   if (e.op !== "==") return false;
-  const tenantOf = (x: ExprIR, owner: (r: ExprIR) => boolean) =>
-    x.kind === "member" && x.member === TENANT_OWNED_TENANT_ID_FIELD && owner(x.receiver);
+  const tenantOf = (x: ExprIR, owner: (r: ExprIR) => boolean) => {
+    if (x.kind !== "member" || !owner(x.receiver) || x.receiverType.kind !== "entity") return false;
+    const { name } = x.receiverType;
+    const agg = ctx.aggregates.find((a) => a.name === name);
+    return agg !== undefined && x.member === tenantField(agg)?.name;
+  };
   const isRow = (x: ExprIR) => x.kind === "this";
   return (
     (tenantOf(e.left, isRecord) && tenantOf(e.right, isRow)) ||

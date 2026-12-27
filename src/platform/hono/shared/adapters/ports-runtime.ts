@@ -21,11 +21,18 @@
 // (`portKitSource`) holds `UpstreamFailed`, which a mailer client raises too.
 
 import { ref } from "../../../../generator/_imports/symbol.js";
-import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
+import {
+  jsGlobal,
+  refType,
+  type TsDeclaration,
+  tsDeclSlot,
+  tsLocal,
+  tsNamed,
+} from "../../../../generator/_imports/ts.js";
 import { renderHonoBaseLogCall } from "../../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES, tsSignatureName } from "../../../../generator/_symbols/plan.js";
 import { renderOperationReturnType } from "../../../../generator/typescript/emit/aggregate.js";
-import { resourceFile } from "../../../../generator/typescript/layout.js";
+import { barrel, resourceFile } from "../../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../../generator/typescript/render-expr.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { EFFECT_KEY_SEPARATOR } from "../../../../ir/plan/effect-key.js";
@@ -68,18 +75,24 @@ const settingsTypeName = (a: AdapterIR): string => `${upperFirst(a.name)}Setting
 // import finalizer aliases it where another symbol shares it.
 const adapterFactory = (a: AdapterIR): string => escapeTsIdent(lowerFirst(a.name));
 
+/** A type of a port's signature.  A record it names is declared in this module. */
+const signatureType = (t: TypeIR): string =>
+  renderTsType(t, (kind, name) =>
+    kind === "entity" ? ref(tsLocal(name, name)) : refType(tsNamed(barrel("value-objects"), name)),
+  );
+
 function settingTs(t: TypeIR): string {
   const base = t.kind === "optional" ? t.inner : t;
-  const ts = base.kind === "primitive" && base.name === "int" ? "number" : renderTsType(base);
+  const ts = base.kind === "primitive" && base.name === "int" ? "number" : signatureType(base);
   return t.kind === "optional" ? `${ts} | undefined` : ts;
 }
 
 function opSignature(op: PortOperationIR, ctx: BoundedContextIR): string {
   const params = op.params.map(
-    (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`,
+    (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${signatureType(p.type)}`,
   );
   if (op.kind === "effect") params.push("opts: { idempotencyKey: string }");
-  const ret = op.returnType ? renderOperationReturnType(op.returnType, ctx) : "void";
+  const ret = op.returnType ? renderOperationReturnType(op.returnType, ctx, signatureType) : "void";
   return `${tsSignatureName(op.name)}(${params.join(", ")}): Promise<${ret}>`;
 }
 
@@ -94,18 +107,19 @@ function portInterface(context: string, port: PortIR, ctx: BoundedContextIR): st
   ];
 }
 
-/** The plain object shapes of the payload records a port signature names: a
- *  payload has no domain class on this backend. */
-function payloadDecls(text: string, ctxs: readonly BoundedContextIR[]): string[] {
-  const out: string[] = [];
-  for (const ctx of ctxs)
-    for (const pl of ctx.payloads ?? []) {
-      if (pl.variants || !new RegExp(`\\b${pl.name}\\b`).test(text)) continue;
-      const fields = pl.fields.map((f) => `${f.name}: ${renderTsType(f.type)}`).join("; ");
-      out.push(`export interface ${pl.name} { ${fields} }`);
-    }
-  return out;
-}
+/** The plain object shapes of the payload records, for the port signatures that name
+ *  one: a payload has no domain class on this backend. */
+const payloadDecls = (ctxs: readonly BoundedContextIR[]): TsDeclaration[] =>
+  ctxs.flatMap((ctx) =>
+    (ctx.payloads ?? [])
+      .filter((pl) => !pl.variants)
+      .map((pl) => ({
+        name: pl.name,
+        lines: [
+          `export interface ${pl.name} { ${pl.fields.map((f) => `${f.name}: ${signatureType(f.type)}`).join("; ")} }`,
+        ],
+      })),
+  );
 
 /** `platform/resources/port-kit.ts`: the failure an outside call raises, and the
  *  calls type of a hand-written body's ports.  A module of its own that binds no
@@ -172,8 +186,6 @@ export function emitPortsRuntime(
     if (a.use) fields.push("  /** The `use:` storage's base URL. */", "  baseUrl: string;");
     return [`export interface ${settingsTypeName(a)} {`, ...fields, `}`, ""];
   });
-  const typeText = [...interfaces, ...settingsTypes].join("\n");
-  const records = payloadDecls(typeText, contexts);
 
   const settingValues = adapters.flatMap((a) => {
     const entries = adapterSettings(a).map((s) => {
@@ -234,8 +246,7 @@ export function emitPortsRuntime(
     `// to them.  Regenerated on every build; the adapters themselves live in`,
     `// adapters/ and are yours.`,
     "",
-    ...records,
-    ...(records.length > 0 ? [""] : []),
+    tsDeclSlot(payloadDecls(contexts), [""]),
     ...interfaces,
     ...settingsTypes,
     `const missing: string[] = [];`,

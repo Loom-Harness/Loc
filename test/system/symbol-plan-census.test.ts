@@ -126,15 +126,7 @@ const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
   "src/generator/typescript/repository-save-builder.ts": [],
   "src/generator/typescript/repository-wire-builder.ts": [],
   "src/generator/typescript/emit/mikroorm-document.ts": [],
-  "src/generator/typescript/emit/mikroorm-embedded.ts": [
-    {
-      call: "lowerFirst(f.name)",
-      count: 1,
-      standing:
-        "repository find method name; the drizzle builders define it as the raw find name and " +
-        "the plan's `op` escapes `then` / `constructor` — one spelling is decided in #6318",
-    },
-  ],
+  "src/generator/typescript/emit/mikroorm-embedded.ts": [],
   "src/generator/typescript/emit/mikroorm-event-sourced.ts": [],
   "src/generator/typescript/emit/mikroorm-filter.ts": [
     {
@@ -143,15 +135,7 @@ const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
       standing: "SQL alias of an `exists` binding's subquery row",
     },
   ],
-  "src/generator/typescript/emit/mikroorm-relational.ts": [
-    {
-      call: "lowerFirst(f.name)",
-      count: 1,
-      standing:
-        "repository find method name; the drizzle builders define it as the raw find name and " +
-        "the plan's `op` escapes `then` / `constructor` — one spelling is decided in #6318",
-    },
-  ],
+  "src/generator/typescript/emit/mikroorm-relational.ts": [],
 };
 
 /** The raw escaping funnels the plan wraps. */

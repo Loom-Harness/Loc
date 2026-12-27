@@ -43,7 +43,6 @@ import {
   mayBeNull,
 } from "../filter-operand.js";
 import { markAdmitted, storedRowType } from "../marked-rows.js";
-import { spelledForCaller } from "../open-repository.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
 import {
@@ -80,7 +79,7 @@ const N = DOMAIN_NAMES.ts;
  * GENERATED project, invisible to the toolchain's own `tsc`).
  */
 
-export const AMBIENT_PRINCIPAL = "requireCurrentUser()";
+export const AMBIENT_PRINCIPAL = `${T.requireCurrentUser}()`;
 
 const FILTER_OP: Record<string, string> = {
   "<": "$lt",
@@ -558,7 +557,7 @@ function predicateEntry(
   if (inner.kind === "unary" && inner.op === "!") {
     const negCol = booleanColumnName(inner.operand);
     if (negCol) return `${negCol}: false`;
-    return `$not: ${mikroFilterSymbols(inner.operand, acc, assocs, aggs)}`;
+    return `$not: ${whereToMikroFilter(inner.operand, acc, assocs, aggs)}`;
   }
   // `this.<refColl>.contains(x)` — membership over an `X id[]` reference
   // collection, which persists as a join TABLE rather than a column, so it is
@@ -600,7 +599,7 @@ function predicateEntry(
   }
   const held = principalMembership(inner);
   if (held)
-    return `[raw(${renderPrincipalMembership(held, acc, (v) => filterValue(v, acc))} ? "1 = 1" : "1 = 0")]: []`;
+    return `[${T.raw}(${renderPrincipalMembership(held, acc, (v) => filterValue(v, acc))} ? "1 = 1" : "1 = 0")]: []`;
   if (inner.kind === "binary" && (inner.op === "==" || FILTER_OP[inner.op] !== undefined)) {
     return comparisonEntry(inner, acc);
   }
@@ -707,13 +706,18 @@ export function mikroFilterOrRefuse(
   }
 }
 
+/** The key of a rendered `key: value` entry.  A `[raw(…)]` key is a symbol of its own, so the
+ *  whole entry stands for it. */
+const entryKey = (entry: string): string =>
+  entry.startsWith("[") ? entry : entry.slice(0, entry.indexOf(":"));
+
 function isBooleanCombination(e: ExprIR): boolean {
   const inner = e.kind === "paren" ? e.inner : e;
   return inner.kind === "binary" && (inner.op === "&&" || inner.op === "||");
 }
 
 /** `e` as a FilterQuery literal, each imported name a symbol. */
-export function mikroFilterSymbols(
+export function whereToMikroFilter(
   e: ExprIR,
   acc: string = `${T.requireCurrentUser}()`,
   /** The owning aggregate's reference-collection associations — needed only to
@@ -727,33 +731,23 @@ export function mikroFilterSymbols(
   const inner = e.kind === "paren" ? e.inner : e;
   if (inner.kind === "binary" && inner.op === "&&") {
     const conjuncts = flattenAnd(inner);
-    // A conjunct that is itself a boolean combination (a policy composite's
-    // `(a || b) && …`) has no single-key spelling, and two `$or` keys in one
-    // object literal would silently keep only the last — so each conjunct
-    // becomes its own object under `$and`.
-    if (conjuncts.some(isBooleanCombination)) {
-      return `{ $and: [${conjuncts.map((c) => mikroFilterSymbols(c, acc, assocs, aggs)).join(", ")}] }`;
-    }
-    const entries = conjuncts.map((c) => predicateEntry(c, acc, assocs, aggs));
-    return `{ ${entries.join(", ")} }`;
+    // One object literal holds a key once and would silently keep only the last
+    // of two, so the conjuncts become objects of their own under `$and` where
+    // two of them test one column (`n > lo && n < hi`), and where one is itself
+    // a boolean combination (`(a || b) && …`), which has no single key.
+    const entries = conjuncts.some(isBooleanCombination)
+      ? undefined
+      : conjuncts.map((c) => predicateEntry(c, acc, assocs, aggs));
+    if (entries && new Set(entries.map(entryKey)).size === entries.length)
+      return `{ ${entries.join(", ")} }`;
+    return `{ $and: [${conjuncts.map((c) => whereToMikroFilter(c, acc, assocs, aggs)).join(", ")}] }`;
   }
   if (inner.kind === "binary" && inner.op === "||") {
     return `{ $or: [${orBranches(inner)
-      .map((b) => mikroFilterSymbols(b, acc, assocs, aggs))
+      .map((b) => whereToMikroFilter(b, acc, assocs, aggs))
       .join(", ")}] }`;
   }
   return `{ ${predicateEntry(inner, acc, assocs, aggs)} }`;
-}
-
-/** {@link mikroFilterSymbols} in plain text, for a module that keeps its own
- *  import lines. */
-export function whereToMikroFilter(
-  e: ExprIR,
-  acc: string = AMBIENT_PRINCIPAL,
-  assocs: readonly AssociationIR[] = [],
-  aggs: readonly EnrichedAggregateIR[] = [],
-): string {
-  return spelledForCaller(mikroFilterSymbols(e, acc, assocs, aggs));
 }
 
 // ---------------------------------------------------------------------------

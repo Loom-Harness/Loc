@@ -57,11 +57,12 @@ describe("form success sentences are catalog messages", () => {
     const files = await generateSystemFiles(system("react", "shadcn", FORMS));
     const catalog = catalogOf(files);
     expect(catalog["chrome.created.Order"]).toBe("Order created");
-    expect(catalog["chrome.completed.Fulfil"]).toBe("Fulfil completed");
+    // One word after a workflow, as after an operation.
+    expect(catalog["chrome.operationDone"]).toBe("Done");
     const created = [...files].find(([p]) => p.endsWith("pages/new.tsx"))?.[1] ?? "";
     const run = [...files].find(([p]) => p.endsWith("pages/run.tsx"))?.[1] ?? "";
     expect(created).toContain('t("chrome.created.Order", "Order created")');
-    expect(run).toContain('t("chrome.completed.Fulfil", "Fulfil completed")');
+    expect(run).toContain('t("chrome.operationDone", "Done")');
   });
 });
 

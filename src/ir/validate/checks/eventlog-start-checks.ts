@@ -9,7 +9,8 @@ import { foldStart } from "../../plan/projection-fold.js";
 import type { AggregateIR, BoundedContextIR, FieldIR, StmtIR } from "../../types/loom-ir.js";
 import { loweredAggregate } from "../../types/lowered.js";
 import { eachContextBody } from "../../util/bodies.js";
-import { hasTenantOwned, TENANT_OWNED_TENANT_ID_FIELD } from "../../util/tenant-stance.js";
+import { tenantField } from "../../util/tenant-field.js";
+import { hasTenantOwned } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** What the bodies of one aggregate's log do in every run, by a statement of
@@ -60,9 +61,7 @@ function unstarted(agg: AggregateIR): FieldIR[] {
   );
   return agg.fields.filter(
     (f) =>
-      !foldStart(f) &&
-      !stamped.has(f.name) &&
-      !(hasTenantOwned(agg) && f.name === TENANT_OWNED_TENANT_ID_FIELD),
+      !foldStart(f) && !stamped.has(f.name) && !(hasTenantOwned(agg) && f === tenantField(agg)),
   );
 }
 

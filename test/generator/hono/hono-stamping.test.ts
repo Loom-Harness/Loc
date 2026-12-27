@@ -50,6 +50,7 @@ language Domain { term Order { plural: Orders } }
 // A `currentUser` stamp — requires auth (a request-scoped principal).
 const PRINCIPAL_SRC = `system PrincipalStamp {
   user { id: guid  name: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context Shop has handlers {
       stamp onCreate { createdBy := currentUser }
@@ -81,6 +82,7 @@ language Domain { term Order { plural: Orders } }
 // the tenancy read filter (`requireCurrentUser().tenantId`) never matches.
 const CLAIM_SRC = `system TenantStamp {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context Ledger has handlers {
       stamp onCreate { tenantId := currentUser.tenantId }
@@ -111,6 +113,7 @@ language Domain { term Account { plural: Accounts } }
 // claim stamp reaches `Ticket` only, and `Note` is the prelude `auditable`.
 const MIXED_SRC = `system MixedStamp {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context Desk has handlers {
       stamp onCreate { ownerRole := currentUser.role }

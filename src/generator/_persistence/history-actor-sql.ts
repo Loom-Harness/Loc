@@ -18,7 +18,7 @@ import { HISTORY_ACTOR_MEMBER_STATUSES } from "../../ir/plan/history-actor.js";
 import type { AggregateIR, BoundedContextIR, SystemIR } from "../../ir/types/loom-ir.js";
 import { columnNamed } from "../../ir/util/column-name.js";
 import { resolveContextSchema } from "../../ir/util/resolve-datasource.js";
-import { TENANT_OWNED_TENANT_ID_FIELD } from "../../ir/util/tenant-stance.js";
+import { tenantFieldName } from "../../ir/util/tenant-field.js";
 import { ACCESS_RECORD_FIELDS as A } from "../../util/principal.js";
 
 /** The quoted column of `field` of `agg`. */
@@ -47,13 +47,13 @@ export function historyActorStatements(
   const members = m
     ? `SELECT ${q(m.aggregate, m.userField)}::text AS member, ${q(m.aggregate, m.roleField)} AS role, "name" AS name, ${q(m.aggregate, m.statusField)}::text AS status ` +
       `FROM ${tableSql(sys, m.context, m.aggregate)} ` +
-      `WHERE ${q(m.aggregate, TENANT_OWNED_TENANT_ID_FIELD)}::text = ? AND ${q(m.aggregate, m.userField)}::text IN (?) AND ${q(m.aggregate, m.statusField)}::text IN (${statuses})`
+      `WHERE ${q(m.aggregate, tenantFieldName(m.aggregate))}::text = ? AND ${q(m.aggregate, m.userField)}::text IN (?) AND ${q(m.aggregate, m.statusField)}::text IN (${statuses})`
     : undefined;
   const ar = hosts.accessRecord;
   const access = ar
     ? `SELECT ${q(ar.aggregate, A.actor)}::text AS actor, ${q(ar.aggregate, A.reason)} AS reason, ${q(ar.aggregate, A.firstSeen)} AS first_seen ` +
       `FROM ${tableSql(sys, ar.context, ar.aggregate)} ` +
-      `WHERE ${q(ar.aggregate, TENANT_OWNED_TENANT_ID_FIELD)}::text = ? AND ${q(ar.aggregate, A.actor)}::text IN (?) ORDER BY ${q(ar.aggregate, A.firstSeen)}`
+      `WHERE ${q(ar.aggregate, tenantFieldName(ar.aggregate))}::text = ? AND ${q(ar.aggregate, A.actor)}::text IN (?) ORDER BY ${q(ar.aggregate, A.firstSeen)}`
     : undefined;
   return { members, access };
 }

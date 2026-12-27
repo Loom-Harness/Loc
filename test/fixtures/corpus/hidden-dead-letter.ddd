@@ -6,6 +6,7 @@
 system HiddenDeadLetter {
   roles { operator }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     context Halls has handlers {
       event Rung { note: Note id, text: string, tone: string secret, volume: int internal }

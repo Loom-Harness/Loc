@@ -38,7 +38,8 @@ import type {
 import { loweredAggregate, loweredUniqueKey } from "../../types/lowered.js";
 import { manualIndexObstacle } from "../../util/index-column.js";
 import { resolveDataSourceForAggregate } from "../../util/resolve-datasource.js";
-import { hasTenantOwned, TENANT_OWNED_TENANT_ID_FIELD } from "../../util/tenant-stance.js";
+import { tenantFieldName } from "../../util/tenant-field.js";
+import { hasTenantOwned } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { walkExpr } from "./shared.js";
 
@@ -67,7 +68,7 @@ function coveredFields(
     if (baseType(f.type).kind === "id") covered.add(f.name);
   }
   // The tenant field leads the tenant read index.
-  if (hasTenantOwned(agg)) covered.add(TENANT_OWNED_TENANT_ID_FIELD);
+  if (hasTenantOwned(agg)) covered.add(tenantFieldName(agg));
   for (const uk of agg.uniqueKeys ?? []) {
     const first = loweredUniqueKey(uk).columns[0];
     if (first) covered.add(first);

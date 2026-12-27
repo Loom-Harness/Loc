@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
+import { startMockIssuer } from "./oidc-mock.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -26,7 +27,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
-import { registerUserVerifier } from ${J(join(deplDir, "platform/auth/verifier.ts"))};
+import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
 
 const ID = "00000000-0000-4000-8000-000000000001";
 
@@ -38,12 +39,11 @@ export async function run() {
   try {
     const db = drizzle(pglite, { schema });
     ${applyMigrationsStmt(deplDir)}
-    booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
-    registerUserVerifier(async (req) => req.headers.get("authorization") === "Bearer ok" ? { id: "ann" } : null);
+    booted = await bootApp(db, { infra: "in-process" });
     // [status with no token, status with one]
     const ask = async (method, path) => {
       const out = [];
-      for (const headers of [{}, { authorization: "Bearer ok" }]) {
+      for (const headers of [{}, { authorization: bearer({ id: "ann" }) }]) {
         const r = await booted.app.fetch(new Request("http://x" + path, { method, headers }));
         await r.body?.cancel();
         out.push(r.status);
@@ -124,6 +124,7 @@ export async function runRouteMatchChecks() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runRouteMatchChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;

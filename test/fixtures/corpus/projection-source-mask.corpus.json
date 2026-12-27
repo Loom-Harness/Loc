@@ -34,7 +34,7 @@
         "method": "GET",
         "path": "/api/projections/pay_band",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
@@ -44,7 +44,7 @@
         "method": "GET",
         "path": "/api/projections/well_paid?min=1",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
@@ -54,12 +54,11 @@
         "method": "GET",
         "path": "/api/reports/well_paid?min=1",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
       }
-    ],
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    ]
   }
 }

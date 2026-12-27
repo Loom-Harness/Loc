@@ -9,6 +9,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system E {
   user { id: string  tier: Tier }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context C has handlers {
       enum Tier { Gold, Silver }
@@ -45,9 +46,6 @@ describe("enum-typed user claim (node)", () => {
 
   it("casts the empty enum claim to the claim type", async () => {
     const files = await generateSystemFiles(SRC);
-    expect(file(files, "platform/auth/dev-stub.ts")).toContain(
-      'tier: null as unknown as UserClaims["tier"]',
-    );
     expect(file(files, "platform/auth/middleware.ts")).toContain(
       'tier: null as unknown as UserClaims["tier"]',
     );

@@ -2,6 +2,7 @@
 // role may not change, and pg-boss is the other library that signs in to the database.
 system Role {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { admin }
   subdomain D { context C has handlers {
     event Tick { at: datetime }

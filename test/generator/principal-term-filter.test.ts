@@ -28,6 +28,7 @@ system Desk {
     tier: Tier?
     customerId: Customer id?
   }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context T has handlers {
       enum Tier { Gold, Basic }

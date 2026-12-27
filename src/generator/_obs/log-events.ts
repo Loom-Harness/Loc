@@ -98,27 +98,26 @@ export const LogEvents = {
   healthOk: { event: "health_ok", level: "debug", fields: ["checks"] },
   healthDegraded: { event: "health_degraded", level: "debug", fields: ["checks"] },
   authEnabled: { event: "auth_enabled", level: "info", fields: ["required"] },
-  // Verifier-registration lifecycle (auth.md).  Emitted once at boot by the
-  // backends that wire a token verifier: `auth_oidc_verifier_registered`
-  // when a real OIDC verifier is installed, `auth_dev_stub_registered` (warn)
-  // when the dev-only accept-everything stub is — the warn level makes a
-  // production deploy that forgot to swap the stub loud in the log stream.
+  // Emitted once at boot by a backend that verifies tokens (auth.md).
   authOidcVerifierRegistered: {
     event: "auth_oidc_verifier_registered",
     level: "info",
     fields: [],
   },
-  authDevStubRegistered: { event: "auth_dev_stub_registered", level: "warn", fields: [] },
-  // The dev stub is installed (no `auth { oidc }` block) but DEV_AUTH is
-  // not 1, so it refuses every request: one line at boot says why every
-  // authenticated request answers 401.
-  authDevStubDisabled: { event: "auth_dev_stub_disabled", level: "error", fields: ["reason"] },
   // The OIDC verifier refused a presented token (bad signature / iss / exp /
   // aud, or a discovery / JWKS failure) and answers 401.  Every verifier
   // swallows the exception to keep the 401 a 401 (never a 500), which used to
   // leave a misconfigured `aud` / issuer with no trace in the log at all —
   // `debug`, because an expired token is routine traffic, not an incident.
   authTokenRejected: { event: "auth_token_rejected", level: "debug", fields: ["reason"] },
+  // A token carries a claim in another type than the model declares, or lacks a
+  // required one: that provider's callers get 401 until the mapping is fixed.
+  // Logged once per claim and arrived type, and never with the value.
+  authClaimMismatch: {
+    event: "auth_claim_mismatch",
+    level: "warn",
+    fields: ["claim", "declared", "arrived"],
+  },
   // A sign-in came back from the IdP and could not be finished: an unknown
   // state, a refusal by the IdP, a failed exchange, or a token no cookie holds.
   authSignInFailed: { event: "auth_sign_in_failed", level: "warn", fields: ["reason"] },

@@ -16,8 +16,9 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
-import { generateSystemFiles } from "../../_helpers/index.js";
+import { buildLoomModel, generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 import { recordMarkup } from "./record-markup.js";
 
@@ -97,11 +98,18 @@ describe("FileLink — JSX/markup frontends render a null-guarded download ancho
   // type-checker has to be able to see that, and Angular narrows across no
   // member chain rooted at a signal call.  `?.` is the one spelling that is
   // correct for all four.
-  const JSX_FAMILY: ReadonlyArray<{ target: string; href: RegExp; label: RegExp }> = [
+  const JSX_FAMILY: ReadonlyArray<{
+    target: string;
+    href: RegExp;
+    label: RegExp;
+    read?: string;
+  }> = [
     {
       target: "react",
-      href: /<a href=\{[\w.]+\.blob\?\.url\} download>/,
-      label: /\{[\w.]+\.blob\?\.key\}<\/a>/,
+      // The reference pair saves and shows a file under the name it was uploaded with.
+      href: /<a href=\{[\w.]+\.blob\?\.url\} download=\{[\w.]+\.blob\?\.name \?\? true\}/,
+      label: /\{[\w.]+\.blob\?\.name \?\? .*\}<\/a>/,
+      read: "name",
     },
     {
       target: "svelte",
@@ -120,7 +128,7 @@ describe("FileLink — JSX/markup frontends render a null-guarded download ancho
     },
   ];
 
-  for (const { target, href, label } of JSX_FAMILY) {
+  for (const { target, href, label, read = "key" } of JSX_FAMILY) {
     it(`${target}: the required File renders a download anchor`, async () => {
       const out = allFiles(await generateSystemFiles(fileSystem(target)));
       expect(out).toMatch(href);
@@ -129,7 +137,7 @@ describe("FileLink — JSX/markup frontends render a null-guarded download ancho
       expect(out).toContain("<span>—</span>");
       // The optional File? cell is NOT skipped — it renders its own anchor.
       expect(out).toContain("thumbnail?.url");
-      expect(out).toContain("thumbnail?.key");
+      expect(out).toContain(`thumbnail?.${read}`);
     });
   }
 });
@@ -142,5 +150,27 @@ describe("FileLink — Phoenix/HEEx renders a null-guarded anchor", () => {
     expect(out).toContain('.blob["key"] %></a>');
     // Optional File? cell is not skipped.
     expect(out).toContain('.thumbnail["url"]');
+  });
+});
+
+describe("FileLink — `label:` on a frozen target", () => {
+  const refusals = async (design: string): Promise<string> => {
+    const src = fileSystem("react")
+      .replace(/design: \w+/, `design: ${design}`)
+      .replace(
+        "framework: react ",
+        `framework: react page One(id: Attachment id) { route: "/one/:id" body: QueryView { of: DocsApi.getAttachmentById(id: id), single: true, data: a => FileLink { a.blob, label: "Signed copy" } } }`,
+      );
+    return validateLoomModel(await buildLoomModel(src))
+      .filter((d) => d.severity === "error")
+      .map((d) => `${d.code} ${d.message}`)
+      .join("\n");
+  };
+
+  it("is refused on a frozen pack and accepted on the reference pair", async () => {
+    const frozen = await refusals("mantine");
+    expect(frozen).toContain("loom.target-frozen-unsupported");
+    expect(frozen).toContain("`FileLink`'s `label:`");
+    expect(await refusals("shadcn")).toBe("");
   });
 });

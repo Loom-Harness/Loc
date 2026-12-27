@@ -26,13 +26,13 @@ import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { escapeTargetFieldMember } from "../../../util/target-identifiers.js";
 import { ref as symbolRef } from "../../_imports/symbol.js";
-import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
+import { jsGlobal, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { barrel, contextModules, NODE_MODULES, repositoryModule } from "../layout.js";
 import { openOnWork, STORE_WORK } from "../open-repository.js";
 import { concreteName } from "../read-record.js";
-import { renderTsExpr, renderTsType } from "../render-expr.js";
-import { drizzleOp, drizzleScopeCallSymbol, repoTableName } from "../repository-find-predicate.js";
+import { renderModuleExpr, renderModuleType } from "../render-module-expr.js";
+import { drizzleOp, drizzleScopeCall, repoTableName } from "../repository-find-predicate.js";
 import { T, TT } from "../ts-symbols.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 
@@ -175,11 +175,11 @@ export const repositoryClass = (name: string): string =>
   symbolRef(tsNamed(repositoryModule(name), `${name}Repository`));
 const rowClass = (name: string): string => symbolRef(tsNamed(barrel("entities"), rowClassOf(name)));
 
-/** A source parameter's type; an enum is named through its import. */
+/** A source parameter's type. */
 function paramType(t: TypeIR): string {
   if (t.kind === "optional") return `${paramType(t.inner)} | null`;
   if (t.kind === "array") return `(${paramType(t.element)})[]`;
-  return t.kind === "enum" ? refType(tsNamed(barrel("value-objects"), t.name)) : renderTsType(t);
+  return renderModuleType(t);
 }
 
 /** The producer's repository, which works on its own database. */
@@ -191,7 +191,7 @@ const PRINCIPAL_LINE = `    const currentUser = ${T.stampedBy}(${WORK}.caller).c
 /** `predicate` over the caller.  One that reads the caller refuses an
  *  anonymous request. */
 function asCaller(predicate: ExprIR): string {
-  const text = renderTsExpr(predicate, { thisName: "this", principalExpr: "currentUser" });
+  const text = renderModuleExpr(predicate, { thisName: "this", principalExpr: "currentUser" });
   return /\bcurrentUser\b/.test(text) ? `currentUser != null && (${text})` : text;
 }
 
@@ -209,9 +209,7 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
         `    return (await db.count(${rowClass(agg.name)}, { id: { $in: [...wanted] } }${a.existsOnly ? ", { filters: false }" : ""})) === wanted.size;`,
       ]);
     const table = `${T.schema}.${repoTableName(agg, e.ctx)}`;
-    const scope = a.existsOnly
-      ? undefined
-      : drizzleScopeCallSymbol(agg, e.ctx, { by: `${WORK}.caller` });
+    const scope = a.existsOnly ? undefined : drizzleScopeCall(agg, e.ctx, { by: `${WORK}.caller` });
     const among = `${drizzleOp("inArray")}(${table}.id, [...wanted])`;
     return onOwnDatabase(e, [
       `    const found = await db.select({ id: ${table}.id }).from(${table}).where(${scope ? `${T.and}(${among}, ${scope})` : among});`,

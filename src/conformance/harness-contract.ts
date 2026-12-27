@@ -27,11 +27,12 @@
 import { RUNTIME_HEADERS, RUNTIME_ROUTES } from "../util/runtime-wire-names.js";
 
 /** The contract version a harness config names in `harnessContract`. */
-export const HARNESS_CONTRACT_VERSION = 4;
+export const HARNESS_CONTRACT_VERSION = 5;
 
-/** The versions a config may name.  A version that only adds an optional
- *  requirement leaves a server built against the earlier one judged the same. */
-const HARNESS_ACCEPTED_VERSIONS: readonly number[] = [1, 2, 3, HARNESS_CONTRACT_VERSION];
+/** The versions a config may name.  One that only adds an optional requirement
+ *  joins the list; one that asks more of every server starts it anew, as 5 does
+ *  (a server always checks the audience). */
+const HARNESS_ACCEPTED_VERSIONS: readonly number[] = [HARNESS_CONTRACT_VERSION];
 
 export interface HarnessRequirement {
   /** Stable id, cited by a verdict that a requirement was not met. */
@@ -64,8 +65,8 @@ export const HARNESS_REQUIREMENTS: readonly HarnessRequirement[] = [
     title: "Trust the gate's issuer",
     level: "required",
     statement:
-      "The server accepts a bearer access token (`Authorization: Bearer <jwt>`) signed with RS256 by the issuer its issuer setting names: it reads the issuer's discovery document (`<issuer>/.well-known/openid-configuration`), takes the keys from its `jwks_uri`, and checks the signature, `iss`, `exp`, and `aud` when it is configured with an audience. Any other token, and a request without one, is refused with 401. The server must reach the issuer URL, and must not reuse keys fetched in an earlier run: the gate's issuer makes a new key each run, so a server that caches keys is started after the gate's issuer (the gate starts it when the config names `server.command`).",
-    why: "The probes present callers of several tenants and roles, and a caller with a forged, expired or foreign-issuer token. An ordinary OIDC verifier is the only way to present them without a bypass the server would have to ship: the gate runs its own issuer, and there is no test-auth header.",
+      "The server accepts a bearer access token (`Authorization: Bearer <jwt>`) signed with RS256 by the issuer its issuer setting names: it reads the issuer's discovery document (`<issuer>/.well-known/openid-configuration`), takes the keys from its `jwks_uri`, and checks the signature, `iss`, `exp` and `aud`, which must carry `issuer.audience` (default: `issuer.clientId`). Any other token, and a request without one, is refused with 401. The server must reach the issuer URL, and must not reuse keys fetched in an earlier run: the gate's issuer makes a new key each run, so a server that caches keys is started after the gate's issuer (the gate starts it when the config names `server.command`).",
+    why: "The probes present callers of several tenants and roles, and a caller with a forged, expired, foreign-issuer or other-audience token. An ordinary OIDC verifier is the only way to present them without a bypass the server would have to ship: the gate runs its own issuer, and there is no test-auth header.",
     config: ["issuer.port", "issuer.host", "issuer.clientId", "issuer.audience"],
   },
   {
@@ -277,7 +278,7 @@ export function harnessContractDocument(): Record<string, unknown> {
         iss: "the issuer URL",
         sub: "the caller's `user.id`, a fresh UUID per principal",
         azp: "issuer.clientId",
-        aud: "issuer.audience, when configured",
+        aud: "issuer.audience, else issuer.clientId",
         "<field>":
           "one claim per other `user` field, under the name `auth { claims: … }` maps it to, else the field name",
       },

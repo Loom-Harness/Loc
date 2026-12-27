@@ -3,7 +3,16 @@
 
 import { type BodyScope, entityNameOf, type Label, labelOf, NOBODY } from "../enrich/mask-flow.js";
 import { conjoinPredicates } from "../enrich/mask-members.js";
-import type { BoundedContextIR, DerivedIR, ExprIR, FieldIR, FunctionIR } from "../types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  DerivedIR,
+  EventIR,
+  ExprIR,
+  FieldIR,
+  FunctionIR,
+} from "../types/loom-ir.js";
+import type { LoweredFieldIR } from "../types/lowered.js";
+import { eventNames, eventsNamed } from "../util/events-named.js";
 import { fieldMask } from "../util/mask-of.js";
 
 /** A record whose fields a body can read or write. */
@@ -31,6 +40,26 @@ type Hides = (f: FieldIR) => ExprIR | undefined;
 /** What hides a declared field, whichever record declares it. */
 const hiddenByDeclaration: Hides = (f) => (f.access === "secret" ? NOBODY : fieldMask(f));
 
+/** What a body reads off an event it names.  Where the name is declared more
+ *  than once, each field hides what any declaration hides: `secret` if one is,
+ *  else under every mask they declare. */
+function heard(name: string, declarations: readonly EventIR[]): Holder {
+  const byField = new Map<string, FieldIR[]>();
+  for (const f of declarations.flatMap((e) => e.fields)) {
+    byField.set(f.name, [...(byField.get(f.name) ?? []), f]);
+  }
+  return { name, fields: [...byField.values()].map(joined) };
+}
+
+function joined(same: FieldIR[]): FieldIR {
+  const first = same.find((f) => f.access === "secret") ?? same[0]!;
+  const masks = same.map(fieldMask).filter((m) => m !== undefined);
+  if (first.access === "secret" || masks.length === 0) return first;
+  const maskUnless = conjoinPredicates(masks)!;
+  const hidden = { ...first, maskUnless } satisfies Partial<LoweredFieldIR>;
+  return hidden;
+}
+
 /** The scope of `ctx`'s bodies.  `forOthers` asks for a value somebody else
  *  reads later: an event's masks count there, where the stream the present
  *  caller reads has them applied already.  A projection's row and a workflow's
@@ -44,7 +73,8 @@ export function maskScope(
   const aggregates = new Map(ctx.aggregates.map((a) => [a.name, a] as const));
   const parts = ctx.aggregates.flatMap((a) => a.parts);
   const projected: Holder[] = ctx.projections.map((p) => ({ name: p.name, fields: p.stateFields }));
-  const rows: Holder[] = [...ctx.events, ...projected];
+  const events: Holder[] = eventNames(ctx).map((name) => heard(name, eventsNamed(ctx, name)));
+  const rows: Holder[] = [...events, ...projected];
   const states: Holder[] = ctx.workflows.map((w) => ({
     name: w.name,
     fields: w.stateFields ?? [],
@@ -137,4 +167,32 @@ export function maskScope(
     },
   };
   return scope;
+}
+
+/** The context of `contexts`, one system's, that declares `owner`, `ctx` first:
+ *  an `exists` may read a row of another one. */
+export function homeOf(
+  owner: string,
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): BoundedContextIR {
+  const declares = (c: BoundedContextIR): boolean =>
+    [...c.aggregates.flatMap((a) => [a, ...a.parts]), ...c.valueObjects].some(
+      (h) => h.name === owner,
+    );
+  return declares(ctx) ? ctx : (contexts.find(declares) ?? ctx);
+}
+
+/** The mask scope of whichever context declares an owner (`homeOf`). */
+export function scopesOf(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): (owner: string) => MaskScope {
+  const known = new Map<BoundedContextIR, MaskScope>();
+  return (owner) => {
+    const home = homeOf(owner, ctx, contexts);
+    const scope = known.get(home) ?? maskScope(home);
+    known.set(home, scope);
+    return scope;
+  };
 }

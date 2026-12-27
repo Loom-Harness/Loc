@@ -33,6 +33,7 @@ const READ_GATE = " requires currentUser.role == supervisor";
 const system = (platform: string, gate: string) => `system Shop {
   roles { clerk supervisor }
   user { id: string role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Orders has handlers {
       aggregate Order { code: string }
@@ -158,7 +159,7 @@ describe("workflow instance-read gate", () => {
     const wf = await fileEndingWith("node", READ_GATE, "host/workflows.ts");
     const routes = await fileEndingWith("node", READ_GATE, "sales-api/routes.ts");
     const dispatch = await fileEndingWith("node", READ_GATE, "orders/dispatch.ts");
-    const cmdAt = wf.indexOf('operationId: "fulfilmentWorkflow"');
+    const cmdAt = wf.indexOf('operationId: "startFulfilment"');
     expect(cmdAt).toBeGreaterThan(-1);
     const command = wf.slice(cmdAt);
     expect(command).toContain('currentUser.role === "clerk"');

@@ -17,6 +17,7 @@
 // filtering, not built).
 system EmbFilter {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Shop {
     context Shop has handlers {

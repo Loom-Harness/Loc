@@ -75,6 +75,10 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
     "area.name": "page path",
     "p.name": "page path",
   },
+  "src/ir/plan/builtin-routes.ts": {
+    "context.name": "route segment",
+    "action.operation.name": "route segment",
+  },
   "src/ir/plan/cache.ts": {
     "sys.name": "cache key",
     "ds.contextName": "cache key",

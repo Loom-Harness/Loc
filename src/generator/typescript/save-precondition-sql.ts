@@ -40,6 +40,8 @@ export {
   savePreconditionWriterFields,
 } from "../_persistence/save-precondition-sql.js";
 
+import { T } from "./ts-symbols.js";
+
 const N = DOMAIN_NAMES.ts;
 
 /** The scalar a field's writer value binds as: money / decimal columns are
@@ -108,7 +110,7 @@ function templateText(text: string): string {
 /** The Drizzle spelling: a `sql` template, each bound value interpolated. */
 export function drizzlePrecondition(g: SavePreconditionSql): string {
   const body = spellBindsWithText(g, (i) => `\${${g.binds[i]}}`, templateText);
-  return `sql\`${body}\``;
+  return `${T.sql}\`${body}\``;
 }
 
 /** The MikroORM spelling: a `raw()` FilterQuery key with `?` placeholders. */
@@ -118,5 +120,5 @@ export function mikroPrecondition(g: SavePreconditionSql): string {
     order.push(g.binds[i]!);
     return "?";
   });
-  return `[raw(${JSON.stringify(text)}, [${order.join(", ")}])]: []`;
+  return `[${T.raw}(${JSON.stringify(text)}, [${order.join(", ")}])]: []`;
 }

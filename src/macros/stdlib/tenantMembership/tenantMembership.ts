@@ -96,6 +96,7 @@ import {
   membershipEraseWorkflow,
   NOT_BLANK_SHAPE,
 } from "../../../util/principal.js";
+import { TENANT_FIELD } from "../../../util/tenant-names.js";
 import type { AggregateMember, ContextMember, Expression, TypeRef } from "../../api/index.js";
 import {
   aggregate,
@@ -366,7 +367,7 @@ export default defineMacro({
         access: "managed",
         default: nowExpr(),
       }),
-      derivedProp("tenant", primType("string"), nameRef("tenantId")),
+      derivedProp("tenant", primType("string"), nameRef(TENANT_FIELD)),
       field("status", namedType(n.status), { access: "managed", default: status("invited") }),
       // The invite's time, which the expiry and the revocation rule read.  A
       // stamp, because the create factory has no clock for a field default.
@@ -508,9 +509,9 @@ export default defineMacro({
           ),
           ignoring: ["tenantOwned"],
         },
-        [{ aggregate: registry, alias: "o", on: memberAccess(nameRef("m"), "tenantId") }],
+        [{ aggregate: registry, alias: "o", on: memberAccess(nameRef("m"), TENANT_FIELD) }],
         [
-          { field: "tenant", expr: memberAccess(nameRef("m"), "tenantId") },
+          { field: "tenant", expr: memberAccess(nameRef("m"), TENANT_FIELD) },
           { field: "name", expr: memberAccess(nameRef("o"), registryLabelField(host, registry)) },
           { field: "role", expr: memberAccess(nameRef("m"), "role") },
         ],
@@ -569,7 +570,7 @@ export default defineMacro({
                 ),
               ),
               forStmt("m", nameRef("rows"), [
-                withStmt("currentTenant", memberAccess(nameRef("m"), "tenantId"), [
+                withStmt("currentTenant", memberAccess(nameRef("m"), TENANT_FIELD), [
                   sendStmt(n.eraseOne, [
                     { name: "member", value: memberAccess(nameRef("m"), "id") },
                   ]),

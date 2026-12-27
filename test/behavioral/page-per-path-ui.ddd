@@ -1,0 +1,54 @@
+// Pages of two records on one route, which only a browser can show: what was
+// typed for one record stays with it.  Booted by `run-ui.mjs`
+// (`textProbe: "page-per-path"`).
+system PagePerPath {
+  subdomain Core {
+    context Billing has handlers {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
+        number: string
+        pieces: int
+        replaces: Invoice id?
+        derived display: string = number
+        operation rename(to: string) { number := to }
+      }
+    }
+  }
+  api BillingApi has routes(of: Core)
+  ui WebApp has pages(of: [BillingApi]), home {
+    // The path names the record.
+    page Note(inv: Invoice id) {
+      route: "/note/:inv"
+      state { txt: string = "" }
+      action save() { match await BillingApi.renameInvoice(id: inv, to: txt) { Ok => { toast("saved") } else => { toast("refused") } } }
+      body: Stack {
+        QueryView { of: BillingApi.getInvoiceById(id: inv), single: true, data: a => Text { a.number, testid: "note-number" } },
+        QueryView { of: BillingApi.listInvoices(), data: rows => For { each: rows, r => Anchor { r.number, to: Note(r.id) } } },
+        Field { "To", bind: txt, testid: "note-to" },
+        Button { "Save", onClick: save, testid: "note-save" }
+      }
+    }
+    // The path names it by a text, and the query string holds a filter.
+    store Filter persist: url {
+      state { q: string = "" }
+      action search(v: string) { q := v }
+    }
+    page Draft(code: string) {
+      route: "/draft/:code"
+      state { txt: string = "" }
+      action find() { Filter.search("open") }
+      body: Stack {
+        Text { code, testid: "draft-code" },
+        Text { Filter.q, testid: "draft-q" },
+        Field { "Text", bind: txt, testid: "draft-text" },
+        Button { "Filter", onClick: find, testid: "draft-filter" },
+        Anchor { "Next", to: Draft("b"), testid: "draft-next" }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource billingState { for: Billing, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Billing], dataSources: [billingState], serves: BillingApi, port: 3000 }
+  deployable web { platform: web, targets: api, ui: WebApp { BillingApi: api }, port: 3001, design: shadcn }
+}
+
+language Domain { term Invoice { plural: Invoices } }

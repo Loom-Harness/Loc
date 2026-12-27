@@ -54,11 +54,11 @@ ddd conform model.ddd --config harness.json --json conformance.json
 
 ```json
 {
-  "harnessContract": 1,
+  "harnessContract": 5,
   "baseUrl": "http://127.0.0.1:4000",
   "server": {
     "command": "./bin/server",
-    "env": { "PORT": "4000", "OIDC_ISSUER": "{issuer}", "OIDC_CLIENT_ID": "{clientId}" }
+    "env": { "PORT": "4000", "OIDC_ISSUER": "{issuer}", "OIDC_CLIENT_ID": "{clientId}", "OIDC_AUDIENCE": "{audience}" }
   }
 }
 ```
@@ -247,8 +247,8 @@ difference.
 
 Java's spec is springdoc-inferred from source metadata
 (`src/generator/java/emit/openapi-docs.ts`): `@ApiResponse` per method for
-the success status and RFC 7807 error responses, `@Operation` for the
-`Workflow` operationId suffix, `@RequestBody` naming a param-less command's
+the success status and RFC 7807 error responses, `@Operation` for a workflow
+start's operationId, `@RequestBody` naming a param-less command's
 empty request, `@Schema(requiredProperties)` on records,
 `@Schema(enumAsRef = true)` on enums, and schema-only types for the problem
 body and an operation-return union's split. Each diff dimension is

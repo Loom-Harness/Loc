@@ -7,6 +7,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { joinedMembers, maskCovers } from "../../src/ir/plan/gathered-read.js";
 import { echoedParams, readMasks } from "../../src/ir/plan/mask-points.js";
+import { loweredProjectionQuery } from "../../src/ir/types/lowered.js";
 import { wireMask } from "../../src/ir/util/mask-of.js";
 import { responseWireFor } from "../../src/ir/util/response-wire.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -16,6 +17,7 @@ async function built(context: string, members = "") {
   const { model, errors } = await parseString(`system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     policy Over(amount: int): bool = amount > 100
     policy Told(amount: int): bool = currentUser.role == hr || Over(amount)
@@ -79,12 +81,13 @@ describe("a policy function on a masked value", () => {
     const filtered = await query(
       "projection R { a: string  from P as p where Over(p.pay)  select a = p.name }",
     );
-    expect(filtered.requires).toBeDefined();
+    expect(loweredProjectionQuery(filtered).requires).toBeDefined();
   });
 
-  it("is admitted in an operation's gate, whose outcome may depend on it", async () => {
-    const op = "operation go() requires Over(this.pay) { name := name }";
-    expect((await built("", op)).refused).toEqual([]);
+  it("is refused in an operation's gate, unless it is `exposed(…)`", async () => {
+    const op = (gate: string) => `operation go() requires ${gate} { name := name }`;
+    expect((await built("", op("Over(this.pay)"))).refused).toEqual(["loom.mask-flow"]);
+    expect((await built("", op("exposed(Over(this.pay))"))).refused).toEqual([]);
   });
 
   it("hides the value it compared from a refusal's `params`", async () => {

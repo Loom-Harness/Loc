@@ -95,6 +95,13 @@ import type { NavSectionVM } from "./menu-emitter.js";
 
 export type { NavEntryVM, NavSectionVM } from "./menu-emitter.js";
 
+/** A routed page of the shell. */
+export interface LazyPageVM extends ImportVM {
+  /** Its path takes a parameter, and another value of it is another page
+   *  instance: nothing typed for one record reaches the next. */
+  perPath?: boolean;
+}
+
 /** Top-level view-model for the App.tsx shell. */
 export interface AppShellVM {
   /** Humanised system name for the header brand mark. */
@@ -106,7 +113,9 @@ export interface AppShellVM {
    *  `const <specifier> = React.lazy(() => import("<from>"))` so every page
    *  lands in its own chunk.  The shell wraps each layout's `<Outlet />` in a
    *  `Suspense` whose fallback is the pack's loader. */
-  lazyPages: ImportVM[];
+  lazyPages: LazyPageVM[];
+  /** Some routed page is mounted anew per path (`LazyPageVM.perPath`). */
+  importsPagePerPath?: boolean;
   /** Every route the Router renders inside the AppShell chrome, in
    *  source order.  Pages under `frame: none` are routed via
    *  `outOfShellRoutes` instead — they mount at the top of the
@@ -225,7 +234,7 @@ export interface FormFieldVM {
    *  template.  `enum` carries its values, `ref` its picker's option source. */
   arrayInput?:
     | { kind: "enum"; valuesJson: string }
-    | { kind: "ref"; optionsExpr: string; hasDisplay: boolean }
+    | { kind: "ref"; optionsExpr: string; hookVar: string; hasDisplay: boolean }
     | { kind: "scalar"; element: FormScalarKind };
   /** RHF dotted path (e.g. "customerId", "price.amount"). */
   path: string;

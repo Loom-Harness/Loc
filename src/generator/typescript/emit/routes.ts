@@ -11,7 +11,6 @@ import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
 import {
-  aggregatesHaveSavePreconditions,
   aggregatesHaveUniqueKeys,
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
@@ -52,7 +51,7 @@ import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
-import { baseRoutesImport, baseRoutesMount } from "../base-reader-builder.js";
+import { baseRoutesMount } from "../base-reader-builder.js";
 import { databaseArmLines } from "../database-arms.js";
 import { indexRowTooLargeArm } from "../index-row-arm.js";
 import {
@@ -522,7 +521,6 @@ export function renderHttpIndex(
   // `GET /api/<bases>` of each abstract base whose read is routed, on either
   // persistence adapter.
   const routedBases = ctx.aggregates.filter((a) => a.isAbstract && !!routedPolymorphicRead(a, ctx));
-  const baseImports = routedBases.map(baseRoutesImport);
   const baseRoutes = routedBases.map(baseRoutesMount);
   const aggregateRoutes = aggregates.map(
     (a) =>
@@ -680,7 +678,7 @@ export function renderHttpIndex(
   const fileRoutes = fileUpload
     ? [
         `  // File upload — multipart POST, stores raw bytes in the '${fileUpload.resource}' object store,`,
-        `  // returns a FileRef { url, key, contentType, size } to persist on a File field.`,
+        `  // returns a FileRef { url, key, contentType, size, name } to persist on a File field.`,
         `  app.post("${FILES_PATH}", async (c) => {`,
         `    const body = await c.req.parseBody();`,
         `    const file = body["file"];`,
@@ -691,7 +689,7 @@ export function renderHttpIndex(
         `    }`,
         `    const bytes = new Uint8Array(await file.arrayBuffer());`,
         `    const contentType = file.type || "application/octet-stream";`,
-        `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${files!.uploaded}(await ${files!.upload}(${T.requestWork}(c), bytes, contentType)), 201);`,
+        `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${files!.uploaded}(await ${files!.upload}(${T.requestWork}(c), bytes, contentType, file.name)), 201);`,
         `  });`,
         `  // File download — only to a caller entitled to the row that holds it.`,
         `  app.get("${FILES_PATH}/:key", async (c) => {`,
@@ -742,15 +740,6 @@ export function renderHttpIndex(
   if (rootNeedsConcurrency) rootProblemStatuses.add(rootConcurrencyStatus);
   if (fileUpload) rootProblemStatuses.add(UPSTREAM_FAILED.status);
   const rootProblemUnion = [...rootProblemStatuses].sort((a, b) => a - b).join(" | ");
-  const rootLadderErrorClasses = [
-    "AggregateNotFoundError",
-    ...(rootNeedsConcurrency ? ["ConcurrencyError"] : []),
-    ...(aggregatesHaveSavePreconditions(ctx.aggregates) ? ["SavePreconditionError"] : []),
-    "DisallowedError",
-    "DomainError",
-    "ExternHandlerError",
-    "ForbiddenError",
-  ];
   const rootDomainLadder = [
     // The request middleware mounts on THIS app (`app.use("*", …)`), so a fault
     // from a mounted sub-app has a request id to correlate on — same read, same
@@ -833,10 +822,9 @@ export function renderHttpIndex(
       // fault answered by a sub-router, or the fault counters under-report by
       // whichever router forgot its ladder.
       `import { recordDomainFault, registry } from "${obsModule("metrics")}";`,
-      `import { ${rootLadderErrorClasses.join(", ")} } from "${NODE_MODULES.errors}";`,
+      tsImportSlot(NODE_MODULES.errors),
       baseLoggerImport,
       ...authImport,
-      ...baseImports,
       tsImportSlot(NODE_MODULES.workflows),
       tsImportSlot(NODE_MODULES.realtime),
       tsImportSlot(NODE_MODULES.projections),

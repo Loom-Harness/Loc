@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
+import { loweredProjectionQuery } from "../../src/ir/types/lowered.js";
 import { fieldMask, wireMask } from "../../src/ir/util/mask-of.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
@@ -15,6 +16,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const sys = (fieldClause: string, plat = "node") => `system S {
   roles { admin }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { unmask }
     context C {
@@ -77,6 +79,7 @@ describe("field mask — IR gates", () => {
   const sourceSystem = (projection: string, plat = "node") => `system S {
   roles { admin }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { unmask }
     context C {
@@ -124,7 +127,9 @@ describe("field mask — IR gates", () => {
     const { query } = enrichLoomModel(
       lowerModel(model),
     ).systems[0]!.subdomains[0]!.contexts[0]!.projections.find((p) => p.name === "R")!;
-    expect(query!.rowMasks !== undefined || query!.requires !== undefined).toBe(true);
+    expect(
+      query!.rowMasks !== undefined || loweredProjectionQuery(query!).requires !== undefined,
+    ).toBe(true);
   });
 
   it("refuses a masked source answered whole (no select), naming the field", async () => {
@@ -191,6 +196,7 @@ describe("field mask — IR gates", () => {
     return `system S {
   roles { admin }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     ${contexts}
   }
@@ -250,6 +256,7 @@ describe("field mask — IR gates", () => {
   const foldSystem = (emitFields: string) => `system S {
   roles { admin }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { unmask }
     context C {
@@ -315,6 +322,7 @@ describe("field mask — provenance sink", () => {
   const model = (costClause: string, body: string, extra = "") => `system S {
   roles { admin hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     context C {
       aggregate P has crud {
@@ -371,6 +379,7 @@ describe("field mask — projection and workflow state", () => {
   const model = (member: string, plat = "node") => `system S {
   roles { admin }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     context C {
       aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }

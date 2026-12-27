@@ -34,6 +34,7 @@ function sys(platform: string, opts: { shape?: string; filter: string }): string
   return `
 system Shop {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Shop has handlers {
       aggregate Cart {
