@@ -45,6 +45,7 @@ const BODY_STMT_ALLOWED: Record<StmtIR["kind"], boolean> = {
   append: true,
   if: true,
   "variant-match": true,
+  "for-each": false,
   precondition: false,
   requires: false,
   assign: false,

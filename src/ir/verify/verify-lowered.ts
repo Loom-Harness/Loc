@@ -287,6 +287,7 @@ function collectBindings(
   for (const s of stmts) {
     walkStmtsDeep(s, (st) => {
       if (st.kind === "let") b.lets.add(st.name);
+      if (st.kind === "for-each") b.lets.add(st.var);
       for (const arm of st.kind === "variant-match" ? st.arms : [])
         if (arm.binding) {
           b.matchBindings.add(arm.binding);
@@ -560,6 +561,7 @@ function verifyStmt(s: StmtIR, scope: BodyScope, report: Report): void {
     case "expression":
     case "variant-match":
     case "if":
+    case "for-each":
     case "return":
     case "append":
       return;
@@ -591,6 +593,7 @@ function checkDuplicateLets(stmts: readonly StmtIR[], report: Report): void {
   for (const s of stmts)
     walkStmtsDeep(s, (st) => {
       if (st.kind === "if") blocks.push(st.thenBody, st.elseBody ?? []);
+      if (st.kind === "for-each") blocks.push(st.body);
       if (st.kind === "variant-match")
         blocks.push(...st.arms.map((a) => a.body), st.elseBody ?? []);
       walkStmtChildren(st, (e) =>

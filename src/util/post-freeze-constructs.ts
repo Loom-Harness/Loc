@@ -294,6 +294,9 @@ const SORTED = [
    *  `src/language/handler-return.ts`).  A `fail` that is the body's last
    *  answer renders everywhere. */
   "stmt:earlyFail@entry",
+  /** `for x in xs { … }` in an aggregate operation or `apply`, over a list the
+   *  body holds (`for-each`, `src/ir/types/stmt.ts`). */
+  "stmt:for@body",
   /** `Agg.create(…) ignoring X`: the named capability's stamp is skipped for
    *  that row, and the call supplies the fields
    *  (`src/ir/plan/imported-stamps.ts`). */

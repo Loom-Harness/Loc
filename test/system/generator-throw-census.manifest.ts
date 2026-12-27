@@ -776,6 +776,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.target-frozen-unsupported"],
     note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
   },
+  "src/generator/elixir/domain-service-emit.ts#renderStatement$2": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "A `for` in an operation or `apply` is refused on every frozen target (`stmt:for@body`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
+  },
   "src/generator/elixir/heex-handlers.ts#renderStmt": {
     guardedBy: ["loom.if-stmt-page-body-unsupported"],
     note: "Any `if` statement in any ui page/component/store action or inline handler is an error on every frontend.",
@@ -783,6 +787,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/elixir/heex-handlers.ts#renderStmt$2": {
     guardedBy: ["loom.target-frozen-unsupported"],
     note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
+  },
+  "src/generator/elixir/heex-handlers.ts#renderStmt$3": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "A `for` in an operation or `apply` is refused on every frozen target (`stmt:for@body`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
   },
   "src/generator/elixir/heex-handlers.ts#renderVariantMatchStmt": {
     guardedBy: ["loom.async-effect-subject-unsupported", "loom.effect-in-lambda"],
@@ -893,6 +901,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.target-frozen-unsupported"],
     note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
   },
+  "src/generator/elixir/store-emit.ts#renderStoreStmt$5": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "A `for` in an operation or `apply` is refused on every frozen target (`stmt:for@body`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
+  },
   "src/generator/elixir/vanilla/codec-spelling-ex.ts#exCalendarDateWire": {
     invariant:
       "The Codec fact's date wire form is `calendar-date` (pinned by test/ir/codec.test.ts); only a change to the fact itself, never a .ddd input, reaches this throw. (src/ir/enrich/codec.ts)",
@@ -935,6 +947,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.target-frozen-unsupported"],
     note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
   },
+  "src/generator/elixir/vanilla/domain-core-emit.ts#forEachEsCoreStmt$4": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "A `for` in an operation or `apply` is refused on every frozen target (`stmt:for@body`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
+  },
   "src/generator/elixir/vanilla/eventsourced-emit.ts#sortPath": {
     guardedBy: ["loom.elixir-match-stmt-unsupported"],
     note: "validateElixirMatchStatements refuses ANY statement match in an event-sourced operation / create / destroy on an elixir-hosted context (`#event-sourced`).",
@@ -947,6 +963,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/elixir/vanilla/eventsourced-emit.ts#sortPath$3": {
     guardedBy: ["loom.target-frozen-unsupported"],
     note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
+  },
+  "src/generator/elixir/vanilla/eventsourced-emit.ts#sortPath$4": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "A `for` in an operation or `apply` is refused on every frozen target (`stmt:for@body`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
   },
   "src/generator/elixir/vanilla/fold-stmt-emit.ts#renderFoldNewMap": {
     guardedBy: ["loom.cross-aggregate-entity-part"],
@@ -971,6 +991,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.target-frozen-unsupported"],
     note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
   },
+  "src/generator/elixir/vanilla/fold-stmt-emit.ts#renderFoldStatement$4": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "A `for` in an operation or `apply` is refused on every frozen target (`stmt:for@body`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
+  },
   "src/generator/elixir/vanilla/function-emit.ts#renderPureBlock": {
     guardedBy: ["loom.function-block-impure"],
     note: "A call statement to anything but a pure function is #call-stmt.",
@@ -985,6 +1009,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/elixir/vanilla/function-emit.ts#renderPureBlock$4": {
     guardedBy: ["loom.target-frozen-unsupported"],
     note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
+  },
+  "src/generator/elixir/vanilla/function-emit.ts#renderPureBlock$5": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "A `for` in an operation or `apply` is refused on every frozen target (`stmt:for@body`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
   },
   "src/generator/elixir/vanilla/integration-tests-emit.ts#renderStmt": {
     guardedBy: ["loom.test-statement-invalid", "loom.aggregate-test-context"],
@@ -1019,6 +1047,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/elixir/vanilla/operation-returns-emit.ts#renderReturningStmt$2": {
     guardedBy: ["loom.target-frozen-unsupported"],
     note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
+  },
+  "src/generator/elixir/vanilla/operation-returns-emit.ts#renderReturningStmt$3": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "A `for` in an operation or `apply` is refused on every frozen target (`stmt:for@body`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
   },
   "src/generator/elixir/vanilla/projections-emit.ts#renderProjectionRowSchema": {
     invariant:
@@ -1517,6 +1549,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/python/workflow-eventsourced-emit.ts#renderApplierStmt$2": {
     guardedBy: ["loom.target-frozen-unsupported"],
     note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
+  },
+  "src/generator/python/workflow-eventsourced-emit.ts#renderApplierStmt$3": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "A `for` in an operation or `apply` is refused on every frozen target (`stmt:for@body`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
   },
   "src/generator/python/workflow-send-emit.ts#sentOf": {
     guardedBy: ["loom.target-frozen-unsupported", "loom.workflow-send-handler"],

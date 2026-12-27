@@ -1,0 +1,6 @@
+{
+  "kind": "flow-through",
+  "why": "The exhaustive statement walk gets its arm for the new `for` statement (#3380), which no frozen target is handed. Output unchanged: the frozen-output lock is identical.",
+  "reviewUntil": "2027-01-26",
+  "hash": "db6b536534001bc77e66ce26f4d833a4446b7b88d64602e593399c14ea0c0610"
+}

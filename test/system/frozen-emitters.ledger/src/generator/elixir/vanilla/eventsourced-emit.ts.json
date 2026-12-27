@@ -1,6 +1,6 @@
 {
-  "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
-  "reviewUntil": "2027-01-23",
-  "hash": "221d748bca4e78c5affdd12d4d60f0c5da01165446bf7471b52aafe04af5e5fd"
+  "kind": "refusal",
+  "why": "A `for` in an operation or `apply` (#3380) is refused on every frozen target (loom.target-frozen-unsupported); the emitter's statement switch gets the arm that says so. Output unchanged: the frozen-output lock is identical. Declared before and still in this content: Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
+  "reviewUntil": "2027-01-26",
+  "hash": "ed66f8149db75502243bdc875cc60ba80a7b081895aa7c72c2d85a742feef8e1"
 }

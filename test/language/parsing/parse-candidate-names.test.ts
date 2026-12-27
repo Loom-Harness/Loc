@@ -29,9 +29,9 @@ function firstError(src: string): string {
 }
 
 describe("parse-error candidates omit name-only keywords", () => {
-  it("`for … in [` lists only <ID>, not the name rule's extras", () => {
+  it("`for … in [` lists only what heads a list, not the name rule's extras", () => {
     const msg = firstError(handler("for channel in [1, 2] {\n    }"));
-    expect(msg).toBe("Unexpected '['. Expected one of: <ID>.");
+    expect(msg).toBe("Unexpected '['. Expected one of: 'this', <ID>.");
   });
 
   it("a stray token in an expression leads with real expression starts", () => {

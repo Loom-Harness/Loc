@@ -139,6 +139,9 @@ function inBody(stmts: readonly StmtIR[], outer: Scope): StmtIR[] {
           ...(elseBody ? { elseBody } : {}),
         };
       }
+      // The body runs once per element, so a part built outside it is stored more than once.
+      case "for-each":
+        return { ...s, body: inBody(s.body, { ...scope, fresh: new Set() }) };
       case "remove":
         return { ...s, target: targetOf(s) };
       case "append":

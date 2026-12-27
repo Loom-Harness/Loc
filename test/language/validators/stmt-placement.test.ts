@@ -15,9 +15,10 @@ import { parseString } from "../../_helpers/parse.js";
 //
 //   `match` (statement form) in a pure fold or `function` → has no lowering on
 //     any backend (it is legal in operation / workflow / handler bodies).
-//   `for` / `if let` outside a workflow     → lowered to the `<unknown>` call
-//     sentinel: `this.<unknown>()` (node / .NET / Java), `self._<unknown>()`
-//     (Python), `_ = <unknown>(record)` (Elixir).
+//   `if let` outside a workflow, `for` outside a workflow and an aggregate
+//     operation → lowered to the `<unknown>` call sentinel: `this.<unknown>()`
+//     (node / .NET / Java), `self._<unknown>()` (Python),
+//     `_ = <unknown>(record)` (Elixir).
 //
 // WHY THE FIXTURES LIVE HERE AND NOT IN `test/fixtures/corpus/`.  That corpus
 // is a POSITIVE matrix — `corpus-coverage.test.ts` requires every `<id>.ddd`
@@ -176,19 +177,13 @@ system S {
     expect(raised[0]!.message).not.toMatch(/M-T\d/);
   });
 
-  it("refuses `for` outside a workflow as an HONEST GAP whose successor the decision record names", async () => {
+  it("refuses `for` in a body that walks nothing, and names the ones that do", async () => {
     const raised = await placementDiagnostics("stmt-placement-for");
     expect(raised.map((r) => r.code)).toEqual(["loom.for-placement"]);
-    expect(raised[0]!.line).toBe(lineOf("stmt-placement-for", "for n in notes"));
-    expect(raised[0]!.message).toContain("operation 'touch'");
-    // The half of ruling D-FOR-IN-DOMAIN this code exists to carry: a gap, with
-    // a named owner — NOT a design rule.  The author reads that it is a gap; the
-    // owner's id means nothing to them, so the record holds it.
-    expect(raised[0]!.message).toContain("GAP, not a design rule");
-    expect(raised[0]!.message).toContain("is not supported yet");
-    expect(raised[0]!.message).not.toMatch(/M-T\d/);
-    expect(readFileSync("docs/decisions/D-FOR-IN-DOMAIN.md", "utf8")).toContain("M-T5.30");
-    expect(raised[0]!.message).not.toContain("permanent placement rule");
+    expect(raised[0]!.line).toBe(lineOf("stmt-placement-for", "for n in of"));
+    expect(raised[0]!.message).toContain("function 'last'");
+    expect(raised[0]!.message).toContain("an aggregate's operation");
+    expect(raised[0]!.message).toContain("'commandHandler' / 'queryHandler'");
   });
 
   it("leaves all three alone in the bodies that DO lower them", async () => {

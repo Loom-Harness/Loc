@@ -1,0 +1,227 @@
+// A `for` in an operation walks a list the operation holds: a parameter, a list
+// field, a contained list or a list made from one.  Over a contained list the
+// variable refers to the part itself, so a write through it changes that part in
+// place.
+system OperationFor {
+  subdomain D {
+    context C has handlers {
+      aggregate Guest has crud { name: string }
+      enum Role { Host, Visitor }
+
+      event Invited { dinner: Dinner id  guest: string }
+
+      aggregate Dinner has crud {
+        name: string
+        seats: int
+        tags: string[]
+        contains attendees: Attendee[]
+        contains courses: Course[]
+        entity Attendee { guest: Guest id  role: Role }
+        entity Course {
+          title: string
+          servings: int
+          contains plates: Plate[]
+          invariant enough: servings > 0
+        }
+        entity Plate { label: string  hot: bool }
+        invariant roomy: seats >= 0
+
+        operation seatHosts(guests: Guest id[]) {
+          for g in guests { attendees += Attendee { guest: g, role: Host } }
+        }
+        operation cook(titles: string[]) {
+          for t in titles {
+            courses += Course { title: t, servings: 1, plates: [Plate { label: "a", hot: false }, Plate { label: "b", hot: false }] }
+          }
+        }
+        // The rules hold once, after the loop: each course is out of range in between.
+        operation serve(n: int) {
+          for c in courses {
+            c.servings := c.servings - 1
+            for p in c.plates {
+              if p.label == "a" { p.hot := true }
+            }
+          }
+          for c in this.courses { c.servings := c.servings + n }
+        }
+        operation count() {
+          seats := 0
+          for c in courses.where(x => x.servings > 1) { seats := seats + c.servings }
+        }
+        operation tagAll(more: string[]) {
+          for t in more {
+            let tag = `#{t}`
+            tags += tag
+          }
+        }
+        operation firstLong(words: string[]): string {
+          for w in words {
+            if w.length > 3 { return w }
+          }
+          return "none"
+        }
+        operation retitle() {
+          for t in tags { name := `{name}{t}` }
+        }
+        operation invite(names: string[]) {
+          for n in names { emit Invited { dinner: id, guest: n } }
+        }
+      }
+
+      // The same walk over parts stored inside the row.
+      aggregate Tray has crud {
+        name: string
+        contains cups: Cup[]
+        contains spares: Cup[]
+        entity Cup { ml: int  contains lids: Lid[] }
+        entity Lid { color: string }
+        operation fill(sizes: int[]) {
+          for s in sizes { cups += Cup { ml: s, lids: [Lid { color: "red" }] } }
+        }
+        operation top(color: string) {
+          for c in cups {
+            c.ml := c.ml + 1
+            for l in c.lids { l.color := color }
+          }
+        }
+        // What goes into the second list is a part of its own: the write after it
+        // reaches the walked one only.
+        operation spare() {
+          for c in cups {
+            spares += c
+            c.ml := 0
+          }
+        }
+      }
+
+      // An event that carries a list: its fold builds a part per element, with the
+      // same ids each time the stream is folded again.
+      valueObject Item { sku: string  qty: int }
+      event Ordered { basket: Basket id  items: Item[] }
+      event Topped { basket: Basket id  by: int }
+      aggregate Basket persistedAs: eventLog {
+        total: int
+        contains rows: Row[]
+        entity Row { sku: string  qty: int }
+        create order(items: Item[]) { emit Ordered { basket: id, items: items } }
+        operation topUp(by: int) { emit Topped { basket: id, by: by } }
+        apply(e: Ordered) {
+          total := 0
+          for i in e.items {
+            rows += Row { sku: i.sku, qty: i.qty }
+            total += i.qty
+          }
+        }
+        apply(e: Topped) {
+          for r in rows {
+            if r.qty > 1 { r.qty := r.qty + e.by }
+          }
+        }
+      }
+
+      aggregate Invitation has crud { guest: string }
+      command Note { guest: string }
+      commandHandler Note(cmd: Note) { let i = Invitation.create(guest: cmd.guest) }
+      workflow Inviting {
+        on(e: Invited) { send Note { guest: e.guest } }
+      }
+    }
+  }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg, shape: { Tray: document } }
+  resource ev { for: C, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [C]
+    dataSources: [st, ev]
+    serves: A
+    port: 4000
+  }
+
+  test e2e "a loop over a list parameter adds a part per element" against d {
+    let g1 = A.createGuest(name: "a")
+    let g2 = A.createGuest(name: "b")
+    let e = A.createDinner(name: "D", seats: 1, tags: [])
+    A.seatHosts(id: e.id, guests: [g1.id, g2.id])
+    let r = A.getDinnerById(id: e.id)
+    expect(r.attendees.map(x => `{x.guest}`).join("|")).toBe(`{g1.id}|{g2.id}`)
+    expect(r.attendees.map(x => `{x.role}`).join("|")).toBe("Host|Host")
+    A.seatHosts(id: e.id, guests: [])
+    expect(A.getDinnerById(id: e.id).attendees.count).toBe(2)
+  }
+
+  test e2e "a loop over parts changes each in place" against d {
+    let e = A.createDinner(name: "D", seats: 1, tags: [])
+    A.cookDinner(id: e.id, titles: ["soup", "fish"])
+    let b = A.getDinnerById(id: e.id)
+    A.serveDinner(id: e.id, n: 3)
+    let r = A.getDinnerById(id: e.id)
+    expect(r.courses.map(x => x.id).join("|")).toBe(b.courses.map(x => x.id).join("|"))
+    expect(r.courses.map(x => `{x.servings}`).join("|")).toBe("3|3")
+    expect(r.courses.first().plates.map(x => x.label).join("|")).toBe("a|b")
+    expect(r.courses.first().plates.first().hot).toBe(true)
+    expect(r.courses.first().plates.first().id).toBe(b.courses.first().plates.first().id)
+
+    // A part's rule is checked after the loop, and a refused body changes nothing.
+    expect(A.serveDinner(id: e.id, n: -2)).toThrow(500)
+    expect(A.getDinnerById(id: e.id).courses.map(x => `{x.servings}`).join("|")).toBe("3|3")
+
+    A.countDinner(id: e.id)
+    expect(A.getDinnerById(id: e.id).seats).toBe(6)
+  }
+
+  test e2e "a loop reads a list field, returns early and binds a local per turn" against d {
+    let e = A.createDinner(name: "D", seats: 1, tags: [])
+    A.tagAll(id: e.id, more: ["x", "y"])
+    A.retitleDinner(id: e.id)
+    let r = A.getDinnerById(id: e.id)
+    expect(r.tags.join("|")).toBe("#x|#y")
+    expect(r.name).toBe("D#x#y")
+    expect(A.firstLong(id: e.id, words: ["ab", "abcd", "abcde"])).toBe("abcd")
+    expect(A.firstLong(id: e.id, words: [])).toBe("none")
+  }
+
+  test e2e "a loop raises an event per element" against d {
+    let e = A.createDinner(name: "D", seats: 1, tags: [])
+    A.inviteDinner(id: e.id, names: ["ann", "bob"])
+    settle
+    expect(A.listInvitations().items.map(x => x.guest).join("|")).toBe("ann|bob")
+  }
+
+  test e2e "the fold of an event loops over the event's list and over the row's parts" against d {
+    let e = A.orderBasket(items: [{ sku: "a", qty: 1 }, { sku: "b", qty: 2 }])
+    let b = A.getBasketById(id: e.id)
+    expect(b.total).toBe(3)
+    expect(b.rows.map(x => x.sku).join("|")).toBe("a|b")
+    A.topUp(id: e.id, by: 5)
+    let r = A.getBasketById(id: e.id)
+    expect(r.rows.map(x => `{x.qty}`).join("|")).toBe("1|7")
+    expect(r.rows.map(x => `{x.id}`).join("|")).toBe(b.rows.map(x => `{x.id}`).join("|"))
+  }
+
+  test e2e "a loop over parts in a document changes each in place" against d {
+    let e = A.createTray(name: "T")
+    A.fillTray(id: e.id, sizes: [1, 2])
+    let b = A.getTrayById(id: e.id)
+    A.topTray(id: e.id, color: "blue")
+    let r = A.getTrayById(id: e.id)
+    expect(r.cups.map(x => x.id).join("|")).toBe(b.cups.map(x => x.id).join("|"))
+    expect(r.cups.map(x => `{x.ml}`).join("|")).toBe("2|3")
+    expect(r.cups.first().lids.first().color).toBe("blue")
+    expect(r.cups.first().lids.first().id).toBe(b.cups.first().lids.first().id)
+
+    A.spareTray(id: e.id)
+    let t = A.getTrayById(id: e.id)
+    expect(t.cups.map(x => `{x.ml}`).join("|")).toBe("0|0")
+    expect(t.spares.map(x => `{x.ml}`).join("|")).toBe("2|3")
+  }
+}
+
+language Domain {
+  term Guest { plural: Guests }
+  term Dinner { plural: Dinners }
+  term Tray { plural: Trays }
+  term Basket { plural: Baskets }
+  term Invitation { plural: Invitations }
+}

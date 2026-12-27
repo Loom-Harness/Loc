@@ -72,6 +72,8 @@ function renameStmt(s: StmtIR, names: ReadonlyMap<string, string>): StmtIR {
           ? { elseBody: withExprs.elseBody.map((n) => renameStmt(n, names)) }
           : {}),
       };
+    case "for-each":
+      return { ...withExprs, body: withExprs.body.map((n) => renameStmt(n, names)) };
     case "variant-match":
       return {
         ...withExprs,

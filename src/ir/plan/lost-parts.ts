@@ -10,7 +10,7 @@
 // still holds the part, and fails when it does not.  The check stands at the write,
 // not at the end of the body, since a part may be written first and removed after.
 
-import { PART_HELD } from "../../util/collection-ops.js";
+import { PART_GET, PART_HELD } from "../../util/collection-ops.js";
 import type { AggregateIR, ExprIR, PathIR, StmtIR, TypeIR } from "../types/loom-ir.js";
 import { isPartGet } from "../util/collection-op-site.js";
 import { blockAlwaysReturns } from "../util/if-normal-form.js";
@@ -149,6 +149,24 @@ function inBody(stmts: readonly StmtIR[], scope: Scope, found: Found): void {
       case "variant-match":
         branches([...s.arms.map((a) => a.body), s.elseBody ?? []]);
         break;
+      case "for-each": {
+        // The variable refers to each part of the list, and what one turn takes out is
+        // gone in the next.
+        const turn = (into: Found): void => {
+          const lets = new Map(scope.lets);
+          if (s.elementType.kind === "entity") lets.set(s.var, selected(s));
+          const gone = new Set(scope.gone);
+          const doubted = new Set(scope.doubted);
+          gone.delete(s.var);
+          doubted.delete(s.var);
+          inBody(s.body, { lets, gone, doubted }, into);
+          for (const name of gone) scope.gone.add(name);
+          for (const name of doubted) scope.doubted.add(name);
+        };
+        turn({ ...found, lost: [], held: new Map() });
+        turn(found);
+        break;
+      }
       case "assign":
         if (!isLost(s)) replaced(scope, writtenPlace(s.target), s.value);
         break;
@@ -179,6 +197,16 @@ function inBody(stmts: readonly StmtIR[], scope: Scope, found: Found): void {
     }
   }
 }
+
+/** A part of the list a loop walks, as a selection of it. */
+const selected = (loop: Extract<StmtIR, { kind: "for-each" }>): ExprIR => ({
+  kind: "method-call",
+  receiver: loop.iterable,
+  member: PART_GET,
+  args: [],
+  receiverType: { kind: "array", element: loop.elementType },
+  isCollectionOp: true,
+});
 
 const letsIn = (e: ExprIR): string[] => {
   const names: string[] = [];

@@ -40,6 +40,7 @@ const WRITES_STATE = {
   call: false,
   emit: false,
   expression: false,
+  "for-each": false,
   if: false,
   let: false,
   precondition: false,

@@ -291,6 +291,7 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
   },
   emit: { deny: "a domain event is raised server-side" },
   append: { deny: "a row is appended server-side" },
+  "for-each": { deny: "a UI body holds no loop" },
   call: {
     // A UI body has no operations in scope: lowering gives a page effect
     // (`toast`, `navigate`) or an extern ui function the `private-operation`

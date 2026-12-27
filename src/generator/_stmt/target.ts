@@ -20,7 +20,7 @@ import { walkStmtExprsDeep } from "../../ir/util/walk.js";
 // error here (exhaustive switch) AND in every target (the interface), exactly
 // like adding an `ExprIR.kind`.
 //
-// NOTE: `if` and `variant-match` are the backend-body kinds that nest
+// NOTE: `if`, `variant-match` and `for-each` are the backend-body kinds that nest
 // statement lists, so — like `renderWorkflowStmts` and its `for-each` /
 // `if-let` — the spine owns that recursion and hands each leaf the rendered
 // bodies, and the temp-name counters run across the whole body so a nested
@@ -178,6 +178,9 @@ export interface LiveStmtLeaves {
   /** `X.create(…)` in an `observe` body: a row the observed save appends
    *  (`observerAppends`, `src/ir/plan/observers.ts`). */
   append(s: ByKind<"append">, ix: StmtIndex): string;
+  /** `for <var> in <list> { … }`.  `renderedBody` arrives as an `if` branch
+   *  does: rendered at the target's own base indent. */
+  forEach(s: ByKind<"for-each">, ix: StmtIndex, renderedBody: string): string;
 }
 
 /** A live target's statement leaves: the frozen-era contract plus every
@@ -265,6 +268,12 @@ function renderStmt(s: StmtIR, target: StmtTarget, ix: StmtIndex, counter: StmtC
       return target.expression(s, ix);
     case "append":
       return liveLeaves(target, s.kind).append(s, ix);
+    case "for-each":
+      return liveLeaves(target, s.kind).forEach(
+        s,
+        ix,
+        renderStmtChunks(s.body, target, counter).join("\n"),
+      );
     case "return":
       // A `return match { … }` tagged per arm renders as one tagged `return`
       // per arm, through this target's own `if` / statement-`match` leaves.

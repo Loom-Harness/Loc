@@ -11,10 +11,11 @@ const modelOf = (op: string) =>
 system S { subdomain D { context C {
   aggregate Order {
     name: string
-    contains lines: Line[]  contains bill: Bill?
+    contains lines: Line[]  contains bill: Bill?  contains others: Other[]
     entity Line { qty: int  tag: string  contains marks: Mark[] }
     entity Mark { label: string }
     entity Bill { city: string  contains notes: Note[] }
+    entity Other { n: int }
     entity Note { text: string }
     operation go(line: Line id, mark: Mark id, note: Note id, n: int) {
       let l = lines.get(line)
@@ -45,6 +46,14 @@ describe("a write through a part that has left", () => {
       "the part around it replaced",
       'if bill != null { let t = bill.notes.get(note)  bill := Bill { city: "x", notes: [] }  t.text := name }',
     ],
+    [
+      "taken out in an earlier turn of a loop",
+      "for o in lines.where(x => x.qty > 0) { l.qty := 1  lines -= l }",
+    ],
+    [
+      "taken out in a loop before",
+      "for o in lines.where(x => x.qty > 0) { lines -= l }  l.qty := 1",
+    ],
     ["an item added to it", "lines -= l  l.marks += Mark { label: name }"],
   ])("is refused: %s", async (_, op) => {
     expect(await lost(op)).toBe(1);
@@ -52,6 +61,10 @@ describe("a write through a part that has left", () => {
 
   it.each([
     ["before it leaves", "l.qty := 1  lines -= l"],
+    [
+      "selected in each turn",
+      "for o in lines.where(x => x.qty > 0) { let k = lines.get(line)  k.qty := 1  lines -= k }",
+    ],
     ["another part", "let o = lines.where(x => x.qty > 0).first  lines -= o  l.qty := 1"],
     [
       "a value read off it removed elsewhere",
@@ -83,6 +96,13 @@ describe("a write whose part may have left asks for it when it runs", () => {
     ["after one that calls such an operation", "tidy()  l.qty := 1", 1],
     ["a part inside it", "let m = l.marks.get(mark)  prune()  m.label := name", 1],
     ["in one branch", "if n > 0 { prune() }  l.qty := 1", 1],
+    ["in an earlier turn of a loop", "for o in others { l.qty := 1  prune() }", 1],
+    [
+      "a part a loop walks, after the part around it may have left",
+      "for m in l.marks { prune()  m.label := name }",
+      1,
+    ],
+    ["not a part a loop walks", "for o in lines { o.qty := 1 }", 0],
     [
       "after the part was taken out through another reference",
       "let y = lines.get(line)  lines -= y  l.qty := 1",

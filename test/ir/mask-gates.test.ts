@@ -259,7 +259,7 @@ describe("mask write gate", () => {
   // A part's masked field takes the gate a field of the aggregate takes, however the part is
   // reached: the caller's own value is gated, the author's is not.
   describe("a part changed in place", () => {
-    const parts = `contains slots: Slot[]  contains one: Slot?  contains spare: Bit?
+    const parts = `contains slots: Slot[]  contains one: Slot?  contains spare: Bit?  contains first: Bit?
       entity Slot { n: int  cost: int mask unless currentUser.role == hr
         tags: int[] mask unless currentUser.role == hr  contains inner: Bit?  contains bits: Bit[] }
       entity Bit { cost: int mask unless currentUser.role == hr }
@@ -292,12 +292,25 @@ describe("mask write gate", () => {
         `${s} let o = slots.get(k)  s.n := x  pay := o.n`,
         ["pay"],
       ],
+      ["each part of a list", "for s in slots { s.cost := x }", ["Slot.cost"]],
+      ["the same through a field", "for s in slots { s.n := x  pay := s.n }", ["pay"]],
+      ["an element of a sent list", "for y in ys { pay := y }", ["pay"]],
+      ["the same into a part", "for y in ys { if one != null { one.cost := y } }", ["Slot.cost"]],
+      [
+        "a part of a part of each",
+        "for s in slots { for b in s.bits { b.cost := x } }",
+        ["Bit.cost"],
+      ],
+      ["a turn for each sent element", "for y in ys { spare := first }", ["Bit.cost"]],
+      ["a constant, in a loop over the row's list", "for s in slots { s.cost := 0 }", []],
+      ["the row's own value, in one", "for s in slots { s.cost := draft }", []],
+      ["a new item per element", "for y in ys { slots += Slot { n: y, cost: 0, tags: [] } }", []],
       ["a constant", `${s} s.cost := 0`, []],
       ["the row's own value", `${s} s.cost := draft`, []],
       ["a field without a mask", `${s} s.n := x`, []],
       ["a new part in a list inside", `${s} s.bits += Bit { cost: x }`, []],
     ])("%s", async (_, body, gates) => {
-      const agg = `${parts}  operation set(x: int, k: Slot id, j: Bit id) { ${body} }`;
+      const agg = `${parts}  operation set(x: int, k: Slot id, j: Bit id, ys: int[]) { ${body} }`;
       expect(await writeGates("set", { agg })).toEqual(gates);
     });
   });

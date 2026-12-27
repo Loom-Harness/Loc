@@ -790,6 +790,14 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "follows only the positions a value is stored from (branches, `??`, a list's items, a built part's fields); every other kind IS the stored value, judged by its type",
   },
+  "src/ir/plan/walked-lists.ts#inBody": {
+    standing:
+      "threads each block's own `let`s to the loops in it, which `walk.ts` does not hand out; a kind it does not name holds no block, and one that does leaves a loop's list unresolved (`operation-for.test.ts`)",
+  },
+  "src/ir/plan/walked-lists.ts#heldLists": {
+    standing:
+      "follows only the positions a list value comes from (branches, `??`, a `let`); every other kind makes a new list, which no write to the aggregate's own reaches",
+  },
   "src/ir/plan/structural-crossings.ts#answers": {
     standing:
       "follows only the value positions of an answer (`paren`, the ternary branches, the value `match` arms); every other kind IS the answer, so nothing is traversed",

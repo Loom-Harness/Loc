@@ -121,7 +121,7 @@ export const messages = {
   }) =>
     `Cannot assign '${p.path}': '${p.name}' is a ${p.what} holding a '${p.type}', not a reference to a part. ` +
     "A body changes a part through its path from the aggregate (`bill.city := t`), or, in a list, " +
-    "by its id: `let l = lines.get(id)  l.qty := q`.",
+    "by its id (`let l = lines.get(id)  l.qty := q`) or each in turn (`for l in lines { l.qty := q }`).",
   "loom.assign-through-local#hides-member": (p: { path: unknown; name: unknown }) =>
     `Cannot tell which part '${p.path}' changes: '${p.name}' is a local that refers to a part and also a member of the aggregate. ` +
     `Give the local another name, or write 'this.${p.path}' for the member.`,

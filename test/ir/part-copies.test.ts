@@ -71,6 +71,13 @@ describe("a store of a part takes a copy", () => {
       1,
     ],
     [
+      "of a part built in each turn of a loop: none",
+      "for x in others { let b = Line { qty: x.qty }  lines += b }",
+      0,
+    ],
+    ["of a part built before a loop", "let b = Line { qty: 1 }  for x in others { lines += b }", 1],
+    ["of each part a loop walks", "for x in others { lines += x }", 1],
+    [
       "of a part taken out of a built one",
       "let b = Box { inner: Line { qty: 1 } }  box := b  if b.inner != null { main := b.inner }",
       1,

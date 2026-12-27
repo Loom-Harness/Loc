@@ -278,6 +278,21 @@ const NAME_ONLY_BY_RULE: ReadonlyMap<string, ReadonlySet<string>> = (() => {
     split.set(rule.name, { name, syntax });
   }
 
+  /** An element that is always exactly one token, so nothing after it is ever expected in it. */
+  const isOneToken = (el: GrammarAST.AbstractElement): boolean => {
+    if (el.cardinality !== undefined) return false;
+    if (GrammarAST.isKeyword(el)) return true;
+    if (GrammarAST.isAssignment(el)) return isOneToken(el.terminal);
+    if (GrammarAST.isRuleCall(el)) {
+      const rule = el.rule.ref;
+      return rule !== undefined && (!GrammarAST.isParserRule(rule) || isOneToken(rule.definition));
+    }
+    if (GrammarAST.isAlternatives(el)) return el.elements.every(isOneToken);
+    if (!GrammarAST.isGroup(el)) return false;
+    const tokens = el.elements.filter((e) => !GrammarAST.isAction(e));
+    return tokens.length === 1 && isOneToken(tokens[0]!);
+  };
+
   const out = new Map<string, ReadonlySet<string>>();
   for (const rule of parserRules) {
     const own = split.get(rule.name);
@@ -285,9 +300,9 @@ const NAME_ONLY_BY_RULE: ReadonlyMap<string, ReadonlySet<string>> = (() => {
     const syntax = new Set(own.syntax);
     // An alternation with an empty arm looks past the end of its rule, so its
     // expected tokens can include what a CALLER puts next — syntax there, not a
-    // name.  A name rule is a flat, non-empty choice and never does this; any
-    // other rule also counts its callers' syntax, so such a word stays listed.
-    if (!nameRules.has(rule.name)) {
+    // name.  A rule that is always one token (`isOneToken`), as a name rule is, never does
+    // this; any other rule also counts its callers' syntax, so such a word stays listed.
+    if (!nameRules.has(rule.name) && !isOneToken(rule.definition)) {
       for (const caller of callers.get(rule.name) ?? []) {
         for (const k of split.get(caller)?.syntax ?? []) syntax.add(k);
       }
