@@ -5,8 +5,10 @@
 import type { BoundedContextIR, EventIR } from "../types/loom-ir.js";
 
 /** The events `ctx` declares under `name`; else those the other contexts
- *  declare under it, all of them, since a subscription is matched by the bare
- *  name. */
+ *  declare under it, all of them.  An event is matched by its bare name, and
+ *  no deployable may listen to one and also handle another of that name
+ *  (`loom.foreign-name-clash`), so joining them can only refuse more
+ *  than the delivered one would. */
 export function eventsNamed(ctx: BoundedContextIR, name: string): EventIR[] {
   const own = ctx.events.filter((e) => e.name === name);
   return own.length > 0 ? own : (ctx.siblingEvents ?? []).filter((e) => e.name === name);

@@ -32,7 +32,7 @@ import type {
 import { loweredProjectionOn } from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
 import { type Body, type BodyKind, eachContextBody } from "../util/bodies.js";
-import { durableEventTypes, realtimeEventTypes } from "../util/channels.js";
+import { realtimeEventTypes } from "../util/channels.js";
 import { eventsNamed } from "../util/events-named.js";
 import { fieldMask } from "../util/mask-of.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
@@ -42,6 +42,7 @@ import { brokerChannelBindings } from "./channel-bindings.js";
 import { secretFilters } from "./mask-filters.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
 import { projectionMaskReads } from "./projection-mask-reads.js";
+import { deadLetterEvents } from "./served-rows.js";
 import { recordsRows } from "./snapshot.js";
 
 /** `log`: the text of a hand-written `inspect`, which every log line and
@@ -407,12 +408,11 @@ function answeredEvents(
   const out = new Map<string, "all" | "clear">();
   for (const ctx of contexts) {
     for (const e of realtimeEventTypes(ctx)) if (!out.has(e)) out.set(e, "clear");
-    const deadLetters = ctx.policyReadGates?.some((g) => g.aggregate === "DeadLetter");
     for (const e of [
       ...ctx.aggregates
         .filter((a) => a.persistedAs === "eventLog")
         .flatMap((a) => a.appliers.map((x) => x.event)),
-      ...(deadLetters ? durableEventTypes(ctx) : []),
+      ...deadLetterEvents(ctx, contexts),
     ])
       out.set(e, "all");
   }
@@ -529,7 +529,7 @@ function foldsInto(
  *  copy of one.  The `exposed(…)`s that accept one are returned beside them. */
 export function maskedStateLoggedInClear(
   ctx: BoundedContextIR,
-  contexts: readonly BoundedContextIR[] = [ctx],
+  contexts: readonly BoundedContextIR[],
 ): {
   leaks: LoggedInClear[];
   accepted: ReadonlySet<ExprIR>;
