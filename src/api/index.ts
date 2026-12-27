@@ -572,15 +572,21 @@ export async function skeleton(
     }
     const { files, deployableMigrations } = generateSystemsFromLoom(loom);
     const entry = opts.modelPath ?? "model.ddd";
-    const bundle = renderSkeleton({
-      files,
-      sys: deployableView(sys, sys.deployables.find((d) => d.name === deployable)!),
-      deployable,
-      sources: [{ path: entry, text: source }],
-      migrations: deployableMigrations.get(deployable) ?? [],
-      entry,
-      form: opts.form ?? "a",
-    });
+    let bundle: ReadonlyMap<string, string>;
+    try {
+      bundle = renderSkeleton({
+        files,
+        sys: deployableView(sys, sys.deployables.find((d) => d.name === deployable)!),
+        deployable,
+        sources: [{ path: entry, text: source }],
+        migrations: deployableMigrations.get(deployable) ?? [],
+        entry,
+        form: opts.form ?? "a",
+      });
+    } catch (err) {
+      if (err instanceof SkeletonTargetError) return { files: [], error: err.message };
+      throw err;
+    }
     return {
       deployable,
       files: [...bundle].map(([path, content]) => ({ path, content })),

@@ -20,6 +20,7 @@ import { z } from "zod";
 import { skeleton } from "../../src/api/index.js";
 import { SHELL_FILES } from "../../src/platform/hono/shared/skeleton-shell/index.js";
 import {
+  answerShapes,
   ShellSchemaError,
   zodOf,
 } from "../../src/platform/hono/shared/skeleton-shell/zod-schema.js";
@@ -126,6 +127,31 @@ describe("skeleton form C", () => {
     expect(r.files).toEqual([]);
     expect(r.error).toMatch(/form C builds a node shell; deployable d is platform dotnet/);
   });
+
+  it("refuses a contract it has no type for with a message, in the toolkit and the CLI", async () => {
+    const source = corpus("handler-read-sources");
+    const r = await skeleton(source, { form: "c" });
+    expect(r.files).toEqual([]);
+    expect(r.error).toMatch(/amountsHandler\.query\.amounts: a list-valued query parameter/);
+
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "form-c-refused-"));
+    try {
+      const model = path.join(dir, "model.ddd");
+      fs.writeFileSync(model, asRoot(source));
+      const out = path.join(dir, "out");
+      const cli = spawnSync(
+        "node",
+        [path.join(ROOT, "bin/cli.js"), "generate", "skeleton", model, "-o", out, "--form", "c"],
+        { encoding: "utf8" },
+      );
+      expect(cli.status).toBe(1);
+      expect(cli.stderr).toContain(r.error);
+      expect(cli.stderr).not.toMatch(/^\s+at /m);
+      expect(fs.existsSync(out)).toBe(false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 // What leaves a hand-written body.  The booted proof cannot show it: its fill is
@@ -170,6 +196,20 @@ ${bodies}
     return [...new Set(at)].map((n) => lines[n - 1]!.trim());
   };
 
+  /** The shell's `module`, as the JavaScript it runs as. */
+  const load = async (dir: string, module: string) => {
+    const js = path.join(dir, "js");
+    for (const f of fs.readdirSync(path.join(dir, "src"))) {
+      const text = fs.readFileSync(path.join(dir, "src", f), "utf8");
+      const { outputText } = ts.transpileModule(text, {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      });
+      fs.mkdirSync(js, { recursive: true });
+      fs.writeFileSync(path.join(js, f.replace(/\.ts$/, ".js")), outputText);
+    }
+    return import(pathToFileURL(path.join(js, module)).href);
+  };
+
   const row = '{ id: params.id, number: "N-1", passwordHash: "hash-1" }';
 
   it("takes no `Response` of the body's own, at typecheck and at run time", async () => {
@@ -182,16 +222,7 @@ mount(app, operations.listInvoices, async ({ c }) => notImplemented(c));`,
     );
     expect(refused(dir)).toEqual([own]);
 
-    const js = path.join(dir, "js");
-    for (const f of fs.readdirSync(path.join(dir, "src"))) {
-      const text = fs.readFileSync(path.join(dir, "src", f), "utf8");
-      const { outputText } = ts.transpileModule(text, {
-        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-      });
-      fs.mkdirSync(js, { recursive: true });
-      fs.writeFileSync(path.join(js, f.replace(/\.ts$/, ".js")), outputText);
-    }
-    const http = await import(pathToFileURL(path.join(js, "http.js")).href);
+    const http = await load(dir, "http.js");
     const op = {
       method: "get",
       path: "/row",
@@ -240,6 +271,50 @@ mount(app, operations.listInvoices, async ({ c }) => notImplemented(c));`,
       expect(refused(await shell(corpus(fixture), mounts.join("\n")))).toEqual([mounts.at(-1)]);
     }
   }, 60_000);
+
+  // `Contact.phone` and `Contact.pin.code` are secret: the caller sends them,
+  // no answer carries them.
+  it("takes a value object's secret in a request and leaves it out of every answer", async () => {
+    const missing = "const { phone }: { phone: string } = held;";
+    const dir = await shell(
+      corpus("value-object-secret"),
+      `mount(app, operations.moveAccount, async ({ body }) => {
+  const sent: string = body.to.phone + body.to.pin.code;
+  return sent ? reply(204) : reply(204);
+});
+mount(app, operations.cardAccount, async () =>
+  reply(200, { city: "Bern", pin: { slot: 4 }, fee: "4.5" }));
+mount(app, operations.boxedAccount, async () => {
+  type Held = Extract<Reply<typeof operations.cardAccount>, { answerStatus: 200 }>["answerBody"];
+  const held: Held = { city: "Bern", pin: { slot: 4 }, fee: "4.5" };
+  ${missing}
+  return problem({} as never, "not-found", phone);
+});`,
+    );
+    const routes = path.join(dir, SHELL_FILES.routes);
+    fs.writeFileSync(
+      routes,
+      `import type { Reply } from "./http.js";\n${fs.readFileSync(routes, "utf8")}`,
+    );
+    expect(refused(dir)).toEqual([missing]);
+
+    const { operations } = await load(dir, "contract.js");
+    const contact = { city: "Bern", phone: "88", pin: { slot: 4, code: "c-4" }, fee: "4.5" };
+    const body = operations.moveAccount.body;
+    expect(body.parse({ to: contact })).toEqual({ to: contact });
+    expect(body.safeParse({ to: { ...contact, phone: undefined } }).success).toBe(false);
+    const bare = { city: "Bern", pin: { slot: 4 }, fee: "4.5" };
+    expect(operations.cardAccount.responses[200].parse(contact)).toEqual(bare);
+    // Through the records that hold it: a payload, a row, a list of rows.
+    const answers = Object.entries(
+      operations as Record<string, { responses: Record<string, z.ZodType | null> }>,
+    ).flatMap(([id, o]) => Object.values(o.responses).map((r) => [id, r] as const));
+    for (const [id, answer] of answers) {
+      if (answer === null) continue;
+      const shape = JSON.stringify(z.toJSONSchema(answer, { unrepresentable: "any" }));
+      expect(shape, id).not.toMatch(/"(phone|code)"/);
+    }
+  }, 60_000);
 });
 
 describe("skeleton form C: the contract's schemas as zod", () => {
@@ -271,6 +346,35 @@ describe("skeleton form C: the contract's schemas as zod", () => {
         "U",
       ),
     ).toBe("z.intersection(z.lazy(() => A), z.object({}))");
+  });
+
+  it("splits a record by direction only where a request takes what an answer leaves out", () => {
+    const ref = (n: string) => ({ $ref: `#/components/schemas/${n}` });
+    const secret = { type: "string", writeOnly: true };
+    const object = (properties: Record<string, unknown>) => ({
+      type: "object",
+      properties,
+      required: Object.keys(properties),
+    });
+    const shapes = answerShapes(
+      {
+        Both: object({ a: { type: "string" }, s: secret }),
+        Holder: object({ all: { type: "array", items: { allOf: [ref("Both")] } } }),
+        Create: object({ both: ref("Both") }),
+        Plain: object({ a: { type: "string" } }),
+      },
+      [ref("Create"), ref("Plain")],
+      [ref("Holder"), ref("Plain")],
+    );
+    const records = Object.fromEntries(shapes.records);
+    expect(Object.keys(records)).toEqual(["Both", "BothAnswer", "Holder", "Create", "Plain"]);
+    expect(records.Both).toEqual(object({ a: { type: "string" }, s: secret }));
+    expect(records.BothAnswer).toEqual(object({ a: { type: "string" } }));
+    expect(records.Holder).toEqual(
+      object({ all: { type: "array", items: { allOf: [ref("BothAnswer")] } } }),
+    );
+    expect(records.Create).toEqual(object({ both: ref("Both") }));
+    expect(shapes.answer(ref("Both"))).toEqual(ref("BothAnswer"));
   });
 
   it("refuses a keyword it does not know, rather than accepting more than the contract", () => {

@@ -30,10 +30,16 @@ import {
 import { indent, type LinesPart, lines } from "../../../../util/code-builder.js";
 import { emissionSink } from "../../../../util/emission-sink.js";
 import { serviceSlug } from "../../../../util/service-slug.js";
-import type { SkeletonShell, SkeletonShellInput } from "../../../surface.js";
+import type { SkeletonShell, SkeletonShellInput, SkeletonShellRefusal } from "../../../surface.js";
 import type { BackendPins } from "../emit.js";
 import { JOSE_VERSION } from "../emit.js";
-import { type SchemaSource, ShellSchemaError, schemaConst, zodOf } from "./zod-schema.js";
+import {
+  answerShapes,
+  type SchemaSource,
+  ShellSchemaError,
+  schemaConst,
+  zodOf,
+} from "./zod-schema.js";
 
 export { ShellSchemaError };
 
@@ -59,10 +65,31 @@ export const SHELL_FILES = {
 } as const;
 
 /** The node shell around the form A bundle: path (from the bundle's root) →
- *  content.  Throws `ShellSchemaError` for a contract schema it cannot render. */
-export function renderNodeShell(input: SkeletonShellInput, pins: BackendPins): SkeletonShell {
+ *  content.  A contract schema it cannot render refuses the shell. */
+export function renderNodeShell(
+  input: SkeletonShellInput,
+  pins: BackendPins,
+): SkeletonShell | SkeletonShellRefusal {
+  try {
+    return shellOf(input, pins);
+  } catch (err) {
+    if (err instanceof ShellSchemaError) return { refusal: err.message };
+    throw err;
+  }
+}
+
+function shellOf(input: SkeletonShellInput, pins: BackendPins): SkeletonShell {
   const doc = JSON.parse(input.openapi) as OpenApiDoc;
-  const ops = operationsOf(doc);
+  const declared = operationsOf(doc);
+  const shapes = answerShapes(
+    doc.components?.schemas ?? {},
+    declared.flatMap((o) => [o.body, ...[...o.params, ...o.query].map((p) => p.schema)]),
+    declared.flatMap((o) => o.responses.map((r) => r.schema)),
+  );
+  const ops = declared.map((o) => ({
+    ...o,
+    responses: o.responses.map((r) => ({ ...r, schema: shapes.answer(r.schema) })),
+  }));
   const out = emissionSink("node skeleton shell");
   out.set(SHELL_FILES.packageJson, packageJson(input, pins));
   out.set(SHELL_FILES.tsconfig, TSCONFIG);
@@ -71,7 +98,7 @@ export function renderNodeShell(input: SkeletonShellInput, pins: BackendPins): S
   out.set(SHELL_FILES.auth, authTs(input));
   out.set(SHELL_FILES.db, dbTs(input.schemaManifest));
   out.set(SHELL_FILES.http, httpTs());
-  out.set(SHELL_FILES.contract, contractTs(doc, ops));
+  out.set(SHELL_FILES.contract, contractTs(shapes.records, ops));
   out.set(SHELL_FILES.routes, routesTs(input, ops));
   return { files: out, agentFiles: [SHELL_FILES.routes] };
 }
@@ -708,9 +735,11 @@ function opSchema(s: unknown, at: string): string {
   return zodOf(s, "json", at);
 }
 
-function contractTs(doc: OpenApiDoc, ops: readonly OperationSpec[]): string {
-  const schemas = Object.entries(doc.components?.schemas ?? {});
-  const decls = schemas.flatMap(([name, s]) => {
+function contractTs(
+  records: readonly (readonly [string, unknown])[],
+  ops: readonly OperationSpec[],
+): string {
+  const decls = records.flatMap(([name, s]) => {
     const c = schemaConst(name);
     return [
       `export const ${c} = ${zodOf(s, "json", name)};`,
@@ -737,8 +766,9 @@ function contractTs(doc: OpenApiDoc, ops: readonly OperationSpec[]): string {
   ]);
   return file(
     "// Generated (skeleton form C) from contract/openapi.json.  Do not",
-    "// edit: regenerate the skeleton.  One zod type per record of the contract,",
-    "// and each operation's method, path, inputs and success answers.",
+    "// edit: regenerate the skeleton.  One zod type per record of the contract",
+    "// (and a `…Answer` beside a record whose request takes a member no answer",
+    "// carries), and each operation's method, path, inputs and success answers.",
     `import { z } from "zod";`,
     "",
     ...decls,
