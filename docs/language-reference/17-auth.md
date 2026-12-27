@@ -17,7 +17,7 @@ system Helpdesk {
     oidc { issuer: env("OIDC_ISSUER")  clientId: "helpdesk-web"  clientSecret: env("OIDC_CLIENT_SECRET")  scopes: ["openid", "profile"] }
     sessions: cookie
     enforcement: opt
-    claims: { role: "realm_access.roles", permissions: "resource_access.helpdesk.roles" }
+    claims: { permissions: "resource_access.helpdesk.roles" }
   }
 
   subdomain Support {
@@ -137,7 +137,7 @@ class User:
 defp build_user(claims) do
   %{
     id: get_claim(claims, "sub"),
-    role: get_claim(claims, "realm_access.roles"),
+    role: get_claim(claims, "role"),
     permissions: get_claim(claims, "resource_access.helpdesk.roles") || [],
     tenant_id: get_claim(claims, "tenantId")
   }
@@ -217,7 +217,7 @@ auth {
   provider: keycloak
   oidc { issuer: env("OIDC_ISSUER")  clientId: "helpdesk-web"  clientSecret: env("OIDC_CLIENT_SECRET")  scopes: ["openid", "profile"] }
   sessions: cookie
-  claims: { role: "realm_access.roles", permissions: "resource_access.helpdesk.roles" }
+  claims: { permissions: "resource_access.helpdesk.roles" }
 }
 ```
 
@@ -229,10 +229,10 @@ The `claims:` map drives the verifier's claim projection — the dotted paths ar
 // auth/oidc.ts — validates signature (JWKS) + issuer, then projects claims
 function toUser(payload: JWTPayload): UserClaims {
   return {
-    id: claim(payload, "sub") as string,
-    role: claim(payload, "realm_access.roles") as string,
-    permissions: claim(payload, "resource_access.helpdesk.roles") as string[],
-    tenantId: claim(payload, "tenantId") as string,
+    id: claimAs(claim(payload, "sub"), "string") as string,
+    role: claimAs(claim(payload, "role"), "string") as string,
+    permissions: claimList(payload, "resource_access.helpdesk.roles", "string") as string[],
+    tenantId: claimAs(claim(payload, "tenantId"), "string") as string,
   };
 }
 ```
@@ -242,7 +242,7 @@ JWKS is discovered lazily via `/.well-known/openid-configuration` and cached; `r
 // Auth/OidcUserVerifier.cs
 return new User(
     Id: ClaimString(payload, "sub") ?? string.Empty,
-    Role: ClaimString(payload, "realm_access.roles") ?? string.Empty,
+    Role: ClaimString(payload, "role") ?? string.Empty,
     Permissions: ClaimStringList(payload, "resource_access.helpdesk.roles"),
     TenantId: ClaimString(payload, "tenantId") ?? string.Empty);
 ```
@@ -250,7 +250,7 @@ return new User(
 ```elixir
 # api_elixir_web/platform/auth.ex
 defp build_user(claims) do
-  %{id: get_claim(claims, "sub"), role: get_claim(claims, "realm_access.roles"),
+  %{id: get_claim(claims, "sub"), role: get_claim(claims, "role"),
     permissions: get_claim(claims, "resource_access.helpdesk.roles") || [], tenant_id: get_claim(claims, "tenant_id")}
 end
 ```
