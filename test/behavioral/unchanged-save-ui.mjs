@@ -148,6 +148,18 @@ export async function unchangedSaveProbe(browser, origin) {
     const typed = await read(id);
     if (JSON.stringify(typed.data) !== '{"a":[1]}') why.push(`the typed json is stored as ${JSON.stringify(typed.data)}`);
     if (typed.dataO !== null) why.push(`an emptied json? is stored as ${JSON.stringify(typed.dataO)}`);
+
+    // A workflow's start form sends no value for an optional field left blank.
+    await page.goto(`${origin}/workflows/trial`);
+    await page.getByTestId("workflow-trial-input-thing").click();
+    await page.getByRole("option").first().click();
+    await page.getByTestId("workflow-trial-submit").click();
+    await page.waitForURL(/\/workflows\/trial\/instances\//, { timeout: 10_000 }).catch(() => {});
+    const { items } = await (await page.request.get(`${origin}/api/workflows/trial/instances`)).json();
+    if (items.length === 0) why.push(`the workflow did not start: ${(await page.locator("main").innerText()).replace(/\s+/g, " ")}`);
+    for (const [key, value] of Object.entries(items[0] ?? {})) {
+      if (!["thing", "ints"].includes(key) && value !== null) why.push(`the workflow holds ${key}: ${JSON.stringify(value)} for a blank`);
+    }
     await context.close();
   }
   return why;
