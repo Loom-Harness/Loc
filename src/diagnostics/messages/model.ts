@@ -405,6 +405,10 @@ export const messages = {
     `request carries it too: a \`create()\` with no parameters takes every field a client may ` +
     `write, so what the caller sends for '${p.field}' is lost.  List the fields the caller ` +
     `sends as parameters, without '${p.field}'.`,
+  "loom.create-param-overwritten#stamped": (p: { agg: unknown; field: unknown }) =>
+    `Aggregate '${p.agg}': the \`create\` body assigns '${p.field}', which a ` +
+    `\`stamp onCreate\` writes when the new row is saved, so the body's value is lost.  ` +
+    `Remove the assignment, or the stamp.`,
   "loom.create-param-required-omitted": (p: { agg: unknown; field: unknown }) =>
     `Aggregate '${p.agg}': the declared \`create(…)\` leaves out '${p.field}', which is ` +
     `required (non-nullable, with no default), and its body does not assign it on every path.  ` +

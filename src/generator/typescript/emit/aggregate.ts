@@ -713,6 +713,10 @@ function renderEntity(
     // A private `patch` operation is a handler's `n.patch(cmd)`
     // (`lower-patch.ts`): called from outside the class, served by no route.
     const visibility = op.visibility === "public" || op.patch ? "public" : "private";
+    // A private operation is a step of the body that calls it, which may leave
+    // the row to be completed by a later step: the caller judges the
+    // invariants, once, at its own end.
+    const judged = visibility === "public";
     const usesUser = operationBodyUsesCurrentUser(op);
     // The authorization gate is the CALLER's job — the handler evaluates it
     // post-load, before this method is entered (op-gates.ts).
@@ -827,7 +831,7 @@ function renderEntity(
       domainFloorCodes: ctx,
       owner: e,
       ...(crossOrg.size > 0 ? { crossOrg } : {}),
-      ...(op.returnType && e.invariants.length > 0
+      ...(judged && op.returnType && e.invariants.length > 0
         ? {
             assertBeforeReturn: assertAfter(op),
             assertReturnType: retType,
@@ -882,7 +886,7 @@ function renderEntity(
     }
     if (body.length > 0) ops.push(body);
     if (e.builtin) ops.push(`    this._runtimeEffect = ${JSON.stringify(op.name)};`);
-    if (!op.returnType) {
+    if (judged && !op.returnType) {
       ops.push(`    ${assertAfter(op)};`);
     }
     ops.push("  }");

@@ -252,6 +252,16 @@ describe("a request value the create body replaces", () => {
     expect(await codes(over(create))).toEqual([]);
   });
 
+  it("a field a stamp writes at the save is not the body's to set", async () => {
+    const src = sys(`who: string
+      at: string managed
+      stamp onCreate { at := "s" }
+      create(who: string) { if who == "a" { at := "b" } }`);
+    const ds = await codes(src);
+    expect(ds.map((d) => d.code)).toEqual(["loom.create-param-overwritten"]);
+    expect(ds[0]!.message).toContain("stamp onCreate");
+  });
+
   it("a parameter only the gate reads is on the request", async () => {
     const src = sys(`who: string
       create(who: string, key: string) requires key == "k" { }`);

@@ -7,7 +7,7 @@
 import type { ExprIR, StmtIR } from "../types/loom-ir.js";
 import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { type CreateBodyHost, createBodyStatements } from "../util/op-gates.js";
-import { walkExprDeep, walkStmtChildren, walkStmtExprsDeep } from "../util/walk.js";
+import { walkExprDeep, walkStmtChildren, walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
 
 export interface UnsetFields {
   /** Fields some path through the body leaves unassigned. */
@@ -56,6 +56,19 @@ export function createBodySets(agg: CreateBodyHost, unset: Iterable<string>): Un
   };
 
   return { unassigned: run(createBodyStatements(agg), new Set(unset)), readEarly };
+}
+
+/** The fields the body stores into, on any path. */
+export function createBodyTargets(agg: CreateBodyHost): Set<string> {
+  const out = new Set<string>();
+  for (const top of createBodyStatements(agg)) {
+    walkStmtsDeep(top, (s) => {
+      if (s.kind === "assign" || s.kind === "add" || s.kind === "remove") {
+        out.add(s.target.segments[0]!);
+      }
+    });
+  }
+  return out;
 }
 
 /** The params the create reads, in its gates or its body, a restatement

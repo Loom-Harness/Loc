@@ -5,7 +5,7 @@ import {
   forCreateInput,
   isRequiredCreateInput,
 } from "../../enrich/wire-projection.js";
-import { createBodySets, overwrittenInputs } from "../../plan/create-body.js";
+import { createBodySets, createBodyTargets, overwrittenInputs } from "../../plan/create-body.js";
 import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import type {
   BoundedContextIR,
@@ -100,6 +100,18 @@ export function validateDeclaredCreateParams(ctx: BoundedContextIR, diags: LoomD
         origin: create.origin,
       });
     }
+    // An `onCreate` stamp runs at the save, after the body.
+    const stamped = stampedFields(agg);
+    for (const field of createBodyTargets(agg)) {
+      if (!stamped.has(field)) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.create-param-overwritten",
+        message: diagMessage("loom.create-param-overwritten#stamped", { agg: agg.name, field }),
+        source,
+        origin: create.origin,
+      });
+    }
     if (!declared) continue;
     const suppliable = new Map(forCreateInput(agg.fields).map((f) => [f.name, f] as const));
     const inputOnly = new Set(inputOnlyCreateParams(agg).map((p) => p.name));
@@ -157,7 +169,6 @@ export function validateDeclaredCreateParams(ctx: BoundedContextIR, diags: LoomD
       }
     }
 
-    const stamped = stampedFields(agg);
     const omitted = [...suppliable.values()].filter(
       (f) => !declared.has(f.name) && !factoryCanInitialise(f, stamped),
     );
