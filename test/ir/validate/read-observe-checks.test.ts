@@ -234,24 +234,23 @@ describe("a disclosure no record can name", () => {
     expect(await answered("", gathered)).toEqual([]);
   });
 
-  it("a dead letter that shows a tagged field of its event", async () => {
-    const CODE = "loom.disclosure-dead-letter-unsupported";
-    const parked = (
-      text: string,
-      gate = "read DeadLetter requires currentUser.role == auditor",
-    ) => `
+  it("a dead letter's payload copied into an answer, not the letter itself", async () => {
+    const parked = (answer: string, text = `sensitive(phi) of this ${MASK}`) => `
       event Rung { visit: Visit id, text: string ${text} }
       channel Bells { carries: Rung  delivery: queue  retention: work }
       workflow Bell { visitId: Visit id  create(e: Rung) by e.visit { } }
-      ${gate ? `policy { ${gate} }` : ""}
-      query Stuck { }
-      queryHandler Stuck(q: Stuck): DeadLetter paged { let r = DeadLetter.all()  return r }`;
-    const tagged = `sensitive(phi) of this ${MASK}`;
+      policy { read DeadLetter requires currentUser.role == auditor }
+      query Stuck { id: DeadLetter id }
+      ${answer}`;
+    const row =
+      "queryHandler Stuck(q: Stuck): DeadLetter { let r = DeadLetter.get(q.id)  return r }";
+    const copy =
+      "queryHandler Stuck(q: Stuck): json { let r = DeadLetter.get(q.id)  return r.payload }";
     const on = { ctx: "is disclosureAudited" };
-    expect(await codes({ ...on, context: parked(tagged) })).toEqual([CODE]);
-    expect(await codes({ ...on, context: parked("") })).toEqual([]);
-    expect(await codes({ context: parked(tagged) })).toEqual([]);
-    expect(await codes({ ...on, context: parked(tagged, "") })).not.toContain(CODE);
+    expect(await codes({ ...on, context: parked(row) })).toEqual([]);
+    expect(await codes({ ...on, context: parked(copy) })).toEqual([UNNAMED]);
+    expect(await codes({ ...on, context: parked(copy, "") })).toEqual([]);
+    expect(await codes({ context: parked(copy) })).toEqual([]);
   });
 
   it("a copy in a handler's answer, exposed or behind the mask's own gate", async () => {

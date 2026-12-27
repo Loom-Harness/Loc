@@ -446,8 +446,9 @@ Validation, besides the body rules above:
 - a tag list stands after `onDisclose` alone → `loom.observe-tags-misplaced`, and names declared tags → `loom.sensitive-tag-unknown`;
 - the body reads no `this`, field or `persisted`, and no subject outside `onDisclose` → `loom.observe-read-body`;
 - `of <field>` names an `X id` field of the same row → `loom.disclosure-subject-field`;
-- it leaves in a row that can be named, so neither in a grouped projection nor as a value of its own in a handler's answer, `exposed(…)` or not, nor in a contained part answered without its aggregate when the part cannot name the row, its tenant or the person, nor in a workflow's instance whose `<W>Instance` record leaves out its key → `loom.disclosure-unnamed`;
-- a read of a dead letter is not recorded, so a context that records disclosures does not open its dead letters (`read DeadLetter`) while one can show a `sensitive(…)` event field → `loom.disclosure-dead-letter-unsupported`.
+- it leaves in a row that can be named, so neither in a grouped projection nor as a value of its own in a handler's answer, `exposed(…)` or not, nor in a contained part answered without its aggregate when the part cannot name the row, its tenant or the person, nor in a workflow's instance whose `<W>Instance` record leaves out its key → `loom.disclosure-unnamed`.
+
+A read of a dead letter discloses the tagged fields its event shows the caller; the letter itself is a row of the runtime, so it leaves no `read` entry.
 
 A part answered by itself, refused: `text` is about the visit's patient, and a `Finding` alone does not hold that reference.
 

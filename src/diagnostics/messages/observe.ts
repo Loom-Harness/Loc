@@ -62,8 +62,6 @@ export const messages = {
     `${p.handler} answers ${p.part} by itself from a ${p.root} it read \`ignoring tenantOwned\`, and reads of ${p.root} are recorded: a part does not say which tenant it belongs to, so the entry would miss the trail of the tenant whose row was read. Answer the ${p.root}.`,
   "loom.disclosure-unnamed#written": (p: { handler: unknown; projection: unknown }) =>
     `${p.handler} is hand-written and answers a row of ${p.projection}, whose reads are recorded: a row it builds does not say which source row it shows, so no record can name it. Answer the source, or read ${p.projection} in a handler with a body.`,
-  "loom.disclosure-dead-letter-unsupported": (p: { context: unknown; field: unknown }) =>
-    `${p.context} records what an answer discloses, and opens its dead letters, whose \`payload\` can show ${p.field}: a read of a dead letter is not recorded. Leave the \`read DeadLetter\` line out, or make the event field \`internal\`, which a dead letter never shows.`,
   "loom.observe-persistence-unsupported": (p: { aggregate: unknown; deployable: unknown }) =>
     `${p.aggregate}: an \`observe\` member is rendered on the drizzle save only, and deployable '${p.deployable}' uses \`persistence: mikroorm\`.`,
   "loom.observe-persistence-unsupported#read": (p: { context: unknown; deployable: unknown }) =>
