@@ -662,7 +662,7 @@
         "entry": "cache_by_id_redis:catalog:item:e83ad7a3:<id>",
         "scopes": [
           {
-            "scope": "[\"acme\",\"clerk\"]",
+            "scope": "[\"00000000-0000-4000-8000-0000000000a1\",\"clerk\"]",
             "answer": [
               "body",
               "etag"
