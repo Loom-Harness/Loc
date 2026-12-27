@@ -79,6 +79,9 @@ export interface ApiModuleOptions {
   /** The writes a page calls on a record it names at call time (`<Aggregate>.<operation>`):
    *  each also gets `use<Op><Agg>At()`. */
   perCallOps?: ReadonlySet<string>;
+  /** An update's rules skip a masked field the form leaves out.  A frozen target
+   *  judges them against the missing value, which refuses the form. */
+  rulesSkipLeftOut?: boolean;
 }
 
 /** One field of a create request: its wire type, and the default the server
@@ -236,6 +239,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
         // `.ddd` text is not part of the contract.
         (op.invariants ?? []).map((inv) => ({ ...inv, source: "" })),
         new Set(body.map((p) => p.name)),
+        options.rulesSkipLeftOut ? optional : undefined,
       ),
     );
     lines.push(`export type ${base}Request = z.infer<typeof ${base}Request>;`);

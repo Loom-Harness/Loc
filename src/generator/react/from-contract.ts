@@ -257,6 +257,7 @@ export function generateReactFromContract(
         responses: contract.wire.responses,
         records: contract.wire.records,
         perCallOps,
+        rulesSkipLeftOut: livePack,
       }),
     );
   }

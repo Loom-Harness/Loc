@@ -51,6 +51,17 @@ describe("typed page links — validation", () => {
     });
     expect(strings).toContain("/e");
   });
+  it("links to a page that shares an enum value's name", async () => {
+    const { errors } = await parseString(
+      sys(`page Home { route: "/"  body: Text { "h" } }
+        page P { route: "/p"  body: Anchor { "x", to: Home() } }`).replace(
+        "aggregate Thing",
+        "enum Kind { Home, Work }  aggregate Thing",
+      ),
+      { validate: true },
+    );
+    expect(errors).toEqual([]);
+  });
   it("refuses a wrong argument count and a wrong argument type", async () => {
     expect(
       await codes(`${DETAIL} page P { route: "/p"  body: Anchor { "x", to: Detail() } }`),

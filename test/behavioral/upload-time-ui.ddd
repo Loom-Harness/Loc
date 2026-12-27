@@ -7,7 +7,9 @@ system UploadTime {
       aggregate Show has crud {
         title: string
         startsAt: datetime
+        listedAt: datetime = now()
         poster: File?
+        soldOut: bool?
       }
     }
   }

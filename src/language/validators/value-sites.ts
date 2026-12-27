@@ -84,6 +84,7 @@ import {
   type StateField,
   type WithExpr,
 } from "../generated/ast.js";
+import { resolvePageLink } from "../page-link.js";
 import { isPatchOperation } from "../patch-stmt.js";
 import { classifyRepoArg, queryNamesOf } from "../repo-query-arg.js";
 import {
@@ -466,6 +467,8 @@ function notCallable(
   bound: AstNode | undefined,
   call: PostfixSuffix,
 ): string | undefined {
+  // `Home()` in a ui links to its page, also beside an enum value of that name.
+  if (isPostfixChain(at) && resolvePageLink(at)) return undefined;
   // `minutes(5)` is the built-in, also beside a field of that name.
   if (suffixType(call).kind !== "unknown") return undefined;
   if (bound) {
