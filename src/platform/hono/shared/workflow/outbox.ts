@@ -22,6 +22,7 @@ import {
   OUTBOX_RETENTION_DEFAULT_DAYS,
   OUTBOX_RETENTION_ENV,
 } from "../../../../util/channels.js";
+import { RUNTIME_ENV } from "../../../../util/runtime-wire-names.js";
 import { pgIsolationLevel } from "../command-entry.js";
 import { reviveTs } from "../json-revive.js";
 import { renderExprWithParams } from "./shared.js";
@@ -65,7 +66,7 @@ function storedEventChecks(declared: readonly string[]): string[] {
 function relayOptionLines(): string[] {
   return [
     `  const intervalMs = opts.intervalMs ?? ${OUTBOX_RELAY.intervalMs};`,
-    `  const maxAttempts = opts.maxAttempts ?? ${OUTBOX_RELAY.maxAttempts};`,
+    `  const maxAttempts = opts.maxAttempts ?? ${T.maxAttemptsFrom}(process.env.${RUNTIME_ENV.outboxMaxAttempts});`,
     `  const batchSize = opts.batchSize ?? ${OUTBOX_RELAY.batchSize};`,
   ];
 }
@@ -334,8 +335,8 @@ const store = (name: string): string => ref(tsNamed(NODE_MODULES.outboxStore, na
  *  of that transaction.  On MikroORM a pass claims its batch in one transaction, and
  *  every listener of the event writes beside it, so `chain` is one dispatcher.
  *
- *  A failure takes the effects back, spends an attempt and backs the message off; at
- *  `maxAttempts` it parks (`dead_at`), which holds back the later ones of its key for
+ *  A failure takes the effects back, spends an attempt and backs the message off; once
+ *  its attempts are spent (`DELIVERY_RETRY`) it parks (`dead_at`), which holds back the later ones of its key for
  *  that destination only.  An unreachable broker is no fault of the message: the pass
  *  ends there, spends no attempt, and backs the relay off. */
 function emitRelay(
@@ -396,8 +397,10 @@ function emitRelay(
     `    failed(message, err) {`,
     `      if (err instanceof Error && err.name === "BrokerUnavailableError") return undefined;`,
     `      const attempts = message.attempts + 1;`,
-    `      const retryAt = attempts >= maxAttempts ? null : new Date(Date.now() + ${T.backoffMs}(intervalMs, attempts));`,
-    `      return { attempts, error: err instanceof Error ? err.message : String(err), retryAt };`,
+    `      const error = err instanceof Error ? err.message : String(err);`,
+    `      const again = ${T.retryAt}(err, attempts, { intervalMs, maxAttempts });`,
+    `      if (again) ${T.baseLogger}.warn({ event: "outbox_relay_error", error: \`\${message.type}, attempt \${attempts}: \${error}\` });`,
+    `      return { attempts, error, retryAt: again };`,
     `    },`,
     `    parked(message, { attempts, error }) {`,
     `      ${T.baseLogger}.warn({ event: "event_dead_lettered", id: message.id, type: message.type, ${usingMikro ? "" : "destination: message.destination, "}attempts, error });`,

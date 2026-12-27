@@ -80,7 +80,7 @@
       "body": {
         "items": [
           {
-            "attempts": 5,
+            "attempts": 12,
             "deadAt": "<timestamp>",
             "destination": "Halls/create/Bell.Rung",
             "error": "send Halls.Answer failed by the test (fail send)",
@@ -165,7 +165,7 @@
       "body": {
         "items": [
           {
-            "attempts": 5,
+            "attempts": 12,
             "deadAt": "<timestamp>",
             "destination": "Halls/create/Bell.Rung",
             "error": "send Halls.Answer failed by the test (fail send)",

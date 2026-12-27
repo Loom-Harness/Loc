@@ -350,7 +350,14 @@ delivery row at a time, above):
   failed pass (broker or database unreachable) the next one waits
   500 ms × 2^n, capped at 30 s, and a clean pass resets it. An outage of any
   length delays rows and dead-letters none of them.
-- **Dead letters.** A failed delivery increments `attempts`. On the 5th
+- **Dead letters.** A failed delivery increments `attempts`. On `platform:
+  node` a failure that may pass (a mail server that restarts, a full disk) gets
+  12 attempts; the waits double from 1 second up to 15 minutes, about half an
+  hour in all. `OUTBOX_MAX_ATTEMPTS` sets another number for one deployment. A
+  delivery that is refused gets 5 attempts, about 15 seconds, because it holds
+  back the later ones of its key: a failed precondition, invariant, `when` or
+  `requires`, a row that is not there, a broken constraint, or a 4xx of a
+  called deployable. The other backends give every failure 5. On the last
   failure the relay sets `dead_at = now()`. The row then leaves the poll and is
   never retried or purged. Each row going dead logs one `event_dead_lettered`
   warning (`id`, `type`, `attempts`, `error`).
@@ -372,6 +379,19 @@ fresh attempt budget and the relay delivers it as its original origin;
 `discard()` drops it, releasing the later rows it held back.  How many rows are parked is scraped from
 `/metrics` as `outbox_parked_deliveries{listener="<destination>"}`, read from
 the outbox at each scrape and summed over every tenant.
+
+A parked row waits for a person, so alarm on the gauge rather than on
+`/ready`, which stays green:
+
+```yaml
+- alert: DeliveriesParked
+  expr: max by (listener) (outbox_parked_deliveries) > 0
+  for: 5m
+```
+
+`max`, because every replica reports the same rows. While a delivery is still
+being tried, each failed attempt logs `outbox_relay_error` with the event, the
+attempt and the reason.
 
 A deployable hosts the durable channels of at most one context: a second one
 brings a second `DeadLetter`, which the generated project cannot hold

@@ -46,6 +46,23 @@ export const OUTBOX_RELAY = {
   claimLock: "FOR UPDATE SKIP LOCKED",
 } as const;
 
+/** What the node relay does with one delivery that failed.  The frozen backends keep
+ *  `OUTBOX_RELAY.maxAttempts` for every failure.
+ *
+ *  - A failure that may pass (a mail server that restarts, a full disk) is tried for
+ *    about half an hour: the wait doubles from a second and is capped.  A deployment
+ *    overrides the number of attempts (`OUTBOX_MAX_ATTEMPTS`).
+ *  - One the app's own rules or the stored data refuse (a precondition, a missing row,
+ *    a broken constraint) seldom passes, and the message holds back the later ones of
+ *    its key.  It gets few attempts, and not only one: the listener it waits for may
+ *    run a moment later. */
+export const DELIVERY_RETRY = {
+  maxAttempts: 12,
+  refusedAttempts: 5,
+  /** Cap on the wait between two attempts. */
+  maxDelayMs: 900_000,
+} as const;
+
 /** Delay (ms) before the next pass after `failures` consecutive failed passes
  *  (0 = the last pass succeeded). */
 export function relayBackoffMs(failures: number): number {

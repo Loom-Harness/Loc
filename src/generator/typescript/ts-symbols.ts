@@ -27,7 +27,8 @@ import {
 const TS_SYM = {
   PgBoss: tsNamed("pg-boss", "PgBoss"),
   startRelayLoop: tsNamed(outboxModule("relay-loop"), "startRelayLoop"),
-  backoffMs: tsNamed(outboxModule("relay-loop"), "backoffMs"),
+  maxAttemptsFrom: tsNamed(outboxModule("relay-loop"), "maxAttemptsFrom"),
+  retryAt: tsNamed(outboxModule("relay-loop"), "retryAt"),
   CronBoss: tsNamed(schedulerModule("cron-boss"), "CronBoss"),
   createInProcessCronBoss: tsNamed(schedulerModule("cron-boss"), "createInProcessCronBoss"),
   installTestClock: tsNamed(NODE_MODULES.testClock, "installTestClock"),

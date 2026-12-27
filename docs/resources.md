@@ -832,7 +832,7 @@ listener failure.
   no answer, so a retry runs again. Keys are kept 24 hours. A request without
   the header runs as before.
 - **Retries keep the key.** A network error, a `5xx` or a `429` is tried again
-  with the same key under the one retry policy (5 attempts, backoff from
+  with the same key (5 attempts within the call, backoff from
   500 ms doubling); any other `4xx` is final.
 - **A failure fails the reaction.** A call that fails for good raises
   `RemoteCallError`, and the reaction fails like any listener: its trigger is
