@@ -22,7 +22,6 @@ interface Menu {
 /** `$type` of the node → AST property → the menu its value comes from. */
 export const VALUE_MENUS: Readonly<Record<string, Readonly<Record<string, Menu>>>> = {
   AuthBlock: {
-    sessions: { label: "sessions", values: ["cookie", "jwt"] },
     enforcement: { label: "enforcement", values: ["denyByDefault", "opt"] },
   },
   Aggregate: {

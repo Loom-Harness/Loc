@@ -124,7 +124,6 @@ system S {
   storage pg { type: postgres }
   resource os { for: Ordering, kind: state, use: pg }
   deployable api { platform: node, contexts: [Ordering], dataSources: [os], port: 3000, serves: none
-  serves: none
 }
 }`;
 
@@ -434,10 +433,6 @@ system S {
   "AuthBlock.enforcement": {
     resolves: "loom.value-unknown",
     fixture: slotFx(authSys("enforcement: opit"), "opit"),
-  },
-  "AuthBlock.sessions": {
-    resolves: "loom.value-unknown",
-    fixture: slotFx(authSys("sessions: cookei"), "cookei"),
   },
   "CommandHandler.isolation": {
     resolves: "loom.value-unknown",

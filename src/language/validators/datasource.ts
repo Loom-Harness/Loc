@@ -104,10 +104,10 @@ export function checkDataSource(ds: Resource, accept: ValidationAcceptor): void 
       code: "loom.resource-knob-kind-mismatch",
     });
   }
-  if (ds.isolationLevel && kind === "cache") {
+  if (ds.isolationLevel && (kind === "cache" || kind === "eventLog")) {
     accept(
       "error",
-      diagMessage("loom.resource-knob-kind-mismatch#isolation-on-cache", { name: ds.name }),
+      diagMessage("loom.resource-knob-kind-mismatch#isolation", { name: ds.name, kind }),
       { node: ds, property: "isolationLevel", code: "loom.resource-knob-kind-mismatch" },
     );
   }

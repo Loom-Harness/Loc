@@ -869,8 +869,8 @@ language Domain { term Order { plural: Orders } }
       ).toBe(true);
     });
 
-    it("warns when 'design:' is set on a deployable with no UI mount", async () => {
-      const { errors, warnings } = await parse(`
+    it("refuses 'design:' on a deployable with no UI mount", async () => {
+      const { errors } = await parse(`
         system S {
           subdomain M { context T has handlers { } }
           deployable api {
@@ -882,12 +882,8 @@ language Domain { term Order { plural: Orders } }
 }
         }
       `);
-      expect(errors).toEqual([]);
-      expect(
-        warnings.some((w) =>
-          /Design pack 'shadcn' set on deployable 'api'.*has no UI mount.*ignored/.test(w),
-        ),
-      ).toBe(true);
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toMatch(/Deployable 'api' serves no pages, so 'design:' has no effect/);
     });
 
     // Flutter self-hosts and has no `.hbs` pack pipeline, so `expectedPackFormatFor`
@@ -921,7 +917,7 @@ language Domain { term Item { plural: Items } }
       expect(errors).toEqual([]);
       expect(
         warnings.some((w) =>
-          /Design 'mantine' on Flutter deployable 'mobile' has no effect.*no design-pack menu/.test(
+          /Design 'mantine' on Flutter deployable 'mobile' has no effect.*takes no design pack/.test(
             w,
           ),
         ),
@@ -1394,7 +1390,7 @@ language Domain { term A { plural: As } }
 language Domain { term A { plural: As } }
 `);
       expect(
-        errors.some((e) => /'isolationLevel' is not meaningful on kind: cache/.test(e)),
+        errors.some((e) => /'isolationLevel' has no effect on kind: cache/.test(e)),
         errors.join("\n"),
       ).toBe(true);
     });

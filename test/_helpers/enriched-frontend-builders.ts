@@ -127,7 +127,7 @@ export function frontendAggregateOf(
         return {
           name: o.name,
           baseName: `${upperFirst(o.name)}${agg.name}`,
-          segment: snake(o.routeSlug ?? o.name),
+          segment: snake(o.name),
           gated: isPermissionQueryOp(o),
           ...(u ? { union: u.variants } : {}),
           paramCount: o.params.length,

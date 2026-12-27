@@ -49,7 +49,7 @@ function wrapContextsInSubdomains(source: string, names: readonly string[]): str
     // into each of its contexts.
     const opening = out.slice(head.index, open).trimEnd();
     const body = out.slice(open, close + 1);
-    const wrapped = /\bwith\b/.test(opening)
+    const wrapped = /\bhandlers\b/.test(opening)
       ? `${opening} ${body}`
       : `${opening} has handlers ${body}`;
     out = `${out.slice(0, head.index)}subdomain ${name} {\n${wrapped}\n}${out.slice(close + 1)}`;

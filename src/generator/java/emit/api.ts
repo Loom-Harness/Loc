@@ -305,10 +305,6 @@ export function renderJavaController(
   const opRoutes = opEntries.flatMap((entry) => {
     const op = entry.operation!;
     if (entry.claimedByExplicitRoute) return canRouteLines(op);
-    // NAMED FIX (unification): the mount honors `routeSlug` — java was the
-    // only backend rendering `snake(op.name)` here, so a `urlStyle: resource`
-    // op mounted at a URL the other four backends (and every generated
-    // client) do not use.
     const opMapping = `    @PostMapping("${relativeOpPath(entry)}")`;
     {
       const hasParams = op.params.length > 0;

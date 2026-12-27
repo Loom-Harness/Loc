@@ -10,7 +10,7 @@ system Sys {
   }
   storage pg    { type: postgres }
   storage files { type: s3,    config: { bucket: "app-files" } }
-  storage bus   { type: rabbitmq, config: { vhost: "/" } }
+  storage bus   { type: rabbitmq }
 
   resource salesState { for: Sales, kind: state,       use: pg }
   resource salesFiles { for: Sales, kind: objectStore, use: files }

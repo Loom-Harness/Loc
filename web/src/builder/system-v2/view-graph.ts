@@ -614,7 +614,6 @@ function systemView(ast: Model, name: string): ViewGraph {
             // An unset `enforcement:` is not "none" — lowering defaults it to
             // `denyByDefault` (M-T1.36 F11), so say what actually applies.
             `enforcement: ${a.enforcement ?? `${DEFAULT_ENFORCEMENT} (default)`}`,
-            ...(a.sessions ? [`sessions: ${a.sessions}`] : []),
             ...(a.oidc ? ["oidc configured"] : []),
           ],
         });

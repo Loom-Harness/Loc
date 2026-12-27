@@ -268,7 +268,6 @@ export type DddKeywordNames =
     | "sensitivity"
     | "serves"
     | "service"
-    | "sessions"
     | "shape"
     | "share"
     | "slot"
@@ -307,7 +306,6 @@ export type DddKeywordNames =
     | "unique"
     | "unless"
     | "updated"
-    | "urlStyle"
     | "use"
     | "user"
     | "using"
@@ -456,7 +454,6 @@ export interface Api extends langium.AstNode {
     name: string;
     routes: Array<Route>;
     statuses: Array<ApiStatus>;
-    urlStyle?: 'literal' | 'resource';
 }
 
 export const Api = {
@@ -464,8 +461,7 @@ export const Api = {
     header: 'header',
     name: 'name',
     routes: 'routes',
-    statuses: 'statuses',
-    urlStyle: 'urlStyle'
+    statuses: 'statuses'
 } as const;
 
 export function isApi(item: unknown): item is Api {
@@ -586,7 +582,6 @@ export interface AuthBlock extends langium.AstNode {
     enforcement?: Enforcement;
     oidc?: OidcConfig;
     provider?: string;
-    sessions?: SessionMode;
 }
 
 export const AuthBlock = {
@@ -594,8 +589,7 @@ export const AuthBlock = {
     claims: 'claims',
     enforcement: 'enforcement',
     oidc: 'oidc',
-    provider: 'provider',
-    sessions: 'sessions'
+    provider: 'provider'
 } as const;
 
 export function isAuthBlock(item: unknown): item is AuthBlock {
@@ -3808,9 +3802,6 @@ export function isServicePrincipal(item: unknown): item is ServicePrincipal {
     return reflection.isInstance(item, ServicePrincipal.$type);
 }
 
-export type SessionMode = Word;
-
-
 export interface ShapeEntry extends langium.AstNode {
     readonly $container: Resource;
     readonly $type: 'ShapeEntry';
@@ -3843,10 +3834,10 @@ export function isSlotType(item: unknown): item is SlotType {
     return reflection.isInstance(item, SlotType.$type);
 }
 
-export type SoftKeywordsExceptSort = 'abstract' | 'action' | 'adapter' | 'adapters' | 'against' | 'aggregate' | 'allow' | 'api' | 'app' | 'apps' | 'area' | 'asc' | 'at' | 'attachment' | 'audience' | 'auth' | 'body' | 'by' | 'bytes' | 'can' | 'canonical' | 'capability' | 'carries' | 'channel' | 'channelSource' | 'channels' | 'check' | 'claims' | 'clientId' | 'clientSecret' | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts' | 'covers' | 'criterion' | 'cron' | 'dataSources' | 'date' | 'delivery' | 'deny' | 'deployable' | 'desc' | 'description' | 'design' | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'enforcement' | 'entitles' | 'enum' | 'env' | 'error' | 'event' | 'eventLog' | 'every' | 'exists' | 'exposed' | 'extends' | 'extern' | 'favicon' | 'feliz' | 'filter' | 'final' | 'flutter' | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus' | 'i18n' | 'immutable' | 'implies' | 'import' | 'index' | 'inheritanceUsing' | 'instance' | 'internal' | 'is' | 'isolation' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'key' | 'keyPrefix' | 'keyed' | 'kind' | 'label' | 'language' | 'literal' | 'loads' | 'local' | 'managed' | 'mask' | 'migration' | 'mock' | 'money' | 'node' | 'none' | 'observe' | 'of' | 'ogImage' | 'oidc' | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate' | 'or' | 'origins' | 'own' | 'paged' | 'parent' | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'platform' | 'plural' | 'policy' | 'port' | 'projection' | 'provenanced' | 'provider' | 'published' | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw' | 'readonly' | 'reply' | 'requirement' | 'resource' | 'response' | 'retention' | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'seed' | 'select' | 'send' | 'sensitive' | 'sensitivity' | 'serves' | 'service' | 'sessions' | 'shape' | 'share' | 'slot' | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'step' | 'storage' | 'store' | 'subdomain' | 'subframe' | 'system' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'term' | 'testCase' | 'theme' | 'timerSource' | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'undo' | 'updated' | 'urlStyle' | 'use' | 'user' | 'using' | 'valueObject' | 'verifies' | 'version' | 'web' | 'workflow' | 'write';
+export type SoftKeywordsExceptSort = 'abstract' | 'action' | 'adapter' | 'adapters' | 'against' | 'aggregate' | 'allow' | 'api' | 'app' | 'apps' | 'area' | 'asc' | 'at' | 'attachment' | 'audience' | 'auth' | 'body' | 'by' | 'bytes' | 'can' | 'canonical' | 'capability' | 'carries' | 'channel' | 'channelSource' | 'channels' | 'check' | 'claims' | 'clientId' | 'clientSecret' | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts' | 'covers' | 'criterion' | 'cron' | 'dataSources' | 'date' | 'delivery' | 'deny' | 'deployable' | 'desc' | 'description' | 'design' | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'enforcement' | 'entitles' | 'enum' | 'env' | 'error' | 'event' | 'eventLog' | 'every' | 'exists' | 'exposed' | 'extends' | 'extern' | 'favicon' | 'feliz' | 'filter' | 'final' | 'flutter' | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus' | 'i18n' | 'immutable' | 'implies' | 'import' | 'index' | 'inheritanceUsing' | 'instance' | 'internal' | 'is' | 'isolation' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'key' | 'keyPrefix' | 'keyed' | 'kind' | 'label' | 'language' | 'literal' | 'loads' | 'local' | 'managed' | 'mask' | 'migration' | 'mock' | 'money' | 'node' | 'none' | 'observe' | 'of' | 'ogImage' | 'oidc' | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate' | 'or' | 'origins' | 'own' | 'paged' | 'parent' | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'platform' | 'plural' | 'policy' | 'port' | 'projection' | 'provenanced' | 'provider' | 'published' | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw' | 'readonly' | 'reply' | 'requirement' | 'resource' | 'response' | 'retention' | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'seed' | 'select' | 'send' | 'sensitive' | 'sensitivity' | 'serves' | 'service' | 'shape' | 'share' | 'slot' | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'step' | 'storage' | 'store' | 'subdomain' | 'subframe' | 'system' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'term' | 'testCase' | 'theme' | 'timerSource' | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'undo' | 'updated' | 'use' | 'user' | 'using' | 'valueObject' | 'verifies' | 'version' | 'web' | 'workflow' | 'write';
 
 export function isSoftKeywordsExceptSort(item: unknown): item is SoftKeywordsExceptSort {
-    return item === 'abstract' || item === 'action' || item === 'adapter' || item === 'adapters' || item === 'against' || item === 'allow' || item === 'app' || item === 'apps' || item === 'at' || item === 'attachment' || item === 'api' || item === 'area' || item === 'asc' || item === 'audience' || item === 'auth' || item === 'body' || item === 'bytes' || item === 'by' || item === 'can' || item === 'canonical' || item === 'capability' || item === 'carries' || item === 'channel' || item === 'channels' || item === 'channelSource' || item === 'check' || item === 'claims' || item === 'clientId' || item === 'clientSecret' || item === 'command' || item === 'commandHandler' || item === 'component' || item === 'config' || item === 'connection' || item === 'context' || item === 'contexts' || item === 'covers' || item === 'criterion' || item === 'cron' || item === 'dataSources' || item === 'date' || item === 'delivery' || item === 'deny' || item === 'deployable' || item === 'desc' || item === 'description' || item === 'design' || item === 'domainService' || item === 'dotnet' || item === 'e2e' || item === 'elixir' || item === 'exposed' || item === 'enforcement' || item === 'entitles' || item === 'env' || item === 'error' || item === 'event' || item === 'eventLog' || item === 'every' || item === 'exists' || item === 'extern' || item === 'favicon' || item === 'feliz' || item === 'filter' || item === 'flutter' || item === 'form' || item === 'frame' || item === 'framework' || item === 'gateway' || item === 'gathers' || item === 'grants' || item === 'group' || item === 'has' || item === 'header' || item === 'hosts' || item === 'httpStatus' || item === 'i18n' || item === 'immutable' || item === 'implies' || item === 'index' || item === 'inheritanceUsing' || item === 'instance' || item === 'internal' || item === 'is' || item === 'isolation' || item === 'isolationLevel' || item === 'issuer' || item === 'java' || item === 'join' || item === 'key' || item === 'keyed' || item === 'keyPrefix' || item === 'kind' || item === 'label' || item === 'language' || item === 'literal' || item === 'loads' || item === 'local' || item === 'managed' || item === 'mask' || item === 'migration' || item === 'mock' || item === 'money' || item === 'node' || item === 'none' || item === 'observe' || item === 'of' || item === 'ogImage' || item === 'oidc' || item === 'onCreate' || item === 'onDelete' || item === 'onDisclose' || item === 'onRead' || item === 'onUpdate' || item === 'or' || item === 'origins' || item === 'own' || item === 'paged' || item === 'parent' || item === 'part' || item === 'path' || item === 'payload' || item === 'permissions' || item === 'persistedAs' || item === 'persistence' || item === 'platform' || item === 'plural' || item === 'policy' || item === 'port' || item === 'projection' || item === 'provenanced' || item === 'provider' || item === 'published' || item === 'python' || item === 'query' || item === 'queryHandler' || item === 'rateLimited' || item === 'raw' || item === 'readonly' || item === 'reply' || item === 'requirement' || item === 'resource' || item === 'response' || item === 'retention' || item === 'retrieval' || item === 'roles' || item === 'route' || item === 'schema' || item === 'scopes' || item === 'secret' || item === 'seed' || item === 'select' || item === 'send' || item === 'sensitive' || item === 'sensitivity' || item === 'serves' || item === 'service' || item === 'sessions' || item === 'share' || item === 'shape' || item === 'slot' || item === 'solution' || item === 'source' || item === 'sql' || item === 'stamp' || item === 'state' || item === 'storage' || item === 'store' || item === 'subframe' || item === 'subdomain' || item === 'tablePrefix' || item === 'targets' || item === 'term' || item === 'tenancy' || item === 'tenant' || item === 'testCase' || item === 'theme' || item === 'timerSource' || item === 'title' || item === 'token' || item === 'transactional' || item === 'ttl' || item === 'type' || item === 'updated' || item === 'ui' || item === 'unchecked' || item === 'urlStyle' || item === 'use' || item === 'user' || item === 'using' || item === 'valueObject' || item === 'verifies' || item === 'workflow' || item === 'write' || item === 'enum' || item === 'import' || item === 'extends' || item === 'system' || item === 'aggregate' || item === 'web' || item === 'step' || item === 'undo' || item === 'final' || item === 'version';
+    return item === 'abstract' || item === 'action' || item === 'adapter' || item === 'adapters' || item === 'against' || item === 'allow' || item === 'app' || item === 'apps' || item === 'at' || item === 'attachment' || item === 'api' || item === 'area' || item === 'asc' || item === 'audience' || item === 'auth' || item === 'body' || item === 'bytes' || item === 'by' || item === 'can' || item === 'canonical' || item === 'capability' || item === 'carries' || item === 'channel' || item === 'channels' || item === 'channelSource' || item === 'check' || item === 'claims' || item === 'clientId' || item === 'clientSecret' || item === 'command' || item === 'commandHandler' || item === 'component' || item === 'config' || item === 'connection' || item === 'context' || item === 'contexts' || item === 'covers' || item === 'criterion' || item === 'cron' || item === 'dataSources' || item === 'date' || item === 'delivery' || item === 'deny' || item === 'deployable' || item === 'desc' || item === 'description' || item === 'design' || item === 'domainService' || item === 'dotnet' || item === 'e2e' || item === 'elixir' || item === 'exposed' || item === 'enforcement' || item === 'entitles' || item === 'env' || item === 'error' || item === 'event' || item === 'eventLog' || item === 'every' || item === 'exists' || item === 'extern' || item === 'favicon' || item === 'feliz' || item === 'filter' || item === 'flutter' || item === 'form' || item === 'frame' || item === 'framework' || item === 'gateway' || item === 'gathers' || item === 'grants' || item === 'group' || item === 'has' || item === 'header' || item === 'hosts' || item === 'httpStatus' || item === 'i18n' || item === 'immutable' || item === 'implies' || item === 'index' || item === 'inheritanceUsing' || item === 'instance' || item === 'internal' || item === 'is' || item === 'isolation' || item === 'isolationLevel' || item === 'issuer' || item === 'java' || item === 'join' || item === 'key' || item === 'keyed' || item === 'keyPrefix' || item === 'kind' || item === 'label' || item === 'language' || item === 'literal' || item === 'loads' || item === 'local' || item === 'managed' || item === 'mask' || item === 'migration' || item === 'mock' || item === 'money' || item === 'node' || item === 'none' || item === 'observe' || item === 'of' || item === 'ogImage' || item === 'oidc' || item === 'onCreate' || item === 'onDelete' || item === 'onDisclose' || item === 'onRead' || item === 'onUpdate' || item === 'or' || item === 'origins' || item === 'own' || item === 'paged' || item === 'parent' || item === 'part' || item === 'path' || item === 'payload' || item === 'permissions' || item === 'persistedAs' || item === 'persistence' || item === 'platform' || item === 'plural' || item === 'policy' || item === 'port' || item === 'projection' || item === 'provenanced' || item === 'provider' || item === 'published' || item === 'python' || item === 'query' || item === 'queryHandler' || item === 'rateLimited' || item === 'raw' || item === 'readonly' || item === 'reply' || item === 'requirement' || item === 'resource' || item === 'response' || item === 'retention' || item === 'retrieval' || item === 'roles' || item === 'route' || item === 'schema' || item === 'scopes' || item === 'secret' || item === 'seed' || item === 'select' || item === 'send' || item === 'sensitive' || item === 'sensitivity' || item === 'serves' || item === 'service' || item === 'share' || item === 'shape' || item === 'slot' || item === 'solution' || item === 'source' || item === 'sql' || item === 'stamp' || item === 'state' || item === 'storage' || item === 'store' || item === 'subframe' || item === 'subdomain' || item === 'tablePrefix' || item === 'targets' || item === 'term' || item === 'tenancy' || item === 'tenant' || item === 'testCase' || item === 'theme' || item === 'timerSource' || item === 'title' || item === 'token' || item === 'transactional' || item === 'ttl' || item === 'type' || item === 'updated' || item === 'ui' || item === 'unchecked' || item === 'use' || item === 'user' || item === 'using' || item === 'valueObject' || item === 'verifies' || item === 'workflow' || item === 'write' || item === 'enum' || item === 'import' || item === 'extends' || item === 'system' || item === 'aggregate' || item === 'web' || item === 'step' || item === 'undo' || item === 'final' || item === 'version';
 }
 
 export interface Solution extends langium.AstNode {
@@ -5497,10 +5488,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: Api.statuses,
                     defaultValue: [],
                     optional: true
-                },
-                urlStyle: {
-                    name: Api.urlStyle,
-                    optional: true
                 }
             },
             superTypes: [ModelMember.$type, ResourceTarget.$type, SystemMember.$type, Targetable.$type]
@@ -5622,10 +5609,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 provider: {
                     name: AuthBlock.provider,
-                    optional: true
-                },
-                sessions: {
-                    name: AuthBlock.sessions,
                     optional: true
                 }
             },

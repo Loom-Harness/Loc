@@ -257,7 +257,7 @@ To embed a list in a larger custom body, compose `QueryView` + `Table` directly
 | `derived <n>: T = <expr>` | Named computed binding over params / state (§6). |
 | `action <n>(…) { … }` | Named effect handler — the only place effects may live (§8). |
 | `body:` | Single expression. May be a `match`, a ternary, a component invocation, anything. |
-| `description:` / `ogImage:` / `canonical:` | Static SEO / social-graph metadata (string literals), projected into the generated `index.html` shell. |
+| `description:` / `ogImage:` / `canonical:` | Static SEO / social-graph metadata (string literals), projected into the generated `index.html` shell. Only on the landing page (`loom.page-metadata-misplaced`). |
 
 ---
 

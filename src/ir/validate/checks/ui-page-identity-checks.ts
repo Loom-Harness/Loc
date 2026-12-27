@@ -6,6 +6,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type { EnrichedLoomModel, PageIR } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
+import { landingPage } from "../../util/landing-page.js";
 import { classifyPage, type PageNameCtx, pageSlotKey } from "../../util/page-kind.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -29,6 +30,8 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // own topology's half of the problem.
 // -------------------------------------------------------------------------
 
+const METADATA = ["description", "ogImage", "canonical"] as const;
+
 export function validateUiPageIdentity(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
   const nameCtx = {
     aggregateNames: allContexts(loom).flatMap((c) => c.aggregates.map((a) => a.name)),
@@ -39,7 +42,23 @@ export function validateUiPageIdentity(loom: EnrichedLoomModel, diags: LoomDiagn
       const byPath = new Map<string, PageIR>();
       const bySlot = new Map<string, PageIR>();
       const byRoute = new Map<string, PageIR>();
+      const landing = landingPage(ui.pages);
       for (const page of ui.pages) {
+        // The app is one `index.html`, so only the landing page's metadata reaches a
+        // crawler or a link preview.
+        const written = METADATA.filter((key) => page.metadata?.[key] !== undefined);
+        if (written.length > 0 && page !== landing)
+          diags.push({
+            severity: "error",
+            message: diagMessage("loom.page-metadata-misplaced", {
+              ui: ui.name,
+              page: pageLabel(page),
+              keys: written.map((key) => `'${key}:'`).join(", "),
+              landing: landing && pageLabel(landing),
+            }),
+            source: sys.name,
+            code: "loom.page-metadata-misplaced",
+          });
         // ROUTE identity — the third way two pages can be indistinguishable,
         // and the one that is NOT a function of `emitPath`.  Two pages with
         // different names in different areas compute different emit paths and

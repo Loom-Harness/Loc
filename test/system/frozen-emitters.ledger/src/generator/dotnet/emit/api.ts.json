@@ -1,6 +1,6 @@
 {
-  "kind": "flow-through",
-  "why": "The delete-refused built-in is named Referenced; the frozen emitters look its status up by the new name and spell it in comments (#8601). On top: An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
-  "reviewUntil": "2027-01-24",
-  "hash": "6440bb39944a202b0392934aaebc605b0b8210e8b1b9b6068cd4a04b9e7ff86e"
+  "kind": "byte-identical",
+  "why": "the urlStyle clause is gone, so an operation's URL segment is its name; no output changes",
+  "reviewUntil": "2027-01-26",
+  "hash": "c38163ca6a3cd100f4afef4804b4b218b0b7b068308cf66142639f8698d2790b"
 }

@@ -90,7 +90,6 @@ system DevPlatform {
             audience: "loom-api"
             scopes: ["openid", "profile"]
         }
-        sessions: jwt
         claims: {
             role: "role",
             permissions: "realm_access.roles"
@@ -585,7 +584,6 @@ system DevPlatform {
         targets: api
         ui: Console
         port: 3001
-        auth: required
         design: mantine
     }
 

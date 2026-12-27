@@ -26,7 +26,6 @@ system SaaSOvation {
       audience: "saasovation-api"
       scopes: ["openid", "profile"]
     }
-    sessions: jwt
     claims: { role: "role", permissions: "realm_access.roles", tenantId: "tenant_id", username: "preferred_username" }
   }
 

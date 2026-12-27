@@ -906,9 +906,8 @@ export function generateReactFromContract(
 // ---------------------------------------------------------------------------
 // index.html shell — page metadata + favicon projection.
 //
-// Picks the route-`/` page (or the first page when no `/` page is
-// declared) as the source of static SEO metadata.  Falls back to the
-// deployable's own name when the chosen page declares no title.
+// The landing page (`landingPage`) is the source of the static title and metadata;
+// any other page declaring metadata is refused (`loom.page-metadata-misplaced`).
 //
 // The favicon path on the deployable is platform-neutral text — the
 // generator emits the path verbatim into `<link rel="icon" href="…">`.
@@ -929,7 +928,7 @@ interface IndexHtmlVM {
 }
 
 function prepareIndexHtmlVM(host: FrontendHost, ui: UiIR, i18nEnabled: boolean): IndexHtmlVM {
-  const page = pickMetadataPage(ui.pages);
+  const page = landingPage(ui.pages);
   // Fallback order: the landing page's own static `title:`, then the SYSTEM
   // name, then the deployable's.  The deployable name is an infrastructure
   // identifier (`webApp`) — it named the browser tab of every scaffolded app,
@@ -953,16 +952,6 @@ function prepareIndexHtmlVM(host: FrontendHost, ui: UiIR, i18nEnabled: boolean):
     canonical: metadata?.canonical,
     favicon: host.favicon,
   };
-}
-
-/** Pick the page whose metadata projects into the shell.  The
- *  route-`/` page wins when one exists (it's what the user lands on
- *  cold); otherwise the first declared page is the natural pick (the
- *  scaffold-synthesised `Home` page lives there for scaffolded
- *  UIs).  Returns undefined when the ui has no pages — index.html
- *  then falls back to the system-name title with no meta tags. */
-function pickMetadataPage(pages: PageIR[]): PageIR | undefined {
-  return pages.find((p) => p.route === "/") ?? pages[0];
 }
 
 /** Extract a string title from a page's title expression, when the
@@ -1017,3 +1006,5 @@ function routeReadsOf(ui: UiIR): RouteRead[] {
   });
   return [...reads.values()];
 }
+
+import { landingPage } from "../../ir/util/landing-page.js";
