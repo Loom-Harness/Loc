@@ -18,6 +18,7 @@
 // it sends to, and a second round of a loop.
 
 import type { BoundedContextIR, CreateIR, ExprIR, WorkflowStmtIR } from "../types/loom-ir.js";
+import { projectionSourceAggregate } from "../util/projection-source.js";
 import { walkExprDeep, walkStmtExprsDeep, walkWorkflowStmtOwnExprsDeep } from "../util/walk.js";
 import { handlerFor } from "./command-bus.js";
 import { readsAcrossTenants } from "./cross-tenant-writes.js";
@@ -231,10 +232,10 @@ export function lateWidenedReads(
     },
     "projection-let": (s, before, at) => {
       const written = plain(s, before, at);
-      const q = at.ctx.projections.find((p) => p.name === s.projectionName)?.query;
-      const home = world.contexts.find((c) => c.aggregates.some((a) => a.name === q?.source));
-      if (q?.source && home && readsAcrossTenants(home, q.source, { own: [q] }))
-        read(q.source, written, at);
+      const p = at.ctx.projections.find((x) => x.name === s.projectionName);
+      const source = p && projectionSourceAggregate(p, at.ctx, world.contexts);
+      if (source && readsAcrossTenants(source.ctx, source.agg.name, { own: [p.query!] }))
+        read(source.agg.name, written, at);
       return written;
     },
     "factory-let": (s, before, at) => {
