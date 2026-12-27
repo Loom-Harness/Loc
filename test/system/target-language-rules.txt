@@ -69,7 +69,7 @@ nothing to write @ 14-apis-storage-resources-channels.md#per-aggregate-layout-sh
 nothing to write @ not built <= `Order.asOf(id, date)`.
 nothing to write @ 04-type-system.md#primitive-scalars <= `money` is a permanent alias of `decimal(19, 4)`; it is not the built-in `Money`, which differs by its capital letter.
 nothing to write @ 04-type-system.md#numeric-representation-rules <= A JSON number, and the stored value equals what the wire carries: a value is narrowed when it is written.
-run time @ not built <= Input beyond the declared scale or precision is refused with 422, never rounded.
+run time @ 04-type-system.md#exact-decimals--decimalp-s <= Input beyond the declared scale or precision is refused with 422, never rounded; a computed value is rounded half-even once, where it is stored or sent, and is a 422 when it does not fit.
 nothing to write @ 04-type-system.md#byte-strings--bytesmax-n <= Written like call arguments, positional or named, with fixed parameter names:
 loom.removed-union-bar @ 09-payloads-and-unions.md#anonymous-union--a-or-b <= Unions, spelled `or` everywhere (the `\|` spelling is removed), with a tagged `type` on the wire.
 loom.unhandled-result loom.union-return-match-nonexhaustive @ 09-payloads-and-unions.md#anonymous-union--a-or-b <= A result of `A or E` must be matched, and a non-exhaustive `return match` in an operation that returns a union is an error; an error arm answers with `fail`, and a returned `E` rolls the unit of work back.
@@ -195,7 +195,6 @@ loom.ui-listener-uncarried loom.ui-event-single-replica @ 15-ui-pages-structure.
 loom.cross-tenant-event-ui @ 15-ui-pages-structure.md#live-events--on-contextevent <= A ui may listen to a tenant-less event on a `delivery: broadcast` channel: one message reaches every signed-in browser, and a masked field on such an event is an error.
 nothing to write @ 13-workflows.md#delivery-retries-and-dead-letters <= A listener sees only the event's declared fields; there is no `EventMeta` in `version 1`.
 loom.mask-flow @ 07-invariants-derived-functions.md#mask-unless--field-read-redaction <= A masked state field folded from an unmasked event field is an error unless the applier writes the value as `exposed(…)`: a caller could rebuild the value from the event stream.
-loom.mask-flow @ 17-auth.md#mask-unless--field-read-redaction <= A capability `filter` or a policy rule reads such a field only through `exposed(…)`; otherwise it is a compile-time error.
 loom.field-mask-event-broker @ 07-invariants-derived-functions.md#mask-unless--field-read-redaction <= A masked event field on a channel a broker carries is an error unless every `emit` of the event writes it as `exposed(…)`: it would be published in clear, and the receiving deployable applies its own rules; delivery inside one deployable is unaffected.
 loom.mask-exposed @ 07-invariants-derived-functions.md#mask-unless--field-read-redaction <= `exposed(…)` accepts the one exit it is written at, and warns on every build.
 nothing to write @ 13-workflows.md#delivery-retries-and-dead-letters <= The built-in aggregate `DeadLetter`, read model-side with `DeadLetter.all()`, with automatic list, retry and discard routes (runtime infrastructure, section 3), all gated by ordinary `policy` (`read DeadLetter requires …`, `write DeadLetter requires …`).
@@ -230,6 +229,7 @@ loom.migration-projection-fill @ 10-repositories-and-queries.md#folded--keyed-by
 loom.event-stream-field-reserved @ 13-workflows.md#body-vocabulary <= `Account.events(id)` returns a typed union per event-sourced aggregate (`AccountEvent`, here `Deposited or Withdrawn`), flat on the wire like every union: each element carries the event's declared fields plus `occurredAt` and `version`, so an event such an aggregate folds may not declare a field of either name.
 loom.history-read-unpaged loom.instance-read-unpaged loom.projection-read-unpaged @ 13-workflows.md#body-vocabulary <= All list reads are paged: history returns `paged AuditEntry`, and `W.instances()` and `P.all()` are legal only in a handler returning `paged`.
 run time @ 07-invariants-derived-functions.md#mask-unless--field-read-redaction <= For a caller a mask hides a field from, selecting the field answers it masked, and filtering or ordering by it is refused with 403.
+loom.mask-flow @ 17-auth.md#mask-unless--field-read-redaction <= A capability `filter` or a policy rule reads such a field only through `exposed(…)`; otherwise it is a compile-time error.
 loom.workflow-send-outbox-unsupported @ 13-workflows.md#send <= To another deployable: refused.
 loom.query-send-cycle @ 13-workflows.md#send <= Query cycles between contexts: refused.
 nothing to write @ 10-repositories-and-queries.md#a-source-in-another-context <= The cross-deployable answer.

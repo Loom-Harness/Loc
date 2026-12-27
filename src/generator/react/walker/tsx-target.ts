@@ -21,9 +21,10 @@
 //   defaultInitFor    — walker/page-shell.ts:705-725 (zeroValueForType)
 // ---------------------------------------------------------------------------
 
-import { sizeOf } from "../../../ir/enrich/codec.js";
+import { sizeOf } from "../../../ir/util/codec.js";
 import { numericOpPlan } from "../../../ir/plan/numeric-op.js";
 import type { BinOp, ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
+import { exactOperandText } from "../../../util/exact-decimal.js";
 import { requireFrontendAxes } from "../../../util/frontend-axes.js";
 import { optionalChainedMemberRead } from "../../_frontend/optional-member.js";
 import { routeHookName } from "../../_frontend/routes-module.js";
@@ -118,7 +119,8 @@ function renderTsxMoneyArithmetic(
   if (method === undefined) return null;
   const plan = numericOpPlan(e);
   if (plan.kind !== "money") return null;
-  const side = (text: string, optional: boolean) => (optional ? `(${text}) ?? "NaN"` : text);
+  const side = (text: string, optional: boolean) =>
+    optional ? `(${text}) ?? "NaN"` : exactOperandText(text);
   return `Decimal.${method}(${side(left, plan.left.optional)}, ${side(right, plan.right.optional)})`;
 }
 

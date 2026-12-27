@@ -8,7 +8,7 @@
 // src/generator/react/api-builder.ts.
 // ---------------------------------------------------------------------------
 
-import { isNumberSized, sizeOf } from "../../ir/enrich/codec.js";
+import { isNumberSized, sizeOf } from "../../ir/util/codec.js";
 import type { FormTextKind } from "../../ir/plan/form-text.js";
 import { unionInstanceName } from "../../ir/stdlib/unions.js";
 import type { InvariantIR, OperationIR, TypeIR } from "../../ir/types/loom-ir.js";

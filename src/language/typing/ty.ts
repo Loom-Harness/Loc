@@ -82,7 +82,7 @@ export type UnknownCause =
   | "no-rule"
   /** A lambda typed without a context that gives its parameter a type. */
   | "contextual-lambda"
-  /** Operands outside every operator rule (`string * bool`, `money * money`). */
+  /** Operands outside every operator rule (`string * bool`, `money + decimal`). */
   | "ill-typed-operands"
   /** A self- or mutually-recursive binding. */
   | "cycle"

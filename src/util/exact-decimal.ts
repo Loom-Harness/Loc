@@ -68,3 +68,11 @@ export function exactDecimalText(t: {
 }): string {
   return t.precision === undefined ? "money" : `decimal(${t.precision}, ${t.scale})`;
 }
+
+/** A rendered operand of exact arithmetic: a numeric literal with more digits than a
+ *  JavaScript number holds is handed to decimal.js as text, every other one as it is. */
+export function exactOperandText(rendered: string): string {
+  if (!/^-?[0-9]+(\.[0-9]+)?$/.test(rendered)) return rendered;
+  const digits = rendered.replace(/[-.]/g, "").replace(/^0+/, "");
+  return digits.length > MAX_NUMBER_DIGITS ? `"${rendered}"` : rendered;
+}

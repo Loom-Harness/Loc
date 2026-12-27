@@ -172,6 +172,8 @@ import { portRowTypes } from "../../../generator/typescript/marked-rows.js";
 import {
   renderStoredNumbers,
   storedNumberFunctions,
+  tsDigits,
+  tsExact,
 } from "../../../generator/typescript/numeric-codec.js";
 import { renderReadRecorder } from "../../../generator/typescript/read-record.js";
 import {
@@ -3400,7 +3402,7 @@ export function renderLibSchemas(used: {
     '  if (whole.replace(/^0+/, "").length > precision - scale)',
     `    return money ? ${issue("money-range", "{}")} : ${issue("decimal-range", "{}")};`,
     `  if (fraction.replace(/0+$/, "").length > scale) return ${issue("decimal-scale", "{ scale }")};`,
-    "  return new Decimal(s);",
+    `  return ${tsExact(MONEY_SIZE, "find-param", "s")};`,
     "}",
     "",
     (used.text || used.number) && [
@@ -3424,7 +3426,7 @@ export function renderLibSchemas(used: {
       "  z",
       "    .number()",
       "    .openapi({ description: sized(precision, scale) })",
-      "    .transform((n: number, ctx: any) => readExact(new Decimal(n).toFixed(), precision, scale, false, ctx));",
+      `    .transform((n: number, ctx: any) => readExact(${tsDigits("n")}, precision, scale, false, ctx));`,
       "",
     ],
     used.member && [

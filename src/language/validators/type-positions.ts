@@ -153,9 +153,9 @@ export function checkDecimalSizes(model: Model, accept: ValidationAcceptor): voi
     if (typeof size !== "string") continue;
     accept(
       "error",
-      diagMessage(size === "bounds" ? "loom.decimal-size#bounds" : "loom.decimal-size", {
-        max: MAX_PRECISION,
-      }),
+      size === "bounds"
+        ? diagMessage("loom.decimal-size#bounds", { max: MAX_PRECISION })
+        : diagMessage("loom.decimal-size", {}),
       { node, code: "loom.decimal-size" },
     );
   }

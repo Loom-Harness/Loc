@@ -4,7 +4,12 @@
 import { describe, expect, it } from "vitest";
 import type { Model } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
-import { buildLoomModel, parseRawResult, parseString } from "../_helpers/index.js";
+import {
+  buildLoomModel,
+  generateSystemFiles,
+  parseRawResult,
+  parseString,
+} from "../_helpers/index.js";
 import { withPlurals } from "../_helpers/plurals.js";
 
 const model = (members: string) => `context C { aggregate Rate has crud {
@@ -112,5 +117,29 @@ describe("exact decimals mix with each other, not with a bare decimal", () => {
     const errors = await errorsOf(member);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain(why);
+  });
+});
+
+describe("a literal keeps its digits", () => {
+  it("beside an operator too, where it stays a plain number", async () => {
+    // Past 15 digits a JavaScript number would drop some.
+    const files = await generateSystemFiles(
+      withPlurals(`system S { subdomain D { context C has handlers {
+        aggregate Rate has crud {
+          fx: decimal(28, 10)
+          derived a: decimal(28, 10) = fx * 1.00000000000000001
+          derived b: decimal(28, 10) = 1.00000000000000001 * fx
+          derived c: decimal(28, 10) = fx / 1.5
+        }
+      } }
+        storage pg { type: postgres }
+        resource st { for: C, kind: state, use: pg }
+        deployable d { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
+      }`),
+    );
+    const rate = [...files].find(([path]) => path.endsWith("/rate.ts"))![1];
+    expect(rate).toContain('this._fx.times("1.00000000000000001")');
+    expect(rate).toContain('new Decimal("1.00000000000000001").times(this._fx)');
+    expect(rate).toContain("this._fx.div(1.5)");
   });
 });

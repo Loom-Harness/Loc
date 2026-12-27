@@ -9,7 +9,7 @@
 // body and the aggregate hook's body cannot drift.
 // ---------------------------------------------------------------------------
 
-import { sizeOf } from "../../ir/enrich/codec.js";
+import { sizeOf } from "../../ir/util/codec.js";
 import { PAGE_WINDOW } from "../../ir/plan/grid-read.js";
 import { PAGED_MAX_PAGE_SIZE } from "../../ir/stdlib/generics.js";
 import type { TypeIR } from "../../ir/types/loom-ir.js";

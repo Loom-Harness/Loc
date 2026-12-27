@@ -19,6 +19,14 @@ import { T } from "./ts-symbols.js";
 
 export const TS_NUMERIC: NumericTarget = {
   lang: "typescript",
+  // A type with a size of its own goes through `tsExact`.
+  money: {
+    "repo-read": (e) => tsExact(MONEY_SIZE, "repo-read", e),
+    "find-param": (e) => tsExact(MONEY_SIZE, "find-param", e),
+    "dto-map": (e) => tsExact(MONEY_SIZE, "dto-map", e),
+    "repo-write": (e) => tsExact(MONEY_SIZE, "repo-write", e),
+    "projection-read": (e) => tsExact(MONEY_SIZE, "projection-read", e),
+  },
   decimal: {
     // `numeric` (decimal) columns hydrate lossy through JS `number` by
     // design — money exists precisely for the case that can't afford this.
@@ -73,6 +81,9 @@ export function tsExact(size: DecimalSize, boundary: ExactBoundary, e: string): 
         : `${T.storedExact}(${e}, ${precision}, ${scale})`;
   }
 }
+
+/** The digits of a number or a `Decimal`, never in exponent form. */
+export const tsDigits = (e: string): string => `new ${T.Decimal}(${e}).toFixed()`;
 
 /** The functions of `kernel/stored-numbers.ts` that `module` imports. */
 export function storedNumberFunctions(module: string): string[] {
