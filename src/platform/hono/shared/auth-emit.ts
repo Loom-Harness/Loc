@@ -15,7 +15,9 @@ import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
+import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
+import { TS_MONEY_GRAMMAR } from "../../../generator/typescript/codec-spelling.js";
 import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
 import {
   authFile,
@@ -24,6 +26,7 @@ import {
   NODE_MODULES,
   obsModule,
 } from "../../../generator/typescript/layout.js";
+import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { readOnlyListType } from "../../../generator/typescript/render-expr.js";
 import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
@@ -1670,6 +1673,9 @@ function systemValueFor(f: FieldIR): string {
 // auth runtime beyond "validate a token"; the IdP owns everything else.
 // ---------------------------------------------------------------------------
 
+/** A money value that arrives as text or a number. */
+const moneyIn = (e: string): string => numericEncode(TS_NUMERIC, "money", "find-param", e);
+
 /** How node reads a claim of each shape: the value, or null when the token's
  *  does not have that shape.  A number may arrive as a numeric string and a
  *  `datetime` as epoch seconds; text is read only from text. */
@@ -1688,7 +1694,7 @@ const CLAIM_READERS = {
   }`,
   decimal: () => `(v: unknown) => claimNumber(v)`,
   money: () =>
-    `(v: unknown) => (claimNumber(v) === null ? null : new ${T.Decimal}(v as string | number))`,
+    `(v: unknown) => (claimNumber(v) === null ? null : ${moneyIn("v as string | number")})`,
   date: () => `(v: unknown) => claimDay(v)`,
   datetime: () => `(v: unknown) => {
     if (typeof v === "string") {
@@ -1818,7 +1824,7 @@ function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): str
       ? `
 /** A number, from a JSON number or a plain numeric string; else null. */
 function claimNumber(v: unknown): number | null {
-  const n = typeof v === "string" && /^[+-]?\\d+(\\.\\d+)?$/.test(v) ? Number(v) : v;
+  const n = typeof v === "string" && ${TS_MONEY_GRAMMAR}.test(v) ? Number(v) : v;
   return typeof n === "number" && Number.isFinite(n) ? n : null;
 }
 `
@@ -2530,7 +2536,7 @@ function stubValueForType(t: TypeIR): string {
         case "decimal":
           return "0";
         case "money":
-          return `new ${T.Decimal}(0)`;
+          return moneyIn("0");
         case "bool":
           return "false";
         case "datetime":
