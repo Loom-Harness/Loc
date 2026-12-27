@@ -14,7 +14,9 @@ import {
   memberAccess,
   namedType,
   nameRef,
+  param,
   primType,
+  query,
   queryHandler,
   returnStmt,
 } from "../../src/macros/api/index.js";
@@ -24,9 +26,9 @@ import { parseString } from "../_helpers/parse.js";
 
 loadStdlibMacros();
 
-/** A context macro that writes `handler`, after a lookup that settles which
+/** A context macro that writes `handler` and the record it takes, after a lookup that settles which
  *  built-ins the context uses. */
-const writes = (name: string, late: boolean, handler: () => unknown): MacroDefinition =>
+const writes = (name: string, late: boolean, handler: () => { name: string }): MacroDefinition =>
   ({
     name,
     target: "context",
@@ -34,21 +36,27 @@ const writes = (name: string, late: boolean, handler: () => unknown): MacroDefin
     late,
     expand: ({ target }: { target: BoundedContext }) => {
       contextMembers(target);
-      return [handler()];
+      const h = handler();
+      return [query(h.name, []), h];
     },
   }) as unknown as MacroDefinition;
+
+const takes = (record: string) => [param("q", namedType(record))];
 
 const read = (receiver: string, verb: string) =>
   letStmt("s", memberAccess(nameRef(receiver), verb, { call: true, args: [] }));
 
 const LATE_STATS = writes("loomTestLateStats", true, () =>
-  queryHandler("Backlog", [], namedType("QueueStats"), [
+  queryHandler("Backlog", takes("Backlog"), namedType("QueueStats"), [
     read("jobs", "stats"),
     returnStmt(nameRef("s")),
   ]),
 );
 const FIRST_AUDIT = writes("loomTestFirstAudit", false, () =>
-  queryHandler("Trail", [], primType("int"), [read("AuditEntries", "all"), returnStmt(intLit(1))]),
+  queryHandler("Trail", takes("Trail"), primType("int"), [
+    read("AuditEntries", "all"),
+    returnStmt(intLit(1)),
+  ]),
 );
 const MACROS = [LATE_STATS, FIRST_AUDIT];
 
