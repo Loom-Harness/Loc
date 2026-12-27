@@ -6,10 +6,8 @@
 import { describe, expect, it } from "vitest";
 import { renderPgStep } from "../../src/generator/sql-pg.js";
 import { recordChain } from "../_helpers/generate.js";
-import { withPlurals } from "../_helpers/plurals.js";
 
-const model = (order: string, { platform = "node", types = "", step = "" } = {}) =>
-  withPlurals(`
+const model = (order: string, { platform = "node", types = "", step = "" } = {}) => `
 system Shop { subdomain S { context C has handlers {
   ${types}
   aggregate Cust is optimisticallyConcurrent, has crud { name: string }
@@ -19,7 +17,7 @@ system Shop { subdomain S { context C has handlers {
   resource st { for: C, kind: state, use: primary }
   deployable d { platform: ${platform} contexts: [C] dataSources: [st] serves: A port: 4002 } }
 ${step}
-`);
+`;
 
 /** The SQL of the generation that takes `from` to `to`, a line per statement. */
 async function change(from: string, to: string): Promise<string[]> {
@@ -38,58 +36,58 @@ describe("a field that becomes a reference keeps its data", () => {
     "text to a reference": [
       model("cust: string"),
       model("cust: Cust id"),
-      ['ALTER TABLE "c"."orders" RENAME COLUMN "cust" TO "cust_id";'],
+      ['ALTER TABLE "c"."order" RENAME COLUMN "cust" TO "cust_id";'],
     ],
     "a reference to text": [
       model("cust: Cust id"),
       model("cust: string"),
-      ['ALTER TABLE "c"."orders" RENAME COLUMN "cust_id" TO "cust";'],
+      ['ALTER TABLE "c"."order" RENAME COLUMN "cust_id" TO "cust";'],
     ],
     "an unchecked reference to text": [
       model("cust: Cust id unchecked"),
       model("cust: string"),
-      ['ALTER TABLE "c"."orders" RENAME COLUMN "cust_id" TO "cust";'],
+      ['ALTER TABLE "c"."order" RENAME COLUMN "cust_id" TO "cust";'],
     ],
     "a guid to a reference": [
       model("cust: guid"),
       model("cust: Cust id"),
-      ['ALTER TABLE "c"."orders" RENAME COLUMN "cust" TO "cust_id";'],
+      ['ALTER TABLE "c"."order" RENAME COLUMN "cust" TO "cust_id";'],
     ],
     "in a value object": [
       model("deal: Deal", { types: "valueObject Deal { cust: string  n: int }" }),
       model("deal: Deal", { types: "valueObject Deal { cust: Cust id  n: int }" }),
-      ['ALTER TABLE "c"."orders" RENAME COLUMN "deal_cust" TO "deal_cust_id";'],
+      ['ALTER TABLE "c"."order" RENAME COLUMN "deal_cust" TO "deal_cust_id";'],
     ],
     "in a part": [
       model("contains lines: Line[]  entity Line { cust: string }"),
       model("contains lines: Line[]  entity Line { cust: Cust id }"),
-      ['ALTER TABLE "c"."lines" RENAME COLUMN "cust" TO "cust_id";'],
+      ['ALTER TABLE "c"."line" RENAME COLUMN "cust" TO "cust_id";'],
     ],
     "with a new name": [
       model("cust: string"),
       model("buyer: Cust id", { step: 'migration "buyer" { Order.cust -> buyer }' }),
-      ['ALTER TABLE "c"."orders" RENAME COLUMN "cust" TO "buyer_id";'],
+      ['ALTER TABLE "c"."order" RENAME COLUMN "cust" TO "buyer_id";'],
     ],
     "a reference to text with a new name": [
       model("cust: Cust id"),
       model("buyer: string", { step: 'migration "buyer" { Order.cust -> buyer }' }),
-      ['ALTER TABLE "c"."orders" RENAME COLUMN "cust_id" TO "buyer";'],
+      ['ALTER TABLE "c"."order" RENAME COLUMN "cust_id" TO "buyer";'],
     ],
     "with a new name, the old one taken by a text": [
       model("cust: Cust id"),
       model("cust: string?  buyer: Cust id?", {
         step: 'migration "buyer" { Order.cust -> buyer }',
       }),
-      ['ALTER TABLE "c"."orders" RENAME COLUMN "cust_id" TO "buyer_id";'],
-      ['ALTER TABLE "c"."orders" ADD COLUMN "cust" TEXT NULL;'],
+      ['ALTER TABLE "c"."order" RENAME COLUMN "cust_id" TO "buyer_id";'],
+      ['ALTER TABLE "c"."order" ADD COLUMN "cust" TEXT NULL;'],
     ],
     "a text with a new name, the old one taken by a reference": [
       model("cust: string"),
       model("cust: Cust id?  buyer: string?", {
         step: 'migration "buyer" { Order.cust -> buyer }',
       }),
-      ['ALTER TABLE "c"."orders" RENAME COLUMN "cust" TO "buyer";'],
-      ['ALTER TABLE "c"."orders" ADD COLUMN "cust_id" UUID NULL;'],
+      ['ALTER TABLE "c"."order" RENAME COLUMN "cust" TO "buyer";'],
+      ['ALTER TABLE "c"."order" ADD COLUMN "cust_id" UUID NULL;'],
     ],
     // The old column is still the model's, so nothing moves and nothing is lost.
     "a step whose old column a field of the model still has": [
@@ -98,22 +96,22 @@ describe("a field that becomes a reference keeps its data", () => {
         step: 'migration "buyer" { Order.cust -> buyer }',
       }),
       [],
-      ['ALTER TABLE "c"."orders" ADD COLUMN "buyer" TEXT NULL;'],
+      ['ALTER TABLE "c"."order" ADD COLUMN "buyer" TEXT NULL;'],
     ],
     "python to node": [
       model("cust: Cust id  payer: Cust id", { platform: "python" }),
       model("cust: Cust id  payer: Cust id"),
       [
-        'ALTER TABLE "c"."orders" RENAME COLUMN "cust" TO "cust_id";',
-        'ALTER TABLE "c"."orders" RENAME COLUMN "payer" TO "payer_id";',
+        'ALTER TABLE "c"."order" RENAME COLUMN "cust" TO "cust_id";',
+        'ALTER TABLE "c"."order" RENAME COLUMN "payer" TO "payer_id";',
       ],
     ],
     "node to python": [
       model("cust: Cust id  payer: Cust id"),
       model("cust: Cust id  payer: Cust id", { platform: "python" }),
       [
-        'ALTER TABLE "c"."orders" RENAME COLUMN "cust_id" TO "cust";',
-        'ALTER TABLE "c"."orders" RENAME COLUMN "payer_id" TO "payer";',
+        'ALTER TABLE "c"."order" RENAME COLUMN "cust_id" TO "cust";',
+        'ALTER TABLE "c"."order" RENAME COLUMN "payer_id" TO "payer";',
       ],
     ],
   };
