@@ -91,6 +91,9 @@ export async function runI18nExtract(
   console.log(`Extracted ${Object.keys(catalog).length} message(s) → ${relPath(target)}`);
 }
 
+/** The key of a named rule's message, `<Ctx>.<Type>.rule.<name>`. */
+const RULE_KEY = /\.rule\.[^.]+$/;
+
 const NO_STATE = { review: new Map<string, Record<string, ReviewEntry>>(), stale: new Map() };
 
 /** `ddd i18n init <file> <locale>` — scaffold a locale's files + the lock.
@@ -465,13 +468,33 @@ export async function runI18nStatus(
  *  translations with invalid ICU or a placeholder set / plural forms that do
  *  not match the source, untranslated keys, translations flagged for review,
  *  keys the source no longer emits and leftover in-band markers; plus source
- *  overrides the source no longer emits.  With `--strict`, any finding is a
+ *  overrides the source no longer emits.  It also lists the literals the app
+ *  shows and uses as values, which no catalog can translate; they are no
+ *  finding.  With `--strict`, any finding is a
  *  non-zero exit (so is a project with no locale files at all). */
 export async function runI18nCheck(
   file: string,
   options: DirOption & LocaleFilter & { strict?: boolean },
 ): Promise<void> {
-  const { catalog: source, tree, source: sourceLocale, optional } = await openTree(file, options);
+  const {
+    catalog: source,
+    tree,
+    source: sourceLocale,
+    optional,
+    untranslated: asWritten,
+  } = await openTree(file, options);
+  // Not a finding: the app compares or sends these words, so no translation
+  // could replace them.  The author sees which ones stay in the source language.
+  if (asWritten.length > 0) {
+    console.log(
+      `  ${asWritten.length} text(s) shown as written, because the app also uses the value:`,
+    );
+    for (const { text, name, where, at } of asWritten) {
+      console.log(
+        `      ${JSON.stringify(text)} in '${name}', ${where}${at ? ` (${at.file}:${at.line})` : ""}`,
+      );
+    }
+  }
   const overrides = joinCatalog(tree.overrides);
   const staleOverrides = Object.keys(overrides).filter((k) => !(k in source) && !optional.has(k));
   // The text an optional key's translation is checked against: its source
@@ -484,6 +507,14 @@ export async function runI18nCheck(
   const sourceHasIssues = Object.values(source).some(
     (m) => validateTranslation(m, m, sourceLocale).length > 0,
   );
+  // Not a finding: the text is only the rule's name, which says what holds.
+  const byName = Object.keys(source).filter((k) => RULE_KEY.test(k) && !(k in overrides));
+  if (byName.length > 0) {
+    console.log(
+      `  ${byName.length} rule(s) whose message is their name; say what is wrong in ${relPath(path.join(localesDir(file, options), sourceLocale))}/:`,
+    );
+    for (const k of byName.sort()) console.log(`      ${k}: ${JSON.stringify(source[k])}`);
+  }
   if (tree.locales.length === 0 && staleOverrides.length === 0 && !sourceHasIssues) {
     console.log("No locale files to check.");
     // A tree with neither translations nor source overrides verifies nothing,

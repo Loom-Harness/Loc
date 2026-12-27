@@ -1,0 +1,3 @@
+{
+  "test/behavioral/visitor-ui/visitor-ui.ddd :: ir-differs": {"n": 24, "why": "UI page-body builder calls (Stack / Text / Heading / QueryView / Loader / Alert / CreateForm / DestroyForm / Note / Field / Button / Chart) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"}
+}

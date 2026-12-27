@@ -109,6 +109,8 @@ export const CHROME_MESSAGES: Record<string, string> = {
   [chromeKey("selectPlaceholder")]: "Select…",
   // What a form shows when its submit got no answer from the server.
   [chromeKey("unreachable")]: "Could not reach the server. Try again.",
+  // The button beside a failed read (`READ_FAILURE_CHROME`).
+  [chromeKey("tryAgain")]: "Try again",
   // Emitter-built chrome — user-visible English constructed in the WALKER (not
   // in a pack template), so neither the extraction pass nor the pack-chrome
   // `.hbs` slice ever saw it.
@@ -441,6 +443,9 @@ export interface FormSentenceScope {
    *  correlation id and a reload action), so {@link CRASH_PANEL_CHROME} belongs
    *  in the catalog. */
   readonly crashPanel?: boolean;
+  /** The rendering frontend offers to repeat a failed session probe or picker
+   *  read, so {@link READ_FAILURE_CHROME} belongs in the catalog. */
+  readonly readFailures?: boolean;
   /** The rendering frontend words the codes only live targets know, so
    *  {@link LIVE_WIRE_ERROR_MESSAGES} belongs in the catalog. */
   readonly liveProblems?: boolean;
@@ -513,6 +518,13 @@ export function operationToastName(sentences: readonly string[] | undefined, op:
   return sentences?.includes("operationDone")
     ? "operationDone"
     : sentenceChromeName("operationSucceeded", op);
+}
+
+/** The chrome name of the toast after a workflow form, by the same rule. */
+export function workflowToastName(sentences: readonly string[] | undefined, wf: string): string {
+  return sentences?.includes("operationDone")
+    ? "operationDone"
+    : sentenceChromeName("completed", wf);
 }
 
 /** The chrome name of the reason on a disabled `when`-gated trigger. */
@@ -619,8 +631,11 @@ export function sentenceChromeNamesForUi(ui: UiIR, scope?: FormSentenceScope): s
         const runs = ofName(e, "runs");
         const wf = workflows.get(runs ?? "");
         if (wf) collectFormLeaves(wf.params, vos, leaves);
-        if (runs && wants("completed") && !hasCustomSubmit(e))
-          names.add(sentenceChromeName("completed", runs));
+        if (runs && !hasCustomSubmit(e)) {
+          // Both, when a system renders the ui through packs that differ.
+          if (wants("completed")) names.add(sentenceChromeName("completed", runs));
+          if (wants("operationDone")) names.add("operationDone");
+        }
       }
     });
   const visitStmt = (stmt: StmtIR) =>
@@ -756,6 +771,12 @@ export const APP_SHELL_CHROME: Record<string, string> = {
 export const CRASH_PANEL_CHROME: Record<string, string> = {
   [chromeKey("reload")]: "Reload",
   [chromeKey("crashReference")]: "Reference",
+};
+
+/** What a failed read adds to the `unreachable` sentence: the button that asks
+ *  again. */
+const READ_FAILURE_CHROME: Record<string, string> = {
+  [chromeKey("tryAgain")]: "Try again",
 };
 
 /** Chrome a FORM renders — currently the id/enum picker's "Select…".
@@ -936,6 +957,7 @@ export function chromeMergedWhenEnabled(
   if (scope?.sessionView) Object.assign(out, SESSION_VIEW_CHROME);
   if (scope?.signInNotice) Object.assign(out, SIGN_IN_NOTICE_CHROME);
   if (scope?.crashPanel) Object.assign(out, CRASH_PANEL_CHROME);
+  if (scope?.readFailures) Object.assign(out, READ_FAILURE_CHROME);
   if (scope?.liveProblems) Object.assign(out, LIVE_WIRE_ERROR_MESSAGES);
   if (ui && uiUsesProvenanceInfo(ui)) Object.assign(out, PROVENANCE_CHROME);
   if (ui) {

@@ -423,6 +423,7 @@ export type ExprIR =
         kind: "modelText";
         key: string;
         defaultText: string;
+        values?: { name: string; expr: ExprIR }[]; // its `{name}` holes (`_walker/screen-texts.ts`)
       }
     /**
      * Predicate-arms expression — first arm whose

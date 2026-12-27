@@ -42,18 +42,18 @@ describe("WorkflowForm run button", () => {
     const files = await generateSystemFiles(
       forReferencePair(SRC(`Stack { Heading { "Place" }, WorkflowForm { runs: PlaceOrder } }`)),
     );
-    expect(page(files)).toContain(`t("Sales.PlaceOrder.op.run", "Run")`);
+    expect(page(files)).toContain(`t("Sales.PlaceOrder.op.run", "Place Order")`);
     const catalog = JSON.parse(
       [...files].find(([p]) => p.endsWith("locales/en.json"))![1],
     ) as Record<string, string>;
-    expect(catalog["Sales.PlaceOrder.op.run"]).toBe("Run");
+    expect(catalog["Sales.PlaceOrder.op.run"]).toBe("Place Order");
   });
 
-  it("keeps the literal `Run` when nothing in the app is translatable", async () => {
+  it("names the workflow literally when nothing in the app is translatable", async () => {
     const files = await generateSystemFiles(
       forReferencePair(SRC(`WorkflowForm { runs: PlaceOrder }`)),
     );
-    expect(page(files)).toContain(">Run<");
+    expect(page(files)).toContain(">Place Order<");
     expect(page(files)).not.toContain("op.run");
   });
 });
@@ -78,8 +78,10 @@ describe("WorkflowForm run button on every JSX-family frontend", () => {
       );
       const pages = [...files].filter(([p]) => p.startsWith("web/") && file.test(p));
       expect(pages.length, `no ${file} under web/`).toBeGreaterThan(0);
-      expect(pages.map(([, c]) => c).join("\n")).toMatch(
-        /\bt\("Sales\.PlaceOrder\.op\.run", "Run"\)/,
+      // A frozen frontend keeps the word it was frozen with.
+      const label = framework === "react" ? "Place Order" : "Run";
+      expect(pages.map(([, c]) => c).join("\n")).toContain(
+        `t("Sales.PlaceOrder.op.run", "${label}")`,
       );
     });
   }

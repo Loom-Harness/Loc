@@ -39,6 +39,7 @@ import {
   operationToastName,
   opGateReasonName,
   sentenceChromeName,
+  workflowToastName,
 } from "../i18n-chrome.js";
 import {
   localizedNamedAttr,
@@ -54,9 +55,11 @@ import {
   formFieldModelTextTokens,
   opModelText,
   paramLabelOwner,
+  workflowRunDefault,
   workflowRunModelText,
 } from "../model-text-sites.js";
 import { opGateFor, opRequiresClientGate } from "../op-gate.js";
+import { isReferencePair } from "../reference-pair.js";
 import { renderFormField } from "../render-form-field.js";
 import {
   addImport,
@@ -78,7 +81,6 @@ import {
   emitStmt,
   extendLambdaParams,
   handlerLocal,
-  isReferencePair,
   propagateChildFlags,
   testidAttr,
   walk,
@@ -591,6 +593,13 @@ function blanksEnums(ctx: WalkContext): boolean {
   return isReferencePair(ctx);
 }
 
+const PICKER_FAILURE_TAG = "<ReadFailure ";
+
+/** A picker whose options did not load has nothing to pick, and says why. */
+function pickerFailure(read: string, testId: string): string {
+  return `{ ${read}.isError && (${PICKER_FAILURE_TAG}error={${read}.error} onRetry={() => { void ${read}.refetch(); }} className="text-sm text-destructive" testid="${testId}-failure" />) }`;
+}
+
 function prepareFormFields(
   ctx: WalkContext,
   fields: { name: string; type: TypeIR }[],
@@ -698,8 +707,12 @@ function prepareFormFields(
     arrayInput: arrayInputRendererFor(ctx.target.framework),
     rowBinding: rowBinderFor(ctx.target.framework),
     formControl: ctx.pack.manifest.formControl,
+    ...(isReferencePair(ctx) ? { optionsFailure: pickerFailure } : {}),
   };
   const fieldHtmls = fieldVMs.map((vm) => renderFormField(vm, ctx.pack, fieldChrome));
+  if (fieldHtmls.some((h) => h.includes(PICKER_FAILURE_TAG))) {
+    addImport(ctx, "../lib/read-failure", "ReadFailure");
+  }
   if (fieldHtmls.some((h) => h.includes(`${FIELD_ERROR_TEXT}(`))) {
     addImport(ctx, "../lib/field-error", FIELD_ERROR_TEXT);
   }
@@ -1065,11 +1078,16 @@ function emitFormRuns(
       : "await run.mutateAsync(values);",
     successMessage:
       onSubmitJs === null
-        ? localizedPageChromeValue(ctx, sentenceChromeName("completed", workflow.name))
+        ? localizedPageChromeValue(
+            ctx,
+            workflowToastName(ctx.pack.manifest.sentenceChrome, workflow.name),
+          )
         : "",
     redirectStmt,
     submitPendingExpr: "run.isPending",
-    submitLabel: workflowRunModelText(ctx, home, workflow.name) ?? "Run",
+    submitLabel:
+      workflowRunModelText(ctx, home, workflow.name) ??
+      workflowRunDefault(workflow.name, isReferencePair(ctx)),
   });
 }
 

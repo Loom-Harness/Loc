@@ -96,7 +96,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // variant arm carries `ok` only when it is the `Ok` arm of an operation that
   // answers nothing.  A value object's `call` and an `object` carry `withCopy`
   // only where the author wrote `x with { … }`, which a frozen target refuses.
-  "expr.ts": 50,
+  // `modelText.values`: only a text built around data has placeholders.
+  "expr.ts": 51,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`

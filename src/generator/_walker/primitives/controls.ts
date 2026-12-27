@@ -15,6 +15,7 @@ import { lookupBuiltinIcon } from "../icons.js";
 import { actionButtonLabel } from "../model-text-sites.js";
 import { opGateFor, opRequiresClientGate } from "../op-gate.js";
 import { queryShape } from "../paged-query.js";
+import { isReferencePair } from "../reference-pair.js";
 import { addImport, renderPrimitive } from "../render-primitive.js";
 import {
   actionRefArg,
@@ -33,7 +34,6 @@ import {
   enterScope,
   extendLambdaParams,
   handlerLocal,
-  isReferencePair,
   navArgValue,
   navAttrFragment,
   propagateChildFlags,
@@ -739,7 +739,11 @@ export function emitQueryView(
   const forbiddenJsx = showsForbidden
     ? asBranchExpr(walkBranch(forbidden, ctx, depth, nothing), ctx)
     : undefined;
-  if (forbidden) noteAccessErrorType(ctx, addImport);
+  // A one-record read of a row that is not there answers 404, a failure to the
+  // query library: `empty:` is what the author wrote for it.  A view with no
+  // `empty:` arm keeps showing `error:`.
+  const missingShowsEmpty = single && empty !== undefined && isReferencePair(ctx);
+  if (forbidden || missingShowsEmpty) noteAccessErrorType(ctx, addImport);
   const emptyJsx = asBranchExpr(walkBranch(empty, ctx, depth, nothing), ctx);
 
   // `data:` branch supports the lambda-binding form `rows => …`.
@@ -879,6 +883,7 @@ export function emitQueryView(
     loadingJsx,
     errorJsx,
     hasForbidden: forbidden !== undefined,
+    missingShowsEmpty,
     forbiddenJsx,
     emptyJsx,
     dataJsx,

@@ -92,7 +92,12 @@ const react = (pack: string): Cell => ({
   page: JSX,
   tableRow: ["<ActivateCustomerRowAction id={row.id} />"],
   // The `then:` effect is page code, so it rides in as a callback.
-  forItem: ['<ActivateCustomerRowAction id={o.id} onDone={() => { toast("activated"); }} />'],
+  // On the reference pack the toast's text is a catalog message.
+  forItem: [
+    pack === "shadcn"
+      ? /<ActivateCustomerRowAction id=\{o\.id\} onDone=\{\(\) => \{ toast\(t\("[\w.]+", "activated"\)\); \}\} \/>/
+      : '<ActivateCustomerRowAction id={o.id} onDone={() => { toast("activated"); }} />',
+  ],
   wiring: [
     /function ActivateCustomerRowAction\(\{ id, testid, onDone \}/,
     "useActivateCustomer(id)",

@@ -212,6 +212,9 @@ export interface SortableHeaderSpec {
   sortKey: StateRef;
   /** Page-state field holding the active direction (`"asc"` / `"desc"`). */
   sortDir: StateRef;
+  /** The header cell states the order itself (`aria-sort`), so the arrow is kept
+   *  out of the button's name. */
+  quietArrow?: boolean;
 }
 
 /** What a target needs to sort a `Table`'s rows client-side (the
@@ -407,6 +410,9 @@ export interface ChartDataSpec {
   rowsExpr: string;
   /** Row field the category axis keys on (`x: r => r.status` → `"status"`). */
   dataKey: string;
+  /** Wraps a row's category value in the text the axis shows for it (the live
+   *  frontend's enum labels); absent, the value stands as it is. */
+  labelOf?: (value: string) => string;
   /** Row field the series plots (`y: r => r.revenue` → `"revenue"`). */
   seriesField: string;
 }
