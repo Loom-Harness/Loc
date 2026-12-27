@@ -421,7 +421,8 @@ function renderInTenant(plan: CallersPlan): string[] {
           '  if (state !== "open") {',
           `    if (state === "closed") ${renderHonoStoreLogCall("orgClosedDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
           `    else ${renderHonoStoreLogCall("orgUnknownDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
-          `    throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered");`,
+          // The refusal names the tenant: the delivery relay parks under it.
+          `    throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered", target, state);`,
           "  }",
         ]
       : []),

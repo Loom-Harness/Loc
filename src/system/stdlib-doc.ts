@@ -283,7 +283,7 @@ export function renderStdlibMarkdown(): string {
     "{ read X requires … }` opens its list and by-id reads, `policy { write X requires",
     "… }` its operations, whatever the system's `enforcement:`.  Under a tenancy it is",
     "tenant-owned: a caller sees the rows of the tenant it operates in.  It is served",
-    "when its context is, read in a handler through its repository, and rendered on",
+    "when its context is, read in a handler through its name, and rendered on",
     "`platform: node`; a frozen backend refuses a model that names it",
     "(`loom.target-frozen-unsupported`).",
     "",
@@ -292,7 +292,7 @@ export function renderStdlibMarkdown(): string {
     out.push(`### \`${b.name}\``);
     out.push("");
     out.push(
-      `Seen by ${b.seenBy}; read through \`${b.name === "DeadLetter" ? b.name : b.repository}\`, answered as \`${b.response}\`.`,
+      `Seen by ${b.seenBy}; read through \`${b.name}\`, answered as \`${b.response}\`.`,
       "",
       "| Field | Type | |",
       "|---|---|---|",

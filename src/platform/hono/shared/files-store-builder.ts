@@ -34,7 +34,7 @@ import {
   aggregateShownRef,
   aggregateWireRef,
 } from "../../../generator/typescript/aggregate-wire-names.js";
-import { FILE_KEY_DIGEST_TS, memberNames } from "../../../generator/typescript/file-keys.js";
+import { fileKeyDigest, memberNames } from "../../../generator/typescript/file-keys.js";
 import {
   aggregateWireModule,
   barrel,
@@ -356,7 +356,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       tsImportSlot(NODE_MODULES.errors),
       tsImportSlot(NODE_MODULES.wire),
       "",
-      ...FILE_KEY_DIGEST_TS,
+      ...fileKeyDigest("createHash"),
       "",
       "/** The two shapes a stored key has: minted here, or a bare uuid. */",
       "const KEY_SHAPE =",

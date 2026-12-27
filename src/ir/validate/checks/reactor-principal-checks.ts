@@ -47,7 +47,10 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { membershipEraseWorkflow } from "../../../util/principal.js";
+import {
+  membershipEraseInTenantWorkflow,
+  membershipEraseWorkflow,
+} from "../../../util/principal.js";
 import {
   isLivePlatform,
   liveHostedContexts,
@@ -278,7 +281,11 @@ export function validateReactorGates(
       ): void => {
         if (reported.has(where)) return;
         reported.add(where);
-        if (membership && wf.name === membershipEraseWorkflow(membership)) {
+        if (
+          membership &&
+          (wf.name === membershipEraseWorkflow(membership) ||
+            wf.name === membershipEraseInTenantWorkflow(membership))
+        ) {
           diags.push({
             severity: "error",
             code: "loom.tenant-membership-erase-gate",

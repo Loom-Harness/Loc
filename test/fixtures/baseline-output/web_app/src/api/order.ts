@@ -105,7 +105,7 @@ export function useCreateOrder() {
       const response = await api.post(`/orders`, input);
       return z.object({ id: z.string() }).parse(response);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["orders"] }),
+    onSuccess: () => void queryClient.invalidateQueries(),
   });
 }
 
@@ -115,7 +115,7 @@ export function useDeleteOrder() {
     mutationFn: async (id: string) => {
       await api.delete(`/orders/${pathSegment(id)}`);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["orders"] }),
+    onSuccess: () => void queryClient.invalidateQueries(),
   });
 }
 
@@ -125,10 +125,7 @@ export function useAddLine(id: string) {
     mutationFn: async (input: AddLineRequest) => {
       await api.post(`/orders/${pathSegment(id)}/add_line`, input);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["orders", id] });
-      queryClient.invalidateQueries({ queryKey: ["orders"] });
-    },
+    onSuccess: () => void queryClient.invalidateQueries(),
   });
 }
 
@@ -138,10 +135,7 @@ export function useConfirmOrder(id: string) {
     mutationFn: async (input: ConfirmOrderRequest) => {
       await api.post(`/orders/${pathSegment(id)}/confirm`, input);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["orders", id] });
-      queryClient.invalidateQueries({ queryKey: ["orders"] });
-    },
+    onSuccess: () => void queryClient.invalidateQueries(),
   });
 }
 
@@ -152,9 +146,6 @@ export function useUpdateOrder(id: string) {
       const loaded = queryClient.getQueryData<OrderResponse>(["orders", id]);
       await api.post(`/orders/${pathSegment(id)}/update`, input, ifMatch(loaded?.rowVersion));
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["orders", id] });
-      queryClient.invalidateQueries({ queryKey: ["orders"] });
-    },
+    onSuccess: () => void queryClient.invalidateQueries(),
   });
 }
