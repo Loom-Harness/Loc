@@ -42,7 +42,9 @@ system MaskReads {
         employee: Employee id
         total: int mask unless currentUser.role == hr
         count: int
+        fees: money mask unless currentUser.role == hr
         on(p: Paid) {
+          fees := fees + money("2.5")
           total := total + p.amount
           count := count + 1
         }
@@ -67,6 +69,12 @@ system MaskReads {
         let found = Employee.all(Named(q.name))
         return q.all ? found : found.take(1)
       }
+      // `exposed(…)` answers the value itself, to a caller the mask refuses too.
+      query FeesTwice { employee: Employee id }
+      queryHandler FeesTwice(q: FeesTwice): money {
+        let row = Payments.get(q.employee)
+        return exposed(row.fees + row.fees)
+      }
       query OnePayment { employee: Employee id }
       queryHandler OnePayment(q: OnePayment): Payments {
         let row = Payments.get(q.employee)
@@ -77,6 +85,7 @@ system MaskReads {
   api PeopleApi has routes(of: People) {
     route GET "/all-payments" send Staff.AllPayments
     route GET "/some-employees" send Staff.SomeEmployees
+    route GET "/fees-twice/{employee}" send Staff.FeesTwice
     route GET "/one-payment/{employee}" send Staff.OnePayment
   }
   storage primary { type: postgres }
@@ -117,6 +126,7 @@ system MaskReads {
     expect(PeopleApi.someEmployees(name: "Ada", all: true).first().salary).not.toBeNull()
     expect(PeopleApi.allPayments().items.first().total).toBe(40)
     expect(PeopleApi.onePayment(employee: e.id).total).toBe(40)
+    expect(PeopleApi.feesTwice(employee: e.id)).toBe("5.0000")
 
     as { id: "s", role: "staff" }
     let theirs = PeopleApi.getEmployeeById(id: e.id)
@@ -139,6 +149,8 @@ system MaskReads {
     expect(PeopleApi.someEmployees(name: "Ada", all: false).first().salary).toBeNull()
     expect(PeopleApi.allPayments().items.first().total).toBeNull()
     expect(PeopleApi.onePayment(employee: e.id).total).toBeNull()
+    expect(PeopleApi.onePayment(employee: e.id).fees).toBeNull()
+    expect(PeopleApi.feesTwice(employee: e.id)).toBe("5.0000")
 
     // The redaction copies the row: the stored value is intact.
     as { id: "h", role: "hr" }

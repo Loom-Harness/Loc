@@ -41,7 +41,8 @@ import {
   refusalAnswers,
 } from "../handler-answer.js";
 import { handlerAnnouncer } from "../handler-history.js";
-import { answeredSend, readsLocal, rowReads, sentLocal } from "../handler-reads.js";
+import { answeredSend, rowReads, sentLocal } from "../handler-reads.js";
+import { readsLocal } from "../read-locals.js";
 import { answersReferencedDelete } from "../referenced-delete.js";
 import {
   bodySends,
