@@ -33,6 +33,20 @@ export function withoutRefusedThemeTokens(source: string, design: string): strin
 
 const FIXTURE = readFileSync("test/behavioral/form-spec-ui.ddd", "utf8");
 
+/** The fixture for a frozen design, which renders no page that calls an api. */
+const STATIC_FIXTURE = FIXTURE.replace(
+  / {2}ui WebApp has [\s\S]*?\n {2}\}\n/,
+  `  ui WebApp {
+    __FRAMEWORK__
+    page Home {
+      route: "/"
+      state { name: string = "" }
+      body: Card { "Theme", Field { "Name", bind: name }, Button { "Save", emphasis: "primary" } }
+    }
+  }
+`,
+).replace(" { CoverApi: api }", "");
+
 const FORMAT_FRAMEWORK: Record<string, string> = {
   tsx: "react",
   vue: "vue",
@@ -70,14 +84,18 @@ export function themeCases(): ThemeCase[] {
 export function themedFixture(c: ThemeCase, theme: Partial<Record<ThemeToken, string>>): string {
   let src: string;
   if (c.framework === "phoenixLiveView") {
-    src = FIXTURE.replace("    __FRAMEWORK__\n", "")
+    src = STATIC_FIXTURE.replace("    __FRAMEWORK__\n", "")
       .replace(
         "    platform: node\n",
-        `    platform: elixir\n    ui: WebApp { CoverApi: api }\n    design: ${c.pack}\n`,
+        `    platform: elixir\n    ui: WebApp\n    design: ${c.pack}\n`,
       )
       .replace(/ {2}deployable webApp \{[\s\S]*?\n {2}\}\n/, "");
   } else {
-    src = applyFrontend(FIXTURE, c.framework, c.pack || undefined);
+    src = applyFrontend(
+      c.design === "shadcn" ? FIXTURE : STATIC_FIXTURE,
+      c.framework,
+      c.pack || undefined,
+    );
   }
   const block = Object.entries(theme)
     .map(([k, v]) => `    ${k}: "${v}"`)

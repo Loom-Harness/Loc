@@ -82,13 +82,13 @@ test("mantine@v9 preview boots without runtime errors", async ({ page }) => {
     await expect(page.getByTestId("preview-region")).toBeVisible();
   const iframe = page.frameLocator('[data-testid="preview-iframe"]');
 
-  // First content render — wait for the scaffold Home dashboard's "Welcome"
-  // heading (`scaffoldHome`, pack-independent).  The earlier `/Catalog/`-style
+  // First content render — wait for the storybook's own
+  // heading.  The earlier `/Catalog/`-style
   // matcher targeted an aggregate's nav link, which the drawer-based packs
   // (mui/shadcn/chakra) keep in a collapsed sidebar — present in the DOM but
   // not visible — so it timed out despite a fully-rendered landing page.
   try {
-    await expect(iframe.getByText(/Welcome/i).first()).toBeVisible({
+    await expect(iframe.getByText("Loom UI Storybook").first()).toBeVisible({
       timeout: 60_000,
     });
   } catch (e) {

@@ -64,11 +64,6 @@ The macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), registered 
 | `pages` | `ui` | `of:` (a list of apis) | List / New / Detail pages per routed aggregate (one `area` each), the start form and instance pages per workflow, the ui's `frame:` |
 | `home` | `ui` | (none) | the Home page at `/`, and WorkflowsIndex when a page starts a workflow |
 | `sharing` | `aggregate` | `partners?: Aggregate` | the share aggregate, its events and policies (needs a tenancy) |
-| `scaffold` (frozen uis only, with the four below) | `ui` | `subdomains:`, `contexts:`, `aggregates:`, `workflows:` (all ref-lists) | Home / WorkflowsIndex singletons + delegates to the composers below |
-| `scaffoldSubdomain` | `ui` | `of: Subdomain` | one `scaffoldContext` per context in the subdomain |
-| `scaffoldContext` | `ui` | `of: BoundedContext` | one `scaffoldAggregate` / `scaffoldWorkflow` per member |
-| `scaffoldAggregate` | `ui` | `of: Aggregate` | List / New / Detail pages for the aggregate (one `area`) |
-| `scaffoldWorkflow` | `ui` | `of: Workflow` | the workflow Form page, plus read-only instance pages when the workflow is observable |
 
 `scaffoldView` is **gone** — it was removed with the `view` declaration (replaced by `projection`; see [Projections](10-repositories-and-queries.md#projection--the-read-model)).
 
@@ -244,69 +239,13 @@ ui WebApp has pages(of: [SalesApi]), home { }
 const orders = useOrderList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
 ```
 
-An api with explicit routes gives only the workflow pages it lists. `home` reads the pages the ui has, so it stays the same when `pages` is unfolded. On React with `shadcn` these are the only macros that build pages: `has scaffold(…)` is `loom.removed-scaffold`, and its quick fix writes the new line.
+An api with explicit routes gives only the workflow pages it lists. `home` reads the pages the ui has, so it stays the same when `pages` is unfolded. `has scaffold(…)` is `loom.removed-scaffold`, and its quick fix writes the new line. A frozen ui renders no api call and refuses both macros (`loom.target-frozen-unsupported`).
 
-## `scaffold` family — frozen uis
+The WorkflowsIndex page appears only when the ui has a page that starts a workflow, and Home gets a `Stat` tile per total of each aggregate whose context also carries `dashboard`. An `abstract aggregate` base gets no pages (it owns no table or routes; its concrete subtypes do), and a workflow only an event starts gets no form.
 
-A ui a frozen target renders calls no api, so it keeps the macros that build pages from the domain. The UI scaffold family synthesises pages from a domain. It is composable end to end: the top-level `scaffold` (target `ui`) fans out to per-element composers, which fan out to leaves. `scaffoldAggregate` / `scaffoldWorkflow` are the **leaves**; everything above delegates via `invokeMacro`. An `abstract aggregate` base is skipped by the leaf (it owns no table/routes — only its concrete `extends` subtypes get pages), and a workflow that is event-triggered-only gets no form page (it has no command route to bind).
+The pages carry their full bodies, so `unfold` ejects real, editable `.ddd`. A page you write under the same name replaces the generated one, Home included. See [UI pages](15-ui-pages-structure.md) for the page DSL.
 
-Unfold is **one level only** — `scaffold(subdomains: [Sales])` does not flatten to pages; it reveals the next composer down plus the singleton pages emitted directly. Drill into a single `scaffoldAggregate` to materialise just its pages as source while leaving the rest of the UI under the macro.
-
-::: tabs macro
-== written
-```ddd
-ui WebApp has scaffold(subdomains: [Sales]) { }
-```
-== expanded (one unfold level)
-```ddd
-ui WebApp has scaffoldSubdomain(of: Sales) {
-  page Home {                                  // ← singleton, emitted directly
-    route: "/"
-    body: Stack(
-      Heading("Welcome", level: 2),
-      Text("Pick a section from the sidebar to start, or jump straight in below."),
-      Stack(
-        Card(
-          Heading("3 aggregates", level: 4),
-          Text("Manage records of each kind from the sidebar.")
-        )
-      ),
-      testid: "home"
-    )
-  }
-}
-```
-::: end
-
-The WorkflowsIndex singleton appears only when at least one command-surfaced workflow exists, and Home's KPI row grows a `Stat` tile per aggregate whose context also carries `dashboard`.
-
-Generating the full system materialises the leaf pages — a Home plus per-aggregate `list` / `new` / `detail` (a `detail`-only pair when the aggregate has no create):
-
-::: tabs frontend
-== react
-```
-web_app/src/pages/home.tsx
-web_app/src/pages/products/list.tsx     ← useProductList(), Table, "New product" button, pager
-web_app/src/pages/products/new.tsx
-web_app/src/pages/products/detail.tsx
-```
-```tsx
-// pages/products/list.tsx (excerpt) — the List page binds the aggregate's paged findAll hook
-export default function ProductList() {
-  const products = useProductList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
-  return (
-    <Stack data-testid="products-list">
-      {/* breadcrumbs, title, "New product" → navigate("/products/new") */}
-      {/* loading skeletons, error alert, empty state, then a <Table> of rows + pager */}
-    </Stack>
-  );
-}
-```
-::: end
-
-The synthesised pages carry their **full** walker-stdlib body (not a placeholder), so `unfold` ejects real, editable `.ddd`. A page's *kind* is derived on demand from its role-scoped name + area — there is no stamped `origin`. Override-by-name lets you replace any scaffolded page (Home included) by writing one with the same name explicitly. See [UI pages](15-ui-pages-structure.md) for the page DSL the scaffolds emit.
-
-## `scaffold` family — application & transport
+## Handler and route macros
 
 The same "one macro emits, its pair binds to it" split covers the handler and route layers, so a route can never target a handler the macro didn't emit.
 
@@ -558,16 +497,15 @@ Every macro diagnostic is raised by the expander in phase ②, so it points at y
 | `loom.scaffold-unexpanded` | an unresolved scaffold primitive survives into IR validation |
 
 ```ddd
-aggregate A has scaffold { name: string }
-// error: Macro 'scaffold' targets 'ui' but was invoked on a 'aggregate'.  [loom.macro-target-mismatch]
+aggregate A has pages { name: string }
+// error: Macro 'pages' targets 'ui' but was invoked on a 'aggregate'.  [loom.macro-target-mismatch]
 
 aggregate A has crud(foo: true) { name: string }
 // error: Unknown argument 'foo' for macro 'crud'.  Declared parameters: updateOnly.
 //                                                          [loom.macro-arg-unknown]
 
-ui W has scaffoldAggregate(of: Nope) { }
-// error: Macro 'scaffoldAggregate' requires argument 'of' (kind=ref).   [loom.macro-arg-missing]
-// error: Argument 'of' to macro 'scaffoldAggregate' references unknown Aggregate 'Nope'.
+ui W has pages(of: [NopeApi]) { }
+// error: Argument 'of' to macro 'pages' references unknown Api 'NopeApi'.
 //                                                          [loom.macro-arg-unresolved-ref]
 ```
 

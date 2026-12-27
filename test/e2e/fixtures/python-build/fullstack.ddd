@@ -13,7 +13,7 @@ system PyFullstack {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  ui WebApp has pages(of: [SalesApi]), home { }
 
   api SalesApi has routes(of: Sales)
 
@@ -22,7 +22,7 @@ system PyFullstack {
 
   deployable app {
     platform: python
-    design: mantine
+    design: shadcn
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi

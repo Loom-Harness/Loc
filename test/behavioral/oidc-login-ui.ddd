@@ -26,7 +26,7 @@ system OidcLoginUi {
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource customerState { for: Customers, kind: state, use: primary }
-  ui Shop has scaffold(subdomains: [Sales], api: [SalesApi]) { __FRAMEWORK__ }
+  ui Shop has pages(of: [SalesApi]), home { __FRAMEWORK__ }
   deployable api {
     platform: node
     contexts: [Customers]
