@@ -25,6 +25,7 @@ interface Shape {
 const model = ({ members = "", line = "", ctx = "", caps = "" }: Shape) => `system S {
   roles { hr staff }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core { context Work has handlers {
     aggregate Boss { name: string }
     aggregate P is ${caps}optimisticallyConcurrent, has crud {
