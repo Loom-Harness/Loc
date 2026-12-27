@@ -15,8 +15,17 @@ const grammar = fs.readFileSync(
 );
 const reads = (word) => new RegExp(`"value":\\s*"${word}"`).test(grammar);
 
+/** Settings the pass removes: blanked, at the same length, for a grammar that
+ *  no longer reads them. */
+const REMOVED = ["tablePrefix"];
+
 export function parseView(text) {
   let view = text;
+  for (const key of REMOVED) {
+    if (reads(key)) continue;
+    const clause = new RegExp(`,?[ \\t]*\\b${key}\\s*:\\s*"[^"\\n]*"`, "g");
+    view = view.replace(clause, (m) => " ".repeat(m.length));
+  }
   /** Offsets of `view` where a replacement moved everything after it. */
   const shifts = [];
   for (const r of RENAMES) {
