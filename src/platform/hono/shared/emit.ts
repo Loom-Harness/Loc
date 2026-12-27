@@ -202,6 +202,7 @@ import {
 } from "../../../generator/typescript/repository-port-builder.js";
 import { TsOutputMap } from "../../../generator/typescript/ts-output.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { tsSentence } from "../../../generator/typescript/wire-policy-ts.js";
 import {
   brokerBoundChannelsCarrying,
   forwardsCallerCredential,
@@ -475,7 +476,7 @@ export function assertKept(during: string, check: () => void): void {
 const PART_OF_TS = `/** The part of \`parts\` with this id; none answers 404. */
 export function partOf<Part extends { readonly id: string }>(parts: readonly Part[], name: string, id: Part["id"]): Part {
   const found = parts.find((part) => part.id === id);
-  if (found === undefined) throw new AggregateNotFoundError(\`\${name} \${id} not found\`);
+  if (found === undefined) throw new AggregateNotFoundError(${tsSentence("not-found", "${name} ${id}")});
   return found;
 }
 `;
