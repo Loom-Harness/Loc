@@ -128,6 +128,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # In the merge queue: did the PR already pass this workflow on the very same tree?
+  # docs/ci-gating.md, "The same tree is not tested twice".
+  same-tree:
+    name: same-tree (pairwise)
+    if: github.event_name == 'merge_group'
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      issues: read
+      pull-requests: read
+    uses: ./.github/workflows/queue-same-tree.yml
+    with:
+      workflow: pairwise.yml
+      job: 'generation sweep (all crossings, 5 backends)'
+
   # ---------------------------------------------------------------------------
   # PER-PR.  Seconds, no toolchain — every PR that touches the pipeline owes it.
   # ---------------------------------------------------------------------------
@@ -148,8 +164,8 @@ jobs:
     # any PR that gets a label after opening, the per-PR sweep never ran at all,
     # and `pr-gate` only sees what actually ran.  Nineteen seconds of duplicate
     # work is the cheaper mistake.
-    if: >
-      github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: same-tree
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.same-tree.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

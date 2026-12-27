@@ -57,6 +57,12 @@ export function queryLocal(aggregate: string, op: string): string {
 export const stateSetter = (target: WalkerTarget, name: string): string =>
   target.stateSetter?.(name) ?? `set${upperFirstName(name)}`;
 
+/** The local that holds every row of an aggregate's list (`allOrders`), beside
+ *  the `orders` a page-by-page read hoists into. */
+export function wholeListLocal(aggregate: string): string {
+  return `__all${plural(upperFirstName(aggregate))}__0`;
+}
+
 /** TanStack-Query hook fn name — the `use<Op><Single>` family shared
  *  by react-query / svelte-query / vue-query (mirrors
  *  `walker/api-hooks.ts`). */

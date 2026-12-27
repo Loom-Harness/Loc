@@ -38,6 +38,7 @@ import {
   isComponent,
   isContainment,
   isEntityPart,
+  isLambda,
   isNameRef,
   isObjectLit,
   isPayloadDecl,
@@ -48,7 +49,7 @@ import {
   isUi,
   isValueObject,
 } from "../generated/ast.js";
-import { unpagedTable } from "../paged-table.js";
+import { unpagedDirectRead, unpagedTable } from "../paged-table.js";
 import {
   containmentType,
   envForNode,
@@ -101,6 +102,13 @@ export function checkBindableInputArgs(model: Model, accept: ValidationAcceptor)
 export function checkUnpagedTables(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (!isBuilderCall(node)) continue;
+    const direct = unpagedDirectRead(node);
+    if (direct)
+      accept(
+        "error",
+        diagMessage("loom.table-paged-read#direct", { read: direct.$cstNode?.text ?? "" }),
+        { node: direct, code: "loom.table-paged-read" },
+      );
     const site = unpagedTable(node);
     if (!site) continue;
     const read = site.read.$cstNode?.text ?? "";
@@ -115,6 +123,37 @@ export function checkUnpagedTables(model: Model, accept: ValidationAcceptor): vo
         code: "loom.table-paged-read",
       });
   }
+}
+
+/** `loom.table-key-invalid` — a `Table`'s `key:` is a lambda over the row whose
+ *  value is text, a whole number, an enum value or an id. */
+export function checkTableKeys(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (!isBuilderCall(node) || node.type !== "Table") continue;
+    for (const entry of node.entries) {
+      if (entry.name !== "key") continue;
+      const got = keyMisfit(entry.value);
+      if (got)
+        accept("error", diagMessage("loom.table-key-invalid", { got }), {
+          node: entry,
+          code: "loom.table-key-invalid",
+        });
+    }
+  }
+}
+
+const KEY_PRIMITIVES: ReadonlySet<string> = new Set(["string", "guid", "int", "long"]);
+
+/** What `value` is instead of a row key, or undefined when it is one.  A body
+ *  that did not type is another check's to report. */
+function keyMisfit(value: Expression): string | undefined {
+  if (!isLambda(value)) return "no lambda";
+  if (!value.body) return "a block";
+  const body = value.body as Expression;
+  const t = typeOf(body, envForNode(body));
+  if (t.kind === "unknown" || t.kind === "id" || t.kind === "enum") return undefined;
+  if (t.kind === "primitive" && KEY_PRIMITIVES.has(t.name)) return undefined;
+  return `a '${typeToString(t)}'`;
 }
 
 /** Extract the bare state-field name a `bind:` expression references —

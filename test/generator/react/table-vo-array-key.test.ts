@@ -1,7 +1,7 @@
 // A `Table` over a value-object array (`product.breaks`) keys its rows on the
 // row index: a value object has no `id`, so the default `row.id` key was a
 // TS2339 in every generated page.  A record list keeps `row.id`; a stated
-// `keyExpr:` wins.
+// `key:` wins.
 //
 // String tier by necessity: the claim is the emitted key expression, and the
 // failure it prevents is a compile error in the generated page.
@@ -55,9 +55,9 @@ describe("Table row key", () => {
     expect(tsx).not.toContain("key={ row.id }");
   });
 
-  it("lets an explicit keyExpr win", async () => {
+  it("lets an explicit key win", async () => {
     const tsx = await emit(
-      `Table { rows: product.breaks, keyExpr: "row.minQty", Column { "Min", b => b.minQty } }`,
+      `Table { rows: product.breaks, key: b => b.minQty, Column { "Min", b => b.minQty } }`,
     );
     expect(tsx).toContain("key={ row.minQty }");
   });

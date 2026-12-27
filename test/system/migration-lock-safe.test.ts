@@ -355,7 +355,7 @@ describe("the boot runners apply a no-transaction unit outside a transaction", (
     const runner = files.get("api/platform/migrate.ts")!;
     expect(runner).toContain(`."__migrations"`);
     expect(runner).toContain(
-      "await migrateChain(db, config.migrationsFolder, chain.folder, chain.schema);",
+      "await migrateChain(db, config.migrationsFolder, chain.folder, chain.schema, chain.through);",
     );
     expect(runner).toContain(`const NO_TRANSACTION = "-- migrate:no-transaction";`);
     // A marked file runs on `db` directly; the others inside `db.transaction`.
