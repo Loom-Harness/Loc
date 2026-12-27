@@ -156,10 +156,8 @@ function enumUnion(name: string, ctx: EnrichedBoundedContextIR): string {
   return values?.map((v) => JSON.stringify(v)).join(" | ") ?? "string";
 }
 
-function primTypes(name: string): MikroScalar {
-  return name === "duration"
-    ? { mikro: "string", ts: "string" }
-    : mikroScalar(name as CodecPrimitive);
+function primTypes(t: Extract<TypeIR, { kind: "primitive" }>): MikroScalar {
+  return t.name === "duration" ? { mikro: "string", ts: "string" } : mikroScalar(t);
 }
 
 /** Expand a single field into its column(s). VO fields flatten into one column
@@ -185,7 +183,7 @@ function columnsForType(
 ): MikroColumn[] {
   switch (type.kind) {
     case "primitive": {
-      const { mikro, ts, columnType } = primTypes(type.name);
+      const { mikro, ts, columnType } = primTypes(type);
       return [{ prop, mikroType: mikro, tsType: ts, nullable, primary: false, columnType }];
     }
     case "enum": {
@@ -234,7 +232,7 @@ function columnsForType(
                 ts: `(${enumUnion(type.element.name, ctx)})`,
                 columnType: undefined as string | undefined,
               }
-            : primTypes(type.element.name);
+            : primTypes(type.element);
         return [
           {
             prop,
@@ -906,7 +904,10 @@ function builtinRowEntity(
     json: "json",
   };
   const fields = descriptor.fields.map((f): MikroColumn => {
-    const scalar = mikroScalar(scalars[f.type as keyof typeof scalars]);
+    const scalar = mikroScalar({
+      kind: "primitive",
+      name: scalars[f.type as keyof typeof scalars],
+    });
     return {
       prop: f.name,
       mikroType: f.hiddenKeys ? "jsonb" : scalar.mikro,

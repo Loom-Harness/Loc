@@ -46,6 +46,7 @@ import { stmtHasProv } from "../../../ir/util/prov-id.js";
 import { serverInitSeed } from "../../../ir/util/server-init-seed.js";
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
+import { MONEY_SIZE } from "../../../util/exact-decimal.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { isServerSourcedDefault } from "../../_frontend/server-default.js";
@@ -54,12 +55,11 @@ import { domainFloorCode, nodeRulePointer } from "../../_i18n/domain-floor.js";
 import { floorRuleText } from "../../_i18n/rule-text.js";
 import { spellMarkers } from "../../_imports/symbol.js";
 import { tsImportSlot } from "../../_imports/ts.js";
-import { numericEncode } from "../../_numeric/target.js";
 import { provenancedEntries } from "../../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES, tsBackingSlot } from "../../_symbols/plan.js";
 import { constructionSeededFields } from "../../construction-default.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
-import { TS_NUMERIC } from "../numeric-codec.js";
+import { tsExact } from "../numeric-codec.js";
 import { tsProvSibling } from "../prov-names.js";
 import {
   holdsDates,
@@ -362,7 +362,7 @@ function foldStartExpr(f: FieldIR): string | undefined {
 const FOLD_ZERO: Readonly<Record<FoldRowZero, () => string>> = {
   int: () => "0",
   decimal: () => "0",
-  money: () => numericEncode(TS_NUMERIC, "money", "repo-read", "0"),
+  money: () => tsExact(MONEY_SIZE, "repo-read", "0"),
   bool: () => "false",
   string: () => '""',
   list: () => "[]",

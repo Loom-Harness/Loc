@@ -1216,7 +1216,7 @@ function drizzleColumnLinesForName(
       if (inner.name === "bytes")
         // A request-record field only (`loom.bytes-position`).
         throw new Error("internal: 'bytes' is never a stored column");
-      return [`${fieldName}: ${drizzleScalarColumn(inner.name, colName)}${not},`];
+      return [`${fieldName}: ${drizzleScalarColumn(inner, colName)}${not},`];
     case "id":
       return [`${fieldName}: ${drizzleIdColumn(colName)}${not},`];
     case "enum":

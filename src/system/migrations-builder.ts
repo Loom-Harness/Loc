@@ -1,7 +1,7 @@
 import { diagMessage } from "../diagnostics/messages.js";
 import { qIdent, renderDropForeignKey, renderPgType } from "../generator/sql-pg.js";
 import { renderSqlScalarExpr } from "../generator/sql-pg-expr.js";
-import { idColumn, scalarCodec } from "../ir/enrich/codec.js";
+import { idColumn, primitiveCodec, scalarCodec } from "../ir/enrich/codec.js";
 import { foldTenancyFor } from "../ir/enrich/fold-tenancy.js";
 import { timerOwner } from "../ir/enrich/hosting-facts.js";
 import {
@@ -6534,7 +6534,7 @@ function mapTypeToColumn(t: TypeIR): {
 } {
   switch (t.kind) {
     case "primitive":
-      return { type: primitiveColumnType(t.name) };
+      return { type: primitiveColumnType(t) };
     case "id":
       return {
         type: idColumnType(),
@@ -6573,10 +6573,10 @@ function mapTypeToColumn(t: TypeIR): {
  *  `money` is the bounded `NUMERIC(19,4)`, a plain `decimal` unbounded, `date`
  *  a calendar `date`, `File` the JSONB reference.  A copy of the column on the
  *  generated ORM model must agree with it. */
-function primitiveColumnType(name: PrimitiveName): ColumnType {
-  if (name === "duration")
+function primitiveColumnType(t: Extract<TypeIR, { kind: "primitive" }>): ColumnType {
+  if (t.name === "duration")
     throw new Error("migrations-builder: 'duration' is expression-only and has no column");
-  return scalarCodec(name).column;
+  return primitiveCodec(t).column;
 }
 
 function idColumnType(): ColumnType {

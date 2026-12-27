@@ -626,6 +626,8 @@ const FIELD_PARAMS: Readonly<Partial<Record<FieldRejectionReason, readonly strin
   "integer-range": ["min", "max"],
   "money-grammar": ["value"],
   "money-range": ["value"],
+  "decimal-scale": ["value", "scale"],
+  "decimal-range": ["value"],
   min: ["min"],
   "greater-than": ["min"],
   max: ["max"],
@@ -666,6 +668,10 @@ export function errorVariantCode(ctx: string | undefined, name: string): string 
  *   - `money-grammar`  — a `money` string outside `^-?[0-9]+(\.[0-9]+)?$`.
  *   - `money-range`    — a `money` string whose integer part overflows the
  *                        column.
+ *   - `decimal-scale`  — an exact decimal (`money` included) with more digits behind the
+ *                        point than its type holds.
+ *   - `decimal-range`  — a `decimal(p, s)` whose integer part overflows its
+ *                        size.
  *   - `rule`           — a wire-stage rule (`ruleStage`): its rule text,
  *                        or the unnamed default (RS-43).
  *   - `type-mismatch`  — the value has the wrong type.  For a query/path
@@ -685,6 +691,8 @@ export type FieldRejectionReason =
   | "integer-range"
   | "money-grammar"
   | "money-range"
+  | "decimal-scale"
+  | "decimal-range"
   | "rule"
   | "type-mismatch"
   | FieldLimitReason;
@@ -801,6 +809,8 @@ export const FIELD_REASONS: Readonly<Record<FieldRejectionReason, FieldMessage>>
   "integer-range": { kind: "fixed", text: INTEGER_RANGE_MESSAGE },
   "money-grammar": { kind: "value-sentence", prefix: "Invalid decimal" },
   "money-range": { kind: "value-sentence", prefix: MONEY_RANGE_MESSAGE },
+  "decimal-scale": { kind: "value-sentence", prefix: "Too many digits after the point" },
+  "decimal-range": { kind: "value-sentence", prefix: "Decimal out of range" },
   rule: { kind: "carried" },
   "type-mismatch": { kind: "framework" },
   min: { kind: "limit" },

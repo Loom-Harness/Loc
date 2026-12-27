@@ -53,6 +53,12 @@ export function exactDecimalType<N extends string>(base: {
     : { name: "money", ...size };
 }
 
+/** What the OpenAPI document says about a declared size. */
+export const sizeDescription = (size: {
+  readonly precision: number | string;
+  readonly scale: number | string;
+}): string => `At most ${size.precision} digits, ${size.scale} of them behind the point.`;
+
 /** The type as the author writes it. */
 export function exactDecimalText(t: {
   readonly precision?: number;
