@@ -83,6 +83,7 @@ export async function runProbe(set: ProbeSet, probe: Probe, env: RunEnv): Promis
   const claims = new Map<string, Record<string, unknown>>();
   for (const [name, spec] of Object.entries(probe.principals)) {
     const sub = env.uuid();
+    vars[`sub:${name}`] = sub;
     // Placeholders naming a saved variable (a registry row's id as the
     // tenant claim) stay until the token is minted.
     claims.set(name, fill(spec.claims, { ...vars, sub }, env) as Record<string, unknown>);
@@ -158,7 +159,7 @@ async function send(
   claims: Map<string, Record<string, unknown>>,
   env: RunEnv,
 ): Promise<Answer> {
-  const path = fillString(step.path, vars);
+  const path = fillString(step.path, vars, encodeURIComponent);
   const headers: Record<string, string> = {};
   for (const [k, v] of Object.entries(step.headers ?? {})) headers[k] = fillString(v, vars);
   const token = await tokenFor(step.as, claims, vars, set, env);
@@ -284,8 +285,15 @@ function pointerOf(json: unknown, ptr: string): unknown {
   return cur;
 }
 
-function fillString(s: string, vars: Record<string, string>): string {
-  return fillRunText(s, vars.run ?? "").replace(/\{\{([^}]+)\}\}/g, (m, k: string) => vars[k] ?? m);
+function fillString(
+  s: string,
+  vars: Record<string, string>,
+  spell?: (own: string) => string,
+): string {
+  return fillRunText(s, vars.run ?? "", spell).replace(
+    /\{\{([^}]+)\}\}/g,
+    (m, k: string) => vars[k] ?? m,
+  );
 }
 
 /** A whole-string placeholder takes the variable's value (a number saved from

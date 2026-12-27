@@ -710,6 +710,7 @@ describe("the attack sweep", () => {
       wire: [],
       conventions: [],
       notProbed: [],
+      unprobed: [],
     } as GateReport;
     const known = { rule: "sweep: gate write Emp", issue: "#1" };
     const r = withSweep(passed, { skipped: "callers are members" }, [known]);

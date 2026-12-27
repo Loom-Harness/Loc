@@ -2,7 +2,9 @@ d: concurrency on GET /api/orgs/{id} :: no claim values satisfy false
 d: requires on POST /api/after :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/after looks for
 d: requires on POST /api/arms :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/arms looks for
 d: requires on POST /api/either :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/either looks for
+d: requires on POST /api/loops :: POST /api/loops runs the gate only in a loop, once per row it finds, and the probe does not know which rows
 d: requires on POST /api/orgs :: no claim values satisfy false
 d: requires on POST /api/remove :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/remove looks for
+d: requires on POST /api/twice :: POST /api/twice runs the gate only in a tenant the body enters, and the probe does not know one it may enter
 d: tenancy-floor on GET /api/orgs :: no claim values satisfy false
 d: tenancy-floor on GET /api/orgs/{id} :: no claim values satisfy false
