@@ -116,19 +116,10 @@ describe("grouped projection bindings in a page", () => {
       await files(
         `QueryView { of: SalesApi.listSalesByStatus(page: 1, pageSize: 5), paged: true,
           empty: Text { "No data" },
-<<<<<<< HEAD
-          data: rows => For { each: rows, o => Text { o.status } } }`,
-||||||| 58b1d3d0d8
-          data: rows => Table {
-            Column { "Status", o => o.status },
-            Column { "Revenue", o => o.revenue },
-            rows: rows } }`,
-=======
           data: rows => Table {
             Column { "Status", o => o.status },
             Column { "Revenue", o => o.revenue },
             rows: rows.items } }`,
->>>>>>> origin/claude/fix2-train-9
       )
     ).get("src/pages/dash.tsx")!;
     expect(page).toContain("const listSalesByStatus = useListSalesByStatus(1, 5);");
