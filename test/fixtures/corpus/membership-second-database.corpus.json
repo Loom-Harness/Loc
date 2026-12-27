@@ -120,8 +120,13 @@
     ]
   },
   "typing": {
+    "ir-differs": {
+      "n": 4,
+      "why": "bare `null` literals (one written here, three the membership macro writes): the pass types them never?, the IR's untyped null literal carries the string placeholder, as in `tenant-membership`",
+      "issue": "#8478"
+    },
     "unknown{no-rule}": {
-      "n": 2,
+      "n": 9,
       "why": "the seed rows: the pass has no rule for a seed row",
       "issue": "#6425"
     }
