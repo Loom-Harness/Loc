@@ -105,7 +105,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `FieldIR.exposed` is set only where the author wrote the opt-out.  A field's
   // `subjectField` is absent unless its `sensitive(…)` is written `of <field>`.
   // `OperationIR.rateLimit`: present only under a `rateLimited(…)` clause.
-  "members.ts": 16,
+  "members.ts": 15,
   // `Masked.maskUnless`: absent on every field that declares no `mask unless`.
   // An event's `capabilities` is absent when it carries none, and the
   // `declaredPublished` mark on an event, enum, value object and record when
