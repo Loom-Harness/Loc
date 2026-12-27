@@ -60,6 +60,7 @@ const SHIPPED: Record<string, string[] | null> = {
     "ifMatch",
     "invariants",
     "kind",
+    "maskedWrites",
     "method",
     "opName",
     "optionalParams",

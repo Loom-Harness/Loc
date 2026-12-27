@@ -67,7 +67,7 @@ import { exposedContexts } from "../util/exposed-contexts.js";
 import { classifyForWire } from "../util/invariant-classify.js";
 import { nullableSelectFields } from "../util/join-read.js";
 import { forEachUiExpr } from "../util/model-exprs.js";
-import { clientActionGates, maskedPatchParams } from "../util/op-gates.js";
+import { clientActionGates, maskedPatchParams, maskedWrites } from "../util/op-gates.js";
 import { pagedFindRoutes } from "../util/paged-find-routes.js";
 import { isFrontendReadableProjection, projectionReadShape } from "../util/projection-read.js";
 import { requestNamesForContexts } from "../util/request-names.js";
@@ -283,6 +283,10 @@ interface OperationFacts {
    *  `currentUser` and constants (`clientActionGates`) — a frontend with a
    *  verified session hides the trigger of a caller they refuse. */
   clientGates?: ExprIR[];
+  /** On an `operation`: the masked fields it always writes (`maskedWrites`).  A
+   *  record that answers one of them `null` was loaded by a caller who always
+   *  gets 403 for it, so a frontend hides the trigger. */
+  maskedWrites?: string[];
   /** On an `operation`: the declared defaults of its params, which seed the
    *  form's initial values (`this.<field>` reads the loaded record). */
   paramDefaults?: { name: string; value: ExprIR }[];
@@ -378,6 +382,7 @@ const operationRule = record<ApiOperationIR & OperationFacts>("ContractOperation
   optionalParams: keep,
   request: keep,
   clientGates: list(exprRule),
+  maskedWrites: keep,
   paramDefaults: list(
     record<{ name: string; value: ExprIR }>("ContractParamDefault", {
       name: keep,
@@ -1045,6 +1050,7 @@ function operationFacts(
   const optional = [...maskedPatchParams(domain)];
   const clientGates =
     op.kind === "operation" ? clientActionGates(domain, serverOnlyRole) : undefined;
+  const masked = op.kind === "operation" && agg ? maskedWrites(agg, domain) : [];
   const paramDefaults =
     op.kind === "operation"
       ? domain.params.flatMap((p) => (p.default ? [{ name: p.name, value: p.default }] : []))
@@ -1058,6 +1064,7 @@ function operationFacts(
     ...(optional.length > 0 ? { optionalParams: optional } : {}),
     ...(invariants.length > 0 ? { invariants } : {}),
     ...(clientGates ? { clientGates } : {}),
+    ...(masked.length > 0 ? { maskedWrites: masked } : {}),
     ...(paramDefaults.length > 0 ? { paramDefaults } : {}),
   };
 }

@@ -18,7 +18,7 @@ import { skipsEntityHistoryRead } from "../history-read.js";
 import { localizedAriaLabelAttr, localizedNamedValue, localizedText } from "../i18n-emit.js";
 import { lookupBuiltinIcon } from "../icons.js";
 import { actionButtonLabel } from "../model-text-sites.js";
-import { opGateFor, opRequiresClientGate } from "../op-gate.js";
+import { opGateFor, opRequiresClientGate, opTriggerShown } from "../op-gate.js";
 import { queryShape } from "../paged-query.js";
 import { isReferencePair } from "../reference-pair.js";
 import { addImport, renderPrimitive } from "../render-primitive.js";
@@ -344,7 +344,11 @@ export function emitAction(
       `Action(${instanceName}.${opName}): no public operation '${opName}' on ${agg.name}`,
     );
   }
-  if (rowAgg) return gateAction(emitRowAction(call, ctx, agg, op, opRef.receiver), op, ctx, depth);
+  const record = emitExpr(opRef.receiver, ctx);
+  if (rowAgg) {
+    const row = emitRowAction(call, ctx, agg, op, opRef.receiver);
+    return gateAction(row, op, record, ctx, depth);
+  }
   // Hoist the mutation hook to function top (React requires hooks at
   // component scope, not inside the onClick handler).
   const localVar = lowerFirst(op.baseName);
@@ -363,7 +367,7 @@ export function emitAction(
   // (`routeIdExpr`, `_walker/primitives/forms.ts` → `id ?? ""`); it changes no
   // loaded-state behaviour, since the coalesce is only reachable while the
   // receiver is still pending.
-  const idExpr = `${emitExpr(opRef.receiver, ctx)}?.id ?? ""`;
+  const idExpr = `${record}?.id ?? ""`;
   if (!ctx.actionMutations.some((m) => m.localVar === localVar)) {
     ctx.actionMutations.push({
       localVar,
@@ -406,7 +410,7 @@ export function emitAction(
         )
       : "",
   });
-  return gateAction(button, op, ctx, depth);
+  return gateAction(button, op, record, ctx, depth);
 }
 
 /** A ROW-scoped `Action { o.<op> }` — one button per row of a `Table` column
@@ -510,8 +514,14 @@ function emitRowAction(
  *  `requires`, or ANY predicate touches `this.<field>` / params (not
  *  client-evaluable — `tryRenderGate` returns null), the button stays
  *  ungated; the backend 403 still enforces the gate (defence-in-depth). */
-function gateAction(button: string, op: WalkerOperation, ctx: WalkContext, depth: number): string {
-  const clientGate = opRequiresClientGate(op, ctx);
+function gateAction(
+  button: string,
+  op: WalkerOperation,
+  record: string,
+  ctx: WalkContext,
+  depth: number,
+): string {
+  const clientGate = opTriggerShown(op, record, ctx);
   if (clientGate !== null) {
     return ctx.target.renderConditionalChild(clientGate, button, "null", depth);
   }
