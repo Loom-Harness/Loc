@@ -195,20 +195,20 @@ export function validateColumnNameCollisions(
             first.set(column, c);
             continue;
           }
-          const key =
-            taken.column === c.column
-              ? "loom.column-name-collision"
-              : "loom.column-name-collision#cut";
+          const named = {
+            owner: t.owner,
+            first: taken.member,
+            second: c.member,
+            column,
+            table: t.table,
+          };
           diags.push({
             severity: "error",
             code: "loom.column-name-collision",
-            message: diagMessage(key, {
-              owner: t.owner,
-              first: taken.member,
-              second: c.member,
-              column,
-              table: t.table,
-            }),
+            message:
+              taken.column === c.column
+                ? diagMessage("loom.column-name-collision", named)
+                : diagMessage("loom.column-name-collision#cut", named),
             source: `${ctx.name}/${t.declaredName}`,
             origin: t.origin,
           });
