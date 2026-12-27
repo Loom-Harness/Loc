@@ -47,7 +47,7 @@ function {{opPascal}}{{aggregateName}}Dialog({ mutation{{#if recordVar}}, record
               {{/if}}<FormFailure error={form.formState.errors.root?.submit} testid="{{errorTestid}}" />
               <div className="mt-4 flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>{{{cancelLabel}}}</Button>
-                <Button type="submit" disabled={mutation.isPending} data-testid="{{slug}}-op-{{opName}}-submit">{{{humanOp}}}</Button>
+                <Button type="submit" disabled={mutation.isPending || form.formState.isSubmitting} data-testid="{{slug}}-op-{{opName}}-submit">{{{humanOp}}}</Button>
               </div>
             </div>
           </form>

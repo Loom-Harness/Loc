@@ -63,6 +63,19 @@ export async function reopenedDialogProbe(browser, origin) {
   await page.keyboard.press("Escape");
   await page.getByText("first", { exact: true }).waitFor();
 
+  // A double click submits once.
+  await open("addLine");
+  await input("addLine", "what").fill("once");
+  await page.getByTestId("invoices-op-addLine-submit").dblclick();
+  await page.getByText("once", { exact: true }).first().waitFor();
+  await page.waitForTimeout(500);
+  expect(
+    "lines after a double click",
+    (await read()).lines.filter((l) => l.what === "once").length,
+    1,
+  );
+  await page.keyboard.press("Escape");
+
   // Someone else saves while the dialog is open, and the page loads their
   // version when the tab comes back.  The form was filled from the older one.
   await open("update");
