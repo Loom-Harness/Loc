@@ -54,20 +54,17 @@ export function validateLateWidenedReads(
       ...(answer ? { returnValue: answer } : {}),
     };
     for (const late of lateWidenedReads(ordered, ctx, world)) {
-      const params = {
-        where,
-        read:
-          late.via.length === 0
-            ? `it reads '${late.aggName}'`
-            : `'${late.via.join(" → ")}' reads '${late.aggName}'`,
-        after: late.after,
-      };
+      const read =
+        late.via.length === 0
+          ? `it reads '${late.aggName}'`
+          : `'${late.via.join(" → ")}' reads '${late.aggName}'`;
+      const after = late.after;
       diags.push({
         severity: "error",
         code: "loom.ignoring-read-after-write",
         message: late.loop
-          ? diagMessage("loom.ignoring-read-after-write#loop", params)
-          : diagMessage("loom.ignoring-read-after-write", params),
+          ? diagMessage("loom.ignoring-read-after-write#loop", { where, read, after })
+          : diagMessage("loom.ignoring-read-after-write", { where, read, after }),
         source: `${ctx.name}/${name}`,
         origin: late.at ?? ctx.origin,
       });
