@@ -904,7 +904,8 @@ export function judgePrefill(shown, body, row) {
   for (const k of STAMPED_KEYS) {
     if (k in body) why.push(`prefill: the create request carried the stamped key ${k} (${JSON.stringify(body)})`);
   }
-  if (body.countedAt !== shown.countedAt) {
+  // The browser runs in UTC here, and React sends the instant with its `Z`.
+  if (String(body.countedAt).replace(/Z$/, "") !== shown.countedAt) {
     why.push(`prefill: the create request sent countedAt ${JSON.stringify(body.countedAt)}, the form showed ${JSON.stringify(shown.countedAt)}`);
   }
   if (body.countedIn !== shown.countedIn) {
