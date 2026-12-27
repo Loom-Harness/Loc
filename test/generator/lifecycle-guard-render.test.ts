@@ -90,7 +90,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         to: "\n}\n",
       },
       gate: 'if (!(((!work.caller.user.isSystem) && ((work.caller.user.permissions).includes("ops.manage"))) as boolean)) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: ['return pass(Shipment.create(input), "new")'],
+      before: ["Shipment.create("],
     },
     destroy: {
       region: {
@@ -99,10 +99,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         to: "\n}\n",
       },
       gate: 'if (!(((!work.caller.user.isSystem) && ((work.caller.user.permissions).includes("ops.manage") && shipment.quantity === 0)) as boolean)) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
-      before: [
-        "await onAllowed?.();",
-        'return pass(shipment, "removed") as unknown as RemovedShipment;',
-      ],
+      before: ["await onAllowed?.();", 'pass(work, shipment, "removed")'],
     },
     ungatedCreate: {
       file: "warehouse/crate.gates.ts",

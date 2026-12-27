@@ -3,8 +3,10 @@
 
 import { describe, expect, it } from "vitest";
 import { diff } from "../../src/api/evolve.js";
+import { asRoot } from "../_helpers/versioned.js";
 
-const model = (extra: string, blocks: string) => `system Shop {
+const model = (extra: string, blocks: string) =>
+  asRoot(`system Shop {
   subdomain Sales {
     context Orders has handlers {
       enum Status { Active, Retired }
@@ -16,7 +18,7 @@ const model = (extra: string, blocks: string) => `system Shop {
   deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: none, port: 3000 }
 }
 ${blocks}
-`;
+`);
 
 const RENAME = 'migration "drop-discontinued" { Status.Discontinued -> Active }';
 const SQL = 'migration "backfill-sku" { sql "UPDATE orders.products SET sku = upper(sku)" }';

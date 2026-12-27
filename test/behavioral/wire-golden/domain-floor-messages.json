@@ -44,11 +44,11 @@
       "path": "/api/accounts/{id}/withdraw",
       "status": 422,
       "body": {
-        "code": "Accounts.Account.rule.insufficientFunds",
+        "code": "Accounts.Account.withdraw.rule.insufficientFunds",
         "detail": "Insufficient funds",
         "errors": [
           {
-            "code": "Accounts.Account.rule.insufficientFunds",
+            "code": "Accounts.Account.withdraw.rule.insufficientFunds",
             "message": "Insufficient funds",
             "params": {
               "amount": 50,

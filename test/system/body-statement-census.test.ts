@@ -1,8 +1,8 @@
 import { appendFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
+import { validate } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------

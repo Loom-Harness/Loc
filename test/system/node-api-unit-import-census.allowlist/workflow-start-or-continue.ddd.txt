@@ -1,3 +1,1 @@
-workflow-start-or-continue.ddd d/shop-api/item.routes.ts repository sales/item.repository
-workflow-start-or-continue.ddd d/shop-api/routes.ts host-schema host/schema
 workflow-start-or-continue.ddd d/shop-api/routes.ts repository sales/item.repository

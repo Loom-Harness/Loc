@@ -91,6 +91,19 @@ async function firstInvariant(aggBody: string): Promise<Expression> {
   throw new Error("invariant not found");
 }
 
+describe("printExpr — with", () => {
+  it("prints each change after the value it starts from", async () => {
+    const source = 'p with { q: p.q with { n: 5 } } with { label: "b" }';
+    const { model } = await parseString(`context T {
+      valueObject Q { n: int }
+      valueObject P { q: Q  label: string }
+      aggregate A { p: P  derived d: P = ${source} }
+    }`);
+    const d = AstUtils.streamAllContents(model).find((n) => n.$type === "DerivedProp");
+    expect(printExpr((d as DerivedProp).expr)).toBe(source);
+  });
+});
+
 describe("printExpr — literals", () => {
   it("StringLit re-quotes the JSON-escaped form", async () => {
     const e = await derivedExpr(`name: string  derived label: string = "Mr " + name`, "label");

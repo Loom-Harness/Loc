@@ -8,6 +8,7 @@
 
 import type { AssociationIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { storedLocal } from "./repository-find-hydrate.js";
 import { T, TT } from "./ts-symbols.js";
 
 /** Associations (`T id[]` reference collections) declared on an
@@ -31,8 +32,8 @@ export function associationMapLines(
     const joinConst = joinTableConstName(assoc);
     const ownerCol = joinColumnName(assoc.ownerFk);
     const targetCol = joinColumnName(assoc.targetFk);
-    const rows = `${assoc.fieldName}JoinRows`;
-    const map = `${assoc.fieldName}ByOwner`;
+    const rows = `${storedLocal(assoc.fieldName)}JoinRows`;
+    const map = `${storedLocal(assoc.fieldName)}ByOwner`;
     return [
       `${indent}const ${rows} = await ${dbExpr}.select({ ownerId: schema.${joinConst}.${ownerCol}, targetId: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(inArray(schema.${joinConst}.${ownerCol}, ${ids})).orderBy(schema.${joinConst}.${ownerCol}, schema.${joinConst}.${targetCol});`,
       `${indent}const ${map} = new Map<string, ${TT.Ids}.${assoc.targetAgg}Id[]>();`,

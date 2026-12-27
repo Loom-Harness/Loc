@@ -1,3 +1,1 @@
-channels-broker-redis.ddd d/orders-api/order.routes.ts repository orders/order.repository
-channels-broker-redis.ddd d/orders-api/routes.ts host-schema host/schema
 channels-broker-redis.ddd d/orders-api/routes.ts repository orders/order.repository
