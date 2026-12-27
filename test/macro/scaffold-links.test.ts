@@ -113,7 +113,7 @@ describe("a path string in `to:`", () => {
 
   it("name no index of the workflows where the ui has none", async () => {
     const alone = await links({ header: "has pages(of: [SalesApi])" });
-    expect(alone.ui).toContain('Breadcrumbs(Text("Home"), Text("Workflows")');
+    expect(alone.ui).toContain('Breadcrumbs { Text { "Home" }, Text { "Workflows" }');
     expect(alone.ui).not.toContain("WorkflowsIndex");
     const own = await links({
       header: "has pages(of: [SalesApi])",
