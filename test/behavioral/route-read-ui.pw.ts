@@ -210,7 +210,10 @@ test("a page reads the response record a route answers: one, a list, a page and 
   await expect(page.getByTestId("record-list")).toHaveText("Balcony");
   await expect(page.getByTestId("record-page")).toContainText("Balcony");
   await expect(page.getByTestId("note-label")).toHaveText("Balcony");
-  await expect(page.getByTestId("note-price")).toContainText("12.5");
+  // Each value element carries the test id the page gives it, an empty one too.
+  await expect(page.getByTestId("note-price")).toHaveText(/12\.50/);
+  await expect(page.getByTestId("note-at")).toContainText(String(new Date().getFullYear()));
+  await expect(page.getByTestId("note-until")).toHaveText("—");
   await expect(page.getByTestId("note-block")).toHaveText("B");
   await expect(page.getByTestId("note-side")).toHaveText("left");
 });

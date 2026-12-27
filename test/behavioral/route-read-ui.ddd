@@ -58,7 +58,7 @@ system RouteReadUiSystem {
       }
       enum Side { Left, Right }
       valueObject Spot { block: string }
-      response SeatNote { label: string  price: money  side: Side  spot: Spot }
+      response SeatNote { label: string  price: money  side: Side  spot: Spot  at: datetime  until: datetime? }
       query SeatPages { }
       queryHandler SeatPages(q: SeatPages): SeatResponse paged {
         let found = Seat.all()
@@ -77,7 +77,7 @@ system RouteReadUiSystem {
       query NoteOf { id: Seat id }
       queryHandler NoteOf(q: NoteOf): SeatNote {
         let s = Seat.get(q.id)
-        return SeatNote { label: s.name, price: money("12.50"), side: Side.Left, spot: Spot { block: "B" } }
+        return SeatNote { label: s.name, price: money("12.50"), side: Side.Left, spot: Spot { block: "B" }, at: now(), until: null }
       }
     }
   }
@@ -153,7 +153,7 @@ system RouteReadUiSystem {
         Stack { testid: "record-list", QueryView { of: SeatApi.rowSeats(row: 12), data: rows => For { rows, s => Text { s.name } } } },
         Stack { testid: "record-page", QueryView { of: SeatApi.seatPages(page: 1, pageSize: 50), data: rows => For { rows, s => Text { s.name } } } },
         QueryView { of: SeatApi.noteOf(id: id), single: true, data: n => Stack {
-          Text { n.label, testid: "note-label" }, Stack { testid: "note-price", Money { n.price } },
+          Text { n.label, testid: "note-label" }, Money { n.price, testid: "note-price" }, DateDisplay { n.at, testid: "note-at" }, DateDisplay { n.until, testid: "note-until" },
           Text { n.spot.block, testid: "note-block" }, Text { n.side == Side.Left ? "left" : "right", testid: "note-side" }
         } }
       }

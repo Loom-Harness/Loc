@@ -76,6 +76,7 @@ import { checkApiAnswers } from "./ui-api-answer-checks.js";
 import {
   type CallableNames,
   checkAsyncEffectArgs,
+  checkComponentRecordId,
   checkCreateFormOf,
   checkDestroyFormOf,
   checkInstanceEffectRouteId,
@@ -525,6 +526,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkPrimitiveNamedArgValues(comp, `component '${comp.name}'`, diags);
         checkPrimitiveArgForms(comp, `component '${comp.name}'`, diags);
         if (onReferencePair) checkPrimitiveNeeds(comp, `component '${comp.name}'`, diags);
+        if (onReferencePair) checkComponentRecordId(comp, diags);
         checkSubPrimitivePlacement(comp, `component '${comp.name}'`, diags);
         checkDataGrid(comp.body, comp.state, `component '${comp.name}'`, diags);
         checkChartArgs(
