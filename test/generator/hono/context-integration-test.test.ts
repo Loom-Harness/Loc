@@ -41,7 +41,7 @@ describe("Hono: context integration test emission (Phase 3a)", () => {
     expect(f).toContain('?? "postgres://postgres:postgres@localhost:5432/api" });');
     expect(files.get("db-init/00-create-databases.sql")).toContain('CREATE DATABASE "api"');
     expect(f).toContain(
-      'await migrate(drizzle(pool, { schema }), { migrationsFolder: "./migrations" });',
+      'await migrate(drizzle(pool, { schema: schema }), { migrationsFolder: "./migrations" });',
     );
     expect(f).toContain("repos = { order: new OrderRepository(work) };");
     expect(f).toContain('describe("Ordering (integration)"');
@@ -189,8 +189,7 @@ describe("Hono: context integration test imports the value objects / enums its b
       ) ?? "";
     expect(f).toContain("new Berth(s.id, 3)");
     expect(f).toContain("Size.Large");
-    expect(f).toContain('import { Berth } from "../host/value-objects";');
-    expect(f).toContain('import { Size } from "../host/value-objects";');
+    expect(f).toMatch(/import \{\s*Berth,\s*Size,?\s*\} from "\.\.\/host\/value-objects";/);
   });
 
   it("imports neither when the body names neither", async () => {

@@ -164,6 +164,15 @@ A record's fields are scalars, ids, enums, value objects and lists of them. A va
 
 A `GET` or `DELETE` route reads a list field of its record from one repeated query key: `ids: Order id[]` is `?ids=<a>&ids=<b>`, and a single `?ids=<a>` is a list of one. A required list that is left out answers 422, so an empty list needs an optional field (`Order id[]?`) or a method with a body.
 
+### Reserved route addresses
+
+Every route is served under `/api`, and the generated runtime keeps some addresses there for its own routes: `/api/auth`, `/api/files`, `/api/realtime` and the built-in aggregates' (`/api/audit_entries`, `/api/dead_letters`, `/api/access_records`). A route whose first segment is one of them, in any letter case, is refused on every target, and so is one whose leading placeholder can spell one of the addresses there (`/{a}/{b}`, `/{x}/me`, `/{scope}/events`) → `loom.route-path-reserved`. The names of the routes it answers beside `/api` (`GET /health`, `/ready`, `/metrics`, `/info`, `/openapi.json`) are refused too, and only as written: `/healthz` is free. The same holds for an aggregate whose plural gives it such an address. The routes Loom writes for a built-in aggregate stay legal when written out.
+
+```ddd
+route GET "/auth/login-history" send People.LoginHistory   // refused
+route GET "/people/login-history" send People.LoginHistory // served at /api/people/login-history
+```
+
 ### `send` — a route carries a request record
 
 A route names the request **record** it carries: `route <METHOD> "<path>" send <Context>.<Record>`. The record is a `command` or `query` of that context, and its one handler catches it: the `commandHandler` / `queryHandler` whose only parameter is that record. Path placeholders, the query string (`GET` / `DELETE`) and the JSON body bind to the record's fields **by name**, so `{id}` fills the record's `id` field.
@@ -382,7 +391,7 @@ api B has routes(of: Sales)
 deployable ordersSvc { platform: node  contexts: [Ordering]  serves: [A, B]  … }  // loom.serves-route-duplicate
 ```
 
-The served document names an operation by the handler its route reaches, so two routes of one deployable at different paths cannot reach the same handler: that is refused with **`loom.route-operation-duplicate`**. A workflow's own route is named by the record its `create` catches (`startTwice`), so a routed handler called `StartTwice` is refused with the same code. The same start may still be sent from a route of its own at another path, where it is named by the workflow. Give the second route its own handler, or keep one of the two:
+The served document names an operation by the handler its route reaches, so two routes of one deployable at different paths cannot reach the same handler: that is refused with **`loom.route-operation-duplicate`**. A workflow's own route is named by the record its `create` catches (`startTwice`), so a routed handler called `StartTwice` is refused with the same code. The same start may still be sent from a route of its own at another path, where it is named by the workflow, so a workflow called like its own command cannot have both routes. Give the second route its own handler, or keep one of the two:
 
 ```ddd
 api OrdersApi has routes(of: Sales) {

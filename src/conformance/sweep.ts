@@ -686,7 +686,10 @@ class Sweep {
     const db = this.host.db;
     if (!db) return;
     for (const t of this.facts.tables) {
-      const terms = shareTerms([...(t.shares?.read ?? []), ...(t.shares?.write ?? [])]);
+      const terms = shareTerms(
+        [...(t.shares?.read ?? []), ...(t.shares?.write ?? [])],
+        this.facts.tables,
+      );
       const record = this.facts.tables.find((x) => x.owner === terms?.record);
       if (!terms || !record) continue;
       const records = [...this.state].flatMap(([name, rows]) =>
@@ -2065,8 +2068,12 @@ interface ShareTerms {
   readonly withinOrg: boolean;
 }
 
-/** What the `exists` of the share rules asks of the share record. */
-function shareTerms(rules: readonly ExprIR[]): ShareTerms | undefined {
+/** What the `exists` of the share rules asks of the share record, a row of one of
+ *  `tables`. */
+function shareTerms(
+  rules: readonly ExprIR[],
+  tables: readonly TableFacts[],
+): ShareTerms | undefined {
   let found: Extract<ExprIR, { kind: "exists" }> | undefined;
   const names = new Map<string, string>();
   const flags = new Map<string, boolean>();
@@ -2077,6 +2084,7 @@ function shareTerms(rules: readonly ExprIR[]): ShareTerms | undefined {
       if (n.kind === "exists") found ??= n;
     });
     const binding = found?.binding;
+    const recordTenant = tables.find((t) => t.owner === found?.aggregate)?.rowTenant;
     const field = (e: ExprIR) =>
       e.kind === "member" && e.receiver.kind === "ref" && e.receiver.name === binding
         ? e.member
@@ -2098,7 +2106,7 @@ function shareTerms(rules: readonly ExprIR[]): ShareTerms | undefined {
         const f = field(a);
         if (!f || b.kind !== "member") continue;
         const claim = b.receiver.kind === "ref" && b.receiver.refKind === "current-user";
-        if (claim && f === "tenantId") withinOrg = true;
+        if (claim && f === recordTenant) withinOrg = true;
         else if (claim) names.set(f, b.member);
         else if (b.receiver.kind === "this" && b.member === "id") target ??= f;
       }

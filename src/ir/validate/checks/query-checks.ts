@@ -18,7 +18,7 @@ import type {
   RefKind,
   TypeIR,
 } from "../../types/loom-ir.js";
-import { loweredAggregate } from "../../types/lowered.js";
+import { loweredAggregate, loweredProjectionQuery, loweredWorkflow } from "../../types/lowered.js";
 import { TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -640,7 +640,7 @@ export function validatePolicyReadGates(
 // emits one.
 export function validateProjectionGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   for (const proj of ctx.projections) {
-    const gate = proj.query?.requires;
+    const gate = proj.query && loweredProjectionQuery(proj.query).requires;
     if (!gate) continue;
     const offending = firstNonGateRef(gate, GATE_ALLOWED_REFS);
     if (offending !== null) {
@@ -673,7 +673,7 @@ export function validateWorkflowInstanceReadGates(
   diags: LoomDiagnostic[],
 ): void {
   for (const wf of ctx.workflows) {
-    const gate = wf.instanceReadGate;
+    const gate = loweredWorkflow(wf).instanceReadGate;
     if (!gate) continue;
     const offending = firstNonGateRef(gate, GATE_ALLOWED_REFS);
     if (offending !== null) {

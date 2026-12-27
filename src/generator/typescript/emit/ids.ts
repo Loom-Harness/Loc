@@ -1,5 +1,11 @@
 import type { BoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
+import { ref } from "../../_imports/symbol.js";
+import { tsNamed } from "../../_imports/ts.js";
+
+/** UUIDv7 (time-ordered): sortable, better index locality than the random v4, same
+ *  portable guid wire shape. */
+const uuidv7 = ref(tsNamed("uuidv7", "uuidv7"));
 
 // ---------------------------------------------------------------------------
 // Branded `XId` types — one per aggregate and per part.  Branding gives us
@@ -28,14 +34,11 @@ export function renderIds(
   return (
     lines(
       "// Auto-generated.",
-      // UUIDv7 (time-ordered): sortable, better index locality than the random
-      // v4, same portable guid wire shape.  `uuidv7` is a tiny, typed, dep.
-      names.length > 0 ? 'import { uuidv7 } from "uuidv7";' : null,
       "",
       ...names.flatMap((name) => [
         `export type ${name}Id = string & { readonly __brand: "${name}Id" };`,
         `export const ${name}Id = (value: string): ${name}Id => value as ${name}Id;`,
-        `export const new${name}Id = (): ${name}Id => uuidv7() as ${name}Id;`,
+        `export const new${name}Id = (): ${name}Id => ${uuidv7}() as ${name}Id;`,
         "",
       ]),
     ) + "\n"

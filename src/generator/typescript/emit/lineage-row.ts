@@ -4,6 +4,7 @@
 
 import { auditRowTenant } from "../../../ir/plan/audit-snapshot.js";
 import type { AggregateIR } from "../../../ir/types/loom-ir.js";
+import { RUNTIME_ROW_TENANT } from "../../../util/tenant-names.js";
 import { T } from "../ts-symbols.js";
 
 /** The tenant whose value the lineage explains: the owner of the row that was
@@ -35,6 +36,6 @@ export function lineageRowMembers(
     `scopeId: ${request}?.scopeId ?? null,`,
     `actorId: ${request}?.actorId ?? null,`,
     `parentId: ${request}?.parentId ?? null,`,
-    `tenantId: ${lineageTenant(agg, row)},`,
+    `${RUNTIME_ROW_TENANT}: ${lineageTenant(agg, row)},`,
   ];
 }
