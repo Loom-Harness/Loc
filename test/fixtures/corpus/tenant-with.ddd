@@ -59,7 +59,7 @@ system TenantWith {
       policy { read AuditEntry requires currentUser.role == auditor }
       query Trail { }
       queryHandler Trail(q: Trail): AuditEntryResponse paged {
-        let r = AuditEntries.all()
+        let r = AuditEntry.all()
         return r
       }
       aggregate Invoice is optimisticallyConcurrent has handlers {

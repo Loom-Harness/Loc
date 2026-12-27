@@ -140,6 +140,7 @@ import {
   repositoryDecl,
   requiresStmt,
   returnStmt,
+  rowsOf,
   selfId,
   sendStmt,
   stringLit,
@@ -552,7 +553,7 @@ export default defineMacro({
               letStmt(
                 "rows",
                 ignoring(
-                  memberAccess(nameRef(n.repository), "all", {
+                  memberAccess(rowsOf(host.name, n.repository), "all", {
                     call: true,
                     args: [callExpr(n.criterion, [{ value: memberAccess(nameRef("e"), "user") }])],
                     namedArgs: [

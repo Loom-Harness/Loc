@@ -61,11 +61,12 @@ export function isBuiltinShared(name: string): boolean {
   return (MONEY_DECLARATION_NAMES as readonly string[]).includes(name);
 }
 
-/** The dead-letter built-in aggregate, its ambient repository and its read
- *  record — seen by a context that publishes on a durable channel
+/** The dead-letter built-in aggregate, its plural (free for an author to declare),
+ *  its repository (a name no source spells) and its read record — seen by a context that publishes on a durable channel
  *  (`src/util/builtin-aggregates.ts`). */
 export const DEAD_LETTER = "DeadLetter";
 export const DEAD_LETTERS = "DeadLetters";
+export const DEAD_LETTER_REPOSITORY = "DeadLetterRepository";
 export const DEAD_LETTER_RESPONSE = "DeadLetterResponse";
 
 /** The audit store: the built-in aggregate every audit line is a row of, its
@@ -74,6 +75,7 @@ export const DEAD_LETTER_RESPONSE = "DeadLetterResponse";
  *  (`BUILTIN_TYPE_KEYWORDS`). */
 export const AUDIT_ENTRY_AGGREGATE = "AuditEntry";
 export const AUDIT_ENTRIES = "AuditEntries";
+export const AUDIT_ENTRY_REPOSITORY = "AuditEntryRepository";
 export const AUDIT_ENTRY_RESPONSE = "AuditEntryResponse";
 export const AUDIT_KIND = "AuditKind";
 /** `AuditKind`'s values: a change to a row, a read of one, a disclosure of one,
@@ -84,20 +86,21 @@ export const AUDIT_KINDS = ["change", "read", "disclosure", "override"] as const
  *  a foreign tenant writes, its ambient repository and its read record. */
 export const ACCESS_RECORD = "AccessRecord";
 export const ACCESS_RECORDS = "AccessRecords";
+export const ACCESS_RECORD_REPOSITORY = "AccessRecordRepository";
 export const ACCESS_RECORD_RESPONSE = "AccessRecordResponse";
 
 /** The built-in aggregates' declarations: each aggregate, its repository, its
  *  response record and the enums its fields name. */
 export const BUILTIN_AGGREGATE_DECLARATION_NAMES = [
   DEAD_LETTER,
-  DEAD_LETTERS,
+  DEAD_LETTER_REPOSITORY,
   DEAD_LETTER_RESPONSE,
   AUDIT_ENTRY_AGGREGATE,
-  AUDIT_ENTRIES,
+  AUDIT_ENTRY_REPOSITORY,
   AUDIT_ENTRY_RESPONSE,
   AUDIT_KIND,
   ACCESS_RECORD,
-  ACCESS_RECORDS,
+  ACCESS_RECORD_REPOSITORY,
   ACCESS_RECORD_RESPONSE,
 ] as const;
 

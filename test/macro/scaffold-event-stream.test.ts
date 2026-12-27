@@ -39,7 +39,7 @@ describe("handlers — the event-stream read", () => {
       .find((q) => q.name === "AccountEvents")!;
     const src = printStructural(h);
     expect(src).toContain("queryHandler AccountEvents(query: AccountEvents): AccountEvent paged");
-    expect(src).toContain("let events = Accounts.events(query.id)");
+    expect(src).toContain("let events = Account.events(query.id)");
     expect(src).toContain("return e");
   });
 
