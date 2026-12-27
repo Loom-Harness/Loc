@@ -249,12 +249,13 @@ export const messages = {
     sees: "own row" | "repositories" | "event" | "query";
   }) =>
     `${p.kind} '${p.name}' reads \`${p.read}\`, but an id of \`${p.target}\` names the row and does not load it. ${
-      {
-        "own row": `This body sees its own row only: pass the value in as a parameter from the handler that loads the row (\`let row = ${p.target}.get(…)\`), or show it through a projection that joins \`${p.target}\`.`,
-        repositories: `Load the row first: \`let row = ${p.target}.get(…)\`, then read it from \`row\`.`,
-        event: "A fold reads its event only: give the event a field with the value.",
-        query: `Join the row: \`join ${p.target} as row on …\`, then read it from \`row\`.`,
-      }[p.sees]
+      p.sees === "repositories"
+        ? `Load the row first: \`let row = ${p.target}.get(…)\`, then read it from \`row\`.`
+        : p.sees === "event"
+          ? "A fold reads its event only: give the event a field with the value."
+          : p.sees === "query"
+            ? `Join the row: \`join ${p.target} as row on …\`, then read it from \`row\`.`
+            : `This body sees its own row only: pass the value in as a parameter from the handler that loads the row (\`let row = ${p.target}.get(…)\`), or show it through a projection that joins \`${p.target}\`.`
     }`,
 
   // ----------------------------------------------------------------------
