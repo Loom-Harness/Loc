@@ -76,8 +76,9 @@ system DocTenancy {
         operation rename(code: string) { code := code }
       }
       criterion OrdersByCode(c: string) of Order = code == c
-      queryHandler GetOrderByCode(c: string): Order {
-        if let x = Order.find(OrdersByCode(c)) { return x } else { notFound "not_found" }
+      query GetOrderByCode { c: string }
+      queryHandler GetOrderByCode(q: GetOrderByCode): Order {
+        if let x = Order.find(OrdersByCode(q.c)) { return x } else { notFound "not_found" }
       }
     }
   }

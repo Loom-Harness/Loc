@@ -1,2 +1,1 @@
-reserved-words.ddd d/sales-api/routes.ts host-repository-ports host/repository-ports
 reserved-words.ddd d/sales-api/routes.ts repository orders/ticket.repository

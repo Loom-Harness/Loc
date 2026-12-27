@@ -28,22 +28,26 @@ system S {
     }
     criterion ByCode(c: string) of Order = this.code == c
     criterion Big of Order = this.total > 10
-    queryHandler ListAny(): Order[] {
+    query ListAny { }
+    queryHandler ListAny(q: ListAny): Order[] {
       let xs = Order.all(Big()) ignoring softDeletable
       return xs
     }
-    queryHandler ListPlain(): Order[] {
+    query ListPlain { }
+    queryHandler ListPlain(q: ListPlain): Order[] {
       let xs = Order.all(Big())
       return xs
     }
-    queryHandler PageAny(): Order paged {
+    query PageAny { }
+    queryHandler PageAny(q: PageAny): Order paged {
       let r = Order.all(Big()) ignoring *
       return r
     }
-    commandHandler CloseIt(c: string, oid: Order id) {
-      let j = Order.find(ByCode(c)) ignoring softDeletable
+    command CloseIt { c: string  oid: Order id }
+    commandHandler CloseIt(cmd: CloseIt) {
+      let j = Order.find(ByCode(cmd.c)) ignoring softDeletable
       if let k = j { k.close() }
-      if let m = Order.find(oid) ignoring * { m.close() }
+      if let m = Order.find(cmd.oid) ignoring * { m.close() }
     }
     workflow Sweep { create(c: string) {
       let j = Order.find(ByCode(c)) ignoring softDeletable
@@ -51,10 +55,10 @@ system S {
     } }
   }}
   api SApi has routes(of: D) {
-    route GET "/orders/any" -> C.ListAny
-    route GET "/orders/plain" -> C.ListPlain
-    route GET "/orders/page-any" -> C.PageAny
-    route POST "/orders/close" -> C.CloseIt
+    route GET "/orders/any" send C.ListAny
+    route GET "/orders/plain" send C.ListPlain
+    route GET "/orders/page-any" send C.PageAny
+    route POST "/orders/close" send C.CloseIt
   }
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
@@ -104,9 +108,9 @@ describe("node — a widened list read runs its own retrieval", () => {
     expect(block(repo, "async findBig(", "\n  }\n")).toContain(
       ".where(and(bigCriterion(), orderScope()))",
     );
-    const routes = file(files, "/s-api/routes.ts");
-    expect(routes).toContain("const xs = await orders.findBigIgnoringSoftDeletable();");
-    expect(routes).toContain("const xs = await orders.findBig();");
+    const dispatch = file(files, "/c/dispatch.ts");
+    expect(dispatch).toContain("const xs = await orders.findBigIgnoringSoftDeletable();");
+    expect(dispatch).toContain("const xs = await orders.findBig();");
   });
 
   it("a paged handler over `all(C) ignoring *` pages its own unscoped find", async () => {
@@ -146,9 +150,11 @@ describe("node — a widened list read runs its own retrieval", () => {
     expect(file(files, "host/workflows.ts")).toContain(
       "const j = await orders.findFirstByCodeIgnoringSoftDeletable(c);",
     );
-    const routes = file(files, "/s-api/routes.ts");
-    expect(routes).toContain("const j = await orders.findFirstByCodeIgnoringSoftDeletable(c);");
-    expect(routes).toContain("const m = await orders.findByIdIgnoringAll(");
+    const dispatch = file(files, "/c/dispatch.ts");
+    expect(dispatch).toContain(
+      "const j = await orders.findFirstByCodeIgnoringSoftDeletable(cmd.c);",
+    );
+    expect(dispatch).toContain("const m = await orders.findByIdIgnoringAll(");
   });
 });
 
@@ -172,15 +178,18 @@ system T {
       policy { read Order requires true }
       criterion ByCode(c: string) of Order = this.code == c
       criterion Mine of Order = this.code == currentUser.id
-      queryHandler AnyCode(c: string): Order[] requires true {
-        let xs = Order.all(ByCode(c)) ignoring *
+      query AnyCode { c: string }
+      queryHandler AnyCode(q: AnyCode): Order[] requires true {
+        let xs = Order.all(ByCode(q.c)) ignoring *
         return xs
       }
-      queryHandler ScopedCode(c: string): Order[] requires true {
-        let xs = Order.all(ByCode(c))
+      query ScopedCode { c: string }
+      queryHandler ScopedCode(q: ScopedCode): Order[] requires true {
+        let xs = Order.all(ByCode(q.c))
         return xs
       }
-      queryHandler MyFirst(): Order requires true {
+      query MyFirst { }
+      queryHandler MyFirst(q: MyFirst): Order requires true {
         if let w = Order.find(Mine) ignoring * { return w } else { notFound }
       }
       workflow w { create(c: string) requires true {
@@ -191,9 +200,9 @@ system T {
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
   api CApi has routes(of: D) {
-    route GET "/orders/any" -> C.AnyCode
-    route GET "/orders/scoped" -> C.ScopedCode
-    route GET "/orders/mine" -> C.MyFirst
+    route GET "/orders/any" send C.AnyCode
+    route GET "/orders/scoped" send C.ScopedCode
+    route GET "/orders/mine" send C.MyFirst
   }
   deployable api { platform: node  contexts: [C]  serves: CApi  dataSources: [cState]  port: 3000  auth: required tenant: user.tenantId }
 }

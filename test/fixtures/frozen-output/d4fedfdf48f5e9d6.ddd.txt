@@ -40,8 +40,9 @@ system Cover {
         }
       }
       criterion ClmsByPol(p: Policies.Pol id) of Clm = pol == p
-      queryHandler ListByPol(p: Policies.Pol id): Clm[] {
-        let r = Clm.all(ClmsByPol(p))
+      query ListByPol { p: Policies.Pol id }
+      queryHandler ListByPol(q: ListByPol): Clm[] {
+        let r = Clm.all(ClmsByPol(q.p))
         return r
       }
     }

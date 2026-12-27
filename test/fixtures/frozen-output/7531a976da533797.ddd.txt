@@ -11,13 +11,20 @@ system O {
       criterion MaybeKind(k: Kind) of Req = this.meta.maybe == k
       criterion DueBy(d: date) of Req = this.meta.due <= d
       criterion IsOk of Req = this.meta.ok
-      queryHandler C1(k: Kind): int { let m = Req.all(OfKind(k)) return m.count }
-      queryHandler C2(): int { let m = Req.all(OfKindLit) return m.count }
-      queryHandler C3(k: Kind): int { let m = Req.all(NotKind(k)) return m.count }
-      queryHandler C4(k: Kind): int { let m = Req.all(MaybeKind(k)) return m.count }
-      queryHandler C5(d: date): int { let m = Req.all(DueBy(d)) return m.count }
-      queryHandler C6(): int { let m = Req.all(IsOk) return m.count }
-      queryHandler First(k: Kind): string { let r = Req.find(OfKind(k))  return r != null ? r.note : "none" }
+      query C1 { k: Kind }
+      queryHandler C1(q: C1): int { let m = Req.all(OfKind(q.k)) return m.count }
+      query C2 { }
+      queryHandler C2(q: C2): int { let m = Req.all(OfKindLit) return m.count }
+      query C3 { k: Kind }
+      queryHandler C3(q: C3): int { let m = Req.all(NotKind(q.k)) return m.count }
+      query C4 { k: Kind }
+      queryHandler C4(q: C4): int { let m = Req.all(MaybeKind(q.k)) return m.count }
+      query C5 { d: date }
+      queryHandler C5(q: C5): int { let m = Req.all(DueBy(q.d)) return m.count }
+      query C6 { }
+      queryHandler C6(q: C6): int { let m = Req.all(IsOk) return m.count }
+      query First { k: Kind }
+      queryHandler First(q: First): string { let r = Req.find(OfKind(q.k))  return r != null ? r.note : "none" }
     }
   }
   api A has routes(of: S)

@@ -9,5 +9,6 @@ system S {
  operation rename(s: string) { code := s }
  
  }
- commandHandler R(tid: Thing id) { let o = Thing.get(tid)  o.rename("y") }
+ command R { tid: Thing id }
+ commandHandler R(cmd: R) { let o = Thing.get(cmd.tid)  o.rename("y") }
  } } }

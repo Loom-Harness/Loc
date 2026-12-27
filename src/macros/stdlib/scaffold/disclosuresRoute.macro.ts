@@ -9,10 +9,10 @@ import { queryRecordName } from "./_handlers-shared.js";
  *
  *   ↓ ShopApi gains
  *
- *   route GET "/orders/disclosures" -> Shop.ListOrderDisclosuresQuery
+ *   route GET "/orders/disclosures" send Shop.ListOrderDisclosures
  *
  *  The aggregate's container context hosts the handler `disclosuresHandler`
- *  splices, so it is the route's handler-ref context. */
+ *  splices, so it is the context the route sends into. */
 export default defineMacro({
   name: "disclosuresRoute",
   target: "api",

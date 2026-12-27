@@ -1,5 +1,5 @@
 // The routed-handler route contract, uniform across the five backends: a routed
-// `queryHandler` (hand-written `route GET … -> Ctx.Handler`, or the
+// `queryHandler` (hand-written `route GET … send Ctx.Record`, or the
 // `getHandler` + `getRoute` pair) answers
 //   - a `T?` entity miss as the find-absence 404, never a `toWire(null)` crash
 //     or an empty-bodied 200;
@@ -24,24 +24,27 @@ system S {
       criterion ByCode(code: string) of Order = this.code == code
       criterion Uni(result: string, problem: string) of Order = this.code == result
       criterion Big(min: money) of Order = this.total > min
-      queryHandler OrderByCode(c: string): Order? {
-        let x = Order.find(ByCode(c))
+      query OrderByCode { c: string }
+      queryHandler OrderByCode(q: OrderByCode): Order? {
+        let x = Order.find(ByCode(q.c))
         return x
       }
-      queryHandler OrderByUni(result: string, problem: string): Order? {
-        let x = Order.find(Uni(result, problem))
+      query OrderByUni { result: string  problem: string }
+      queryHandler OrderByUni(q: OrderByUni): Order? {
+        let x = Order.find(Uni(q.result, q.problem))
         return x
       }
-      queryHandler OrderBig(min: money): Order? {
-        let x = Order.find(Big(min))
+      query OrderBig { min: money }
+      queryHandler OrderBig(q: OrderBig): Order? {
+        let x = Order.find(Big(q.min))
         return x
       }
     }
   }
   api A has routes(of: Sales) {
-    route GET "/orders/by_code" -> Orders.OrderByCode
-    route GET "/orders/uni" -> Orders.OrderByUni
-    route GET "/orders/big" -> Orders.OrderBig
+    route GET "/orders/by_code" send Orders.OrderByCode
+    route GET "/orders/uni" send Orders.OrderByUni
+    route GET "/orders/big" send Orders.OrderBig
   }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
@@ -58,11 +61,11 @@ async function file(platform: Platform, suffix: string): Promise<string> {
 
 describe("a routed `T?` entity return answers its miss as the find-absence 404", () => {
   it("node: refuses null before projecting it", async () => {
-    const routes = await file("node", "/a/routes.ts");
-    expect(routes).toContain("const found = x;");
-    expect(routes).toContain('if (found == null) throw new AggregateNotFoundError("not_found");');
-    expect(routes).toContain("orderWire(found)");
-    expect(routes).not.toContain("orderWire(x)");
+    const dispatch = await file("node", "/orders/dispatch.ts");
+    expect(dispatch).toContain("const found = x;");
+    expect(dispatch).toContain('if (found == null) throw new AggregateNotFoundError("not_found");');
+    expect(dispatch).toContain("orderWire(found)");
+    expect(dispatch).not.toContain("orderWire(x)");
   });
 
   it("java: the action throws AggregateNotFoundException and imports it", async () => {
@@ -90,7 +93,7 @@ system S {
 }
 `),
     );
-    const routes = dotnetFile(files, "/a/routes.ts")!;
-    expect(routes).not.toMatch(/const found\b/);
+    const dispatch = dotnetFile(files, "/orders/dispatch.ts")!;
+    expect(dispatch).not.toMatch(/const found\b/);
   });
 });

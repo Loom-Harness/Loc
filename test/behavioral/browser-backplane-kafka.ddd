@@ -21,7 +21,8 @@ system BrowserBackplaneKafka {
         broadcast: int
         on(e: OrderPlaced) { broadcast := broadcast + 1 }
       }
-      queryHandler orderRows(): OrderBoard paged {
+      query OrderRows { }
+      queryHandler orderRows(q: OrderRows): OrderBoard paged {
         let rows = OrderBoard.all()
         return rows
       }
@@ -29,7 +30,7 @@ system BrowserBackplaneKafka {
     }
   }
   api OrdersApi has routes(of: Sales) {
-    route GET "/order-board" -> Orders.orderRows
+    route GET "/order-board" send Orders.OrderRows
   }
   storage pg { type: postgres }
   storage bus { type: kafka }
