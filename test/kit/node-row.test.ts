@@ -9,6 +9,8 @@ import {
   change,
   gatedAsync,
   pass,
+  readingAside,
+  saved,
   stored,
   widenedFirst,
 } from "~/platform/gate";
@@ -449,5 +451,160 @@ describe("a find across tenants in a hand-written body", () => {
           });
         }),
     );
+  });
+});
+
+describe("a row read twice in one entry", () => {
+  class Tally {
+    tags = ["x"];
+    at = new Date(0);
+    readonly id: string;
+    n: number;
+    version: number;
+    constructor(id: string, n = 0, version = 1) {
+      this.id = id;
+      this.n = n;
+      this.version = version;
+    }
+  }
+  const start = () => open(principalScope({ id: "ana" }, "acme"));
+  const bump = (on: Work<unknown>, row: Tally) =>
+    gatedAsync(on, row, "bumpTally", async () => change(row, "bumpTally", () => void row.n++));
+  const save = (on: Work<unknown>, row: Tally): boolean => {
+    if (!assertPassed(on, row, "changed", "Tally")) return false;
+    row.version++;
+    saved(row);
+    return true;
+  };
+
+  it("is one copy, which keeps what was changed on it", async () => {
+    const on = start();
+    const first = asLoaded(on, new Tally("t"));
+    await bump(on, first);
+    const second = asLoaded(on, new Tally("t"));
+    expect(second).toBe(first);
+    // For another caller of the entry as well.
+    expect(asLoaded(on.as(anonymousScope()), new Tally("t"))).toBe(first);
+    await bump(on, second);
+    expect([first.n, save(on, first), save(on, second)]).toEqual([2, true, false]);
+  });
+
+  it("is another copy for another id, class or entry", () => {
+    class Other extends Tally {}
+    const on = start();
+    const row = asLoaded(on, new Tally("t"));
+    for (const [where, other] of [
+      [on, new Tally("u")],
+      [on, new Other("t")],
+      [start(), new Tally("t")],
+    ] as const)
+      expect(asLoaded(where, other)).not.toBe(row);
+  });
+
+  it("is what the database has once the entry has stored it", async () => {
+    const on = start();
+    const row = asLoaded(on, new Tally("t"));
+    await bump(on, row);
+    save(on, row);
+    expect(asLoaded(on, new Tally("t", 7, 2))).toBe(row);
+    expect([row.n, row.version]).toEqual([7, 2]);
+    const made = pass(on, new Tally("new"), "new");
+    stored(made);
+    expect(asLoaded(on, new Tally("new", 3))).toBe(made);
+    expect(made.n).toBe(3);
+  });
+
+  it("is a new copy where somebody else changed it, and the first one stays as it was", () => {
+    const on = start();
+    const row = asLoaded(on, new Tally("t"));
+    const now = asLoaded(on, new Tally("t", 5, 2));
+    expect([row.n, row.version, now.n, now.version]).toEqual([0, 1, 5, 2]);
+    expect(asLoaded(on, new Tally("t", 5, 2))).toBe(now);
+  });
+
+  it("is a new copy where an operation failed partway", async () => {
+    const on = start();
+    const row = asLoaded(on, new Tally("t"));
+    const half = gatedAsync(on, row, "bumpTally", async () =>
+      change(row, "bumpTally", () => {
+        row.n = 9;
+        throw new Error("Precondition failed");
+      }),
+    );
+    await expect(half).rejects.toThrow("Precondition failed");
+    const again = asLoaded(on, new Tally("t"));
+    await bump(on, again);
+    expect([again.n, save(on, again)]).toEqual([1, true]);
+  });
+
+  it("is another copy in a handler the body sends to, and is read again as it was stored", async () => {
+    await withWork(
+      { transaction: async (run: (tx: object) => Promise<unknown>) => run({}) } as never,
+      principalScope({ id: "ana" }, "acme"),
+      {} as Delivery,
+      async (on) => {
+        const before = asLoaded(on, new Tally("t"));
+        await on.transaction(async (inner) => {
+          const row = asLoaded(inner, new Tally("t"));
+          expect(row).not.toBe(before);
+          await bump(inner, row);
+          expect(save(inner, row)).toBe(true);
+        });
+        const after = asLoaded(on, new Tally("t", 1, 2));
+        expect([before.n, after.n]).toEqual([0, 1]);
+      },
+    );
+  });
+
+  it("is as it was after an operation that answered an error", async () => {
+    const on = start();
+    const row = asLoaded(on, Object.assign(new Tally("t"), { part: { w: 1 } }));
+    const { part, tags } = row;
+    const refused = () =>
+      gatedAsync(on, row, "tryTally", async () =>
+        change(
+          row,
+          "tryTally",
+          () => {
+            row.n = 9;
+            row.tags.push("y");
+            part.w = 2;
+            Object.assign(row, { extra: 1 });
+            return { type: "Bad" };
+          },
+          ["Bad"],
+        ),
+      );
+    await refused();
+    const was = { id: "t", n: 0, version: 1, tags: ["x"], at: new Date(0), part: { w: 1 } };
+    expect({ ...row }).toEqual(was);
+    expect([row.part, row.tags]).toEqual([part, tags]);
+    expect(row.part).toBe(part);
+    // Nothing changed it, so there is nothing to save.
+    expect(() => save(on, row)).toThrow("as it was loaded");
+    // An earlier change stays, and is still to be saved.
+    await bump(on, row);
+    await refused();
+    expect([row.n, asLoaded(on, row), save(on, row)]).toEqual([1, row, true]);
+  });
+
+  it("is a copy apart for an observer", async () => {
+    const on = start();
+    const row = asLoaded(on, new Tally("t"));
+    await bump(on, row);
+    const before = asLoaded(readingAside(on), new Tally("t"));
+    expect([before.n, row.n]).toEqual([0, 1]);
+    expect(asLoaded(on, new Tally("t"))).toBe(row);
+  });
+
+  it("is stored for each tenant that read it, where a rule admits another tenant's rows", async () => {
+    const on = start();
+    const there = on.as(principalScope({ id: "ana" }, "globex"));
+    const shared = () => Object.assign(new Tally("t"), { tenantId: "initech" });
+    const row = asLoaded(on, shared(), "tenantId", true);
+    await bump(on, row);
+    expect(() => assertPassed(there, row, "changed", "Tally")).toThrow("another tenant");
+    expect(asLoaded(there, shared(), "tenantId", true)).toBe(row);
+    expect(() => assertPassed(there, row, "changed", "Tally")).not.toThrow();
   });
 });

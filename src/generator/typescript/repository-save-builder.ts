@@ -483,7 +483,7 @@ function saveObserveLines(
   return {
     before: onUpdate
       ? [
-          `    const persisted = isNew ? null : ((await this.${storedRowRead(agg, ctx)}(aggregate.id)) as unknown as ${agg.name} | null);`,
+          `    const persisted = isNew ? null : ((await ${storedRowRead(agg, ctx)}(aggregate.id)) as unknown as ${agg.name} | null);`,
         ]
       : [],
     inTx: [

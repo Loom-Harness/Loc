@@ -527,6 +527,8 @@ operations and no field you can assign (`order.ship("DHL")` and `order.code = "x
 not compile), and a repository takes back only what a gated function returned.
 The repository checks that when the body runs, too, so a cast or an `any` fails with a 500
 and stores nothing. The same goes for a row whose operation threw partway: load it again.
+Reading a row twice in one request answers the same object, with the changes made on it;
+saving it a second time with no act in between does nothing.
 
 The act asks the write row rules (`allow write own on Order`) as well, however the body read
 the row: `findById`, `all` and an `ignoring` find answer rows the caller may only read, and

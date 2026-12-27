@@ -2,22 +2,18 @@
 // non-relational saving shapes — a `shape: document` aggregate and a
 // `persistedAs: eventLog` stream (M-T6.95, M-T6.98).
 //
-// Each handle carries the version it was loaded at, and its save is checked
-// against it: the document upsert is guarded on the expected version, and an
-// event append writes the versions AFTER the one the handle folded, so a stale
-// handle's append collides with the `(stream_type, stream_id, version)` key.
-// Either way the second save of two handles that both changed the row is stale,
-// answers the RS-40 409, and the handler persists neither.
+// A copy carries the version it was loaded at, and its save is checked against
+// it: the document upsert is guarded on the expected version, and an event
+// append writes the versions AFTER the one the copy folded, so a stale append
+// collides with the `(stream_type, stream_id, version)` key.
 //
-// The pre-fix shapes this pins: java's document upsert had no version guard at
-// all, EF's document save compared against the re-read row instead of the
-// handle, and every event store appended at `max(version) + 1` read at append
-// time — so a decision taken on a stale fold (here, a `precondition` against a
-// balance the other handle had already spent) was kept.
+// On node both loads answer one copy, so what each variable changes adds up, and
+// a `precondition` judges the row with the changes made through the other one:
+// two withdrawals that together overdraw the account are refused.
 //
-// One handle changed twice is NOT a conflict.  Four backends save it once at
-// the end of the handler; elixir persists each op call, and rebinds the handle
-// to the record that call saved so its next save carries the moved version.
+// On the frozen backends the two loads are two handles: the second save of two
+// that both changed the row is stale, answers the RS-40 409, and the handler
+// persists neither.  One handle changed twice is no conflict on any of them.
 system WorkflowTwoHandlesDocumentEventlog {
   subdomain Bank {
     context Ledger has handlers {
@@ -46,7 +42,7 @@ system WorkflowTwoHandlesDocumentEventlog {
         apply(e: Withdrawn) { balance := balance - e.amount }
       }
 
-      // Only the SECOND handle is touched: it saves at the version it read.
+      // Only the SECOND variable is changed: it saves at the version it read.
       command HitViaSecond { n: Note id }
       commandHandler HitViaSecond(cmd: HitViaSecond) {
         let first = Note.get(cmd.n)
@@ -54,7 +50,7 @@ system WorkflowTwoHandlesDocumentEventlog {
         second.hit()
       }
 
-      // One handle, two changes: never a conflict with itself.
+      // One variable, two changes: never a conflict with itself.
       command HitSameTwice { n: Note id }
       commandHandler HitSameTwice(cmd: HitSameTwice) {
         let only = Note.get(cmd.n)
@@ -62,8 +58,7 @@ system WorkflowTwoHandlesDocumentEventlog {
         only.hit()
       }
 
-      // Both handles change the row: the second save is stale (409) and the
-      // handler persists neither hit.
+      // Both change the row: one save stores both hits.
       command HitTwice { n: Note id }
       commandHandler HitTwice(cmd: HitTwice) {
         let first = Note.get(cmd.n)
@@ -86,9 +81,8 @@ system WorkflowTwoHandlesDocumentEventlog {
         only.withdraw(10)
       }
 
-      // Both handles withdraw against the balance each folded: the second
-      // append is stale (409) and neither withdrawal survives — without the
-      // check both land and the account overdraws past its precondition.
+      // Both withdraw: the second is judged against the balance the first left, so
+      // the account is never overdrawn past its precondition.
       command WithdrawTwice { a: Account id  amount: int }
       commandHandler WithdrawTwice(cmd: WithdrawTwice) {
         let first = Account.get(cmd.a)
@@ -119,7 +113,7 @@ system WorkflowTwoHandlesDocumentEventlog {
     port: 4000
   }
 
-  test e2e "two handles on one document row or one event stream: the stale save answers 409" against d {
+  test e2e "two loads of one document row or one event stream are one copy" against d {
     let n = LedgerApi.createNote(text: "n", hits: 0)
 
     LedgerApi.hitViaSecond(n: n.id)
@@ -130,9 +124,9 @@ system WorkflowTwoHandlesDocumentEventlog {
     let afterSame = LedgerApi.getNoteById(id: n.id)
     expect(afterSame.hits).toBe(3)
 
-    expect(LedgerApi.hitTwice(n: n.id)).toThrow(409)
+    LedgerApi.hitTwice(n: n.id)
     let afterTwice = LedgerApi.getNoteById(id: n.id)
-    expect(afterTwice.hits).toBe(3)
+    expect(afterTwice.hits).toBe(5)
 
     let a = LedgerApi.openAccount(owner: "o")
 
@@ -144,15 +138,19 @@ system WorkflowTwoHandlesDocumentEventlog {
     let w2 = LedgerApi.getAccountById(id: a.id)
     expect(w2.balance).toBe(70)
 
-    expect(LedgerApi.withdrawTwice(a: a.id, amount: 60)).toThrow(409)
+    expect(LedgerApi.withdrawTwice(a: a.id, amount: 60)).toThrow(422)
     let w3 = LedgerApi.getAccountById(id: a.id)
     expect(w3.balance).toBe(70)
+
+    LedgerApi.withdrawTwice(a: a.id, amount: 1)
+    let w4 = LedgerApi.getAccountById(id: a.id)
+    expect(w4.balance).toBe(68)
 
     // The rest of the derived surface, so every route has a caller.
     LedgerApi.withdrawAccount(id: a.id, amount: 5)
     let accts = LedgerApi.listAccounts()
     expect(accts.length).toBe(1)
-    expect(accts.first().balance).toBe(65)
+    expect(accts.first().balance).toBe(63)
     LedgerApi.hitNote(id: n.id)
     LedgerApi.updateNote(id: n.id, text: "renamed", hits: 9)
     let notes = LedgerApi.listNotes()

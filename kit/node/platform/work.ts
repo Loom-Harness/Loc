@@ -187,6 +187,11 @@ class Work<out Caller> extends Handed<Caller> {
     return work.#unit.entry.id;
   }
 
+  /** What the body that holds `work` shares with nobody it calls. */
+  static body(work: Work<unknown>): object {
+    return work.#unit;
+  }
+
   /** `work` on a unit of its own, and `turn`, which puts the transaction of another in
    *  the place of that unit: whoever holds the first then works in the second. */
   static turning<Caller>(work: Work<Caller>): {
@@ -495,6 +500,11 @@ export const hasStored = (work: Handed<unknown>): boolean => Work.hasStored(own(
 
 /** Runs `body` once the transaction `work` stands in has settled (`Work.afterwards`). */
 export const afterwards = (work: Handed<unknown>, body: () => Promise<void>): Promise<void> => own(work).afterwards(body);
+/** The body `work` was handed to: the same object for every `work` it makes for another
+ *  caller, one of its own for a handler, which opens a transaction.  Undefined for code
+ *  without an entry, whose `work` has no end. */
+export const bodyOf = (work: Handed<unknown>): object | undefined =>
+  entryOf(work) === NO_ENTRY ? undefined : Work.body(own(work));
 
 /** Refuses an event raised after `work` ended: nobody would hear it. */
 export const mayRaiseOn = (work: Handed<unknown>): void => void Work.entry(own(work), "an event was raised after the work of its handler ended");

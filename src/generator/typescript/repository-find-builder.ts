@@ -40,7 +40,7 @@ import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { storedRowType } from "./marked-rows.js";
-import { CONN, inWork, OWN_CALLER, onWork, WORK_USER } from "./open-repository.js";
+import { CONN, inWork, OWN_CALLER, onWork, openAside, WORK_USER } from "./open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { renderTsType } from "./render-expr.js";
 import { associationMapLines, associationsOf } from "./repository-associations-builder.js";
@@ -417,14 +417,17 @@ export function findByIdMethod(
   );
 }
 
-/** The read of the row an observer sees as it was before a write: by its id alone,
- *  as the write itself finds it.  The scope of the write's caller can hide it
+/** The read of the row an observer sees as it was before a write: a copy apart from the
+ *  one the body has changed, by its id alone, as the write itself finds it.  The scope of the write's caller can hide it
  *  (loaded with `ignoring`, or written as another principal), and it is stored
  *  all the same. */
 export const storedRowRead = (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string =>
+  `${openAside(`${agg.name}Repository`, "this.#work")}.${storedRowMethodName(agg, ctx)}`;
+
+const storedRowMethodName = (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string =>
   readIsScoped(agg, ctx) ? "#stored" : "findById";
 
-/** The method `storedRowRead` names, where the ordinary read is narrowed. */
+/** The method `storedRowRead` calls, where the ordinary read is narrowed. */
 export const storedRowMethod = (
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
