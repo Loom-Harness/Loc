@@ -5424,6 +5424,9 @@ function applyManualIndexes(
     const table = tables.find((t) => t.name === target);
     if (!table) continue;
     const fields = storedFieldsOf(spec.entity, pool);
+    // A pinned baseline may be a source phase ⑦ refuses: an index over a field
+    // that is gone names no column, so its database never had it.
+    if (!spec.columns.every((c) => c === "id" || fields.some((f) => f.name === c))) continue;
     const columns = spec.columns.map((c) => columnNamed(fields, c));
     const name = `${table.name}_${columns.join("_")}_idx`;
     if (table.indexes.some((i) => i.name === name)) continue;
