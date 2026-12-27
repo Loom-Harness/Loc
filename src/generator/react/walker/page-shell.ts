@@ -99,7 +99,7 @@ import {
 } from "./shadowing.js";
 import { indentJsx } from "./shared/args.js";
 import { reactStateSetter } from "./state-setter.js";
-import { CLOCK_READ_JS, tsxTarget } from "./tsx-target.js";
+import { asExpression, CLOCK_READ_JS, tsxTarget } from "./tsx-target.js";
 
 /** Map each aggregate-typed param to its aggregate name, so the
  *  walker can resolve `Action(<param>.<op>)` (the lowering env is
@@ -1011,6 +1011,9 @@ function renderFormOpWiring(
     // reads it (`record.<field>`).  Absent → no record prop (default path).
     recordVar: state.recordVar,
     recordType: state.recordType,
+    // The form sends the record's values back, so it must not send them with a
+    // version it was not filled from.
+    versioned: state.recordVar !== undefined && op.ifMatch,
     aggregateName: operationNameSuffix(op, agg.name),
     aggregateNameCamel: lowerFirst(agg.name),
     opName: op.name,
@@ -1334,7 +1337,8 @@ function renderComponentModule(
       usedUserComponents: new Set(),
       usesChildren: false,
       apiParamNames: new Map(),
-      dataBindings: new Map(),
+      // A write or a read in an action hoists its hook beside the body's.
+      dataBindings,
       lambdaParams: new Map(),
       shellLocals: new Set(),
       aggregatesByName: walkerAggregatesOf(model),
@@ -1592,6 +1596,9 @@ function renderComponentModule(
   // Module-scope hoists (DataGrid's child component) — same contract as the
   // page shell above; a user `component` can host a DataGrid too.
   const moduleDecls = (hoistedModuleDecls ?? []).join("\n");
+  // A body that is one slot is an embedded expression (`{view}`), which a
+  // `return` would read as an object.
+  const rendered = isBuiltinFrozenPack(pack.manifest.name) ? tsx : asExpression(tsx);
   // Assembled FIRST so the decimal.js import can be decided by scanning it —
   // the page shell's `belowImports` contract, applied here for the same reason
   // (a `Decimal` can come from a cast or an intrinsic, not just a money state
@@ -1599,7 +1606,7 @@ function renderComponentModule(
   const belowImports = `${propsType}${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${name}(${propDestructure}) {
 ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${stateLines}${derivedLines}${apiHookDecls}${actionRuns}${pending}${actionLines}  return (
-    ${indentJsx(tsx, "    ")}
+    ${indentJsx(rendered, "    ")}
   );
 }
 `;

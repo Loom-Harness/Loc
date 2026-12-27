@@ -218,9 +218,11 @@ export function e2eHarnessFiles(
   ui: UiIR,
   nameCtx: PageNameCtx,
   signIn: boolean,
+  /** See `smokeSpec`. */
+  watchesCalls = false,
 ): [path: string, content: string][] {
   const files: [string, string][] = [
-    ["e2e/smoke.spec.ts", smokeSpec(ui, nameCtx, signIn)],
+    ["e2e/smoke.spec.ts", smokeSpec(ui, nameCtx, signIn, watchesCalls)],
     ["e2e/fixtures.ts", E2E_FIXTURES_TS],
     ["e2e/playwright.config.ts", signIn ? PLAYWRIGHT_CONFIG_SIGN_IN_TS : PLAYWRIGHT_CONFIG_TS],
   ];

@@ -88,7 +88,7 @@ export function checkBuiltinAggregateUses(model: Model, accept: ValidationAccept
       continue;
     accept(
       "error",
-      diagMessage("loom.builtin-readonly", { name: agg, call: `${call.receiver}.${call.member}` }),
+      diagMessage("loom.builtin-readonly", { name: agg, call: `${agg}.${call.member}` }),
       { node, code: "loom.builtin-readonly" },
     );
   }

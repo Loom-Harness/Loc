@@ -538,6 +538,9 @@ export function emitActionThen(then: ExprIR, ctx: WalkContext): string {
     const nav = tryRenderNavigateCall(then.name, then.args, ctx);
     if (nav !== undefined) return nav;
   }
+  // A named action (`then: close`) runs.  The frozen frameworks only name it.
+  if (then.kind === "action-ref" && ctx.target.framework === "react")
+    return `${emitExpr(then, ctx)}()`;
   return emitExpr(then, ctx);
 }
 
@@ -1070,7 +1073,15 @@ function componentAttr(
   // dynamic-attr form (`name={expr}` JSX vs `:name="expr"` v-bind).
   // `renderAttrBinding` returns the attr with a leading separator
   // space; the open-tag assembly adds its own, so trim it here.
-  return ctx.target.renderAttrBinding(name, emitArgument(expr, ctx)).trimStart();
+  const value = emitArgument(expr, ctx);
+  // React's router types the record page's own `id` as possibly absent.
+  const mayBeAbsent =
+    ctx.target.framework === "react" &&
+    expr.kind === "ref" &&
+    expr.refKind === "param" &&
+    expr.name === "id" &&
+    paramType?.kind === "id";
+  return ctx.target.renderAttrBinding(name, mayBeAbsent ? `${value} ?? ""` : value).trimStart();
 }
 
 /** Render a lambda passed to an `action`-typed component param as a TS

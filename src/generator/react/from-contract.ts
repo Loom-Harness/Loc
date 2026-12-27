@@ -269,6 +269,8 @@ export function generateReactFromContract(
         responses: contract.wire.responses,
         records: contract.wire.records,
         perCallOps,
+        rulesSkipLeftOut: livePack,
+        refreshesAll: livePack,
       }),
     );
   }
@@ -378,6 +380,7 @@ export function generateReactFromContract(
     walkerTarget: tsxTarget,
     spellPath: kebabFile,
     rowLink: "href",
+    fillsOptional: livePack,
   });
   for (const [path, content] of pageObjects) out.set(path, content);
 
@@ -409,6 +412,7 @@ export function generateReactFromContract(
       buildWorkflowsApiModule(
         clientWfs,
         workflowsModuleScopeOfContract(contract, contextNames, host.serves),
+        { refreshesAll: livePack },
       ),
     );
   }
@@ -455,7 +459,7 @@ export function generateReactFromContract(
     out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, exported, { listSchemas }));
   }
 
-  for (const [path, content] of e2eHarnessFiles(ui, pageCtx, e2eSignsIn(authUi, host))) {
+  for (const [path, content] of e2eHarnessFiles(ui, pageCtx, e2eSignsIn(authUi, host), livePack)) {
     out.set(path, content);
   }
   out.set("e2e/package.json", e2ePackageJson(e2ePackageName(host.system, host.deployable)));

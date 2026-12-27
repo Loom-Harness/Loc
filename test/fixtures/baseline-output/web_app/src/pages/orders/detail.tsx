@@ -35,7 +35,15 @@ function AddLineDialog({ mutation }: { mutation: ReturnType<typeof useAddLine> }
     defaultValues: { productId: "", qty: 0 },
   });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(opening) => {
+        if (opening) {
+          form.reset({ productId: "", qty: 0 });
+        }
+        setOpen(opening);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="default" data-testid="orders-op-addLine">{t("Orders.Order.op.addLine", "Add Line")}</Button>
       </DialogTrigger>
@@ -124,7 +132,15 @@ function ConfirmOrderDialog({ mutation }: { mutation: ReturnType<typeof useConfi
     defaultValues: {  },
   });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(opening) => {
+        if (opening) {
+          form.reset({  });
+        }
+        setOpen(opening);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="secondary" data-testid="orders-op-confirm">{t("Orders.Order.op.confirm", "Confirm")}</Button>
       </DialogTrigger>
@@ -160,12 +176,24 @@ function ConfirmOrderDialog({ mutation }: { mutation: ReturnType<typeof useConfi
 }
 function UpdateOrderDialog({ mutation, record }: { mutation: ReturnType<typeof useUpdateOrder>; record: OrderResponse }) {
   const [open, setOpen] = useState(false);
+  // The version the form was filled from.  The page may load a newer one while
+  // the dialog is open.
+  const [filledFrom, setFilledFrom] = useState(record.rowVersion);
   const form = useForm<UpdateOrderRequest>({
     resolver: zodResolver(UpdateOrderRequest),
-    defaultValues: { customerId: record.customerId, status: record.status, placedAt: record.placedAt.slice(0, 16) },
+    defaultValues: { customerId: record.customerId, status: record.status, placedAt: record.placedAt },
   });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(opening) => {
+        if (opening) {
+          form.reset({ customerId: record.customerId, status: record.status, placedAt: record.placedAt });
+          setFilledFrom(record.rowVersion);
+        }
+        setOpen(opening);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="secondary" data-testid="orders-op-update">{t("Orders.Order.op.update", "Update")}</Button>
       </DialogTrigger>
@@ -177,6 +205,7 @@ function UpdateOrderDialog({ mutation, record }: { mutation: ReturnType<typeof u
           <form
             onSubmit={form.handleSubmit(async (values) => {
               try {
+                if (record.rowVersion !== filledFrom) throw new ApiError(409, "Conflict");
                 await mutation.mutateAsync(values);
                 sonnerToast.success(t("chrome.operationDone", "Done"));
                 setOpen(false);
