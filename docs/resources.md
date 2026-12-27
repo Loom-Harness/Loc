@@ -579,8 +579,17 @@ backend composes a key or an eviction set of its own
   construction; one caller's answer is never served to another scope.
 - **Eviction** — every write of an aggregate reaches its repository's `save`
   (create, update, operation, workflow / handler / reactor write, soft delete)
-  or `delete`; both evict the id's whole entry, every scope at once.
-- **ttl** — `ttl:` a duration (`60s`, `5m`, `1h`, `1d`), default `60s`.
+  or `delete`; both evict the id's whole entry, every scope at once.  On node
+  that happens once the write's transaction has committed, and each write gives
+  the id a new *mark* (`<entry key>:mark`).  A read stores its answer with the
+  mark it saw before it loaded the row, and an answer with another mark does
+  not count.  A mark is never used twice, so one the server dropped brings no
+  old answer back.  So once a write has answered, no read answers what was there
+  before it.  The other backends keep no marks: one that shares the redis with
+  node can still serve an answer that was read just before a write, until the
+  entry expires.
+- **ttl** — `ttl:` a duration (`60s`, `5m`, `1h`, `1d`), default `60s`.  On node
+  it runs for each scope's answer on its own.
 - **Entry** — one envelope on every backend, so backends sharing a redis read
   each other's entries: the value under the key is a JSON object mapping each
   scope fingerprint to `{"body": "<the wire answer's JSON text>", "etag":
@@ -595,7 +604,9 @@ backend composes a key or an eviction set of its own
 
 An aggregate whose answer depends on **other rows** — an `exists` row rule, a
 policy function over a referenced row, a field followed through an `X id` — is
-read from the database, and so are event-sourced aggregates, inheritance
+read from the database, and so is one with a scope, mask or derived field that
+reads the clock (`now()`, `today()`: its answer changes with no write), and
+event-sourced aggregates, inheritance
 hierarchies and aggregates whose reads are recorded (`is readAudited`, or a
 disclosure observer that reaches them: a cached answer would go out with nothing
 recorded); `loom.cache-read-uncached` (a warning) names each one and why.
@@ -603,7 +614,11 @@ recorded); `loom.cache-read-uncached` (a warning) names each one and why.
 The route sets `x-cache-status: hit | miss`, which the e2e matcher
 `toBeCached()` reads (`language-reference/18-testing.md`).  A store that is
 down never fails a request: the read goes to the database, and a failed
-eviction is logged (`cache_unavailable`) and expires at its ttl.
+eviction is logged (`cache_unavailable`) and expires at its ttl.  Node also
+gives up on a server that does not answer within 500 ms, and tries a failed
+eviction again every second until the server answers.  Until then the process
+that wrote reads the row from the database; another replica that still reaches
+the server can answer the old value.
 
 | backend | store client (`redis` / `inMemory`) | eviction |
 |---|---|---|

@@ -532,10 +532,12 @@ The act asks the write row rules (`allow write own on Order`) as well, however t
 the row: `findById`, `all` and an `ignoring` find answer rows the caller may only read, and
 `shipOrder` answers 404 for those, as the generated route does.
 
-Call an `ignoring tenantOwned` find before the body's first write. After one it would also
-answer the rows this transaction has not committed; in a `.ddd` body that order is
-[refused](tenancy.md#ignoring-and-the-tenant-filter), and in hand-written code nothing
-checks it.
+Call an `ignoring tenantOwned` find before the body's first write. Such a find sees committed
+rows only, and after a write it would also answer the rows this transaction has not committed.
+In a `.ddd` body that order is [refused](tenancy.md#ignoring-and-the-tenant-filter) by the
+compiler; in a hand-written one the find throws when the transaction has already stored a row,
+its caller's writes included, and the request answers 500. A write that failed and was caught
+counts too.
 
 A `queryHandler` reads: its repositories have their reads alone, and its `ctx` has no
 `work`, so it can neither act on a row nor store one. A body that writes does not compile

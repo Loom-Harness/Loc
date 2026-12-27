@@ -71,6 +71,9 @@ interface Unit {
   readonly raised: Raised[];
   /** Writes apart, held until the outermost transaction has settled. */
   readonly apart: Apart[];
+  /** Whether a store has taken a row in this transaction (`noteStored`).  One record
+   *  for a transaction and the savepoints in it, one that was rolled back included. */
+  stored: { any: boolean };
 }
 
 interface Entry {
@@ -83,7 +86,8 @@ interface Entry {
 }
 
 interface Apart {
-  readonly caller: SystemScope;
+  /** Undefined for a step that is no write (`Work.afterwards`). */
+  readonly caller: SystemScope | undefined;
   readonly write: () => Promise<void>;
 }
 
@@ -106,6 +110,7 @@ const unit = (
   calls: new Set(),
   raised: [],
   apart: [],
+  stored: { any: false },
 });
 
 /** A `work` as hand-written code holds it (`handOn`): something to pass to the
@@ -198,6 +203,14 @@ class Work<out Caller> extends Handed<Caller> {
     };
   }
 
+  static noteStored(work: Work<unknown>): void {
+    if (work.#unit.level !== undefined) work.#unit.stored.any = true;
+  }
+
+  static hasStored(work: Work<unknown>): boolean {
+    return work.#unit.stored.any;
+  }
+
   static entered(work: Work<unknown>): Entry {
     return work.#unit.entry;
   }
@@ -243,6 +256,7 @@ class Work<out Caller> extends Handed<Caller> {
       throw new Error(`a transaction at ${level} cannot open inside one at ${outer.level ?? "the default level"}`);
     const beside = this.#at === outer ? outer.beside : this.#at;
     const inner = unit(outer.entry, outer.database, undefined, nested ? outer.level : (level ?? null), beside);
+    if (nested) inner.stored = outer.stored;
     const running = this.run((db) => {
       const { entry } = outer;
       const around = entry.open;
@@ -346,6 +360,7 @@ class Work<out Caller> extends Handed<Caller> {
       try {
         await write();
       } catch (error) {
+        if (caller === undefined) continue;
         if (answered || lost !== undefined) this.#delivery.unwritten(caller, error);
         else lost = { error };
       }
@@ -428,6 +443,17 @@ class Work<out Caller> extends Handed<Caller> {
     if (within.level === undefined) return write();
     within.apart.push({ caller, write });
   }
+
+  /** Run `body` once the outermost transaction has settled, committed or not, and at
+   *  once outside one.  It is handed nothing to read or write rows with, and its error
+   *  is nobody's: it is for a copy kept elsewhere, as the by-id cache, which may
+   *  forget a row only when everyone can read the new one. */
+  async afterwards(body: () => Promise<void>): Promise<void> {
+    const write = (): Promise<void> => body().catch(() => undefined);
+    const within = this.#unit;
+    if (within.level === undefined) return write();
+    within.apart.push({ caller: undefined, write });
+  }
 }
 
 // The types only: a `work` is made by an entry (`withWork`) or by a `work`.
@@ -458,6 +484,17 @@ export function own<Caller>(work: Handed<Caller>): Work<Caller> {
 /** The entry `work` belongs to: the same object for every `work` of one request, one
  *  reaction or one run of a timer, whatever its transaction, database or caller. */
 export const entryOf = (work: Handed<unknown>): object => Work.entry(own(work), "a row was used after the work it was loaded or made in ended");
+
+/** Records that a store takes a row to write it in the transaction of `work`.  Outside one
+ *  the write commits by itself, and there is nothing to record. */
+export const noteStored = (work: Handed<unknown>): void => Work.noteStored(own(work));
+
+/** Whether a store has taken a row in the transaction of `work`, which nobody else can read
+ *  yet. */
+export const hasStored = (work: Handed<unknown>): boolean => Work.hasStored(own(work));
+
+/** Runs `body` once the transaction `work` stands in has settled (`Work.afterwards`). */
+export const afterwards = (work: Handed<unknown>, body: () => Promise<void>): Promise<void> => own(work).afterwards(body);
 
 /** Refuses an event raised after `work` ended: nobody would hear it. */
 export const mayRaiseOn = (work: Handed<unknown>): void => void Work.entry(own(work), "an event was raised after the work of its handler ended");

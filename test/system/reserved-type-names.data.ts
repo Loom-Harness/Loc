@@ -158,6 +158,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "CHANNEL_ROUTING",
     "CSS",
     "Cache",
+    "CacheLookup",
     "CachedAnswer",
     "Capitalize",
     "ChannelBinding",

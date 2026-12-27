@@ -44,7 +44,8 @@ the read scopes (tenancy, policy, masks, soft delete) a database read applies?
 
 **Consequence.** An aggregate whose answer depends on other rows (an `exists`
 row rule, a referenced row) cannot be keyed by principal inputs alone, so it is
-read from the database and `loom.cache-read-uncached` says so; event-sourced
+read from the database and `loom.cache-read-uncached` says so; one that reads the
+clock (`now()`), whose answer changes with no write, event-sourced
 aggregates and inheritance hierarchies are read from the database the same way.
 
 **Proof.** `test/fixtures/corpus/cache-by-id.ddd` (`inMemory`) and its redis
