@@ -185,10 +185,10 @@ export function storeActionHookName(storeName: string, action: string): string {
 
 /** The `usedStores` entry of an action that awaits, which its host binds with
  *  that hook and not with a selector. */
-export const storeHookMember = (action: string): string => `${action}()`;
+export const storeAwaitingMember = (action: string): string => `${action}()`;
 
 /** The action of such an entry; undefined for a member read off the store. */
-export const storeHookAction = (member: string): string | undefined =>
+export const storeAwaitingAction = (member: string): string | undefined =>
   member.endsWith("()") ? member.slice(0, -2) : undefined;
 
 /** The local-variable name a JS-family page/component shell binds for a used

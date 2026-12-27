@@ -72,7 +72,7 @@ import { snake, upperFirst } from "../../util/naming.js";
 import { DURATION_UNIT_MS } from "../../util/temporal.js";
 import { WALKER_LAYOUT_PRIMITIVES } from "../../util/walker-primitive-names.js";
 import { apiReadMemberType } from "../_frontend/optional-member.js";
-import { routeWriteHookName, sentThroughRoutes } from "../_frontend/routes-module.js";
+import { sentThroughRoutes } from "../_frontend/routes-module.js";
 import { isValueObjectEquality } from "../_frontend/value-equals.js";
 import type { LoadedPack } from "../_packs/loader.js";
 import { isBuiltinFrozenPack } from "../_packs/pack-defects.js";
@@ -95,7 +95,7 @@ import {
 } from "./data-access.js";
 import { giveUp, giveUpText, wrapLoneRootComment } from "./give-up.js";
 import { localizedModelText } from "./i18n-emit.js";
-import { storeHookMember, storeMemberLocal } from "./js-target-helpers.js";
+import { storeAwaitingMember, storeMemberLocal } from "./js-target-helpers.js";
 import { emitUserComponent } from "./primitives/controls.js";
 import { WALKER_PRIMITIVES } from "./registry.js";
 import { wirePackChromeImport } from "./render-primitive.js";
@@ -1416,7 +1416,7 @@ function recordStoreAction(
   action: string,
   awaits: boolean | undefined,
 ): void {
-  recordStoreUse(ctx, storeName, awaits ? storeHookMember(action) : action);
+  recordStoreUse(ctx, storeName, awaits ? storeAwaitingMember(action) : action);
 }
 
 /** The use-site read form for a `<Store>.<field>` reference (Stage 5).  The
@@ -2734,14 +2734,13 @@ function bindSentWrite(
     });
     return { mutationVar, mutateArgs: mutateArgs || "{}" };
   }
-  const varName = `__send${upperFirst(op.operationId)}__0`;
-  ctx.dataBindings.set(varName, {
-    varName,
-    hookName: routeWriteHookName(op.operationId),
-    importFrom: "../api/routes",
-    argsRendered: [],
+  const mutationVar = bind({
+    kind: "route",
+    aggregateName: op.operationId,
+    operation: "send",
+    args: [],
   });
-  return { mutationVar: varName, mutateArgs };
+  return { mutationVar, mutateArgs };
 }
 
 function emitVariantMatch(

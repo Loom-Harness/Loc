@@ -53,7 +53,7 @@ import { chromeMessage, opDialogChrome, operationToastName } from "../../_walker
 import { localizedPageTitle } from "../../_walker/i18n-emit.js";
 import {
   storeActionHookName,
-  storeHookAction,
+  storeAwaitingAction,
   storeHookName,
   storeMemberLocal,
 } from "../../_walker/js-target-helpers.js";
@@ -862,7 +862,7 @@ function renderPageGate(
 /** The names a file imports from a store's module: the store's hook, and the
  *  hook of each action that awaits. */
 export function storeImports(storeName: string, members: ReadonlySet<string>): string[] {
-  const actions = [...members].flatMap((m) => storeHookAction(m) ?? []);
+  const actions = [...members].flatMap((m) => storeAwaitingAction(m) ?? []);
   const reads = actions.length < members.size ? [storeHookName(storeName)] : [];
   return [...reads, ...actions.map((a) => storeActionHookName(storeName, a))].sort();
 }
@@ -891,7 +891,7 @@ export function renderStoreWiring(
       `import { ${storeImports(storeName, usedStores.get(storeName)!).join(", ")} } from "${srcImportPrefix}stores/${kebabFile(snake(storeName))}";`,
     );
     for (const member of [...usedStores.get(storeName)!].sort()) {
-      const hooked = storeHookAction(member);
+      const hooked = storeAwaitingAction(member);
       if (hooked !== undefined) {
         const local = storeMemberLocal(storeName, hooked, reserved);
         declLines.push(`  const ${local} = ${storeActionHookName(storeName, hooked)}();`);
