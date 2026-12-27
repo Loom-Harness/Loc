@@ -130,8 +130,7 @@ system Billder {
   operating tenant at create.
 
   The field is always called `tenant`; the claim has the name the deployable's
-  `tenant: user.<claim>` gives it. An aggregate that declares a `tenant` field
-  of its own next to the capability is refused.
+  `tenant: user.<claim>` gives it.
 
   **What makes a row tenant data is the capability, not the name.** A field you
   write by hand, `tenant: Organization id` with a filter of your own, is an
