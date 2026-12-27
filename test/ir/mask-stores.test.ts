@@ -361,6 +361,22 @@ describe("a provenanced write through a function", () => {
     expect(await written(functions, `exposed(${call})`)).toEqual(["Emp.pay"]);
   });
 
+  // A lineage records a list of parts whole, so every field of them is listed.
+  it.each([
+    ["masked", MASK],
+    ["internal", "internal = 0"],
+  ])("is refused where the parts a function reads hold a %s field", async (_, hidden) => {
+    const refused = await diagnostics(
+      "",
+      `total: int provenanced
+      contains rows: Row[]
+      entity Row { n: int  cost: int ${hidden} }
+      function sum(): int = rows.sum(r => r.n)
+      operation order() { total := sum() }`,
+    );
+    expect(refused.map((d) => d.code)).toEqual(["loom.mask-flow"]);
+  });
+
   it("is admitted where the function reads nothing hidden, or through a `let`", async () => {
     expect(await written("function calc(q: int): int = q * rate", "calc(q)")).toEqual([]);
     expect(

@@ -8,6 +8,12 @@ system CalledInputs {
         price: int
         fee: int
         total: int provenanced
+        contains lines: Line[]
+        entity Line { n: int }
+        operation add(n: int) { lines += Line { n: n } }
+        function count(): int = lines.sum(l => l.n)
+        operation tally() { total := count() }
+        operation sum() { total := lines.sum(l => l.n) }
         function calc(q: int): int = q * price + surcharge()
         function surcharge(): int = fee
         operation order(q: int) { total := calc(q) }
@@ -34,6 +40,19 @@ system CalledInputs {
     expect(read.total.lineage.inputs.where(i => i.path == "q").first().value).toBe(4)
     expect(read.total.lineage.inputs.where(i => i.path == "price").first().value).toBe(10)
     expect(read.total.lineage.inputs.where(i => i.path == "fee").first().value).toBe(3)
+
+    // A list of parts the rule reads, by itself or through a function, is
+    // recorded as plain data.
+    OrderingApi.addOrder(id: o.id, n: 5)
+    OrderingApi.tallyOrder(id: o.id)
+    let tallied = OrderingApi.getOrderById(id: o.id)
+    expect(tallied.total.value).toBe(5)
+    expect(tallied.total.lineage.inputs.where(i => i.path == "lines").first().value).not.toBeNull()
+    OrderingApi.addOrder(id: o.id, n: 2)
+    OrderingApi.sumOrder(id: o.id)
+    let summed = OrderingApi.getOrderById(id: o.id)
+    expect(summed.total.value).toBe(7)
+    expect(summed.total.lineage.inputs.where(i => i.path == "lines").first().value).not.toBeNull()
 
     OrderingApi.updateOrder(id: o.id, price: 20, fee: 5, total: 7)
     expect(OrderingApi.listOrder().items.length).toBe(1)

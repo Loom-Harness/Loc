@@ -188,9 +188,15 @@ export function tsIntegerRange(name: "int" | "long"): { min: number; max: number
  *  `JSON.stringify` writes unscaled (`"1050.105"`), and a `Date`, which it
  *  writes with `toISOString()`'s `.000Z` on a whole second.  Every other
  *  scalar's in-memory value already IS its wire form (a `decimal` is a JS
- *  number, a `date` its `YYYY-MM-DD` string).  A non-scalar is recorded as the
+ *  number, a `date` its `YYYY-MM-DD` string).  A contained part, or a list of
+ *  them, is recorded as its plain data: the class refuses `JSON.stringify`
+ *  (`__lineage`, `emit/aggregate.ts`).  Any other non-scalar is recorded as the
  *  domain value it is. */
 export function tsLineageValue(expr: string, type: TypeIR | undefined): string {
+  const held = type?.kind === "optional" ? type.inner : type;
+  if (held?.kind === "array" && held.element.kind === "entity")
+    return `${expr}.map((p) => p.__lineage())`;
+  if (held?.kind === "entity") return `(${expr} == null ? null : ${expr}.__lineage())`;
   if (!type || !lineageUsesWire(type)) return expr;
   const form = scalarCodecOf(type)?.wire.form;
   const encoded =
