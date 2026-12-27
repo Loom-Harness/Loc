@@ -1,3 +1,0 @@
-{
-  "test/generator/handler-principal.test.ts#6b125a9afe :: ir-differs": {"n": 1, "why": "`null` literals (the pass types them never?): the IR, which has no type for \"no value\", carries its string placeholder"}
-}
