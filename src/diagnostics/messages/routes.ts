@@ -45,7 +45,7 @@ export const messages = {
     `Deployable '${p.name}' serves routes '${p.first}' and '${p.second}', which reach ${p.other} ` +
     `and ${p.handler}, so its OpenAPI document would publish operationId '${p.operationId}' twice.  ` +
     `A workflow's own route is named by the record its create catches, and any other operation by ` +
-    `what its route reaches: rename one of the two.`,
+    `what its route reaches (the handler, or the workflow it starts): rename one of the two.`,
   "loom.route-tenant-param-reserved": (p: { api: unknown; path: unknown }) =>
     `api '${p.api}': route '${p.path}' binds a query parameter named \`tenant\`, which a link-only ` +
     'route reads as the tenant switch.  Give the field another wire name (`query "…"`).',

@@ -901,9 +901,11 @@ function servedOperation(route: RouteIR, ctx: BoundedContextIR): ServedOperation
   return {
     id: camelId(opHandler(name)),
     context: ctx.name,
-    reaches: started
-      ? `the start of workflow '${ctx.name}.${started.name}'`
-      : `'${ctx.name}.${name}'`,
+    reaches: own
+      ? `workflow '${ctx.name}.${own.name}' at its own path`
+      : started
+        ? `the start of workflow '${ctx.name}.${started.name}'`
+        : `'${ctx.name}.${name}'`,
     starts: started !== undefined,
   };
 }

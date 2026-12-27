@@ -49,6 +49,15 @@ describe("an operation named like a workflow's start", () => {
     expect(await errors(`route POST "/twice" send C.StartTwice`, twice)).toEqual([]);
   });
 
+  it("is refused when a workflow called like its command has a second route", async () => {
+    const wf = `command Settle { fooId: Foo id }
+    workflow settle { create(c: Settle) { let f = Foo.get(c.fooId) } }`;
+    const report = await validate(sys(`route POST "/settle" send C.Settle`, wf));
+    const found = report.diagnostics.filter((d) => d.severity === "error");
+    expect(found.map((d) => d.code)).toEqual([CODE]);
+    expect(found[0]!.message).toContain("workflow 'C.settle' at its own path");
+  });
+
   it("leaves the start's own route alone, written or spliced", async () => {
     expect(await errors("", twice)).toEqual([]);
     expect(await errors(`route POST "/workflows/twice" send C.StartTwice`, twice)).toEqual([]);
