@@ -29,6 +29,7 @@ import { anchors as eventing } from "./code-docs/eventing.js";
 import { anchors as frame } from "./code-docs/frame.js";
 import { anchors as frontends } from "./code-docs/frontends.js";
 import { anchors as gateway } from "./code-docs/gateway.js";
+import { anchors as handwritten } from "./code-docs/handwritten.js";
 import { anchors as hosted } from "./code-docs/hosted.js";
 import { anchors as intrinsics } from "./code-docs/intrinsics.js";
 import { anchors as mask } from "./code-docs/mask.js";
@@ -47,6 +48,7 @@ import { anchors as roles } from "./code-docs/roles.js";
 import { anchors as routes } from "./code-docs/routes.js";
 import { anchors as sensitivity } from "./code-docs/sensitivity.js";
 import { anchors as snapshot } from "./code-docs/snapshot.js";
+import { anchors as store } from "./code-docs/store.js";
 import { anchors as system } from "./code-docs/system.js";
 import { anchors as tenancy } from "./code-docs/tenancy.js";
 import { anchors as testing } from "./code-docs/testing.js";
@@ -82,6 +84,7 @@ export const CODE_DOCS_FAMILIES = {
   types,
   bytes,
   port,
+  handwritten,
   hosted,
   model,
   parts,
@@ -102,6 +105,7 @@ export const CODE_DOCS_FAMILIES = {
   migration,
   sensitivity,
   snapshot,
+  store,
   routes,
   system,
   backends,
@@ -134,6 +138,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...types,
   ...bytes,
   ...port,
+  ...handwritten,
   ...hosted,
   ...model,
   ...parts,
@@ -154,6 +159,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...migration,
   ...sensitivity,
   ...snapshot,
+  ...store,
   ...routes,
   ...system,
   ...backends,

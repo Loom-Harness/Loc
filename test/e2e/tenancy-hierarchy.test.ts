@@ -5,12 +5,14 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
 import { platformSource } from "../fixtures/corpus/backends.js";
+import { nodeDatabaseEnv } from "./support/node-roles.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import {
   assertHierarchyIsolation,
   freePort,
   startPostgres,
   waitForReady,
+  writeSignedInModel,
 } from "./support/tenancy-isolation-harness.js";
 
 // ---------------------------------------------------------------------------
@@ -43,7 +45,7 @@ describe.skipIf(!ENABLED)(
           "utf8",
         );
         const dddPath = path.join(outDir, "tenancy-hierarchy-node.ddd");
-        fs.writeFileSync(dddPath, fixture.replace("__PLATFORM__", platformSource("node")));
+        await writeSignedInModel(dddPath, fixture.replace("__PLATFORM__", platformSource("node")));
         execSync(
           `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,
           {
@@ -60,7 +62,7 @@ describe.skipIf(!ENABLED)(
         const port = await freePort();
         child = spawn("npx", ["tsx", "host/index.ts"], {
           cwd: appDir,
-          env: { ...process.env, DATABASE_URL: pgUrl, PORT: String(port) },
+          env: { ...process.env, ...nodeDatabaseEnv(appDir, pgUrl), PORT: String(port) },
           stdio: ["ignore", "pipe", "pipe"],
           detached: true,
         });

@@ -11,7 +11,7 @@
 // wrote, or collided with a same-named page in another area.
 //
 // No `.ddd` in the repo hand-authored an `area { … }` block (every area came
-// from `has scaffold(..., api: [SalesApi])`, which only emits flat single-level ones), so the
+// from `has pages(of: [SalesApi])`, which only emits flat single-level ones), so the
 // whole family shipped uncovered.  These are the regression pins; the compile
 // half lives in the per-PR frontend build gates, which now see a nested area
 // through `web/src/examples/dashboard-system.ddd`.
@@ -55,7 +55,7 @@ const DUPLICATE_NAME_ACROSS_AREAS = (extraDeployables: string, framework = "") =
   }
 `);
 
-const REACT = `deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }`;
+const REACT = `deployable web { platform: web design: shadcn, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }`;
 const ANGULAR = `deployable ng { platform: web design: angularMaterial, targets: api, ui: WebApp { SalesApi: api }, port: 3002 }`;
 const SVELTE = `deployable sv { platform: web design: shadcnSvelte, targets: api, ui: WebApp { SalesApi: api }, port: 3004 }`;
 const FLUTTER_WEB = `deployable fl { platform: flutter, targets: api, ui: WebApp { SalesApi: api }, port: 3005 }`;
@@ -151,10 +151,10 @@ describe("D2 — the App shell imports where the conventional page really landed
         api SalesApi has routes(of: Sales)
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
-        ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
+        ui WebApp has pages(of: [SalesApi]), home {
           area Sales {
             area Orders {
-              page Audit {
+              page Audit(id: Order id) {
                 route: "/orders/:id/audit"
                 body: Stack { Heading { "My own order audit", level: 1 }, testid: "my-audit" }
               }

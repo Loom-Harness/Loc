@@ -18,7 +18,6 @@
 // the PR body); compile proof: `tsc --noEmit` on the generated tree.
 
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
@@ -27,6 +26,7 @@ import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { nodeFile } from "../_helpers/node-layout.js";
+import { parseHelper } from "../_helpers/versioned.js";
 
 async function emit(src: string): Promise<Map<string, string>> {
   return generateSystemFiles(src);
@@ -65,11 +65,9 @@ describe("MikroORM timerSource scheduling", () => {
       "d/host/scheduler.ts",
     ) as string;
     expect(src).not.toMatch(/drizzle-orm|@mikro-orm|\/schema"/);
-    // pg-boss is adapter-independent (it takes DATABASE_URL directly).
+    // One role on this adapter, so pg-boss makes its own tables on it.
     expect(src).toContain('import { PgBoss } from "pg-boss";');
-    expect(src).toContain(
-      ": new PgBoss({ connectionString: process.env.MIGRATOR_DATABASE_URL ?? process.env.DATABASE_URL });",
-    );
+    expect(src).toContain(": new PgBoss({ connectionString: process.env.DATABASE_URL });");
   });
 
   // The store's statements, spelled for MikroORM: positional `?` parameters, and
@@ -148,12 +146,21 @@ describe("MikroORM timerSource scheduling", () => {
     expect(noTimers.get("d/host/scheduler.ts")).toBeUndefined();
   });
 
-  it("renders one scheduler for both adapters", async () => {
-    for (const cadence of ['cron: "*/5 * * * *"', "every: 30s"]) {
-      const on = async (adapter: "drizzle" | "mikroorm") =>
-        (await emit(sys(adapter, cadence))).get("d/host/scheduler.ts");
-      expect(await on("drizzle")).toBe(await on("mikroorm"));
-    }
+  it("renders one scheduler for both adapters, but for who makes pg-boss's tables", async () => {
+    const on = async (adapter: "drizzle" | "mikroorm", cadence: string) =>
+      (await emit(sys(adapter, cadence))).get("d/host/scheduler.ts") as string;
+    expect(await on("drizzle", "every: 30s")).toBe(await on("mikroorm", "every: 30s"));
+
+    const cron = 'cron: "*/5 * * * *"';
+    // Drizzle has an owner beside the app's role, and it makes them.
+    const setup = / {2}\/\/ pg-boss's tables belong to the owner[\s\S]*?\n {2}}\n/;
+    const drizzle = await on("drizzle", cron);
+    expect(drizzle).toMatch(setup);
+    expect(
+      drizzle
+        .replace(setup, "")
+        .replace(", ...(owner ? { createSchema: false, migrate: false } : {})", ""),
+    ).toBe(await on("mikroorm", cron));
   });
 
   it("no longer refuses to generate (the honest gate it replaced)", async () => {

@@ -2,11 +2,18 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
 import { backendPlatformNames, descriptorFor, factsFor } from "../../../platform/metadata.js";
 import { foldEventOrgs, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
-import { servesUnseenClosing } from "../../plan/closed-org.js";
+import { entersUnseenTenant, servesUnseenClosing } from "../../plan/closed-org.js";
 import { orglessTenantRefs } from "../../plan/event-org.js";
 import { admitsNobody } from "../../plan/org-admission.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
-import type { DeclaredSystemIR, ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  DeclaredSystemIR,
+  ExprIR,
+  SystemIR,
+  TypeIR,
+} from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { contextReadsTenantContext, registryContextName } from "../../util/current-tenant.js";
 import { lifecycleGates } from "../../util/op-gates.js";
@@ -95,8 +102,8 @@ function validatePolicyReadLevels(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
         seen.add(key);
 
         const agg = ctx.aggregates.find((a) => a.name === rule.aggregate);
-        // A rung may open a folded projection's rows (its fold keeps a tenant
-        // floor); any other projection has no floor to open.
+        // A rung on a projection is refused by `loom.policy-rung-not-registry`; one
+        // whose fold keeps no tenant floor has nothing to open either.
         const fold = (ctx.projections ?? []).find((p) => p.name === rule.aggregate);
         if (!agg && fold && rule.level === "crossTenant") {
           if (fold.foldTenantClaim === undefined)
@@ -568,6 +575,26 @@ function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
         }),
         source,
       });
+    // A `with currentTenant` block asks the registry whether the tenant is there.  A
+    // deployable that takes requests into its tenant data is refused below already.
+    else if (!(t && hostsTenantData(sys, d, true))) {
+      const entering =
+        factsFor(d.platform)?.frozen === false
+          ? entersUnseenTenant(sys, d.contextNames)
+          : undefined;
+      if (entering)
+        diags.push({
+          severity: "error",
+          code: "loom.tenancy-registry-remote-unsupported",
+          message: diagMessage("loom.tenancy-registry-remote-unsupported#block", {
+            deployable: d.name,
+            registry: sys.tenancy!.registryName,
+            context: entering.name,
+            home: registryContextName(sys),
+          }),
+          source,
+        });
+    }
     if (!t) {
       if (sys.tenancy && hostsTenantData(sys, d)) {
         diags.push({
@@ -760,6 +787,7 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
 
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
+      if (tenancy) checkPartlyOwnedHierarchies(ctx, diags);
       for (const agg of ctx.aggregates) {
         const owned = hasTenantOwned(agg);
         if (!tenancy) {
@@ -903,5 +931,37 @@ export function validateRegistryConstructible(sys: SystemIR, diags: LoomDiagnost
       });
       return;
     }
+  }
+}
+
+/** `loom.tenant-owned-partial-hierarchy`: a read of the base answers the rows of
+ *  every subtype, so some of them being tenant data and some shared would make
+ *  one list out of both. */
+function checkPartlyOwnedHierarchies(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const byName = new Map(ctx.aggregates.map((a) => [a.name, a]));
+  const isUnder = (agg: AggregateIR, base: string): boolean => {
+    for (let up = agg.extendsAggregate; up; up = byName.get(up)?.extendsAggregate)
+      if (up === base) return true;
+    return false;
+  };
+  const named = (names: string[]): string =>
+    `${names.map((n) => `'${n}'`).join(", ")} ${names.length > 1 ? "are" : "is"}`;
+  for (const base of ctx.aggregates) {
+    if (!base.isAbstract || base.extendsAggregate) continue;
+    const concretes = ctx.aggregates.filter((a) => !a.isAbstract && isUnder(a, base.name));
+    const owned = concretes.filter(hasTenantOwned).map((a) => a.name);
+    const shared = concretes.filter((a) => !hasTenantOwned(a)).map((a) => a.name);
+    if (owned.length === 0 || shared.length === 0) continue;
+    diags.push({
+      severity: "error",
+      code: "loom.tenant-owned-partial-hierarchy",
+      message: diagMessage("loom.tenant-owned-partial-hierarchy", {
+        base: base.name,
+        owned: named(owned),
+        shared: named(shared),
+      }),
+      source: `${ctx.name}/${base.name}`,
+      origin: base.origin,
+    });
   }
 }

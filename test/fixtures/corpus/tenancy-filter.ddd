@@ -11,14 +11,15 @@ system Tenancy {
         filter this.tenantId == currentUser.tenantId
       }
       criterion AccountsByMinBalance(min: int) of Account = this.balance >= min
-      queryHandler ListAccountsByMinBalance(min: int): Account[] {
-        let r = Account.all(AccountsByMinBalance(min))
+      query ListAccountsByMinBalance { min: int }
+      queryHandler ListAccountsByMinBalance(q: ListAccountsByMinBalance): Account[] {
+        let r = Account.all(AccountsByMinBalance(q.min))
         return r
       }
     }
   }
   api LedgerApi has routes(of: Core) {
-    route GET "/accounts/by_min_balance/{min}" -> Ledger.ListAccountsByMinBalance
+    route GET "/accounts/by_min_balance/{min}" send Ledger.ListAccountsByMinBalance
   }
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
@@ -32,7 +33,7 @@ system Tenancy {
   }
 
   // The behavioural harness authenticates as the canonical principal
-  // (`tenantId: "acme"`; see cases.mjs DEV_CLAIMS).  The `filter this.tenantId ==
+  // (`tenantId: "acme"`; see principals.mjs `RUNNER_CLAIMS`).  The `filter this.tenantId ==
   // currentUser.tenantId` capability filter is AND-ed into every read, so a read
   // must see ONLY this principal's tenant.  Seed one in-tenant row ("acme") and
   // one out-of-tenant row ("other"), then read across both via `byMinBalance` —

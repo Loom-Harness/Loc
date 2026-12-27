@@ -6,6 +6,8 @@
 import { describe, expect, it } from "vitest";
 import {
   deferredCreates,
+  FROZEN_SAVES,
+  LIVE_SAVES,
   type ParentFirstSaves,
   parentFirstSaves,
   withParentFirstSaves,
@@ -35,8 +37,9 @@ const FIXTURE = `
       operation rename(to: string) { label := to }
     }
     criterion Seeds of Node = this.parent == "seed"
-    commandHandler fanOut(name: string) {
-      let b = Node.create(parent: "", label: name)
+    command FanOut { name: string }
+    commandHandler fanOut(cmd: FanOut) {
+      let b = Node.create(parent: "", label: cmd.name)
       let rows = Node.all(Seeds, page: { offset: 0, limit: 100 })
       for s in rows {
         let l = Node.create(parent: string(b.id), label: s.label)
@@ -48,7 +51,7 @@ const FIXTURE = `
 describe("parentFirstSaves", () => {
   it("saves the created parent before the loop and drops its exit save", async () => {
     const wf = await fanOut(FIXTURE);
-    const plan = parentFirstSaves(wf.statements, wf.savesAtExit);
+    const plan = parentFirstSaves(wf.statements, wf.savesAtExit, LIVE_SAVES);
     const loopAt = wf.statements.findIndex((s) => s.kind === "for-each");
     expect([...plan.before.keys()]).toEqual([loopAt]);
     expect(plan.before.get(loopAt)?.map((s) => s.name)).toEqual(["b"]);
@@ -62,7 +65,7 @@ describe("parentFirstSaves", () => {
       'label: s.label)\n      }\n      b.rename("done")',
     );
     const wf = await fanOut(changed);
-    const plan = parentFirstSaves(wf.statements, wf.savesAtExit);
+    const plan = parentFirstSaves(wf.statements, wf.savesAtExit, LIVE_SAVES);
     expect(plan.before.size).toBe(1);
     expect(plan.remaining.map((s) => s.name)).toEqual(["b"]);
   });
@@ -70,17 +73,17 @@ describe("parentFirstSaves", () => {
   it("saves nothing early when the loop writes no rows or never reads the parent", async () => {
     const unread = FIXTURE.replace("parent: string(b.id)", 'parent: "none"');
     const wf = await fanOut(unread);
-    expect(parentFirstSaves(wf.statements, wf.savesAtExit).before.size).toBe(0);
+    expect(parentFirstSaves(wf.statements, wf.savesAtExit, LIVE_SAVES).before.size).toBe(0);
   });
 
   it("hands a nesting statement only the saves it still owes", async () => {
     const wf = await fanOut(FIXTURE);
     const loop = wf.statements.find((s) => s.kind === "for-each");
     expect(loop).toBeDefined();
-    expect(withParentFirstSaves(loop!)).toMatchObject({ kind: "for-each" });
+    expect(withParentFirstSaves(loop!, LIVE_SAVES)).toMatchObject({ kind: "for-each" });
     // A statement that nests no body comes back unchanged.
     const first = wf.statements[0]!;
-    expect(withParentFirstSaves(first)).toBe(first);
+    expect(withParentFirstSaves(first, LIVE_SAVES)).toBe(first);
   });
 });
 
@@ -99,7 +102,8 @@ system S {
       operation take(n: int) { stock := stock - n }
       operation tryTake(n: int): int or Short { if n > stock { fail Short { left: stock } }  stock := stock - n  return stock }
     }
-    commandHandler settle(b: Bin id, n: int) {
+    command Settle { b: Bin id  n: int }
+    commandHandler settle(cmd: Settle) {
 ${lines}
     }
   } }
@@ -112,33 +116,35 @@ language Domain { term Bin { plural: Bins } }`;
     });
     const loop = wf.statements.find((s) => s.kind === "for-each");
     return {
-      ...named(parentFirstSaves(wf.statements, wf.savesAtExit)),
-      ...(loop ? { loop: named(parentFirstSaves(loop.body, loop.savesPerIteration)) } : {}),
+      ...named(parentFirstSaves(wf.statements, wf.savesAtExit, LIVE_SAVES)),
+      ...(loop
+        ? { loop: named(parentFirstSaves(loop.body, loop.savesPerIteration, LIVE_SAVES)) }
+        : {}),
     };
   };
-  const GET = "let a = Bin.get(b)";
+  const GET = "let a = Bin.get(cmd.b)";
   const BLOCK = "with currentUser = Janitor { a.take(1) }";
 
   it("saves what the body changed before the block, and nothing again after it", async () => {
-    expect(await body(`${GET}\n a.take(n)\n ${BLOCK}`)).toEqual({
+    expect(await body(`${GET}\n a.take(cmd.n)\n ${BLOCK}`)).toEqual({
       before: [[2, ["a"]]],
       exit: [],
     });
   });
 
   it("saves a created row ahead of the block that changes it", async () => {
-    expect(await body(`let a = Bin.create(name: "x", stock: n)\n ${BLOCK}`)).toEqual({
+    expect(await body(`let a = Bin.create(name: "x", stock: cmd.n)\n ${BLOCK}`)).toEqual({
       before: [[1, ["a"]]],
       exit: [],
     });
   });
 
   it("keeps the exit save of a change after the block", async () => {
-    expect(await body(`${GET}\n ${BLOCK}\n a.take(n)`)).toEqual({ before: [], exit: ["a"] });
+    expect(await body(`${GET}\n ${BLOCK}\n a.take(cmd.n)`)).toEqual({ before: [], exit: ["a"] });
   });
 
   it("saves ahead of each block the row was changed before", async () => {
-    const twice = `${GET}\n a.take(n)\n ${BLOCK}\n a.take(n)\n ${BLOCK}`;
+    const twice = `${GET}\n a.take(cmd.n)\n ${BLOCK}\n a.take(cmd.n)\n ${BLOCK}`;
     expect(await body(twice)).toEqual({
       before: [
         [2, ["a"]],
@@ -149,26 +155,30 @@ language Domain { term Bin { plural: Bins } }`;
   });
 
   it("saves ahead of a branch that holds the block", async () => {
-    expect(await body(`${GET}\n a.take(n)\n if n > 1 { ${BLOCK} }`)).toEqual({
+    expect(await body(`${GET}\n a.take(cmd.n)\n if cmd.n > 1 { ${BLOCK} }`)).toEqual({
       before: [[2, ["a"]]],
       exit: [],
     });
   });
 
   it("saves at the end of a loop's body what a turn changed after the block, and not again after the loop", async () => {
-    const wf = await body(`${GET}\n let rows = Bin.all()\n for r in rows { ${BLOCK}  a.take(n) }`);
+    const wf = await body(
+      `${GET}\n let rows = Bin.all()\n for r in rows { ${BLOCK}  a.take(cmd.n) }`,
+    );
     expect(wf).toEqual({ before: [], exit: [], loop: { before: [], exit: ["a"] } });
   });
 
   it("saves a turn's change ahead of the block when it stands there", async () => {
-    const wf = await body(`${GET}\n let rows = Bin.all()\n for r in rows { a.take(n)  ${BLOCK} }`);
+    const wf = await body(
+      `${GET}\n let rows = Bin.all()\n for r in rows { a.take(cmd.n)  ${BLOCK} }`,
+    );
     expect(wf).toEqual({ before: [], exit: [], loop: { before: [[1, ["a"]]], exit: [] } });
   });
 
   it("adds no save for a row the block does not change, or a branch already saved", async () => {
-    const other = `${GET}\n a.take(n)\n with currentUser = Janitor { let c = Bin.get(b)  c.take(1) }`;
+    const other = `${GET}\n a.take(cmd.n)\n with currentUser = Janitor { let c = Bin.get(cmd.b)  c.take(1) }`;
     expect(await body(other)).toEqual({ before: [], exit: ["a"] });
-    expect((await body(`${GET}\n if n > 1 { a.take(n) }\n ${BLOCK}`)).before).toEqual([]);
+    expect((await body(`${GET}\n if cmd.n > 1 { a.take(cmd.n) }\n ${BLOCK}`)).before).toEqual([]);
   });
 });
 
@@ -180,10 +190,11 @@ describe("deferredCreates", () => {
       stock: int
       operation take(n: int) { precondition n <= stock  stock := stock - n }
     }
-    commandHandler settle(b: Bin id, n: int) {
+    command Settle { b: Bin id  n: int }
+    commandHandler settle(cmd: Settle) {
       let r = Bin.create(name: "receipt", stock: 0)
-      let bin = Bin.get(b)
-      bin.take(n)
+      let bin = Bin.get(cmd.b)
+      bin.take(cmd.n)
     }
   }
   language Domain { term Bin { plural: Bins } }`;
@@ -204,8 +215,54 @@ describe("deferredCreates", () => {
   });
 
   it("keeps the write where the body creates it when a statement reads the aggregate sooner", async () => {
-    const read = GUARD.replace("Bin.get(b)", "Bin.get(r.id)");
+    const read = GUARD.replace("Bin.get(cmd.b)", "Bin.get(r.id)");
     const wf = await handlerNamed(read, "settle");
     expect(deferredCreates(wf.statements, wf.savesAtExit)).toEqual([]);
+  });
+});
+
+// Gate for the rule that a row is saved before the statement that removes it.
+describe("a changed row that is removed", () => {
+  const body = (text: string): Promise<CommandHandlerIR> =>
+    fanOut(`
+      context Fanout {
+        aggregate Node has crud {
+          label: string
+          operation rename(to: string) { label := to }
+        }
+        command FanOut { a: Node id  gone: bool }
+        commandHandler fanOut(cmd: FanOut) {
+          let x = Node.get(cmd.a)
+          ${text}
+        }
+      }
+      language Domain { term Node { plural: Nodes } }`);
+  const placed = (plan: ParentFirstSaves) => ({
+    before: [...plan.before].map(([at, entries]) => [at, entries.map((e) => e.name)]),
+    remaining: plan.remaining.map((e) => e.name),
+  });
+
+  it("is saved just before the removal, and not at the end", async () => {
+    const h = await body('x.rename("bye")  Node.remove(x)');
+    const plan = parentFirstSaves(h.statements, h.savesAtExit, LIVE_SAVES);
+    expect(placed(plan)).toEqual({ before: [[2, ["x"]]], remaining: [] });
+  });
+
+  it("is saved before a branch that removes it", async () => {
+    const h = await body('x.rename("bye")  if cmd.gone { Node.remove(x) }');
+    const plan = parentFirstSaves(h.statements, h.savesAtExit, LIVE_SAVES);
+    expect(placed(plan)).toEqual({ before: [[2, ["x"]]], remaining: [] });
+  });
+
+  it("owes nothing when nothing changed it", async () => {
+    const h = await body("if cmd.gone { Node.remove(x) }");
+    const plan = parentFirstSaves(h.statements, h.savesAtExit, LIVE_SAVES);
+    expect(placed(plan)).toEqual({ before: [], remaining: [] });
+  });
+
+  it("is saved at the end on a frozen target", async () => {
+    const h = await body('x.rename("bye")  Node.remove(x)');
+    const plan = parentFirstSaves(h.statements, h.savesAtExit, FROZEN_SAVES);
+    expect(placed(plan)).toEqual({ before: [], remaining: ["x"] });
   });
 });

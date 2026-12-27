@@ -26,7 +26,6 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import {
   escapePythonIdent,
   pythonIdent,
@@ -38,6 +37,7 @@ import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/g
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { uncheckedInt } from "../_helpers/unchecked-int.js";
+import { validate } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -151,8 +151,9 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
               function f(${accepted.map((k) => `${k}: int`).join(", ")}): int = this.${accepted[0]}
             }
             criterion ByKw(${accepted[0]}: int) of A = this.${accepted[0]} == ${accepted[0]}
-            queryHandler ListByKw(${accepted[0]}: int): A[] {
-              let r = A.all(ByKw(${accepted[0]}))
+            query ListByKw { ${accepted[0]}: int }
+            queryHandler ListByKw(q: ListByKw): A[] {
+              let r = A.all(ByKw(q.${accepted[0]}))
               return r
             }
           }
@@ -180,8 +181,9 @@ describe("python: a keyword-named repository read by a handler", () => {
           context C has handlers {
             aggregate A is optimisticallyConcurrent, has crud { n: int }
             criterion ByN(n: int) of A = this.n == n
-            queryHandler ListByN(n: int): A[] {
-              let r = A.all(ByN(n))
+            query ListByN { n: int }
+            queryHandler ListByN(q: ListByN): A[] {
+              let r = A.all(ByN(q.n))
               return r
             }
           }
@@ -390,12 +392,14 @@ const TS_RESERVED_SRC = `
         }
 
         criterion ThingsByClass(class: string, new: int) of Thing = this.class == class && this.new >= new
-        queryHandler ListByClass(class: string, new: int): Thing[] {
-          let r = Thing.all(ThingsByClass(class, new))
+        query ListByClass { class: string  new: int }
+        queryHandler ListByClass(q: ListByClass): Thing[] {
+          let r = Thing.all(ThingsByClass(q.class, q.new))
           return r
         }
-        queryHandler ListInClass(class: string): Thing[] {
-          let r = Thing.all(InClass(class))
+        query ListInClass { class: string }
+        queryHandler ListInClass(q: ListInClass): Thing[] {
+          let r = Thing.all(InClass(q.class))
           return r
         }
 
@@ -416,11 +420,11 @@ const TS_RESERVED_SRC = `
     }
 
     api CoreApi has routes(of: Core)
-    ui Web has scaffold(subdomains: [Core], api: [CoreApi]) { }
+    ui Web has pages(of: [CoreApi]), home { }
     storage pg { type: postgres }
     resource thingState { for: Things, kind: state, use: pg }
     deployable api { platform: node contexts: [Things] dataSources: [thingState] serves: CoreApi port: 3000 }
-    deployable web { platform: web targets: api ui: Web { CoreApi: api } port: 3001 design: mantine }
+    deployable web { platform: web targets: api ui: Web { CoreApi: api } port: 3001 design: shadcn }
   }
 `;
 
@@ -504,7 +508,7 @@ describe("node + react: JS/TS reserved words as field / parameter names", async 
       "const inClassCriterion = (class_: string) => eq(schema.things.class, class_);",
     );
     expect(repo).toContain(
-      "  async findByClass(class_: string, new_: number, page?: { offset?: number; limit?: number }): Promise<StoredThing[]> {",
+      "  async findByClass(class_: string, new_: number, page?: { offset?: number; limit?: number }): Promise<LoadedThing[]> {",
     );
     expect(repo).toContain("eq(schema.things.class, class_), gte(schema.things.new, new_)");
     expect(repo).toContain(".where(inClassCriterion(class_))");
@@ -537,8 +541,9 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
               }
             }
             criterion NotesByTitle(title: string) of Note = this.title == title
-            queryHandler ListByTitle(title: string): Note[] {
-              let r = Note.all(NotesByTitle(title))
+            query ListByTitle { title: string }
+            queryHandler ListByTitle(q: ListByTitle): Note[] {
+              let r = Note.all(NotesByTitle(q.title))
               return r
             }
           }
@@ -554,7 +559,7 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
     expect(find("c/note.ts")).toContain("  public retitle(next: string): void {");
     expect(find("c/note.ts")).toContain("    const t = next;");
     expect(find("c/note.repository.ts")).toContain(
-      "  async findByTitle(title: string, page?: { offset?: number; limit?: number }): Promise<StoredNote[]> {",
+      "  async findByTitle(title: string, page?: { offset?: number; limit?: number }): Promise<LoadedNote[]> {",
     );
   });
 });

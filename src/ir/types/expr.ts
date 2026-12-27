@@ -3,7 +3,7 @@ import type { RepoOp } from "../../util/repository-contract.js";
 import type { DurationUnit } from "../../util/temporal.js";
 import type { Bypassing, BypassReadIR, KeyLookupIR } from "./context.js";
 import type { DataSourceKind, LoomInterface } from "./deployment.js";
-import type { OriginRef } from "./origin.js";
+import type { OriginRef, Written } from "./origin.js";
 import type { StmtIR } from "./stmt.js";
 import type { PrimitiveName, Sourced, TypeIR } from "./types.js";
 
@@ -94,11 +94,7 @@ export type ExprIR =
     | { kind: "literal"; lit: LiteralKind; value: string; origin?: OriginRef }
     | { kind: "this" }
     | { kind: "id" }
-    | ({
-        kind: "ref";
-        name: string;
-        type?: TypeIR;
-      } & RefTarget)
+    | ({ kind: "ref"; name: string; type?: TypeIR } & RefTarget & Written)
     | {
         kind: "member";
         receiver: ExprIR;
@@ -137,13 +133,13 @@ export type ExprIR =
          *  walker-primitive call (`Container { style: { background: "red" }, ... }`).
          *  The named arg is hoisted out of `args`/`argNames` into this
          *  field.  React emits `style={{...}}`; Phoenix emits `style="..."`.
-         *  Use the ordered `entries` shape (not a `Record`) so entry order
-         *  survives the IR pipeline. */
+         *  `entries` is a list, so their order survives. */
         style?: StyleIR;
-        /** Set on the `Money { 0, c }` construction `Money.zero(c)` lowers to:
-         *  the call renders as an ordinary value-object construction, and the
-         *  flag names it for the frozen-target refusal (`moneyFoldUses`). */
+        /** Set on the construction `Money.zero(c)` lowers to, for the frozen-target
+         *  refusal (`moneyFoldUses`); it renders as any construction. */
         moneyZero?: true;
+        /** Set on the construction `x with { … }` lowers to, for the same refusal. */
+        withCopy?: true;
         /** Set on `snapshot(row)` / `changes(a, b)` (`src/util/snapshot-names.ts`):
          *  the aggregate whose snapshot record the call builds or compares.  The
          *  record's members and the call's rendering come from the plan
@@ -205,6 +201,7 @@ export type ExprIR =
         /** The optional fields a constructed `command` leaves out: they stay absent (a partial
          *  update keeps their stored value), not `null`.  A typed record declares them. */
         absent?: { name: string; type: TypeIR }[];
+        withCopy?: true;
       }
     | {
         /** Bracketed list literal — `[expr, expr, ...]`.  Produced by
@@ -490,7 +487,7 @@ export interface VariantSubject {
 }
 
 /** One variant arm's binding — shared by every variant-match arm. */
-export interface VariantArmBinding {
+export interface VariantArmBinding extends Written {
   /** The name the narrowed variant value is bound to; absent when the arm
    *  binds nothing (`V => …`). */
   binding?: string;

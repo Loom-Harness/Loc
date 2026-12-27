@@ -2,6 +2,7 @@
 // (`loom.mask-flow`), checked on a booted app by `mask-results.mjs`.
 system MaskResults {
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Shop {
     permissions { unmask }
     context Catalog has handlers {

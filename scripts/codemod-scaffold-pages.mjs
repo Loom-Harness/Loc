@@ -4,9 +4,7 @@
 // becomes
 //   ui Web has pages(of: [SalesApi]), home { }
 //
-// Only on a ui whose pages call apis (React on the shadcn pack, hosted by a live
-// platform): a frozen ui renders no api call and keeps `scaffold(…)`.  The line
-// written is the one `loom.removed-scaffold` quotes (`pagesReplacement`).  A ui
+// The line written is the one `loom.removed-scaffold` quotes (`pagesReplacement`).  A ui
 // whose apis route more than it scaffolded is listed and left alone, because
 // `pages` would add pages to it; so is one no api routes.
 //
@@ -28,7 +26,6 @@ import {
   replacedPageCalls,
   replacePageCalls,
 } from "../out/language/scaffold-api.js";
-import { uiReadsThroughApis } from "../out/language/ui-hosts.js";
 
 const parser = createDddServices(EmptyFileSystem).Ddd.parser.LangiumParser;
 
@@ -42,12 +39,14 @@ export function rewriteModel(source, { widen = false } = {}) {
   let text = source;
   const uis = AstUtils.streamAllContents(value).filter(isUi).toArray();
   for (const ui of uis.reverse()) {
-    if (replacedPageCalls(ui).length === 0 || !uiReadsThroughApis(ui)) continue;
+    if (replacedPageCalls(ui).length === 0) continue;
     const { items, unrouted, ambiguous, added } = pagesReplacement(ui);
     if (unrouted.length + ambiguous.length > 0) {
       notes.push(
         `${ui.name}: no single api routes ${[...unrouted, ...ambiguous].map((c) => c.name)}`,
       );
+    } else if (items.startsWith("pages(of: [])")) {
+      notes.push(`${ui.name}: what it scaffolds is declared in another file`);
     } else if (added.length > 0 && !widen) {
       notes.push(`${ui.name}: ${items} would add ${added}`);
     } else {

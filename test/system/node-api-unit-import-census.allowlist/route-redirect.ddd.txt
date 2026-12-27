@@ -1,3 +1,1 @@
-route-redirect.ddd d/links-api/link.routes.ts repository links/link.repository
-route-redirect.ddd d/links-api/routes.ts host-schema host/schema
 route-redirect.ddd d/links-api/routes.ts repository links/link.repository

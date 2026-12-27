@@ -1,15 +1,15 @@
 // Origin spine — Phase 0 of https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/source-map-debug-kickoff.md.  Asserts
 // every listed structural IR node carries a real `.ddd` source span at
-// lowering, that scaffolded (macro-synthesized) pages carry a macro chain
-// pointing at the `has scaffold(...)` call site, that the origin survives
+// lowering, that macro-synthesized pages carry a macro chain
+// pointing at the `has pages(...)` call site, that the origin survives
 // enrichment, and that `resolveToSource` walks the chain correctly.
 
 import { describe, expect, it } from "vitest";
 import { allContexts } from "../../src/ir/types/loom-ir.js";
 import { resolveToSource } from "../../src/ir/types/origin.js";
-import { buildLoomModel } from "../_helpers/index.js";
+import { asRoot, buildLoomModel } from "../_helpers/index.js";
 
-const SOURCE = `
+const SOURCE = asRoot(`
   system Shop {
     subdomain Sales {
       context Orders has handlers {
@@ -32,7 +32,7 @@ const SOURCE = `
   }
 
 language Domain { term Order { plural: Orders } }
-`;
+`);
 
 describe("origin spine — source capture at lowering", () => {
   it("stamps a real .ddd span on each structural IR node", async () => {
@@ -104,7 +104,7 @@ describe("origin spine — source capture at lowering", () => {
 });
 
 describe("statement origins", () => {
-  const STMT_SOURCE = `
+  const STMT_SOURCE = asRoot(`
     system Shop {
       subdomain Sales {
         context Orders has handlers {
@@ -127,7 +127,7 @@ describe("statement origins", () => {
     }
   
 language Domain { term Order { plural: Orders } }
-`;
+`);
   // Distinctive token per statement, in source order — used to assert each
   // span slices to ITS OWN statement's text, not merely somewhere inside the
   // enclosing operation.
@@ -166,7 +166,7 @@ language Domain { term Order { plural: Orders } }
     }
   });
 
-  const WORKFLOW_SOURCE = `
+  const WORKFLOW_SOURCE = asRoot(`
     context Sales {
       event TagAssigned {
         note: string
@@ -183,7 +183,7 @@ language Domain { term Order { plural: Orders } }
     }
   
 language Domain { term Order { plural: Orders } term TagFlow { plural: TagFlows } }
-`;
+`);
 
   it("stamps a distinct real .ddd span on every statement in a workflow create body", async () => {
     const loom = await buildLoomModel(WORKFLOW_SOURCE);
@@ -209,7 +209,7 @@ language Domain { term Order { plural: Orders } term TagFlow { plural: TagFlows 
 });
 
 describe("expression origins", () => {
-  const EXPR_SOURCE = `
+  const EXPR_SOURCE = asRoot(`
     system Shop {
       subdomain Sales {
         context Orders has handlers {
@@ -235,7 +235,7 @@ describe("expression origins", () => {
     }
   
 language Domain { term Order { plural: Orders } }
-`;
+`);
 
   it("stamps a let's RHS ref with its own exact .ddd token span", async () => {
     const loom = await buildLoomModel(EXPR_SOURCE);
@@ -295,23 +295,22 @@ language Domain { term Order { plural: Orders } }
 });
 
 describe("origin spine — macro-synthesized pages", () => {
-  const SCAFFOLD_SOURCE = `
+  const PAGES_SOURCE = asRoot(`
     system Demo {
       subdomain Sales {
         context Orders has handlers {
           aggregate Order is optimisticallyConcurrent { subject: string }
         }
       }
-      deployable Api { platform: node  contexts: [Orders]   serves: none
-}
-      ui App has scaffold(subdomains: [Sales]) { }
+      api SalesApi has routes(of: Sales)
+      ui App has pages(of: [SalesApi]) { }
     }
   
 language Domain { term Order { plural: Orders } }
-`;
+`);
 
-  it("stamps a macro origin on scaffolded pages, pointing at the scaffold call site", async () => {
-    const loom = await buildLoomModel(SCAFFOLD_SOURCE);
+  it("stamps a macro origin on synthesized pages, pointing at the macro call site", async () => {
+    const loom = await buildLoomModel(PAGES_SOURCE);
     const sys = loom.systems[0]!;
     const ui = sys.uis[0]!;
     expect(ui.pages.length).toBeGreaterThan(0);
@@ -319,9 +318,9 @@ language Domain { term Order { plural: Orders } }
     for (const p of ui.pages) {
       expect(p.origin?.kind).toBe("macro");
       if (p.origin?.kind !== "macro") continue;
-      expect(p.origin.macro).toBe("scaffold");
-      const callText = SCAFFOLD_SOURCE.slice(p.origin.call.span.start, p.origin.call.span.end);
-      expect(callText).toContain("scaffold(subdomains: [Sales])");
+      expect(p.origin.macro).toBe("pages");
+      const callText = PAGES_SOURCE.slice(p.origin.call.span.start, p.origin.call.span.end);
+      expect(callText).toContain("pages(of: [SalesApi])");
     }
   });
 });
@@ -336,7 +335,7 @@ describe("resolveToSource", () => {
   it("resolves a macro chain to its call-site SourceRef", () => {
     const macro: import("../../src/ir/types/origin.js").MacroRef = {
       kind: "macro",
-      macro: "scaffold",
+      macro: "pages",
       call: src,
     };
     expect(resolveToSource(macro)).toEqual(src);

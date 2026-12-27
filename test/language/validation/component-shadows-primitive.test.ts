@@ -29,8 +29,8 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const CODE = "loom.component-shadows-stdlib";
 
@@ -86,7 +86,7 @@ describe("loom.component-shadows-stdlib", () => {
     // flavour by someone reading only the first case.
     const src = uiWith(
       `    component Card(msg: string) extern from "./widgets/Card"`,
-      `Card("hi")`,
+      `Card { "hi" }`,
     );
     expect(await codes(src)).toContain(CODE);
   });
@@ -97,7 +97,7 @@ describe("loom.component-shadows-stdlib", () => {
     // shipped `sales-system.ddd`.  The fixture above declares it in every case,
     // so a widening of this gate to value objects fails HERE, not only in the
     // examples corpus.
-    const src = uiWith("", `Money(10)`);
+    const src = uiWith("", `Money { 10 }`);
     expect(await codes(src)).not.toContain(CODE);
   });
 

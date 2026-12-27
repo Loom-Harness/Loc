@@ -379,9 +379,18 @@ It handles `.ddd`, `.ddd.txt`, the string and template literals of `.ts` / `.js`
 ### `extern` before the gates: `scripts/codemod-extern-first.mjs`
 
 A handler writes `extern` right after its signature and the gates after it
-(`commandHandler H(c: C): R extern requires g;`). `node
+(`commandHandler H(cmd: C): R extern requires g;`). `node
 scripts/codemod-extern-first.mjs [--dry-run] <file>…` moves an `extern` written
 after the gates, in `.ddd` files, fenced blocks and template literals.
+
+### Routes that send a record: `scripts/codemod-send-routes.mjs`
+
+A route sends a request record, and a handler takes that record as its one
+parameter. `node scripts/codemod-send-routes.mjs [--dry-run] <file>…` rewrites
+`route … -> Ctx.Handler` to `send Ctx.<Record>` and gives every handler with
+loose parameters (or none) a record named after it, with those parameters as its
+fields. It reads `.ddd` files, fenced blocks and template literals, lists what it
+cannot settle, and exits 2 when anything is left.
 
 ### Paging hand-written tables: `scripts/codemod-paged-table.mjs`
 
@@ -1620,6 +1629,14 @@ the request happened and it can be sent again. A request that may have changed
 something answers 500 instead: one that already sent a changing statement, and
 any request other than a read in an app that calls other systems (a port, an
 api, mail, a queue, files, a channel broker) or runs `extern` code.
+
+A request whose transaction Postgres refuses because another one was changing the
+same rows (a serialization failure, `40001`, or a deadlock, `40P01`) answers **409**
+(`problem.concurrent-write`) without `Retry-After`, and logs `conflict`. Nothing of
+it is stored and the app does not retry it; the client may send it again. Where the
+route may already have done something outside the database (sent a mail, changed a
+stored file, queued a job, called another service, run `extern` code), the answer
+names it.
 
 A `platform: node` backend refuses a request body that is too large with **413**
 (`problem.content-too-large`), before it holds the body in memory and before

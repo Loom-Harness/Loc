@@ -9,6 +9,7 @@ import {
   summarizeToolResult,
 } from "../../web/src/agent/live.js";
 import { createOpenAiCompatibleComplete } from "../../web/src/agent/openai-transport.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // Live agent chat orchestration (M-T8.3) — the pure fold/summary/source-recovery
@@ -16,10 +17,10 @@ import { createOpenAiCompatibleComplete } from "../../web/src/agent/openai-trans
 // network).  This is the browser-safe engine the Agent dock tab's live mode runs.
 // ---------------------------------------------------------------------------
 
-const CLEAN = `context Sales {
+const CLEAN = asRoot(`context Sales {
   aggregate Order { total: int }
 }
-`;
+`);
 
 function oaiResponse(message: unknown, status = 200): Response {
   return {

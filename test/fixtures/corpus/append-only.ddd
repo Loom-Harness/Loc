@@ -7,7 +7,7 @@
 //
 //   - `create` writes the row and the api reads it back;
 //   - `Amend`, an `extern` handler whose hand-written body loads the entry and
-//     saves it changed, answers 409 `Immutable` and the row stands.
+//     saves it past the types, answers 409 `Immutable` and the row stands.
 system AppendOnlyLedger {
   subdomain Books {
     context Ledger has handlers {
@@ -16,11 +16,12 @@ system AppendOnlyLedger {
         amount: int
         create(memo: string, amount: int) { }
       }
-      commandHandler Amend(entryId: Entry id, memo: string): Entry id extern;
+      command Amend { entryId: Entry id  memo: string }
+      commandHandler Amend(cmd: Amend): Entry id extern;
     }
   }
   api BooksApi has routes(of: Books) {
-    route POST "/amendments" -> Ledger.Amend
+    route POST "/amendments" send Ledger.Amend
   }
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }

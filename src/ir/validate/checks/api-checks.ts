@@ -1,7 +1,7 @@
 // -------------------------------------------------------------------------
 // Application- + transport-layer checks (unfoldable-api-derivation.md,
 // Layers 3-4).  These gate the explicit `commandHandler` / `queryHandler`
-// context members and the `route <METHOD> <PATH> -> <Context>.<Handler>`
+// context members and the `route <METHOD> <PATH> send <Context>.<Record>`
 // api-body bindings.  All three need the resolved / enriched IR
 // (savesAtExit derivation + cross-context handler lookup), so they live at
 // the IR-validate altitude rather than the AST-side validators.
@@ -9,10 +9,12 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
+import { API_BASE_PATH } from "../../../util/api-base.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { RESERVED_WIRE_HEADERS } from "../../../util/runtime-wire-names.js";
 import { handlersOf, sentRecord } from "../../plan/command-bus.js";
+import { entrySurface, httpEntries } from "../../plan/entry-surface.js";
 import {
   routeContext,
   routeHandler,
@@ -22,18 +24,19 @@ import {
 import { ROUTE_CREATED_STATUS } from "../../plan/route-success.js";
 import { variantTag } from "../../stdlib/unions.js";
 import type {
+  ApiIR,
   BoundedContextIR,
   CommandHandlerIR,
   DeclaredSystemIR,
   EnrichedLoomModel,
   QueryHandlerIR,
   RouteIR,
+  SystemIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
-import { requestRecordFor } from "../../util/handler-contracts.js";
 import { wholeRecordName } from "../../util/request-record.js";
 import { routePathTokens } from "../../util/route-path.js";
 import {
@@ -42,6 +45,7 @@ import {
   routeFormBody,
 } from "../../util/routed-handler.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { writtenName } from "../../util/written-name.js";
 import { handlerWrites, validateHandlerEffectVocabulary } from "./body-effect-vocabulary.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { isBadIfLetSource } from "./optional-binding-checks.js";
@@ -150,7 +154,7 @@ export function validateApplicationHandlers(ctx: BoundedContextIR, diags: LoomDi
             message: diagMessage("loom.iflet-bad-source#handler", {
               kind,
               name: h.name,
-              var: s.var,
+              var: writtenName(s),
             }),
             source: `${ctx.name}/${h.name}`,
             origin: ctx.origin,
@@ -192,11 +196,40 @@ export function validateApplicationHandlers(ctx: BoundedContextIR, diags: LoomDi
  *  `loom.read-context-repo-write`). */
 const READ_ROUTE_METHODS = new Set(["GET"]);
 
-/** Whole-model: every `route` target must resolve to a `commandHandler`
- *  or `queryHandler` member in the named context
- *  (`loom.route-handler-unresolved`).  The route's context is a real Langium
- *  cross-ref (already resolved), but a `->` route's handler segment is a plain
- *  name the linker doesn't chase, so it's checked here.
+const isReadRoute = (route: RouteIR): boolean => READ_ROUTE_METHODS.has(route.method.toUpperCase());
+
+/** `loom.route-get-command`: browsers, proxies and crawlers repeat a GET at
+ *  will, so it reads.  A handler that is seen to write is
+ *  `loom.read-context-repo-write`'s. */
+function refuseReadRouteCommand(
+  api: ApiIR,
+  route: RouteIR,
+  command: string,
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  diags.push({
+    severity: "error",
+    code: "loom.route-get-command",
+    message: diagMessage("loom.route-get-command", {
+      name: api.name,
+      path: route.path,
+      command: `${routeContext(route)}.${command}`,
+    }),
+    source,
+  });
+}
+
+/** The record a declared route sends: every one has the `send` form. */
+function sendBinding(route: RouteIR): Extract<RouteIR["binding"], { kind: "send" }> {
+  if (route.binding.kind === "send") return route.binding;
+  throw new Error(`route '${route.method} ${route.path}' sends no record`);
+}
+
+/** Whole-model: every `route` must send a record of the named context that one
+ *  handler catches (`validateSendRoute`).  The route's context is a real
+ *  Langium cross-ref (already resolved); the record is a plain name the linker
+ *  doesn't chase, so it's checked here.
  *
  *  Also gates `loom.read-context-repo-write` (read-path-architecture.md): a
  *  READ-method route (GET/HEAD) may not target a handler on the WRITE face — a
@@ -213,50 +246,29 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
         const label = `${route.method} ${route.path}`;
         const context = routeContext(route);
         const ctx = ctxByName.get(context);
-        if (!ctx) {
-          diags.push({
-            severity: "error",
-            code: "loom.route-handler-unresolved",
-            message: diagMessage("loom.route-handler-unresolved#api-route-targets-context", {
-              name: api.name,
-              label,
-              context,
-            }),
-            source: `${sys.name}/${api.name}`,
-          });
+        // An unknown context is the linker's to report.
+        if (!ctx) continue;
+        const binding = sendBinding(route);
+        if (!validateSendRoute(ctx, route, label, `${sys.name}/${api.name}`, diags)) continue;
+        // The workflow's command route answers a positional start's route.
+        if (startedWorkflow(route, ctx)) {
+          if (isReadRoute(route))
+            refuseReadRouteCommand(api, route, binding.record, `${sys.name}/${api.name}`, diags);
           continue;
         }
-        if (route.binding.kind === "send") {
-          const ok = validateSendRoute(ctx, route, label, `${sys.name}/${api.name}`, diags);
-          if (!ok) continue;
-          // The workflow's command route answers a positional start's route.
-          if (startedWorkflow(route, ctx)) continue;
-        }
+        // `validateSendRoute` refused a record with no one handler.
         const routed = routeHandler(route, ctx);
-        if (routed && route.binding.kind === "send" && route.binding.reply.length > 0)
+        if (!routed) continue;
+        if (binding.reply.length > 0)
           validateRouteReply(
             ctx,
             route,
             routed.handler,
-            REDIRECT_STATUSES.has(api.routeStatuses[route.binding.record] ?? 0),
+            REDIRECT_STATUSES.has(api.routeStatuses[binding.record] ?? 0),
             label,
             `${sys.name}/${api.name}`,
             diags,
           );
-        if (!routed) {
-          diags.push({
-            severity: "error",
-            code: "loom.route-handler-unresolved",
-            message: diagMessage("loom.route-handler-unresolved#api-route-targets-but-context", {
-              name: api.name,
-              label,
-              context,
-              handler: routeHandlerName(route, ctx) ?? "",
-            }),
-            source: `${sys.name}/${api.name}`,
-          });
-          continue;
-        }
         validateRouteRecordParams(
           ctx,
           route,
@@ -265,33 +277,12 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
           `${sys.name}/${api.name}`,
           diags,
         );
-        if (route.binding.kind === "handler") {
-          // Every placeholder binds a handler parameter, or a field of the
-          // request record it takes; an unbound one would be sent literally.
-          const names = new Set<string>();
-          for (const p of routed.handler.params) {
-            names.add(p.name);
-            for (const f of requestRecordFor(p.type, ctx)?.fields ?? []) names.add(f.name);
-          }
-          for (const placeholder of routePathTokens(route.path))
-            if (!names.has(placeholder))
-              diags.push({
-                severity: "error",
-                code: "loom.route-send-placeholder",
-                message: diagMessage("loom.route-send-placeholder#handler", {
-                  label,
-                  handler: routed.handler.name,
-                  placeholder,
-                }),
-                source: `${sys.name}/${api.name}`,
-              });
-        }
         // `loom.read-context-repo-write` — a READ-method route may only reach the
         // read-only face (a `queryHandler`).  A mutating `commandHandler` is the
         // WRITE face, so a GET/HEAD bound to one lets a
         // read save — exactly what the `reading`-tier gate forbids in a service
         // body, generalised here to the transport edge.
-        if (READ_ROUTE_METHODS.has((route.method ?? "").toUpperCase())) {
+        if (isReadRoute(route)) {
           const cmd = routed.kind === "command" ? routed.handler : undefined;
           if (cmd && !cmd.extern && handlerWrites(ctx, cmd)) {
             diags.push({
@@ -306,7 +297,8 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
               }),
               source: `${sys.name}/${api.name}`,
             });
-          }
+          } else if (cmd)
+            refuseReadRouteCommand(api, route, binding.record, `${sys.name}/${api.name}`, diags);
         }
       }
     }
@@ -340,7 +332,8 @@ function valueObjectName(t: TypeIR): string | undefined {
 /** `loom.route-param-undecodable` — a route reads a whole record off its JSON
  *  body.  It refuses an event (a public body would forge a fact the system
  *  raises), a union arm no body can rebuild, a response projection or nested
- *  record, and a record bound anywhere but the body, which carries text. */
+ *  record, a record or value object bound anywhere but the body, which carries
+ *  text, and a list bound to a path placeholder, which holds one value. */
 function validateRouteRecordParams(
   ctx: BoundedContextIR,
   route: RouteIR,
@@ -360,6 +353,18 @@ function validateRouteRecordParams(
           source,
         });
       };
+      // A placeholder is one path segment, so it holds one value.
+      const bare = slot.type.kind === "optional" ? slot.type.inner : slot.type;
+      if (slot.source === "path" && bare.kind === "array") {
+        push(
+          diagMessage("loom.route-param-undecodable#path-list", {
+            label,
+            handler: handler.name,
+            field: slot.name,
+          }),
+        );
+        continue;
+      }
       // A path or query value is text: it cannot carry a value object, alone
       // or in a list.
       const valueObject = valueObjectName(slot.type);
@@ -454,8 +459,8 @@ export function validateApiHttpStatuses(loom: EnrichedLoomModel, diags: LoomDiag
           // A redirect names its target: every route sending the record
           // answers a `Location` header from its reply block.
           for (const route of api.routes) {
-            if (route.binding.kind !== "send" || route.binding.record !== name) continue;
-            const located = route.binding.reply.some(
+            if (sendBinding(route).record !== name) continue;
+            const located = sendBinding(route).reply.some(
               (b) => b.target === "header" && b.header.toLowerCase() === "location",
             );
             if (!located)
@@ -485,8 +490,21 @@ export function validateApiHttpStatuses(loom: EnrichedLoomModel, diags: LoomDiag
           source,
         });
       }
-      for (const name of Object.keys(api.errorStatuses)) {
-        if (errorRecords.has(name) || isStdlibError(name)) continue;
+      for (const [name, code] of Object.entries(api.errorStatuses)) {
+        if (errorRecords.has(name) || isStdlibError(name)) {
+          if (code < 400 || code > 599)
+            diags.push({
+              severity: "error",
+              code: "loom.api-status-error-code",
+              message: diagMessage("loom.api-status-error-code", {
+                name: api.name,
+                record: name,
+                code,
+              }),
+              source,
+            });
+          continue;
+        }
         diags.push({
           severity: "error",
           code: "loom.api-status-unknown",
@@ -550,8 +568,7 @@ function validateSendRoute(
   source: string,
   diags: LoomDiagnostic[],
 ): boolean {
-  if (route.binding.kind !== "send") return true;
-  const send = route.binding;
+  const send = sendBinding(route);
   const record = send.record;
   const decl = sentRecord(ctx, record);
   if (!decl) {
@@ -815,6 +832,46 @@ function routeTarget(route: RouteIR, contexts: ReadonlyMap<string, BoundedContex
   return (ctx && routeHandlerName(route, ctx)) ?? `${routeContext(route)}:${route.path}`;
 }
 
+/** `loom.route-path-builtin`: a route of a served api at a path the deployable
+ *  serves itself.  Under the api's base (the session routes, the live stream, the
+ *  file store) it is never reached; the names beside it (`/health`)
+ *  are reserved. */
+export function validateRouteBuiltinPaths(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  const all = sys.subdomains.flatMap((sd) => sd.contexts);
+  for (const d of sys.deployables) {
+    if (descriptorFor(d.platform).isFrontend) continue;
+    const contexts = all.filter((c) => d.contextNames.includes(c.name));
+    const builtin = new Set(
+      httpEntries(entrySurface({ deployable: d, contexts, sys }))
+        .filter((e) => e.role !== "api")
+        .map((e) => mountKey(e.trigger)),
+    );
+    for (const api of sys.apis) {
+      if (!d.serves.includes(api.name)) continue;
+      for (const route of api.routes) {
+        const under = builtin.has(mountKey({ ...route, path: `${API_BASE_PATH}${route.path}` }));
+        if (!under && !builtin.has(mountKey(route))) continue;
+        diags.push({
+          severity: "error",
+          code: "loom.route-path-builtin",
+          message: under
+            ? diagMessage("loom.route-path-builtin", {
+                method: route.method,
+                path: route.path,
+                deployable: d.name,
+              })
+            : diagMessage("loom.route-path-builtin#beside", {
+                method: route.method,
+                path: route.path,
+                deployable: d.name,
+              }),
+          source: `${sys.name}/${api.name}`,
+        });
+      }
+    }
+  }
+}
+
 /** `loom.serves-route-duplicate`: a backend deployable mounts every route of
  *  the apis it serves on one router, so two routes with the same method and
  *  path — two apis scaffolding the same subdomain, or one api declaring a
@@ -928,7 +985,6 @@ function validateRouteReply(
   source: string,
   diags: LoomDiagnostic[],
 ): void {
-  if (route.binding.kind !== "send") return;
   const replyErr = (message: string): void => {
     diags.push({ severity: "error", code: "loom.route-reply", message, source });
   };
@@ -945,7 +1001,7 @@ function validateRouteReply(
   const seenHeaders = new Set<string>();
   let rawBodies = 0;
   let attachments = 0;
-  for (const b of route.binding.reply) {
+  for (const b of sendBinding(route).reply) {
     const field = record.fields.find((f) => f.name === b.field);
     if (!field) {
       replyErr(
@@ -1021,10 +1077,7 @@ function validateRouteReply(
   if (redirect) {
     const unbound = record.fields
       .filter((f) => {
-        const b =
-          route.binding.kind === "send"
-            ? route.binding.reply.find((x) => x.field === f.name)
-            : undefined;
+        const b = sendBinding(route).reply.find((x) => x.field === f.name);
         return b?.target !== "header";
       })
       .map((f) => f.name);

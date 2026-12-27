@@ -10,6 +10,7 @@ import {
   validateApiHttpStatuses,
   validateApplicationHandlers,
   validateDeployableOrigins,
+  validateRouteBuiltinPaths,
   validateRoutes,
   validateServedApiContexts,
   validateServedRouteDuplicates,
@@ -42,6 +43,7 @@ import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
 import { validateEventKeys } from "./checks/event-key-checks.js";
 import { validateEventDefaults, validateEventStreamReads } from "./checks/event-stream-checks.js";
+import { validateEventLogStarts } from "./checks/eventlog-start-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
 import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
@@ -96,6 +98,7 @@ import {
 } from "./checks/query-checks.js";
 import { validateRateLimitReach } from "./checks/rate-limit-checks.js";
 import {
+  reactorReach,
   validateObserverGates,
   validateReactorGates,
   validateSeedGates,
@@ -117,6 +120,7 @@ import { validateRootTypeNames } from "./checks/root-type-name-checks.js";
 import { validateRowRuledEvents } from "./checks/row-ruled-event-checks.js";
 import { validateSavePreconditions } from "./checks/save-precondition-checks.js";
 import { validateSeedRequiredFields } from "./checks/seed-required-checks.js";
+import { validateSendAnswers } from "./checks/send-answer-checks.js";
 import { validateSensitiveFlow } from "./checks/sensitive-flow-checks.js";
 import {
   validateSensitiveCommandResults,
@@ -242,6 +246,7 @@ import {
   validateHandlerCreateCalls,
   validateHandlerInlineRepoCalls,
   validateHandlerStatements,
+  validateListenersAtMostOnce,
   validateWorkflows,
 } from "./checks/workflow-checks.js";
 import { validateWorkflowSends } from "./checks/workflow-send-checks.js";
@@ -266,6 +271,7 @@ import { validateOrgSwitch } from "./checks/org-switch-checks.js";
 import { validatePageCalls } from "./checks/page-call-checks.js";
 import { validateUnlinkedPages } from "./checks/page-unlinked.js";
 import { perTenancy } from "./checks/per-tenancy.js";
+import { validateRepeatedContainments } from "./checks/repeated-containment-checks.js";
 import { validateRequiredContainments } from "./checks/required-containment-checks.js";
 import { validateSeveralTenancies } from "./checks/several-tenancies-checks.js";
 import { validateUnresolvedTypes } from "./checks/unresolved-type-checks.js";
@@ -340,6 +346,7 @@ function validateLoomModelIn(
   // channel in its context (ambiguous in-process routing; first-by-declaration
   // wins).  Per-context internally, but gathered here alongside the carried check.
   validateEventChannelAmbiguous([...allContexts(loom)], diags);
+  validateListenersAtMostOnce([...allContexts(loom)], diags);
   // The `as { … }` test principals, against each system's `user { … }` block.
   validateTestPrincipals(loom, diags);
   validateTestTenantContexts(loom, diags);
@@ -353,6 +360,7 @@ function validateLoomModelIn(
     validateUnservedApis(sys, diags);
     validateServedApiContexts(sys, diags);
     validateServedRouteDuplicates(sys, diags);
+    perTenancy(sys, diags, validateRouteBuiltinPaths);
     validateRateLimitReach(sys, diags);
     // A custom `design:` pack is loaded and checked here, when the host can
     // read it — the loader would otherwise be the first to find its defects.
@@ -397,7 +405,7 @@ function validateLoomModelIn(
     // `targets:`, so a ui whose api handles fan out across several is refused
     // rather than emitted half-wired.
     // …and a page reading an aggregate the `targets:` backend does not serve
-    // (typically a `scaffold(subdomains: …)` selecting an unserved subdomain)
+    // (typically a `pages(of: …)` selecting an unserved subdomain)
     // is refused here rather than failing on a generated page.
     validateUiReadsServed(sys, diags);
     validatePageCalls(sys, diags);
@@ -506,9 +514,14 @@ function validateLoomModelIn(
   // storage gate (sharedTable is implemented for Hono only, v1).
   const backendPlatformsByContext = backendPlatformsHostingEachContext(loom);
   const systemOfContext = new Map<BoundedContextIR, SystemIR>();
+  /** The whole system a context is declared in, every other context included. */
+  const rawSystemOf = new Map<BoundedContextIR, EnrichedLoomModel["systems"][number]>();
   for (const sys of loom.systems) {
     for (const m of sys.subdomains)
-      for (const c of m.contexts) systemOfContext.set(c, contextView(sys, c.name));
+      for (const c of m.contexts) {
+        systemOfContext.set(c, contextView(sys, c.name));
+        rawSystemOf.set(c, sys);
+      }
   }
   // Per-context checks apply uniformly whether the context is
   // bundled in a system's modules or sits at the top level.
@@ -556,6 +569,7 @@ function validateLoomModelIn(
     validateDeclaredCreateParams(c, diags);
     validateEventSourcedDiscipline(c, diags);
     validateApplierBodies(c, diags);
+    validateEventLogStarts(c, diags);
     validatePartConstructionOwner(c, diags);
     validateProjections(c, diags, systemOfContext.get(c));
     validateAggregateConstructible(c, diags);
@@ -594,6 +608,7 @@ function validateLoomModelIn(
       withReadsBeforeWrites(c, live),
       diags,
       host,
+      reactorReach(rawSystemOf.get(c)),
       member?.context === c ? member.aggregate.name : undefined,
     );
     validateSeedGates(c, diags);
@@ -674,12 +689,13 @@ function validateLoomModelIn(
   validateSensitiveCommandResults(loom, diags);
   validateSensitivityCatalogue(loom, diags);
   // Explicit transport bindings (unfoldable-api-derivation.md, Layer 4): every
-  // `route ... -> Context.Handler` target must resolve.  Whole-model (routes are
+  // `route … send Context.Record` must reach one handler.  Whole-model (routes are
   // system-level, their targets cross-context).
   validateRoutes(loom, diags);
   validateApiHttpStatuses(loom, diags);
   validateDeployableOrigins(loom, diags);
   validateWorkflowSends(loom, diags);
+  validateSendAnswers(loom, diags);
   for (const ctx of allContexts(loom)) validateWorkflowChanges(ctx, diags);
   validateVariantMatch(loom, diags);
   // A find's `X or NotFound` / `X option` (and an `or`-returning operation's
@@ -703,6 +719,7 @@ function validateLoomModelIn(
   validateIfStatementPlacement(loom, diags);
   validateElixirMatchStatements(loom, diags);
   validateRequiredContainments(loom, diags);
+  validateRepeatedContainments(loom, diags);
   validateCreatePosition(loom, diags);
   // Last: it speaks only when no check above refused the model.
   validateUnresolvedTypes(loom, diags);

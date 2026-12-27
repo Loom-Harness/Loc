@@ -84,6 +84,7 @@ loom.cross-tenant-rung-ungated
 loom.cross-tenant-write
 loom.crud-hard-delete
 loom.current-user-needs-auth-ui
+loom.datagrid-paged-read
 loom.datasource-context-unlisted
 loom.datasource-duplicate
 loom.datasource-multiple-storages
@@ -198,6 +199,7 @@ loom.gateway-path-invalid
 loom.gateway-targets-mixed
 loom.guard-principal-without-auth
 loom.handler-duplicate
+loom.handler-one-record
 loom.handler-return-not-last
 loom.handler-return-untyped
 loom.handler-starts-workflow
@@ -349,6 +351,7 @@ loom.projection-cross-context-source-unsupported
 loom.projection-document-source-capability-filtered
 loom.projection-field-no-start
 loom.projection-fill-invalid
+loom.projection-folds-gated-events
 loom.projection-foreign-source
 loom.projection-key-assign
 loom.projection-mask-invalid
@@ -365,7 +368,6 @@ loom.provenanced-backend-unsupported
 loom.provenanced-part-field
 loom.published-carries-internal
 loom.published-root-level
-loom.queue-stats-name-reserved
 loom.reactor-gate-unsatisfiable
 loom.reactor-without-starter
 loom.removed-aggregate-layout-header
@@ -383,9 +385,11 @@ loom.removed-repository
 loom.removed-resource-kind
 loom.removed-resource-knob
 loom.removed-retrieval-where-colon
+loom.removed-route-arrow
 loom.removed-scaffold
 loom.removed-string-permission
 loom.removed-string-role
+loom.removed-table-key-expr
 loom.removed-tenancy-by
 loom.removed-ui-api-param
 loom.removed-timer-clause
@@ -496,6 +500,7 @@ loom.store-lifetime-target-unsupported
 loom.string-dollar-placeholder
 loom.sub-primitive-misplaced
 loom.table-filter-server-paged
+loom.table-key-invalid
 loom.table-paged-read
 loom.target-unsupported
 loom.targets-misplaced

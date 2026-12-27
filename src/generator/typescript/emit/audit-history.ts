@@ -33,7 +33,8 @@ import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
-import { aggregateModule, historyWireModule, NODE_MODULES } from "../layout.js";
+import { readOnlyRow } from "../gates-builder.js";
+import { historyWireModule, NODE_MODULES } from "../layout.js";
 import { servedHistoryLines, servedParam } from "../read-record.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
 
@@ -228,7 +229,7 @@ const historyWireName = (agg: { name: string }): string => `${lowerFirst(agg.nam
 export function renderHistoryWire(ctx: BoundedContextIR, agg: EnrichedAggregateIR): string {
   // A recorded entry names the row it is of to the answer that holds it.
   const served = servedHistoryLines(agg, ctx);
-  const row = refType(tsNamed(aggregateModule(agg.name), agg.name));
+  const row = readOnlyRow(agg, ctx);
   const snapshotValue = ref(history("auditSnapshotValue"));
   const keys = historyDiffFields(ctx.payloads, agg).map((f) => JSON.stringify(f.name));
   return lines(
@@ -273,7 +274,8 @@ export interface HistoryPageSpelling {
 
 /** How a module that reads history rows spells what the read names. */
 export interface HistoryReadSpelling {
-  readonly schema: string;
+  /** The context's audit table, as the module names it. */
+  readonly table: string;
   readonly and: string;
   readonly eq: string;
   readonly db: string;
@@ -287,9 +289,8 @@ export interface HistoryReadSpelling {
  *  is drizzle's. */
 function historyScope(
   agg: EnrichedAggregateIR,
-  { schema, and, eq, id }: HistoryReadSpelling,
+  { table, and, eq, id }: HistoryReadSpelling,
 ): { table: string; where: string } {
-  const table = `${schema}.auditEntries`;
   return {
     table,
     where: `${and}(${eq}(${table}.kind, ${JSON.stringify(CHANGE_KIND)}), ${eq}(${table}.targetType, ${JSON.stringify(agg.name)}), ${eq}(${table}.targetId, ${id}))`,

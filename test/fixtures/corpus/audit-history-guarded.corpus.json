@@ -7,10 +7,8 @@
     "//": "The history read behind its guards.  Employee's reads are UNGATED, so the mask is their only authz surface; its history takes the gate of `read AuditEntry`.  Payslip's gated reads are refused by the ladder; only its by-id read (ungated, masked) is pinned.",
     "find GET /api/employees": "maskIsNotAStatus",
     "getById GET /api/employees/{id}": "maskIsNotAStatus",
-    "explicitHandler GET /api/audit_entries": "trailGate",
-    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
-    "find GET /api/audit_entries": "trailGate",
-    "getById GET /api/audit_entries/{id}": "trailGate"
+    "explicitHandler GET /api/audit_entries/staff": "trailGate",
+    "explicitHandler GET /api/audit_entries/staff/{id}": "trailGate"
   },
   "authzLadder": {
     "//": [
@@ -38,7 +36,7 @@
         "method": "GET",
         "path": "/api/employees/{id}/history",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
@@ -51,7 +49,7 @@
           "amount": 5
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 204
         }
@@ -62,7 +60,7 @@
         "path": "/api/employees/{id}/promote",
         "body": {},
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 204
         }
@@ -101,7 +99,7 @@
         "method": "GET",
         "path": "/api/payslips/00000000-0000-0000-0000-000000000000/history",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 404
         }
@@ -125,11 +123,10 @@
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 403,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   },
   "behavioural": {
     "xfail": {

@@ -7,6 +7,7 @@ import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 
 export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/structural.ts (M-T9.56 drain) --------------
+  "loom.audit-store-persistence-unsupported": "../audit.md#2-what-a-row-records",
   "loom.audit-actor-compared": "../audit.md#who-may-read-the-trail",
   "loom.audit-history-closed": "../audit.md#who-may-read-the-trail",
   "loom.audit-entry-position": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
@@ -56,4 +57,10 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.user-duplicate-field": "17-auth.md#user--the-principal-claim-shape",
   "loom.user-reserved-field": "17-auth.md#user--the-principal-claim-shape",
   "loom.auth-dev-login-only": `17-auth.md#dev-stub-verifier-${RUNTIME_HEADERS.devClaims}`,
+  "loom.with-provider": "17-auth.md#the-with-statement",
+  "loom.with-placement": "17-auth.md#the-with-statement",
+  "loom.with-operation": "17-auth.md#the-with-statement",
+  "loom.with-tenant-without-tenancy": "17-auth.md#the-with-statement",
+  "loom.with-tenant-value": "17-auth.md#the-with-statement",
+  "loom.with-tenant-override": "17-auth.md#the-with-statement",
 };

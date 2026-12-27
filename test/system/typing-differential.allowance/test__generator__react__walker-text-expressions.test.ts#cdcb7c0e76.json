@@ -1,3 +1,0 @@
-{
-  "test/generator/react/walker-text-expressions.test.ts#cdcb7c0e76 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge"}
-}

@@ -62,7 +62,8 @@ The verbs are `get`, `find`, `getBy`, `findBy`, `all` and `remove` ([D-REPO-VERB
 Every verb reads the same in a workflow, a handler, a domain service and a context `test`: `Order.get(id)`, `Order.find(id)`, `Order.all()`. In a context `test`, `Order.all()` is the whole collection as `Order[]`; an argument there is refused (`loom.repo-all-arg`). A verb called on a name that is no aggregate of the context is `loom.repository-unknown`, which names the aggregates it can read:
 
 ```ddd
-queryHandler Owners(p: Pokemon id): Trainer[] { let x = Trainer.all(HasPoke(p))  return x }
+query Owners { p: Pokemon id }
+queryHandler Owners(q: Owners): Trainer[] { let x = Trainer.all(HasPoke(q.p))  return x }
 ```
 
 ```
@@ -71,8 +72,9 @@ error  loom.repository-unknown
 ```
 
 ```ddd
-queryHandler OrderChangeCount(orderId: Order id): int {
-  let h = Order.history(orderId)
+query OrderChangeCount { orderId: Order id }
+queryHandler OrderChangeCount(q: OrderChangeCount): int {
+  let h = Order.history(q.orderId)
   return h.count
 }
 ```
@@ -81,14 +83,14 @@ queryHandler OrderChangeCount(orderId: Order id): int {
 == node
 ```ts
 // <context>/order.history.query.ts — the reader the history route and the handler share
-export async function readOrderHistory(db: NodePgDatabase<typeof schema>, id: string) {
-  const row = await new OrderRepository(db, NoopDomainEventDispatcher).findById(Ids.OrderId(id));
+export async function readOrderHistory(work: Work<StoreCaller>, id: string) {
+  const row = await new OrderRepository(work).findById(Ids.OrderId(id));
   if (row === null) return null;
-  const entries = await openOrderHistory(db).trail(row);
+  const entries = await work.run((db) => openOrderHistory(db).trail(row));
   return wireList(entries.map((e) => orderHistoryWire(e)));
 }
 // the handler
-const h = await readOrderHistory(db, orderId);
+const h = await readOrderHistory(work, orderId);
 if (!h) throw new AggregateNotFoundError(`Order ${orderId} not found`);
 ```
 == dotnet
@@ -118,11 +120,12 @@ end
 A `queryHandler` returns the trail itself as `AuditEntry paged`, a page of the built-in record of one entry; its route takes `page` and `pageSize` and answers the same page as `GET /<aggs>/{id}/history`. Where a frozen target serves or shows the context, it returns the whole trail as `AuditEntry[]` instead; on the live targets alone that spelling is `loom.history-read-unpaged`. A `test e2e` reads it by its operation, `SalesApi.getOrderHistory(id: o.id)`. `AuditEntry` stands only there: in a field, a parameter, a payload or an event it is `loom.audit-entry-position`, as it is for a single `AuditEntry`, an optional or another carrier, and for a context with no audited aggregate.
 
 ```ddd
-queryHandler OrderTrail(orderId: Order id): AuditEntry paged {   // `AuditEntry[]` on a frozen backend
-  let h = Order.history(orderId)
+query OrderTrail { orderId: Order id }
+queryHandler OrderTrail(q: OrderTrail): AuditEntry paged {   // `AuditEntry[]` on a frozen backend
+  let h = Order.history(q.orderId)
   return h
 }
-api OrderingApi has routes(of: Ordering) { route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail }
+api OrderingApi has routes(of: Ordering) { route GET "/orders/{orderId}/trail" send Ordering.OrderTrail }
 ```
 
 ::: tabs backend
@@ -194,8 +197,9 @@ Each element is one arm of the built-in union `<Aggregate>Event`, whose arms are
 The read is gated like every read of the row: the aggregate's `policy { read … }` gate runs first, then the row is resolved through the entity read, so an absent or out-of-scope row answers the by-id 404 — after the gate, never before it. An event field's `mask unless` answers `null` to a caller who fails it. A masked state field is masked only in the aggregate's own reads: when an applier assigns it from an event field that carries no mask, the stream answers that event field in clear, so it is refused (`loom.mask-flow`) — give the event field the same `mask unless`, or accept it in the applier (`pin := exposed(e.pin)`). A stored event whose type the aggregate no longer folds (its applier was removed) fails the read with a 500, as the fold of that row does.
 
 ```ddd
-queryHandler AccountEvents(id: Account id): AccountEvent paged {
-  let e = Account.events(id)
+query AccountEvents { id: Account id }
+queryHandler AccountEvents(q: AccountEvents): AccountEvent paged {
+  let e = Account.events(q.id)
   return e
 }
 ```
@@ -424,7 +428,7 @@ aggregate Rack is optimisticallyConcurrent {
 
 ```ts
 // generated (node): the create handler
-if (!(((await new CategoryShareRepository(db, events).findForRackCreate(Ids.CategoryId(body.category), currentUser.id)) !== null))) throw new ForbiddenError("Forbidden: …");
+if (!(((await new CategoryShareRepository(work).findForRackCreate(Ids.CategoryId(body.category), currentUser.id)) !== null))) throw new ForbiddenError("Forbidden: …");
 // …and the synthesized read on CategoryShare's repository
 async findForRackCreate(category: Ids.CategoryId, grantee: string): Promise<CategoryShare | null> {
   const categoryShareRows = await this.db.select().from(schema.categoryShares)
@@ -450,12 +454,13 @@ A single-row read is `T` (`getById`, `getBy` — a miss answers the standard Pro
 
 `routes(of:)` prints a `GET /<slug>` list route over the implicit `all` for every concrete aggregate; an api that lists no such route serves none. It answers a bare array instead of the envelope for an event-sourced aggregate, a `shape: document` or `shape: embedded` aggregate and an `ownTable` (TPC) subtype, whose rows do not page in SQL. A `sharedTable` subtype pages. A `policy { read T requires … }` line [gates it](#gating-a-read--policy--read-x-requires--) like every other read of `T`.
 
-A paged read auto-gains `page`/`pageSize`/`sort`/`dir` parameters and a `total`/`totalPages` count query (the same shape the auto-`findAll` and a paged `queryHandler` use).  Those four names are therefore **reserved** on a paged read: a declared parameter spelled `page`, `pageSize`, `sort` or `dir` — compared in snake form, so `page_size` and `Dir` too — on a paged `queryHandler`, or a criterion a paged `queryHandler` runs is refused (`loom.paged-param-reserved`), since it would be a second value for the same query key and a duplicate parameter in every generated signature. Rename it (`pageNo`, `sortKey`, …):
+A paged read auto-gains `page`/`pageSize`/`sort`/`dir` parameters and a `total`/`totalPages` count query (the same shape the auto-`findAll` and a paged `queryHandler` use).  A model names the last two `sortKey` and `sortDir`, on a call (`SalesApi.listOrders(sortKey: "code", sortDir: "desc")`) and in a `query` record; `sort` and `dir` are only what the request carries, and a model that writes them is told the name to use. All six names are **reserved** on a paged read: a parameter of a criterion that a paged `queryHandler` runs may not be spelled `page`, `pageSize`, `sortKey`, `sortDir`, `sort` or `dir` — compared in snake form, so `page_size` and `Dir` too — since it would be a second value for the same query key and a duplicate parameter in every generated signature (`loom.paged-param-reserved`). Rename it (`pageNo`, `ordering`, …). In the handler's query record, `page: int`, `pageSize: int`, `sortKey: string` and `sortDir: string` declare the paging parameters themselves; a field that only spells like one (`page_size`), has another type or a default, or is read in the body is refused with the same code:
 
 ```ddd
 criterion OrdersForCustomer(c: string) of Order = this.customer == c
-queryHandler ListForCustomer(c: string): Order paged {
-  let r = Order.all(OrdersForCustomer(c))
+query ListForCustomer { c: string }
+queryHandler ListForCustomer(q: ListForCustomer): Order paged {
+  let r = Order.all(OrdersForCustomer(q.c))
   return r
 }
 ```
@@ -673,16 +678,17 @@ end
 
 ## `Order.all` & the paged `queryHandler`
 
-`Agg.all(<Criterion | Retrieval>(args))` is the read-only port a handler body reads through — the criterion-driven replacement for a list find. A `queryHandler` that returns `<Agg> paged` over it is the ergonomic paged list read (what [`pagedHandler`](22-macros.md) expands to): enrichment synthesises a paged find on the aggregate's repository — `findAllBy<Criterion>` for a criterion, `page<Retrieval>` for a retrieval — which is not auto-exposed (the handler's `route` is the exposure). The handler's return is auto-projected to `<Agg>Response paged`, and `page`/`pageSize`/`sort`/`dir` are the route's own. A handler taking a `query` record (the shape `pagedHandler` emits) has the record's fields ride the query string beside them, field by field, as the flat params do. The record may declare the paging controls (`query ListBig { min: money  page: int  pageSize: int  sort: string?  dir: string? }`): such a field is the control itself, sent once and taken by the paged read, and a request that leaves it off gets the first page. A read that answers in its own order (`P.all()`, `W.instances()`, a row's history) has `page` and `pageSize` only. The body does not read these fields, and they take no default. A flat param of such a name, or a field of another spelling or type, is `loom.paged-param-reserved`. Node only for a declared control: a frozen backend refuses it. Over a retrieval, its `where` filters and its `sort:` is the default order: the route's `sort` defaults to `""`, which the paged find reads as "the declared terms, then `id`" (a whitelisted `sort` column still wins). Emitted on all five backends. The body is the handler's `requires` gates (each a 403 before the read) followed by `let r = Repo.all(<read>(args))` at the top level, then `return r`; anything else is refused with `loom.paged-query-handler-shape`. A sorted retrieval over an aggregate that pages in memory — event-log, `shape: document`/embedded, an inheritance subtype — is refused under the same code (`#sorted-retrieval-shape`) rather than silently left unordered.
+`Agg.all(<Criterion | Retrieval>(args))` is the read-only port a handler body reads through — the criterion-driven replacement for a list find. A `queryHandler` that returns `<Agg> paged` over it is the ergonomic paged list read (what [`pagedHandler`](22-macros.md) expands to): enrichment synthesises a paged find on the aggregate's repository — `findAllBy<Criterion>` for a criterion, `page<Retrieval>` for a retrieval — which is not auto-exposed (the handler's `route` is the exposure). The handler's return is auto-projected to `<Agg>Response paged`, and `page`/`pageSize`/`sort`/`dir` are the route's own. A handler taking a `query` record (the shape `pagedHandler` emits) has the record's fields ride the query string beside them, field by field, as the flat params do. The record may declare the paging controls (`query ListBig { min: money  page: int  pageSize: int  sortKey: string?  sortDir: string? }`): such a field is the control itself, sent once and taken by the paged read, and a request that leaves it off gets the first page. A read that answers in its own order (`P.all()`, `W.instances()`, a row's history) has `page` and `pageSize` only. The body does not read these fields, and they take no default. A flat param of such a name, or a field of another spelling or type, is `loom.paged-param-reserved`. Node only for a declared control: a frozen backend refuses it. Over a retrieval, its `where` filters and its `sort:` is the default order: the route's `sort` defaults to `""`, which the paged find reads as "the declared terms, then `id`" (a whitelisted `sort` column still wins). Emitted on all five backends. The body is the handler's `requires` gates (each a 403 before the read) followed by `let r = Repo.all(<read>(args))` at the top level, then `return r`; anything else is refused with `loom.paged-query-handler-shape`. A sorted retrieval over an aggregate that pages in memory — event-log, `shape: document`/embedded, an inheritance subtype — is refused under the same code (`#sorted-retrieval-shape`) rather than silently left unordered.
 
 A paged handler may also page **every row** with the bare `Agg.all()`. It pages through the aggregate's own list read, the one the scaffolded `GET /<aggs>` handler runs, so it never loads the table and its page envelope is that route's. This is the only place a bare `Agg.all()` is admitted; in any other body it is still `loom.workflow-load-array-unsupported`. The aggregate must be single-table relational, because only there is the list read paged in SQL; an event-log, document, embedded, inheritance or abstract aggregate is refused (`loom.paged-list-unsupported`). `has handlers` writes this handler as `List<Aggs>` for every such aggregate, unrouted while the derived list route serves the list.
 
 ```ddd
-queryHandler ListOrders(): Order paged {
+query ListOrders { }
+queryHandler ListOrders(q: ListOrders): Order paged {
   let r = Order.all()
   return r
 }
-api SalesApi has routes(of: Sales) { route GET "/reports/orders" -> Ordering.ListOrders }
+api SalesApi has routes(of: Sales) { route GET "/reports/orders" send Ordering.ListOrders }
 ```
 
 ::: tabs backend
@@ -710,11 +716,12 @@ result = await orders.all(page, page_size, sort, dir)
 :::
 
 ```ddd
-queryHandler ListBig(min: money): Order paged {
-  let r = Order.all(HighValue(min))
+query ListBig { min: money }
+queryHandler ListBig(q: ListBig): Order paged {
+  let r = Order.all(HighValue(q.min))
   return r
 }
-api CatalogApi has routes(of: Sales) { route GET "/big" -> Catalog.ListBig }
+api CatalogApi has routes(of: Sales) { route GET "/big" send Catalog.ListBig }
 ```
 
 ::: tabs backend
@@ -810,8 +817,9 @@ async def find_big_ignoring_soft_deletable(self, offset: int | None = None, limi
 ```ddd
 criterion ProductsInRegion(region: string) of Product = this.region == region
 
-commandHandler ArchiveFirstInRegion(region: string): int {
-  if let p = Product.find(ProductsInRegion(region)) ignoring softDeletable { p.archive() }
+command ArchiveFirstInRegion { region: string }
+commandHandler ArchiveFirstInRegion(cmd: ArchiveFirstInRegion): int {
+  if let p = Product.find(ProductsInRegion(cmd.region)) ignoring softDeletable { p.archive() }
   return 0
 }
 
@@ -901,9 +909,9 @@ projection OrderWithCustomer {
 // http/query-projections.ts — GET /projections/order_with_customer
 const OrderWithCustomerRow = z.object({ orderId: z.string(), ref: z.string(), customerName: z.string() }).openapi("OrderWithCustomerRow");
 // …
-const repo = new OrderRepository(db, events);
+const repo = new OrderRepository(work);
 const rows = await repo.orderWithCustomer();                       // synthesised source find (+ capability filters)
-const customerRepo = new CustomerRepository(db, events);
+const customerRepo = new CustomerRepository(work);
 const customerById = new Map((await customerRepo.findManyByIds(rows.map((r) => r.customerId))).map((a) => [a.id as string, a]));
 const projected = rows.map((r) => {
   const customer = customerById.get(r.customerId as string);
@@ -971,7 +979,7 @@ Every backend does the same through its own serializer — .NET `domain.Select(d
 
 ### Whole-table aggregation — the singleton
 
-A `select` made only of aggregations (`count()` / `sum(col)` / `avg(col)` / `min(col)` / `max(col)`) is a **whole-table aggregation**: one SQL query, no rows rehydrated, and the read returns **one object** rather than a list. Aggregation arguments must be bare source columns (`sum(o.total)`, never `sum(o.total + o.tax)` — `loom.projection-aggregate-arg-not-columnar`).  `count` takes no argument — it counts rows, never a column's values — and the others take exactly one column; any other argument count is `loom.projection-aggregate-arity` (to count only the rows where a condition holds, narrow them with a `where` in a projection of their own).
+A `select` made only of aggregations (`count()` / `sum(col)` / `avg(col)` / `min(col)` / `max(col)`) is a **whole-table aggregation**: one SQL query, no rows rehydrated, and the read returns **one object** rather than a list. Aggregation arguments must be bare source columns (`sum(o.total)`, never `sum(o.total + o.tax)` — `loom.projection-aggregate-arg-not-columnar`).  `count` takes no argument — it counts rows, never a column's values — and the others take exactly one column; any other argument count is `loom.projection-aggregate-arity` (to count only the rows where a condition holds, narrow them with a `where` in a projection of their own).  A `join` does not compose with it: the joined rows are loaded by id after the query (`loom.projection-groupby-join-invalid`).
 
 ```ddd
 projection OrderVolume {

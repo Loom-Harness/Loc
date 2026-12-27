@@ -34,7 +34,7 @@
 //   blank rule       a rule on a required field judges its blank: the create
 //                    form sends nothing and shows the rule's message.
 //   prefill          (D-FORM-PREFILL) a `Tally` create form opened as a
-//                    dev-stub principal shows `countedAt` (the clock) and
+//                    signed-in principal shows `countedAt` (the clock) and
 //                    `countedIn` (the session's region); submitted untouched it
 //                    sends both as shown and no stamped key, and the server
 //                    stores what was shown.
@@ -45,6 +45,8 @@
 //
 // Inputs are found by the shared test ids (`<slug>-op-<op>-input-<field>`);
 // where a pack puts the id on a wrapper, the probe reaches the input inside it.
+
+import { bearer } from "../support/bearer.mjs";
 
 /** Seed one provider and one policy over the api; returns the policy as stored. */
 /** A policy create body: every field set, `region` included unless the caller
@@ -78,7 +80,7 @@ export async function seedPolicyWithoutRegion(base) {
   const post = async (path, body) => {
     const r = await fetch(`${base}/api${path}`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...signedIn() },
       body: JSON.stringify(body),
     });
     if (!r.ok) throw new Error(`seed failed: POST ${path} → ${r.status} ${await r.text()}`);
@@ -92,7 +94,7 @@ export async function seedFormSpec(base) {
   const post = async (path, body) => {
     const r = await fetch(`${base}/api${path}`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...signedIn() },
       body: JSON.stringify(body),
     });
     if (!r.ok) throw new Error(`seed failed: POST ${path} → ${r.status} ${await r.text()}`);
@@ -110,7 +112,7 @@ export async function seedFormSpec(base) {
 }
 
 export async function readPolicy(base, id) {
-  const r = await fetch(`${base}/api/policies/${id}`);
+  const r = await fetch(`${base}/api/policies/${id}`, { headers: signedIn() });
   if (!r.ok) throw new Error(`GET /policies/${id} → ${r.status}`);
   return r.json();
 }
@@ -173,6 +175,13 @@ async function inputOf(page, testId) {
   return tag === "INPUT" || tag === "TEXTAREA" ? el : el.locator("input, textarea").first();
 }
 
+/** Pick an option of the choice control a test id names: a required enum or
+ *  reference opens with nothing chosen. */
+async function choose(page, testId, option) {
+  await page.locator(`[data-testid="${testId}"]`).first().click({ timeout: 15000 });
+  await page.getByRole("option", { name: option }).first().click({ timeout: 15000 });
+}
+
 /** Drive the Update dialog on the record's detail page. */
 export async function driveUpdate(page, origin, id, lastProviderId) {
   await page.goto(`${origin}/policies/${id}`);
@@ -196,6 +205,7 @@ export async function driveAddVehicle(page, origin, id) {
   await (await inputOf(page, "policies-op-update-input-vehicle-present")).check();
   await (await inputOf(page, "policies-op-update-input-vehicle-vin")).fill("1HGCM82633A004352");
   await (await inputOf(page, "policies-op-update-input-vehicle-year")).fill("2019");
+  await choose(page, "policies-op-update-input-vehicle-usage", "Private");
   await page.locator('[data-testid="policies-op-update-submit"]').first().click();
 }
 
@@ -213,7 +223,7 @@ export function judgeVehicleAdded(after) {
 export async function seedCoverage(base, id) {
   const r = await fetch(`${base}/api/policies/${id}/add_coverage`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...signedIn() },
     body: JSON.stringify({ code: "COV-1", limit: { amount: "777.00", note: "per claim" }, premium: "12.00" }),
   });
   if (!r.ok) throw new Error(`seed failed: POST add_coverage → ${r.status} ${await r.text()}`);
@@ -286,14 +296,14 @@ export async function judgeWorkflowOpensResult(page, origin) {
 }
 
 /** A refused form-less submit shows a toast and leaves the page as it was.
- *  `Lock.bump` breaks its invariant on the second run (422) and a held lock
+ *  `Lock.bump` refuses its second run (422) and a held lock
  *  refuses its delete (403): after each, the `refusal-toast` shows a message,
  *  the page is still the lock's desk, no crash banner shows, and the lock is
  *  unchanged on the server. */
 export async function judgeRefusedButtons(page, origin) {
   const r = await fetch(`${origin}/api/locks`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...signedIn() },
     body: JSON.stringify({ label: "Desk lock", held: true }),
   });
   if (!r.ok) return [`seed failed: POST /locks → ${r.status} ${await r.text()}`];
@@ -341,7 +351,7 @@ export async function judgeRefusedButtons(page, origin) {
   await refused("deleting a held lock", `/api/locks/${lock.id}`, "DELETE", 403, () =>
     page.getByRole("button", { name: /^delete\b/i }).first().click(),
   );
-  const after = await fetch(`${origin}/api/locks/${lock.id}`);
+  const after = await fetch(`${origin}/api/locks/${lock.id}`, { headers: signedIn() });
   if (!after.ok) why.push(`the refused delete removed the lock (GET → ${after.status})`);
   else if ((await after.json()).count !== 1) why.push("the refused bump changed the lock's count");
   return why;
@@ -384,7 +394,7 @@ export async function judgeWorkflowPayloadGroup(page, origin) {
   for (let i = 0; i < 30; i++) {
     const m = /\/providers\/([0-9a-f-]{36})$/.exec(new URL(page.url()).pathname);
     if (m) {
-      const r = await fetch(`${origin}/api/providers/${m[1]}`);
+      const r = await fetch(`${origin}/api/providers/${m[1]}`, { headers: signedIn() });
       return judgeEnrolled(r.ok ? await r.json() : undefined);
     }
     await page.waitForTimeout(500);
@@ -392,8 +402,8 @@ export async function judgeWorkflowPayloadGroup(page, origin) {
   return [`the enrol_provider run did not open the provider it created (at ${new URL(page.url()).pathname})`];
 }
 
-/** Add a rider row through the Update dialog, filling only its text inputs: the
- *  row's enum starts on its first value, its bool unchecked and its optional
+/** Add a rider row through the Update dialog, filling its text inputs and its peril: the
+ *  row's enum starts with nothing chosen, its bool unchecked and its optional
  *  reference unset. */
 export async function driveAddRider(page, origin, id) {
   await page.goto(`${origin}/policies/${id}`);
@@ -403,6 +413,7 @@ export async function driveAddRider(page, origin, id) {
   await page.getByRole("button", { name: /Add Rider/i }).first().click({ timeout: 15000 });
   await (await inputOf(page, "policies-op-update-input-riders-1-code")).fill("R2");
   await (await inputOf(page, "policies-op-update-input-riders-1-premium")).fill("4");
+  await choose(page, "policies-op-update-input-riders-1-peril", "Flood");
   await page.locator('[data-testid="policies-op-update-submit"]').first().click();
   return widgets;
 }
@@ -446,7 +457,7 @@ export function judgeRiderAdded(before, after) {
   if (added.code !== "R2" || Number(added.premium) !== 4) {
     why.push(`riders[1]: the typed values did not save, got ${JSON.stringify(added)}`);
   }
-  if (added.peril !== "Fire") why.push(`riders[1].peril: expected the first value, got ${JSON.stringify(added.peril)}`);
+  if (added.peril !== "Flood") why.push(`riders[1].peril: expected the chosen value, got ${JSON.stringify(added.peril)}`);
   if (added.waived !== false) why.push(`riders[1].waived: expected false, got ${JSON.stringify(added.waived)}`);
   if (added.insurer !== null && added.insurer !== undefined) {
     why.push(`riders[1].insurer: an unset reference must submit null, got ${JSON.stringify(added.insurer)}`);
@@ -490,7 +501,7 @@ export async function judgeEventSourcedCreate(page, origin) {
   if (stray > 0) why.push("accounts create form renders `balance`, which the create command does not take");
   await page.locator('[data-testid="accounts-new-submit"]').first().click();
   for (let i = 0; i < 30; i++) {
-    const r = await fetch(`${origin}/api/accounts`);
+    const r = await fetch(`${origin}/api/accounts`, { headers: signedIn() });
     const body = r.ok ? await r.json() : null;
     const rows = Array.isArray(body) ? body : (body?.items ?? []);
     const hit = rows.find((a) => a.owner === owner);
@@ -506,7 +517,7 @@ export async function judgeEventSourcedCreate(page, origin) {
 
 /** Every row of a collection, read over the api. */
 export async function listRows(origin, collection) {
-  const r = await fetch(`${origin}/api/${collection}`);
+  const r = await fetch(`${origin}/api/${collection}`, { headers: signedIn() });
   if (!r.ok) throw new Error(`GET /${collection} → ${r.status}`);
   const body = await r.json();
   return Array.isArray(body) ? body : (body?.items ?? []);
@@ -717,7 +728,7 @@ export async function judgeTypedText(page, origin) {
   // update dialog.
   const put = await fetch(`${origin}/api/meters/${row.id}/update`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...signedIn() },
     body: JSON.stringify({ reading: 42, fee: "120.50", rate: 2.5, spare: 3, surcharge: "1.25" }),
   });
   if (!put.ok) return [`blank optional: seeding the optional fields failed: POST update → ${put.status} ${await put.text()}`];
@@ -729,7 +740,7 @@ export async function judgeTypedText(page, origin) {
   await page.locator('[data-testid="meters-op-update-submit"]').first().click();
   let after = row;
   for (let i = 0; i < 30; i++) {
-    const r = await fetch(`${origin}/api/meters/${row.id}`);
+    const r = await fetch(`${origin}/api/meters/${row.id}`, { headers: signedIn() });
     after = r.ok ? await r.json() : after;
     if (after.rate === null || after.rate === undefined) break;
     await page.waitForTimeout(500);
@@ -861,12 +872,12 @@ export async function judgeTransportFailure(page, origin) {
 }
 
 /** The principal the pre-fill probe opens the `Tally` create form as: the
- *  dev-stub session it names through `x-dev-claims` (D-FORM-PREFILL). */
+ *  session of the principal its token names (D-FORM-PREFILL). */
 export const PREFILL_PRINCIPAL = { id: "u-prefill", region: "north" };
 
-/** The `x-dev-claims` header naming {@link PREFILL_PRINCIPAL}. */
-export function prefillClaimsHeader() {
-  return { "x-dev-claims": Buffer.from(JSON.stringify(PREFILL_PRINCIPAL)).toString("base64") };
+/** The sign-in of {@link PREFILL_PRINCIPAL}, for a request or a browser context. */
+export function signedIn() {
+  return { authorization: bearer(PREFILL_PRINCIPAL) };
 }
 
 /** Keys the server stamps (`auditable`) or owns: never in a create request. */
@@ -930,7 +941,7 @@ export async function storedTally(origin, before, wait) {
  *  pre-filled inputs show, submit it untouched, and judge the request and the
  *  stored row against what was shown. */
 export async function judgeCreatePrefill(browser, origin) {
-  const context = await browser.newContext({ extraHTTPHeaders: prefillClaimsHeader() });
+  const context = await browser.newContext({ extraHTTPHeaders: signedIn() });
   const page = await context.newPage();
   const bodies = [];
   page.on("request", (r) => {

@@ -11,8 +11,8 @@
 // `loom.unique-tpc-not-hierarchy-wide` because nothing spans the siblings.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
+import { validate } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const PLATFORMS = ["node", "dotnet", "java", "python", "elixir"] as const;
@@ -101,8 +101,8 @@ describe("TPC base `unique (…)` → a per-concrete unique index", () => {
     const src = system("node").replace(
       "    context Parties has handlers {",
       "    context Parties has handlers {\n" +
-        "      queryHandler CustomerByEmail(e: string): Customer {\n" +
-        "        let c = Customer.getBy(email: e)\n" +
+        "      query CustomerByEmail { e: string }  queryHandler CustomerByEmail(q: CustomerByEmail): Customer {\n" +
+        "        let c = Customer.getBy(email: q.e)\n" +
         "        return c\n" +
         "      }",
     );

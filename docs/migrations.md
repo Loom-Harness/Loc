@@ -563,8 +563,49 @@ context is new) carries the `SET SCHEMA` steps; on Ecto, a first generation that
 takes tables over writes them to a `<context>_take_over_tables` file ahead of
 its per-table creates. The source context's chain records a generation too,
 holding one comment per table it hands off, so its schema in the chain stops
-listing them; it never drops them. A move can only find tables that a chain of
-the current model records, so keep the source context in the model until the
+listing them; it never drops them.
+
+**A foreign key follows the table it points at.** A context can be split while
+what stays behind still references the moved aggregate: Postgres keeps the
+constraint on the table through `SET SCHEMA` and a rename, so no key is dropped
+or re-added, no row is checked again, and the step needs no
+`--allow-destructive`. A chain whose table holds such a key records one comment,
+so its schema names the target where it now is:
+
+```ddd
+context A has handlers { aggregate Ord has crud { cust: B.Cust id } }   // was: cust: Cust id
+context B has handlers { aggregate Cust has crud { name: string } }
+```
+```ddd
+migration "split" { A.Cust -> B.Cust }
+```
+```sql
+-- contexts/A
+-- a.custs moves to context B (b.custs), whose migration moves it
+-- a.ords.cust keeps its foreign key: a.custs is now b.custs
+-- contexts/B
+ALTER TABLE "a"."custs" SET SCHEMA "b";
+```
+
+<!-- gate: `test/system/migration-context-split.test.ts`, `test/e2e/migration-evolution.test.ts` -->
+
+**A table that goes releases the keys into it.** When an aggregate is removed
+in the same step as another context's reference to it, the aggregate's own
+chain drops that foreign key first, whichever chain applies first; the drop
+does nothing where the key is gone already. A whole context goes the same way.
+When the table is [reshaped](#reshape-detection--the-loommigration-shape-change-gate-m-t24)
+and the reference stays, the key is added again on the fresh table with the
+stored rows unchecked, because the backup still holds the rows they name.
+
+```sql
+-- contexts/A: Cust is removed; Ord in B no longer references it
+DO $$ … ALTER TABLE "b"."ords" DROP CONSTRAINT … $$;   -- the key of b.ords.cust
+DROP TABLE "a"."custs";
+```
+
+<!-- gate: `test/system/migration-released-keys.test.ts`, `test/e2e/migration-evolution.test.ts` -->
+
+A move can only find tables that a chain of the current model records, so keep the source context in the model until the
 move is recorded.
 
 Without the step, a rename or a move is a drop + create, and the destructive
@@ -931,6 +972,12 @@ an enum value removed; a field added inside a stored value object that is not
 optional; the default of an added field changed or removed; and an event that
 is no longer declared and applied. The fix is a new event name, with the old
 event still declared, with its `apply`, while the log holds it.
+
+The log's rows also name their stream, the event-sourced aggregate or workflow
+(`stream_type`), and the entry records those names (`eventStreams`). An
+aggregate that is renamed without a table step leaves its history unread, so
+that is refused too: write the step `Account -> Wallet` in a migration block,
+which renames the rows.
 
 ```ddd
 // release 1
@@ -1896,12 +1943,29 @@ context's chain — its files and the record of what a database applied — can
 move to another deployable whole: nothing about it lives in another chain's
 history. A context chain that moves a table in from another context
 (`A.Note -> B.Note`) applies after that source chain, whatever their
-declaration order: each runner applies a chain whole before the next, and on a
-fresh database the move needs the table the source chain creates. Two context
-chains that each move a table in from the other have no such order, so a fresh
-database could not replay them; `generate system` refuses them with
-`loom.migration-move-cycle`.
+declaration order: on a fresh database the move needs the table the source
+chain creates.
 <!-- gate: `test/system/migration-chains-census.test.ts` `test/ir/plan/migration-history.test.ts` -->
+
+Whole chains one after another do not always replay. After `Cust` has moved from
+A to B, a new reference in A to `B.Cust` needs B's move, which needs A's first
+generation. On node the manifest then lists a chain once per pass, each but its
+last ending at a named migration, in the order the generations were recorded
+(`chainPasses`, `src/ir/plan/migration-chains.ts`):
+
+```json
+{ "chains": [
+  { "folder": "contexts/A", "schema": "a", "through": "20260102000000_a_split" },
+  { "folder": "contexts/B", "schema": "b" },              // B's Initial: the move
+  { "folder": "contexts/A", "schema": "a" }
+] }
+```
+
+A frozen backend applies each chain whole. There, two context chains that each
+move a table in from the other have no order, and both `migrate add` and
+`generate system` refuse them with `loom.migration-move-cycle`: a chain that
+cannot be rendered is never recorded.
+<!-- gate: `test/system/migration-chains-census.test.ts` `test/ir/plan/migration-history.test.ts` `test/system/migration-context-split.test.ts` -->
 
 | Backend | Output path | Applied at boot via | History per chain |
 |---|---|---|---|

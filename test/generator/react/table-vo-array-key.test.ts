@@ -1,7 +1,7 @@
 // A `Table` over a value-object array (`product.breaks`) keys its rows on the
 // row index: a value object has no `id`, so the default `row.id` key was a
 // TS2339 in every generated page.  A record list keeps `row.id`; a stated
-// `keyExpr:` wins.
+// `key:` wins.
 //
 // String tier by necessity: the claim is the emitted key expression, and the
 // failure it prevents is a compile error in the generated page.
@@ -25,10 +25,10 @@ const page = (table: string) =>
       }
     }
     ui WebApp {
-      page ProductBreaks {
+      page ProductBreaks(id: Product id) {
         route: "/products/:id"
         body: QueryView {
-          of:      CatalogApi.Product.byId(id),
+          of:      CatalogApi.getProductById(id: id),
           single:  true,
           loading: Skeleton {},
           error:   Alert { "err" },
@@ -40,7 +40,7 @@ const page = (table: string) =>
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: CatalogApi, port: 3000 }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+    deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
   }
 `);
 
@@ -55,9 +55,9 @@ describe("Table row key", () => {
     expect(tsx).not.toContain("key={ row.id }");
   });
 
-  it("lets an explicit keyExpr win", async () => {
+  it("lets an explicit key win", async () => {
     const tsx = await emit(
-      `Table { rows: product.breaks, keyExpr: "row.minQty", Column { "Min", b => b.minQty } }`,
+      `Table { rows: product.breaks, key: b => b.minQty, Column { "Min", b => b.minQty } }`,
     );
     expect(tsx).toContain("key={ row.minQty }");
   });

@@ -21,7 +21,7 @@
 import { describe, expect, it } from "vitest";
 import { GIVE_UP_SENTINEL } from "../../../src/generator/_walker/give-up.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
-import { generateSystemFiles } from "../../_helpers/generate.js";
+import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** The static-bundle frameworks render on `platform: web`; feliz and flutter
@@ -52,9 +52,15 @@ const fileWith = (files: Map<string, string>, path: RegExp): string => {
   return hit[1];
 };
 
+const REFUSED =
+  "a live ui with an incomplete page is refused; what the walker writes in its place is the subject";
+
 describe("a comment-only root body still renders a valid element", () => {
   it("react: page and component bodies wrap the lone give-up in a fragment", async () => {
-    const files = await generateSystemFiles(source("react", "CreateForm { }", "CreateForm { }"));
+    const files = await generateSystemFilesUnchecked(
+      source("react", "CreateForm { }", "CreateForm { }"),
+      REFUSED,
+    );
     const page = fileWith(files, /\/src\/pages\/home\.tsx$/);
     expect(page).toMatch(
       new RegExp(`return \\(\\n\\s*<>\\{/\\* ${GIVE_UP_SENTINEL} [^\\n]*\\*/\\}</>\\n\\s*\\);`),
@@ -64,7 +70,10 @@ describe("a comment-only root body still renders a valid element", () => {
   });
 
   it("react: a give-up nested under a real element is not wrapped (byte-identical)", async () => {
-    const files = await generateSystemFiles(source("react", "Stack { CreateForm { } }"));
+    const files = await generateSystemFilesUnchecked(
+      source("react", "Stack { CreateForm { } }"),
+      REFUSED,
+    );
     const page = fileWith(files, /\/src\/pages\/home\.tsx$/);
     expect(page).toContain(`{/* ${GIVE_UP_SENTINEL} `);
     expect(page).not.toContain("<>{/*");

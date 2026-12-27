@@ -244,7 +244,7 @@ function renderDeployment(
     platform: elixir,
     contexts: [${context}],
     dataSources: [appState],${serves}
-    ui: WebApp { ${api}: app },
+    ui: ${uiBinding(platform, design, api, "app")},
     port: ${BACKEND_PORT.elixir},
     design: ${design}
   }`;
@@ -267,26 +267,52 @@ function renderDeployment(
   deployable webApp {
     platform: web,
     targets: api,
-    ui: WebApp { ${api}: api },
+    ui: ${uiBinding(platform, design, api, "api")},
     port: ${frontendPort(frontendFramework)},
     design: ${design}
   }`;
 }
 
-/** The ui's `framework:` line, when the starter's frontend is a `web`
- *  deployable rendering a framework other than React (the `web` default). */
-/** The macros that write the ui's pages.  A ui a frozen target renders calls no
- *  api, so it still scaffolds them from the domain. */
-function pageItems(design: DesignPack, api: string): string {
-  return hostReadsThroughApis({
-    platform: "web",
-    framework: FRONTEND_FRAMEWORK_FOR_FORMAT[packFormatOf(design)],
-    design,
-  })
-    ? `pages(of: [${api}]), home`
-    : `scaffold(subdomains: [Core], api: [${api}])`;
+/** Whether the starter's frontend renders a page's calls on an api, so its pages
+ *  are built from the api.  A frozen one gets a page of its own instead. */
+function callsApis(platform: StarterPlatform, design: DesignPack): boolean {
+  return (
+    !isLiveView(platform, design) &&
+    hostReadsThroughApis({
+      platform: "web",
+      framework: FRONTEND_FRAMEWORK_FOR_FORMAT[packFormatOf(design)],
+      design,
+    })
+  );
 }
 
+/** The starter's `ui` block. */
+function renderUi(platform: StarterPlatform, design: DesignPack, sys: string, api: string): string {
+  const framework = uiFrameworkLine(platform, design);
+  if (callsApis(platform, design))
+    return `  ui WebApp has pages(of: [${api}]), home {${framework}
+  }`;
+  return `  // The \`${design}\` design is frozen: its pages call no api, so this ui starts
+  // with one static page.  With \`design: shadcn\` on a React
+  // frontend, \`ui WebApp has pages(of: [${api}]), home\` builds the list, form
+  // and detail pages.
+  ui WebApp {${framework}
+    page Home { route: "/" body: Heading { "${sys}", level: 1 } }
+  }`;
+}
+
+/** The deployable's `ui:` clause: it binds the api the ui's pages call. */
+function uiBinding(
+  platform: StarterPlatform,
+  design: DesignPack,
+  api: string,
+  backend: string,
+): string {
+  return callsApis(platform, design) ? `WebApp { ${api}: ${backend} }` : "WebApp";
+}
+
+/** The ui's `framework:` line, when the starter's frontend is a `web`
+ *  deployable rendering a framework other than React (the `web` default). */
 function uiFrameworkLine(platform: StarterPlatform, design: DesignPack): string {
   if (isLiveView(platform, design)) return "";
   const framework = FRONTEND_FRAMEWORK_FOR_FORMAT[packFormatOf(design)];
@@ -310,9 +336,9 @@ system ${sys} {
   user { id: string  tenantId: string  permissions: string[] }
 
   // Deny by default: every write and read below needs a \`requires\` gate.
-  auth {
-    oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") audience: env("OIDC_AUDIENCE") }
-  }
+  // Your provider's address, client and audience come from OIDC_ISSUER,
+  // OIDC_CLIENT_ID and OIDC_AUDIENCE; docker compose sets them.
+  auth { provider: keycloak }
 
   subdomain Core {
     // The dev Keycloak's \`demo-admin\` holds it; \`demo\` does not.
@@ -421,8 +447,7 @@ ${domain.source}
 
 ${domain.api.source}
 
-  ui WebApp has ${pageItems(opts.design, domain.api.name)} {${uiFrameworkLine(opts.platform, opts.design)}
-  }
+${renderUi(opts.platform, opts.design, sys, domain.api.name)}
 
 ${deployment}
 }
@@ -443,12 +468,14 @@ user {
   role: string
   permissions: string[]
 }
-auth {
-  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") audience: env("OIDC_AUDIENCE") }
-}
+auth { provider: keycloak }
 \`\`\`
 
-\`docker compose up\` then brings a dev Keycloak with a \`demo\`/\`demo\` user, at
+The service reads its provider's address, client and audience from
+\`OIDC_ISSUER\`, \`OIDC_CLIENT_ID\` and \`OIDC_AUDIENCE\`, and does not start
+without them; \`docker compose\` sets all three.  Any OIDC provider works.
+
+\`docker compose up\` brings a dev Keycloak with a \`demo\`/\`demo\` user, at
 \`http://keycloak.localhost:8081\` on a node backend; if your browser does not
 resolve that name (Safari), add \`127.0.0.1 keycloak.localhost\` to \`/etc/hosts\`.
 
@@ -480,10 +507,7 @@ For the opt-in posture instead — only the members that declare a
 say so explicitly:
 
 \`\`\`ddd
-auth {
-  enforcement: opt
-  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") audience: env("OIDC_AUDIENCE") }
-}
+auth { provider: keycloak  enforcement: opt }
 \`\`\`
 
 See https://github.com/Loom-Harness/loc/blob/main/docs/auth.md for the full
@@ -536,6 +560,33 @@ function surfaceLine(platform: StarterPlatform, port: number): string {
       : "`GET /openapi.json`";
   return `The full surface is in \`contracts/api.openapi.json\` once generated, and\nserved at ${served}.`;
 }
+
+/** Running the API outside Docker: with the two roles compose gives it, since an app
+ *  with append-only tables refuses to start as their owner. */
+const NODE_FROM_SOURCE_SECTION = `### Run the API from source
+
+Give the database a port on your machine, in \`docker-compose.override.yml\`:
+
+\`\`\`yaml
+services:
+  db:
+    ports: ["5432:5432"]
+\`\`\`
+
+\`\`\`bash
+docker compose up -d db db-bootstrap
+cd api && npm install
+DATABASE_URL=postgres://api_runtime:api_runtime@localhost:5432/api \\
+MIGRATOR_DATABASE_URL=postgres://postgres:postgres@localhost:5432/api \\
+npm run dev
+\`\`\`
+
+The app works as \`api_runtime\`, which owns no table, and only the migrations run
+as the owner.  An app with rows that nobody may change (\`is changeAudited\`,
+\`is appendOnly\`, the records of who entered another tenant) refuses to start with
+the owner in \`DATABASE_URL\`.  Set the other variables of the \`api\` service in \`docker-compose.yml\` the same way.
+
+`;
 
 /** The project README — platform-aware run instructions. */
 export function renderReadme(opts: {
@@ -590,7 +641,7 @@ snake_cased plural — \`curl localhost:${backendPort}/api/<aggregates>\`, e.g. 
 \`Project\` aggregate serves \`GET /api/projects\` and \`GET /api/projects/{id}\`.
 ${surfaceLine(opts.platform, backendPort)}
 
-## Edit the model
+${opts.platform === "node" ? NODE_FROM_SOURCE_SECTION : ""}## Edit the model
 
 Change \`main.ddd\` and re-run \`${opts.invocation} generate system main.ddd -o .\`.
 Generation overwrites its own output every run; pin any file you hand-edit

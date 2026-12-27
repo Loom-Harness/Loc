@@ -264,7 +264,7 @@ async function run(body: string, sealed = false): Promise<unknown> {
   };
   const { main } = load(
     "desk/x.ts",
-    `import { assertSettled } from "../platform/gate";
+    `import { assertPassed } from "../platform/gate";
 import { anonymousScope, principalScope, reactionScope } from "../platform/store";
 import { withWork } from "../platform/work";
 import * as ledgers from "./ledger.gates";
@@ -272,12 +272,10 @@ import * as notes from "./note.gates";
 import * as orders from "./order.gates";
 import * as seals from "./seal.gates";
 declare const asked: { count: number };
-// A work that stays open: its entry never settles.
-const open = (caller: any): any => {
-  let work;
-  void withWork({} as any, caller, {} as any, (opened) => { work = opened; return new Promise(() => {}); });
-  return work;
-};
+// One entry that stays open: it never settles.
+let entry: any;
+void withWork({} as any, null, {} as any, (opened) => { entry = opened; return new Promise(() => {}); });
+const open = (caller: any): any => entry.as(caller);
 const as = (role: string): any => open(principalScope({ id: role, role }, null));
 const system: any = open(reactionScope({ id: "", role: "", isSystem: true }, null, "test"));
 const nobodys: any = open(anonymousScope());
@@ -314,8 +312,8 @@ describe("the generated functions", () => {
   it("keep a changed row from being saved while a second act was not awaited", async () => {
     expect(
       await run(`const once = await orders.shipOrder(as("agent"), await order(), "DHL");
-return [await told(() => { orders.archiveOrder(system, once); assertSettled(once); })];`),
-    ).toEqual(["archiveOrder was not awaited before the row was saved"]);
+return [await told(() => { orders.archiveOrder(system, once); assertPassed(system, once, "changed", "Order"); })];`),
+    ).toEqual(["archiveOrder was not awaited before the row was saved (UngatedRow)"]);
   });
 
   it("judge the row and the arguments as they are at the call", async () => {
@@ -327,7 +325,11 @@ return [
   await told(() => orders.shipOrder(as("agent"), held, "DHL")),
   await told(() => orders.discountOrder(as("agent"), o, 10)), o.percent,
   await told(() => orders.discountOrder(as("agent"), o, 11)), o.percent,
-  await told(() => orders.mayDiscountOrder(as("agent"), 11)),
+  await told(() => orders.mayDiscountOrder(as("agent"), { percent: 11 })),
+  // An argument the caller does not have yet is judged by the act.
+  await told(() => orders.mayDiscountOrder(as("agent"))),
+  await told(() => orders.mayShipOrderRow(as("agent"), held)),
+  await told(() => orders.mayShipOrderRow(as("agent"), o)),
   await told(() => orders.archiveOrder(system, o)), o.carrier,
 ];`),
     ).toEqual([
@@ -341,6 +343,9 @@ return [
       "Forbidden",
       10,
       "Forbidden",
+      "ran",
+      "Forbidden",
+      "ran",
       "ran",
       "archived",
     ]);
@@ -388,12 +393,12 @@ return [
   it("keep a row from being saved while a queried gate is still open", async () => {
     expect(
       await run(
-        `const early = await told(() => { notes.relabelNote(as("agent"), note, "x"); assertSettled(note); });
+        `const early = await told(() => { notes.relabelNote(as("agent"), note, "x"); assertPassed(system, note, "changed", "Order"); });
 await new Promise((done) => setTimeout(done, 5));
-return [early, await told(() => assertSettled(note))];`,
+return [early, await told(() => assertPassed(system, note, "new", "Order"))];`,
         true,
       ),
-    ).toEqual(["relabelNote was not awaited before the row was saved", "ran"]);
+    ).toEqual(["relabelNote was not awaited before the row was saved (UngatedRow)", "ran"]);
   });
 
   it("run an event-sourced create and its operations", async () => {

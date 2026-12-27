@@ -28,11 +28,10 @@
 //     room from the verified principal at connect (never a client-supplied
 //     value); an unauthenticated connection joins no room.
 
-import { ref } from "../../../generator/_imports/symbol.js";
-import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal } from "../../../generator/_imports/ts.js";
+import { eventWireEncoders } from "../../../generator/typescript/event-wire.js";
 import { barrel, NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
-import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
-import { wireProjectionValue } from "../../../generator/typescript/repository-wire-builder.js";
+import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import { TT } from "../../../generator/typescript/ts-symbols.js";
 import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
 import { realtimeFrameOmittedFields } from "../../../ir/plan/mask-points.js";
@@ -43,15 +42,8 @@ import {
   workflowNotices,
 } from "../../../ir/plan/read-model-notices.js";
 import { eventReadGates, noticeEvents } from "../../../ir/plan/row-ruled-events.js";
-import type {
-  EnrichedBoundedContextIR,
-  ExprIR,
-  FieldIR,
-  SystemIR,
-  TypeIR,
-} from "../../../ir/types/loom-ir.js";
+import type { EnrichedBoundedContextIR, ExprIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
-import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../../ir/util/realtime-rooms.js";
 import { noticeType } from "../../../util/read-model-notice.js";
 
@@ -95,7 +87,7 @@ export function buildRealtimeFile(
     ...[...eventReadGates(ctx)].filter(([name]) => types.includes(name)),
     ...notices.filter(([, predicates]) => predicates.length > 0),
   ];
-  const gated = gates.length === 0 ? built : withAdmission(built, ctx, gates, plan.tenantScoped);
+  const gated = gates.length === 0 ? built : withAdmission(built, gates, plan.tenantScoped);
   // The listeners' copy of a fanned-out event carries `__streamed`.
   const admitted = fanOut
     ? gated.replace(
@@ -188,33 +180,23 @@ export function workflowNotice(type: string, key: string, tenant?: string): Even
  *  refused caller gets no frame at all: the id alone says the row exists. */
 function withAdmission(
   source: string,
-  ctx: EnrichedBoundedContextIR,
   gates: readonly (readonly [string, readonly ExprIR[]])[],
   tenantScoped: boolean,
 ): string {
   const table = gates
     .map(([name, predicates]) => {
       const all = predicates
-        .map((p) => `(${renderTsExpr(p, { thisName: "this", principalExpr: "user" })})`)
+        .map((p) => `(${renderModuleExpr(p, { thisName: "this", principalExpr: "user" })})`)
         .join(" && ");
       const key = /^\w+$/.test(name) ? name : JSON.stringify(name);
       return `  ${key}: (user) => ${all},`;
     })
     .join("\n");
-  // An enum a gate names is imported through its symbol.
-  const table2 = enumPool(ctx).reduce(
-    (text, e) =>
-      text.replace(
-        new RegExp(`\\b${e.name}\\.`, "g"),
-        `${ref(tsNamed(barrel("value-objects"), e.name))}.`,
-      ),
-    table,
-  );
   const helper = `/** Who may receive the events of a read-gated source (\`policy { read X
  *  requires … }\`, a workflow's instance read gate).  An event not listed here
  *  reaches every subscriber. */
 const REALTIME_ADMITS: Readonly<Record<string, (user: ${TT.User}) => boolean>> = {
-${table2}
+${table}
 };
 
 function realtimeAdmits(type: string, user: ${TT.User} | undefined): boolean {
@@ -239,91 +221,6 @@ function realtimeAdmits(type: string, user: ${TT.User} | undefined): boolean {
       () =>
         `${principal}      const sub: Subscriber = ${write}        if (!realtimeAdmits(${frame}.type, ${user})) return;\n`,
     );
-}
-
-/** Whether a value of `t` has a wire form `JSON.stringify` does not give it:
- *  a `datetime` or a `money`, at any depth. */
-function needsEncoding(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
-  switch (t.kind) {
-    case "primitive":
-      return t.name === "datetime" || t.name === "money";
-    case "optional":
-      return needsEncoding(t.inner, ctx);
-    case "array":
-      return needsEncoding(t.element, ctx);
-    case "genericInstance":
-      return needsEncoding(t.arg, ctx);
-    case "valueobject":
-      return (
-        findValueObjectInScope(ctx, t.name)?.fields.some((f) => needsEncoding(f.type, ctx)) ?? false
-      );
-    case "entity":
-      return recordFields(t.name, ctx).some((f) => needsEncoding(f.type, ctx));
-    // Strings already, or nothing an event field holds.  A union field keeps the
-    // value it was raised with.
-    case "id":
-    case "enum":
-    case "union":
-    case "none":
-    case "slot":
-    case "action":
-      return false;
-    default: {
-      const _exhaustive: never = t;
-      return _exhaustive;
-    }
-  }
-}
-
-/** The fields of the payload record `name`, none when it names no plain record. */
-function recordFields(name: string, ctx: EnrichedBoundedContextIR): readonly FieldIR[] {
-  const rec = ctx.payloads.find((p) => p.name === name);
-  return rec && !rec.variants ? rec.fields : [];
-}
-
-/** `expr`, a domain value of `t`, in the wire form a REST read gives it. */
-function frameValue(
-  expr: string,
-  t: TypeIR,
-  optional: boolean,
-  ctx: EnrichedBoundedContextIR,
-): string {
-  if (t.kind === "optional") return frameValue(expr, t.inner, true, ctx);
-  const rec = t.kind === "entity" ? recordFields(t.name, ctx) : [];
-  if (rec.length === 0) return wireProjectionValue(expr, t, ctx, optional);
-  const fields = rec.map(
-    (f) => `${f.name}: ${frameValue(`${expr}.${f.name}`, f.type, !!f.optional, ctx)}`,
-  );
-  const built = `{ ${fields.join(", ")} }`;
-  return optional ? `(${expr} == null ? null : ${built})` : built;
-}
-
-/** One `switch` arm per streamed event with a field to encode.  A field is
- *  encoded only when present: a refetch ticket carries ids alone. */
-function eventWireEncoders(
-  ctx: EnrichedBoundedContextIR,
-  types: readonly string[],
-  redacted: Record<string, string[]>,
-): string[] {
-  return types.flatMap((type) => {
-    const fields = (ctx.events.find((e) => e.name === type)?.fields ?? []).filter(
-      (f) => !redacted[type]?.includes(f.name) && needsEncoding(f.type, ctx),
-    );
-    if (fields.length === 0) return [];
-    const writes = fields
-      .map((f) => {
-        const value = frameValue(`e.${f.name}`, f.type, !!f.optional, ctx);
-        return `      if (e.${f.name} !== undefined) frame.${f.name} = ${value};`;
-      })
-      .join("\n");
-    return [
-      `    case ${JSON.stringify(type)}: {
-      const e = event as Partial<${refType(tsNamed(barrel("events"), type))}>;
-${writes}
-      break;
-    }`,
-    ];
-  });
 }
 
 /** `host/realtime.wire.ts`: what a frame carries.  It is the one way onto

@@ -263,9 +263,9 @@ typed surface over an *external* OpenAPI spec is still only proposed —
 
 `jobs.stats()` reads a queue's counters and touches no message. It answers the
 built-in record `QueueStats` — `depth` (messages ready for delivery) and
-`consumers` (consumers attached). The record is spliced into a context that
-calls the verb, so it is typed like any payload (`s.depth`) and a handler may
-return it; the name is reserved there (`loom.queue-stats-name-reserved`).
+`consumers` (consumers attached). A context that calls the verb sees the
+record, so it is typed like any payload (`s.depth`) and a handler may return
+it. The name is reserved, like every built-in's (`loom.parse-error`).
 `files.list(prefix)` answers the keys of an object store under a prefix.
 
 Both are reads, so `policy { read <resource> requires … }` gates them — the
@@ -278,7 +278,8 @@ resource (`get`, `list`, `signedUrl`, `stats`, the `api` `get`) and answers
 
 ```ddd
 policy { read jobs requires currentUser.role == agent }
-queryHandler JobStats(): QueueStats {
+query JobStats { }
+queryHandler JobStats(q: JobStats): QueueStats {
   let s = jobs.stats()
   return s
 }
@@ -308,7 +309,10 @@ call, `send`). A read is never flagged: the body needs its answer. An effect is
 not undone if the transaction rolls back, and it has already happened if the
 commit fails. The compiler names each effect with the advisory
 **`loom.effect-in-transaction`** (under `Suggestions:`; it never fails a
-build). If the effect must happen exactly when a command's change commits,
+build). A workflow `create` that is not `transactional` and keeps no state opens
+its transaction only where it writes, so an effect ahead of that write runs outside
+it, but still before the commit: the compiler names it too. A body that writes
+nothing gets no hint. If the effect must happen exactly when a command's change commits,
 emit an event and make the call in a reactor on that event, which runs after
 the commit; a reaction's effect repeats when its event is redelivered, so make
 it safe to repeat.
@@ -820,14 +824,16 @@ listener failure.
   position counts the body's calls from 0. The base is a digest of the id of
   the message that started the reaction and the handler it runs, else of the
   `Idempotency-Key` the workflow's own request carried, its caller and the
-  workflow, else a fresh id for the one execution. A body run again for the
+  workflow, else a fresh id for the one execution. A workflow start that a
+  `send` reaches takes that send's own key as its base. A body run again for the
   same message, or for the same caller's request, sends the same keys in the
   same order; two reactions to one event, or two callers, never share one.
 - **The callee answers each key once.** A deployable another deployable calls
   keeps a `__idempotency_key` table in its deployable migration chain, keyed by
   the caller's principal and the key. The same key with the same request
   replays the first answer; with a different request it answers `422`; while
-  the first request still runs it answers `409`. A server failure (`5xx`) keeps
+  the first request still runs it answers `409`. A server failure (`5xx`), a
+  `429` and a commit the database refused (`409` `problem.concurrent-write`) keep
   no answer, so a retry runs again. Keys are kept 24 hours. A request without
   the header runs as before.
 - **Retries keep the key.** A network error, a `5xx` or a `429` is tried again

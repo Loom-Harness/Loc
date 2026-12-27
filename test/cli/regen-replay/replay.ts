@@ -24,6 +24,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
+import { asRoot } from "../../_helpers/versioned.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const cli = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../bin/cli.js");
@@ -74,12 +75,12 @@ function model(platform: Platform, v: Variant = {}): string {
         note: string
         ${v.ops ?? CONFIRM}
       }
-      ${v.noQuote ? "" : "queryHandler GetQuote(sku: string): string extern;"}
+      ${v.noQuote ? "" : "query GetQuote { sku: string }  queryHandler GetQuote(q: GetQuote): string extern;"}
       ${v.ctx ?? ""}
     }
   }
   api CApi has routes(of: M) {
-    ${v.noQuote ? "" : 'route GET "/quotes/{sku}" -> C.GetQuote'}
+    ${v.noQuote ? "" : 'route GET "/quotes/{sku}" send C.GetQuote'}
   }
   storage pg { type: postgres }
   resource ordersState { for: C, kind: state, use: pg }
@@ -124,7 +125,7 @@ export function replay(platform: Platform): string[] {
   const merge = (): Run => ddd("generate", "system", "main.ddd", "-o", "app", "--merge");
   const check = (): number => ddd("generate", "system", "main.ddd", "-o", "app", "--check").status;
   const commitModel = (v: Variant, msg: string): void => {
-    fs.writeFileSync(path.join(repo, "main.ddd"), model(platform, v));
+    fs.writeFileSync(path.join(repo, "main.ddd"), asRoot(model(platform, v)));
     git("add", "-A");
     git("commit", "-q", "-m", msg);
   };

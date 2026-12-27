@@ -3,7 +3,7 @@
 // the renderable shapes it must leave alone.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CODE = "loom.elixir-match-stmt-unsupported";
@@ -75,8 +75,9 @@ describe("loom.elixir-match-stmt-unsupported — what renders", () => {
           }
         }
       }
-      commandHandler Close(orderId: Order id) {
-        let o = Order.find(orderId)
+      command Close { orderId: Order id }
+      commandHandler Close(cmd: Close) {
+        let o = Order.find(cmd.orderId)
         match o {
           Order x => { x.touch() }
           else => { notFound }

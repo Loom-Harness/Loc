@@ -13,7 +13,7 @@ import {
   sourceSpanFor,
 } from "../../web/src/build/correspondence.js";
 import { onBackend } from "../_helpers/backend-system.js";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { asRoot, generateSystemFiles } from "../_helpers/index.js";
 
 // ---------------------------------------------------------------------------
 // Source ↔ output correspondence — the headless gate for M-T8.20 slice 3.
@@ -48,7 +48,7 @@ async function fixture(file: string, platform?: "node"): Promise<Fixture> {
   const shipped = readFileSync(file, "utf-8");
   // `onBackend` only rewrites the deployable's `platform:` clause, below every
   // declaration these tests hover, so lines and offsets above it are shared.
-  const source = platform ? onBackend(shipped, "api", platform) : shipped;
+  const source = asRoot(platform ? onBackend(shipped, "api", platform) : shipped);
   // Through the shared helper, so the fixture is gated on phases ①/④/⑦ —
   // asserting on output no `ddd generate` could produce would prove nothing.
   const files = await generateSystemFiles(source, { sourcemap: true });
@@ -106,9 +106,9 @@ describe("correspondence — `.ddd` position → generated files (across targets
   it("maps the `ui WebApp` declaration onto the React frontend's pages", async () => {
     const { map, dddPath, source } = await fixture(ACME);
     // The scaffolded pages record their origin as a MACRO ref whose call site
-    // is the `has scaffold(...)` clause — the frontend half of the mapping,
+    // is the `has pages(...)` clause — the frontend half of the mapping,
     // and the one that proves macro-produced output is reachable too.
-    const at = correspondenceAt(map, dddPath, lineOf(source, "ui WebApp has scaffold"), source);
+    const at = correspondenceAt(map, dddPath, lineOf(source, "ui WebApp has pages"), source);
 
     expect(at).not.toBeNull();
     const files = at!.files.map((f) => f.file);

@@ -11,13 +11,14 @@
 
 import { expect, test } from "./_test";
 import {
+  asRoot,
   browserCanReachNetwork,
   recordAndGenerate,
   waitForBundle,
   waitForPlaygroundReady,
 } from "./_helpers";
 
-const MODEL = `system Shop {
+const MODEL = asRoot(`system Shop {
   subdomain Core {
     context Projects has handlers {
       aggregate Project has crud {
@@ -31,13 +32,14 @@ const MODEL = `system Shop {
     }
   }
   test e2e "create a project" against api { let p = AApi.createProject(name: "A", budget: 2)  let r = AApi.getProjectById(id: p.id)  expect(r.name).toBe("A") }
-  ui WebApp has scaffold(subdomains: [Core]) { }
+  api AApi has routes(of: Core)
+  ui WebApp has pages(of: [AApi]), home { }
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000 }
-  deployable webApp { platform: web, targets: api, ui: WebApp, port: 3001, design: mantine }
+  deployable api { platform: node, contexts: [Projects], dataSources: [appState], serves: AApi, port: 3000 }
+  deployable webApp { platform: web, targets: api, ui: WebApp { AApi: api }, port: 3001, design: shadcn }
 }
-`;
+`);
 
 test("Tests tab installs the generated suites' npm deps, then lists and runs the unit and API tests", async ({
   page,

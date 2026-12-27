@@ -68,7 +68,7 @@ test("chakra@v3 preview boots without runtime errors", async ({ page }) => {
   });
 
   await page.goto("/");
-  await startFromExample(page, /Chakra v3 · aggregate-CRUD storybook/);
+  await startFromExample(page, /Chakra v3 · component storybook/);
 
   if (!(await browserCanReachNetwork(page))) {
     test.skip(
@@ -124,7 +124,7 @@ test("chakra@v3 preview boots without runtime errors", async ({ page }) => {
   const iframe = page.frameLocator('[data-testid="preview-iframe"]');
 
   try {
-    await expect(iframe.getByText(/Welcome/i).first()).toBeVisible({
+    await expect(iframe.getByText("Loom UI Storybook").first()).toBeVisible({
       timeout: 60_000,
     });
   } catch (e) {

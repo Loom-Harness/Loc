@@ -109,6 +109,8 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
   id: { origin: drop },
   ref: {
     name: keep,
+    // Only a workflow or handler body names a binding apart.
+    written: drop,
     type: typeRule,
     refKind: keep,
     enumName: keep,
@@ -148,6 +150,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
     awaited: keep,
     style,
     moneyZero: drop,
+    withCopy: drop,
     stdlibSnapshot: drop,
     resultType: typeRule,
     callKind: oneOf(UI_CALL_KINDS, "a UI body calls no domain code"),
@@ -200,7 +203,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
   },
   lambda: { param: keep, body: expr, block: stmts, origin: drop },
   new: { partName: keep, fields: named, nested: keep, origin: drop },
-  object: { fields: named, absent: drop, origin: drop },
+  object: { fields: named, absent: drop, withCopy: drop, origin: drop },
   list: { elements: exprs, elementType: typeRule, origin: drop },
   "authz-filter": { deny: "a capability filter never ships to a frontend" },
   exists: { deny: DOMAIN_READ },
@@ -237,6 +240,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
       record<VariantArm>("VariantArm", {
         varType: typeRule,
         binding: keep,
+        written: drop,
         value: expr,
         isError: keep,
         ok: keep,
@@ -259,6 +263,7 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
     expr,
     source: keep,
     maskWriteOf: deny("mask enforcement is server-side"),
+    maskLookup: deny("mask enforcement is server-side"),
     origin: drop,
   },
   let: { name: keep, expr, type: typeRule, origin: drop },
@@ -308,6 +313,7 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
       record<VariantStmtArm>("VariantStmtArm", {
         varType: typeRule,
         binding: keep,
+        written: drop,
         body: stmts,
         isError: keep,
         ok: keep,

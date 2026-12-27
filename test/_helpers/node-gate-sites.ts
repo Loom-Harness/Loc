@@ -31,6 +31,9 @@ export interface ActGate {
   readonly detail: string;
   /** The model wrote `requires true`: a guard that refuses nobody is right. */
   readonly open: boolean;
+  /** The folder of the context whose rows the act writes, for a built-in
+   *  aggregate several contexts hold. */
+  readonly holder?: string;
 }
 
 /** A refusal a caller has passed. */
@@ -123,8 +126,14 @@ export function guardsOf(body: Body, calls: NodeCalls): Guard[] {
 const UNLESS_REACTION = 'work.caller.kind !== "reaction"';
 
 /** What a closure run as someone else calls whom it runs for
- *  (`runAsPrincipal(…, async (currentUser) => …)`). */
+ *  (`runAsPrincipal(…, async (currentUser) => …)`, which a workflow's body calls). */
 const ACTS_AS = /^(?:currentUser|caller)$/;
+/** The two blocks that hand their body the `work` of another caller.  A transaction
+ *  hands one on for the same caller. */
+const SWITCHES = /^(?:inTenant|asPrincipal)$/;
+const forAnother = (fn: ts.SignatureDeclaration): boolean =>
+  fn.parameters.some((p) => ACTS_AS.test(p.name.getText())) ||
+  (ts.isCallExpression(fn.parent) && SWITCHES.test(fn.parent.expression.getText()));
 
 /** The guards every path to `at` has passed: above it, in a block around it. */
 function guardsAbove(body: Body, at: ts.Node, calls: NodeCalls): Guard[] {
@@ -132,12 +141,7 @@ function guardsAbove(body: Body, at: ts.Node, calls: NodeCalls): Guard[] {
   for (let n = at; n !== body.node.parent; n = n.parent) {
     around.add(n);
     // Another caller acts from here on: a guard outside judged someone else.
-    if (
-      n !== body.node &&
-      isFunction(n) &&
-      n.parameters.some((p) => ACTS_AS.test(p.name.getText()))
-    )
-      break;
+    if (n !== body.node && isFunction(n) && forAnother(n)) break;
   }
   return guardsOf(body, calls).filter((g) => {
     if (g.at.end > at.getStart()) return false;
@@ -312,8 +316,12 @@ export function nodeGates(calls: NodeCalls): NodeGates {
 export function unguardedActs(found: NodeGates, gates: readonly ActGate[]): string[] {
   const out = new Set<string>();
   for (const { act, body, passed } of found.acts) {
-    for (const g of gates) {
-      if (g.act !== act) continue;
+    const named = gates.filter((g) => g.act === act);
+    // A built-in two contexts hold is one act under two gates: the folder the
+    // body stands in says whose rows it writes.  A body in no holder's folder
+    // answers for every gate of the act.
+    const own = named.filter((g) => g.holder && body.file.split("/").includes(g.holder));
+    for (const g of own.length > 0 ? own : named) {
       if (!passed.some((r) => r.detail === g.detail && (g.open || !r.vacuous)))
         out.add(`${act} in ${body.file}#${body.label}: ${g.detail}`);
     }

@@ -58,7 +58,7 @@ system Shop {
     route GET "/orders/{id}" send Ordering.GetOrderById
     route POST "/orders" send Ordering.CreateOrder
     route POST "/orders/{id}/reprice" send Ordering.RepriceOrder
-    route GET "/orders" -> Ordering.ListOrders
+    route GET "/orders" send Ordering.ListOrders
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }

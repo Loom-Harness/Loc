@@ -53,9 +53,12 @@ describe("runtime kit census", () => {
       // The store vocabulary ships with a project that has a store; its
       // verbatim-copy check is below.
       if (f === "platform/store.ts") continue;
-      // The request transaction ships with a project that keeps request keys or
+      // The isolation levels ship with a project that keeps request keys or
       // declares a route's level; its verbatim-copy check is below.
-      if (f === "platform/request-transaction.ts") continue;
+      if (f === "platform/route-isolation.ts") continue;
+      // The answer to a refused transaction ships with every project; its
+      // verbatim-copy check is below.
+      if (f === "platform/refused-commit.ts") continue;
       // The recorded reads ship with a model that observes a read; its
       // verbatim-copy check is in test/generator/typescript/read-record.test.ts.
       if (f === "platform/recording-reads.ts") continue;
@@ -65,9 +68,15 @@ describe("runtime kit census", () => {
       // The caller of a row filter ships with a MikroORM app that has a repository;
       // the verbatim-copy check is below.
       if (f === "platform/caller-filters.ts") continue;
+      // The guard for late store calls ships with a project that opens a store on a
+      // `work`; the verbatim-copy check is below.
+      if (f === "platform/late-store-calls.ts") continue;
       // The write-only marks ship with a value object that has a `secret` field;
       // the verbatim-copy check is below.
       if (f === "platform/write-only.ts") continue;
+      // The `json` schema ships with a request that carries one; the verbatim-copy
+      // check is below.
+      if (f === "platform/json-value.ts") continue;
       // The cookie origin check ships with an `auth { oidc }` project; its
       // verbatim-copy check is below.
       if (f === "platform/auth/cookie-origin.ts") continue;
@@ -108,8 +117,15 @@ describe("runtime kit census", () => {
     expect(files.get("d/platform/store.ts")).toBe(
       readFileSync(join(root, "platform/store.ts"), "utf8"),
     );
-    expect(files.get("d/platform/request-transaction.ts")).toBe(
-      readFileSync(join(root, "platform/request-transaction.ts"), "utf8"),
+    expect(files.get("d/platform/route-isolation.ts")).toBe(
+      readFileSync(join(root, "platform/route-isolation.ts"), "utf8"),
+    );
+    // The finalizer writes the project-root imports relative to the file.
+    expect(files.get("d/platform/refused-commit.ts")).toBe(
+      readFileSync(join(root, "platform/refused-commit.ts"), "utf8").replaceAll(
+        "~/platform/",
+        "./",
+      ),
     );
     expect(files.get("d/platform/batch.ts")).toBe(
       readFileSync(join(root, "platform/batch.ts"), "utf8"),
@@ -148,6 +164,20 @@ describe("runtime kit census", () => {
     expect((await shipped("")).has("d/platform/caller-filters.ts")).toBe(false);
   });
 
+  it("the guard for late store calls ships verbatim, and only the server entry starts it", async () => {
+    const source = readFileSync(join(__dirname, "../fixtures/corpus/tenant-with.ddd"), "utf8");
+    const out = await generateSystemFiles(source.replaceAll("__PLATFORM__", "node"));
+    expect(out.get("d/platform/late-store-calls.ts")).toBe(
+      readFileSync(join(root, "platform/late-store-calls.ts"), "utf8").replaceAll(
+        "~/platform/",
+        "./",
+      ),
+    );
+    // In `createApp` it would decide about the rejections of whoever embeds the app.
+    const starts = [...out].filter(([, text]) => text.includes("surviveLateStoreCalls();"));
+    expect(starts.map(([path]) => path)).toEqual(["d/host/index.ts"]);
+  });
+
   it("the settled writes ship verbatim, and only where an override is recorded", async () => {
     const shipped = async (fixture: string) => {
       const source = readFileSync(join(__dirname, `../fixtures/corpus/${fixture}.ddd`), "utf8");
@@ -180,6 +210,21 @@ describe("runtime kit census", () => {
       readFileSync(join(root, "platform/write-only.ts"), "utf8"),
     );
     expect((await model("")).has("d/platform/write-only.ts")).toBe(false);
+  });
+
+  it("the `json` schema ships verbatim, and only where a request carries one", async () => {
+    const model = (type: string) =>
+      generateSystemFiles(`system S {
+  subdomain M { context C has handlers { aggregate A has crud { body: ${type} } } }
+  api A has routes(of: M)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+}`);
+    expect((await model("json")).get("d/platform/json-value.ts")).toBe(
+      readFileSync(join(root, "platform/json-value.ts"), "utf8"),
+    );
+    expect((await model("string")).has("d/platform/json-value.ts")).toBe(false);
   });
 
   it("the cookie origin check ships verbatim, and is mounted, with an OIDC sign-in only", async () => {

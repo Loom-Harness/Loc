@@ -6,6 +6,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 import { chromiumLaunchOptions } from "../behavioral/browser-fallback.mjs";
 import { requireDocker } from "./support/docker-probe.js";
 import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
@@ -14,7 +15,8 @@ import { installGeneratedProject } from "./support/npm-install.js";
 // ---------------------------------------------------------------------------
 // Phoenix-embeds-React and Phoenix-embeds-Vue — runtime end-to-end guard
 // (D-PHOENIX-SURFACE).  The Vue case is the React fixture with its ui on
-// `framework: vue` and a Vue design pack, so both bundles are proven against
+// `framework: vue` and a Vue design pack, and a static shelf in place of the
+// product table (Vue renders no api call), so both bundles are proven against
 // the same backend and the same root component.
 //
 // The mix-compile gate (test/e2e/generated-elixir-vanilla-build.test.ts +
@@ -58,7 +60,12 @@ const CASES: readonly { framework: string; source: () => string; mount: string }
       fs
         .readFileSync(fixture, "utf8")
         .replaceAll("framework: react", "framework: vue")
-        .replace("design: mantine", "design: vuetify"),
+        .replace("design: shadcn", "design: vuetify")
+        .replace("ui: Storefront { CatalogApi: phoenixApp }", "ui: Storefront")
+        .replace(
+          /QueryView \{.*testid: "products-list" \}/,
+          'Empty { "No products yet." }, testid: "products-list" }',
+        ),
     mount: "app",
   },
 ];
@@ -146,7 +153,7 @@ describe.skipIf(!ENABLED)("Phoenix embeds a SPA — runtime e2e (LOOM_EMBED_E2E_
 
       // 2. Generate the project from the embed-react fixture.
       const ddd = path.join(outDir, `embed-${framework}.ddd`);
-      fs.writeFileSync(ddd, source());
+      fs.writeFileSync(ddd, asRoot(source()));
       expect(fs.readFileSync(ddd, "utf8")).toContain(`framework: ${framework}`);
       execSync(
         `node ${cli} scaffold ${ddd} -o ${outDir}/out && node ${cli} generate system ${ddd} -o ${outDir}/out`,

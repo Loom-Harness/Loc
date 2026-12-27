@@ -890,20 +890,55 @@ workflow sweepRun {
 }
 ```
 
-### Writing to a row read across tenants
+### Writing to a row inside a tenant block
+
+A block writes the rows of the tenant it enters. Its gates ask the caller's role in
+that tenant, so a tenant-owned row the block did not read or create itself must be of
+that tenant too, whether it was read in the caller's own tenant, created there, or
+read with `ignoring`. Otherwise the request answers 403, and nothing the body wrote is
+kept (node). The block saves what it changes at its own end, in its tenant.
+
+```ddd
+let note = Note.get(cmd.note)                               // a note of the caller's tenant
+with currentTenant = cmd.org { note.stamp(cmd.text) }       // 403 when `cmd.org` is another tenant
+```
 
 `ignoring tenantOwned` (and `ignoring *`) widens a read. It admits no write: a
-row it answered is changed, saved or removed only inside a
-`with currentTenant = … { … }` block, in any workflow or handler body
-— timers and tenant-less listeners included (`loom.cross-tenant-write`). The
-block saves what it changes at its own end, in its tenant. At run time the row
-must be of the block's tenant: a block that names another tenant answers 403 and
-writes nothing of that row (node).
+row it answered is changed or removed only inside such a block, in any workflow or
+handler body — timers and tenant-less listeners included (`loom.cross-tenant-write`).
 
-Both halves follow the row, not the name of the read: through another `let`, an
+Both rules follow the row, not the name of the read: through another `let`, an
 `if let` or `match` over a local, a loop, and what a domain service reads or
-gives back. A row no name holds (`Jobs.remove(js.first)`) is refused inside a
-block too, since its tenant cannot be checked; bind it first.
+gives back. Inside a block, a row from outside it that no name holds
+(`Jobs.remove(js.first)`) is refused with the same code, since its tenant cannot be
+checked; bind it first. A name bound in a block does not outlive it.
+
+A block enters a tenant the registry holds and that is open. An id with no registry
+row, and a [closed](#closing-a-tenant) tenant, answer 403 and nothing the body wrote is
+kept, for every caller, the system included (node). The answer says only that the tenant
+cannot be entered; the log says which it was (`org_unknown_denied`,
+`org_closed_denied`). A row the same transaction has just written or removed counts. A
+listener that names no tenant of the registry is retried and parked like any other that
+fails. Only block entry asks this: a token may name a tenant the registry never held, and
+such a caller works in their own empty tenant.
+
+```ddd
+with currentTenant = cmd.org { let note = Note.create(text: cmd.text) }   // 403 when `cmd.org` is no `Org`
+```
+
+```ts
+// node, in runInOrg, before the body runs
+const state = await tenantState(target, handle);
+if (state !== "open") throw new ForbiddenError("Forbidden: the tenant cannot be entered");
+```
+
+A deployable that does not host the registry cannot ask it, so a block there is refused
+(`loom.tenancy-registry-remote-unsupported`). Put its context in the deployable that hosts
+the registry, or make the event `tenantOwned`: the listener then runs in the event's
+tenant and needs no block.
+
+The caller's membership role is read once when the request is admitted, and once at
+each block; a change to the membership counts from the next request or block.
 
 ```ddd
 let js = Job.all(ByCode("x")) ignoring tenantOwned
@@ -1491,7 +1526,8 @@ permission:
 aggregate Org is optimisticallyConcurrent, has crud { name: string }
 
 criterion Any of Customer = this.name != ""
-queryHandler EveryOrgCustomers(): Customer[] requires currentUser.permissions.contains(support) {
+query EveryOrgCustomers { }
+queryHandler EveryOrgCustomers(q: EveryOrgCustomers): Customer[] requires currentUser.permissions.contains(support) {
   let xs = Customer.all(Any()) ignoring tenantOwned
   return xs
 }
@@ -1711,9 +1747,8 @@ workflow remind {
 Inside `with currentTenant = o.tenantId { … }` the body runs in `o`'s tenant — `o.id` for a registry row, `o.tenantId` for a tenant-owned row — and what it creates or changes is saved at the block's end, in that tenant. A tenant-less body already runs as the system principal, so the block gives it a tenant and audits the entry. On node:
 
 ```ts
-await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
-  void currentUser;
-  await dispatchCreateReminder(db, events, { invoice: o.number, note: "repriced" });
+await inTenant(work, o.tenantId, { site: "Billing:1584" }, async (work) => {
+  await dispatchCreateReminder(work, { invoice: o.number, note: "repriced" });
 });
 ```
 
@@ -1759,6 +1794,21 @@ for await (const o of everyTenant(db)) {
 ### The `with` statement
 
 `with currentTenant = <tenant id> { … }` runs its body in the named tenant in any workflow or handler body, a request frame included, and wraps the emits of an aggregate operation (see "Events between partner tenants"). The caller stays the caller. A block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; otherwise it is null there, as after a delivery between two tenants. An event the block raises in another tenant reaches it without the user, and inside the block filters, stamps, gates, masks and sends read the named tenant. Each entry writes a `tenant-override` log line; replacing a tenant the frame already has warns (`loom.with-tenant-override`) unless the block only raises events across tenants, entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
+
+A refusal raised inside a `with currentTenant` block, by whatever rule, answers its
+status, code and text without `params` (node): the values its rule read may be those of the
+tenant entered, and the caller may be nobody there. A client that fills a message from
+`params` shows it unfilled. A `fail` with a declared error answers the fields the model
+gives it (`fail TooDear { price: p.price }`), so a field filled from a row of the tenant
+entered is the author's disclosure.
+
+```ddd
+with currentTenant = cmd.org { let p = Product.get(cmd.product)  p.raise(cmd.to) }   // precondition above: to > price
+```
+
+```json
+{ "status": 422, "detail": "Above", "code": "Shop.Product.rule.above" }
+```
 
 ## `currentTenant` — the operating scope and its switch gate
 
@@ -1890,7 +1940,8 @@ policy {
   allow on Org when currentUser.role == support
   read AccessRecord requires currentUser.role == admin || currentUser.role == support
 }
-queryHandler Accesses(): AccessRecordResponse paged {
+query Accesses { }
+queryHandler Accesses(q: Accesses): AccessRecordResponse paged {
   let r = AccessRecord.all()
   return r
 }
@@ -1940,6 +1991,14 @@ if (operatingTenant !== homeTenant) {
 }
 ```
 
+On node with the default Drizzle persistence the database keeps the record too: the
+app's role may insert one, and may neither change who, why, when first and in which
+tenant, nor delete it. `lastSeen` and `count` stay writable, because every further entry
+of the day moves them, so read those two as the app's own word. The app therefore
+[refuses to start](kubernetes.md#the-two-database-roles) as the owner of the table.
+Only the retention purge, which runs as the owner, removes records, once both
+`firstSeen` and `lastSeen` are past the cutoff.
+
 The write is one transaction: an advisory lock on the (tenant, actor, reason, UTC
 day) key, an `UPDATE` of the day's row, and an `INSERT` only when the `UPDATE`
 found none. The row has no unique index to arbitrate on, so the lock is what
@@ -1967,7 +2026,7 @@ them in every past entry. In a tenancy that binds no membership, or on a
 deployable that does not host its context, nobody can be named and only the
 `pseudonym` arm below applies: another tenant's actor is hidden all the same,
 and every other entry keeps the stored copy, with no `kind` and no `name`.
-The reads of the audit store (`GET /audit_entries`, `AuditEntries.all(…)`) show
+The reads of the audit store (`GET /audit_entries/<context>`, `AuditEntry.all(…)`) show
 their `actor` by the same rule, for the tenant each entry belongs to.
 
 ```ddd

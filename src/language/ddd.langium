@@ -720,29 +720,22 @@ ApiStatus:
 
 // Explicit transport binding:
 //
-//   route POST "/orders" -> Ordering.PlaceOrder
-//
-// A single line binding an HTTP method + path to a named handler in a
-// bounded context.  `target` is a `HandlerRef` (`Context.Handler`); the
-// `context` segment is a real cross-ref (existing global scope for
-// `BoundedContext`), while the `handler` segment is a plain name resolved
-// by the IR validator (it spans commandHandler | queryHandler | workflow
-// handle — three kinds one Langium cross-ref can't span cleanly).  Every
-// backend mounts the routes of each api a deployable serves, under `/api`.
-//
 //   route POST "/orders/{id}/ship" send Ordering.ShipOrder
 //
-// The `send` form names the `command` / `query` record the request carries;
+// A single line binding an HTTP method + path to a request record of a bounded
+// context.  Every backend mounts the routes of each api a deployable serves,
+// under `/api`.
+//
+// `send` names the `command` / `query` record the request carries;
 // the record's one handler catches it (`handlerFor`).  Path placeholders,
 // the query string (GET) and the JSON body bind to record fields by name.
 // An optional binding block takes named fields from elsewhere in the request
 // (`{ payload: raw body, signature: header "X-Signature" }`), keeping the
 // record free of HTTP.
 Route:
-    'route' method=HttpMethod path=STRING
-    ( '->' target=HandlerRef
-    | 'send' sends=RecordRef ('{' (binds+=RouteBind (','? binds+=RouteBind)* ','?)? '}')?
-        ('reply' '{' (replies+=ReplyBind (','? replies+=ReplyBind)* ','?)? '}')? );
+    'route' method=HttpMethod path=STRING 'send' sends=RecordRef
+    ('{' (binds+=RouteBind (','? binds+=RouteBind)* ','?)? '}')?
+    ('reply' '{' (replies+=ReplyBind (','? replies+=ReplyBind)* ','?)? '}')?;
 
 RecordRef:
     context=[BoundedContext:ID] '.' record=ID;
@@ -767,9 +760,6 @@ ReplyBind:
 
 HttpMethod returns string:
     'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-
-HandlerRef:
-    context=[BoundedContext:ID] '.' handler=ID;
 
 // ---- storage declaration (system-level) ------------------------
 //
@@ -2573,7 +2563,7 @@ NamedType:
 // may name its own workflow (`create(…): Fulfillment { …; return this }`),
 // and the scope provider offers it nowhere else.  A Projection joins for one
 // position too: a `queryHandler` return names the read model it hands back
-// (`queryHandler Board(): OrderBoard[] { let xs = OrderBoard.all()  return xs }`).
+// (`queryHandler ListBoard(query: ListBoard): OrderBoard[] { let xs = OrderBoard.all()  return xs }`).
 type NamedDecl = Aggregate | EntityPart | EnumDecl | ValueObject | EventDecl | PayloadDecl | Workflow | Projection;
 
 // ---------------------------------------------------------------------------
@@ -2993,7 +2983,19 @@ PostfixExpr infers Expression:
     // validator rejects it elsewhere.  Kept on the chain (a
     // discriminator/flat-list, not a recursive action) so it never alters the
     // existing PostfixChain shape for callers that ignore it.
-    PrimaryExpr ({infer PostfixChain.head=current} suffixes+=PostfixSuffix+ IgnoringClause?)?;
+    PrimaryExpr ({infer PostfixChain.head=current} suffixes+=PostfixSuffix+ IgnoringClause?)?
+        ({infer WithExpr.value=current} changes+=WithChanges+)?;
+
+// `addr with { street: s }` — a new value: `addr` with the named fields replaced.
+// It binds as tightly as a member access, so `a == b with { … }` changes `b`.
+// The word is a token of its own when `{` follows it (`WITH_CHANGES`): the parser
+// decides on one token whether an expression goes on, and `let b = a` may be
+// followed by the block statement `with currentTenant = x { … }`.
+WithChanges:
+    WITH_CHANGES '{' fields+=WithField (',' fields+=WithField)* ','? '}';
+
+WithField:
+    name=LooseName ':' value=Expression;
 
 // ---------------------------------------------------------------------------
 // The `if`-condition ladder — the SAME precedence chain as `TernaryExpr` …
@@ -3041,7 +3043,8 @@ CondUnaryExpr infers Expression:
   | CondPostfixExpr;
 
 CondPostfixExpr infers Expression:
-    CondPrimaryExpr ({infer PostfixChain.head=current} suffixes+=PostfixSuffix+ IgnoringClause?)?;
+    CondPrimaryExpr ({infer PostfixChain.head=current} suffixes+=PostfixSuffix+ IgnoringClause?)?
+        ({infer WithExpr.value=current} changes+=WithChanges+)?;
 
 CondPrimaryExpr infers Expression:
       ParenExpr
@@ -3354,7 +3357,12 @@ IdRef:
 // The `permissions { ... }` block keeps the keyword form because the
 // surrounding `module { ... }` context disambiguates.
 NameRef:
-    name=Name;
+    name=HeadName;
+
+// `AuditEntry` heads a read of the built-in audit store (`AuditEntry.all()`)
+// as any aggregate's name heads its reads; the word is a type keyword.
+HeadName returns string:
+    Name | 'AuditEntry';
 
 
 // ---------------------------------------------------------------------------
@@ -3386,6 +3394,9 @@ terminal TEMPLATE_END:    /\}(\\.|[^`\\{])*`/;
 // hole (brace-balanced, so slice-2 plural/select bodies reuse the same
 // terminal).  It lives ONLY in the `interpolation` lexer mode.
 terminal TEMPLATE_FORMAT: /,[^`}]*/;
+// `with` where `{` follows, whitespace and comments between them aside
+// (`WithChanges`).  `DddTokenBuilder` puts it ahead of the keyword `with`.
+terminal WITH_CHANGES: /with(?=(\s|\/\/[^\n\r]*|\/\*[\s\S]*?\*\/)*\{)/;
 // Duration literal — `<int><unit>`, unit ∈ {ms,s,m,h,d}.  Used by `timerSource`'s
 // `every:` cadence (scheduling.md).  Declared before INT so `15s` lexes as one
 // DURATION token, not INT `15` + ID `s`; a suffix-less number still falls through

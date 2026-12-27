@@ -112,7 +112,7 @@ gets attributed to a later, innocent commit.
 
 | Lane | What | Rule |
 |---|---|---|
-| **Per-PR, every push** (required) | `test.yml` (fast vitest ×4 shards + the corpus-census job; coverage is nightly-only) + lint + web-tsc → `tests-passed` (unfiltered on PRs); `langium-generated`; `workflow-lint`; the typecheck/compile gates for the reference pair (`hono-build`, `generated-react-build`, `corpus-build`'s node cell); `behavioral-e2e` (Hono on PGlite, daemonless) as the runtime canary; `pr-gate` (the aggregate verdict over everything that triggered) | Cheap, parallel, no docker/db. Catches most regressions with fast feedback. |
+| **Per-PR, every push** (required) | `test.yml` (fast vitest ×8 shards + the corpus-census job; coverage is nightly-only) + lint + web-tsc → `tests-passed` (unfiltered on PRs); `langium-generated`; `workflow-lint`; the typecheck/compile gates for the reference pair (`hono-build`, `generated-react-build`, `corpus-build`'s node cell); `behavioral-e2e` (Hono on PGlite, daemonless) as the runtime canary; `pr-gate` (the aggregate verdict over everything that triggered) | Cheap, parallel, no docker/db. Catches most regressions with fast feedback. |
 | **Per-PR, path-scoped** (binding via `pr-gate`) | The node runtime legs `behavioral-e2e-mikroorm` + `behavioral-ui-e2e` (`behavioral-e2e-mikroorm` fires only on `src/generator/typescript/emit/mikroorm.ts` and otherwise runs every 2 hours and nightly on `main`; `behavioral-ui-e2e` fires on `web/**`, the walker and the react emitters); `hono-obs-e2e`; `hono-oidc-e2e`; `generated-react-e2e`; `migration-evolution-e2e` (also in the queue); `tenancy-e2e`'s five `flat` cells; `pairwise`'s generation sweep and node compile cell (`compile-node`, kept out of the queue); the `pages` build (docs/web/src) | Docker/boot cost paid only by the PRs that can break them; when they fire, `pr-gate` makes them blocking. Each file's `paths:` block is the authority on *when*; their nightly run covers the rest (see "Post-merge net"). Every leg that exercises only a frozen target is in the next lane instead. |
 | **Frozen-target legs** (per-PR only with `run-frozen`; nightly; never in the queue) | The .NET / Java / Python / Elixir build, corpus and behavioral legs (`{dotnet,java,python,elixir-vanilla}-build`, `corpus-elixir-build`, the frozen cells of `corpus-build`, `behavioral-e2e-{dotnet,java,python,elixir,dapper}`), the Vue / Svelte / Angular / Feliz / Flutter builds and SPA smokes, `behavioral-ui-vue-e2e`, `behavioral-heex-ui-e2e`, `phoenix-ui-e2e`, `elixir-vanilla-vo-e2e`, the `{dotnet,java,python,elixir-vanilla}-obs-e2e` and `{dotnet,java,python}-oidc-e2e` legs, `elixir-oidc-e2e` | A frozen target's output is locked in the fast suite, so these can fail only after a declared re-mint, which the nightly run checks. See "Frozen-target legs". |
 | **Merge queue** (`merge_group`, runs once on the final candidate — **LIVE since 2026-09-07**) | The 13 wired gates (branch protection itself requires only `tests passed` + `pr-gate`): the cheap broad set over the combined tree (`tests passed`, langium drift, `build-generated-ts`, `corpus-build` (its node cell; the frozen cells skip), `generated-react-build`, `parity`, headless `behavioral-passed`), `migration-evolution-e2e` (its full-tree run; its per-PR block is path-scoped), plus the four gates the queue is the ONLY pre-merge run for unless a `run-*` label asks earlier (`tenancy-e2e` beyond its `flat` cells, `channels-e2e`, `api-call-e2e`, `auth-oidc-compose-e2e`) | Catches what per-PR CI structurally cannot: two PRs green apart, red together. Everything already binding per-PR is deliberately NOT required here — see "What the queue requires, and what it does not". |
@@ -162,7 +162,7 @@ At ~300 jobs a merge that repeat was the largest single consumer of the runner p
 The cost is detection latency for one class of break: two PRs that are green
 apart and red together, in a leg the queue does not run, now surfaces at the
 next nightly instead of about an hour after the second merge. Either way it
-surfaces on `main`; `ci-red-alarm` opens the issue, and `flake-budget` reads
+surfaces on `main`; `ci-red-alarm` opens the issue (one for the reference pair, one for frozen targets), and `flake-budget` reads
 both the nightly runs and each queue leg's `merge_group` runs.
 
 `merge-queue-readiness.test.ts` → "post-merge net" pins it: `push: main`
@@ -372,6 +372,12 @@ and only when waiting is cheap:
   on a *specific* future dispatch — only on the one it is already running in.
   Cost is bounded by the SHA-keyed concurrency group (one watcher per SHA) and
   by the budget; median observed tail is ~1 minute.
+
+**Green check runs are not yet a green SHA.** GitHub creates a job's check run only once
+its `needs` have finished, so between a small first job and the real ones behind it a
+workflow shows nothing pending. Before the answer may be success, `pr-gate` therefore
+waits until every other workflow run on the SHA has finished, and then reads the check
+runs once more (`readSnapshot` in `scripts/pr-gate.mjs`).
 
 ### Why the gate parked, measured once (2026-09-10)
 
@@ -924,6 +930,32 @@ smokes, `elixir-vanilla-vo-e2e` and `phoenix-ui-e2e` run per-PR path-scoped
 and are binding through `pr-gate` — they simply have no `merge_group:`
 trigger, so they cannot be required names. Pulling one in is the recipe below.
 
+### The same tree is not tested twice
+
+When a PR's head already contains the `main` it is merged onto, the queue would test
+the tree the PR's own checks just passed. Each of the nine queue gates that also run on
+PRs therefore asks first: job `same-tree` calls `queue-same-tree.yml`, which runs
+`scripts/queue-same-tree.mjs`. The answer is "skip" only when all of this is proven:
+
+1. the group commit merges its base and the PR's current head;
+2. the head contains that base, and the two trees are the same;
+3. the PR was only ever a PR against `main`, and its head belongs to no other PR;
+4. `pr-gate` on the head passed and is not being evaluated again;
+5. this very workflow ran on that head, and the job that tests the tree succeeded.
+
+A missing fact, an API error or a crash means the gate runs. The gates whose only full
+run is the queue (tenancy, channels, api-call, the OIDC compose leg) never ask.
+
+GitHub skips the jobs behind a failed or skipped one, and the `-passed` rollups count a
+skip as a pass, so the wiring matters as much as the decision: a waiting job's `if:`
+starts with `!cancelled()` and compares the answer with `'true'`, and each rollup fails a
+queue run that was skipped without the proof.
+`test/system/queue-same-tree-wiring.test.ts` pins both.
+
+A train gets this from the one merge of `main` its coordinator makes before queueing
+(`docs/agent-runbook.md`, "Trains"), as long as `main` has not moved since. It is no
+reason to sync a PR that would not otherwise need it.
+
 ### The activation runbook (repo settings — the only remaining step)
 
 Nothing below is code; it is an admin action on `github.com/Loom-Harness/Loc`.
@@ -1238,11 +1270,11 @@ fits any sane budget. **A leg that is slow is a different problem from a leg
 that is tight-budgeted, and it wants a different fix** — the budget stops the
 bleeding, cutting the runtime is the repair.
 
-### The 2026-12-16 node shard split (current for node)
+### The node shard split (current for node)
 
 The node leg ran its 286 cases strictly serially for ~30 minutes (median ~34
-minutes a job, 6 queue runs a day killed at the 40m cap). It now runs as four
-matrix shards (`behavioral (shard i/4)`), each a round-robin quarter of the
+minutes a job, 6 queue runs a day killed at the 40m cap). It runs as six
+matrix shards (`behavioral (shard i/6)`), each a round-robin sixth of the
 name-sorted case list, behind one rollup check, `behavioral-passed`. The
 per-shard cap is the owner's 60m; it carries no measured p95 yet, so it sits in
 the ratchet's owner-set list until `ci-budget-report.mjs` has uncensored shard
@@ -1401,9 +1433,10 @@ separate mission.
 - **`workflow-lint.yml`** — validates every workflow file parses (YAML) and
   runs actionlint, on any `.github/workflows/**` change. Catches the
   `startup_failure` class (the dapper bug) on the PR.
-- **`ci-red-alarm.yml`** — `workflow_run` notifier; opens/updates a single
-  `ci-red`-labelled tracking issue when a monitored gate concludes `failure`
-  on `main`. The red signal that was missing. Add a workflow's `name:` to its
+- **`ci-red-alarm.yml`** — `workflow_run` notifier; keeps two tracking
+  issues when a monitored gate concludes `failure` on `main`: `ci-red` for the
+  reference pair and shared code, `ci-red-frozen` for runs where only jobs of
+  frozen targets failed. The failed jobs decide (`scripts/ci-red-alarm.mjs`). The red signal that was missing. Add a workflow's `name:` to its
   list when you add a new main gate.
 
   **Claim the repair before you make it.** The alarm names the breakage but

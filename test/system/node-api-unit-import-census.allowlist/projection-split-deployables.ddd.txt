@@ -1,6 +1,2 @@
-projection-split-deployables.ddd billing/billing-api/invoice.routes.ts repository billing/invoice.repository
-projection-split-deployables.ddd billing/billing-api/routes.ts host-schema host/schema
 projection-split-deployables.ddd billing/billing-api/routes.ts repository billing/invoice.repository
-projection-split-deployables.ddd reports/analytics-api/routes.ts host-schema host/schema
 projection-split-deployables.ddd reports/analytics-api/routes.ts repository analytics/visit.repository
-projection-split-deployables.ddd reports/analytics-api/visit.routes.ts repository analytics/visit.repository

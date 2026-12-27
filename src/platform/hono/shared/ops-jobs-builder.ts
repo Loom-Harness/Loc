@@ -180,7 +180,8 @@ export function renderPurgeStore(jobs: OpsJobs): string {
           "AGED_ROWS",
           "Rows",
           jobs.aged,
-          (t) => tableEntry(t, `${quoted(t.at)} < {cutoff}::timestamptz`),
+          (t) =>
+            tableEntry(t, t.at.map((c) => `${quoted(c)} < {cutoff}::timestamptz`).join(" AND ")),
         )
       : []),
     `/** Run \`text\` with every \`{name}\` of \`values\` bound as a parameter. */`,
@@ -420,7 +421,7 @@ export function renderPurgeTenantJob(purge: NonNullable<OpsJobs["tenant"]>): str
     `  await ${withDbs}(async (databases) => {`,
     `    const within = ${scope}("purge a closed tenant");`,
     `    const registry = databases.get(${JSON.stringify(purge.registryDatabase)})!;`,
-    `    if (!(await ${registry}(registry, within).isClosed(tenant))) {`,
+    `    if ((await ${registry}(registry, within).stateOf(tenant)) !== "closed") {`,
     "      throw new Error(`tenant ${tenant} is not closed: only a closed tenant is purged.`);",
     `    }`,
     `    const stores = [...databases].map(([database, db]) => ({ database, rows: ${rows}(db, within, database) }));`,

@@ -7,7 +7,7 @@ import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { rowSetLambdaParam } from "../../../ir/util/collection-op-site.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { detectDataAccess, noteAccessErrorType } from "../data-access.js";
+import { type DataAccess, detectDataAccess, noteAccessErrorType } from "../data-access.js";
 import { giveUp, giveUpNotice } from "../give-up.js";
 import { skipsEntityHistoryRead } from "../history-read.js";
 import { localizedAriaLabelAttr, localizedNamedValue, localizedText } from "../i18n-emit.js";
@@ -24,6 +24,7 @@ import {
   positionalArgs,
   stringNamed,
 } from "../shared/args.js";
+import { bindWholeList } from "../shared/whole-list.js";
 import type { EventHandlerSource } from "../target.js";
 import type { WalkContext } from "../walker-core.js";
 import {
@@ -643,7 +644,12 @@ export function emitQueryView(
   // so the page-shell registers the matching `use<X>List()` (or
   // similar) hook decl + import, and we get the local var name
   // back via emitExpr's hook-detection path.
-  const queryExpr = emitExpr(ofArg, ctx);
+  // A `DataGrid` over the view's rows reads the whole list, not its first page.
+  const wholeList =
+    !boolNamed(call, "paged") && !boolNamed(call, "single") && queryShape(ofArg, ctx).paged
+      ? bindWholeList(ofArg, namedArgValue(call, "data"), ctx)
+      : undefined;
+  const queryExpr = wholeList ?? emitExpr(ofArg, ctx);
 
   const indent = "  ".repeat(depth + 1);
   const branchIndent = "  ".repeat(depth + 2);
@@ -691,7 +697,7 @@ export function emitQueryView(
   // finds returning `T[]` are false, and keep bare-array semantics.
   const shape = queryShape(ofArg, ctx);
   const single = explicitSingle || shape.single;
-  const autoPaged = !explicitPaged && !single && shape.paged;
+  const autoPaged = !explicitPaged && !single && shape.paged && !wholeList;
   const paged = explicitPaged || autoPaged;
 
   // An ABSENT optional slot renders nothing — but "nothing" is not the same
@@ -781,6 +787,10 @@ export function emitQueryView(
             `${queryExpr}.data`)
         : undefined,
     );
+    const childWholeListBindings = rebind(
+      ctx.wholeListBindings,
+      wholeList ? dataAccess : undefined,
+    );
     // A LIST query records its row aggregate on a separate channel — see
     // `WalkContext.listRowAggregates`.  `DataGrid` reads it to type its columns,
     // which is the only way to know a `money` column from a text one (page
@@ -806,6 +816,10 @@ export function emitQueryView(
           ? new Map([...(ctx.listRowAggregates ?? []), [data.param, listAgg]])
           : ctx.listRowAggregates,
         pagedEnvelopeBindings: childPagedEnvelopeBindings,
+        wholeListBindings: childWholeListBindings,
+        projectionRows: readsProjectionRows(ofArg, listDetected, ctx)
+          ? new Set([...(ctx.projectionRows ?? []), data.param])
+          : shadow(ctx.projectionRows, data.param),
         // A non-`single` `data:` param IS a collection, however the target
         // spells the access — but it carries no array `TypeIR` (lowering leaves
         // UI-primitive lambda params at the `string` placeholder), so a
@@ -859,6 +873,21 @@ export function emitQueryView(
     testidAttr: testidAttr(call, ctx),
     styleAttr: styleAttr(call, ctx),
   });
+}
+
+/** The read answers rows of a projection, by its own name or over a route. */
+function readsProjectionRows(
+  ofArg: ExprIR,
+  detected: DataAccess | null | undefined,
+  ctx: WalkContext,
+): boolean {
+  if (detected?.kind === "projection")
+    return ctx.listShapedProjections?.has(detected.aggregateName) === true;
+  if (ofArg.kind !== "call" || ofArg.callKind !== "page-api-op") return false;
+  let row = ofArg.pageApiOp.responseType;
+  if (row?.kind === "genericInstance") row = row.arg;
+  else if (row?.kind === "array") row = row.element;
+  return row?.kind === "entity" && row.declKind === "projection";
 }
 
 export function emitUserComponent(

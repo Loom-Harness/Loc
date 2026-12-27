@@ -12,6 +12,7 @@ import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 export const segments = [
   "event",
   "reactor",
+  "listener",
   "correlation",
   "emit",
   "applier",
@@ -26,6 +27,18 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.applier-field-no-start": (p: {
+    name: unknown;
+    field: unknown;
+    create: unknown;
+    events: unknown;
+  }) =>
+    `field '${p.field}' of event-sourced aggregate '${p.name}' is required and its type has no ` +
+    `zero, but '${p.create}' leaves it without a value: ` +
+    (p.events
+      ? `no applier of what it emits (${p.events}) assigns the field outside a branch.  `
+      : `it emits no event outside a branch.  `) +
+    `Assign it there, give it a default, or make it optional.`,
   "loom.settle-placement": (p: { test: unknown }) =>
     `test '${p.test}': 'settle' and 'fail send' act on the running backends, so they belong to a ` +
     `'test e2e' against a backend deployable.`,
@@ -332,7 +345,7 @@ export const messages = {
     `write the return as \`${p.name} paged\`, with no \`[]\`, \`?\` or \`or\`.`,
   "loom.event-stream-read-placement": (p: { where: unknown }) =>
     `${p.where} reads an event stream with '<Aggregate>.events(id)', but the read stands only as ` +
-    `the whole body of a paged queryHandler: \`queryHandler H(id: X id): XEvent paged ` +
+    `the whole body of a paged queryHandler: \`query H { id: X id }  queryHandler H(q: H): XEvent paged ` +
     `{ let e = X.events(id)  return e }\`, whose route takes the page window. Move it ` +
     `into such a handler and route to it.`,
   "loom.event-stream-not-event-sourced": (p: {
@@ -358,9 +371,26 @@ export const messages = {
     `handles will be refused with 403.  If the reactor is allowed to do this, say so in the gate: ` +
     `\`requires currentUser.isSystem || ${p.gate}\`; otherwise call an ungated operation, or move the ` +
     `check onto the command that emits '${p.event}'.`,
+  "loom.reactor-gate-unsatisfiable#reference": (p: {
+    reactor: unknown;
+    event: unknown;
+    field: unknown;
+    target: unknown;
+    gate: unknown;
+  }) =>
+    `reactor '${p.reactor}' saves '${p.field}' as the system principal (no request user: every claim is absent, ` +
+    `\`currentUser.isSystem\` is true). The save checks that the '${p.target}' it names exists by reading it, and ` +
+    `that read is gated by \`requires ${p.gate}\`, which never admits the system principal — so every ` +
+    `'${p.event}' this reactor handles will be refused as a reference to a missing row, though the row exists.  ` +
+    `Let it read the row: \`requires currentUser.isSystem || ${p.gate}\`; or store the id as given: declare ` +
+    `'${p.field}' \`unchecked\`.`,
 
   "loom.reactor-cause-claim": (p: { record: unknown; gate: unknown; claim: unknown }) =>
     `'send ${p.record}' runs as the user who caused the event, of whom only the id, the role, the permissions and the tenant are stored, but its gate \`requires ${p.gate}\` reads \`currentUser.${p.claim}\`: the claim is unknown there and the gate refuses. Test a permission or the role instead.`,
+  "loom.listener-at-most-once": (p: { listener: unknown; event: unknown }) =>
+    `${p.listener} can lose '${p.event}', which only 'ephemeral' channels carry: remove the channel ` +
+    `(the listener is then durable, and browsers of one replica hear an event without one), or add a ` +
+    `'retention: work' channel that carries '${p.event}'.`,
   "loom.reactor-channel-ambiguous": (p: {
     name: unknown;
     label: unknown;

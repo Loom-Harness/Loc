@@ -1,4 +1,4 @@
-// Scaffolded-form semantics, one model on every frontend (#5212).
+// Scaffolded-form semantics, rendered on React.
 //
 // `Policy` carries one field of every form-field kind the shared form model
 // (`src/generator/_frontend/form-spec.ts`) classifies: scalars, money, date and
@@ -14,8 +14,8 @@
 // pre-filled with the defaults the server would otherwise fill — `now()` from
 // the clock, `currentUser.region` from the session — and an untouched submit
 // stores what the form showed; its `auditable` stamps are never in the form or
-// the request (D-FORM-PREFILL).  The session is the backend's dev-stub principal, which the
-// UI runners pick with `x-dev-claims`.
+// the request (D-FORM-PREFILL).  The UI runners pick the
+// session's principal with a signed token.
 //
 // `test/generator/_frontend/form-spec-census.test.ts` generates this system on
 // every frontend and fails on a kind a target renders as a stub.  The behavioural
@@ -24,6 +24,7 @@
 // every BACKEND leg iterates.
 system FormSpecUi {
   user { id: string  region: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Cover {
     context Cover has handlers {
@@ -176,9 +177,9 @@ system FormSpecUi {
         label: string
         held: bool
         count: int managed = 0
-        invariant count <= 1
         create() { }
         operation bump() {
+          precondition count < 1
           count := count + 1
         }
         destroy requires !held {
@@ -188,7 +189,7 @@ system FormSpecUi {
   }
   api CoverApi has routes(of: Cover)
 
-  ui WebApp has scaffold(subdomains: [Cover], api: [CoverApi]) {
+  ui WebApp has pages(of: [CoverApi]), home {
     __FRAMEWORK__
     // A refused `Action` or `DestroyForm` shows the server's message in a
     // toast and leaves the page as it was.
@@ -196,12 +197,12 @@ system FormSpecUi {
       route: "/lock-desk/:id"
       title: "Lock desk"
       body: QueryView {
-        of: CoverApi.Lock.byId(id),
+        of: CoverApi.getLockById(id: id),
         single: true,
         data: lock => Stack {
           Text { lock.label, testid: "lock-label" },
           Action { lock.bump },
-          DestroyForm { of: Lock }
+          DestroyForm { CoverApi.destroyLock }
         }
       }
     }

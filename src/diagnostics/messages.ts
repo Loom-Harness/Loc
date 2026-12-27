@@ -51,6 +51,7 @@ import * as eventing from "./messages/eventing.js";
 import * as frame from "./messages/frame.js";
 import * as frontends from "./messages/frontends.js";
 import * as gateway from "./messages/gateway.js";
+import * as handwritten from "./messages/handwritten.js";
 import * as hosted from "./messages/hosted.js";
 import * as intrinsics from "./messages/intrinsics.js";
 import * as lifecycle from "./messages/lifecycle.js";
@@ -70,6 +71,7 @@ import * as roles from "./messages/roles.js";
 import * as routes from "./messages/routes.js";
 import * as sensitivity from "./messages/sensitivity.js";
 import * as snapshot from "./messages/snapshot.js";
+import * as store from "./messages/store.js";
 import * as system from "./messages/system.js";
 import * as tenancy from "./messages/tenancy.js";
 import * as testing from "./messages/testing.js";
@@ -88,6 +90,7 @@ export const MESSAGE_FAMILIES = {
   types,
   bytes,
   port,
+  handwritten,
   hosted,
   model,
   parts,
@@ -109,6 +112,7 @@ export const MESSAGE_FAMILIES = {
   migration,
   sensitivity,
   snapshot,
+  store,
   routes,
   system,
   backends,
@@ -129,6 +133,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...types.messages,
   ...bytes.messages,
   ...port.messages,
+  ...handwritten.messages,
   ...hosted.messages,
   ...model.messages,
   ...parts.messages,
@@ -150,6 +155,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...migration.messages,
   ...sensitivity.messages,
   ...snapshot.messages,
+  ...store.messages,
   ...routes.messages,
   ...system.messages,
   ...backends.messages,

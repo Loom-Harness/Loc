@@ -65,15 +65,16 @@ system PythonReservedWords {
       // A find parameter is a QUERY PARAMETER on the wire and a python
       // keyword argument on the repository.
       criterion ThingsByDef(def: string, elif: int) of Thing = this.def == def && this.lambda >= elif
-      queryHandler ListThingsByDef(def: string, elif: int): Thing[] {
-        let r = Thing.all(ThingsByDef(def, elif))
+      query ListThingsByDef { def: string  elif: int }
+      queryHandler ListThingsByDef(q: ListThingsByDef): Thing[] {
+        let r = Thing.all(ThingsByDef(q.def, q.elif))
         return r
       }
     }
   }
 
   api SalesApi has routes(of: Sales) {
-    route GET "/things/by_def/{def}/{elif}" -> Things.ListThingsByDef
+    route GET "/things/by_def/{def}/{elif}" send Things.ListThingsByDef
   }
   storage pg { type: postgres }
   resource thingState { for: Things, kind: state, use: pg, index: [Thing.label] }

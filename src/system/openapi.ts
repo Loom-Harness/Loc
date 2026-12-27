@@ -36,11 +36,7 @@ import { accessRecord, switchLeavesHomeTenant } from "../ir/plan/access-record.j
 import { contractComponents } from "../ir/plan/contract-components.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
-import {
-  isUnwritableProjectionRead,
-  mountedSurfaceView,
-  servesDerivedRoute,
-} from "../ir/plan/derived-surface.js";
+import { mountedSurfaceView, servesDerivedRoute } from "../ir/plan/derived-surface.js";
 import { tenantContextDeclared } from "../ir/plan/entry-rules.js";
 import { anonymousRoutes, entrySurface, requiresSignIn } from "../ir/plan/entry-surface.js";
 import { sharedContexts } from "../ir/plan/event-org.js";
@@ -53,7 +49,7 @@ import {
   queryProjectionRouteStatuses,
   workflowInstanceRouteStatuses,
 } from "../ir/plan/read-route-status.js";
-import { contextOperations, routedPolymorphicRead } from "../ir/plan/repo-polymorphic.js";
+import { mountedOperations, routedPolymorphicRead } from "../ir/plan/repo-polymorphic.js";
 import { handlerPatchedTypes, routedRequestSlot } from "../ir/plan/request-slot.js";
 import { resolveRoute } from "../ir/plan/route-handler.js";
 import { routeSuccess } from "../ir/plan/route-success.js";
@@ -91,7 +87,6 @@ import {
   type ApiOperationIR,
   aggregateSegment,
   derivedRouteTag,
-  servedOperations,
   successStatus,
 } from "../ir/util/api-surface.js";
 import { bytesType } from "../ir/util/bytes-type.js";
@@ -145,6 +140,7 @@ import {
   opWorkflowInstanceById,
   opWorkflowInstances,
 } from "../util/openapi-ids.js";
+import { PAGING_WIRE } from "../util/paging-controls.js";
 import {
   ACCESS_REASON_HEADER,
   ACCESS_REASON_MAX_LENGTH,
@@ -635,7 +631,7 @@ function aggregateOperations(
   reqName: ReturnType<typeof requestComponentNamer>,
   doc: Document,
 ): void {
-  for (const op of servedOperations(contextOperations(ctx))) {
+  for (const op of mountedOperations(ctx)) {
     const agg = ctx.aggregates.find((a) => a.name === op.aggregate);
     if (!agg) continue;
     if (op.polymorphicBase) {
@@ -802,7 +798,7 @@ function explicitRoutes(
           ).filter((p) => !ownOrder || (p.name !== "sort" && p.name !== "dir")),
         );
       }
-      const controls = new Set(writtenPageControls(h, ctx).map((c) => c.name));
+      const controls = new Set(writtenPageControls(h, ctx).map((c) => PAGING_WIRE[c.name]));
       parameters.push(
         ...pagingParameters({ type: "string", default: "" }, doc.used.live).filter((p) =>
           controls.has(p.name as string),
@@ -1085,7 +1081,7 @@ function projectionRoutes(ctx: EnrichedBoundedContextIR, doc: Document): void {
         publish(doc, SCHEMA_NAMES.response(T), { type: "array", items: ref(`${T}Row`) });
       }
       const path = `${base}/${snake(p.name)}`;
-      if (!servesDerivedRoute(ctx, "get", path, isUnwritableProjectionRead(p))) continue;
+      if (!servesDerivedRoute(ctx, "get", path)) continue;
       const params = projectionQueryParams(p, ctx).map((q) => ({
         name: q.name,
         in: "query",
@@ -1113,9 +1109,14 @@ function rowSchema(fields: readonly WireField[], doc: Document): Schema {
   const properties: Record<string, Schema> = {};
   const required: string[] = [];
   for (const f of fields) {
-    properties[f.name] =
+    const s =
       f.source === "id" ? rowKey(f.type, doc.used) : schemaFor(f.type, "response", doc.used);
-    if (f.source === "id") required.push(f.name);
+    const optional = f.optional || f.type.kind === "optional";
+    const masked = doc.used.live && wireMaskable(f);
+    properties[f.name] = masked && !optional ? nullableAnswer(s, true) : s;
+    // A stored row holds a value in each required field.  A frozen backend's
+    // reference requires the key alone.
+    if (f.source === "id" || (doc.used.live && !optional && !masked)) required.push(f.name);
   }
   return { type: "object", properties, required };
 }

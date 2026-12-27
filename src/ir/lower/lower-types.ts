@@ -65,6 +65,7 @@ import type {
   TypeIR,
   UserIR,
 } from "../types/loom-ir.js";
+import type { Written } from "../types/origin.js";
 import type { ApiOperationIR } from "../util/api-surface.js";
 import type { RouteOperation } from "../util/route-operations.js";
 
@@ -134,6 +135,12 @@ export interface Env {
     {
       kind: LocalKind;
       type: TypeIR;
+      /** The name the IR gives this local where it is not the source name
+       *  (`body-names.ts`).  The entry is held under both names, so a lookup
+       *  by a lowered ref's name finds it too. */
+      irName?: string;
+      /** The source name of a local that has an `irName`. */
+      written?: string;
       /** True when this local holds a repository union-find result — an
        *  absence-shaped runtime value (bare aggregate-or-absent, never the
        *  tagged wire; payloads.md §Union finds).  Read by the variant-match
@@ -264,6 +271,9 @@ export interface Env {
    *  local never repeats a name another block of the same body declares
    *  (C# refuses the shadowing). */
   bodyNames?: Set<string>;
+  /** The bindings of a workflow / handler body the IR names otherwise than the
+   *  source does, by the declaring node (`body-names.ts`). */
+  renamed?: ReadonlyMap<AstNode, string>;
   /** In a body that answers from the branches of its last statement: the env
    *  each branch ends in, by its statement list.  Shared by the whole body. */
   branchEnvs?: Map<readonly Statement[], Env>;
@@ -289,16 +299,35 @@ export function withLocal(
   name: string,
   kind: LocalKind,
   type: TypeIR,
-  opts?: { absenceUnion?: boolean; resultGuard?: ResultGuard },
+  opts?: { absenceUnion?: boolean; resultGuard?: ResultGuard; irName?: string },
 ): Env {
   const next = new Map(env.locals);
-  next.set(name, {
+  const local = {
     kind,
     type,
     ...(opts?.absenceUnion ? { absenceUnion: true } : {}),
     ...(opts?.resultGuard ? { resultGuard: opts.resultGuard } : {}),
-  });
+  };
+  const irName = opts?.irName;
+  if (irName && irName !== name) {
+    next.set(irName, { ...local, written: name });
+    next.set(name, { ...local, irName, written: name });
+  } else {
+    next.set(name, local);
+  }
   return { ...env, locals: next };
+}
+
+/** The written name to carry beside the IR name of the binding `name` names, where the
+ *  two differ (`Written`). */
+export function writtenOf(env: Env, name: string): Written {
+  const written = env.locals.get(name)?.written;
+  return written === undefined ? {} : { written };
+}
+
+/** The IR name of the binding the source calls `name`. */
+export function irNameOf(env: Env, name: string): string {
+  return env.locals.get(name)?.irName ?? name;
 }
 
 export function inAggregate(env: Env, agg: Aggregate): Env {
@@ -615,6 +644,16 @@ function lowerBase(t: TypeRef | TypeAtom, env?: Env): TypeIR {
 
 /** The `entity` `TypeIR` naming a record declaration, with the declaration
  *  kind resolved here so no consumer looks the name up again. */
+/** What a variant `match` over a value of type `t` chooses between: a named union
+ *  (`payload Change = Add or Drop`) matches as its spelled-out variants do. */
+export function matchedType(t: TypeIR | undefined, env: Env): TypeIR | undefined {
+  if (t?.kind !== "entity") return t;
+  const variants = findPayloadByName(env, t.name)?.variants ?? [];
+  return variants.length > 0
+    ? { kind: "union", variants: variants.map((v) => lowerAtom(v, env)) }
+    : t;
+}
+
 export function entityTypeOf(
   decl: Aggregate | EntityPart | EventDecl | PayloadDecl | Workflow | Projection,
 ): TypeIR {

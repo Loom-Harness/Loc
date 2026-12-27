@@ -1,5 +1,6 @@
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { FrontendHost } from "../../ir/contract/host.js";
+import { gridRouteRead } from "../../ir/plan/grid-read.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
 import { replacesShell } from "../../ir/plan/page-frame.js";
 import { type ExprIR, type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
@@ -99,6 +100,7 @@ import {
 } from "./frames-emitter.js";
 import { renderLocaleSwitcherModule } from "./locale-switcher.js";
 import { deriveSidebarFromUi } from "./menu-emitter.js";
+import { MONEY_DRAFT_MODULE_TSX } from "./money-draft.js";
 import {
   REACT_ORG_SWITCH_PATH,
   REACT_TENANT_LIB_PATH,
@@ -109,6 +111,7 @@ import {
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
 import { REACT_REF_LABEL, REACT_REF_LABEL_PATH, REF_LABEL_MARKER } from "./ref-label-runtime.js";
+import { routeParamsModule } from "./route-params.js";
 import { StateTypes } from "./state-type.js";
 import { renderZustandStoreModule } from "./store-builder.js";
 import { defaultNavSections } from "./templating/preparers/app-shell.js";
@@ -353,6 +356,12 @@ export function generateReactFromContract(
   }
   const pages = emitPagesForUi(ui, emitCtx);
   for (const [path, content] of pages) out.set(path, content);
+  if ([...pages.values()].some((c) => c.includes("lib/route-params"))) {
+    out.set("src/lib/route-params.tsx", routeParamsModule(i18nEnabled));
+  }
+  if ([...pages.values()].some((c) => c.includes("lib/money-draft"))) {
+    out.set("src/lib/money-draft.tsx", MONEY_DRAFT_MODULE_TSX);
+  }
   const pageObjects = emitPageObjectsForUi(ui, emitCtx, {
     walkerTarget: tsxTarget,
     spellPath: kebabFile,
@@ -728,7 +737,7 @@ export function generateReactFromContract(
     out.set("src/lib/apps.tsx", renderAppsModule(i18nEnabled));
   }
   // Home is synthesised by the scaffold expander whenever the
-  // ui declares `has scaffold(...)`.  Explicit-page-only uis
+  // ui declares `has pages(…)`.  Explicit-page-only uis
   // (no scaffold) produce no Home page and the AppShell preparer
   // skips the `/` route — the user's explicit `/`-routed page (if
   // any) takes its place.
@@ -736,7 +745,11 @@ export function generateReactFromContract(
   // `decimal.js` is conditional in the React package.json — only
   // pulled in when at least one served context uses a money field /
   // expression.  Mirrors the Hono backend's conditional dep gate.
-  const usesMoney = contractUsesMoney(contract, contextNames) || uiUsesMoney(ui);
+  // A page's money route parameter is read into a `Decimal` too.
+  const usesMoney =
+    contractUsesMoney(contract, contextNames) ||
+    uiUsesMoney(ui) ||
+    [...pages.values()].some((c) => c.includes('from "decimal.js"'));
   // Provenance surfaces the co-located lineage sibling on the wire (a
   // `provLineageSchema` field on the provenanced aggregate's response), so the
   // scaffold's `ProvenanceInfo` "?" disclosure has a typed lineage to read.
@@ -840,7 +853,10 @@ export function generateReactFromContract(
   if ([...out.values()].some((c) => c.includes(REF_LABEL_MARKER))) {
     out.set(REACT_REF_LABEL_PATH, REACT_REF_LABEL);
   }
-  emitShellFiles(pack, out, { brand: brandTokens(host.theme) });
+  emitShellFiles(pack, out, {
+    brand: brandTokens(host.theme),
+    fontFamily: host.theme?.fontFamily,
+  });
   emitShellGlobs(pack, out);
 
   // Value-object `==` in a page body renders `valueEquals(…)`; define it
@@ -951,12 +967,21 @@ function routeReadsOf(ui: UiIR): RouteRead[] {
     const i = (e.argNames ?? []).indexOf("href");
     if (i >= 0) links.add(e.args[i]!);
   });
+  // The reads a grid takes whole, bound by the hook that walks the pages.
+  const whole = new Set<ExprIR>();
+  forEachUiExpr(ui, ({ expr: e }) => {
+    const read = gridRouteRead(e);
+    if (read) whole.add(read);
+  });
   const reads = new Map<string, RouteRead>();
   forEachUiExpr(ui, ({ expr: e }) => {
     if (e.kind !== "call" || e.callKind !== "page-api-op" || links.has(e)) return;
     const op = e.pageApiOp;
     if (op.kind !== "route" || !op.responseType) return;
+    const seen = reads.get(op.operationId);
     reads.set(op.operationId, {
+      once: seen?.once === true || !whole.has(e),
+      everyRow: seen?.everyRow === true || whole.has(e),
       operationId: op.operationId,
       path: op.path,
       params: op.params.map((p) => ({

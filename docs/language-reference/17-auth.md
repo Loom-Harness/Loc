@@ -145,7 +145,7 @@ end
 ```
 ::: end
 
-> Data visibility is flat, and no tenant carries a path. A system that reads the operating scope (every `tenantOwned` floor does) also gets the server-side member `operatingTenant` — see [`currentTenant`](02-systems-and-topology.md#currenttenant--the-operating-scope).
+> Data visibility is flat, and no tenant carries a path. A system that reads the operating scope (every `tenantOwned` floor does) also gets the server-side member `operatingTenant` — see [`currentTenant`](02-systems-and-topology.md#currenttenant--the-operating-scope). In a system with a `tenancy using` block no claim may take that name (`loom.user-reserved-field`); without tenancy it is an ordinary claim name.
 
 ## `auth: required` — per-deployable middleware + verifier seam
 
@@ -206,8 +206,8 @@ if bypass_path?(conn.request_path), do: conn, else:
 
 `auth { … }` is a system-scope sibling of `user`: the user block declares the claim *shape*, this declares *who issues* the token and how its claims map onto that shape. It generates a real verifier (filling the per-backend seam) plus the redirect handshake. At most one per system (`loom.duplicate-auth-block`), and only alongside a `user` block (`loom.auth-without-user`).
 
-- `provider:` — a preset name. Hosted presets (`google`, `microsoft`, `entra`) carry their own issuer; the self-hosted ones (`auth0`, `okta`, `zitadel`, `cognito`, `keycloak`, `custom`) require an explicit `oidc { issuer: … }` or `loom.auth-missing-issuer` fires. An unknown name is `loom.auth-unknown-provider`. Omitting `provider:` entirely and supplying a raw `oidc { issuer }` is also valid.
-- `oidc { issuer, clientId, clientSecret, audience, scopes: […] }` — each value is a `"literal"` or `env("VAR")`, so secrets never land in source. A missing `clientId` is `loom.auth-missing-client-id`.
+- `provider:` — a preset name. Hosted presets (`google`, `microsoft`, `entra`) carry their own issuer; the others (`auth0`, `okta`, `zitadel`, `cognito`, `keycloak`, `custom`) take it from the model or the environment. **`auth { provider: keycloak }` is a whole block:** what it leaves out is read from `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_AUDIENCE`, and a server without the issuer or the audience stops at boot, naming the variable ([`../auth.md`](../auth.md#required-auth-settings-at-boot)). An unknown name is `loom.auth-unknown-provider`. A block with no `provider:` writes its own `oidc { issuer, clientId }` (`loom.auth-missing-issuer`, `loom.auth-missing-client-id`).
+- `oidc { issuer, clientId, clientSecret, audience, scopes: […] }` — each value is a `"literal"` or `env("VAR")`, so secrets never land in source. Written beside a `provider:`, it needs only the values that differ; an `audience:` it does not name stays optional.
   - **`audience:` is optional, and its default is unsafe.** The emitted verifier validates the signature (JWKS), the `issuer` and `exp`; the `aud` claim is checked only when an audience actually *resolves*, so with none, *any* token minted by the same issuer — including one issued to a different client in the same realm — is accepted. Verified against a running generated API: a token carrying `aud: some-other-app` from the configured issuer returned 200. The generated `auth/oidc.ts` says so in a comment above the call it actually makes, and omitting `audience:` now also raises `loom.auth-oidc-no-audience` (**warning**).
 
     Two ways to turn it on, and the env one needs no regeneration: **`OIDC_AUDIENCE` in the deploy environment** (it supplies an audience when the model declares none, and overrides the declared value when it does — every backend reads it), or **`audience: env("OIDC_AUDIENCE")`** in the `oidc { … }` block. An empty value (`OIDC_AUDIENCE=""`, or unset) skips the check only when the model declares no `audience:`; under a declared one it **rejects every token** (fail closed).
@@ -528,7 +528,7 @@ policy {
 
 An anonymous caller has no tenant, so in a tenant system such a route may not reach tenant-owned rows — its own aggregate's, any its body reads or writes, or any written by a command its body sends (`loom.anonymous-route-tenant-data`). It may not start a workflow that keeps an instance either: an instance belongs to its starter's tenant. To take an anonymous request into a tenant, store it in a tenant-less aggregate and let a listener on its event bring it in ([how-do-i](../how-do-i.md)). A folded projection's rows are tenant-owned too, unless every event it folds belongs to no tenant: then its own route, and a projection over it, may be anonymous. The served OpenAPI document marks no security requirement on these routes. Rendered on `platform: node`; a frozen backend still signs the caller in on such a route (a known difference that fails closed: 401 for an anonymous caller).
 
-**No principal, no gate.** A `requires` gate (or a principal-reading lifecycle stamp such as `is attributed`'s `createdBy := currentUser`) on a deployable without `auth: required` would emit an unbound identifier and fail to compile — so it is caught first: `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth`.
+**No principal, no gate.** A `requires` gate, a body that reads `currentUser` (or a principal-reading lifecycle stamp such as `is attributed`'s `createdBy := currentUser`) on a deployable without `auth: required` would emit an unbound identifier and fail to compile — so it is caught first: `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth`.
 
 ## Named `policy` functions
 
@@ -705,7 +705,7 @@ policy { allow share on Category when currentUser.role == manager }
 or(eq(schema.categories.tenantId, requireCurrentUser().operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenantId, schema.categories.tenantId)), and(not(eq(schema.categoryShares.revoked, true)), and(eq(schema.categoryShares.user, requireCurrentUser().id), eq(schema.categoryShares.tenantId, requireCurrentUser().operatingTenant)))), /* CategoryShare's own read scope */)})`)
 // <api>/categoryShare.routes.ts — the share gate, then write access to the row
 if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: allow share on Category");
-if (!(((await new CategoryRepository(db, events).findWritableByIdAndTenantId(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenantId == organizationContext.org");
+if (!(((await new CategoryRepository(work).findWritableByIdAndTenantId(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenantId == organizationContext.org");
 ```
 ::: end
 
@@ -754,7 +754,7 @@ if (!((currentUser.isSystem === true || currentUser.permissions.includes("core.m
 
 A tenant holds one membership of a person: a partial unique index on (tenant, user) over active rows. On a database that already holds two active rows of one person in a tenant, the migration that adds the index refuses first, naming up to twenty `(tenant, user)` pairs and the total; no row is changed, so revoke all but one of each and apply it again.
 
-Beside H: `enum HStatus { invited active left revoked erased }`, `published event HInvited is tenantOwned` (carries the invited row's tenant; published, so a listener in another context — the registry's — can take it), `aggregate HErasure` (the data subject's request, shared data; its `create` emits `HUserErased`; its reads are refused, under either enforcement, until a `policy { read HErasure requires … }` line opens them), `event HUserErased` (shared: it carries no tenant), `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and sends `HEraseOne` for each inside `with currentTenant = m.tenantId { … }` (its handler runs `erase()`). H also carries `derived tenant: string = tenantId` (the row's tenant on the wire), and the context gets `projection My<Registry> { tenant: <Registry> id  name: string?  role: string }` — the caller's own active memberships in every tenant, read `ignoring tenantOwned` and joined to the registry for the name — read by `queryHandler MyMemberships(): My<Registry>[]`: the tenant switcher's "Your tenants" source — which `routes` mounts tenant-less on an api that routes H's subdomain, `route GET "/me/memberships" -> Ctx.MyMemberships` (a route the author writes at that path wins); on node a signed-in caller with no membership in the operating tenant still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless the registry rung admitted their switch into that tenant, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
+Beside H: `enum HStatus { invited active left revoked erased }`, `published event HInvited is tenantOwned` (carries the invited row's tenant; published, so a listener in another context — the registry's — can take it), `aggregate HErasure` (the data subject's request, shared data; its `create` emits `HUserErased`; its reads are refused, under either enforcement, until a `policy { read HErasure requires … }` line opens them), `event HUserErased` (shared: it carries no tenant), `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and sends `HEraseOne` for each inside `with currentTenant = m.tenantId { … }` (its handler runs `erase()`). H also carries `derived tenant: string = tenantId` (the row's tenant on the wire), and the context gets `projection My<Registry> { tenant: <Registry> id  name: string?  role: string }` — the caller's own active memberships in every tenant, read `ignoring tenantOwned` and joined to the registry for the name — read by `query MyMemberships { }  queryHandler MyMemberships(q: MyMemberships): My<Registry>[]`: the tenant switcher's "Your tenants" source — which `routes` mounts tenant-less on an api that routes H's subdomain, `route GET "/me/memberships" send Ctx.MyMemberships` (a route the author writes at that path wins); on node a signed-in caller with no membership in the operating tenant still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless the registry rung admitted their switch into that tenant, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
 
 **Default deny.** Every member the entry writes carries its gate, so under `enforcement: denyByDefault` the author writes only the read policy of their own aggregates:
 
@@ -765,7 +765,8 @@ policy { read Org requires !currentUser.isSystem  read Member requires currentUs
 // unfold, among the rest:
 //   operation erase() requires currentUser.isSystem || currentUser.permissions.contains(M) { … }
 //   projection MyOrg requires !currentUser.isSystem { … }
-//   queryHandler MyMemberships(): MyOrg[] requires !currentUser.isSystem { … }
+//   query MyMemberships { }
+//   queryHandler MyMemberships(query: MyMemberships): MyOrg[] requires !currentUser.isSystem { … }
 //   workflow MemberEraseEverywhere requires false { … }
 //   workflow MemberFounding requires false { … }          // with `founderRole:`
 ```
@@ -1117,10 +1118,10 @@ workflow closeOrder {
 == node
 ```ts
 // host/workflows.ts — the reaction binds the principal its sends run as
-export async function closeOrderStartShipped(db, events, e: Events.Shipped): Promise<void> {
-  const currentUser = systemPrincipal();          // auth/middleware.ts
+export async function closeOrderStartShipped(work: Work<StoreCaller>, e: Events.Shipped): Promise<void> {
+  const currentUser = work.caller.user;           // the system: `reacting` opened the work
   // …
-  await dispatchFinishOrder(db, events, { id: e.order }, currentUser);
+  await dispatchFinishOrder(work, { id: e.order });
 }
 // ord/dispatch.ts — the handler evaluates the gate
 if (!((currentUser.isSystem === true) || (currentUser.permissions).includes("d.close")))
@@ -1164,7 +1165,7 @@ The request principal is unchanged on the wire: `isSystem` / `causedBy` are opti
 
 Two diagnostics follow from the rule:
 
-- **`loom.reactor-gate-unsatisfiable`** (warning; an error on a command the reactor sends) — a reactor reaches a `requires` (its own, or the hoisted gate of an operation it calls) that reads `currentUser` and that no data lets the system principal pass (it admits only through `currentUser.isSystem`, every claim being absent). That gate refuses every event with 403. Add the disjunct, call an ungated operation, or move the check onto the command that emits the event.
+- **`loom.reactor-gate-unsatisfiable`** (warning; an error on a command the reactor sends) — a reactor reaches a `requires` (its own, or the hoisted gate of an operation it calls) that reads `currentUser` and that no data lets the system principal pass (it admits only through `currentUser.isSystem`, every claim being absent). That gate refuses every event with 403. Add the disjunct, call an ungated operation, or move the check onto the command that emits the event. The sent command may be another context's, inside a `with currentTenant` block or not. It is an error too when a command the reactor sends saves a required reference into another context whose `policy { read X requires … }` never admits the system principal: the save checks the row exists by reading it, so it answers that the row is missing. An optional reference or a list may be empty and is not reported.
 - **`loom.timer-tenant-read`** (error) — a reactor on a `timerSource` tick reads a `tenantOwned` aggregate. A tick has no originating request, so the system principal has no tenant and the read's tenant filter matches nothing. Make the cross-tenant read explicit — a `find` (or inline `Repo.all`) with `ignoring tenantOwned`. The rule covers every read in the body (`let`, an `if let` source, a called domain service’s read); a read inside `with currentTenant = … { … }` is scoped and allowed.
 
 ## Service principals
@@ -1254,7 +1255,7 @@ policy {
 
 ### The `with` statement
 
-`with currentTenant = <tenant id> { … }` runs its body in another tenant, in any workflow or handler body — a request frame included. Inside the block filters, stamps, gates, masks, nested calls and sends read the new tenant; the caller stays the caller (nothing becomes the system principal); a block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; an event the block raises in the named tenant on behalf of another tenant reaches it carrying only the system and the sending tenant, never the user. With a membership aggregate, `currentUser.role` inside the block is the caller's membership role in the named tenant, or absent when they are no member there. The value is a tenant id (`o.id` of a registry row, `o.tenantId` of a tenant-owned row, a string or an id field). `with currentUser = …` runs a block as another principal ([Service principals](#service-principals)).
+`with currentTenant = <tenant id> { … }` runs its body in another tenant, in any workflow or handler body — a request frame included. Inside the block filters, stamps, gates, masks, nested calls and sends read the new tenant; the caller stays the caller (nothing becomes the system principal); a block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; an event the block raises in the named tenant on behalf of another tenant reaches it carrying only the system and the sending tenant, never the user. With a membership aggregate, `currentUser.role` inside the block is the caller's membership role in the named tenant, or absent when they are no member there. The value is a tenant id (`o.id` of a registry row, `o.tenantId` of a tenant-owned row, a string or an id field). An id with no registry row, or of a closed tenant, answers 403 and stores nothing ([`../tenancy.md`](../tenancy.md#writing-to-a-row-inside-a-tenant-block)). `with currentUser = …` runs a block as another principal ([Service principals](#service-principals)).
 
 ```ddd
 commandHandler RemindOrgHandler(cmd: RemindOrg): int {
@@ -1281,6 +1282,7 @@ Every entry writes one structured `tenant-override` log line (provider, value, s
 | `with` outside a workflow or handler body, other than `with currentTenant` around the emits of an aggregate operation | `loom.with-placement` |
 | an aggregate operation's `with currentTenant` block holding anything but `emit`, or on an aggregate whose save cannot check it (event-sourced, document or embedded rows, `persistence: mikroorm`) — [Events between partner tenants](../tenancy.md#events-between-partner-tenants) | `loom.with-operation` |
 | `with currentTenant` in a system with no tenancy | `loom.with-tenant-without-tenancy` |
+| `with currentTenant` in a deployable that does not host the tenant registry | `loom.tenancy-registry-remote-unsupported` |
 | The value is not a tenant id | `loom.with-tenant-value` |
 | The block replaces a tenant the frame has (warning) | `loom.with-tenant-override` |
 | `with` on a frozen backend | `loom.target-frozen-unsupported` |
@@ -1379,7 +1381,7 @@ string("Ticket(" <> "id: " <> to_string(record.id) <> ", " <> "subject: " <> "'"
 | `auth: required` deployable but no `user` block | `loom.auth-no-user-block` |
 | `auth: required` + a `user` block but no `auth { oidc }` — the dev-stub login (warning) | `loom.auth-dev-login-only` |
 | Two `auth` blocks / two `user` blocks / two fields same name | `loom.duplicate-auth-block` / `loom.duplicate-user-block` / `loom.user-duplicate-field` |
-| Unknown `provider:` / self-hosted provider without `oidc { issuer }` / no `clientId` / unknown `claims:` target | `loom.auth-unknown-provider` / `loom.auth-missing-issuer` / `loom.auth-missing-client-id` / `loom.auth-unknown-claim-field` |
+| Unknown `provider:` / no `provider:` and no issuer / no `provider:` and no `clientId` / unknown `claims:` target | `loom.auth-unknown-provider` / `loom.auth-missing-issuer` / `loom.auth-missing-client-id` / `loom.auth-unknown-claim-field` |
 | `oidc { … }` with no `audience:` — the `aud` check is skipped unless OIDC_AUDIENCE is set at deploy time (warning) | `loom.auth-oidc-no-audience` |
 | a frontend of an `auth: required` backend without `auth: ui` (warning) | `loom.auth-ui-missing` |
 | `auth: ui` on a backend / at an open target / on an unsupported framework | `loom.auth-ui-misplaced` / `loom.auth-ui-target-open` / `loom.auth-ui-unsupported-framework` |

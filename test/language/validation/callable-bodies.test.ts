@@ -67,7 +67,8 @@ describe("callable returns", () => {
     const c = await codes(
       "",
       `domainService Calc { operation f(x: int): int { return "s" } }
-       queryHandler q(): int { return "s" }`,
+       query Q { }
+       queryHandler q(q: Q): int { return "s" }`,
     );
     expect(c.filter((x) => x === MISMATCH)).toHaveLength(2);
   });
@@ -75,8 +76,9 @@ describe("callable returns", () => {
   it("counts a handler's trailing `if let … { return x } else { notFound }` as returning", async () => {
     const guard = `
        criterion Rich(n: int) of Account = this.balance > n
-       queryHandler q(n: int): Account {
-         if let a = Account.find(Rich(n)) {
+       query Q { n: int }
+       queryHandler q(q: Q): Account {
+         if let a = Account.find(Rich(q.n)) {
            return a
          } else {
            notFound
@@ -91,15 +93,21 @@ describe("callable returns", () => {
 
   it("refuses a handler `return` anywhere but last or at the end of a last branch", async () => {
     expect(
-      await codes("", "queryHandler q(b: bool): int { if b { return 1 } else { return 2 } }"),
+      await codes(
+        "",
+        "query Q { b: bool }  queryHandler q(q: Q): int { if q.b { return 1 } else { return 2 } }",
+      ),
     ).toContain(NOT_LAST);
-    expect(await codes("", "queryHandler q(): int { return 1 }")).not.toContain(NOT_LAST);
+    expect(await codes("", "query Q { }  queryHandler q(q: Q): int { return 1 }")).not.toContain(
+      NOT_LAST,
+    );
     // Each branch of the last `if let` may run statements before its return …
     const branches = (after: string, miss: string): string => `
        criterion Rich(n: int) of Account = this.balance > n
-       queryHandler q(n: int): int {
-         if let a = Account.find(Rich(n)) {
-           let m = n
+       query Q { n: int }
+       queryHandler q(q: Q): int {
+         if let a = Account.find(Rich(q.n)) {
+           let m = q.n
            return m
          } else {
            ${miss}
@@ -123,18 +131,20 @@ describe("callable returns", () => {
     const c = await codes(
       "",
       `response AccountResponse { balance: int }
-       queryHandler get(accountId: Account id): AccountResponse {
-         let a = Account.get(accountId)
+       query Get { accountId: Account id }
+       queryHandler get(q: Get): AccountResponse {
+         let a = Account.get(q.accountId)
          return a
        }
-       queryHandler all(): AccountResponse[] { let r = Account.all()  return r }`,
+       query All { }
+       queryHandler all(q: All): AccountResponse[] { let r = Account.all()  return r }`,
     );
     expect(c).not.toContain(MISMATCH);
     // The model must reach validation for that to mean anything.
     const wrong = await codes(
       "",
-      `queryHandler get(accountId: Account id): Snap {
-         let a = Account.get(accountId)
+      `query Get { accountId: Account id }  queryHandler get(q: Get): Snap {
+         let a = Account.get(q.accountId)
          return a
        }`,
     );
@@ -151,7 +161,8 @@ describe("expression checks in domain-service and handler bodies", () => {
     const c = await codes(
       "",
       `commandHandler bump(c: Bump) { let a = Amount { value: "x" } }
-       queryHandler peek(): Snap { return Snap { n: "x" } }`,
+       query Peek { }
+       queryHandler peek(q: Peek): Snap { return Snap { n: "x" } }`,
     );
     expect(c.filter((x) => x === "loom.construction-field-type")).toHaveLength(2);
   });

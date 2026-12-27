@@ -5,13 +5,13 @@
 
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { persistedTablesOf } from "../../src/ir/validate/checks/table-name-checks.js";
 import { schemaFromModule } from "../../src/system/migrations-builder.js";
 import { RUNTIME_TABLES } from "../../src/util/runtime-tables.js";
 import { loadExampleModel, repoRoot, toLoomModel } from "../_helpers/index.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { validate } from "../_helpers/versioned.js";
 
 const system = (body: string) => `
 system R {
@@ -65,6 +65,24 @@ describe("loom.persisted-table-collision across the contexts of one deployable",
       expect(errors[0]).toContain("aggregate 'Thing' of context 'Zeta'");
     });
   }
+
+  it("names the built-in audit store two contexts use, without asking for a rename", async () => {
+    const errors = await hostedCollisions(`
+system R {
+  subdomain S {
+    context Alpha has handlers { policy { read AuditEntry requires true } }
+    context Zeta has handlers { policy { read AuditEntry requires true } }
+  }
+  storage pg { type: postgres }
+  resource alphaState { for: Alpha, kind: state, use: pg }
+  resource zetaState { for: Zeta, kind: state, use: pg }
+  deployable api { platform: node { persistence: mikroorm }, contexts: [Alpha, Zeta], dataSources: [alphaState, zetaState], port: 3000, serves: none }
+}`);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("loom.audit-store-persistence-unsupported: deployable 'api'");
+    expect(errors[0]).toContain("contexts 'Alpha' and 'Zeta' each keep the built-in 'AuditEntry'");
+    expect(errors[0]).not.toMatch(/rename/i);
+  });
 
   for (const platform of ["node", "dotnet"]) {
     it(`accepts it on ${platform}'s default persistence, which names the schema`, async () => {

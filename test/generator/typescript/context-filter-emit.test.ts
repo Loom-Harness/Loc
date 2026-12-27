@@ -21,8 +21,9 @@ const SRC = `
       filter !this.isDeleted
     }
     criterion DocsBySubject(s: string) of Doc = subject == s
-    queryHandler ListBySubject(s: string): Doc[] {
-      let r = Doc.all(DocsBySubject(s))
+    query ListBySubject { s: string }
+    queryHandler ListBySubject(q: ListBySubject): Doc[] {
+      let r = Doc.all(DocsBySubject(q.s))
       return r
     }
   }
@@ -77,8 +78,9 @@ describe("typescript generator — capability filter (contextFilters)", () => {
           filter NotDeleted
         }
         criterion DocsBySubject(s: string) of Doc = subject == s
-        queryHandler ListBySubject(s: string): Doc[] {
-          let r = Doc.all(DocsBySubject(s))
+        query ListBySubject { s: string }
+        queryHandler ListBySubject(q: ListBySubject): Doc[] {
+          let r = Doc.all(DocsBySubject(q.s))
           return r
         }
       }
@@ -216,10 +218,10 @@ describe("typescript generator — principal capability filter (DEBT-01)", () =>
 
     // findById and findManyByIds both AND the aggregate's scope helper in.
     expect(repo).toContain(
-      ".where(and(eq(schema.accounts.id, id), accountScope({ by: this.work.caller })))",
+      ".where(and(eq(schema.accounts.id, id), accountScope({ by: this.#work.caller })))",
     );
     expect(repo).toContain(
-      ".where(and(inArray(schema.accounts.id, ids), accountScope({ by: this.work.caller })))",
+      ".where(and(inArray(schema.accounts.id, ids), accountScope({ by: this.#work.caller })))",
     );
     // The tenancy predicate renders against the caller the read names, inside the helper …
     expect(scopeFn(files, "accountScope")).toContain(
@@ -230,7 +232,7 @@ describe("typescript generator — principal capability filter (DEBT-01)", () =>
     );
     // … so the repository needs no accessor, and no read method takes a currentUser param.
     expect(repo).not.toContain("requireCurrentUser");
-    expect(repo).toContain("async findById(id: Ids.AccountId): Promise<StoredAccount | null>");
+    expect(repo).toContain("async findById(id: Ids.AccountId): Promise<LoadedAccount | null>");
   });
 
   it("does not import requireCurrentUser when the filter is non-principal", async () => {

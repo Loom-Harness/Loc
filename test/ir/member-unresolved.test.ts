@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
+import { validate } from "../_helpers/versioned.js";
 
 // `loom.member-unresolved` — the IR backstop for an invented member the
 // language layer never typed (`src/ir/validate/checks/member-resolution-checks.ts`).
@@ -103,7 +103,7 @@ system X {
     aggregate Order is optimisticallyConcurrent, has crud { total: int  derived display: string = "x" }
   } }
   api OrderApi has routes(of: S)
-  ui Web has scaffold(subdomains: [S], api: [OrderApi]) {
+  ui Web has pages(of: [OrderApi]), home {
     framework: react
     page Bad(id: Order id) {
       route: "/bad/:id"
@@ -115,7 +115,7 @@ system X {
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
   deployable api { platform: node, contexts: [C], dataSources: [r], serves: OrderApi, port: 3000 }
-  deployable web { platform: web design: mantine, targets: api, ui: Web { OrderApi: api }, port: 3001 }
+  deployable web { platform: web design: shadcn, targets: api, ui: Web { OrderApi: api }, port: 3001 }
 }
 `;
     const errs = await codes(src);

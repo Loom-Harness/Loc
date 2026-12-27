@@ -1,28 +1,18 @@
-// Feliz — three defects found by building a generated app (`dotnet fable`):
+// Feliz — names and scopes in component and page actions, each a shape only
+// `dotnet fable` would reject:
 //
-// 1. Model names still emitted bare in two keyword-sensitive positions:
-//    - a `match await` arm binder: `| GoResult (Ok (Some (ConfirmOrderOrder
-//      begin))) ->` — "Unexpected keyword 'begin' in pattern";
-//    - a store ACTION's page-shell wrapper + its use: `let fixed () = dispatch
-//      CartFixed` / `fun _ -> fixed()`.
-// 2. A component `state {}` cell seeded from a component param:
-//    `component Tag(start: int) { state { n: int = start } }` emitted
-//    `N = start` into the app-level `init ()` — "The value or constructor
-//    'start' is not defined".  `init` has no props; the agreeing call-site
-//    constant now substitutes (`N = 7`), and call sites that do not agree are a
-//    `loom.user-component-deferred-target` instead of a broken build.
-// 3. A `let` in an action resolved to a same-named STATE cell:
-//    `let v = 100  count := v` emitted `{ model with Count = model.V }` — a
-//    silent wrong value (or an FS0039 when no such Model field exists).
+// 1. A component `state {}` cell seeded from a component param
+//    (`component Tag(start: int) { state { n: int = start } }`).  The app-level
+//    `init` has no props, so the agreeing call-site constant substitutes
+//    (`N = 7`), and call sites that do not agree are a
+//    `loom.user-component-deferred-target`.
+// 2. A `let` in an action that shares a STATE cell's name reads the local, not
+//    the Model field.
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
-import {
-  buildLoomModel,
-  generateSystemFiles,
-  generateSystemFilesUnchecked,
-} from "../../_helpers/index.js";
+import { buildLoomModel, generateSystemFilesUnchecked } from "../../_helpers/index.js";
 
 const sys = (tagCalls: string) =>
   bindUiApis(`
@@ -62,33 +52,10 @@ system Shop {
         Button { "cm", onClick: Cart.fixed }
       }
     }
-    page Detail(id: Order id) {
-      route: "/o/:id"
-      state { message: string = "" }
-      action go() {
-        match await ShopApi.Order.confirm() {
-          Order begin => { message := begin.code }
-          Rejected member => { message := member.reason }
-        }
-      }
-      body: Stack { Text { message }, Button { "go", onClick: go } }
-    }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
   deployable web { platform: feliz design: corporate targets: api ui: App port: 3005 }
 }`);
-
-const appFs = async (src: string) => (await generateSystemFiles(src)).get("web/src/App.fs")!;
-const AGREE = `Tag(start: 7, label: "t"), Tag(7, "u")`;
-
-describe("feliz — keyword match-arm binders and store-action wrappers", () => {
-  it("escapes a `match await` arm binder in the result pattern", async () => {
-    const fs = await appFs(sys(AGREE));
-    expect(fs).toContain("| GoResult (Ok (Some (ConfirmOrderOrder ``begin``))) ->");
-    expect(fs).toContain("let model = { model with Message = ``begin``.code }");
-    expect(fs).toContain("| GoResult (Ok (Some (ConfirmOrderRejected ``member``))) ->");
-  });
-});
 
 describe("feliz — a component `state {}` cell seeded from a param", () => {
   it("call sites that disagree are a deferral diagnostic, not a broken init", async () => {

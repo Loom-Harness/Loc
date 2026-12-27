@@ -121,7 +121,8 @@ system S {
       event Done { n: int }
       aggregate Order has crud { qty: int }
       workflow place { create(n: int) { precondition n > 0 } }
-      commandHandler bumpIt(orderId: Order id) { let o = Order.get(orderId) }
+      command BumpIt { orderId: Order id }
+      commandHandler bumpIt(cmd: BumpIt) { let o = Order.get(cmd.orderId) }
       payload Ping { a: int }
       domainService Calc { operation once(a: int): int { return a } }
     }
@@ -155,7 +156,7 @@ describe("loom.hosted-type-name-collision — one deployable, one namespace per 
     ["workflow", "workflow place { create(n: int) { precondition n > 1 } }"],
     [
       "handler",
-      "aggregate Inv has crud { z: int }\n\n commandHandler bumpIt(i: Inv id) { let o = Inv.get(i) }",
+      "aggregate Inv has crud { z: int }\n\n command Raise { i: Inv id }  commandHandler bumpIt(cmd: Raise) { let o = Inv.get(cmd.i) }",
     ],
     ["payload", "payload Ping { b: int }"],
     ["domain service", "domainService Calc { operation twice(a: int): int { return a + a } }"],
@@ -274,7 +275,7 @@ ${body("B")}
 
   it("refuses one `T or E` result answered by two contexts on a frozen backend only", async () => {
     const handler = (err: (a: string) => string) => (a: string) =>
-      `      error Bad${a} { why: string }\n      commandHandler Try${a}(n: string): string or ${err(a)} { return n }`;
+      `      error Bad${a} { why: string }\n      command Try${a} { n: string }\n      commandHandler Try${a}(cmd: Try${a}): string or ${err(a)} { return cmd.n }`;
     const shared = handler(() => "Missing");
     const ds = codes(await irDiagnostics(sharing(shared, "dotnet")));
     expect(ds).toHaveLength(1);
@@ -326,6 +327,17 @@ system S {
     expect(codes(await irDiagnostics(shared))).toEqual([]);
   });
 
+  it("lets two hosted contexts answer permission queries, except on a frozen backend", async () => {
+    const gated = (a: string) => `      aggregate Agg${a} has crud {
+        open: bool = true
+        operation close() when open { open := false }
+      }`;
+    expect(codes(await irDiagnostics(sharing(gated, "node", "")))).toEqual([]);
+    const ds = codes(await irDiagnostics(sharing(gated, "dotnet", "")));
+    expect(ds).toHaveLength(1);
+    expect(ds[0].message).toContain("both answer permission queries");
+  });
+
   it("refuses text parsing in two hosted contexts by naming the parse service, not its types", async () => {
     const parse = (a: string) => `      aggregate Agg${a} has crud {
         n: int?
@@ -349,34 +361,15 @@ system S {
     expect(codes(await irDiagnostics(one))).toEqual([]);
   });
 
-  it("refuses two durable-channel contexts by naming the channels, and accepts both fixes", async () => {
-    const channel = (retention: (a: string) => string) => (a: string) =>
-      `      event Done${a} { n: int }\n      channel Jobs${a} { carries: Done${a}  delivery: queue  retention: ${retention(a)} }`;
-    const ds = codes(
-      await irDiagnostics(
-        sharing(
-          channel(() => "work"),
-          "node",
-          "",
-        ),
-      ),
-    );
-    expect(ds).toHaveLength(1);
-    expect(ds[0].message).toContain("'Sales' (durable channel 'JobsA')");
-    expect(ds[0].message).toContain("'Billing' (durable channel 'JobsB')");
-    expect(ds[0].message).not.toContain("Rename");
-    const oneDurable = channel((a) => (a === "A" ? "work" : "ephemeral"));
-    expect(codes(await irDiagnostics(sharing(oneDurable, "node", "")))).toEqual([]);
+  it("lets two hosted contexts declare durable channels: each serves its own dead letters", async () => {
+    const channel = (a: string) =>
+      `      event Done${a} { n: int }\n      channel Jobs${a} { carries: Done${a}  delivery: queue  retention: work }`;
+    expect(codes(await irDiagnostics(sharing(channel, "node", "")))).toEqual([]);
   });
 
-  it("refuses the audit store read by two contexts without asking for a rename", async () => {
+  it("lets two hosted contexts use the audit store: each serves its own entries", async () => {
     const audit = "      policy { read AuditEntry requires true }";
-    const ds = codes(await irDiagnostics(sharing(() => audit, "node", "")));
-    expect(ds).toHaveLength(1);
-    expect(ds[0].message).toContain("built-in 'AuditEntry' aggregate");
-    expect(ds[0].message).not.toContain("Rename");
-    const one = sharing((a) => (a === "A" ? audit : ""), "node", "");
-    expect(codes(await irDiagnostics(one))).toEqual([]);
+    expect(codes(await irDiagnostics(sharing(() => audit, "node", "")))).toEqual([]);
   });
 
   it("reports two colliding shared aggregates once, not their `has sharing` types", async () => {
@@ -471,12 +464,13 @@ system S {
       qty: int
       operation bump(n: int) { qty := qty + n }
     }
-    commandHandler ${handler}(orderId: Order id, n: int) {
-      let o = Order.get(orderId)
-      o.bump(n)
+    command RaiseQty { orderId: Order id  n: int }
+    commandHandler ${handler}(cmd: RaiseQty) {
+      let o = Order.get(cmd.orderId)
+      o.bump(cmd.n)
     }
   } }
-  api A has routes(of: O) { route POST "/orders/{orderId}/bump" -> O.${handler} }
+  api A has routes(of: O) { route POST "/orders/{orderId}/bump" send O.RaiseQty }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable d { platform: dotnet  contexts: [O]  serves: A  dataSources: [s]  port: 8080 }

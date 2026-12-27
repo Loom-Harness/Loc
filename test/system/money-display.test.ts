@@ -3,7 +3,7 @@
 // (`expr:moneyDisplay@ui`); the emitted `<MoneyValue … currency={ … } />` is
 // not observable by a boot, so the spelling is a string claim.
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 const MODEL = `
 // Operators over the built-in \`Money\` (\`src/util/money-algebra.ts\`):
@@ -103,7 +103,7 @@ system MoneyOps {
         of: BillingApi.Invoice.all,
         loading: Loader {},
         empty: Empty { "none" },
-        data: rows => Stack { For { each: rows, i => Money(i.total) } }
+        data: rows => Stack { For { each: rows, i => Money { i.total } } }
       }
     }
   }

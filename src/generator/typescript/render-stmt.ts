@@ -11,7 +11,7 @@ import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { escapeTsIdent } from "../../util/naming.js";
 import { domainFloorCode, nodeRulePointer } from "../_i18n/domain-floor.js";
 import { floorRuleText } from "../_i18n/rule-text.js";
-import { ref } from "../_imports/symbol.js";
+import { ref, spellMarkers } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { collectLeaves, indentNested, provTempNames, wrapProvCapture } from "../_stmt/leaves.js";
 import { type LiveStmtTarget, renderStmtChunksWith, renderStmtsWith } from "../_stmt/target.js";
@@ -20,8 +20,15 @@ import type { ChunkMark } from "../_trace/sourcemap.js";
 import { tsLineageValue } from "./codec-spelling.js";
 import { authModule, obsModule } from "./layout.js";
 import { tsProvSibling } from "./prov-names.js";
-import { renderTsExpr, renderTsExprWithMarks, type TsRenderContext } from "./render-expr.js";
-import { T } from "./ts-symbols.js";
+import {
+  datesOf,
+  holdsDates,
+  ownValueOf,
+  renderTsExpr,
+  renderTsExprWithMarks,
+  type TsRenderContext,
+} from "./render-expr.js";
+import { T, TT } from "./ts-symbols.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
 
 // ---------------------------------------------------------------------------
@@ -81,6 +88,9 @@ export interface TraceCtx {
   /** The operation's declared return type, annotating the pre-assert temp so a
    *  tagged union arm keeps its literal `type`. */
   assertReturnType?: string;
+  /** The union variants whose return discards the operation's writes (its
+   *  `error` variants): no assert runs before one. */
+  discardingReturns?: ReadonlySet<string>;
   /** The operation's emits that raise their event in another tenant
    *  (`aggregateCrossOrgEmits`): each is tagged with the tenant it is raised in,
    *  which the save checks and dispatches it in. */
@@ -118,8 +128,9 @@ export function renderTsStatementChunks(
   stmts: StmtIR[],
   emitProvenance = false,
   traceCtx: TraceCtx = NO_TRACE,
+  exprCtx?: TsRenderContext,
 ): string[] {
-  return renderStmtChunksWith(stmts, tsStmtTarget(emitProvenance, traceCtx));
+  return renderStmtChunksWith(stmts, tsStmtTarget(emitProvenance, traceCtx, exprCtx));
 }
 
 // `statementSubRegions` moved to src/generator/_trace/sourcemap.ts once the
@@ -197,17 +208,20 @@ function markableExprsOf(s: StmtIR): ExprIR[] {
  *  suppress marks from the rest of the list; the results are simply
  *  concatenated. ONLY meant to be called from the aggregate op-body loop
  *  when a `SourceMapRecorder` is actually threaded in — a flag-off run
- *  never calls this and pays zero extra allocation. */
+ *  never calls this and pays zero extra allocation.  `chunk` is spelled
+ *  (`spellMarkers`): the marks are columns of the emitted text. */
 export function statementExprMarks(s: StmtIR, chunk: string): ChunkMark[] {
   const exprs = markableExprsOf(s);
   const out: ChunkMark[] = [];
   for (const expr of exprs) {
-    const { text, marks } = renderTsExprWithMarks(expr);
+    const { text: marked, marks } = renderTsExprWithMarks(expr);
+    const text = spellMarkers(marked);
+    const at = (offset: number): number => spellMarkers(marked.slice(0, offset)).length;
     if (text.length === 0 || marks.length === 0) continue;
     const first = chunk.indexOf(text);
     if (first === -1 || chunk.indexOf(text, first + 1) !== -1) continue;
     for (const m of marks) {
-      out.push({ start: first + m.start, end: first + m.end, origin: m.origin });
+      out.push({ start: first + at(m.start), end: first + at(m.end), origin: m.origin });
     }
   }
   return out;
@@ -246,7 +260,7 @@ function tsStmtTarget(
       `${INDENT}const ${escapeTsIdent(s.name)} = ${rx(s.expr)};`,
 
     assign: (s, ix) => {
-      const base = `${INDENT}${renderPath(s.target)} = ${rx(s.value)};`;
+      const base = `${INDENT}${renderPath(s.target)} = ${ownValueOf(rx(s.value), s.value, s.targetType)};`;
       // NOTE the wrap ORDER: node puts `value_computed` OUTSIDE the provenance
       // capture; .NET / java / python put it inside.  Preserved verbatim — see
       // `withValueComputed`.
@@ -269,7 +283,7 @@ function tsStmtTarget(
       const base =
         s.collection && s.elementType.kind === "id"
           ? `${INDENT}{ const __add = ${rx(s.value)}; if (!${path}.includes(__add)) ${path}.push(__add); }`
-          : `${INDENT}${path}.push(${rx(s.value)});`;
+          : `${INDENT}${path}.push(${holdsDates(s.elementType) ? ownValueOf(rx(s.value), s.value, s.elementType) : rx(s.value)});`;
       return withTrace(base, s.prov, s.target, s.value, emitProvenance, ix.prov);
     },
 
@@ -283,7 +297,12 @@ function tsStmtTarget(
     },
 
     emit: (s) => {
-      const fields = s.fields.map((f) => `${f.name}: ${rx(f.value)}`).join(", ");
+      // The event is stored, and a date the caller sent stays the caller's to change.
+      const field = (value: ExprIR): string => {
+        const dates = datesOf(value);
+        return dates ? ownValueOf(rx(value), value, dates) : rx(value);
+      };
+      const fields = s.fields.map((f) => `${f.name}: ${field(f.value)}`).join(", ");
       const ev = `{ type: ${JSON.stringify(s.eventName)}, ${fields} }`;
       // Event-sourced: record the event and fold it immediately, so the
       // aggregate's in-memory state reflects the transition before the
@@ -292,13 +311,13 @@ function tsStmtTarget(
       // string literal (a bare `const __ev = {…}` would widen it to `string`
       // and fail the discriminated-union push/apply).
       if (traceCtx.eventSourced) {
-        return `${INDENT}{ const __ev: Events.DomainEvent = ${ev}; this._events.push(__ev); this._apply(__ev); }`;
+        return `${INDENT}{ const __ev: ${TT.Events}.DomainEvent = ${ev}; this._events.push(__ev); this._apply(__ev); }`;
       }
       // Raised inside the operation's `with currentTenant = …`:
       // the event carries the tenant it is raised in and the tenant it is sent from.
       if (s.inOrg && traceCtx.crossOrg?.has(s)) {
         const raise = ref(tsNamed(authModule("middleware"), "raiseInOrg"));
-        return `${INDENT}this._events.push(${raise}<Events.DomainEvent>(${rx(s.inOrg)}, ${ev}));`;
+        return `${INDENT}this._events.push(${raise}<${TT.Events}.DomainEvent>(${rx(s.inOrg)}, ${ev}));`;
       }
       return `${INDENT}${traceCtx.raised ?? "this._events"}.push(${ev});`;
     },
@@ -376,9 +395,16 @@ function tsStmtTarget(
       // a record variant flattens its fields beside `type`, a scalar wraps a
       // `value`, `none` is the bare unit.  An untagged return (no union) prints
       // the value verbatim.
-      const v = rx(s.value);
+      // A function's caller may hold what it returns, so a list of the row's is copied.
+      // So is a date, whatever it was read through.
+      const dated = datesOf(s.value);
+      const own =
+        dated ??
+        (s.value.kind === "ref" && s.value.refKind === "this-prop" ? s.value.type : undefined);
+      const v = own ? ownValueOf(rx(s.value), s.value, own) : rx(s.value);
       const ret = (value: string): string =>
-        traceCtx.assertBeforeReturn
+        traceCtx.assertBeforeReturn &&
+        !(s.variantTag && traceCtx.discardingReturns?.has(s.variantTag))
           ? `${INDENT}{ const __ret: ${traceCtx.assertReturnType ?? "unknown"} = ${value}; ${traceCtx.assertBeforeReturn}; return __ret; }`
           : `${INDENT}return ${value};`;
       if (!s.variantTag) return ret(v);
@@ -460,7 +486,7 @@ function precondition(
   const ok = `__holds_${index}`;
   return [
     `${INDENT}const ${ok} = (${rx(expr)});`,
-    `${INDENT}requestLog().trace({ event: "precondition_evaluated", aggregate: "${traceCtx.aggregate}", op: "${traceCtx.op}", expr: ${JSON.stringify(source)}, passed: ${ok} });`,
+    `${INDENT}${T.requestLog}().trace({ event: "precondition_evaluated", aggregate: "${traceCtx.aggregate}", op: "${traceCtx.op}", expr: ${JSON.stringify(source)}, passed: ${ok} });`,
     `${INDENT}if (!${ok}) ${thrown};`,
   ].join("\n");
 }
@@ -476,7 +502,7 @@ function withValueComputed(base: string, target: PathIR, traceCtx: TraceCtx): st
   const value = traceCtx.unprinted?.has(field!) ? '"<redacted>"' : renderPath(target);
   return [
     base,
-    `${INDENT}requestLog().trace({ event: "value_computed", aggregate: "${traceCtx.aggregate}", field: "${field}", value: ${value} });`,
+    `${INDENT}${T.requestLog}().trace({ event: "value_computed", aggregate: "${traceCtx.aggregate}", field: "${field}", value: ${value} });`,
   ].join("\n");
 }
 
@@ -515,8 +541,8 @@ function withTrace(
   return wrapProvCapture(base, {
     // A rule that reads no leaf (`n := 0`) snapshots an empty list, which
     // `noImplicitAny` refuses to type from the literal alone.
-    snapshot: `${INDENT}const ${tmp}${inputs === "" ? ': ProvLineage["inputs"]' : ""} = [${inputs}];`,
-    lineage: `${INDENT}const ${lin}: ProvLineage = { snapshotId: ${JSON.stringify(prov.snapshotId)}, target: ${targetLit}, inputs: ${tmp}, computedValue: ${computed} };`,
+    snapshot: `${INDENT}const ${tmp}${inputs === "" ? `: ${TT.ProvLineage}["inputs"]` : ""} = [${inputs}];`,
+    lineage: `${INDENT}const ${lin}: ${TT.ProvLineage} = { snapshotId: ${JSON.stringify(prov.snapshotId)}, target: ${targetLit}, inputs: ${tmp}, computedValue: ${computed} };`,
     colocated: `${INDENT}this.${tsBackingSlot(tsProvSibling(field))} = ${lin};`,
     sink: `${INDENT}this._provTraces.push(${lin});`,
   });

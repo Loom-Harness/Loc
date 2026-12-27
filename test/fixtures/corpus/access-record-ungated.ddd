@@ -24,12 +24,14 @@ system UngatedAccessRecords {
       domainService Peek {
         operation noAccess(why: string): bool { return AccessRecords.find(ForReason(why)) == null }
       }
-      queryHandler AccessedViaService(id: string): bool {
-        return Peek.noAccess(id)
+      query AccessedViaService { id: string }
+      queryHandler AccessedViaService(q: AccessedViaService): bool {
+        return Peek.noAccess(q.id)
       }
 
       // The built-in access record, read through the ordinary repository.
-      queryHandler Accesses(): AccessRecordResponse paged {
+      query Accesses { }
+      queryHandler Accesses(q: Accesses): AccessRecordResponse paged {
         let r = AccessRecord.all()
         return r
       }
@@ -46,8 +48,8 @@ system UngatedAccessRecords {
   }
 
   api BooksApi has routes(of: Core) {
-    route GET "/access" -> Directory.Accesses
-    route GET "/access_via/{id}" -> Directory.AccessedViaService
+    route GET "/access" send Directory.Accesses
+    route GET "/access_via/{id}" send Directory.AccessedViaService
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }

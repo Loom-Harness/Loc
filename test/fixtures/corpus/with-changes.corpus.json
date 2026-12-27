@@ -1,0 +1,20 @@
+{
+  "title": "`x with { field: value }` is a value object or a payload record with some fields replaced: the others are kept, the invariants run on the result, and the value it starts from stays as it was",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "typing": {
+    "ir-differs": {
+      "n": 3,
+      "why": "bare `null` literals: the pass types them never?, the IR's untyped null literal carries the string placeholder",
+      "issue": "#8478"
+    }
+  }
+}

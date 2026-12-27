@@ -11,9 +11,10 @@
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
-import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateGatewayFiles } from "../_helpers/generate.js";
 
-/** A page in each ui that renders the gateway's apps. */
+/** A page in each ui that renders the gateway's apps; the React one has pages
+ *  over the api too. */
 const LAUNCHER = `page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } }`;
 
 const model = (extraPart: boolean): string =>
@@ -22,17 +23,17 @@ system Gw {
   subdomain Catalog { context Catalog has handlers {
     aggregate Product has crud { sku: string }
   } }
-  ui Back has scaffold(subdomains: [Catalog]) { ${LAUNCHER} }
-  ui Shop has scaffold(subdomains: [Catalog]) { framework: vue ${LAUNCHER} }
-  ui Kiosk has scaffold(subdomains: [Catalog]) { framework: svelte ${LAUNCHER} }
-  ui Ops has scaffold(subdomains: [Catalog]) { framework: angular ${LAUNCHER} }
-  ui Fz has scaffold(subdomains: [Catalog]) { framework: feliz ${LAUNCHER} }
-  ui Mob has scaffold(subdomains: [Catalog]) { framework: flutter ${LAUNCHER} }
+  ui Back has pages(of: [CatalogApi]), home { ${LAUNCHER} }
+  ui Shop { framework: vue ${LAUNCHER} }
+  ui Kiosk { framework: svelte ${LAUNCHER} }
+  ui Ops { framework: angular ${LAUNCHER} }
+  ui Fz { framework: feliz ${LAUNCHER} }
+  ui Mob { framework: flutter ${LAUNCHER} }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   api CatalogApi has routes(of: Catalog)
   deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: CatalogApi }
-  deployable back { platform: web design: mantine targets: admin ui: Back port: 3001 }
+  deployable back { platform: web design: shadcn targets: admin ui: Back port: 3001 }
   deployable shop { platform: web design: vuetify targets: admin ui: Shop port: 3002 }
   deployable kiosk { platform: web design: shadcnSvelte targets: admin ui: Kiosk port: 3003 }
   deployable ops { platform: web design: angularMaterial targets: admin ui: Ops port: 3004 }
@@ -70,8 +71,8 @@ const APPS_FILES = [
 
 describe("gateway parts — adding a part regenerates only the gateway", () => {
   it("leaves every already-gathered part's project byte-identical", async () => {
-    const before = await generateSystemFiles(model(false));
-    const after = await generateSystemFiles(model(true));
+    const before = await generateGatewayFiles(model(false));
+    const after = await generateGatewayFiles(model(true));
     for (const file of APPS_FILES) expect(before.has(file), file).toBe(true);
     const under = (files: Map<string, string>, part: string) =>
       new Map([...files].filter(([p]) => p.startsWith(`${part}/`)));

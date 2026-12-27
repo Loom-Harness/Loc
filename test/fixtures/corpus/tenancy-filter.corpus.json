@@ -23,7 +23,7 @@
         "method": "GET",
         "path": "/api/accounts/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 404,
           "authorized": 200
@@ -45,7 +45,7 @@
           "balance": 3
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 204,
           "otherTenant": 404,
           "authorized": 204
@@ -64,7 +64,7 @@
         "path": "/api/accounts/{id}",
         "note": "same-tenant caller has no requires to fail - its DELETE would succeed and make the cross-tenant 404 after it meaningless",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": null,
           "otherTenant": 404,
           "authorized": 204
@@ -72,10 +72,9 @@
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 200,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   }
 }

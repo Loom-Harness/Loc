@@ -8,6 +8,7 @@
 // React with the `shadcn` pack only: a frozen target keeps its generated shell.
 system ScaffoldFrameUi {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   roles { admin grants [membersManage, found]  clerk }
 
   subdomain Core {

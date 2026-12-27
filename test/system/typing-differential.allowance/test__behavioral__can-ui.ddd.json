@@ -1,3 +1,0 @@
-{
-  "test/behavioral/can-ui.ddd :: ir-differs": {"n": 3, "why": "scaffold-synthesised page member chains (no source text): the pass types them never, lowering keeps the string placeholder"}
-}

@@ -42,6 +42,7 @@ import { allContexts } from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
 import { contextView } from "../../util/tenancy-view.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 interface Body {
@@ -121,7 +122,8 @@ export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagno
 
 /** A sent handler runs in the block's open transaction, whose level cannot
  *  change any more: a handler that names another one would silently run without
- *  it.  A send to another database commits alone, at the handler's own level. */
+ *  it, and one whose data source gives it one does (a warning: the model may count
+ *  on it only where the handler commits alone).  A send to another database commits alone, at the handler's own level. */
 function checkIsolation(
   wf: WorkflowIR,
   body: Body,
@@ -138,22 +140,34 @@ function checkIsolation(
     const handler = target?.commandHandlers.find(
       (h) => dispatchedRecord(target, h.name)?.record === send.record,
     );
-    if (!handler?.isolation || handler.isolation === joined) continue;
+    if (!handler) continue;
+    const level = bodyIsolation({ kind: "command-handler", handler }, target, sys).level;
+    if (level === undefined || level === joined) continue;
     const joins = sys.deployables.some(
       (d) =>
         d.contextNames.includes(sender.name) && sendDelivery(send, sender, d, sys).kind === "now",
     );
     if (!joins) continue;
+    // A level the handler does not name is its data source's, for when it commits alone.
+    const named = handler.isolation !== undefined;
     diags.push({
-      severity: "error",
+      severity: named ? "error" : "warning",
       code: "loom.workflow-send-isolation",
-      message: diagMessage("loom.workflow-send-isolation", {
-        owner,
-        record: send.record,
-        handler: handler.name,
-        level: handler.isolation,
-        joined: joined ? `'${joined}'` : "the connection's default level",
-      }),
+      message: named
+        ? diagMessage("loom.workflow-send-isolation", {
+            owner,
+            record: send.record,
+            handler: handler.name,
+            level,
+            joined: joined ? `'${joined}'` : "the connection's default level",
+          })
+        : diagMessage("loom.workflow-send-isolation#data-source", {
+            owner,
+            record: send.record,
+            handler: handler.name,
+            level,
+            joined: joined ? `'${joined}'` : "the connection's default level",
+          }),
       source: where,
       origin: send.origin,
     });
@@ -317,7 +331,7 @@ function checkSend(
       message: diagMessage("loom.workflow-send-handler#start-no-result", {
         owner,
         record: record$,
-        name: result.name,
+        name: writtenName(result),
         workflow: start.workflow.name,
       }),
     });
@@ -330,7 +344,7 @@ function checkSend(
       message: diagMessage("loom.workflow-send-handler#no-result", {
         owner,
         record: record$,
-        name: result.name,
+        name: writtenName(result),
         handler: only.handler.name,
       }),
     });
@@ -343,7 +357,7 @@ function checkSend(
       message: diagMessage("loom.workflow-send-result-unmatched", {
         owner,
         record: record$,
-        name: result.name,
+        name: writtenName(result),
         errors: result.errorVariants.map((v) => `'${v}'`).join(", "),
       }),
     });

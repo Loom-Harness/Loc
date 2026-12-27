@@ -13,6 +13,7 @@ import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { type Aggregate, isAggregate } from "../../../src/language/generated/ast.js";
 import { generateSystemFilesFromProject } from "../../_helpers/generate.js";
+import { asRoot, asRoots } from "../../_helpers/versioned.js";
 
 // Events: a `timerSource for:`, an `on(e:)` reactor and fold, a `create(e:)`
 // starter, bare and `Context.Name`.
@@ -61,7 +62,8 @@ const resources = {
         send CreateShipment { orderCode: o.code }
         jobs.enqueue(o.code)
         files.put(o.code, o.code) } }
-      queryHandler JobStats(): QueueStats { let st = jobs.stats()  return st }
+      query JobStats { }
+      queryHandler JobStats(q: JobStats): QueueStats { let st = jobs.stats()  return st }
       workflow React { k: Orders.Order id  create(e: Orders.Placed) by e.order { } }
     } }`,
   deploy: `
@@ -103,7 +105,7 @@ const pages = {
       on Accounts.InvoicePaid(e) { }
       on Paid.updated(k) { refetch(Paid) }
       area Main {
-        page Home { route: "/x/:id"
+        page Home(id: string) { route: "/x/:id"
           action pay() {
             match await SalesApi.payInvoice(id: id) {
               int n => { }
@@ -115,6 +117,7 @@ const pages = {
     }`,
   deploy: `
     user { id: guid  tenantId: string }
+    auth { provider: keycloak  enforcement: opt }
     storage pg { type: postgres }
     resource s1 { for: Accounts, kind: state, use: pg }
     api SalesApi has routes(of: Billing)
@@ -163,6 +166,7 @@ const authorization = {
       auth: required tenant: user.tenantId }`,
   inSystem: `roles { admin grants [membersManage] }
     user { id: string  tenantId: string  role: string  permissions: string[] }
+    auth { provider: keycloak  enforcement: opt }
     user Janitor { role: admin }`,
 };
 
@@ -177,7 +181,7 @@ describe("a reference reaches its target in another file of the project", () => 
 
   const load = async (dir: string, files: Record<string, string>) => {
     fs.mkdirSync(path.join(tmp, dir));
-    for (const [name, text] of Object.entries(files)) {
+    for (const [name, text] of Object.entries(asRoots(files))) {
       fs.writeFileSync(path.join(tmp, dir, name), text);
     }
     return parseProject(path.join(tmp, dir, "main.ddd"));
@@ -309,7 +313,10 @@ describe("a reference reaches its target in another file of the project", () => 
       const inSystem = "inSystem" in m ? m.inSystem : "";
       const read = async (order: readonly string[]) => {
         const imports = order.map((f) => `import "./${f}.ddd"`).join("\n");
-        fs.writeFileSync(path.join(dir, "main.ddd"), `${imports}\nsystem S { ${inSystem} }`);
+        fs.writeFileSync(
+          path.join(dir, "main.ddd"),
+          asRoot(`${imports}\nsystem S { ${inSystem} }`),
+        );
         const project = await parseProject(path.join(dir, "main.ddd"));
         // an import line's position moves with the order, nothing else does
         const reported = project.diagnostics.map((d) => d.replace(/main\.ddd:\d+/, "main.ddd"));
@@ -402,8 +409,8 @@ describe("a second declaration of a name outside the import closure", () => {
     const factory = shared.workspace.LangiumDocumentFactory;
     // The other file is indexed first, as `broken.ddd` is before `model.ddd`.
     const docs = [
-      factory.fromString(other, URI.parse("inmemory:///w/broken.ddd")),
-      factory.fromString(own, URI.parse("inmemory:///w/model.ddd")),
+      factory.fromString(asRoot(other), URI.parse("inmemory:///w/broken.ddd")),
+      factory.fromString(asRoot(own), URI.parse("inmemory:///w/model.ddd")),
     ];
     for (const doc of docs) shared.workspace.LangiumDocuments.addDocument(doc);
     await shared.workspace.DocumentBuilder.build(docs, { validation: true });

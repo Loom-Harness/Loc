@@ -34,8 +34,9 @@ system Fleets {
       }
       aggregate Car extends Vehicle { seats: int }
       aggregate Truck extends Vehicle { payload: int }
-      queryHandler PlateAll(plate: string): Truck {
-        let t = Truck.getBy(plate: plate) ignoring softDeletable
+      query PlateAll { plate: string }
+      queryHandler PlateAll(q: PlateAll): Truck {
+        let t = Truck.getBy(plate: q.plate) ignoring softDeletable
         return t
       }
       ${extra}

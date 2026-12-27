@@ -7,8 +7,10 @@
 //                                             `{ row, result }` when it answers
 //   await updateNote(work, note, { size: 3 }) the merge-patch update
 //   await destroyOrder(work, order)           what the store's `remove` takes
-//   await mayShipOrder(work)                  the gates that read no row, for an
+//   await mayShipOrder(work, { carrier })     the gates that read no row, for an
 //                                             entry that refuses before it loads
+//   await mayShipOrderRow(work, order)        the gates that read it, for a body with a
+//                                             statement of its own before the act
 //
 // All take the entry's `work` first (`kit/node/platform/work.ts`) and all are
 // awaited, whether or not their gate needs it today: a gate the model gains
@@ -25,10 +27,11 @@ import {
   createLadder,
   destroyLadder,
   type GateCheck,
-  gatesReadParam,
+  gateParams,
   ladderGates,
   operationLadder,
 } from "../../ir/plan/gate-ladder.js";
+import { asksWriteRules, tenantWrites } from "../../ir/plan/tenant-writes.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -51,11 +54,12 @@ import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { gateForAnyPrincipal } from "../../ir/util/row-scope.js";
 import { lines } from "../../util/code-builder.js";
 import { lowerFirst, upperFirst } from "../../util/naming.js";
-import { refType, tsNamed } from "../_imports/ts.js";
+import { refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { aggregateGatesModule, aggregateModule, barrel } from "./layout.js";
-import { renderTsExpr, renderTsType } from "./render-expr.js";
+import { openOnWork, repositoryRef } from "./open-repository.js";
+import { renderModuleExpr, renderModuleType } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -66,19 +70,24 @@ export interface GateNames {
   readonly readOnly: string;
   readonly loaded: string;
   /** The class instance and the loaded row at once: what a store hands out. */
-  readonly stored: string;
   readonly changed: string;
   readonly fresh: string;
   readonly removed: string;
   readonly create: string;
   readonly destroy: string;
   readonly mayDestroy: string;
+  readonly mayDestroyRow: string;
   /** Tells a row of the aggregate from any other value. */
   readonly is: string;
   /** Per operation: the function that runs it, its early check, its patch. */
   readonly operation: ReadonlyMap<
     string,
-    { readonly run: string; readonly may: string; readonly patch: string }
+    {
+      readonly run: string;
+      readonly may: string;
+      readonly mayRow: string;
+      readonly patch: string;
+    }
   >;
 }
 
@@ -119,13 +128,13 @@ export function gateNames(
   const fixed = {
     readOnly: take(`ReadOnly${A}`),
     loaded: take(`Loaded${A}`),
-    stored: take(`Stored${A}`),
     changed: take(`Changed${A}`),
     fresh: take(`New${A}`),
     removed: take(`Removed${A}`),
     create: take(`new${A}`),
     destroy: take(`destroy${A}`),
     mayDestroy: take(`mayDestroy${A}`),
+    mayDestroyRow: take(`mayDestroy${A}Row`),
     is: take(`is${A}`),
   };
   const ops = bodyOperations(agg);
@@ -138,6 +147,7 @@ export function gateNames(
         {
           run: run.get(op.name)!,
           may: take(`may${upperFirst(op.name)}${A}`),
+          mayRow: take(`may${upperFirst(op.name)}${A}Row`),
           patch: take(`${A}${upperFirst(op.name)}`),
         },
       ]),
@@ -156,20 +166,21 @@ const rungsOf = (ladder: readonly GateCheck[]): Rungs => ({
   late: ladderGates(ladder, "row-requires"),
 });
 
-/** The gates `may<Op><Agg>` holds: those that read no row.  A masked field of a patch
- *  is judged only when it is sent, which that function is not told. */
-export const operationEntryGates = (op: OperationIR): readonly RequiresStmtIR[] =>
-  ladderGates(operationLadder(op, { readsIfMatch: false }), "requires").filter(
-    (g) => !(isMergePatchUpdate(op) && g.maskWriteOf !== undefined),
-  );
-const destroyGates = (agg: Pick<AggregateIR, "destroys">): Rungs =>
+/** The gates of `<op><Agg>`: `may<Op><Agg>` holds the early ones, `may<Op><Agg>Row` the
+ *  late ones. */
+export const operationRungs = (op: OperationIR): Rungs =>
+  rungsOf(operationLadder(op, { readsIfMatch: false }));
+export const destroyGates = (agg: Pick<AggregateIR, "destroys">): Rungs =>
   rungsOf(destroyLadder(canonicalDestroy(agg), { readsIfMatch: false }));
-export const destroyEntryGates = (agg: Pick<AggregateIR, "destroys">): readonly RequiresStmtIR[] =>
-  destroyGates(agg).early;
+
+/** What a call hands `may…` beside the work and the row: the operation's arguments the
+ *  gates read, and whether the request sends a masked field.  A gate whose argument the
+ *  call does not have yet is left to the act. */
+export const sentFlag = (field: string): string => `sent${upperFirst(field)}`;
 
 /** Whether `<op><Agg>` runs a gate, so that it takes `onAllowed`. */
 export function pausesBeforeAct(op: OperationIR): boolean {
-  const { early, late } = rungsOf(operationLadder(op, { readsIfMatch: false }));
+  const { early, late } = operationRungs(op);
   return early.length + late.length > 0 || (op.when !== undefined && queries([op.when]));
 }
 
@@ -190,10 +201,18 @@ const exprsOf = (gates: readonly RequiresStmtIR[]): ExprIR[] =>
 const readsUser = (gates: readonly RequiresStmtIR[]): boolean =>
   exprsOf(gates).some(exprUsesCurrentUser);
 
+/** What names the tenant of a row of `agg`, as the trailing arguments of its record
+ *  (`tenantWrites`). */
+export function tenantArgs(agg: AggregateIR, ctx: BoundedContextIR): string {
+  const rule = tenantWrites(agg, ctx);
+  return rule === undefined ? "" : `, ${JSON.stringify(rule.field)}${rule.shared ? ", true" : ""}`;
+}
+
 /** The names a function binds or calls beside the operation's own parameters. */
 const FRAME = [
   "work",
   "_work",
+  "entryOf",
   "own",
   "patch",
   "onAllowed",
@@ -217,14 +236,21 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   // No model name holds a `$`, so the type parameter hides none.
   const taken = "Row$";
   const acted = `${TT.Acted}<${taken}, ${names.fresh}, ${names.changed}>`;
-  /** The work the act belongs to.  One that reads no user takes any caller's,
+  /** The work the act belongs to, which its mark on the row names.  One that reads no user takes any caller's,
    *  one that is nobody included. */
-  const frame = (readsUser: boolean, used: boolean): string =>
+  const frame = (readsUser: boolean, used = true): string =>
     `${used ? "work" : "_work"}: ${TT.HandedWork}<${readsUser ? `${TT.Actor}<${TT.User}>` : `${TT.Caller}<unknown>`}>`;
   /** The `work` a gate's `exists` opens its store on.  An act may be anybody's, so the
    *  type is let go: a store whose rows are a user's refuses nobody itself. */
   const existsWork = `${T.own}(work) as never`;
   const { readOnly } = names;
+  /** An act on a row the body read, ahead of its gates. */
+  const admits = (act: string): string[] =>
+    asksWriteRules(agg, ctx)
+      ? [
+          `await ${T.mayWrite}(work, ${row}, ${JSON.stringify(act)}, () => ${openOnWork(repositoryRef(A), existsWork)}.getById(${row}.id));`,
+        ]
+      : [];
   const ops = bodyOperations(agg);
   const body: string[] = [];
 
@@ -237,40 +263,78 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   const check = (
     g: RequiresStmtIR,
     paramExpr: (name: string) => string,
-    /** The act takes a patch: a masked field is judged only when it is sent. */
-    patch = false,
+    /** Judged only when this holds. */
+    when: readonly string[] = [],
   ): string => {
     const expr = gateForAnyPrincipal(g.expr);
-    const pred = renderTsExpr(expr, {
+    const pred = renderModuleExpr(expr, {
       thisName: row,
       readOnlyThis: true,
       principalExpr: "work.caller.user",
       existsWork,
       paramExpr,
     });
-    const sent =
-      patch && g.maskWriteOf !== undefined
-        ? `patch.${N.field(g.maskWriteOf)} !== undefined && `
-        : "";
     // Widened: a refused claim would narrow the principal, and a later gate that
     // compares the claim to another literal would not compile (TS2367).
-    return `if (${sent}!((${pred}) as boolean)) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`;
+    return `if (${when.map((w) => `${w} && `).join("")}!((${pred}) as boolean)) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`;
   };
-  /** `may<Act><Agg>`: the early rung on its own. */
-  const early = (
+  /** `may<Act><Agg>` and `may<Act><Agg>Row`: a rung on its own. */
+  const rung = (
     name: string,
     gates: readonly RequiresStmtIR[],
-    params: readonly string[],
+    op?: OperationIR,
+    /** The act whose gates read the row. */
+    rowAct?: string,
   ): void => {
     if (gates.length === 0) return;
     const reads = readsUser(gates);
-    const sig = [frame(reads, reads || queries(exprsOf(gates))), ...params];
+    const admit = rowAct === undefined ? [] : admits(rowAct);
+    const asks = reads || queries(exprsOf(gates));
+    const read = new Set(gates.flatMap((g) => [...gateParams(g)]));
+    const params = (op?.params ?? []).filter((p) => read.has(p.name));
+    const masked = op && isMergePatchUpdate(op) ? gates.filter((g) => g.maskWriteOf) : [];
+    const flags = [...new Set(masked.map((g) => sentFlag(g.maskWriteOf!)))];
+    const fields = [
+      ...params.map((p) => `${N.field(p.name)}?: ${renderModuleType(p.type)}`),
+      ...flags.map((f) => `${f}?: boolean`),
+    ];
+    const bound = [
+      ...params.map((p) => {
+        const [field, name] = [N.field(p.name), local(p.name)];
+        return field === name ? name : `${field}: ${name}`;
+      }),
+      ...flags,
+    ];
+    const sig = [
+      frame(reads, asks || admit.length > 0),
+      ...(rowAct !== undefined ? [`${row}: ${readOnly}`] : []),
+      ...(fields.length > 0 ? [`args: { ${fields.join("; ")} } = {}`] : []),
+    ];
     body.push(
       "",
-      "/** What refuses before the row is loaded, so a refused caller cannot tell",
-      " *  whether it exists.  The act checks it again. */",
+      ...(rowAct !== undefined
+        ? [
+            "/** What refuses on the loaded row, ahead of a statement that would refuse",
+            " *  otherwise.  The act checks it again. */",
+          ]
+        : [
+            "/** What refuses before the row is loaded, so a refused caller cannot tell",
+            " *  whether it exists.  The act checks it again. */",
+          ]),
       `export async function ${name}(${sig.join(", ")}): Promise<void> {`,
-      ...gates.map((g) => `  ${check(g, local)}`),
+      // It marks no row, so it asks itself whose `work` this is; the write rules do too.
+      ...(asks && admit.length === 0 ? [`  ${T.entryOf}(work);`] : []),
+      ...admit.map((l) => `  ${l}`),
+      ...(bound.length > 0 ? [`  const { ${bound.join(", ")} } = args;`] : []),
+      ...gates.map(
+        (g) =>
+          `  ${check(g, local, [
+            ...params
+              .filter((p) => gateParams(g).has(p.name))
+              .map((p) => `${local(p.name)} !== undefined`),
+            ...(masked.includes(g) ? [sentFlag(g.maskWriteOf!)] : []),
+          ])}`,
+      ),
       "}",
     );
   };
@@ -279,8 +343,6 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     `/** ${A} as a body holds it: everything to read, nothing to change. */`,
     `export type ${readOnly} = ${TT.ReadOnlyRow}<${A}, ${operationMembers(ops)}>;`,
     `export type ${names.loaded} = ${TT.Loaded}<${readOnly}>;`,
-    "/** What the repository hands out: a body acts on it here, or calls it. */",
-    `export type ${names.stored} = ${A} & ${names.loaded};`,
     `export type ${names.changed} = ${TT.Changed}<${readOnly}>;`,
     `export type ${names.fresh} = ${TT.New}<${readOnly}>;`,
     "",
@@ -305,47 +367,54 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     body.push(
       "",
       `export async function ${names.create}(${[
-        frame(readsUser(gates) || passesUser, gates.length > 0 || passesUser),
+        frame(readsUser(gates) || passesUser),
         `input: ${TT.CreateInput}<typeof ${A}>`,
       ].join(", ")}): Promise<${names.fresh}> {`,
       ...gates.map((g) => `  ${check(g, input)}`),
-      `  return ${A}.create(input${passesUser ? ", work.caller.user" : ""}) as unknown as ${names.fresh};`,
+      `  return ${T.pass}(work, ${A}.create(input${passesUser ? ", work.caller.user" : ""}), "new"${tenantArgs(agg, ctx)}) as unknown as ${names.fresh};`,
       "}",
     );
   }
 
   for (const op of ops) {
     const own = names.operation.get(op.name)!;
-    const ladder = operationLadder(op, { readsIfMatch: false });
-    const gates = rungsOf(ladder);
+    const gates = operationRungs(op);
     const all = [...gates.early, ...gates.late];
     // A `when` that queries is not in the domain method, so it runs here.
     const state = op.when && queries([op.when]) ? op.when : undefined;
-    const exprs = [...exprsOf(all), ...(state ? [state] : [])];
     const patch = isMergePatchUpdate(op);
     const passesUser = operationBodyUsesCurrentUser(op);
     const carried = patch ? provenancedPatchFields(op) : [];
-    const params = op.params.map((p) => `${local(p.name)}: ${renderTsType(p.type)}`);
-    const entry = operationEntryGates(op);
-    early(own.may, entry, gatesReadParam(entry) ? params : []);
+    const params = op.params.map((p) => `${local(p.name)}: ${renderModuleType(p.type)}`);
+    rung(own.may, gates.early, op);
+    rung(own.mayRow, gates.late, op, own.run);
     if (patch) {
       body.push(
         "",
         "/** The fields to change; one left out keeps its value. */",
         `export interface ${own.patch} {`,
-        ...op.params.map((p) => `  ${N.field(p.name)}?: ${renderTsType(p.type)} | undefined;`),
+        ...op.params.map((p) => `  ${N.field(p.name)}?: ${renderModuleType(p.type)} | undefined;`),
         "}",
       );
     }
     const pauses = pausesBeforeAct(op);
     const run = [
+      ...admits(own.run),
       ...(patch
         ? op.params.map(
             (p) =>
               `const ${local(p.name)} = patch.${N.field(p.name)} === undefined ? writable(${row}).${N.field(p.name)} : patch.${N.field(p.name)};`,
           )
         : []),
-      ...all.map((g) => check(g, local, patch)),
+      ...all.map((g) =>
+        check(
+          g,
+          local,
+          patch && g.maskWriteOf !== undefined
+            ? [`patch.${N.field(g.maskWriteOf)} !== undefined`]
+            : [],
+        ),
+      ),
       ...(pauses ? ["await onAllowed?.();"] : []),
       // Announced once it is allowed: a refused act was not invoked.
       renderHonoStoreLogCall(
@@ -356,17 +425,17 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       `${T.recordDomainOperation}(${JSON.stringify(A)}, ${JSON.stringify(op.name)});`,
       ...(state
         ? [
-            `if (!(${renderTsExpr(state, { thisName: row, readOnlyThis: true, paramExpr: local, existsWork })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
+            `if (!(${renderModuleExpr(state, { thisName: row, readOnlyThis: true, paramExpr: local, existsWork })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
           ]
         : []),
-      `${op.returnType ? "const result = " : ""}writable(${row}).${N.method(lowerFirst(op.name))}(${[
+      `${op.returnType ? "const result = " : ""}${T.change}(${row}, ${JSON.stringify(own.run)}, () => writable(${row}).${N.method(lowerFirst(op.name))}(${[
         ...op.params.map((p) => local(p.name)),
         ...(passesUser ? ["work.caller.user"] : []),
         // A field the patch leaves out keeps its lineage.
         ...(carried.length > 0
           ? [`{ ${carried.map((n) => `${n}: patch.${N.field(n)} !== undefined`).join(", ")} }`]
           : []),
-      ].join(", ")});`,
+      ].join(", ")}));`,
       op.returnType
         ? `return { row: ${row} as unknown as ${acted}, result };`
         : `return ${row} as unknown as ${acted};`,
@@ -376,7 +445,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       : acted;
     const reads = readsUser(all) || passesUser;
     const sig = [
-      frame(reads, reads || queries(exprs)),
+      frame(reads),
       `${row}: ${taken}`,
       ...(patch ? [`patch: ${own.patch}`] : params),
       ...(pauses ? [ON_ALLOWED] : []),
@@ -387,7 +456,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         ? ["/** `onAllowed` runs between the gates and the act: an entry's version check. */"]
         : []),
       `export function ${own.run}<${taken} extends ${anyRow}>(${sig}): Promise<${answer}> {`,
-      `  return ${T.gatedAsync}(${row}, ${JSON.stringify(own.run)}, async () => {`,
+      `  return ${T.gatedAsync}(work, ${row}, ${JSON.stringify(own.run)}, async () => {`,
       ...run.map((l) => `    ${l}`),
       "  });",
       "}",
@@ -399,30 +468,33 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     const gates = destroyGates(agg);
     const all = [...gates.early, ...gates.late];
     const reads = readsUser(all);
-    early(names.mayDestroy, gates.early, []);
+    rung(names.mayDestroy, gates.early);
+    rung(names.mayDestroyRow, gates.late, undefined, names.destroy);
     body.push(
       "",
       `export type ${names.removed} = ${TT.Removed}<${readOnly}>;`,
       `export async function ${names.destroy}(${[
-        frame(reads, reads || queries(exprsOf(all))),
+        frame(reads),
         `${row}: ${held}`,
         ...(all.length > 0 ? [ON_ALLOWED] : []),
       ].join(", ")}): Promise<${names.removed}> {`,
+      ...admits(names.destroy).map((l) => `  ${l}`),
       ...all.map((g) => `  ${check(g, local)}`),
       ...(all.length > 0 ? ["  await onAllowed?.();"] : []),
-      `  return ${row} as unknown as ${names.removed};`,
+      `  return ${T.pass}(work, ${row}, "removed") as unknown as ${names.removed};`,
       "}",
     );
   }
 
-  const text = body.join("\n");
   return `${lines(
     "// Auto-generated.",
     // Bound plainly: a model may name an aggregate as the kit names a type.
     `import { ${A} } from "${aggregateModule(A)}";`,
-    ...modelImports(text, ctx),
+    tsImportSlot(barrel("value-objects")),
+    tsImportSlot(barrel("services")),
+    tsImportSlot("decimal.js"),
     "",
-    text,
+    ...body,
   )}\n`;
 }
 
@@ -433,19 +505,4 @@ function operationMembers(ops: readonly OperationIR[]): string {
     ...(op.extern ? [`check${upperFirst(op.name)}`] : []),
   ]);
   return members.length === 0 ? "never" : members.map((m) => JSON.stringify(m)).join(" | ");
-}
-
-/** The imports of the model names `text` spells. */
-function modelImports(text: string, ctx: EnrichedBoundedContextIR): string[] {
-  const code = text.replace(/"(?:[^"\\]|\\.)*"/g, '""');
-  const model = modelNames(ctx);
-  const used = (names: readonly string[]): string[] =>
-    [...new Set(names)].filter((n) => new RegExp(`(?<![\\w.])${n}\\b`).test(code)).sort();
-  const from = (names: readonly string[], module: string): string[] =>
-    names.length > 0 ? [`import { ${names.join(", ")} } from "${module}";`] : [];
-  return [
-    ...from(used(model.types), barrel("value-objects")),
-    ...from(used(model.services), barrel("services")),
-    ...(/(?<![\w.])Decimal\b/.test(code) ? ['import Decimal from "decimal.js";'] : []),
-  ];
 }

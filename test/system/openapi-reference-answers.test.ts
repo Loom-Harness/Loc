@@ -34,25 +34,50 @@ system S {
       aggregate Bin has crud { label: string }
       criterion From(c: string) of Item = this.code >= c
       projection BySize { size: Size?  n: int  from Item as i  group by i.size  select size = i.size, n = count() }
-      queryHandler Some(c: string): Item paged { let r = Item.all(From(c)) return r }
-      queryHandler One(code: string): Item? { return Item.findBy(code: code) }
+      event Binned { bin: Bin id }
+      projection Fill keyed by bin {
+        bin: Bin id  times: int  note: string?  cost: int mask unless currentUser.role == buyer
+        on(e: Binned) { times += 1 }
+      }
+      query Some { c: string }
+      queryHandler Some(q: Some): Item paged { let r = Item.all(From(q.c)) return r }
+      query One { code: string }
+      queryHandler One(q: One): Item? { return Item.findBy(code: q.code) }
       command Stock { code: string }
       commandHandler Take(cmd: Stock): Item id {
         let i = Item.create(code: cmd.code, note: "")
         return i.id
       }
-      commandHandler Recode(item: Item id, to: string) { let i = Item.get(item)  i.recode(to) }
-      commandHandler Jot(item: Item id, n: string) { let i = Item.get(item)  i.jot(n) }
+      command Recode { item: Item id  to: string }
+      commandHandler Recode(cmd: Recode) { let i = Item.get(cmd.item)  i.recode(cmd.to) }
+      command Jot { item: Item id  n: string }
+      commandHandler Jot(cmd: Jot) { let i = Item.get(cmd.item)  i.jot(cmd.n) }
       command Refill { code: string }
       workflow Refilling { create(r: Refill) { send Stock { code: r.code } } }
+      aggregate Crate is optimisticallyConcurrent, has crud {
+        label: string
+        operation mark(l: string) { label := l }
+      }
+      command Mark { crate: Crate id  l: string }
+      commandHandler Mark(cmd: Mark) { let c = Crate.get(cmd.crate)  c.mark(cmd.l) }
+      command Packed { l: string }
+      commandHandler Packed(cmd: Packed): Crate id { let c = Crate.create(label: cmd.l)  c.mark("x")  return c.id }
+      command Handled { crate: Crate id }
+      commandHandler HandledHandler(cmd: Handled) extern;
+      workflow Marking { create(crate: Crate id) { send MarkCrate { id: crate, l: "x" } } }
+      workflow Handling { create(crate: Crate id) { send Handled { crate: crate } } }
+      workflow Packing { create(l: string) { send CreateCrate { label: l } } }
     }
   }
   api A has routes(of: D) {
-    route GET "/some" -> Shop.Some
-    route GET "/one/{code}" -> Shop.One
+    route GET "/some" send Shop.Some
+    route GET "/one/{code}" send Shop.One
     route POST "/stock" send Shop.Stock
-    route POST "/recode/{item}" -> Shop.Recode
-    route POST "/jot/{item}" -> Shop.Jot
+    route POST "/recode/{item}" send Shop.Recode
+    route POST "/jot/{item}" send Shop.Jot
+    route POST "/mark/{crate}" send Shop.Mark
+    route POST "/packed" send Shop.Packed
+    route POST "/handled" send Shop.Handled
   }
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
@@ -62,6 +87,7 @@ language Domain {
   term Item { plural: Items }
   term Bin { plural: Bins }
   term Vendor { plural: Vendors }
+  term Crate { plural: Crates }
 }
 `;
 
@@ -140,5 +166,34 @@ describe("a masked value object", () => {
     expect(item.properties!.contact).toEqual({
       anyOf: [{ $ref: "#/components/schemas/Contact" }, { type: "null" }],
     });
+  });
+});
+
+describe("a route whose body changes a row another request may have changed", () => {
+  it.each([
+    ["a handler that loads it", "/api/mark/{crate}"],
+    ["a hand-written handler", "/api/handled"],
+    ["a workflow that sends to such a handler", "/api/workflows/marking"],
+    ["a workflow that sends to a hand-written one", "/api/workflows/handling"],
+  ])("declares the 409 of %s", async (_who, path) => {
+    expect(await statuses("post", path)).toContain("409");
+  });
+
+  it.each([
+    ["creates the row", "/api/packed"],
+    ["sends the create of one", "/api/workflows/packing"],
+    ["changes a row that keeps no version", "/api/jot/{item}"],
+  ])("declares none where the body %s", async (_what, path) => {
+    expect(await statuses("post", path)).not.toContain("409");
+  });
+});
+
+describe("a row of a folded projection", () => {
+  it("requires each field a fold seeds, and answers null for an optional or masked one", async () => {
+    const row = (await document).components.schemas.FillResponse!;
+    expect(row.required).toEqual(["bin", "times"]);
+    expect(row.properties?.times?.type).toBe("integer");
+    expect(row.properties?.note?.type).toEqual(["string", "null"]);
+    expect(row.properties?.cost?.type).toEqual(["integer", "null"]);
   });
 });

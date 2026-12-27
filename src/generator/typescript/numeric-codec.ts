@@ -111,6 +111,21 @@ export function renderStoredNumbers(used: ReadonlySet<string>): string {
       `  return rounded.toFixed(${MONEY_WIRE_SCALE});`,
       "}",
     ],
+    used.has("storable") && [
+      "",
+      "/** `event`, refused when a number in it is not finite: JSON would keep `null` for it. */",
+      "export function storable<E extends object>(event: E): E {",
+      "  const check = (value: unknown): void => {",
+      '    if (typeof value === "number") finite(value);',
+      '    else if (typeof value === "object" && value !== null) {',
+      '      if ("isFinite" in value) finite(value as { isFinite(): boolean });',
+      "      else for (const held of Object.values(value)) check(held);",
+      "    }",
+      "  };",
+      "  check(event);",
+      "  return event;",
+      "}",
+    ],
     "",
   );
 }

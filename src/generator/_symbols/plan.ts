@@ -33,6 +33,7 @@
 // ---------------------------------------------------------------------------
 
 import type { DomainServiceIR } from "../../ir/types/loom-ir.js";
+import { servedPerContext } from "../../util/builtin-aggregates.js";
 import {
   elixirLocal,
   escapeCsharpIdent,
@@ -60,7 +61,10 @@ export type SymbolTarget = "ts" | "csharp" | "java" | "python" | "elixir";
 /** The names the node emitters write by hand into a function that also holds
  *  the author's bindings: their parameters, their locals, and the helpers they
  *  import by hand.  The names sweep (`test/sweeps/names.ts`) harvests every
- *  name of the generated modules, so one missing here fails there. */
+ *  name of the generated modules, so one missing here fails there.
+ *
+ *  The names of `src/util/reserved-type-names.ts` are refused as type names on
+ *  every target; these are accepted, and numbered in a scope that clashes. */
 const TS_EMITTER_NAMES: ReadonlySet<string> = new Set([
   "body",
   "db",
@@ -281,7 +285,7 @@ export function tsServiceSiblingScope(
 // ---------------------------------------------------------------------------
 
 /** The drizzle column and table builders a schema module calls. */
-export const DRIZZLE_BUILDERS = [
+const DRIZZLE_BUILDERS = [
   "pgTable",
   "pgSchema",
   "text",
@@ -317,6 +321,17 @@ export function tsTableConst(owner: string): string {
   return SCHEMA_MODULE_NAMES.has(name) || name.endsWith(PG_SCHEMA_SUFFIX)
     ? `${name}_`
     : escapeTsIdent(name);
+}
+
+/** The constant for the table of `agg` as context `ctx` declares it.  A built-in
+ *  several contexts hold has one per holder (`auditEntriesOfSales`): the host's
+ *  schema re-exports every context's, and drops a name two of them export. */
+export function tsHeldTableConst(
+  agg: { readonly name: string; readonly builtin?: boolean },
+  ctx: { readonly name: string },
+): string {
+  const table = tsTableConst(agg.name);
+  return servedPerContext(agg) ? `${table}Of${upperFirst(ctx.name)}` : table;
 }
 
 const PG_SCHEMA_SUFFIX = "Schema";

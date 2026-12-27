@@ -78,7 +78,7 @@
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
-    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "explicitHandler GET /api/audit_entries/notes/{id}": "trailGate",
     "create POST /api/notes": "sharedTenancyIdentity",
     "operation POST /api/notes/{id}/edit": "sharedTenancyIdentity",
     "operation POST /api/notes/{id}/file": "sharedTenancyIdentity",
@@ -101,9 +101,7 @@
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/notes": "sharedTenancyIdentity",
     "explicitHandler GET /api/receipts": "sharedTenancyIdentity",
-    "explicitHandler GET /api/audit_entries": "trailGate",
-    "find GET /api/audit_entries": "trailGate",
-    "getById GET /api/audit_entries/{id}": "trailGate"
+    "explicitHandler GET /api/audit_entries/notes": "trailGate"
   },
   "authzLadder": {
     "//": [
@@ -126,7 +124,7 @@
           "phone": "555-0100"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
@@ -136,17 +134,16 @@
         "method": "GET",
         "path": "/api/notes/{id}/history",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 403,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   }
 }

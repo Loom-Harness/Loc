@@ -296,10 +296,12 @@ markup text node or a user-facing attribute** — that scan is what stops the ne
 hardcoded word from shipping untranslatable.
 
 ### `helpers` — optional
-Pack-specific lookup tables consulted by helpers in templates.  Today
-the only registered helper is `lucide`, used by the shadcn pack to
-translate Tabler-style icon names from the DSL (`IconPlus`) to
-Lucide's names (`Plus`).
+Pack-specific lookup tables; each table is a template helper of its name.  A
+key the table does not hold answers the table's `"*"` entry, or the key itself
+where it has none.  The shadcn pack uses `lucide` to translate Tabler-style icon
+names from the DSL (`IconPlus`) to Lucide's names (`Plus`), and `alertVariant`,
+`badgeVariant` and `badgeClass` to turn a `color:` into a variant it ships and
+its classes.
 
 ### `stack` — required for `tsx` packs
 
@@ -401,7 +403,10 @@ loads: a pack that omits a name fails with
 entry splits into four groups — `core` (the `primitive-*` templates the body
 walker dispatches into), `shell`, `fieldInput`, `form`.  Logical names are
 conceptual contracts; the `.hbs` file behind each renders whatever the design
-system needs.  Page, list and detail structure is **not** a pack template:
+system needs.  A pack copied from a frozen one keeps its `name` and may leave
+out the frame templates (`primitive-frame`, `-subframe`, `-nav`, `-nav-section`,
+`-nav-link`); a ui that uses one of those primitives on it is refused with
+`loom.design-pack-invalid`.  Page, list and detail structure is **not** a pack template:
 the body walker renders it from the scaffold-macro page bodies, and only the
 primitives below are pack-owned.
 
@@ -460,7 +465,7 @@ currency?, decimals?)`:
   (`moneyText(value, currency, decimals, localized, getLocale())`); the locale
   comes from the pack's own locale adapter.
 
-All three knobs are user-declared `Money(…)` arguments; there is no
+All three knobs are user-declared `Money { … }` arguments; there is no
 pack-manifest knob.  A new pack that hand-rolls its own money formatter fails
 `test/generator/_packs/money-display-cross-pack.test.ts`, which bans `"USD"`,
 `style: "currency"` and `Number(` on the money path across every pack at once.
@@ -553,7 +558,7 @@ helper, but supplied per render by the walker because its output is
 framework-shaped.  `primitive-anchor` has one:
 
 - `navAttr "<attr>"` — the whole link attribute (leading space included) for
-  the `Anchor(to:)` destination.  The PACK picks the attribute name (`to` on a
+  the `Anchor { to: }` destination.  The PACK picks the attribute name (`to` on a
   React `RouterLink`, `href` on a plain `<a>`, `routerLink` on Angular); the
   walker picks the spelling, so a literal path renders `to="/orders"` while a
   computed one (`to: "/greet/" + who`) renders the framework's bound form
@@ -703,10 +708,11 @@ LOOM_REACT_BUILD=1 npx vitest run test/e2e/generated-react-build.test.ts
 
 ### Side-by-side visual check
 
-The playground ships three storybook examples (`storybook-mantine.ddd`,
-`storybook-shadcn.ddd`, `storybook-components.ddd`).  Generate yours
-against the storybook examples and visually compare against Mantine
-and shadcn output for the same DDL.
+The playground ships a component storybook per React pack
+(`storybook-components.ddd` in shadcn, `storybook-<pack>.ddd` in the others) and
+`storybook-shadcn.ddd` for the pages built from an api.  Generate yours against
+`storybook-components.ddd` and compare it with the shadcn output for the same
+source.
 
 ## 8a. The spacing and chrome contract
 

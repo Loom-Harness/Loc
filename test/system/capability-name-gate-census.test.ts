@@ -116,7 +116,7 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {
   "src/ir/plan/read-port.ts#admitsByExistence#hasTenantRegistry": tenantOwned(
     "The read port's admission of a registry reference",
   ),
-  "src/ir/plan/cross-tenant-writes.ts#readsAcrossTenants#hasTenantOwned": tenantOwned(
+  "src/ir/plan/cross-tenant-writes.ts#isTenantOwned#hasTenantOwned": tenantOwned(
     "The cross-tenant write plan",
   ),
   // -- tenantMembership -----------------------------------------------------

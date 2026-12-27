@@ -5,6 +5,6 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
-  "loom.hosted-context-without-records": "22-macros.md#scaffold-family--application--transport",
+  "loom.hosted-context-without-records": "22-macros.md#handler-and-route-macros",
   "loom.hosted-type-name-collision": "03-domain-modeling.md#aggregate",
 };

@@ -3,13 +3,13 @@
 // trail (a change-audited aggregate), where every backend emits the entry record.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const SRC = (
   audited: boolean,
   ret = "AuditEntry[]",
-  body = "let h = Order.history(orderId)\n return h",
+  body = "let h = Order.history(q.orderId)\n return h",
 ) =>
   bindUiApis(`
 system S {
@@ -19,12 +19,13 @@ system S {
         code: string
         operation rename(c: string) { code := c }
       }
-      queryHandler OrderTrail(orderId: Order id): ${ret} {
+      query OrderTrail { orderId: Order id }
+      queryHandler OrderTrail(q: OrderTrail): ${ret} {
         ${audited ? body : "return []"}
       }
     }
   }
-  api A has routes(of: Sales) { route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail }
+  api A has routes(of: Sales) { route GET "/orders/{orderId}/trail" send Ordering.OrderTrail }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
   deployable d { platform: node contexts: [Ordering] dataSources: [st] serves: A port: 4000 }
@@ -41,18 +42,18 @@ describe("loom.audit-entry-position", () => {
     expect(await messages(SRC(true))).toEqual([]);
   });
 
-  it("refuses the list where live targets alone serve it, naming the page as the fix", async () => {
+  it("refuses the list where live backends alone serve it, naming the page as the fix", async () => {
     const unpaged = async (src: string) =>
       (await validate(src)).diagnostics.filter((d) => d.code === "loom.history-read-unpaged");
     const found = await unpaged(SRC(true));
     expect(found).toHaveLength(1);
     expect(found[0]!.message).toContain("Declare it `: AuditEntry paged`");
-    // A frozen backend, or a frozen ui over a live one, reads the list.
+    // A frozen backend serves the list; a ui of any framework over a live one changes nothing.
     expect(await unpaged(SRC(true).replace("platform: node", "platform: python"))).toEqual([]);
     const frozenUi = `ui Web { page Home { route: "/" body: Text { "x" } } }
   deployable web { platform: web design: mantine targets: d ui: Web port: 4001 }
 }`;
-    expect(await unpaged(SRC(true).replace(/\}$/, frozenUi))).toEqual([]);
+    expect(await unpaged(SRC(true).replace(/\}$/, frozenUi))).toHaveLength(1);
   });
 
   it("admits an AuditEntry paged return, whose body is the read and its gates", async () => {
@@ -64,7 +65,7 @@ describe("loom.audit-entry-position", () => {
         SRC(
           true,
           "AuditEntry paged",
-          "let o = Order.get(orderId)\n let h = Order.history(orderId)\n return h",
+          "let o = Order.get(q.orderId)\n let h = Order.history(q.orderId)\n return h",
         ),
       ),
     ).toContain("loom.paged-query-handler-shape");
@@ -98,7 +99,7 @@ describe("loom.audit-entry-position", () => {
 
   it("refuses a single AuditEntry return", async () => {
     const found = await messages(
-      SRC(true, "AuditEntry", "let h = Order.history(orderId)\n return h"),
+      SRC(true, "AuditEntry", "let h = Order.history(q.orderId)\n return h"),
     );
     expect(found.some((d) => d.message.includes("answers a list"))).toBe(true);
   });

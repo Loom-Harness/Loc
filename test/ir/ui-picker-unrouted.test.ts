@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
+import { validate } from "../_helpers/versioned.js";
 
 // A form's `<X> id` picker lists X with `GET /<x>`, so a ui renders one only
 // where the target serves that route.
@@ -24,13 +24,13 @@ system S {
   storage pg { type: postgres }
   resource st { for: Runs, kind: state, use: pg }
   resource st2 { for: Flows, kind: state, use: pg }
-  ui Web { page P { route: "/p/:id"  body: ${body} } }
+  ui Web { page P(id: Runs.Run id) { route: "/p/:id"  body: ${body} } }
   deployable d { platform: node contexts: [Runs, Flows] dataSources: [st, st2] serves: [RunApi, Engine] port: 8080 }
   deployable w { platform: web design: shadcn targets: d ui: Web port: 8081 }
 }`);
 
 const BY_ID = `route GET "/flow/{id}" send Flows.GetFlowById`;
-const LIST = `${BY_ID}  route GET "/flow" -> Flows.ListFlow`;
+const LIST = `${BY_ID}  route GET "/flow" send Flows.ListFlow`;
 
 async function refused(routes: string, body: string): Promise<string[]> {
   const report = await validate(sys(routes, body));

@@ -23,6 +23,10 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/ddd-validator.ts (M-T9.56 drain) ----------------------
   "loom.api-status-command-code":
     "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
+  "loom.api-status-duplicate":
+    "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
+  "loom.api-status-error-code":
+    "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
   "loom.api-status-unknown":
     "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
   "loom.deployable-port-range": "02-systems-and-topology.md#deployable",
@@ -36,7 +40,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.resource-op-unlisted": "13-workflows.md#resource-consumption",
   "loom.resource-verb-invalid": "13-workflows.md#resource-consumption",
   "loom.resource-read-gate-placement": "13-workflows.md#resource-consumption",
-  "loom.queue-stats-name-reserved": "13-workflows.md#resource-consumption",
 
   // --- src/language/validators/deployable.ts (M-T9.56 drain) ---------------
   "loom.targets-misplaced": "02-systems-and-topology.md#frontend-platforms--targets",

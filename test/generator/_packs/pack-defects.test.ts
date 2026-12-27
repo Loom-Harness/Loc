@@ -20,12 +20,12 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import {
   fsDesignPackInspector,
   inspectPackDir,
   loadPack,
 } from "../../../src/generator/_packs/loader-fs.js";
+import { asRoot, validate } from "../../_helpers/versioned.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const cli = path.join(repoRoot, "bin", "cli.js");
@@ -72,7 +72,7 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
   }
   deployable api {
     platform: node
@@ -103,7 +103,8 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp {
+    page Home { route: "/" body: Heading { "Shop" } }
   }
   deployable app {
     platform: elixir
@@ -111,7 +112,7 @@ system Shop {
     contexts: [Orders]
     dataSources: [st]
     serves: SalesApi
-    ui: WebApp { SalesApi: app }
+    ui: WebApp
     port: 4000
   }
 }
@@ -329,9 +330,29 @@ describe("a malformed custom design pack is refused as loom.design-pack-invalid"
   }
 
   it("a well-formed custom pack passes (the copy of a shipped one)", async () => {
-    const dir = brokenPack("mantine/v9", () => {});
+    // The page macros write a frame, whose templates only `shadcn` has.
+    const dir = brokenPack("shadcn/v4", () => {});
     expect(inspectPackDir(dir).defects).toEqual([]);
     expect(await irErrors(reactSystem(dir))).toEqual([]);
+  });
+
+  it("a frame primitive the pack has no template for is refused where the ui uses it", async () => {
+    const dir = brokenPack("mantine/v9", () => {});
+    const framed = reactSystem(dir)
+      .replace(
+        /ui WebApp [\s\S]*?\n {2}\}/,
+        `ui WebApp {
+    frame: Frame { nav: Nav { NavLink { Start(), label: "Start" } } }
+    page Start { route: "/" body: Text { "x" } }
+  }`,
+      )
+      .replace("ui: WebApp { SalesApi: api }", "ui: WebApp");
+    const errors = await irErrors(framed);
+    expect(errors.map((e) => e.code)).toEqual(["loom.design-pack-invalid"]);
+    expect(errors[0]!.message).toContain(dir);
+    for (const name of ["primitive-frame", "primitive-nav", "primitive-nav-link"])
+      expect(errors[0]!.message).toContain(`missing template ${name},`);
+    expect(errors[0]!.message).not.toContain("primitive-subframe");
   });
 
   it("a custom pack of the wrong format is loom.design-pack-format-mismatch", async () => {
@@ -365,11 +386,11 @@ describe("a relative design: path resolves against the .ddd file, not the cwd", 
   // runs from an unrelated cwd.  Resolving against the cwd found no pack.json.
   const project = path.join(tmpRoot, "project");
   fs.mkdirSync(path.join(project, "design"), { recursive: true });
-  fs.cpSync(path.join(repoRoot, "designs", "mantine", "v9"), path.join(project, "design", "mine"), {
+  fs.cpSync(path.join(repoRoot, "designs", "shadcn", "v4"), path.join(project, "design", "mine"), {
     recursive: true,
   });
   const file = path.join(project, "main.ddd");
-  fs.writeFileSync(file, reactSystem("./design/mine"));
+  fs.writeFileSync(file, asRoot(reactSystem("./design/mine")));
   const elsewhere = fs.mkdtempSync(path.join(tmpRoot, "cwd-"));
 
   it("`ddd parse` reports no error from another cwd", () => {
@@ -390,7 +411,7 @@ describe("a relative design: path resolves against the .ddd file, not the cwd", 
 
   it("a pack missing beside the .ddd is reported at its .ddd-relative path", () => {
     const missing = path.join(project, "missing.ddd");
-    fs.writeFileSync(missing, reactSystem("./design/absent"));
+    fs.writeFileSync(missing, asRoot(reactSystem("./design/absent")));
     const r = spawnSync("node", [cli, "parse", missing], { cwd: elsewhere, encoding: "utf8" });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("loom.design-pack-invalid");

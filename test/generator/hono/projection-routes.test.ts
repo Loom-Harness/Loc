@@ -55,7 +55,7 @@ describe("hono projection runtime", () => {
       'import {\n  projectionsRoutes,\n  projectionTee,\n} from "./projections";',
     );
     expect(idx).toContain("projectionTee(db,");
-    expect(idx).toContain('app.route("/api/projections", projectionsRoutes(db));');
+    expect(idx).toContain('app.route("/api/projections", projectionsRoutes());');
   });
 
   it("emits a nullable non-key read-model column in the drizzle schema", async () => {

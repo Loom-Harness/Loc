@@ -18,7 +18,7 @@ describe("validator: top-level composition members get per-System checks", () =>
       }
       deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
-      deployable web { platform: web design: mantine, targets: api, port: 3001 }
+      deployable web { platform: web design: shadcn, targets: api, port: 3001 }
     `);
     expect(
       errors.some((e) => /Web deployable 'web' must declare a 'ui:' binding/.test(e)),
@@ -32,7 +32,7 @@ describe("validator: top-level composition members get per-System checks", () =>
         subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
-        deployable web { platform: web design: mantine, targets: api, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, port: 3001 }
       }
     `);
     expect(
@@ -50,10 +50,11 @@ describe("validator: top-level composition members get per-System checks", () =>
           }
         }
       }
-      ui WebApp has scaffold(subdomains: [M]) { }
+      api MApi has routes(of: M)
+      ui WebApp has pages(of: [MApi]), home { }
       deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
-      deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+      deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
     `);
     expect(
       errors.some((e) => /must declare a 'ui:'/.test(e)),

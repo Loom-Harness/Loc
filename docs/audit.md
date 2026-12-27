@@ -49,9 +49,19 @@ The reference backend (node) appends one built-in `AuditEntry` per written row,
 A command that fails rolls back its entries with it, and a command that writes
 nothing records nothing: its `change` entries answer **what changed**, never who
 tried. An [`override` entry](#entries-into-another-tenant) is kept either way.
-The store is read as ordinary data (`AuditEntries.all()`), gated by
+The store is read as ordinary data (`AuditEntry.all()`), gated by
 `policy { read AuditEntry requires … }`. Under a tenancy an entry belongs to
-the tenant of the row it is about, and a tenant reads its own entries only. `persistence: mikroorm` renders no
+the tenant of the row it is about, and a tenant reads its own entries only.
+
+Each context that uses the store has its own table, its own gate and its own
+address. The context is always in the address: a context `Sales` serves
+`GET /api/audit_entries/sales` (`listSalesAuditEntries`) and
+`GET /api/audit_entries/sales/{id}` (`getSalesAuditEntryById`), and every
+context answers the one record `AuditEntryResponse`. On `persistence: mikroorm`,
+which names tables without their schema, one context of a deployable can use the
+store (`loom.audit-store-persistence-unsupported`).
+
+`persistence: mikroorm` renders no
 observer and refuses the capability
 (`loom.observe-persistence-unsupported`).
 
@@ -276,7 +286,7 @@ fails the predicate.
 `AuditEntry` carries the derived `changes` list and not the `before`/`after`
 blobs. The field-keyed diff is a typed projection: it lists the fields a caller
 can influence and leaves out the stamps and counters every entry moves. The
-blobs are read through the store (`AuditEntries.all()`). Point-in-time state reconstruction ("time travel") is a separate
+blobs are read through the store (`AuditEntry.all()`). Point-in-time state reconstruction ("time travel") is a separate
 feature and would need its own authorization story.
 
 ### Rendering it
@@ -286,8 +296,8 @@ what changed, when, and by whom. The scaffolded Detail page shows its History se
 this way, 20 entries at a time, and leaves the section out for a caller the read refuses:
 
 ```ddd
-page OrderHistory {
-  route: "/orders/{id}/history"
+page OrderHistory(id: Order id) {
+  route: "/orders/:id/history"
   state { entries: string[] }
   body: Stack {
     Timeline { of: entries }
@@ -367,7 +377,7 @@ refused, since the client hook would never have been emitted.
 
 #### The scaffolded History section
 
-`has scaffold(...)` grows an audited aggregate's **Detail** page a History
+`has pages(of: …)` grows an audited aggregate's **Detail** page a History
 section — a framed `Timeline` over `history(id)`, wrapped in a `QueryView` so
 the trail gets the same loading / error / empty arms every other scaffolded read
 has (an audit trail that silently renders nothing while in flight reads as

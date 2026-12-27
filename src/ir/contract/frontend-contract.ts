@@ -20,6 +20,7 @@
 // the result was copied on purpose, so the result is JSON-exact — it equals
 // its own `JSON.parse(JSON.stringify(…))`.
 
+import { servedPerContext } from "../../util/builtin-aggregates.js";
 import { isBuiltinShared } from "../../util/builtin-type-names.js";
 import { inLanguageOf, snake } from "../../util/naming.js";
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
@@ -618,6 +619,9 @@ function buildFrontendContractIn(
     operations.push(...contractOperations(ctx, operationsOf(ctx), at, serverOnlyRole));
     for (const agg of ctx.aggregates) {
       const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
+      const perContext = servedPerContext(agg);
+      // One shared declaration, so one client module whichever contexts hold it.
+      if (perContext && aggregates.some((a) => a.name === agg.name)) continue;
       aggregates.push(
         as(
           aggregateRule,
@@ -632,6 +636,8 @@ function buildFrontendContractIn(
           `${at}.aggregates.${agg.name}`,
         ),
       );
+      // Read through its own context's operations; the aggregate has no address.
+      if (perContext) continue;
       for (const find of repo?.finds ?? []) {
         const routes = findRoutesByApi.flatMap(({ api, routes: byAgg }) => {
           const route = byAgg.get(agg.name)?.get(find.name);

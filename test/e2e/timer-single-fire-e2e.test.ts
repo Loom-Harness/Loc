@@ -29,6 +29,7 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error — plain .mjs script, no declarations
 import { applyGradleMirror } from "../../scripts/gradle-mirror.mjs";
 import { withPlurals } from "../_helpers/plurals.js";
+import { asRoot } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { declareRunPrecondition } from "./support/run-precondition.js";
 
@@ -72,12 +73,8 @@ system Ticker {
     context Clock has handlers {
       aggregate Fire has crud { firedAt: datetime }
       event SweepTick { at: datetime }
-      command RecordFire { at: datetime }
-      commandHandler RecordFire(cmd: RecordFire) {
-        let s = Fire.create(firedAt: cmd.at)
-      }
       workflow SweepRun {
-        on(t: SweepTick) { send RecordFire { at: t.at } }
+        on(t: SweepTick) { send CreateFire { firedAt: t.at } }
       }
     }
   }
@@ -166,7 +163,7 @@ describe.runIf(RUN)("every: timer fires once per period across two replicas", ()
       const project = `loomtimer${backend}`;
       const second = `${project}-replica2`;
       const src = path.join(dir, "tick.ddd");
-      fs.writeFileSync(src, withPlurals(fixture(backend)));
+      fs.writeFileSync(src, asRoot(withPlurals(fixture(backend))));
       const out = path.join(dir, "out");
       sh(
         `node ${cli} scaffold ${src} -o ${out} && node ${cli} generate system ${src} -o ${out}`,

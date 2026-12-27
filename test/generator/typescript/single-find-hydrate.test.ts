@@ -17,11 +17,13 @@ const SRC = `
       entity Bay { label: string }
     }
     aggregate Sku { name: string  unique (name) }
-    queryHandler GetWarehouse(code: string): Warehouse {
-      if let x = Warehouse.findBy(code: code) { return x } else { notFound "not_found" }
+    query GetWarehouse { code: string }
+    queryHandler GetWarehouse(q: GetWarehouse): Warehouse {
+      if let x = Warehouse.findBy(code: q.code) { return x } else { notFound "not_found" }
     }
-    queryHandler GetSku(name: string): Sku {
-      if let x = Sku.findBy(name: name) { return x } else { notFound "not_found" }
+    query GetSku { name: string }
+    queryHandler GetSku(q: GetSku): Sku {
+      if let x = Sku.findBy(name: q.name) { return x } else { notFound "not_found" }
     }
   }
 `;
@@ -45,14 +47,16 @@ describe("typescript generator — single-result read hydrates in place", () => 
     // off the same rows (mirroring the array branch).
     expect(warehouses).toContain("const warehouseIds = warehouseRows.map((row) => row.id);");
     expect(warehouses).toMatch(
-      /const result = storedRow\(Warehouse\._rehydrate\(\{[\s\S]*warehouseRows\[0\]!/,
+      /const result = asLoaded\(this\.#work, Warehouse\._rehydrate\(\{[\s\S]*warehouseRows\[0\]!/,
     );
     expect(warehouses).toContain('find: "findByCode", rows: 1');
 
     // A child-less aggregate becomes a single query (no `skuIds` / bulk-load).
     const skus = method(files.get("inventory/sku.repository.ts")!, "findByName");
     expect(skus).not.toContain("await this.findById(");
-    expect(skus).toMatch(/const result = storedRow\(Sku\._rehydrate\(\{[\s\S]*skuRows\[0\]!/);
+    expect(skus).toMatch(
+      /const result = asLoaded\(this\.#work, Sku\._rehydrate\(\{[\s\S]*skuRows\[0\]!/,
+    );
     expect(skus).not.toContain("const skuIds");
   });
 });

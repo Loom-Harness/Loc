@@ -191,8 +191,10 @@ function buildModel(opts: {
       const agg = bc.aggregates.find((a) => a.name === aggregate.name);
       return agg ? createWireInvariants(bc.payloads, agg) : [];
     },
-    isErrorRecord: (home, name) =>
-      bcOf(home).payloads.some((p) => p.name === name && p.kind === "error"),
+    isErrorRecord: (_home, name) =>
+      // A root-level `error` belongs to whichever context returns it.
+      !aggregates.has(name) &&
+      contexts.some((c) => c.payloads.some((p) => p.name === name && p.kind === "error")),
     modelTextOwner: (typeName, home) => modelTextContextOf(typeName, home && bcOf(home), contexts),
     formSpecEnv: (home) =>
       formSpecEnvOf(home, (name) => aggregates.get(name)?.agg.display === true, bcByAggregate),

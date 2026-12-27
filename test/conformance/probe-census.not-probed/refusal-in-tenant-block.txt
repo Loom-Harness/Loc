@@ -1,0 +1,4 @@
+d: concurrency on GET /api/orgs/{id} :: no claim values satisfy currentUser.tenantId == "root"
+d: requires on POST /api/orgs :: no claim values satisfy currentUser.tenantId == "root"
+d: tenancy-floor on GET /api/orgs :: no claim values satisfy currentUser.tenantId == "root"
+d: tenancy-floor on GET /api/orgs/{id} :: no claim values satisfy currentUser.tenantId == "root"

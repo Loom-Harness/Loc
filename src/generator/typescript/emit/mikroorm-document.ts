@@ -24,7 +24,7 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
-import { markedWrites, saveOpening, storedRowType } from "../marked-rows.js";
+import { removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import { renderTsType } from "../render-expr.js";
 import {
@@ -46,7 +46,6 @@ import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js"
 import {
   applySavedVersion,
   rowGone,
-  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -103,8 +102,8 @@ export function renderMikroDocumentRepository(
   // (the blob copy lags a write), matching the drizzle document path.
   const fromDocOf = (rowVar: string): string =>
     versioned
-      ? `${N.stem(agg.name)}FromDoc(${rowVar}.data as ${docType(agg.name)}, ${rowVar}.${ROW_VERSION_FIELD})`
-      : `${N.stem(agg.name)}FromDoc(${rowVar}.data as ${docType(agg.name)})`;
+      ? `${N.stem(agg.name)}FromDoc(this.#work, ${rowVar}.data as ${docType(agg.name)}, ${rowVar}.${ROW_VERSION_FIELD})`
+      : `${N.stem(agg.name)}FromDoc(this.#work, ${rowVar}.data as ${docType(agg.name)})`;
   // In-app capability predicate over a rehydrated aggregate (soft-delete /
   // tenancy).  On `shape: document` the filter CANNOT be pushed into the query
   // — the row is one opaque jsonb blob — so it is evaluated over the
@@ -183,7 +182,7 @@ export function renderMikroDocumentRepository(
         `  async ${f.name}(${pagedAll}): Promise<${pagedReturnType(storedRowType(agg, ctx))}> {`,
         ...loadLines,
         `    const ${L.matched} = ${pred ? `${allExpr}.filter(${pred})` : allExpr};`,
-        ...inMemoryPagedTailLines(agg, L, f),
+        ...inMemoryPagedTailLines(agg, storedRowType(agg, ctx), L, f),
         `  }`,
       );
     }
@@ -216,7 +215,7 @@ export function renderMikroDocumentRepository(
     : deletesByRowVersion(agg)
       ? lines(...mikroRowVersionDeleteMethod(agg, { idType: idVar, row, cleanup: [] }))
       : lines(
-          `  async delete(id: ${idVar}): Promise<void> {`,
+          `  async #delete(id: ${idVar}): Promise<void> {`,
           ...queryLines([`    await em.nativeDelete(${row}, { id: id as string });`]),
           `  }`,
         );
@@ -246,8 +245,7 @@ export function renderMikroDocumentRepository(
   const saveLines = versioned
     ? [
         `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
-        `    const existing = await em.findOne(${row}, { id: aggregate.id as string });`,
-        `    if (existing === null && !${T.isStored}(aggregate)) {`,
+        `    if (isNew) {`,
         `      await em.insert(${row}, { id: aggregate.id as string, ${docData}, ${ROW_VERSION_FIELD}: 1 });`,
         savedVersionOnInsert("      "),
         `    } else {`,
@@ -257,10 +255,10 @@ export function renderMikroDocumentRepository(
         `    }`,
       ]
     : [
-        `    const existing = await em.findOne(${row}, { id: aggregate.id as string });`,
-        `    if (existing === null && !${T.isStored}(aggregate)) {`,
+        `    if (isNew) {`,
         `      await em.insert(${row}, { id: aggregate.id as string, ${docData}, ${ROW_VERSION_FIELD}: 1 });`,
         `    } else {`,
+        `      const existing = await em.findOne(${row}, { id: aggregate.id as string });`,
         `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string }, { ${updateData}, ${ROW_VERSION_FIELD}: (existing?.${ROW_VERSION_FIELD} ?? 0) + 1 });`,
         rowGone("      ", "affected === 0", agg.name),
         `    }`,
@@ -315,13 +313,12 @@ export function renderMikroDocumentRepository(
       ...saveLines,
     ]),
     versioned && applySavedVersion("    "),
-    rowSaved("    "),
     `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     `  }`,
     deleteMethod ? "" : null,
     deleteMethod || null,
     "",
-    markedWrites(agg, ctx),
+    removeMethod(agg, ctx),
     ...findMethods.flatMap((m) => ["", m]),
     ...runMethods.flatMap((m) => ["", m]),
     "",

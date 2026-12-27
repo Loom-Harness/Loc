@@ -9,6 +9,7 @@ import { unfoldMacro } from "../../src/language/lsp/unfold-macro.js";
 import { printStructural } from "../../src/language/print/index.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/index.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 const system = (ui: string) =>
   bindUiApis(`
@@ -62,7 +63,7 @@ describe("has home", () => {
   });
 
   it("writes the same page after `pages` is unfolded", async () => {
-    const src = system("ui Web has pages(of: [SalesApi]), home { framework: react }");
+    const src = asRoot(system("ui Web has pages(of: [SalesApi]), home { framework: react }"));
     const { doc, ui, home } = await parsed(
       "ui Web has pages(of: [SalesApi]), home { framework: react }",
     ).then((r) => ({ ...r, doc: r.ui.$cstNode!.root.astNode.$document! }));
@@ -104,16 +105,12 @@ describe("has home", () => {
     expect(some.names).toContain("WorkflowsIndex");
   });
 
-  it("keeps the author's own page at `/`, and adds no second Home beside `scaffold`", async () => {
+  it("keeps the author's own page at `/`", async () => {
     const own = await parsed(`ui Web has pages(of: [SalesApi]), home {
     framework: react
     page Start { route: "/" body: Heading { "Start" } }
   }`);
     expect(own.home).toEqual([]);
-    const both = await parsed(
-      "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]), home { framework: react }",
-    );
-    expect(both.home).toHaveLength(1);
   });
 });
 
@@ -136,7 +133,7 @@ describe("has home, and the scaffolded frame", () => {
 
   it("lists the workflows index `home` writes", async () => {
     const { ui, names } = await parsed(
-      "ui Web has scaffoldWorkflow(of: Dispatch, api: [SalesApi]), pages(of: [SalesApi]), home { framework: react }",
+      "ui Web has pages(of: [SalesApi]), home { framework: react }",
     );
     expect(names).toContain("WorkflowsIndex");
     expect(frameOf(ui)).toContain("NavLink { WorkflowsIndex()");

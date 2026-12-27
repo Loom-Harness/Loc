@@ -26,6 +26,7 @@ export const segments = [
   "guard",
   "default",
   "field",
+  "with",
 ] as const;
 
 type BrokerMask = {
@@ -43,12 +44,10 @@ export const messages = {
     "auth block requires a `user { … }` block to define the identity shape.",
   "loom.auth-unknown-provider": (p: { provider: unknown; knownProviders: unknown }) =>
     `unknown auth provider '${p.provider}'.  Known providers: ${p.knownProviders} (or omit \`provider:\` and supply a raw \`oidc { issuer }\`).`,
-  "loom.auth-missing-issuer": (p: { selfHosted: unknown; provider: unknown }) =>
-    p.selfHosted
-      ? `provider '${p.provider}' is self-hosted and requires an \`oidc { issuer: … }\` block.`
-      : 'oidc requires an `issuer` (env-bound).  Add an `oidc { issuer: env("OIDC_ISSUER") }` block.',
+  "loom.auth-missing-issuer":
+    "`auth` names no `provider:` and no issuer. Write `auth { provider: keycloak }`, which reads the issuer, client and audience from OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_AUDIENCE, or add `issuer:` to the `oidc { … }` block.",
   "loom.auth-missing-client-id":
-    'oidc requires a `clientId` (env-bound).  Add `clientId: env("OIDC_CLIENT_ID")` to the `oidc { … }` block.',
+    "`auth` names no `provider:` and no client. Write `provider: keycloak`, which reads the client from OIDC_CLIENT_ID, or add `clientId:` to the `oidc { … }` block.",
   "loom.auth-unknown-claim-field": (p: { field: unknown }) =>
     `claim mapping targets unknown user field '${p.field}'.`,
   "loom.auth-oidc-no-audience":
@@ -268,6 +267,19 @@ export const messages = {
     `denyByDefault: extern ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add it to the header, \`extern requires <expr>;\` (use \`requires true\` to allow anonymous access); the generated wrapper checks it before your implementation runs.`,
   // `AuditEntry` is the record a history read answers; it stands only where a
   // query handler returns that read.
+  "loom.audit-store-persistence-unsupported": (p: {
+    deployable: unknown;
+    persistence: unknown;
+    name: unknown;
+    first: unknown;
+    second: unknown;
+    table: unknown;
+  }) =>
+    `deployable '${p.deployable}': contexts '${p.first}' and '${p.second}' each keep the built-in ` +
+    `'${p.name}' in a table '${p.table}' of their own schema, but 'persistence: ${p.persistence}' ` +
+    `names tables without it, so one context would read and write the other's rows. Use ` +
+    `'${p.name}' in only one of them, host the contexts on separate deployables, or use the ` +
+    `platform's default persistence.`,
   "loom.audit-entry-position": (p: { position: unknown; positions: unknown }) =>
     `\`AuditEntry\` is written as ${p.position}, but it is the record a history read answers (\`<Aggregate>.history(id)\`), so it stands only as ${p.positions}.  Return the read from a queryHandler declared \`: AuditEntry paged\`.`,
   "loom.audit-entry-position#unaudited": (p: { handler: unknown; context: unknown }) =>
@@ -301,6 +313,9 @@ export const messages = {
     `no request-scoped ${p.principalNoun} to evaluate it against, so the gate is emitted as an ` +
     `unbound identifier and the generated project does not compile. Add 'auth: required' (and a ` +
     `system 'user {}' block), or drop the principal reference from the gate.`,
+  "loom.guard-principal-without-auth#body": (p: { dep: unknown; body: unknown }) =>
+    `'${p.body}' reads currentUser, but deployable '${p.dep}' has no auth, so its requests carry ` +
+    `no caller to read. Add 'auth: required' (and a system 'user {}' block), or drop the read.`,
   "loom.field-mask-principal-without-auth": (p: {
     dep: unknown;
     family: unknown;
@@ -353,6 +368,9 @@ export const messages = {
     `system '${p.name}': user block declares field '${p.fName}', but that name is reserved for the ` +
     `built-in system principal (\`currentUser.isSystem\`, and \`causedBy\` — the originating user an ` +
     `event reactor records for audit).  Rename the claim.`,
+  "loom.user-reserved-field#operating-tenant": (p: { name: unknown; fName: unknown }) =>
+    `system '${p.name}': user block declares field '${p.fName}', but in a system with tenancy that ` +
+    `name is reserved for the tenant a request operates in (\`currentTenant\`).  Rename the claim.`,
   "loom.auth-no-user-block": (p: { name: unknown; sysName: unknown }) =>
     `deployable '${p.name}' has 'auth: required' but system '${p.sysName}' declares no 'user { ... }' block. ` +
     `Add a system-level user block describing the JWT claim shape (e.g. 'user { id: string, role: string }').`,
@@ -546,4 +564,34 @@ export const messages = {
     `identity, and lets the caller forge any role, permission or tenant through the ` +
     `${RUNTIME_HEADERS.devClaims} header; default-deny enforcement is not checked.  Declare an ` +
     `\`auth { oidc { … } }\` block, or replace the stub with your own verifier, before deploying.`,
+  "loom.with-provider#current-user": (_p: Record<string, never>) =>
+    "`with currentUser = …` takes `cause` (the user whose request raised the event) or a service " +
+    "principal the system declares (`user Janitor { role: janitor }`).",
+  "loom.with-provider#unknown": (p: { provider: unknown }) =>
+    `\`with ${p.provider} = …\`: only \`currentTenant\` and \`currentUser\` can be ` +
+    "reconfigured by `with`.",
+  "loom.with-placement": (p: { owner: unknown }) =>
+    `\`with currentTenant = …\` is written in a workflow or handler body, or around ` +
+    `the emits of an aggregate operation; this one is in ${p.owner}.`,
+  "loom.with-operation#body": (p: { owner: unknown }) =>
+    `\`with currentTenant = …\` in ${p.owner} holds only \`emit\` statements: an ` +
+    "operation reads and writes its own row, so raising events in the named tenant is all the block " +
+    "does there.  Move the statement out of the block, or do the work in a workflow or handler.",
+  "loom.with-operation#event-log": (p: { aggregate: unknown; op: unknown }) =>
+    `operation '${p.aggregate}.${p.op}' raises an event in another tenant, but '${p.aggregate}' is ` +
+    "event-sourced: its events are its own stream's.  Raise the event from a workflow or handler.",
+  "loom.with-operation#persistence": (p: { aggregate: unknown; op: unknown; why: unknown }) =>
+    `operation '${p.aggregate}.${p.op}' raises an event in another tenant, which the save of ` +
+    `'${p.aggregate}' checks and tags only on the relational drizzle save; ${p.why}.  Raise the ` +
+    "event from a workflow or handler.",
+  "loom.with-tenant-without-tenancy": (p: { system: unknown }) =>
+    `\`with currentTenant = …\` in system '${p.system}', which declares no tenancy: ` +
+    "there is no tenant to run in.",
+  "loom.with-tenant-value": (p: { got: unknown }) =>
+    `\`with currentTenant = …\` takes a tenant id (the registry's id, or the string claim ` +
+    `a registry row's \`id\` carries), not ${p.got}.`,
+  "loom.with-tenant-override": (p: { body: unknown }) =>
+    `\`with currentTenant = …\` in ${p.body}: the frame already has a tenant, and the block ` +
+    "replaces it.  An explicit, audited escape hatch (every entry writes a `tenant-override` line " +
+    "naming provider, value, site and `causedBy`).",
 } satisfies Record<string, MessageEntry>;

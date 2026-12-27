@@ -552,27 +552,24 @@
       "seq": 44,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 45,
-      "method": "POST",
-      "path": "/api/accts/{id}/close",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Acct {id} not found",
-        "instance": "/api/accts/{id}/close",
-        "params": {
-          "type": "Prod.Acct"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "tenantId": "<volatile:key>"
       }
     },
     {
@@ -611,6 +608,23 @@
     },
     {
       "seq": 48,
+      "method": "POST",
+      "path": "/api/accts/{id}/close",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Acct {id} not found",
+        "instance": "/api/accts/{id}/close",
+        "params": {
+          "type": "Prod.Acct"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
       "method": "POST",
       "path": "/api/orders/{id}/around",
       "status": 422,

@@ -2,9 +2,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { validate, validateDocuments } from "../../../src/api/index.js";
+import { validateDocuments } from "../../../src/api/index.js";
 import { loadDocuments } from "../../../src/cli/project.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
+import { validate } from "../../_helpers/versioned.js";
 
 // A `ui` calls on an aggregate only what its api serves.  `create`, `update`
 // and `delete` exist only where the aggregate declares them, whichever way the
@@ -107,7 +108,8 @@ system S { ui W { ${ui} } }
 ${more}`);
   const handler = `subdomain E { context X has handlers {
   aggregate Log has crud { n: int }
-  commandHandler H(n: int): int { Shade.bogus(n)  let l = Log.create(n: n)  return 1 }
+  command H { n: int }
+  commandHandler H(cmd: H): int { Shade.bogus(cmd.n)  let l = Log.create(n: cmd.n)  return 1 }
 } }`;
 
   it.each([

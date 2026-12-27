@@ -10,7 +10,7 @@ import { diagText } from "../../_helpers/diagnostics.js";
 // — a regression to the old fixed-order sequence would fail here.
 
 async function parse(src: string): Promise<{ model: Model; errors: string[] }> {
-  const { parseHelper } = await import("langium/test");
+  const { parseHelper } = await import("../../_helpers/versioned.js");
   const services = createDddServices(NodeFileSystem);
   const helper = parseHelper(services.Ddd);
   const doc = await helper(src, { validation: true });
@@ -76,7 +76,7 @@ describe("deployable field order-independence", () => {
           aggregate Thing is optimisticallyConcurrent, has crud { title: string }
         } }
         api CoreApi has routes(of: Core)
-        ui WebApp has scaffold(subdomains: [Core], api: [CoreApi]) { }
+        ui WebApp has pages(of: [CoreApi]), home { }
         storage primary { type: postgres }
         resource cState { for: C, kind: state, use: primary }
 
@@ -92,7 +92,7 @@ describe("deployable field order-independence", () => {
           targets: api,
           ui: WebApp { CoreApi: api },
           port: 3001,
-          design: mantine
+          design: shadcn
         }
       }
     `);

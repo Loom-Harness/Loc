@@ -19,10 +19,11 @@ system O {
     context C has handlers {
       error Nope { why: string }
       aggregate Req is optimisticallyConcurrent, has crud { note: string  operation touch(n: string) { note := n } }
-      commandHandler Touch(rid: Req id, n: string): Req or Nope { let a = Req.get(rid)  a.touch(n)  return a }
+      command Touch { rid: Req id  n: string }
+      commandHandler Touch(cmd: Touch): Req or Nope { let a = Req.get(cmd.rid)  a.touch(cmd.n)  return a }
     }
   }
-  api A has routes(of: S) { route POST "/touch/{rid}" -> C.Touch }
+  api A has routes(of: S) { route POST "/touch/{rid}" send C.Touch }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg${shape ? `, shape: { Req: ${shape} }` : ""} }
   deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 4000 }
@@ -36,9 +37,9 @@ async function fileOf(platform: string, shape: string, suffix: string): Promise<
   return hit![1];
 }
 
-/** The `save(...)` method body of a TS repository (up to the next method). */
+/** The body `save(...)` and `insert(...)` of a TS repository share (up to the next method). */
 function tsSave(repo: string): string {
-  const start = repo.indexOf("  async save(");
+  const start = repo.indexOf("  async #write(");
   expect(start).toBeGreaterThanOrEqual(0);
   const end = repo.indexOf("\n  async ", start + 1);
   return repo.slice(start, end === -1 ? undefined : end);

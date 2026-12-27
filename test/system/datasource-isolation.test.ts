@@ -151,14 +151,14 @@ describe("resource isolationLevel — end-to-end emit", () => {
           }
         }
         api CApi has routes(of: M)
-        ui Admin has scaffold(subdomains: [M], api: [CApi]) { }
+        ui Admin { page Home { route: "/" body: Heading { "Admin" } } }
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg, isolationLevel: repeatableRead
         }
         deployable phoenixApp {
           platform: elixir design: coreComponents, contexts: [C], dataSources: [cState],
-          serves: CApi, ui: Admin { CApi: phoenixApp }, port: 4000
+          serves: CApi, ui: Admin, port: 4000
         }
       }
     `);
@@ -199,14 +199,14 @@ describe("resource isolationLevel — end-to-end emit", () => {
           }
         }
         api CApi has routes(of: M)
-        ui Admin has scaffold(subdomains: [M], api: [CApi]) { }
+        ui Admin { page Home { route: "/" body: Heading { "Admin" } } }
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg
         }
         deployable phoenixApp {
           platform: elixir design: coreComponents, contexts: [C], dataSources: [cState],
-          serves: CApi, ui: Admin { CApi: phoenixApp }, port: 4000
+          serves: CApi, ui: Admin, port: 4000
         }
       }
     `);
@@ -259,27 +259,26 @@ describe("resource isolationLevel — end-to-end emit", () => {
 
   it("node (drizzle) transactional workflow picks up the dataSource's isolationLevel", async () => {
     const body = await nodeWorkflows(nodeModel("node", "bumpCredit transactional"));
-    expect(body).toMatch(
-      /db\.transaction\(async \(tx\) => \{[\s\S]*\}, \{ isolationLevel: "serializable" \}\)/,
-    );
+    expect(body).toMatch(/work\.transaction\(async \(work\) => \{[\s\S]*\}, "serializable"\)/);
   });
 
   it("node (mikroorm) transactional workflow picks up the dataSource's isolationLevel", async () => {
     const body = await nodeWorkflows(
       nodeModel("node { persistence: mikroorm }", "bumpCredit transactional"),
     );
-    expect(body).toMatch(/\{ isolationLevel: IsolationLevel\.SERIALIZABLE \}/);
+    expect(body).toMatch(/\}, "serializable"\)/);
   });
 
   it("node workflow's explicit isolation overrides the dataSource default", async () => {
     const body = await nodeWorkflows(nodeModel("node", "bumpCredit transactional(repeatableRead)"));
-    expect(body).toMatch(/\{ isolationLevel: "repeatable read" \}/);
-    expect(body).not.toMatch(/isolationLevel: "serializable"/);
+    expect(body).toMatch(/\}, "repeatable read"\)/);
+    expect(body).not.toMatch(/"serializable"/);
   });
 
   it("node non-transactional workflow ignores the dataSource isolationLevel", async () => {
     const body = await nodeWorkflows(nodeModel("node", "bumpCredit"));
-    expect(body).not.toMatch(/isolationLevel/);
+    expect(body).toMatch(/work\.transaction\(/);
+    expect(body).not.toMatch(/"serializable"/);
   });
 
   // One rule on every backend: the dataSource default applies only to a

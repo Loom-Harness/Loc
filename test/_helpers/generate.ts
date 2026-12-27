@@ -8,6 +8,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { assertLoomModelVerifies } from "../../src/ir/verify/verify-ir.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { BACKEND_PINS as HONO_PINS } from "../../src/platform/hono/v5/pins.js";
+import { partitionGiveUps } from "../../src/system/give-up-report.js";
 import {
   type GenerateSystemOptions,
   generateSystems,
@@ -75,7 +76,7 @@ function assertModelVerifies(model: Model, context = ".ddd fixture"): void {
  * the orchestrator would have done with it.  A test asserting on that output is
  * asserting on output that does not exist in the product.
  */
-async function assertGeneratable(source: string): Promise<Model> {
+async function assertGeneratable(source: string, admit: readonly string[] = []): Promise<Model> {
   const { model, doc } = await parseString(source);
   const syntaxErrors = doc.parseResult.parserErrors;
   if (syntaxErrors.length) {
@@ -85,7 +86,9 @@ async function assertGeneratable(source: string): Promise<Model> {
         syntaxErrors.map((e) => `  ${e.message}`).join("\n"),
     );
   }
-  const astErrors = extractErrors(doc.diagnostics ?? []);
+  const astErrors = extractErrors(
+    (doc.diagnostics ?? []).filter((d) => !admit.includes(String(d.code))),
+  );
   if (astErrors.length) {
     throw new Error(
       `.ddd fixture has ${astErrors.length} AST-validation error(s) (phase ④) — ` +
@@ -144,8 +147,26 @@ export async function generateSystemFiles(
   source: string,
   options: GenerateSystemOptions = {},
 ): Promise<Map<string, string>> {
-  return withHatchStubs(
-    generateSystems(await assertGeneratable(source), withOverrides(source, options)),
+  const emission = generateSystems(await assertGeneratable(source), withOverrides(source, options));
+  assertRendered(emission);
+  return withHatchStubs(emission);
+}
+
+/** What `ddd generate system` reports about the pages of an accepted model. */
+export async function pageReports(source: string): Promise<ReturnType<typeof partitionGiveUps>> {
+  const emission = generateSystems(await assertGeneratable(source), withOverrides(source, {}));
+  return partitionGiveUps(emission.giveUps);
+}
+
+/** `ddd generate system` writes nothing when a page of a live ui is incomplete,
+ *  so a test asserts on such output through {@link generateSystemFilesUnchecked}.
+ *  A frozen ui's page errors stay: its output is locked as it is. */
+function assertRendered(emission: SystemEmission): void {
+  const errors = partitionGiveUps(emission.giveUps).errors.filter((e) => e.live);
+  if (errors.length === 0) return;
+  throw new Error(
+    `.ddd fixture has ${errors.length} page error(s) — \`ddd generate system\` refuses it:\n` +
+      errors.map((e) => `  ${e.code} ${e.path}:${e.line}: ${e.text}`).join("\n"),
   );
 }
 
@@ -159,8 +180,29 @@ export async function generateSystemFilesAndLoom(
   // `generateSystems` is exactly this lowering and then the emission.
   const loom = enrichLoomModel(lowerModel(model));
   const { generateSystemsFromLoom } = await import("../../src/system/index.js");
-  return { files: withHatchStubs(generateSystemsFromLoom(loom, withOverrides(source, {}))), loom };
+  const emission = generateSystemsFromLoom(loom, withOverrides(source, {}));
+  assertRendered(emission);
+  return { files: withHatchStubs(emission), loom };
 }
+
+/** The files and the enriched model of a system with a `platform: gateway`.
+ *  Version 1 refuses the gateway and keeps its emitters, so the refusal is the
+ *  one error such a model may have. */
+export async function generateGatewayFilesAndLoom(
+  source: string,
+  options: GenerateSystemOptions = {},
+): Promise<{ files: Map<string, string>; loom: EnrichedLoomModel }> {
+  const model = await assertGeneratable(source, ["loom.gateway-after-v1"]);
+  return {
+    files: withHatchStubs(generateSystems(model, withOverrides(source, options))),
+    loom: enrichLoomModel(lowerModel(model)),
+  };
+}
+
+export const generateGatewayFiles = async (
+  source: string,
+  options: GenerateSystemOptions = {},
+): Promise<Map<string, string>> => (await generateGatewayFilesAndLoom(source, options)).files;
 
 /** {@link generateSystemFiles}, with every python deployable also listed under
  *  the flat-layout paths the context-first tree replaced (see
@@ -382,6 +424,16 @@ export async function generateSystemFilesFromLoom(
   options: GenerateSystemOptions = {},
   context = "loaded model",
 ): Promise<Map<string, string>> {
+  return withHatchStubs(await emissionFromLoom(loom, options, context));
+}
+
+/** `generateSystemFilesFromLoom`, with the hatch files kept apart from the
+ *  generated ones. */
+export async function emissionFromLoom(
+  loom: EnrichedLoomModel,
+  options: GenerateSystemOptions = {},
+  context = "loaded model",
+): Promise<SystemEmission> {
   // Phases ⑤/⑥ then ⑦ — the same order, and the same two calls, the
   // single-source path makes in `assertGeneratable`.
   assertLoomModelVerifies(loom, context);
@@ -393,7 +445,7 @@ export async function generateSystemFilesFromLoom(
     );
   }
   const { generateSystemsFromLoom } = await import("../../src/system/index.js");
-  return withHatchStubs(generateSystemsFromLoom(loom, options));
+  return generateSystemsFromLoom(loom, options);
 }
 
 /** A whole `language Name { term X { … } … }` block. */
@@ -418,6 +470,9 @@ export async function generateBackendFiles(
   platform: "node" | "dotnet",
   options: GenerateSystemOptions = {},
 ): Promise<Map<string, string>> {
+  // The contexts are spliced into a system, so a fixture file's own `version`
+  // line goes; its line stays, blank.
+  contexts = contexts.replace(/^version \d+[ \t]*$/m, "");
   // A leading `user { … }` block is the system's principal: hoisted out of
   // the subdomain the contexts are spliced into.
   const userBlock = /^\s*user\s*\{[^{}]*\}/.exec(contexts)?.[0];

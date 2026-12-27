@@ -1,3 +1,5 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { resolveToSource } from "../../src/ir/types/origin.js";
 import { toOriginRef, type WireOriginRef, type WireSourceRef } from "../../src/trace/resolve.js";
@@ -5,6 +7,7 @@ import { dotnetHas } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles, generateSystemFilesWithSourceText } from "../_helpers/generate.js";
 import { javaPath as locateJava } from "../_helpers/java-layout.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // Round-trip test for the `--sourcemap` artifact (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/source-map-debug-kickoff.md
@@ -39,9 +42,9 @@ const AGGREGATE_NAMES = ["Order", "Product"];
 // One module, two aggregates (fields + operations), a valueobject, and an
 // event — one model, generated once per backend platform (a context belongs to
 // exactly one deployable) so the fan-out slices can reuse this fixture
-// unmodified.  The Phoenix deployable also mounts a scaffolded ui, so its pages
-// carry a `macro` origin (the case the fan-out slices need to prove alongside
-// the `source` case).  Every variant shares HEAD, so a span inside it is the
+// unmodified.  The React deployable mounts a ui the page macros wrote, so its
+// pages carry a `macro` origin beside the `source` case; the Phoenix one mounts
+// a static page.  Every variant shares HEAD, so a span inside it is the
 // same offset in each.
 const HEAD = `
 system SourceMapDemo {
@@ -149,7 +152,8 @@ system SourceMapDemo {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   api SalesApi has routes(of: Sales)
-  ui SalesUi has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  ui SalesUi has pages(of: [SalesApi]), home { }
+  ui PhoenixUi { page Home { route: "/" body: Text { "Orders" } } }
 `;
 
 type Backend = "node" | "dotnet" | "python" | "java" | "elixir";
@@ -160,7 +164,7 @@ const BACKENDS: readonly Backend[] = ["node", "dotnet", "python", "java", "elixi
 const DEPLOYABLES: Record<Backend, string> = {
   node: [
     "  deployable honoApi  { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }",
-    "  deployable reactApp { platform: web design: mantine targets: honoApi ui: SalesUi { SalesApi: honoApi } port: 3001 }",
+    "  deployable reactApp { platform: web design: shadcn targets: honoApi ui: SalesUi { SalesApi: honoApi } port: 3001 }",
   ].join("\n"),
   dotnet:
     "  deployable dotnetApi { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }",
@@ -168,10 +172,10 @@ const DEPLOYABLES: Record<Backend, string> = {
     "  deployable pythonApi { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 }",
   java: "  deployable javaApi { platform: java contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8081 }",
   elixir:
-    "  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi { SalesApi: phoenixApi } serves: SalesApi port: 4000 }",
+    "  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: PhoenixUi serves: SalesApi port: 4000 }",
 };
 
-const sourceOn = (platform: Backend): string => `${HEAD}\n${DEPLOYABLES[platform]}\n}\n`;
+const sourceOn = (platform: Backend): string => asRoot(`${HEAD}\n${DEPLOYABLES[platform]}\n}\n`);
 
 /** The node variant — the one every node- and React-only assertion reads. */
 const SOURCE = withPlurals(sourceOn("node"));
@@ -394,6 +398,40 @@ describe("debug/sourcemap.json", () => {
   // > 0` (Product.discontinue, the ONLY precondition in this fixture) are
   // the two new kinds this test proves land a real targetCol region —
   // recomputed straight from the emitted content, the #1744 pattern.
+  // An imported name is written as a marker and spelled once the module is whole,
+  // so a column measured before that points past its expression.
+  it("targetCol covers one whole expression after an imported name on the node backend", async () => {
+    const cut: string[] = [];
+    let after = 0;
+    for (const fixture of ["document", "audited"]) {
+      const source = fs
+        .readFileSync(path.resolve(__dirname, `../fixtures/corpus/${fixture}.ddd`), "utf8")
+        .replaceAll("__PLATFORM__", "node");
+      const files = await generateSystemFiles(source, { sourcemap: true });
+      const map = JSON.parse(files.get("debug/sourcemap.json")!);
+      for (const [file, regions] of Object.entries<
+        { target: [number, number]; targetCol?: [number, number] }[]
+      >(map.files)) {
+        const rows = files.get(file)!.split("\n");
+        for (const { target, targetCol } of regions) {
+          if (!targetCol) continue;
+          const row = rows[target[0] - 1]!;
+          const text = row.slice(targetCol[0] - 1, targetCol[1] - 1);
+          if (/\b(Ids|DomainError)\./.test(row)) after++;
+          const count = (ch: string): number => text.split(ch).length;
+          const whole =
+            text.length === targetCol[1] - targetCol[0] &&
+            /^[^\s),;.\]]/.test(text) &&
+            count("(") === count(")") &&
+            count("{") === count("}");
+          if (!whole) cut.push(`${file}:${target[0]} [${targetCol}] ${text}`);
+        }
+      }
+    }
+    expect(after, "no region stands on a line with an imported name").toBeGreaterThan(3);
+    expect(cut).toEqual([]);
+  });
+
   it("carries targetCol on an emit field expr and a precondition predicate (M17 slice 4 widening)", async () => {
     const files = await generateSystemFiles(withPlurals(SOURCE), { sourcemap: true });
     const raw = files.get("debug/sourcemap.json")!;

@@ -3,6 +3,7 @@
 // can pull them from a single import.
 
 export { checkIconOnlyButtonName, checkImageAltText, checkThemeContrast } from "./a11y.js";
+export { checkApiRoutes } from "./api-routes.js";
 export { checkAuthBlock } from "./auth.js";
 export { checkBindingLayout } from "./binding-layout.js";
 export { checkBlockKeys } from "./block-keys.js";
@@ -15,6 +16,7 @@ export {
   checkFactoryCreateFieldTypes,
   checkFileUploadBinding,
   checkRecordTypeCalls,
+  checkTableKeys,
   checkUnpagedTables,
 } from "./builder-call.js";
 export { checkBypassPlacement } from "./bypass-placement.js";
@@ -35,6 +37,7 @@ export {
   checkDeployableServes,
   checkDeployableUiCompose,
 } from "./deployable.js";
+export { checkDuplicateSiblings } from "./duplicate-siblings.js";
 export { checkDuplicateNames } from "./duplicates.js";
 export { checkEventStreamNames } from "./event-stream.js";
 export { checkFailStatements } from "./fail-statement.js";
@@ -44,6 +47,7 @@ export {
   checkSubscriptionNameClashes,
 } from "./foreign-names.js";
 export { checkFrames } from "./frame.js";
+export { checkAppsPrimitive } from "./gateway.js";
 export { checkGenericCarriers, checkSelfType } from "./generics.js";
 export { checkHandlerBodies } from "./handlers.js";
 export { checkHostedRecords } from "./hosted-records.js";
@@ -66,14 +70,15 @@ export { checkUnknownNameRefs } from "./names.js";
 export { checkNullableReceivers } from "./nullable-receiver.js";
 export { checkIntegerLiteralPrecision } from "./numeric-literals.js";
 export { checkObserveJoinPoints } from "./observe.js";
+export { checkPageElements } from "./page-elements.js";
 export { checkPageLinks } from "./page-link.js";
+export { checkPageRoutes } from "./page-route.js";
 export { checkPayloads } from "./payload.js";
 export { checkPermissionImplies } from "./permissions.js";
 export { checkPolicyFns } from "./policy-fn.js";
 export { checkPortOperationKinds } from "./port.js";
 export { checkPrimitiveTargets } from "./primitive-target.js";
 export { checkForeignInternal, checkPublished } from "./published.js";
-export { checkQueueStatsName } from "./queue-stats.js";
 export { checkRateLimits } from "./rate-limit.js";
 export { checkRemovedForms } from "./removed-forms.js";
 export { checkRemovedScaffold } from "./removed-scaffold.js";

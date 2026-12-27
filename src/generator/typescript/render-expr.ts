@@ -26,7 +26,7 @@ import {
 } from "../_expr/checked-int.js";
 import { nullishOperand } from "../_expr/coalesce.js";
 import { tsCodePointLength } from "../_expr/code-point.js";
-import { jsCollectionRenderers } from "../_expr/js-collection-ops.js";
+import { collectionReceiver, jsCollectionRenderers } from "../_expr/js-collection-ops.js";
 import { jsIntrinsicRenderers } from "../_expr/js-intrinsics.js";
 import { asRegexLiteral } from "../_expr/regex-literal.js";
 import {
@@ -145,8 +145,9 @@ export interface TsRenderContext {
    *  call of another deployable's api (one client module holds them all). */
   clientHelper?: (helper: string, resource: string | undefined) => string;
   /** The aggregates whose rows the code holds read-only (`ReadOnlyRow`).  A list of
-   *  such a row is copied where it is read as a value: whoever takes it is typed for a
-   *  list of its own, and would otherwise share the row's. */
+   *  such a row, as one of a value object or a part anywhere, is copied where it is read
+   *  as a value: whoever takes it is typed for a list of its own, and would otherwise
+   *  share the row's. */
   readOnlyRows?: ReadonlySet<string>;
   /** `thisName` is such a row. */
   readOnlyThis?: boolean;
@@ -157,26 +158,116 @@ export const rowsOf = (ctx: {
   readonly aggregates: readonly { readonly name: string }[];
 }): ReadonlySet<string> => new Set(ctx.aggregates.map((a) => a.name));
 
-/** Whether `e` reads a list off a row held read-only. */
-function readsHeldList(e: ExprIR, ctx: TsRenderContext): boolean {
-  if (e.kind === "member")
-    return (
-      e.memberType.kind === "array" &&
-      e.receiverType.kind === "entity" &&
-      ctx.readOnlyRows?.has(e.receiverType.name) === true
-    );
-  return (
-    e.kind === "ref" &&
-    ctx.readOnlyThis === true &&
-    (e.refKind === "this-prop" || e.refKind === "this-derived") &&
-    e.type?.kind === "array"
-  );
+const listKind = (type: TypeIR | undefined): "list" | "optional" | undefined =>
+  type?.kind === "array"
+    ? "list"
+    : type?.kind === "optional" && type.inner.kind === "array"
+      ? "optional"
+      : undefined;
+/** A member path, which may be written twice. */
+const MEMBER_PATH = /^[\w$]+(?:\??\.[\w$]+)*$/;
+
+/** A copy of an optional list.  On a member path `&&` tests the list itself, so `tsc`
+ *  still narrows it where the model has asked whether it is there; any other expression
+ *  is evaluated once. */
+const copyOf = (text: string, kind: "list" | "optional"): string => {
+  if (kind === "list") return `[...${text}]`;
+  return MEMBER_PATH.test(text)
+    ? `(${text} && [...${text}])`
+    : `((held) => held && [...held])(${text})`;
+};
+
+/** Whether a value of `type` is a date, or a list of them: a JavaScript date can be
+ *  changed in place. */
+export const holdsDates = (type: TypeIR): boolean => {
+  const t = type.kind === "optional" ? type.inner : type;
+  const one = t.kind === "array" ? t.element : t;
+  return one.kind === "primitive" && one.name === "datetime";
+};
+
+/** The type of the dates `e` hands on from where it read them; undefined where it
+ *  computes new ones or holds none. */
+export function datesOf(e: ExprIR): TypeIR | undefined {
+  const value = unparen(e);
+  if (value.kind === "ternary") {
+    const either = datesOf(value.then) ?? datesOf(value.otherwise);
+    // The other branch may be `null`.
+    return either && either.kind !== "optional" ? { kind: "optional", inner: either } : either;
+  }
+  const read =
+    value.kind === "member" ? value.memberType : value.kind === "ref" ? value.type : undefined;
+  return read && holdsDates(read) ? read : undefined;
 }
-const copied = (text: string, e: ExprIR, ctx: TsRenderContext): string =>
-  readsHeldList(e, ctx) ? `[...${text}]` : text;
-/** The receiver of a read or a collection operation: nothing takes the list there. */
-const uncopied = (text: string, receiver: ExprIR, ctx: TsRenderContext): string =>
-  readsHeldList(receiver, ctx) ? text.slice("[...".length, -1) : text;
+
+const copyDates = (text: string, type: TypeIR): string => {
+  if (type.kind !== "optional")
+    return type.kind === "array" ? `${text}.map((at) => new Date(at))` : `new Date(${text})`;
+  return MEMBER_PATH.test(text)
+    ? `(${text} && ${copyDates(text, type.inner)})`
+    : `((held) => held && ${copyDates("held", type.inner)})(${text})`;
+};
+
+/** The value of a field of `type` taken from `text`, which somebody else may hold: a
+ *  list or a date is copied, so neither can change the other's. */
+export function ownValue(text: string, type: TypeIR): string {
+  if (holdsDates(type)) return copyDates(text, type);
+  const kind = listKind(type);
+  return kind === undefined ? text : copyOf(text, kind);
+}
+
+/** `ownValue` for the rendered expression `e`, unless its value is a new one already. */
+export function ownValueOf(text: string, e: ExprIR, type: TypeIR): string {
+  if (holdsDates(type)) {
+    const computed = e.kind === "literal" || e.kind === "binary";
+    return computed ? text : ownValue(text, type);
+  }
+  const fresh =
+    e.kind === "list" ||
+    e.kind === "literal" ||
+    (e.kind === "method-call" && e.isCollectionOp) ||
+    heldList(e, DEFAULT) !== undefined;
+  return fresh ? text : ownValue(text, type);
+}
+
+/** The type of a list only its owner may change: a value object's or a part's. */
+export const readOnlyListType = (rendered: string, type: TypeIR): string =>
+  listKind(type) === undefined ? rendered : `readonly ${rendered}`;
+
+/** The list `e` reads off something it may not change (the caller, a value object, a part, a
+ *  row held read-only): one that is there, or one that may be absent. */
+function heldList(e: ExprIR, ctx: TsRenderContext): "list" | "optional" | undefined {
+  let type: TypeIR | undefined;
+  if (e.kind === "member") {
+    const { receiverType } = e;
+    const from = unparen(e.receiver);
+    const held =
+      (from.kind === "ref" && from.refKind === "current-user") ||
+      receiverType.kind === "valueobject" ||
+      (receiverType.kind === "entity" &&
+        (receiverType.declKind === "part" || ctx.readOnlyRows?.has(receiverType.name)));
+    if (!held) return undefined;
+    type = e.memberType;
+  } else if (e.kind === "ref") {
+    const held =
+      e.refKind === "this-vo-prop" ||
+      (ctx.readOnlyThis && (e.refKind === "this-prop" || e.refKind === "this-derived"));
+    if (!held) return undefined;
+    type = e.type;
+  }
+  return listKind(type);
+}
+function copied(text: string, e: ExprIR, ctx: TsRenderContext): string {
+  const held = heldList(e, ctx);
+  return held === undefined ? text : copyOf(text, held);
+}
+/** An operand nothing keeps: the receiver of a read or a collection operation, a side of
+ *  a comparison. */
+function uncopied(text: string, e: ExprIR, ctx: TsRenderContext): string {
+  const held = heldList(e, ctx);
+  if (held === undefined) return text;
+  const list = text.slice(text.lastIndexOf("[...") + "[...".length);
+  return list.slice(0, held === "list" ? -1 : -2);
+}
 
 const typeName = (ctx: TsRenderContext, type: string): string => ctx.typeName?.(type) ?? type;
 
@@ -235,7 +326,8 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
         op === "!" && isPrincipalIsSystem(unparen(e.operand))
         ? `!${operand.replace(/^\(+/, "").replace(/ === true\)+$/, "")}`
         : tsCheckedInt(`${op}${operand}`, checkedUnaryKind(e)),
-  binary: renderBinary,
+  binary: (left, right, e, ctx) =>
+    renderBinary(uncopied(left, e.left, ctx), uncopied(right, e.right, ctx), e, ctx),
   ternary: (cond, then, otherwise) => `${cond} ? ${then} : ${otherwise}`,
   // JS `??` evaluates the left once and narrows it for tsc.
   coalesce: (left, fallback) => `(${nullishOperand(left)} ?? ${nullishOperand(fallback)})`,
@@ -507,7 +599,7 @@ function renderMethodCall(
   ctx: TsRenderContext,
 ): string {
   if (e.isCollectionOp) {
-    return renderCollectionOp(`(${recv})`, e.member, args, e, ctx);
+    return renderCollectionOp(collectionReceiver(e.member, recv), e.member, args, e, ctx);
   }
   // `string.matches(literal)` lowers as a method-call so the wire-
   // boundary single-field detector can absorb it as a `regex` pattern.

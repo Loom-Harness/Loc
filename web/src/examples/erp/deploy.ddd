@@ -20,12 +20,12 @@ resource ledgerEvents     { for: Ledger,      kind: eventLog, use: primary }
 resource peopleState      { for: People,      kind: state,    use: primary }
 channelSource salesBus { for: SalesEvents, use: bus }
 
-// The React back-office: `has scaffold(...)` generates the full
+// The React back-office: `has pages(of: …)` generates the full
 // list/detail/new/operation/workflow/view page set for every aggregate
-// in the listed subdomains, and the hand-written Dashboard page below is
+// the listed apis route, and the hand-written Dashboard page below is
 // layered on top — custom pages coexist with the scaffolded ones, and
 // both draw on the shared top-level components from ui/components.ddd.
-ui BackOffice has scaffold(subdomains: [Sales, Inventory, Procurement, Crm]) {
+ui BackOffice has pages(of: [SalesApi, InventoryApi, ProcurementApi, CrmApi]), home {
 
   page Dashboard {
     route: "/"
@@ -89,9 +89,9 @@ deployable coreApi {
 deployable webApp {
   platform: web
   targets: coreApi
-  ui: BackOffice
+  ui: BackOffice { SalesApi: coreApi, InventoryApi: coreApi, ProcurementApi: coreApi, CrmApi: coreApi }
   port: 3001
-  design: mantine
+  design: shadcn
 }
 
 // Dedicated .NET service for Finance: EF Core + Mediator, every storage

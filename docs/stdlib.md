@@ -173,6 +173,10 @@ compute the value in an aggregate `derived` or a
 | `max` | `(λ): U?` |
 | `avg` | `(λ?): decimal?` |
 
+`list + item` is no op of this table: it is the one operator on a list, a new
+list with the item at its end.  See
+[Adding an item](language-reference/05-expressions.md#adding-an-item--list--item).
+
 ## Value-object equality
 
 Every value object answers one member it does not declare:
@@ -198,12 +202,14 @@ page expression compare the fields you mean instead.
 
 The names Loom ships as built-in types and declarations are reserved by the
 language: an authored declaration with one of them is refused with
-`loom.parse-error#reserved-name`, so no model can shadow a built-in.
+`loom.parse-error#built-in-name`, so no model can shadow a built-in.
 
 - Built-in types: `File`, `AuditEntry`, `bytes`, `ParseError`.
 - Built-in declarations: `ParseTarget`, `ParseFailure`, `TextParser` (the text parse service, seen by a
-  context that parses text) and `ShareGranteeKind` (`enum { Org, User }`,
-  a share's grantee kind, seen by a context holding an aggregate `has sharing`).
+  context that parses text), `ShareGranteeKind` (`enum { Org, User }`,
+  a share's grantee kind, seen by a context holding an aggregate `has sharing`),
+  `CanResult` (`payload { allowed: bool }`, what a permission query answers) and
+  `QueueStats` (`payload { depth: int, consumers: int }`, what a queue's `stats()` answers).
 - Built-in aggregates: `DeadLetter`, `DeadLetters`, `DeadLetterResponse`, `AuditEntry`, `AuditEntries`, `AuditEntryResponse`, `AuditKind`, `AccessRecord`, `AccessRecords`, `AccessRecordResponse` (each aggregate, its
   repository and its response record; see below).
 - Money: `Money`, `Currency` (see below).
@@ -282,6 +288,8 @@ Seen by a context that declares a durable channel (`retention: log` or `work`); 
 | `occurredAt` | `datetime` | when the event was raised |
 | `deadAt` | `datetime` | when the relay parked it |
 
+Each context that sees it serves its own rows at its own address: a context `Sales` answers `GET /dead_letters/sales` (`listSalesDeadLetters`) and `GET /dead_letters/sales/{id}` (`getSalesDeadLetterById`).
+
 | Operation | Effect |
 |---|---|
 | `retry()` | makes the row deliverable again with a fresh attempt budget; the relay then delivers it as its original origin |
@@ -307,6 +315,8 @@ Seen by a context that names `AuditEntry` or `AuditEntries`; read through `Audit
 | `operatingTenant` | `string?` | the tenant the actor operated in |
 | `correlationId` | `string?` | the request the line was written in, as the logs name it |
 | `at` | `datetime` | when the line was written |
+
+Each context that sees it serves its own rows at its own address: a context `Sales` answers `GET /audit_entries/sales` (`listSalesAuditEntries`) and `GET /audit_entries/sales/{id}` (`getSalesAuditEntryById`).
 
 Its rows live in a table of the context's own (`audit_entries`), written once: every update and delete is refused (`Immutable`, 409).
 
