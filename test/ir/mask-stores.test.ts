@@ -627,3 +627,40 @@ describe("two contexts declaring one event name", () => {
     expect(refused.map((d) => d.source)).toEqual(["Views/View"]);
   });
 });
+
+describe("one event name declared twice with different masks", () => {
+  // The join keeps every mask, whichever declaration comes first: the column
+  // must carry all of them, since the name alone does not say which is meant.
+  const STAFF = "mask unless currentUser.role == staff";
+  it.each([
+    ["the other declaration first", true],
+    ["the named declaration first", false],
+  ])("is refused into a column carrying only the other's: %s", async (_, otherFirst) => {
+    const src = `context Src has handlers {
+        published event Moved { who: Acct id, pay: int ${MASK} }
+        aggregate Acct { n: int  operation go() { emit Moved { who: id, pay: 1 } } }
+      }`;
+    const other = `context Other has handlers {
+        published event Moved { pay: int ${STAFF} }
+      }`;
+    const { model: ast, errors } = await parseString(`system S {
+      roles { hr staff }
+      user { id: guid  role: string }
+      subdomain Core {
+        ${otherFirst ? `${other}\n${src}` : `${src}\n${other}`}
+        context Views has handlers {
+          projection View keyed by who {
+            who: Src.Acct id
+            pay: int ${STAFF}
+            on(e: Src.Moved) by e.who { pay := e.pay }
+          }
+        }
+      }
+      deployable d { platform: node contexts: [Src, Views] serves: none port: 4000 auth: required }
+      deployable o { platform: node contexts: [Other] serves: none port: 4001 auth: required }
+    }`);
+    expect(errors).toEqual([]);
+    const refused = validateLoomModel(toLoomModel(ast)).filter((d) => d.code === "loom.mask-flow");
+    expect(refused.map((d) => d.source)).toEqual(["Views/View.on(Moved)"]);
+  });
+});

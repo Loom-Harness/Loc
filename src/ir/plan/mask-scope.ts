@@ -11,6 +11,7 @@ import type {
   FieldIR,
   FunctionIR,
 } from "../types/loom-ir.js";
+import type { LoweredFieldIR } from "../types/lowered.js";
 import { eventNames, eventsNamed } from "../util/events-named.js";
 import { fieldMask } from "../util/mask-of.js";
 
@@ -39,16 +40,24 @@ type Hides = (f: FieldIR) => ExprIR | undefined;
 /** What hides a declared field, whichever record declares it. */
 const hiddenByDeclaration: Hides = (f) => (f.access === "secret" ? NOBODY : fieldMask(f));
 
-/** What a body reads off an event it names: where two contexts declare the
- *  name, each field as the declaration that hides it most. */
+/** What a body reads off an event it names.  Where the name is declared more
+ *  than once, each field hides what any declaration hides: `secret` if one is,
+ *  else under every mask they declare. */
 function heard(name: string, declarations: readonly EventIR[]): Holder {
-  const fields = new Map<string, FieldIR>();
+  const byField = new Map<string, FieldIR[]>();
   for (const f of declarations.flatMap((e) => e.fields)) {
-    const seen = fields.get(f.name);
-    if (!seen || (seen.access !== "secret" && (f.access === "secret" || !fieldMask(seen))))
-      fields.set(f.name, f);
+    byField.set(f.name, [...(byField.get(f.name) ?? []), f]);
   }
-  return { name, fields: [...fields.values()] };
+  return { name, fields: [...byField.values()].map(joined) };
+}
+
+function joined(same: FieldIR[]): FieldIR {
+  const first = same.find((f) => f.access === "secret") ?? same[0]!;
+  const masks = same.map(fieldMask).filter((m) => m !== undefined);
+  if (first.access === "secret" || masks.length === 0) return first;
+  const maskUnless = conjoinPredicates(masks)!;
+  const hidden = { ...first, maskUnless } satisfies Partial<LoweredFieldIR>;
+  return hidden;
 }
 
 /** The scope of `ctx`'s bodies.  `forOthers` asks for a value somebody else
