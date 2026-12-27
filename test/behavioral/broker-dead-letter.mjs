@@ -77,7 +77,7 @@ async function run(mod) {
     const order = await call("POST", "/api/orders", { gate: gate.id });
     await call("POST", `/api/orders/${order.id}/place`);
     const parked = await until(async () => {
-      const list = await call("GET", "/api/dead_letters");
+      const list = await call("GET", "/api/dead_letters/orders");
       return list.total > 0 ? list : undefined;
     }, 60_000);
     check(
@@ -87,7 +87,7 @@ async function run(mod) {
     );
     check("it has applied nothing", (await call("GET", "/api/entries")).total === 0, {});
     await call("POST", `/api/gates/${gate.id}/flip`);
-    if (parked) await call("POST", `/api/dead_letters/${parked.items[0].id}/retry`);
+    if (parked) await call("POST", `/api/dead_letters/orders/${parked.items[0].id}/retry`);
     await until(async () => (await call("GET", "/api/entries")).total > 0, 15_000);
     await sleep(1500);
     const entries = await call("GET", "/api/entries");
