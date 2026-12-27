@@ -37,6 +37,8 @@ export interface EffectBodyIR {
 
 interface Cx {
   readonly out: EffectIR[];
+  /** The expression is the body's answer, evaluated after the exit saves. */
+  readonly answer?: true;
   readonly resolveAggOp?: AggregateOpResolver;
 }
 
@@ -60,7 +62,7 @@ export function bodyEffects(
   for (const st of body.statements) collectStmtEffects(st, top, cx);
   pushSaves(body.savesAtExit, top, cx);
   if (body.returnValue) {
-    collectExprEffects(body.returnValue, top, cx);
+    collectExprEffects(body.returnValue, top, { ...cx, answer: true });
     cx.out.push({ kind: "return", value: body.returnValue, scope: top });
   }
   return cx.out;
@@ -281,9 +283,9 @@ function pushExprEffect(e: ExprIR, scope: readonly EffectScopeIR[], cx: Cx): voi
 }
 
 /** `a.withdraw(x)` in expression position (inside a larger expression — a
- *  `let` bound to the call itself lowers to an `op-call`), where `a` is a bound
- *  local and `withdraw` an operation of its aggregate: the same mutation an
- *  `op-call` statement records. */
+ *  `let` bound to the call itself lowers to an `op-call`), where `withdraw` is an
+ *  operation of `a`'s aggregate: the same mutation an `op-call` statement
+ *  records.  The row may have no name of its own (`rows.first.withdraw(x)`). */
 function pushLocalOpMutation(
   e: Extract<ExprIR, { kind: "method-call" }>,
   scope: readonly EffectScopeIR[],
@@ -291,13 +293,20 @@ function pushLocalOpMutation(
 ): void {
   if (!cx.resolveAggOp) return;
   const recv = e.receiver;
-  if (recv.kind !== "ref" || recv.refKind !== "let") return;
-  const t = e.receiverType;
-  if (t?.kind !== "entity") return;
+  const t = e.receiverType.kind === "optional" ? e.receiverType.inner : e.receiverType;
+  if (t.kind !== "entity") return;
   if (!cx.resolveAggOp(t.name, e.member)) return;
   cx.out.push({
     kind: "mutate",
-    target: { kind: "aggregate", name: recv.name, aggName: t.name, op: e.member },
+    target: {
+      kind: "aggregate",
+      name: recv.kind === "ref" ? recv.name : undefined,
+      ...(recv.kind === "ref" && recv.written !== undefined ? { written: recv.written } : {}),
+      nested: true,
+      ...(cx.answer ? { inAnswer: true as const } : {}),
+      aggName: t.name,
+      op: e.member,
+    },
     scope,
   });
 }

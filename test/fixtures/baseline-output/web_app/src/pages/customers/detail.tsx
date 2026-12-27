@@ -29,7 +29,7 @@ function UpdateCustomerDialog({ mutation, id, record }: { mutation: ReturnType<t
   });
   const setOpen = (opening: boolean) => {
     if (opening) form.reset({ username: record.username, email: record.email, age: record.age });
-    setDraft(opening ? mutation.begin({ id, version: record.rowVersion }) : undefined);
+    setDraft(opening ? mutation.begin({ id, rowVersion: record.rowVersion }) : undefined);
   };
   return (
     <Dialog open={draft !== undefined} onOpenChange={setOpen}>

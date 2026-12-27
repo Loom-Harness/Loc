@@ -249,6 +249,13 @@
       "textProbe": "instance-view"
     },
     {
+      "name": "workflow-landing-ui",
+      "ddd": "test/behavioral/workflow-landing-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true
+    },
+    {
       "name": "plain-page-ui",
       "ddd": "test/behavioral/plain-page-ui.ddd",
       "api": false,

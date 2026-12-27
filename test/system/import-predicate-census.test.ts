@@ -43,7 +43,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 /** The roots of each emitted surface, and its live count: lower the count in the
  *  PR that removes sites. */
 const SURFACES = {
-  node: { roots: ["src/generator/typescript", "src/platform/hono"], ceiling: 59 },
+  node: { roots: ["src/generator/typescript", "src/platform/hono"], ceiling: 55 },
   react: {
     roots: ["src/generator/react", "src/generator/_frontend", "src/generator/_walker"],
     ceiling: 53,
