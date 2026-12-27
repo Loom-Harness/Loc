@@ -79,7 +79,7 @@ export async function run() {
       }
     })().catch(() => {});
 
-    const id = (await send(admin, "POST", "/api/accounts", { label: "one", secretRank: 770900, contact: contact(1), others: [], notes: [] })).body.id;
+    const id = (await send(admin, "POST", "/api/accounts", { label: "one", secretRank: 770900, contact: contact(1) })).body.id;
     const act = async (op, body) => {
       await new Promise((r) => setTimeout(r, 5));
       await send(admin, "POST", "/api/accounts/" + id + "/" + op, body ?? {});
