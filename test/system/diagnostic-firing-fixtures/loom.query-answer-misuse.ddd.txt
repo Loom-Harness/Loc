@@ -1,0 +1,14 @@
+system Clinic {
+  subdomain Care { context Visits has handlers {
+    aggregate Visit has crud { ward: string  hidden: string internal }
+    aggregate Note has crud { text: string }
+    query VisitOf { visit: Visit id }
+    queryHandler VisitOfHandler(q: VisitOf): Visit { let v = Visit.get(q.visit)  return v }
+    workflow Greeter {
+      create(visit: Visit id) {
+        let seen = send VisitOf { visit: visit }
+        send CreateNote { text: seen.hidden }
+      }
+    }
+  } }
+}

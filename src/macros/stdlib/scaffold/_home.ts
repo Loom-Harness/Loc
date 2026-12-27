@@ -1,4 +1,5 @@
 import { AstUtils } from "langium";
+import { apiContexts } from "../../../language/api-subdomain.js";
 import {
   type Api,
   type Area,
@@ -8,7 +9,6 @@ import {
   type Page,
   type UiMember,
 } from "../../../language/generated/ast.js";
-import { apiContexts } from "../../../language/scaffold-api.js";
 import { plural, upperFirst } from "../../../util/naming.js";
 import type { Aggregate, MacroFacts, Ui, Workflow } from "../../api/index.js";
 import { aggregatesIn, workflowsIn } from "../../api/index.js";
