@@ -1620,12 +1620,16 @@ class Sweep {
         const s = this.resolve(p?.schema);
         // `/invoices/{id}` and `/workflows/fulfil/instances/{id}` name their
         // table in the segments before the parameter, the nearest one first.
+        // `/audit_entries/orders/{id}` ends in a context, which may be named like
+        // another table: the rows of each segment that names one are offered.
         const before = segments.slice(0, i).reverse();
-        const table =
+        const tables =
           name === "id" || name === "key"
-            ? before.find((x) => x && !x.startsWith("{") && ids.has(x))
-            : undefined;
-        if (table) return encodeURIComponent(pick(ids.named(table)));
+            ? before.filter((x) => x && !x.startsWith("{") && ids.has(x))
+            : [];
+        if (tables.length > 0) {
+          return encodeURIComponent(pick([...new Set(tables.flatMap((t) => ids.named(t)))]));
+        }
         if (!s || s.format === "uuid") return pick(ids.named(name));
         if (Array.isArray(s.enum)) return String(s.enum[0]);
         if (isNumeric(s)) return "1";
