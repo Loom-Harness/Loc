@@ -10,6 +10,7 @@ import {
   DELIVERY_KEY_INDEX,
   type DeliveryColumn,
 } from "../../../ir/plan/delivery.js";
+import { foldTables } from "../../../ir/plan/fold-parts.js";
 import { eventLogTable, hasStateRow } from "../../../ir/plan/index.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
@@ -63,7 +64,12 @@ import { lowerFirst, nestedKey, snake, workflowStateTableName } from "../../../u
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
-import { TS_RUNTIME, tsPgSchemaConst, tsTableConst } from "../../_symbols/plan.js";
+import {
+  TS_RUNTIME,
+  tsHeldTableConst,
+  tsPgSchemaConst,
+  tsTableConst,
+} from "../../_symbols/plan.js";
 import { drizzleIdColumn, drizzleRuntimeColumn, drizzleScalarColumn } from "../codec-spelling.js";
 import { authModule, NODE_MODULES } from "../layout.js";
 import { tsProvSibling } from "../prov-names.js";
@@ -167,6 +173,7 @@ export function renderSchema(
       tables.push(
         emitBuiltinTable(
           agg,
+          ctx,
           runtimeStore,
           ctx.events,
           opts.systemTables,
@@ -263,6 +270,7 @@ export function renderSchema(
     tables.push(
       emitTable(agg.name, agg.fields, undefined, ctx, enumValues, indexed, {
         table: aggregateTableName(agg, ctx.aggregates),
+        constant: tsHeldTableConst(agg, ctx),
         schema,
         prefix,
         uniqueOf: agg,
@@ -343,10 +351,10 @@ export function renderSchema(
   // query-time projection is aggregated from its source tables at read time
   // and has no table, exactly as in the migration chain.  Shares the workflow
   // saga schema resolution (a projection is a context member like a workflow).
-  for (const proj of ctx.projections) {
-    if (!isMaterializedProjection(proj)) continue;
+  for (const proj of ctx.projections.filter(isMaterializedProjection)) {
     const projSchema = registerSchema(opts.resolveProjectionSchema?.(proj));
-    tables.push(emitProjectionTable(proj, ctx, enumValues, projSchema));
+    for (const part of foldTables([proj]))
+      tables.push(emitProjectionTable(part, ctx, enumValues, projSchema));
   }
   const schemaDecls = schemaNames.map(
     (name) => `export const ${tsPgSchemaConst(name)} = ${T.pgSchema}("${name}");`,
@@ -576,6 +584,7 @@ ${DELIVERY_COLUMNS.map((c) => `  ${camelizeSnake(c.name)}: ${drizzleDeliveryColu
  *  table is the runtime's. */
 function emitBuiltinTable(
   agg: AggregateIR,
+  ctx: BoundedContextIR,
   b: Extract<BuiltinStore, { kind: "outbox" }>,
   events: readonly EventIR[],
   systemTables: SystemTables,
@@ -595,7 +604,7 @@ function emitBuiltinTable(
       [`  tenantId: ${column("text", b.tenantColumn, true)},`]
     : [];
   return [
-    `export const ${tsTableConst(agg.name)} = ${factory}("${systemTables.name[b.table]}", {`,
+    `export const ${tsHeldTableConst(agg, ctx)} = ${factory}("${systemTables.name[b.table]}", {`,
     `  id: ${drizzleIdColumn("id")}.primaryKey(),`,
     ...tenant,
     ...descriptor.fields.map((f) =>
@@ -1035,9 +1044,11 @@ function emitTable(
   ctx: BoundedContextIR,
   enums: EnumValues,
   indexedColumns: Set<string>,
-  /** `table` is the row's table (`aggregateTableName` / `partTableName`). */
+  /** `table` is the row's table (`aggregateTableName` / `partTableName`),
+   *  `constant` the name it is declared under when that is not `name`'s own. */
   options: {
     table: string;
+    constant?: string;
     schema?: string;
     prefix?: string;
     uniqueOf?: AggregateIR;
@@ -1053,7 +1064,9 @@ function emitTable(
   // `pgTable(...)` — same shape on the database side, Drizzle
   // qualifies the SQL with the schema name.
   const tableFactory = options.schema ? `${tsPgSchemaConst(options.schema)}.table` : T.pgTable;
-  lines.push(`export const ${tsTableConst(name)} = ${tableFactory}("${tableName}", {`);
+  lines.push(
+    `export const ${options.constant ?? tsTableConst(name)} = ${tableFactory}("${tableName}", {`,
+  );
   lines.push(`  id: ${drizzleIdColumn("id")}.primaryKey(),`);
   if (parentName) {
     // `.references()` mirrors the migration's `FOREIGN KEY … REFERENCES …

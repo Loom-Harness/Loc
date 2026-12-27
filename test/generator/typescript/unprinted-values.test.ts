@@ -12,6 +12,7 @@ const SRC = `
 system S {
   roles { hr }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { sensitivity { pii }
     context C has handlers {
       valueObject Key { label: string  raw: string secret }

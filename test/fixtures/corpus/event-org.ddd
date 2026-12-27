@@ -9,6 +9,7 @@
 // tenant.  The deployable platform is substituted per leg.
 system EventOrg {
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { admin }
 
   subdomain Core {

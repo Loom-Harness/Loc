@@ -21,6 +21,7 @@
 system TenantHierarchy {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org

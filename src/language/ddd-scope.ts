@@ -17,7 +17,7 @@ import {
   stream,
   WorkspaceCache,
 } from "langium";
-import { apiCoveredSubdomain } from "./api-subdomain.js";
+import { apiContexts } from "./api-subdomain.js";
 import { builtinDocumentOf, builtinsFor } from "./builtin-libraries.js";
 import { composedFor, projectNodes } from "./composed-roots.js";
 import {
@@ -611,18 +611,18 @@ function workflowCreateResultOwner(namedType: AstNode | undefined): AstNode | un
 }
 
 /** Every payload/error decl a UI's pages reach: a page names any api of its
- *  system (`SalesApi.shipOrder`), whose `routes(of: <Subdomain>)` subdomain
- *  contains the bounded contexts whose context-local `error`/`payload` types a
- *  `match await` or `onResult:` arm may name.  Used to widen the union-variant
+ *  system (`SalesApi.shipOrder`), and the contexts that api routes, by
+ *  `has routes(of: …)` or by a written `route`, declare the context-local
+ *  `error`/`payload` types a `match await` or `onResult:` arm may name.  Used to widen the union-variant
  *  arm scope without exporting context payloads globally (they must not leak
  *  across contexts — see `collectExportedSymbols`). */
 function uiBoundContextPayloads(ui: Ui): PayloadDecl[] {
   const out: PayloadDecl[] = [];
   for (const api of apisInScope(ui)) {
-    const subdomain = apiCoveredSubdomain(api);
-    if (!subdomain) continue;
-    for (const node of AstUtils.streamAllContents(subdomain)) {
-      if (isPayloadDecl(node) && !out.includes(node)) out.push(node);
+    for (const context of apiContexts(api)) {
+      for (const node of AstUtils.streamAllContents(context)) {
+        if (isPayloadDecl(node) && !out.includes(node)) out.push(node);
+      }
     }
   }
   return out;

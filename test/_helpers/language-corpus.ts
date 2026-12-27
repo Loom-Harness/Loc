@@ -100,6 +100,7 @@ export const REFUSED_RULES: Readonly<Record<string, string>> = {
 export const REFUSED_KEYWORDS: Readonly<Record<string, string>> = {
   connection: "storage `connection:` is reserved and not emitted (`loom.reserved-not-emitted`)",
   service: "a `connection:` source (`loom.reserved-not-emitted`)",
+  literal: "a `connection:` source (`loom.reserved-not-emitted`)",
   instance: "storage `instance:` is reserved and not emitted (`loom.reserved-not-emitted`)",
   loads: "a retrieval's `loads:` is refused (`loom.retrieval-loads-unsupported`)",
   readonly: "a resource's `readonly:` is refused on every backend (`loom.target-unsupported`)",

@@ -1800,12 +1800,11 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     title:
       "An audit entry's `actor` is the principal's declared `user` shape — by declared name, nothing else — or null",
     trigger:
-      "`field-mask.ddd` (`auth: required`, `user { id, role, permissions }`, an aggregate-wide `audited` aggregate): create, an audited operation and the crud update, then `GET /api/employees/{id}/history` as the dev-stub principal whose claims carry two undeclared keys (`tenantId`, `orgId`)",
+      "`field-mask.ddd` (`auth: required`, `user { id, role, permissions }`, an aggregate-wide `audited` aggregate): create, an audited operation and the crud update, then `GET /api/employees/{id}/history` as a caller whose token's claims carry two undeclared keys (`tenantId`, `orgId`)",
     observable:
       "every trail entry's `actor` is `{ id, role, permissions }` with the principal's values — the same body `/api/auth/me` answers — never an undeclared claim, a derived tenancy member (`orgPath` / `rootOrg`), a PascalCase key, a bare `{ id }`, or null under auth; with no auth (`audit-history.ddd`) it is null",
     // The split when raised (wave C3 3d, D1): node stored the request principal
-    // object as-is — under the dev stub that is the merged claim bag, every
-    // undeclared claim included; .NET serialised the `User` record (PascalCase
+    // object as-is, every undeclared claim included; .NET serialised the `User` record (PascalCase
     // keys plus its computed tenancy members); python never passed an actor
     // (null); java handed Jackson the `User` record (camelCase, but its keys
     // decided by record introspection); elixir carried only `{id}`.

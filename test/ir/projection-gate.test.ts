@@ -23,6 +23,7 @@ async function diags(projBody: string): Promise<{ code: string; message: string 
 system Sys {
   roles { admin }
   user { id: string role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context Sales has handlers {
       aggregate Order { status: string }

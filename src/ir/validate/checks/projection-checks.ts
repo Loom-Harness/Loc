@@ -20,6 +20,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { nearestName } from "../../../util/edit-distance.js";
+import { foldSplitProblems } from "../../plan/fold-parts.js";
 import { assignsFoldKey, foldRowUnseeded } from "../../plan/index.js";
 import { isMoneyType } from "../../plan/money-ops.js";
 import { scopeTenant } from "../../plan/tenant-scope.js";
@@ -129,6 +130,7 @@ export function validateProjections(
     // discriminant).
     if (proj.correlationField !== undefined) validateKey(ctx, proj, diags);
     validateHandlers(ctx, proj, diags);
+    validateSharedFields(ctx, proj, diags);
     validateQueryComprehension(ctx, proj, diags);
     validateJoinKeys(ctx, proj, diags, sys);
     validateWorkflowSource(ctx, proj, diags);
@@ -149,6 +151,55 @@ function validateParams(ctx: BoundedContextIR, proj: ProjectionIR, diags: LoomDi
       source: `${ctx.name}/${proj.name}`,
       origin: proj.origin,
     });
+  }
+}
+
+/** A fold over shared and tenant events stores the two apart, so each field and
+ *  each handler belongs to one side (`foldSplitProblems`). */
+function validateSharedFields(
+  ctx: BoundedContextIR,
+  proj: ProjectionIR,
+  diags: LoomDiagnostic[],
+): void {
+  const at = { source: `${ctx.name}/${proj.name}`, origin: proj.origin };
+  for (const p of foldSplitProblems(proj)) {
+    switch (p.kind) {
+      case "both":
+        diags.push({
+          severity: "error",
+          code: "loom.projection-shared-field",
+          message: diagMessage("loom.projection-shared-field#both", {
+            name: proj.name,
+            field: p.field,
+          }),
+          ...at,
+        });
+        break;
+      case "start":
+        diags.push({
+          severity: "error",
+          code: "loom.projection-shared-field",
+          message: diagMessage("loom.projection-shared-field#start", {
+            name: proj.name,
+            field: p.field,
+          }),
+          ...at,
+        });
+        break;
+      case "read":
+        diags.push({
+          severity: "error",
+          code: "loom.projection-shared-field",
+          message: diagMessage("loom.projection-shared-field#read", {
+            name: proj.name,
+            field: p.field,
+            event: p.handler.event,
+            writer: p.readsShared ? "shared" : "tenant",
+          }),
+          ...at,
+        });
+        break;
+    }
   }
 }
 
@@ -496,6 +547,17 @@ function validateQueryComprehension(
     });
   }
   if (grouped) validateGroupBy(ctx, proj, diags);
+  else if (selects.length > 0 && aggregating.length === selects.length && q.joins.length > 0) {
+    diags.push({
+      severity: "error",
+      code: "loom.projection-groupby-join-invalid",
+      message: diagMessage("loom.projection-groupby-join-invalid#whole-table", {
+        name: proj.name,
+      }),
+      source: `${ctx.name}/${proj.name}`,
+      origin: proj.origin,
+    });
+  }
   // A `select` fills a declared row field: its target must be one of them.  A
   // projection that declares none is a select-only row, whose fields ARE the
   // select targets.

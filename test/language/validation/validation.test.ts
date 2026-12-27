@@ -2237,6 +2237,7 @@ language Domain { term Order { plural: Orders } }
           id: string
           role: string
         }
+        auth { provider: keycloak  enforcement: opt }
         subdomain M {
           context T has handlers {
             aggregate Order is optimisticallyConcurrent {

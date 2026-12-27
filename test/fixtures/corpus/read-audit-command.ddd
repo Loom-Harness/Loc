@@ -8,6 +8,7 @@
 system ReadAuditCommand {
   roles { clerk }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Stock {
     context Vault has handlers {
       aggregate Opened is appendOnly {

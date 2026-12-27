@@ -261,7 +261,7 @@ A row referencing an aggregate from another context is `loom.seed-foreign-aggreg
 
 ## `seed … raw` — table-level inserts
 
-Suffix a dataset with `raw` to **bypass** the domain `create` and emit a direct `INSERT`. This is the escape hatch for data the domain model does not own, or where you need an explicit `id` and a literal cross-aggregate foreign key (per **D-SEED-XREF**). A `raw` row sets `id` explicitly, and a later row may reference that same literal id as an FK (author-ordered, parent first); no `@handle` indirection. Raw columns are scalar / enum / id literals (or `now()`) only — a value object is `loom.seed-raw-column-invalid`, a computed value `loom.seed-raw-non-literal-column`.
+Suffix a dataset with `raw` to **bypass** the domain `create` and emit a direct `INSERT`. This is the escape hatch for data the domain model does not own, or where you need an explicit `id` and a literal cross-aggregate foreign key (per **D-SEED-XREF**). A `raw` row sets `id` explicitly, and a later row may reference that same literal id as an FK (author-ordered, parent first); no `@handle` indirection. Raw columns are scalar / enum / id literals (or `now()`) only — a value object is `loom.seed-raw-column-invalid`, a computed value `loom.seed-raw-non-literal-column`. The row names every required column that has no constant default, among them the ones `create`, a capability or a stamp would have set (`isDeleted`, `createdAt`); one left out is `loom.seed-missing-field`.
 
 ```ddd
 seed wired raw {

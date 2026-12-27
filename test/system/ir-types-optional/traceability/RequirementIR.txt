@@ -1,0 +1,8 @@
+description
+owner
+parentId
+priority
+rationale
+source
+status
+tags

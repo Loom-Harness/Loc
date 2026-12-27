@@ -10,6 +10,7 @@ import "../kernel.ddd"
 system SaaSOvation {
   roles { platformAdmin }
   user { id: string  tenantId: string  username: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   tenancy by user.tenantId of Tenant
 

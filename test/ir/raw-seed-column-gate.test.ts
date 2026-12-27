@@ -59,3 +59,47 @@ describe("raw-seed column gate (P4)", () => {
     expect(errs).toEqual([]);
   });
 });
+
+describe("raw-seed required columns", () => {
+  /** The fields `loom.seed-missing-field` names for one raw row of `Org`. */
+  async function missing(aggregate: string, row: string): Promise<string[]> {
+    const { model } = await parseString(
+      `system S { subdomain M { context C has handlers {
+        aggregate Org is ${aggregate}
+        seed base raw { Org { id: "00000000-0000-4000-8000-0000000000a1", ${row} } }
+      } } }`,
+      { validate: false },
+    );
+    return validateLoomModel(enrichLoomModel(lowerModel(model)))
+      .filter((d) => d.code === "loom.seed-missing-field")
+      .map((d) => /'(\w+)'(?:\.| is required)/.exec(d.message)?.[1] ?? d.message);
+  }
+
+  it("names what `create` or a stamp would have filled", async () => {
+    const org = "softDeletable, timestamped has crud { name: string  open: bool }";
+    expect(await missing(org, 'name: "A"')).toEqual([
+      "open",
+      "isDeleted",
+      "createdAt",
+      "updatedAt",
+    ]);
+    expect(
+      await missing(
+        org,
+        'name: "A", open: true, isDeleted: false, createdAt: now(), updatedAt: now()',
+      ),
+    ).toEqual([]);
+  });
+
+  it("leaves out what the table fills or may leave empty", async () => {
+    const org =
+      'optimisticallyConcurrent has crud { name: string  tier: string = "free"  note: string?  peers: Org id[] }';
+    expect(await missing(org, 'name: "A"')).toEqual([]);
+  });
+
+  it("says a required list has no raw form", async () => {
+    expect(await missing("softDeletable has crud { tags: string[] }", "isDeleted: false")).toEqual([
+      "tags",
+    ]);
+  });
+});

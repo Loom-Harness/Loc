@@ -217,6 +217,17 @@ describe("e2e payload — a literal of the wrong scalar type", () => {
     ).toEqual(["loom.e2e-body-type-mismatch"]);
   });
 
+  it("refuses an object or a list for a scalar, in the body and in the query string", async () => {
+    for (const v of ['{ reason: "t" }', '["t"]']) {
+      expect(await codesFor(`let w = SalesApi.createWidget(${FULL.replace('"c"', v)})`)).toEqual([
+        "loom.e2e-body-type-mismatch",
+      ]);
+      expect(await codesFor(`let l = SalesApi.listWidgets(sortKey: ${v})`)).toEqual([
+        "loom.e2e-body-type-mismatch",
+      ]);
+    }
+  });
+
   // ---- the shapes the corpus sweep proved must stay legal ----
 
   it('NON-VACUITY: `money("1.00")` is a money literal, not a string', async () => {

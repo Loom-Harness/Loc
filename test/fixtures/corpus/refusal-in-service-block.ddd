@@ -15,6 +15,7 @@
 system RefusalInServiceBlock {
   roles { agent  guest }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   user Booker { role: agent }
 
   subdomain Desk {

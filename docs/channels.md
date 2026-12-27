@@ -373,9 +373,19 @@ fresh attempt budget and the relay delivers it as its original origin;
 `/metrics` as `outbox_parked_deliveries{listener="<destination>"}`, read from
 the outbox at each scrape and summed over every tenant.
 
-A deployable hosts the durable channels of at most one context: a second one
-brings a second `DeadLetter`, which the generated project cannot hold
-(`loom.hosted-type-name-collision`).
+The context is always in the address, so several contexts of one deployable can
+declare durable channels, each behind its own `policy` lines. A context `Orders`
+serves:
+
+| Route | Operation |
+|---|---|
+| `GET /api/dead_letters/orders` | `listOrdersDeadLetters` |
+| `GET /api/dead_letters/orders/{id}` | `getOrdersDeadLetterById` |
+| `POST /api/dead_letters/orders/{id}/retry` | `retryOrdersDeadLetter` |
+| `POST /api/dead_letters/orders/{id}/discard` | `discardOrdersDeadLetter` |
+
+All answer the one record `DeadLetterResponse`. Inside the context the aggregate
+keeps its name: `DeadLetter.all()`.
 
 To retry many at once, write a command handler over a filtered, paged read and
 a loop.  The filters are `DeadLetter`'s own fields, and the `precondition`
@@ -394,12 +404,12 @@ commandHandler RetryDeadLetters(cmd: RetryDeadLettersCommand): Retried {
 }
 
 // in the api:
-route POST "/dead_letters/retry" send Orders.RetryDeadLettersCommand {
+route POST "/dead_letters/orders/retry" send Orders.RetryDeadLettersCommand {
   type: query "type", destination: query "destination"
 }
 ```
 
-`POST /api/dead_letters/retry?type=OrderPlaced` answers
+`POST /api/dead_letters/orders/retry?type=OrderPlaced` answers
 `{ "retried": 500, "more": true }`; call it again while `more` is true.  The
 caller needs both grants: `read DeadLetter` for the read and `write
 DeadLetter` for each `retry()`.  Only the caller's tenant's rows are read, and a

@@ -29,6 +29,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { workflowStateTableName } from "../../../util/naming.js";
 import { tableNameFor } from "../../../util/storage-names.js";
+import { foldParts } from "../../plan/fold-parts.js";
 import { eventLogTable } from "../../plan/index.js";
 import type { EnrichedBoundedContextIR, EnrichedLoomModel } from "../../types/loom-ir.js";
 import { isMaterializedProjection } from "../../types/loom-ir.js";
@@ -140,15 +141,16 @@ export function persistedTablesOf(ctx: EnrichedBoundedContextIR): PersistedTable
       origin: wf.origin,
     });
   }
-  for (const proj of ctx.projections) {
-    if (!isMaterializedProjection(proj)) continue;
-    out.push({
-      table: tableNameFor(proj.name),
-      owner: `projection '${proj.name}'`,
-      declaredName: proj.name,
-      kind: "projection",
-      origin: proj.origin,
-    });
+  for (const proj of ctx.projections.filter(isMaterializedProjection)) {
+    const { shared } = foldParts(proj);
+    const row = { declaredName: proj.name, kind: "projection" as const, origin: proj.origin };
+    out.push({ ...row, table: tableNameFor(proj.name), owner: `projection '${proj.name}'` });
+    if (shared)
+      out.push({
+        ...row,
+        table: tableNameFor(shared.name),
+        owner: `the shared events of projection '${proj.name}'`,
+      });
   }
   if (hasEventStream) {
     out.push({
@@ -218,6 +220,23 @@ export function validateHostedTableCollisions(
           const first = byTable.get(key);
           if (!first) byTable.set(key, { ctx: ctx.name, owned });
           if (!first || first.ctx === ctx.name) continue;
+          const source = `${ctx.name}/${owned.declaredName}`;
+          if (ctx.aggregates.some((a) => a.builtin && a.name === owned.declaredName)) {
+            diags.push({
+              severity: "error",
+              code: "loom.audit-store-persistence-unsupported",
+              message: diagMessage("loom.audit-store-persistence-unsupported", {
+                deployable: dep.name,
+                persistence: dep.persistence,
+                name: owned.declaredName,
+                first: first.ctx,
+                second: ctx.name,
+                table: owned.table,
+              }),
+              source,
+            });
+            continue;
+          }
           diags.push({
             severity: "error",
             code: "loom.persisted-table-collision",
@@ -228,7 +247,7 @@ export function validateHostedTableCollisions(
               second: `${owned.owner} of context '${ctx.name}'`,
               table: owned.table,
             }),
-            source: `${ctx.name}/${owned.declaredName}`,
+            source,
             origin: owned.origin,
           });
         }

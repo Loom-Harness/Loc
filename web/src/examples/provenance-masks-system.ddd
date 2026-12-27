@@ -14,7 +14,7 @@
 //   both            `bonus`, `payroll`, `costPerHead`: a refused caller gets
 //                   `null` for the value AND its lineage.
 //
-// Try it (the dev stub signs you in as role "admin", which passes the masks):
+// Try it (sign in as a caller with role "admin", which passes the masks):
 //
 //   1. Employees → Grace Hopper → Review (goals 3, peers 3).  Rating 9 gets a
 //      "?": rule, value, goals = 3, peers = 3.  Standing becomes "Meets".
@@ -45,6 +45,7 @@ system Payroll {
     role: string
     permissions: string[]
   }
+  auth { provider: keycloak  enforcement: opt }
 
   theme {
     primary: "#0f766e"
@@ -234,14 +235,16 @@ system Payroll {
     page Reports {
       route: "/reports"
       title: "Reports"
+      state { performersPage: int = 1, earnersPage: int = 1 }
       body: Stack {
         Heading { "Top performers (rating ≥ 10)", level: 2 },
         QueryView {
-          of: PayrollApi.listEmployeeByTopPerformers(min: 10),
+          of: PayrollApi.listEmployeeByTopPerformers(min: 10, page: performersPage, pageSize: 20),
+          paged: true,
           error: Alert { "Couldn't load top performers" },
           empty: Empty { "Nobody rated 10 or more yet — run Review on an employee." },
           data: rows => Table {
-            rows: rows,
+            rows: rows.items, page: performersPage, serverPaged: true, totalPages: rows.totalPages,
             Column { "Employee", e => Anchor { e.name, to: Employees.Detail(e.id) } },
             Column { "Rating", e => Text { e.rating } },
             Column { "Standing", e => Text { e.standing } },
@@ -251,11 +254,12 @@ system Payroll {
         },
         Heading { "Earning 100k or more", level: 2 },
         QueryView {
-          of: PayrollApi.listEmployeeByHighEarners(),
+          of: PayrollApi.listEmployeeByHighEarners(page: earnersPage, pageSize: 20),
+          paged: true,
           error: Alert { "Not available to your role — this query filters on the masked salary." },
           empty: Empty { "Nobody earns that much." },
           data: rows => Table {
-            rows: rows,
+            rows: rows.items, page: earnersPage, serverPaged: true, totalPages: rows.totalPages,
             Column { "Employee", e => Anchor { e.name, to: Employees.Detail(e.id) } },
             Column { "Salary", e => Money { e.salary } },
             Column { "Total comp", e => Money { e.totalComp } }

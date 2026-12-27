@@ -44,7 +44,8 @@ async function sortBy(
   await expect(rankAt(page, 0)).toHaveText(String(expectedFirstRank));
 }
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, info) => {
+  if (info.title.startsWith("a grid")) return;
   await page.goto("/widgets");
   // The rows arrive from the network; everything below is meaningless until
   // the first window has rendered.
@@ -114,4 +115,91 @@ test("a column header sorts on the SERVER, by field and by direction", async ({ 
   await page.getByRole("button", { name: /^Name/ }).click();
   await expect(nameAt(page, 0)).toHaveText("w0000");
   await expect(rankAt(page, 0)).toHaveText(String(TOTAL - 1));
+});
+
+test("a paged handler's rows page beside its own parameter", async ({ page }) => {
+  await page.goto("/ranked");
+  // Ranks 950..999 pass the handler's `least: 950`: 50 rows, three pages.
+  await expect(rows(page)).toHaveCount(PAGE_SIZE);
+  await expect(pager(page)).toContainText("Page 1 of 3");
+  const seen = new Set(await rows(page).locator("td:first-child").allTextContents());
+  const next = page.getByRole("button", { name: "Next" });
+  for (const [i, count] of [
+    [2, PAGE_SIZE],
+    [3, 10],
+  ] as const) {
+    await next.click();
+    await expect(pager(page)).toContainText(`Page ${i} of 3`);
+    await expect(rows(page)).toHaveCount(count);
+    for (const n of await rows(page).locator("td:first-child").allTextContents()) seen.add(n);
+  }
+  expect(seen.size).toBe(50);
+  await expect(next).toBeDisabled();
+});
+
+test("a built-in enum value compares, and a badge takes any color", async ({ page }) => {
+  await page.goto("/ranked");
+  await expect(rows(page)).toHaveCount(PAGE_SIZE);
+  // The seed alternates currencies, so either word alone would be a constant.
+  await expect(rows(page).getByText("euro").first()).toBeVisible();
+  await expect(rows(page).getByText("other").first()).toBeVisible();
+  const [green, plain] = await Promise.all(
+    ["badge-green", "badge-mauve"].map((id) =>
+      page.getByTestId(id).evaluate((e) => getComputedStyle(e).backgroundColor),
+    ),
+  );
+  expect(green).not.toBe(plain);
+});
+
+test("a grid sorts, filters and pages every row, not the first page of the list", async ({
+  page,
+}) => {
+  await page.goto("/widget-grid");
+  const grid = page.getByTestId("widget-grid");
+  await expect(grid.locator("tbody tr")).toHaveCount(25);
+  await expect(page.getByTestId("grid-total")).toHaveText(String(TOTAL));
+  await expect(grid).toContainText(`Page 1 of ${TOTAL / 25}`);
+
+  // A numeric column sorts highest first: rank 999 is on the far side of the
+  // list from its first page, and rank 0 comes with the second click.
+  const rank = grid.locator("tbody tr").first().locator("td").nth(1);
+  const sort = grid.getByRole("button", { name: /^Rank/ });
+  await sort.click();
+  await expect(rank).toHaveText(String(TOTAL - 1));
+  await sort.click();
+  await expect(rank).toHaveText("0");
+
+  // One row, from the far end of the list.
+  await grid.locator("thead input").first().fill("w0500");
+  await expect(grid.locator("tbody tr")).toHaveCount(1);
+  await expect(rank).toHaveText("499");
+});
+
+test("a grid whose list fails on a later page says so, and shows no shorter table", async ({
+  page,
+}) => {
+  await page.route(/\/api\/widgets\?.*page=2&/, (r) => r.fulfill({ status: 500, body: "{}" }));
+  await page.goto("/widget-grid");
+  await expect(page.getByText("The list could not be read")).toBeVisible();
+  await expect(page.getByTestId("widget-grid")).toHaveCount(0);
+});
+
+test("a grid over a paged handler's read holds every row the read finds", async ({ page }) => {
+  await page.goto("/ranked-grid");
+  const grid = page.getByTestId("ranked-grid");
+  // Ranks 100 to 999: 900 rows, two pages of the walk.
+  await expect(grid).toContainText("Page 1 of 36");
+  const rank = grid.locator("tbody tr").first().locator("td").nth(1);
+  const sort = grid.getByRole("button", { name: /^Rank/ });
+  await sort.click();
+  await expect(rank).toHaveText(String(TOTAL - 1));
+  await sort.click();
+  await expect(rank).toHaveText("100");
+});
+
+test("a grid over a paged handler's read says so when a later page fails", async ({ page }) => {
+  await page.route(/[?&]page=2(&|$)/, (r) => r.fulfill({ status: 500, body: "{}" }));
+  await page.goto("/ranked-grid");
+  await expect(page.getByText("The ranking could not be read")).toBeVisible();
+  await expect(page.getByTestId("ranked-grid")).toHaveCount(0);
 });
