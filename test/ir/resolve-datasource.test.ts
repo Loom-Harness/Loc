@@ -168,7 +168,7 @@ system Sys {
 });
 
 // ---------------------------------------------------------------------------
-// resolveWorkflowIsolation — workflow.transactional(<level>) overrides the
+// resolveWorkflowIsolation — workflow.transactional: <level> overrides the
 // state-kind dataSource's `isolationLevel:` default; otherwise the dataSource
 // value flows through; otherwise undefined.
 // ---------------------------------------------------------------------------
