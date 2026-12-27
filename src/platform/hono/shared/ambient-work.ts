@@ -46,6 +46,8 @@ export interface WorkPlan {
   readonly reacts: boolean;
   /** It keeps state in several databases. */
   readonly several: boolean;
+  /** The principal's name for the tenant a delivery was sent from. */
+  readonly sentFromMember: string;
   /** Then the databases a `with` block reads as it opens: the registry's, and the
    *  memberships'. */
   readonly doorReads?: readonly string[];
@@ -86,7 +88,7 @@ function renderAmbientWork(plan: WorkPlan): string {
           "  // without it, what the caller raises here would carry them across.",
           "  const { tenant, sentFrom = null } = currentEventOrigin()!;",
           "  if (!user.isSystem) return principalScope(user, tenant, sentFrom);",
-          "  const enteredFrom = sentFrom === (user.sentFrom ?? null) ? null : sentFrom;",
+          `  const enteredFrom = sentFrom === (user.${plan.sentFromMember} ?? null) ? null : sentFrom;`,
           '  return reactionScope(user, tenant, "the ambient caller", enteredFrom);',
           "}",
           "",

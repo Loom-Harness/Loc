@@ -36,7 +36,7 @@
 //     field's wire key must also carry that field's mask predicate.
 //
 // This file is the engine; the gates and the pins are in
-// `authz-emitted-census.test.ts` / `authz-emitted-census-pins.ts`.  It reads
+// `authz-emitted-census-gate.ts` / `authz-emitted-census-pins.ts`.  It reads
 // `generateSystems` output alone — text, and for node the calls the TypeScript
 // checker resolves in it.  No boot, no docker.
 
@@ -439,7 +439,7 @@ function carriesClaims(window: string, f: FilterFact, spell: (claim: string) => 
 }
 
 const TS_METHOD =
-  /^[ \t]*(?:(?:public|private|protected|static|async|override)\s+)*(?!(?:if|for|while|switch|catch|return|function|await|const|let|new|else)\b)([A-Za-z_]\w*)\s*\([^)\n]*\)\s*(?::[^\n]*)?\{[ \t]*$/m;
+  /^[ \t]*(?:(?:public|private|protected|static|async|override)\s+)*(?!(?:if|for|while|switch|catch|return|function|await|const|let|new|else)\b)(#stored|[A-Za-z_]\w*)\s*\([^)\n]*\)\s*(?::[^\n]*)?\{[ \t]*$/m;
 const TS_FUNCTION = /^[ \t]*(?:export\s+)?(?:async\s+)?function\s+(\w+)/m;
 const TS_ROUTE_PATH = /^\s*path:\s*"([^"]+)"/m;
 const TS_ROUTE_CALL = /\bapp\.(?:get|post|put|patch|delete)\(\s*"([^"]+)"/m;
@@ -458,6 +458,10 @@ const TS_FILES = (p: string): boolean =>
 /** Node's classification is shared by the two node adapters: the repository
  *  class methods, then the route handlers. */
 function tsClassify(label: string): ReadKind | undefined {
+  // The row an observer sees as it was before a write (`storedRowRead`): read by its
+  // id alone, as the write finds it, and handed to no caller.  Only a private
+  // method counts; the test file holds who calls it.
+  if (label === "#stored") return "write";
   const l = norm(label);
   if (["save", "delete", "insert", "update", "persist", "remove", "saveall"].includes(l))
     return "write";

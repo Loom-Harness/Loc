@@ -39,7 +39,11 @@ import {
   observerAppendTargets,
   observersRead,
 } from "../../../ir/plan/observers.js";
-import { principalCopy, systemPrincipalIdValue } from "../../../ir/plan/principal-copy.js";
+import {
+  principalCopy,
+  systemPrincipalIdValue,
+  systemSlots,
+} from "../../../ir/plan/principal-copy.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
 import {
@@ -219,7 +223,7 @@ import {
   type OrgAdmission,
   orgAdmission,
 } from "../../../ir/plan/org-admission.js";
-import { entersTenant, recordsOverrides } from "../../../ir/plan/override-record.js";
+import { readsForAnother, recordsOverrides } from "../../../ir/plan/override-record.js";
 import { withPageMethodNames } from "../../../ir/plan/query-method.js";
 import { keepsRateLimits } from "../../../ir/plan/rate-limit.js";
 import {
@@ -330,7 +334,7 @@ import { API_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
 import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
-import { PRINCIPAL_OPERATING_TENANT } from "../../../util/principal.js";
+import { PRINCIPAL_OPERATING_TENANT, PRINCIPAL_ROLE } from "../../../util/principal.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import { serviceSlug } from "../../../util/service-slug.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
@@ -383,7 +387,7 @@ import {
   renderSendResultStore,
 } from "./send-result-store-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
-import { buildWorkflowsFile, type SentRecord } from "./workflow-builder.js";
+import { buildWorkflowsFile, type SentRecord, startKeys } from "./workflow-builder.js";
 import { answerRecords, resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
 
@@ -532,13 +536,14 @@ function domainErrorTs(domainFloorCodes: boolean): string {
 `;
 }
 
-/** `withoutParams`: a refusal that leaves a `with currentTenant` block.  The rule sits in
- *  code that routes and blocks share, where nobody can tell a value the request sent from
- *  one read in the tenant entered, so none of them is answered. */
+/** `withoutParams`: a refusal that leaves a block of another tenant or of a service
+ *  principal.  The rule sits in code that routes and blocks share, where nobody can tell a
+ *  value the request sent from one the block read, so none of them is answered. */
 function withoutParamsTs(domainFloorCodes: boolean): string {
   const error = domainFloorCodes ? "DomainError" : "ValueObjectInvariantError";
-  return `/** \`err\`, a refusal raised in a tenant the caller entered for one block: it is answered
- *  without the values its rule read, which may be that tenant's. */
+  return `/** \`err\`, a refusal raised in a block that works in another tenant or as a service
+ *  principal: it is answered without the values its rule read, which the caller may not
+ *  be allowed to read. */
 export function withoutParams(err: unknown): unknown {
   if (err instanceof ${error}) (err as { params: ${error}["params"] }).params = undefined;
   return err;
@@ -1364,9 +1369,9 @@ export function generateTypeScriptForContexts(
   // carriage rides on a named aggregate rule the same way.
   const emitVoInvariant = hasValueObjectInvariants(merged);
   const emitDomainFloorCodes = nodeHasDomainFloorMessages(merged);
-  // A rule may refuse with `params` inside a `with currentTenant` block.
+  // A rule may refuse with `params` inside a block that reads what its caller may not.
   const refusesInBlocks =
-    (emitVoInvariant || emitDomainFloorCodes) && contexts.some((c) => entersTenant(c));
+    (emitVoInvariant || emitDomainFloorCodes) && contexts.some((c) => readsForAnother(c));
   out.set(NODE_FILES.problemParamsType, kitFile("node", NODE_FILES.problemParamsType));
   out.set(
     NODE_FILES.errors,
@@ -1449,6 +1454,23 @@ export function generateTypeScriptForContexts(
   // gates mikroorm to the supported subset, so the drizzle-only branches below
   // stay byte-identical for the default `drizzle`.
   const usingMikro = system.deployable.persistence === "mikroorm";
+  // What a unit test's principal is built from, and what the
+  // generated `User` of this deployable carries beside the claims.
+  const operatingGate =
+    authRequired &&
+    tenantContextPlan(
+      system.sys,
+      system.deployable.contextNames,
+      tenantSourceOf(system.sys, system.deployable),
+    ).gate;
+  const testUser = {
+    ...testPrincipalShape(system.sys),
+    ...(operatingGate ? { operatingTenantFrom: system.sys.tenancy?.claimField } : {}),
+    membershipRole:
+      authRequired &&
+      membershipRole(system.sys) !== undefined &&
+      !system.sys.user?.fields.some((f) => f.name === PRINCIPAL_ROLE),
+  };
   // A deployable keeping state in several databases opens one connection
   // each (`platform/databases.ts`); with one, its one handle goes everywhere.
   const allDatabases = databasesOf(system.sys, system.deployable);
@@ -1650,6 +1672,19 @@ export function generateTypeScriptForContexts(
           ? { resultTs: renderTsType(answer.type) }
           : {}),
     });
+  }
+  // A start is keyed when its body keys an outside effect (an api call, a port
+  // effect, a send to another database) or sends a start that does: a send of
+  // it hands over its own effect key.  Settled once no start changes.
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const start of workflowStarts) {
+      const key = `${start.context}.${start.record}`;
+      const entry = sentRecords.get(key)!;
+      if (entry.keyed || !startKeys(start, entry.database, sentRecords)) continue;
+      sentRecords.set(key, { ...entry, keyed: true });
+      changed = true;
+    }
   }
   // `fail send`: each send asks the fault switch under its record's name.
   if (usesSendFaults(system.sys)) {
@@ -2409,7 +2444,7 @@ export function generateTypeScriptForContexts(
           construct,
         );
       }
-      const testsFile = renderTestsFile(agg, ctx, testPrincipalShape(system.sys));
+      const testsFile = renderTestsFile(agg, ctx, testUser);
       if (testsFile) {
         place(ctx.name, "domain-test", agg.name, testsFile, agg.origin, construct);
       }
@@ -2419,12 +2454,12 @@ export function generateTypeScriptForContexts(
     // behavioral-unit glob as aggregate tests.  Emitted only when the subject
     // declares a `test`, so a test-free project stays byte-identical.
     for (const vo of ctx.valueObjects) {
-      const voTests = renderVoTestsFile(vo, ctx, testPrincipalShape(system.sys));
+      const voTests = renderVoTestsFile(vo, ctx, testUser);
       if (voTests)
         place(ctx.name, "domain-test", vo.name, voTests, vo.origin, `${ctx.name}.${vo.name}`);
     }
     for (const svc of ctx.domainServices) {
-      const svcTests = renderServiceTestsFile(svc, ctx, testPrincipalShape(system.sys));
+      const svcTests = renderServiceTestsFile(svc, ctx, testUser);
       if (svcTests)
         place(ctx.name, "domain-test", svc.name, svcTests, undefined, `${ctx.name}.${svc.name}`);
     }
@@ -2559,6 +2594,7 @@ export function generateTypeScriptForContexts(
       signIn: authRequired,
       crossTenant: authRequired && systemHasCrossOrgEmits(system.sys),
       several: allDatabases.length > 1,
+      sentFromMember: systemSlots(system.sys.user).sentFrom,
       doorReads: [
         registryDatabase,
         databaseOfContext(membershipRole(system.sys)?.context.name),
@@ -2688,7 +2724,12 @@ export function generateTypeScriptForContexts(
   ) {
     out.set(
       obsFile("command"),
-      renderCommandModule(authRequired && principalCopy(system.sys) !== undefined, recordsReads),
+      renderCommandModule(
+        authRequired && principalCopy(system.sys) !== undefined
+          ? systemSlots(system.sys.user)
+          : undefined,
+        recordsReads,
+      ),
     );
   }
   // Per-module Postgres migrations + journal — emitted whenever the system

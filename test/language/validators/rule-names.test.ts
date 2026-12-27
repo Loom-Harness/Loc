@@ -92,18 +92,31 @@ describe("loom.rule-name-duplicate", () => {
     ).toBe(1);
   });
 
-  it("fires when a precondition reuses an invariant's name (one namespace per aggregate)", async () => {
+  it("fires when one action uses a name twice", async () => {
     expect(
       await codes(
         wrap(`qty: int
-        invariant positive: qty >= 0
         operation take(n: int) {
           precondition positive: n > 0
+          if n > 5 { precondition positive: qty > 5 }
           qty := qty - n
         }`),
         "loom.rule-name-duplicate",
       ),
     ).toBe(1);
+  });
+
+  it("gives each action a namespace apart from the others and the aggregate's own", async () => {
+    expect(
+      await codes(
+        wrap(`qty: int
+        invariant positive: qty >= 0
+        create(qty: int) { precondition positive: qty > 0 }
+        operation add(n: int) { precondition positive: n > 0  qty := qty + n }
+        operation take(n: int) { precondition positive: n > 0  qty := qty - n }`),
+        "loom.rule-name-duplicate",
+      ),
+    ).toBe(0);
   });
 
   it("does not fire across owners", async () => {
@@ -138,8 +151,44 @@ describe("rule keys — lowering", () => {
     ]);
     const pre = agg.operations[0]!.statements[0]!;
     expect(pre.kind === "precondition" ? pre.message : "?").toEqual({
-      key: "Cat.Product.rule.enoughStock",
+      key: "Cat.Product.take.rule.enoughStock",
       text: "Enough stock",
     });
+  });
+
+  it("keys a workflow's precondition under its named start only", async () => {
+    const ir = await buildLoomModel(`system S { subdomain D { context Cat {
+      aggregate Product { qty: int }
+      event Low { p: Product id  n: int }
+      workflow Refill {
+        p: Product id
+        create(p: Product id, n: int) { precondition some: n > 0 }
+        create nightly(p: Product id, n: int) { precondition some: n > 1 }
+        on(l: Low) by l.p { precondition low: l.n > 0 }
+      }
+    } } }`);
+    const wf = ir.systems[0]!.subdomains[0]!.contexts[0]!.workflows[0]!;
+    const keys = [...(wf.creates ?? []), ...(wf.subscriptions ?? [])].flatMap((b) =>
+      b.statements.map((s) => (s.kind === "precondition" ? s.message?.key : undefined)),
+    );
+    expect(keys).toEqual([
+      "Cat.Refill.rule.some",
+      "Cat.Refill.nightly.rule.some",
+      "Cat.Refill.rule.low",
+    ]);
+  });
+
+  it("keys a create's precondition under its name, or `create` where it has none", async () => {
+    const ir = await buildLoomModel(
+      wrap(`qty: int
+        create(qty: int) { precondition some: qty > 0 }
+        create gift(qty: int) { precondition some: qty > 1 }`),
+    );
+    const agg = ir.systems[0]!.subdomains[0]!.contexts[0]!.aggregates[0]!;
+    expect(
+      agg.creates.flatMap((c) =>
+        c.statements.map((s) => (s.kind === "precondition" ? s.message?.key : undefined)),
+      ),
+    ).toEqual(["Cat.Product.create.rule.some", "Cat.Product.gift.rule.some"]);
   });
 });

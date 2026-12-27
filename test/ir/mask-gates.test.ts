@@ -107,9 +107,197 @@ describe("mask write gate", () => {
     expect(await writeGates("inner", { agg })).toEqual([]);
   });
 
-  it("an existing part's masked field is gated under the part's name", async () => {
-    const agg = "contains main: Line  operation set(x: int) { main.cost := x }";
-    expect(await writeGates("set", { agg })).toEqual(["Line.cost"]);
+  describe("a replaced part carries its field gates", () => {
+    const parts = `contains main: Line?  contains spare: Line?  contains others: Line[]  contains box: Box?  contains twin: Box?  contains boxes: Box[]
+      derived other: Line? = spare  derived same: Line? = main  derived cheap: Line[] = others.where(l => l.label != "")
+      entity Box { note: string  contains inner: Line?  contains second: Line?
+        function got(): Line? = inner  derived seen: Line? = inner }
+      function made(x: int): Line = Line { label: name, cost: x }`;
+    const line = (cost: string) => `Line { label: t, cost: ${cost} }`;
+    it.each([
+      ["a part", `main := ${line("x")}`],
+      ["a part held by a local", `let l = ${line("x")}  main := l`],
+      ["a part a function builds", "main := made(x)"],
+      ["one of two parts", `main := name == "" ? ${line("x")} : ${line("0")}`],
+      ["a constant the caller chose to write", `if (x > 0) { main := ${line("0")} }`],
+      ["which of two parts the caller chose", `main := x > 0 ? ${line("1")} : ${line("0")}`],
+      ["a part inside a part", `box := Box { note: t, inner: ${line("x")} }`],
+      ["a whole list", `lines := [${line("x")}]`],
+      ["a stored part the caller chose", "main := x > 0 ? spare : main"],
+      ["the same, by a branch", "if (x > 0) { main := spare }"],
+      ["the same, held by a local", "let l = spare  if (x > 0) { main := l }"],
+      ["a stored part inside a part", "if (x > 0 && box != null) { main := box.inner }"],
+      ["an item of a list the caller picked", "main := lines.where(l => l.label == t).first()"],
+      ["another stored list", "lines := x > 0 ? others : lines"],
+      ["a stored part a derived answers", "main := x > 0 ? other : main"],
+      ["one out of a derived list", "main := cheap.where(l => l.label == t).first()"],
+      ["a derived list", "lines := x > 0 ? cheap : lines"],
+      ["a part inside a part", 'box := Box { note: "n", inner: x > 0 ? spare : main }'],
+      [
+        "the same out of another part",
+        'box := Box { note: "n", inner: x > 0 && twin != null ? twin.inner : null }',
+      ],
+      [
+        "the same, where a branch chose",
+        'if (x > 0 && box != null) { box := Box { note: "n", inner: box.second } }',
+      ],
+      [
+        "a new part inside a part",
+        `box := Box { note: "n", inner: x > 0 ? ${line("1")} : ${line("0")} }`,
+      ],
+      ["a derived, by a branch", "if (x > 0) { main := other }"],
+      ["a swap", "let l = main  if (x > 0) { main := spare  spare := l }"],
+      ["the item an order picks", "main := others.sortBy(l => l.label == t ? 0 : 1).first()"],
+      ["the item a count picks", "main := others.skip(x).first()"],
+      ["a part of a list", "lines := others.take(x)"],
+      ["a stored part behind `??`", "main := (x > 0 ? spare : null) ?? main"],
+      ["a stored part with a part inside", "box := x > 0 ? twin : box"],
+      ["the same, picked from a list", "box := boxes.where(b => b.note == t).first()"],
+      ["a built part around a stored one", "box := x > 0 ? Box { note: name, inner: spare } : box"],
+      [
+        "a choice held by a local, inside a part",
+        'let i = x > 0 ? spare : main  box := Box { note: "n", inner: i }',
+      ],
+      ["what a part's function answers", "if (x > 0 && box != null) { main := box.got() }"],
+      ["what a part's derived answers", "if (x > 0 && box != null) { main := box.seen }"],
+      ["a part written before", "spare := main  if (x > 0) { main := spare }"],
+      [
+        "a list built from a stored one",
+        "lines := others.map(l => Line { label: l.label, cost: x > 0 ? l.cost : 0 })",
+      ],
+      [
+        "a part inside a picked one",
+        "let b = boxes.where(b => b.note == t).firstOrNull()  if (b != null) { main := b.inner }",
+      ],
+      [
+        "a part written unless the body stopped",
+        "if (x > 0) { return t }  main := spare  return t",
+      ],
+      ["another list, one item longer", `lines := [${line("0")}] + ${line("x")}`],
+    ])("%s", async (_, body) => {
+      const agg = `${parts}  operation set(x: int, t: string)${body.includes("return") ? ": string" : ""} { ${body} }`;
+      expect(await writeGates("set", { agg })).toEqual(["Line.cost"]);
+    });
+
+    it.each([
+      ["a constant", `main := ${line("0")}`],
+      ["a stored part nobody chose", "main := spare"],
+      ["a derived nobody chose", "main := other"],
+      ["a derived of the part itself", "main := x > 0 ? same : null"],
+      ["a part inside a part nobody chose", 'box := Box { note: "n", inner: spare }'],
+      ["a stored part that stays where it is", "main := x > 0 ? main : null"],
+      ["a removal", "main := null"],
+      ["a removal of its holder", "box := null"],
+      ["a removal the caller chose", "if (x > 0) { main := null }"],
+      ["an empty list", "lines := []"],
+      ["a list without an item", "lines := lines.where(l => l.label != t)"],
+      ["a new item", `lines += ${line("x")}`],
+      ["a new item, as `list + item`", `lines := lines + ${line("x")}`],
+      ["two of them", `lines := lines + ${line("x")} + ${line("x")}`],
+      ["a new item the caller chose to add", `if (x > 0) { lines += ${line("0")} }`],
+      ["the same, as `list + item`", `if (x > 0) { lines := lines + ${line("0")} }`],
+    ])("not for %s, as for a plain field or a new part", async (_, body) => {
+      const agg = `${parts}  operation set(x: int, t: string) { ${body} }`;
+      expect(await writeGates("set", { agg })).toEqual([]);
+    });
+
+    it.each([
+      ["the field", `let l = ${line("x")}  pay := l.cost`, ["pay"]],
+      [
+        "into another part",
+        `let l = ${line("x")}  main := Line { label: t, cost: l.cost }`,
+        ["Line.cost"],
+      ],
+      [
+        "a part inside it",
+        `let b = Box { note: t, inner: ${line("x")} }  main := b.inner`,
+        ["Line.cost"],
+      ],
+      ["its other field", `let l = ${line("x")}  name := l.label`, []],
+    ])("what the caller sent, read off a built part: %s", async (_, body, gates) => {
+      const agg = `${parts}  operation set(x: int, t: string) { ${body} }`;
+      expect(await writeGates("set", { agg })).toEqual(gates);
+    });
+
+    it("a stored part picked by a function, a private operation or the fold of an event", async () => {
+      const own = `${parts}
+        function pick(x: int): Line? = x > 0 ? spare : main
+        private operation put(x: int) { if (x > 0) { main := spare } }`;
+      const by = (body: string) =>
+        writeGates("set", { agg: `${own}  operation set(x: int, t: string) { ${body} }` });
+      expect(await by("main := pick(x)")).toEqual(["Line.cost"]);
+      expect(await by("put(x)")).toEqual(["Line.cost"]);
+      const ctx = `event Moved { who: A id, pay: int }
+        event Opened { who: A id }
+        aggregate A persistedAs: eventLog {
+          contains main: Part?  contains spare: Part?
+          entity Part { cost: int mask unless currentUser.role == hr }
+          create open() { emit Opened { who: id } }
+          operation set(x: int) { emit Moved { who: id, pay: x } }
+          apply(e: Opened) { main := null }
+          apply(e: Moved) { main := e.pay > 0 ? spare : main }
+        }`;
+      expect(await writeGates("set", { ctx }, "A")).toEqual(["Part.cost"]);
+    });
+
+    it("in the fold of an event", async () => {
+      const ctx = `event Moved { who: A id, pay: int }
+        aggregate A persistedAs: eventLog {
+          contains main: Part?
+          entity Part { cost: int mask unless currentUser.role == hr }
+          create open() { emit Opened { who: id } }
+          operation set(x: int) { emit Moved { who: id, pay: x } }
+          apply(e: Opened) { main := null }
+          apply(e: Moved) { main := Part { cost: e.pay } }
+        }
+        event Opened { who: A id }`;
+      expect(await writeGates("set", { ctx }, "A")).toEqual(["Part.cost"]);
+    });
+  });
+
+  it("an item added to a list carries its mask into the field", async () => {
+    const agg = `marks: int[] mask unless currentUser.role == hr
+      operation set(x: int) { marks := marks + x }`;
+    expect(await writeGates("set", { agg })).toEqual(["marks"]);
+  });
+
+  it("a changed copy carries what the caller put in it, and not what it keeps", async () => {
+    const agg = (
+      value: string,
+    ) => `v: V mask unless currentUser.role == hr  u: V mask unless currentUser.role == hr
+      function same(of: V): V = of
+      operation set(x: int, w: V) { v := ${value} }`;
+    const ctx = "valueObject V { n: int  m: int }";
+    const gates = (value: string) => writeGates("set", { agg: agg(value), ctx });
+    expect(await gates("v with { n: x }")).toEqual(["v"]);
+    expect(await gates("w with { n: 0 }")).toEqual(["v"]);
+    expect(await gates("v with { n: 0 }")).toEqual([]);
+    // A computed value: what the caller sent, or chose, into it or into the copy.
+    expect(await gates("same(v) with { n: x }")).toEqual(["v"]);
+    expect(await gates("same(w) with { n: 0 }")).toEqual(["v"]);
+    expect(await gates("(x > 0 ? v : u) with { n: 0 }")).toEqual(["v"]);
+    expect(await gates("same(v) with { n: 0 }")).toEqual([]);
+  });
+
+  it("a copy of a computed value keeps the label of each field it does not name", async () => {
+    const ctx = "payload Card { a: int  b: int }  valueObject V { a: int  b: int }";
+    const gates = (from: string, read: string) =>
+      writeGates("set", {
+        agg: `function made(v: int): V = V { a: v, b: 0 }
+          operation set(x: int) { let c = Card { a: x, b: 0 }  let e = Card { a: 0, b: x }
+          let o = draft > 0 ? c : null  let d = (${from}) with { b: 1 }  pay := d.${read} }`,
+        ctx,
+      });
+    for (const from of ["draft > 0 ? c : c", "draft > 0 ? Card { a: x, b: 0 } : c", "made(x)"]) {
+      expect(await gates(from, "a"), from).toEqual(["pay"]);
+      expect(await gates(from, "b"), from).toEqual([]);
+    }
+    // Whether `o` is there is judged by all it holds, so the whole answer carries it.
+    expect(await gates("o ?? c", "a")).toEqual(["pay"]);
+    // The field that carried the caller's value is the one replaced.
+    expect(await gates("draft > 0 ? e : e", "b")).toEqual([]);
+    expect(await gates("draft > 0 ? e : e", "a")).toEqual([]);
+    expect(await gates("draft > 0 ? c : e", "a")).toEqual(["pay"]);
   });
 
   it("an event the operation raises carries the value into the fold", async () => {
