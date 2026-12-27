@@ -9,6 +9,8 @@
 //
 //   - the built-in parse service: each context that parses text gets its own
 //     `TextParser`, and the .NET and Python projects do not keep the two apart;
+//   - the record a permission query answers (`CanResult`), written once per
+//     context;
 //   - a command route's `create` parameter typed by the record: the workflows
 //     file declares the record's request schema once per hosted context;
 //   - a `T or E` result two contexts answer from an entry point: one project
@@ -20,6 +22,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { backendPlatformNames, factsFor } from "../../../platform/metadata.js";
+import { CAN_RESULT } from "../../../util/builtin-type-names.js";
 import { PARSE_SERVICE } from "../../../util/parse-methods.js";
 import { workflowRequestParams } from "../../plan/workflow-request.js";
 import { unionInstanceName } from "../../stdlib/unions.js";
@@ -81,6 +84,21 @@ export function validateHostedSharedRecords(
         ctxName: second.name,
         first: first.name,
         deployable: dep.name,
+      }),
+    );
+  }
+  const answering = hosted.filter((c) => c.payloads.some((p) => p.name === CAN_RESULT));
+  if (answering.length > 1) {
+    const [first, second] = answering as [BoundedContextIR, BoundedContextIR];
+    report(
+      `permission-query/${first.name}/${second.name}`,
+      `${sysName}/${second.name}/${CAN_RESULT}`,
+      diagMessage("loom.hosted-type-name-collision#permission-query", {
+        ctxName: second.name,
+        first: first.name,
+        deployable: dep.name,
+        platform: dep.platform,
+        name: CAN_RESULT,
       }),
     );
   }

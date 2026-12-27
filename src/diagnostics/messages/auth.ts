@@ -102,7 +102,6 @@ export const messages = {
       ? `policy function '${p.name}' expects ${p.want} argument${p.want2}; reference it as '${p.name}(…)'.`
       : `policy function '${p.name}' expects ${p.want} argument${p.want2}, but ${p.got} ${p.got2} supplied.`,
 
-  // --- the M-T9.56 drain of `statements.ts` -------------------------------
   // The three "modifier on a PRIVATE operation" warnings.  They stay three
   // codes because each names a different thing the private operation loses;
   // the shared half ("no HTTP entry point") is the reason, not the rule.
@@ -126,11 +125,9 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `structural.ts` -------------------------------
   // The aggregate-shape rules the wording catalog never saw: an inert
   // `audited`, the two duplicate-member rules, and the three containment
   // rules.
-  // --- the M-T9.56 drain of `match.ts` ------------------------------------
   "loom.field-default-not-constant": (p: { owner: unknown; name: unknown; found: unknown }) =>
     `default for '${p.owner}.${p.name}' reads ${p.found}, but a field default is evaluated where no instance exists yet — ` +
     `notably the create-request wire schema, which every client sees. ` +
@@ -148,7 +145,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/types.ts
   // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `types.ts` ------------------------------------
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/query-checks.ts
@@ -271,6 +267,19 @@ export const messages = {
     `denyByDefault: extern ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add it to the header, \`extern requires <expr>;\` (use \`requires true\` to allow anonymous access); the generated wrapper checks it before your implementation runs.`,
   // `AuditEntry` is the record a history read answers; it stands only where a
   // query handler returns that read.
+  "loom.audit-store-persistence-unsupported": (p: {
+    deployable: unknown;
+    persistence: unknown;
+    name: unknown;
+    first: unknown;
+    second: unknown;
+    table: unknown;
+  }) =>
+    `deployable '${p.deployable}': contexts '${p.first}' and '${p.second}' each keep the built-in ` +
+    `'${p.name}' in a table '${p.table}' of their own schema, but 'persistence: ${p.persistence}' ` +
+    `names tables without it, so one context would read and write the other's rows. Use ` +
+    `'${p.name}' in only one of them, host the contexts on separate deployables, or use the ` +
+    `platform's default persistence.`,
   "loom.audit-entry-position": (p: { position: unknown; positions: unknown }) =>
     `\`AuditEntry\` is written as ${p.position}, but it is the record a history read answers (\`<Aggregate>.history(id)\`), so it stands only as ${p.positions}.  Return the read from a queryHandler declared \`: AuditEntry paged\`.`,
   "loom.audit-entry-position#unaudited": (p: { handler: unknown; context: unknown }) =>
@@ -304,6 +313,9 @@ export const messages = {
     `no request-scoped ${p.principalNoun} to evaluate it against, so the gate is emitted as an ` +
     `unbound identifier and the generated project does not compile. Add 'auth: required' (and a ` +
     `system 'user {}' block), or drop the principal reference from the gate.`,
+  "loom.guard-principal-without-auth#body": (p: { dep: unknown; body: unknown }) =>
+    `'${p.body}' reads currentUser, but deployable '${p.dep}' has no auth, so its requests carry ` +
+    `no caller to read. Add 'auth: required' (and a system 'user {}' block), or drop the read.`,
   "loom.field-mask-principal-without-auth": (p: {
     dep: unknown;
     family: unknown;
@@ -356,6 +368,9 @@ export const messages = {
     `system '${p.name}': user block declares field '${p.fName}', but that name is reserved for the ` +
     `built-in system principal (\`currentUser.isSystem\`, and \`causedBy\` — the originating user an ` +
     `event reactor records for audit).  Rename the claim.`,
+  "loom.user-reserved-field#operating-tenant": (p: { name: unknown; fName: unknown }) =>
+    `system '${p.name}': user block declares field '${p.fName}', but in a system with tenancy that ` +
+    `name is reserved for the tenant a request operates in (\`currentTenant\`).  Rename the claim.`,
   "loom.auth-no-user-block": (p: { name: unknown; sysName: unknown }) =>
     `deployable '${p.name}' has 'auth: required' but system '${p.sysName}' declares no 'user { ... }' block. ` +
     `Add a system-level user block describing the JWT claim shape (e.g. 'user { id: string, role: string }').`,

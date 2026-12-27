@@ -5,9 +5,6 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
-  // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
-  "loom.store-init-not-constant":
-    "15-ui-pages-structure.md#store--shared-client-state-with-a-lifetime",
   // --- src/language/validators/ui.ts (M-T9.56 drain) -----------------------
   "loom.theme-property-unknown": "02-systems-and-topology.md#theme",
   "loom.theme-property-duplicate": "02-systems-and-topology.md#theme",
@@ -17,6 +14,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.theme-token-unsupported": "02-systems-and-topology.md#theme",
   "loom.theme-font-unbundleable": "02-systems-and-topology.md#theme",
   "loom.page-property-duplicate": "15-ui-pages-structure.md#page--route-title-body",
+  "loom.table-key-invalid": "16-ui-walker-primitives.md#table-column-and-datagrid",
+  "loom.datagrid-paged-read": "../page-metamodel.md#91-datagrid--the-interactive-grid",
   "loom.table-paged-read": "../page-metamodel.md#a-table-over-a-paged-read-declares-its-pager",
   "loom.page-unlinked": "15-ui-pages-structure.md#frames",
 

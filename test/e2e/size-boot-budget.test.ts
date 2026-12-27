@@ -92,7 +92,7 @@ system Budget {${DOMAIN}
           Paper {
             Table {
               Column { "Name", n => n },
-              rows: names, keyExpr: "idx",
+              rows: names, key: c => c,
               page: pageNum, pageSize: 2, testid: "customers-list"
             }
           },
@@ -128,7 +128,7 @@ system Budget {${DOMAIN}
           Paper {
             Table {
               Column { "Name", n => n },
-              rows: names, keyExpr: "idx",
+              rows: names, key: c => c,
               page: pageNum, pageSize: 2, testid: "orders-list"
             }
           },

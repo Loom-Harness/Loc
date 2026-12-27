@@ -145,7 +145,7 @@ end
 ```
 ::: end
 
-> Data visibility is flat, and no tenant carries a path. A system that reads the operating scope (every `tenantOwned` floor does) also gets the server-side member `operatingTenant` — see [`currentTenant`](02-systems-and-topology.md#currenttenant--the-operating-scope).
+> Data visibility is flat, and no tenant carries a path. A system that reads the operating scope (every `tenantOwned` floor does) also gets the server-side member `operatingTenant` — see [`currentTenant`](02-systems-and-topology.md#currenttenant--the-operating-scope). In a system with a `tenancy using` block no claim may take that name (`loom.user-reserved-field`); without tenancy it is an ordinary claim name.
 
 ## `auth: required` — per-deployable middleware + verifier seam
 
@@ -528,7 +528,7 @@ policy {
 
 An anonymous caller has no tenant, so in a tenant system such a route may not reach tenant-owned rows — its own aggregate's, any its body reads or writes, or any written by a command its body sends (`loom.anonymous-route-tenant-data`). It may not start a workflow that keeps an instance either: an instance belongs to its starter's tenant. To take an anonymous request into a tenant, store it in a tenant-less aggregate and let a listener on its event bring it in ([how-do-i](../how-do-i.md)). A folded projection's rows are tenant-owned too, unless every event it folds belongs to no tenant: then its own route, and a projection over it, may be anonymous. The served OpenAPI document marks no security requirement on these routes. Rendered on `platform: node`; a frozen backend still signs the caller in on such a route (a known difference that fails closed: 401 for an anonymous caller).
 
-**No principal, no gate.** A `requires` gate (or a principal-reading lifecycle stamp such as `is attributed`'s `createdBy := currentUser`) on a deployable without `auth: required` would emit an unbound identifier and fail to compile — so it is caught first: `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth`.
+**No principal, no gate.** A `requires` gate, a body that reads `currentUser` (or a principal-reading lifecycle stamp such as `is attributed`'s `createdBy := currentUser`) on a deployable without `auth: required` would emit an unbound identifier and fail to compile — so it is caught first: `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth`.
 
 ## Named `policy` functions
 
@@ -1165,7 +1165,7 @@ The request principal is unchanged on the wire: `isSystem` / `causedBy` are opti
 
 Two diagnostics follow from the rule:
 
-- **`loom.reactor-gate-unsatisfiable`** (warning; an error on a command the reactor sends) — a reactor reaches a `requires` (its own, or the hoisted gate of an operation it calls) that reads `currentUser` and that no data lets the system principal pass (it admits only through `currentUser.isSystem`, every claim being absent). That gate refuses every event with 403. Add the disjunct, call an ungated operation, or move the check onto the command that emits the event.
+- **`loom.reactor-gate-unsatisfiable`** (warning; an error on a command the reactor sends) — a reactor reaches a `requires` (its own, or the hoisted gate of an operation it calls) that reads `currentUser` and that no data lets the system principal pass (it admits only through `currentUser.isSystem`, every claim being absent). That gate refuses every event with 403. Add the disjunct, call an ungated operation, or move the check onto the command that emits the event. The sent command may be another context's, inside a `with currentTenant` block or not. It is an error too when a command the reactor sends saves a required reference into another context whose `policy { read X requires … }` never admits the system principal: the save checks the row exists by reading it, so it answers that the row is missing. An optional reference or a list may be empty and is not reported.
 - **`loom.timer-tenant-read`** (error) — a reactor on a `timerSource` tick reads a `tenantOwned` aggregate. A tick has no originating request, so the system principal has no tenant and the read's tenant filter matches nothing. Make the cross-tenant read explicit — a `find` (or inline `Repo.all`) with `ignoring tenantOwned`. The rule covers every read in the body (`let`, an `if let` source, a called domain service’s read); a read inside `with currentTenant = … { … }` is scoped and allowed.
 
 ## Service principals

@@ -1,0 +1,15 @@
+{
+  "//": "A built-in record is one declaration in a deployable, however many of its contexts use it.",
+  "title": "every built-in record used by two contexts of one deployable: permission queries, queue counters, money, text parsing, paged lists",
+  "doc": "stdlib",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse `stats()` with `loom.target-frozen-unsupported`, and two contexts answering permission queries with `loom.hosted-type-name-collision`",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

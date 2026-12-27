@@ -221,7 +221,7 @@ import {
 import { servesFiles } from "../../../ir/plan/file-columns.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
-import { chainHistories } from "../../../ir/plan/migration-chains.js";
+import { chainPasses, passHistories } from "../../../ir/plan/migration-chains.js";
 import { agedTables, tenantPurge, uncoveredPlaces } from "../../../ir/plan/ops-jobs.js";
 import {
   hostedMembershipRole,
@@ -950,8 +950,9 @@ export function frameworkProblemFields(status: number, detail: string): { title:
   return { title, detail: said, code: frameworkCode(status, detail) };
 }
 
-/** The aggregate each \`/api/<segment>\` route serves: a refusal answered for one
- *  carries its identity key as \`params.type\`. */
+/** The aggregate each \`/api/<segment>\` route serves (\`<segment>/<context>\` for one
+ *  every context holds): a refusal answered for one carries its identity key as
+ *  \`params.type\`. */
 const AGGREGATE_TYPES: ReadonlyMap<string, string> = new Map<string, string>([${routeTypes.map(([seg, type]) => `\n  [${JSON.stringify(seg)}, ${JSON.stringify(type)}],`).join("")}${routeTypes.length > 0 ? "\n" : ""}]);
 
 /** The codes of the refusals that concern one aggregate. */
@@ -965,7 +966,8 @@ export function problemParams(code: string, path: string, params?: ${refType(tsN
   if (!TYPED_CODES.has(code)) return {};
   const segments = path.split("/").filter((s) => s !== "");
   const at = segments[0] === "api" ? 1 : 0;
-  const type = segments.length > at ? AGGREGATE_TYPES.get(segments[at]!) : undefined;
+  const [segment = "", holder = ""] = segments.slice(at);
+  const type = AGGREGATE_TYPES.get(\`\${segment}/\${holder}\`) ?? AGGREGATE_TYPES.get(segment);
   return type === undefined ? {} : { params: { type } };
 }
 
@@ -1542,8 +1544,7 @@ export function generateTypeScriptForContexts(
         // emitter uses (any durable channel in the deployable).
         outbox: durableEvents,
         resolveStreamContext,
-        declaredEventsOf: (name) =>
-          contexts.find((c) => c.aggregates.some((a) => a.name === name))?.events,
+        holderOf: (agg) => contexts.find((c) => c.aggregates.includes(agg)),
         // Timer-scheduler watermark Row — same condition as `scheduler.ts`
         // below (this deployable OWNS a timerSource).
         timerRuns: ownsTimers(system),
@@ -1566,9 +1567,13 @@ export function generateTypeScriptForContexts(
     // One schema per context (its own tables), the platform's (the
     // deployable's runtime and history tables, the values of enums no hosted
     // context declares), and the host's namespace of all of them.
+    const declaredEnums = contexts.flatMap((c) =>
+      c.enums.filter((e) => !isKernelDecl(e)).map((e) => [e.name, c.name] as const),
+    );
+    // A built-in enum two contexts hold belongs to neither.
     const enumOwner = new Map(
-      contexts.flatMap((c) =>
-        c.enums.filter((e) => !isKernelDecl(e)).map((e) => [e.name, c.name] as const),
+      declaredEnums.filter(
+        ([name]) => declaredEnums.filter(([other]) => other === name).length === 1,
       ),
     );
     // The enums a column names and no hosted context declares.
@@ -1576,7 +1581,10 @@ export function generateTypeScriptForContexts(
     const contextSchemas = contexts.map((c) => {
       const text = renderSchema(c, {
         systemTables,
-        resolveDataSource,
+        // `c`'s own resource, not that of the first context holding the name:
+        // a built-in aggregate is held by several.
+        resolveDataSource: (agg) =>
+          resolveDataSourceConfig(agg as (typeof c.aggregates)[number], c, system.sys),
         resolveWorkflowSchema,
         resolveProjectionSchema,
         ownEnum: (n) => enumOwner.get(n) === c.name,
@@ -2763,7 +2771,7 @@ export function generateTypeScriptForContexts(
   // chains leave.
   const jobs: OpsJobs | undefined = (() => {
     if (!hasMigrations) return undefined;
-    const histories = chainHistories(system.sys, system.migrations ?? []);
+    const histories = passHistories(chainPasses(system.sys, system.migrations ?? []));
     const all = databasesOf(system.sys, system.deployable);
     const aged = agedTables(histories);
     if (!closable && aged.length === 0) return undefined;
@@ -2889,11 +2897,13 @@ export function generateTypeScriptForContexts(
   if ([...out.values()].some((text) => text.includes(isolationModule)))
     out.set(NODE_FILES.routeIsolation, kitFile("node", NODE_FILES.routeIsolation));
 
-  // The write-only marks ship where a schema has such a member, the reply writer
-  // where a route has a `reply { … }` block, `serve()` where there is a route, and the
-  // refused commit's answer where an `app.onError` gives it.
+  // The write-only marks ship where a schema has such a member, the `json` schema
+  // where a request carries one, the reply writer where a route has a `reply { … }`
+  // block, `serve()` where there is a route, and the refused commit's answer where an
+  // `app.onError` gives it.
   for (const file of [
     NODE_FILES.writeOnly,
+    NODE_FILES.jsonValue,
     NODE_FILES.reply,
     NODE_FILES.route,
     NODE_FILES.refusedCommit,
@@ -2929,6 +2939,7 @@ export function generateTypeScriptForContexts(
         systemTables,
         usesTestClock(system.sys),
         authRequired,
+        usingMikro,
       ),
     );
     writeStore(NODE_FILES.timerStore, renderTimerStore(ownedTimers, usingMikro, systemTables));
@@ -2958,6 +2969,7 @@ export function generateTypeScriptForContexts(
         orglessEventNames(system.sys),
         chPlan?.outboxEvents,
         chPlan.streamedFromBroker,
+        merged,
       ),
     );
   }
@@ -3551,12 +3563,25 @@ function renderHonoBootMigrate(
         )
     : databases === undefined
       ? [
-          `    await ${T.asMigrator}(db, (owner) => ${T.migrate}(owner, { migrationsFolder: "./${NODE_FILES.migrations}" }));`,
+          `    await ${T.asMigrator}(db, (owner) => ${T.migrate}(owner, { migrationsFolder: ${folder}, runtime: db }));`,
         ]
       : databases.map(
           (dbase, i) =>
-            `    await ${T.asMigrator}(${i === 0 ? "db" : `db${i}`}, (owner) => ${T.migrate}(owner, { migrationsFolder: ${folder}, database: ${JSON.stringify(dbase.name)} }), ${JSON.stringify(databaseEnvs(dbase).migratorUrl)});`,
+            `    await ${T.asMigrator}(${i === 0 ? "db" : `db${i}`}, (owner) => ${T.migrate}(owner, { migrationsFolder: ${folder}, database: ${JSON.stringify(dbase.name)}, runtime: ${i === 0 ? "db" : `db${i}`} }), ${JSON.stringify(databaseEnvs(dbase).migratorUrl)});`,
         );
+  // Outside the loop's retry: no later attempt changes the role.
+  const roleChecks = usingMikro
+    ? []
+    : [
+        "// The database keeps the append-only tables only against a role that owns nothing.",
+        ...(databases ?? [undefined]).map((dbase, i) => {
+          const envs = dbase && i > 0 ? databaseEnvs(dbase) : undefined;
+          const named = envs
+            ? `, url: ${JSON.stringify(envs.url)}, migratorUrl: ${JSON.stringify(envs.migratorUrl)}`
+            : "";
+          return `await ${T.requireRuntimeRole}(${i === 0 ? "db" : `db${i}`}, { migrationsFolder: ${folder}${named} });`;
+        }),
+      ];
   return lines(
     "",
     "// Apply pending schema migrations before serving traffic.  The runtime",
@@ -3624,6 +3649,7 @@ function renderHonoBootMigrate(
     "    throw err;",
     "  }",
     "}",
+    ...roleChecks,
     "",
   );
 }
