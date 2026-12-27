@@ -17,7 +17,7 @@ system ListenerCause {
     admin grants [membersManage, ordersArchive]
     clerk grants [ordersRead]
   }
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Shop {
@@ -77,9 +77,9 @@ system ListenerCause {
       }
 
       seed default raw {
-        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
-        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "cleo", role: "clerk", name: "Cleo", status: "active" }
-        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "lee", role: "admin", name: "Lee", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000001", tenant: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenant: "00000000-0000-4000-8000-0000000000a1", user: "cleo", role: "clerk", name: "Cleo", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenant: "00000000-0000-4000-8000-0000000000a1", user: "lee", role: "admin", name: "Lee", status: "active" }
       }
     }
   }

@@ -156,7 +156,7 @@ export const R = {
    * currentUser.<claim>` to the registry's context filters, so EVERY read — and
    * every write's load-before-save — is narrowed to the single row whose id IS
    * the principal's claim.  The behavioural harness authenticates with
-   * `tenantId/orgId: "acme"` (principals.mjs `RUNNER_CLAIMS`), which is not a row id, so
+   * `tenantId/orgId: "00000000-0000-4000-8000-0000000000a1"` (principals.mjs `RUNNER_CLAIMS`), which is not a row id, so
    * a registry row created through the api can never be read, updated or
    * deleted back: `getById`/`update`/`destroy` 404 and `all` is empty.  `create`
    * itself succeeds (a create applies no read filter) but has nothing
@@ -171,7 +171,7 @@ export const R = {
    *   1. the registry row cannot be MINTED with a known id through the api (the
    *      create input has no `id` — identity is always a server-side `guid`,
    *      `docs/language.md` "there is no `ids` clause"), and it cannot be a
-   *      readable string either, so `tenantId: "acme"` can never BE a row id;
+   *      readable string either, so `tenantId: "00000000-0000-4000-8000-0000000000a1"` can never BE a row id;
    *   2. it CAN be seeded with a fixed one: `seed default raw { Org { id:
    *      "<fixed guid>", … } }` — `raw` is required for an explicit id
    *      (`loom.seed-explicit-id-needs-raw`), and `default` is the dataset that

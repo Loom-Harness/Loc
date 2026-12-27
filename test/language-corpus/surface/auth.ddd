@@ -12,7 +12,7 @@ system Desk {
     manager grants [ordersRead, ordersArchive]
     janitor grants [ordersArchive]
   }
-  user { id: string  tenantId: string  role: string  permissions: string[] }
+  user { id: string  tenantId: Org id  role: string  permissions: string[] }
   user Janitor { role: janitor }
 
   auth {
@@ -111,7 +111,7 @@ system Desk {
   }
 
   test e2e "a manager sweeps an order as the janitor" against d {
-    as { id: "mia", tenantId: "acme", role: "manager", permissions: [] }
+    as { id: "mia", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "manager", permissions: [] }
     let o = ShopApi.createOrder(title: "Desk")
     expect(ShopApi.sweepAsJanitor(order: o.id)).toBe(1)
     expect(ShopApi.getOrderById(id: o.id).archived).toBe(true)

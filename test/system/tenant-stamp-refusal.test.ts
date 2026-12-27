@@ -22,7 +22,7 @@ import { pyFile, pyPaths } from "../_helpers/python-layout.js";
 
 const SRC = `
 system Multi {
-  user { id: string  email: string  tenantId: string }
+  user { id: string  email: string  tenantId: Org id }
   auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") } }
 
   subdomain S {

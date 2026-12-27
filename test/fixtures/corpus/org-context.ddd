@@ -25,7 +25,7 @@
 // The deployable platform is substituted per leg (node/python/java/dotnet/elixir).
 system TenantContext {
   roles { admin steward }
-  user { id: guid  tenantId: string  role: string }
+  user { id: guid  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

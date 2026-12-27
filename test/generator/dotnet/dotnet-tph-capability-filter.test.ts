@@ -232,7 +232,7 @@ describe(".NET TPH × capability filter", () => {
     // actually applies.
     const { files } = await emit(`
       system Acme {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Org id }
         auth { provider: keycloak  enforcement: opt }
         subdomain Registry {
           tenancy using Org

@@ -104,7 +104,7 @@ system RtShop {
  *  a refetch ticket (type + `<Agg> id` refs only), never a scalar payload. */
 const TENANT_SYS = bindUiApis(`
 system RtTenant {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Tenant id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     tenancy using Tenant

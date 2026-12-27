@@ -415,7 +415,7 @@ system W {
     bindUiApis(`
 system W {
   roles { hr agent manager admin }
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
@@ -448,7 +448,7 @@ system W {
     bindUiApis(`
 system W {
   roles { manager admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
@@ -471,7 +471,7 @@ system W {
     bindUiApis(`
 system W {
   roles { hr agent manager admin }
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
@@ -503,7 +503,7 @@ system W {
     bindUiApis(`
 system W {
   roles { hr agent manager admin }
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
@@ -570,7 +570,7 @@ system Bk {
     bindUiApis(`
 system W {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
@@ -643,7 +643,7 @@ system T {
     bindUiApis(`
 system R {
   roles { hr agent manager admin }
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
@@ -665,7 +665,7 @@ system R {
     bindUiApis(`
 system R {
   roles { hr agent manager admin }
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org

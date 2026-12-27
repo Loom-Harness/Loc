@@ -293,7 +293,7 @@ system S {
     // The system-wide claim shape, and a deployable's `tenant: user.<claim>`
     // clause that reads through it.
     hard: `system S {
-  user { id: guid  orgId: string }
+  user { id: guid  orgId: Org id }
   subdomain M {
     tenancy using Org
     context C has handlers {

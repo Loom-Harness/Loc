@@ -28,7 +28,7 @@ const BEHAVIORAL = join(__dirname, "..", "behavioral");
 const MODEL = `
 system Fake {
   roles { hr staff }
-  user { id: guid  tenantId: string  role: string }
+  user { id: guid  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org

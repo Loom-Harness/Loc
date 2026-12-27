@@ -15,7 +15,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `
 system P {
-  user { id: guid  tenantId: string  roles: string[] }
+  user { id: guid  tenantId: Org id  roles: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain S {
     tenancy using Org
@@ -27,9 +27,9 @@ system P {
         let r = Note.get(n.id)
         expect(r.text).toBe("hi")
       }
-      test "beta cannot read acme's note" as { tenantId: "acme", roles: ["agent"] } {
+      test "beta cannot read acme's note" as { tenantId: "00000000-0000-4000-8000-0000000000a1", roles: ["agent"] } {
         let n = Note.create(text: "acme only")
-        as { tenantId: "beta" }
+        as { tenantId: "00000000-0000-4000-8000-000000000107" }
         let r = Note.find(n.id)
         expect(r).toBeNull()
       }
@@ -60,10 +60,10 @@ describe("context integration tests bind a principal", () => {
       `runAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: "tenantId", roles: ["roles"] }, async () => {`,
     );
     expect(t).toContain(
-      `runAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: "acme", roles: ["agent"] }, async () => {`,
+      `runAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", roles: ["agent"] }, async () => {`,
     );
     expect(t).toContain(
-      `await actAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: "beta", roles: ["roles"] });`,
+      `await actAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-000000000107", roles: ["roles"] });`,
     );
     // The read asserted null is still a nullable read.
     expect(t).toContain(`const r = (await repos.note.findById(n.id))!;`);

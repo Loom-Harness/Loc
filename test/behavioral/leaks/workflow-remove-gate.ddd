@@ -1,7 +1,7 @@
 // A workflow that removes a row whose destroy refuses the caller (#7427).
 system LeakRemove {
   roles { hr staff }
-  user { id: guid  tenantId: string  role: string }
+  user { id: guid  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

@@ -393,7 +393,7 @@ system S {
  *  that reads a tenant-owned aggregate. */
 const timer = (read: "scoped" | "anyTenant" | "findScoped" | "findAnyTenant") => `
 system Sweeper {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     tenancy using Organization

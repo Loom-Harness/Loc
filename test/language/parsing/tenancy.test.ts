@@ -21,7 +21,7 @@ describe("tenancy using — the subdomain block and the deployable claim", () =>
   it("resolves the block's registry and the deployable's claim as cross-references", async () => {
     const { model, errors } = await parseString(`
       system Billder {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Organization id }
         auth { provider: keycloak  enforcement: opt }
         subdomain Billing {
           tenancy using Organization
@@ -49,7 +49,7 @@ describe("tenancy using — the subdomain block and the deployable claim", () =>
   it("parses with a different claim name (`user.orgId`)", async () => {
     const { model, errors } = await parseString(`
       system D {
-        user { id: guid  orgId: string }
+        user { id: guid  orgId: Org id }
         auth { provider: keycloak  enforcement: opt }
         subdomain M { tenancy using Org context C has handlers {
           aggregate Org is optimisticallyConcurrent { name: string }

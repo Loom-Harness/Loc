@@ -144,7 +144,7 @@ describe("hono drizzle schema — part FK and manual indexes", () => {
 // and one with a single row per tenant.
 const SRC_TENANT = `
 system Acme {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain People {
     tenancy using Org
@@ -152,7 +152,7 @@ system Acme {
     context Staff has handlers {
       aggregate Desk is tenantOwned, optimisticallyConcurrent { label: string  create(label: string) { label := label } }
       aggregate Room is tenantOwned, optimisticallyConcurrent { label: string  create(label: string) { label := label } }
-      aggregate Setting is tenantOwned, optimisticallyConcurrent { theme: string  create(theme: string) { theme := theme }  unique (tenantId) }
+      aggregate Setting is tenantOwned, optimisticallyConcurrent { theme: string  create(theme: string) { theme := theme }  unique (tenant) }
       aggregate Shared is optimisticallyConcurrent { label: string  create(label: string) { label := label } }
     }
   }

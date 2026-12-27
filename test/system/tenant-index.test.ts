@@ -11,7 +11,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 const tenancySystem = (aggregates: string) => `
   system Shop {
-    user { id: guid  tenantId: string }
+    user { id: guid  tenantId: Organization id }
     auth { provider: keycloak  enforcement: opt }
     subdomain Sales {
       tenancy using Organization

@@ -11,7 +11,7 @@
 //   * `Org`   — the tenant registry; it serves no routes here.
 system CacheById {
   roles { manager clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

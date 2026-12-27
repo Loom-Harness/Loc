@@ -13,7 +13,7 @@
 system TenancyRegistryShop {
   user {
     id: string
-    tenantId: string
+    tenantId: Organization id
   }
 
   auth {

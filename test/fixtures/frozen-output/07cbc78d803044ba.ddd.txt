@@ -10,7 +10,7 @@
 // sharing a redis read each other's entries.
 system CacheByIdRedis {
   roles { manager clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

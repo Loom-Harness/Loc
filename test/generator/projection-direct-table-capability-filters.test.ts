@@ -66,7 +66,7 @@ const softDeleteSystem = (platform: string) => `
 /** `tenantOwned` contributes a PRINCIPAL filter, and `ignoring *` must drop it. */
 const tenancySystem = (platform: string) => `
   system ProjTSys {
-    user { id: guid  tenantId: string }
+    user { id: guid  tenantId: Org id }
     auth { provider: keycloak  enforcement: opt }
     subdomain Sales {
       tenancy using Org

@@ -19,7 +19,7 @@ const system = (
 ): string => `
 system S {
   roles { support name }
-  user { id: guid  tenantId: string  role: string }
+  user { id: guid  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org

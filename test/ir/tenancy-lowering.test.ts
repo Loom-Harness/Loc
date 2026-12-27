@@ -13,7 +13,7 @@ import { theSystem } from "../_helpers/system-view.js";
 
 const TENANCY_SOURCE = `
 system Billder {
-  user { id: guid  email: string  tenantId: string }
+  user { id: guid  email: string  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Billing {
     tenancy using Organization

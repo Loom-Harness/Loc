@@ -4,7 +4,7 @@
 // reaching the caller's members.
 system ExternCaller {
   roles { admin }
-  user { id: string  tenantId: string  role: string  permissions: string[] }
+  user { id: string  tenantId: Org id  role: string  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org

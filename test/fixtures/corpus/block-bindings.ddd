@@ -3,7 +3,7 @@
 // second updated, and an operation changes the row of its own block alone.
 system BlockBindings {
   roles { agent clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Notes {
     tenancy using Org

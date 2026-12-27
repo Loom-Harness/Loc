@@ -290,7 +290,7 @@ describe("seed — tenantOwned domain path (F2-SEED-TENANT-NULL)", () => {
   it("accepts the raw path, which can carry the tenant columns explicitly", async () => {
     const { errors } = await parseString(
       sys(`seed wired raw {
-        Invoice { id: "11111111-1111-1111-1111-111111111111", tenantId: "acme", dataKey: "acme", label: "Seeded", amount: 5 }
+        Invoice { id: "11111111-1111-1111-1111-111111111111", tenantId: "00000000-0000-4000-8000-0000000000a1", dataKey: "acme", label: "Seeded", amount: 5 }
       }`),
     );
     expect(errors).toEqual([]);

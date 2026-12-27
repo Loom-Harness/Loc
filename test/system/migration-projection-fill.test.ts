@@ -200,7 +200,7 @@ describe("a fold that also takes shared events", () => {
   const shared = (o: { step?: string; name?: string; events?: string } = {}): string => `
 ${o.step ? `migration "add-board" { ${o.step} }` : ""}
 system Shop {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org

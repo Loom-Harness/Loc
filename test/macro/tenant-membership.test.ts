@@ -33,7 +33,7 @@ system Mem {
     context People {
       aggregate Org has crud { name: string }
       ${body}
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
     }
   }
 }`;
@@ -323,7 +323,7 @@ const DENY_BY_DEFAULT = `
 system Mem {
   auth { provider: keycloak  enforcement: denyByDefault  oidc { issuer: env("I")  clientId: env("C")  audience: env("A") } }
   roles { admin grants [membersManage] owner grants [membersManage] }
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   subdomain Core {
     tenancy using Org { membership using Member(manage: membersManage, founderRole: owner) }
     sensitivity { pii }

@@ -84,7 +84,7 @@ describe("tenancy — AST validation", () => {
   it("accepts a tenancy block whose deployable names a declared user field", async () => {
     const { errors } = await parseString(`
       system Billder {
-        user { id: guid  email: string  tenantId: string }
+        user { id: guid  email: string  tenantId: Organization id }
         auth { provider: keycloak  enforcement: opt }
         subdomain Billing {
           tenancy using Organization

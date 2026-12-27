@@ -137,7 +137,7 @@ describe("loom.tenancy-tenantless-gate — dead letters", () => {
 // to hold a role in.  A `write <Registry>` rule gates the create too.
 const registry = (membership: string, createGate: string) => `
 system S {
-  user { id: guid  tenantId: string  role: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: guid  tenantId: Org id  role: string  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org${membership ? " { membership using Member(manage: membersManage, profileReaders: Readers) }" : ""}

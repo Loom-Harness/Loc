@@ -40,7 +40,7 @@ function findAgg(ir: LoomModel, name: string): AggregateIR {
 
 const TENANCY_SRC = `
   system Billder {
-    user { id: guid  tenantId: string }
+    user { id: guid  tenantId: Organization id }
     auth { provider: keycloak  enforcement: opt }
     subdomain Billing {
       tenancy using Organization
@@ -113,7 +113,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
   it("keeps a hand-written registry filter and appends the derived one after it", async () => {
     const ir = await buildLoomModel(`
       system Billder {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Organization id }
         auth { provider: keycloak  enforcement: opt }
         subdomain Billing {
           tenancy using Organization
@@ -277,7 +277,7 @@ describe("registry filter trips the principal-filter auth gate", () => {
     const { model } = await parseString(
       `
       system Billder {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Organization id }
         subdomain Billing {
           tenancy using Organization
           context Accounts has handlers {

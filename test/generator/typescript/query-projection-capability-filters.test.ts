@@ -23,7 +23,7 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const SRC = (persistence: string) => `
   system S {
-    user { id: guid  tenantId: string }
+    user { id: guid  tenantId: Organization id }
     auth { provider: keycloak  enforcement: opt }
     subdomain D {
       tenancy using Organization

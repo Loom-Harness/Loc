@@ -105,7 +105,7 @@ describe("loom.unique-ignoring-invalid", () => {
 describe("`unique (…) ignoring tenantOwned` on a frozen target", () => {
   const sys = (platform: string) => `
     system Stock {
-      user { id: guid  tenantId: string }
+      user { id: guid  tenantId: Org id }
       auth { provider: keycloak  enforcement: opt }
       subdomain S {
         tenancy using Org

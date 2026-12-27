@@ -13,7 +13,7 @@
 // tenant claim names a real tenant.  The deployable platform is substituted per leg.
 system TenantLinksSharing {
   roles { manager clerk admin }
-  user { id: string  tenantId: string  role: string  permissions: string[] }
+  user { id: string  tenantId: Org id  role: string  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Ops {
@@ -34,8 +34,8 @@ system TenantLinksSharing {
     context Directory has handlers, multitenancy {
       aggregate Partner is optimisticallyConcurrent { }
       seed default raw {
-        Partner { id: "b0000000-0000-4000-8000-000000000001", tenantId: "a0000000-0000-4000-8000-000000000001", other: "a0000000-0000-4000-8000-000000000002" }
-        Partner { id: "b0000000-0000-4000-8000-000000000002", tenantId: "a0000000-0000-4000-8000-000000000002", other: "a0000000-0000-4000-8000-000000000001" }
+        Partner { id: "b0000000-0000-4000-8000-000000000001", tenant: "a0000000-0000-4000-8000-000000000001", other: "a0000000-0000-4000-8000-000000000002" }
+        Partner { id: "b0000000-0000-4000-8000-000000000002", tenant: "a0000000-0000-4000-8000-000000000002", other: "a0000000-0000-4000-8000-000000000001" }
       }
       aggregate Doc is optimisticallyConcurrent, has sharing(partners: Partner), crud {
         title: string

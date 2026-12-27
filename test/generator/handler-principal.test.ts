@@ -182,7 +182,7 @@ describe("a routed handler that reads currentUser binds it", () => {
       withPlurals(`
 system Ten {
   roles { agent }
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     tenancy using Organization

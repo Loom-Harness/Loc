@@ -51,7 +51,7 @@ describe("the dev stack's second demo tenant", () => {
   });
 
   it("names the claims and the realm's users when no user carries them", async () => {
-    const out = suite(await generateSystemFiles(SRC("node", '{ tenantId: "nobody" }')));
+    const out = suite(await generateSystemFiles(SRC("node", '{ tenantId: "00000000-0000-4000-8000-0000000001a1" }')));
     expect(out).toContain(
       "const PRINCIPAL_USERS: Record<string, { username: string; password: string }> = {};",
     );

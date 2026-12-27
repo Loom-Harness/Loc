@@ -9,7 +9,7 @@
 // deployable platform is substituted per leg.
 system WorkflowCreateGate {
   roles { hr clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
@@ -167,7 +167,7 @@ system WorkflowCreateGate {
   }
 
   test e2e "a workflow's create refuses the caller its aggregate refuses" against d {
-    as { id: "carl", tenantId: "acme", role: "clerk" }
+    as { id: "carl", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(DeskApi.startGranting(title: "x")).toThrow(403)
     expect(DeskApi.startBadging(title: "x")).toThrow(403)
     expect(DeskApi.startBoth(title: "x")).toThrow(403)
@@ -177,7 +177,7 @@ system WorkflowCreateGate {
     expect(DeskApi.listGrants().total).toBe(0)
     expect(DeskApi.listBadges().total).toBe(0)
 
-    as { id: "hanna", tenantId: "acme", role: "hr" }
+    as { id: "hanna", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "hr" }
     DeskApi.startGranting(title: "g")
     DeskApi.startBadging(title: "b")
     expect(DeskApi.listGrants().total).toBe(1)
@@ -189,7 +189,7 @@ system WorkflowCreateGate {
   }
 
   test e2e "a reaction's create is judged as the system principal, not as who raised the event" against d {
-    as { id: "hanna", tenantId: "globex", role: "hr" }
+    as { id: "hanna", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "hr" }
     let r = DeskApi.createRequest(title: "asked")
     DeskApi.submitRequest(id: r.id)
     // `hr` passes this gate for any title, the reaction to what `hr` did does not.
@@ -198,12 +198,12 @@ system WorkflowCreateGate {
   }
 
   test e2e "a refused caller learns nothing of the check between the load and the operation" against d {
-    as { id: "hanna", tenantId: "initech", role: "hr" }
+    as { id: "hanna", tenantId: "00000000-0000-4000-8000-0000000000c3", role: "hr" }
     let b = DeskApi.createBudget(amount: 10, labels: [])
-    as { id: "carl", tenantId: "initech", role: "clerk" }
+    as { id: "carl", tenantId: "00000000-0000-4000-8000-0000000000c3", role: "clerk" }
     expect(DeskApi.spendSomeHandler(id: b.id, by: 99)).toThrow(403)
     expect(DeskApi.spendSomeHandler(id: b.id, by: 4)).toThrow(403)
-    as { id: "hanna", tenantId: "initech", role: "hr" }
+    as { id: "hanna", tenantId: "00000000-0000-4000-8000-0000000000c3", role: "hr" }
     expect(DeskApi.spendSomeHandler(id: b.id, by: 99)).toThrow(422)
     DeskApi.spendSomeHandler(id: b.id, by: 4)
     expect(DeskApi.getBudgetById(id: b.id).amount).toBe(6)
@@ -214,12 +214,12 @@ system WorkflowCreateGate {
   }
 
   test e2e "a refused caller learns nothing of the value a precondition proves for the operation" against d {
-    as { id: "hanna", tenantId: "umbrella", role: "hr" }
+    as { id: "hanna", tenantId: "00000000-0000-4000-8000-0000000000d4", role: "hr" }
     let b = DeskApi.createBudget(amount: 10, labels: [])
-    as { id: "carl", tenantId: "umbrella", role: "clerk" }
+    as { id: "carl", tenantId: "00000000-0000-4000-8000-0000000000d4", role: "clerk" }
     expect(DeskApi.assignSponsorHandler(id: b.id)).toThrow(403)
     expect(DeskApi.keepBudget(id: b.id, extras: ["x"])).toThrow(403)
-    as { id: "hanna", tenantId: "umbrella", role: "hr" }
+    as { id: "hanna", tenantId: "00000000-0000-4000-8000-0000000000d4", role: "hr" }
     expect(DeskApi.assignSponsorHandler(id: b.id)).toThrow(422)
     DeskApi.updateBudget(id: b.id, sponsor: "ann")
     DeskApi.assignSponsorHandler(id: b.id)

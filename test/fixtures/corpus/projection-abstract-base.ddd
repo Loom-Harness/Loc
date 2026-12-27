@@ -6,7 +6,7 @@
 // rows stay; both are `tenantOwned`, and the cross-tenant ladder in the sidecar
 // re-reads the projections as another tenant, which must see none of them.
 system ProjectionAbstractBase {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Estate {

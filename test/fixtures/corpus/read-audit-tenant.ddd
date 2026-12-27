@@ -12,7 +12,7 @@
 // matcher compares it.
 system ReadAuditTenant {
   roles { clerk auditor janitor }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   user Janitor { role: janitor }
   subdomain Shop {

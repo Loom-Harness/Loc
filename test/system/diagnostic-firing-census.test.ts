@@ -756,7 +756,7 @@ system EnumAmbiguity {
   // caller credential to forward.
   "loom.anonymous-route-tenant-data": `
 system S {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain M { tenancy using Org context C has handlers {
     aggregate Org has crud { name: string }
@@ -1070,7 +1070,7 @@ system S {
   // resource leaves the aggregate's by-id read to the database.
   "loom.cache-read-uncached": `
 system S {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain D { tenancy using Org context C has handlers {
     aggregate Org has crud { name: string }
@@ -1481,7 +1481,7 @@ system S {
   // A ui listens to a shared event (one with no tenant).
   "loom.cross-tenant-event-ui": `
 system RtShop {
-  user { email: string  tenantId: string }
+  user { email: string  tenantId: Org id }
   subdomain Shipping {
     tenancy using Org
     context Fulfillment has handlers {
@@ -5076,7 +5076,7 @@ system S {
       aggregate Doc is tenantOwned has crud { title: string }
       aggregate DocShare is tenantOwned has crud { doc: Doc id  grantee: string }
       policy {
-        allow write on Doc as d where exists DocShare as s where s.doc == d.id && s.tenantId == d.tenantId && s.grantee == currentUser.tenantId
+        allow write on Doc as d where exists DocShare as s where s.doc == d.id && s.tenant == d.tenant && s.grantee == currentUser.tenantId
       }
       policy { write Org requires currentUser.role == admin }
     }
@@ -5086,7 +5086,7 @@ system S {
   "loom.share-host-bypass": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
@@ -5484,7 +5484,7 @@ system S {
   // path carries no fold read scope.
   "loom.tenancy-projection-over-scoped-fold": `
 system S {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain D { tenancy using Org context C has handlers {
     event Paid is tenantOwned { acct: Acct id, amount: int }
@@ -5514,7 +5514,7 @@ system S {
   "loom.tenancy-projection-over-scoped-workflow": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
@@ -5564,7 +5564,7 @@ system T {
   auth { provider: keycloak  enforcement: opt }
   subdomain R { tenancy using Org context Reg has handlers {
     aggregate Org has crud { name: string }
-    policy { write Org requires currentUser.tenantId == "root" }
+    policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
   } }
   subdomain D { context C has handlers {
     aggregate Note is tenantOwned has crud { text: string }
@@ -5578,7 +5578,7 @@ system T {
 }`,
   "loom.tenancy-root-create-ungated": `
 system S {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Ops { tenancy using Org context Work has handlers {
     aggregate Org has crud { name: string }
@@ -5616,7 +5616,7 @@ system S {
   "loom.tenancy-workflow-mixed-hosts": `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
@@ -5644,7 +5644,7 @@ language D { term Org { plural: Orgs }  term P { plural: Ps }  term W { plural: 
   // A read gate that refuses the system principal stops the erase job.
   "loom.tenant-membership-erase-gate": `
 system S {
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   roles { admin grants [membersManage] }
   subdomain M {
@@ -5655,7 +5655,7 @@ system S {
       aggregate Org has crud { name: string }
       aggregate Member is tenantOwned { }
       policy {
-        write Org requires currentUser.tenantId == "root"
+        write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
         read Member requires currentUser.role == admin
       }
     }
@@ -5672,7 +5672,7 @@ system S {
     context C has handlers {
       aggregate Org has crud { name: string }
       aggregate Member is tenantOwned { }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
     }
   }
 }`,
@@ -5685,7 +5685,7 @@ system S {
     context C has handlers {
       aggregate Org has crud { name: string }
       aggregate Member is tenantOwned { }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
     }
   }
 }`,
@@ -5703,7 +5703,7 @@ system S {
     context C has handlers {
       aggregate Org has crud { name: string }
       aggregate Member is tenantOwned has tenantMembership { }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
     }
   }
 }`,
@@ -5717,7 +5717,7 @@ system S {
       aggregate Org has crud { name: string }
       policy Readers(): bool = currentUser.email != null
       aggregate Member { }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
     }
   }
 }`,
@@ -5732,7 +5732,7 @@ system S {
     context C has handlers {
       aggregate Org has crud { name: string }
       aggregate Member is tenantOwned { }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
     }
   }
 }`,
@@ -5746,7 +5746,7 @@ system S {
 }`,
   "loom.tenant-registry-not-constructible": `
 system Billder {
-  user { id: guid  email: string  tenantId: string }
+  user { id: guid  email: string  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Billing {
     tenancy using Organization

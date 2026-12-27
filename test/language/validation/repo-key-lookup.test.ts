@@ -144,7 +144,7 @@ const tenantModel = (body: string) => `
       context C {
         aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud {
           number: string  amountDue: int
-          unique (tenantId, number)
+          unique (tenant, number)
           operation pay() { amountDue := 0 }
         }
         workflow w { create(n: string) { ${body} } }

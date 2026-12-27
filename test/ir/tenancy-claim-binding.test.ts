@@ -125,7 +125,7 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
     // otherwise the fix would silently rewrite author intent.
     const ir = await buildLoomModel(`
       system Billder {
-        user { id: guid  orgId: string  tenantId: string }
+        user { id: guid  orgId: Organization id  tenantId: string }
         auth { provider: keycloak  enforcement: opt }
         subdomain Billing {
           tenancy using Organization

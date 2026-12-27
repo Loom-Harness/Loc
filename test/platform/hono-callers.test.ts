@@ -205,7 +205,7 @@ describe("a caller", async () => {
       kind: "principal",
       tenant: "globex",
       enteredFrom: "acme",
-      user: { id: "ann", tenantId: "globex", operatingTenant: "globex" },
+      user: { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000b2", operatingTenant: "globex" },
     });
     expect(m.lines.at(-1)).toMatchObject({ event: "tenant-override", value: "globex" });
   });
@@ -256,7 +256,7 @@ describe("a caller", async () => {
   it("of a reaction is the system in the event's tenant, and passes its cause on", async () => {
     const reaction = m.reactionTo(sent(ann().caller), "Paid starts Bill");
     expect(reaction).toMatchObject({ kind: "reaction", tenant: "acme", why: "Paid starts Bill" });
-    expect(reaction.user).toMatchObject({ isSystem: true, causedBy: "ann", tenantId: "acme" });
+    expect(reaction.user).toMatchObject({ isSystem: true, causedBy: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" });
     expect(m.actorOf(reaction)).toBe("ann");
     expect(sent(reaction)).toMatchObject({ tenant: "acme", causedBy: "ann" });
     const there = await enter(workOf(reaction), "globex");
@@ -324,7 +324,7 @@ describe("a refusal in a block that works as somebody else", async () => {
   const refuse = async (): Promise<never> => {
     throw new DomainError("too dear", "invariant", "Sales.dear", "", { price: "5000.00" });
   };
-  const work = workOf(m.principalScope({ id: "ann", tenantId: "acme" }, "acme"));
+  const work = workOf(m.principalScope({ id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }, "acme"));
   m.ambient.bindTenantStates(async () => "open");
   m.bindCallerLookups({ stateOf: async () => "open" });
   const params = (run: Promise<unknown>): Promise<unknown> =>
@@ -516,7 +516,7 @@ describe("the ambient functions and this module agree", async () => {
       : m.asPrincipal(work, next.as, at, (w: Loaded) => here(w, rest));
   };
 
-  const claims = { id: "ann", tenantId: "acme", role: "admin", permissions: ["sales.archive"] };
+  const claims = { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin", permissions: ["sales.archive"] };
   const event = {
     tenant: "acme",
     causedBy: "sam",

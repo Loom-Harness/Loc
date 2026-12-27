@@ -81,7 +81,7 @@ const DOCUMENT_AGG_PLATFORMS = PLATFORMS;
 /** A tenanted system whose `Order` header and projection body are swappable. */
 const SYS = (platform: string, aggHeader: string, projection: string, layout = "") => `
 system S {
-  user { id: guid  org: string }
+  user { id: guid  org: Tenant id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     tenancy using Tenant
@@ -334,7 +334,7 @@ describe("`dashboard` never synthesises a refused shape", () => {
   // silent miscompile it replaced.
   const scaffolded = (platform: string) => `
 system S {
-  user { id: guid  org: string }
+  user { id: guid  org: Tenant id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     tenancy using Tenant

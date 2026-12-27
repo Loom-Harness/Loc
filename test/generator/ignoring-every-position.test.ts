@@ -161,7 +161,7 @@ describe("node — a widened list read runs its own retrieval", () => {
 // A tenant-scoped aggregate with a currentUser criterion.
 const TENANT = `
 system T {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Organization id }
   auth {
     provider: keycloak
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") }

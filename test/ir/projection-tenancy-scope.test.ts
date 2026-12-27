@@ -64,7 +64,7 @@ describe("a folded projection under a tenancy", () => {
 
 const crossContext = (ignoring: string): string => `
 system F3 {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     tenancy using Organization

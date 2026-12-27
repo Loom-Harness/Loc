@@ -47,7 +47,7 @@
 // The per-backend generator tests still assert the presence AND ABSENCE of
 // each conjunct in the emitted read.
 system FindBypass {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Sales {

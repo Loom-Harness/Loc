@@ -23,9 +23,9 @@ system TwoTenancies {
       aggregate Doctor { }
       // Nora works in both clinics.
       seed default raw {
-        Doctor { id: "00000000-0000-4000-8000-0000000d0001", tenantId: "00000000-0000-4000-8000-00000000c001", user: "nora", role: "doctor", name: "Nora", status: "active" }
-        Doctor { id: "00000000-0000-4000-8000-0000000d0002", tenantId: "00000000-0000-4000-8000-00000000c002", user: "nora", role: "doctor", name: "Nora", status: "active" }
-        Doctor { id: "00000000-0000-4000-8000-0000000d0003", tenantId: "00000000-0000-4000-8000-00000000c002", user: "sam", role: "doctor", name: "Sam", status: "active" }
+        Doctor { id: "00000000-0000-4000-8000-0000000d0001", tenant: "00000000-0000-4000-8000-00000000c001", user: "nora", role: "doctor", name: "Nora", status: "active" }
+        Doctor { id: "00000000-0000-4000-8000-0000000d0002", tenant: "00000000-0000-4000-8000-00000000c002", user: "nora", role: "doctor", name: "Nora", status: "active" }
+        Doctor { id: "00000000-0000-4000-8000-0000000d0003", tenant: "00000000-0000-4000-8000-00000000c002", user: "sam", role: "doctor", name: "Sam", status: "active" }
       }
     }
     context Visits has handlers, multitenancy(Clinic) {
@@ -50,7 +50,7 @@ system TwoTenancies {
     context LabPeople has handlers, multitenancy(Lab) {
       aggregate Technician { }
       seed default raw {
-        Technician { id: "00000000-0000-4000-8000-0000000d0004", tenantId: "00000000-0000-4000-8000-00000000ab01", user: "lena", role: "technician", name: "Lena", status: "active" }
+        Technician { id: "00000000-0000-4000-8000-0000000d0004", tenant: "00000000-0000-4000-8000-00000000ab01", user: "lena", role: "technician", name: "Lena", status: "active" }
       }
     }
     context Samples has handlers, multitenancy(Lab) {

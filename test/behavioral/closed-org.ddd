@@ -10,7 +10,7 @@
 //   - `A1` and `A2` are partners, so `tell` may raise an event in the other tenant.
 system ClosedOrg {
   roles { admin grants [membersManage] }
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[]  staff: bool }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[]  staff: bool }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
@@ -90,12 +90,12 @@ system ClosedOrg {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "A1", isDeleted: false }
         Org { id: "a0000000-0000-4000-8000-000000000002", name: "A2", isDeleted: false }
         Org { id: "b0000000-0000-4000-8000-000000000001", name: "B1", isDeleted: false }
-        Member { id: "00000000-0000-4000-8000-0000000000a1", tenantId: "a0000000-0000-4000-8000-000000000001", user: "ann", role: "admin", name: "Ann", status: "active" }
-        Member { id: "00000000-0000-4000-8000-0000000000a2", tenantId: "a0000000-0000-4000-8000-000000000002", user: "ann", role: "admin", name: "Ann", status: "active" }
-        Member { id: "00000000-0000-4000-8000-0000000000a3", tenantId: "a0000000-0000-4000-8000-000000000001", user: "kim", role: "admin", name: "Kim", status: "active" }
-        Member { id: "00000000-0000-4000-8000-0000000000a4", tenantId: "a0000000-0000-4000-8000-000000000002", user: "kim", role: "admin", name: "Kim", status: "active" }
-        Partner { id: "00000000-0000-4000-8000-0000000000b1", tenantId: "a0000000-0000-4000-8000-000000000001", other: "a0000000-0000-4000-8000-000000000002" }
-        Partner { id: "00000000-0000-4000-8000-0000000000b2", tenantId: "a0000000-0000-4000-8000-000000000002", other: "a0000000-0000-4000-8000-000000000001" }
+        Member { id: "00000000-0000-4000-8000-0000000000a1", tenant: "a0000000-0000-4000-8000-000000000001", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a2", tenant: "a0000000-0000-4000-8000-000000000002", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a3", tenant: "a0000000-0000-4000-8000-000000000001", user: "kim", role: "admin", name: "Kim", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a4", tenant: "a0000000-0000-4000-8000-000000000002", user: "kim", role: "admin", name: "Kim", status: "active" }
+        Partner { id: "00000000-0000-4000-8000-0000000000b1", tenant: "a0000000-0000-4000-8000-000000000001", other: "a0000000-0000-4000-8000-000000000002" }
+        Partner { id: "00000000-0000-4000-8000-0000000000b2", tenant: "a0000000-0000-4000-8000-000000000002", other: "a0000000-0000-4000-8000-000000000001" }
       }
 
       policy {

@@ -34,7 +34,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string) => `
   system DocPolicy {
     roles { admin }
-    user { id: guid  role: string  tenantId: string }
+    user { id: guid  role: string  tenantId: Org id }
     auth { provider: keycloak  enforcement: opt }
     subdomain S {
       tenancy using Org

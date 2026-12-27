@@ -18,7 +18,7 @@
 // The deployable platform is substituted per leg.
 system PrincipalCopy {
   roles { admin clerk }
-  user { id: string  tenantId: string  role: string  permissions: string[]  email: string?  nickname: string? }
+  user { id: string  tenantId: Org id  role: string  permissions: string[]  email: string?  nickname: string? }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
@@ -81,7 +81,7 @@ system PrincipalCopy {
   }
 
   test e2e "the audit actor is the fixed copy of the caller" against d {
-    as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
     let n = NotesApi.createNote(body: "hello")
     NotesApi.editNote(id: n.id, body: "hello again")
 
@@ -93,7 +93,7 @@ system PrincipalCopy {
   }
 
   test e2e "a save with no user behind it is stamped by the user who caused it" against d {
-    as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
     let n = NotesApi.createNote(body: "hello")
     NotesApi.fileNote(id: n.id)
     let receipts = NotesApi.listReceipts()
@@ -107,7 +107,7 @@ system PrincipalCopy {
   }
 
   test e2e "a save with no user at all is stamped by the system id" against d {
-    as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
     let topics = NotesApi.listTopics()
     expect(topics.total).toBe(1)
     expect(topics.items.first().createdBy).toBe("00000000-0000-0000-0000-000000000000")
@@ -115,7 +115,7 @@ system PrincipalCopy {
   }
 
   test e2e "the history shows a changed sensitive field as recorded" against d {
-    as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: ["notes.file"], email: "alice@acme.test", nickname: "al" }
     let n = NotesApi.createNote(body: "hello")
     NotesApi.dialNote(id: n.id, phone: "555-0100")
     expect(NotesApi.getNoteById(id: n.id).phone).toBe("555-0100")

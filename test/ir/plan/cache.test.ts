@@ -17,7 +17,7 @@ import { theSystem } from "../../_helpers/system-view.js";
 const SRC = `
 system C {
   roles { manager clerk admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org

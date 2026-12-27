@@ -17,7 +17,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, authBlock: string) => `
 system Billing {
-  user { id: string  orgId: string  role: string  permissions: string[] }
+  user { id: string  orgId: Org id  role: string  permissions: string[] }
   ${authBlock}
   subdomain Money {
     tenancy using Org
@@ -127,7 +127,7 @@ describe("the bundled Keycloak's demo tenant exists (#26)", () => {
 // are pinned here.
 const MEMBERSHIP = `
 system Desk {
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") } }
   roles { admin grants [membersManage]  clerk }
   subdomain Core {
