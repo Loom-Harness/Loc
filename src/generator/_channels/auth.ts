@@ -196,7 +196,7 @@ export function renderRabbitDefinitions(
 export interface RabbitConsumerQueue {
   queue: string;
   address: string;
-  storageName: string;
+  broker: string;
 }
 
 export function rabbitConsumerQueues(sys: DeclaredSystemIR): RabbitConsumerQueue[] {
@@ -206,7 +206,7 @@ export function rabbitConsumerQueues(sys: DeclaredSystemIR): RabbitConsumerQueue
     const consumed = consumedEventNames(d, ctxByName);
     for (const b of brokerChannelBindings(d, sys))
       if (b.transport === "rabbitmq" && b.events.some((e) => consumed.has(e)))
-        queues.push({ queue: b.group, address: b.address, storageName: b.storageName });
+        queues.push({ queue: b.group, address: b.address, broker: b.storageName });
   }
   return queues;
 }
@@ -264,7 +264,7 @@ function rabbitTopology(
       if (b.storageName === storageName && b.transport === "rabbitmq") addresses.add(b.address);
   const consumerQueues = new Map(
     rabbitConsumerQueues(sys)
-      .filter((q) => q.storageName === storageName)
+      .filter((q) => q.broker === storageName)
       .map((q) => [q.queue, q.address]),
   );
   if (addresses.size === 0) return { exchanges: [], queues: [], bindings: [] };
