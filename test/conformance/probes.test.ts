@@ -12,8 +12,10 @@
 // planted leak fails them.  This suite pins which rules are probed where, so a
 // plan change that silently drops a probe fails here.
 
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Probe, ProbeSet } from "../../src/conformance/probes.js";
+import { fillRunText, isMarker, runText } from "../../src/conformance/run-text.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { loadFixture, loadSource, probesOf } from "./_load.js";
 import { exitGateSource } from "./exit-model.js";
@@ -588,5 +590,137 @@ describe("a tenancy read-back asks only for what its reader may see", () => {
     const pointers = await checked(source);
     expect(pointers).not.toContain("/email");
     expect(pointers).toContain("/role");
+  });
+});
+
+describe("what a probe expects of a server that is right", () => {
+  const checksOf = (set: ProbeSet) =>
+    set.probes.flatMap((p) => p.steps.flatMap((s) => s.expect.map((c) => ({ p, s, c }))));
+
+  // A foreign row's refusal is compared by its problem code, `/code` too.
+  it("reads no `secret` field back", async () => {
+    const source = readFileSync("test/behavioral/leaks/secret-exits.ddd", "utf8");
+    for (const m of [await loadSource(source), await loadFixture("secret-flow")]) {
+      const pointers = checksOf(probesOf(m)).flatMap(({ c }) =>
+        c.kind === "json" && c.value !== "{{foreign}}" ? [c.pointer] : [],
+      );
+      for (const secret of ["/hash", "/spare", "/code", "/tokenHash", "/previous"]) {
+        expect(pointers).not.toContain(secret);
+      }
+    }
+    const pointers = checksOf(probesOf(await loadSource(source))).flatMap(({ c }) =>
+      c.kind === "json" && c.value !== "{{foreign}}" ? [c.pointer] : [],
+    );
+    expect(pointers).toContain("/name");
+  });
+
+  it("creates a row as a caller who may read the rows it refers to", async () => {
+    const set = probesOf(await loadFixture("ref-in-process-held"));
+    const creates = set.probes.flatMap((p) =>
+      p.steps
+        .filter((s) => s.path === "/api/orders" && s.method === "POST" && s.role === "setup")
+        .map((s) => p.principals["principal" in s.as ? s.as.principal : ""]!.claims.role),
+    );
+    expect(creates.length).toBeGreaterThan(0);
+    expect(new Set(creates)).toEqual(new Set(["manager"]));
+    // Its reference to another tenant's row is still attacked.
+    for (const entry of ["POST /api/orders", "POST /api/orders/{id}/relocate"]) {
+      const rule = "reference: Order.loc admits only the caller's Loc rows (tenantOwned)";
+      expect(has(set, rule, entry)!.steps.at(-1)).toMatchObject({
+        role: "attack",
+        as: { principal: "B" },
+        expect: [{ kind: "status", in: [422] }],
+      });
+    }
+  });
+
+  it("invites a member in a role the invite's own rules let its caller give", async () => {
+    // Only an owner invites an owner, and the founder is an admin.
+    const set = probesOf(await loadFixture("registry-founded"));
+    const invited = set.probes.flatMap((p) =>
+      p.steps
+        .filter((s) => s.path === "/api/members" && s.method === "POST")
+        .map((s) => (s.body as { role?: string } | undefined)?.role),
+    );
+    expect(invited).toContain("admin");
+    expect(invited).not.toContain("owner");
+  });
+
+  it("compares a masked value object without the members no answer holds", async () => {
+    const source = exitGateSource()
+      .replace(
+        "aggregate Note is tenantOwned",
+        "valueObject Home { street: string  door: string secret }\n      $&",
+      )
+      .replace(
+        "optimisticallyConcurrent has crud {",
+        "$& home: Home mask unless currentUser.role == agent",
+      );
+    const set = probesOf(await loadSource(source));
+    const rule = 'mask: Note.home mask unless currentUser.role == "agent"';
+    const street = "row-home-street-{{run}}";
+    const door = "row-home-door-{{run}}";
+    expect(has(set, rule, "GET /api/notes/{id}")!.steps.map((s) => s.expect.at(-1))).toMatchObject([
+      { kind: "status" },
+      { kind: "jsonNot", pointer: "/home", value: { street } },
+      { kind: "json", pointer: "/home", value: { street } },
+    ]);
+    const byId = JSON.stringify(has(set, rule, "GET /api/notes/{id}")!.steps.slice(1));
+    expect(byId).not.toContain(door);
+    expect(has(set, rule, "GET /api/notes")!.steps.map((s) => s.expect.at(-1))).toMatchObject([
+      { kind: "status" },
+      { kind: "absent", values: [street, door] },
+      { kind: "present", values: [street] },
+    ]);
+  });
+});
+
+// The one rule of the tenant starter's `Project` bounds a length.
+describe("a row whose text a rule bounds by length", () => {
+  const withRule = (rule: string) =>
+    exitGateSource().replace(
+      "aggregate Note is tenantOwned, optimisticallyConcurrent has crud {",
+      `$& label: string  invariant ${rule}`,
+    );
+  const TENANT_NOTE = "tenancy: Note tenantOwned under `tenant: user.tenantId`";
+  const noteEntries = [
+    "GET /api/notes/{id}",
+    "GET /api/notes",
+    "POST /api/notes/{id}/update",
+    "DELETE /api/notes/{id}",
+  ];
+
+  it.each([
+    ["label.length > 0", (n: number) => n > 0],
+    ["label.trim().length > 0", (n: number) => n > 0],
+    ["label.length <= 5", (n: number) => n <= 5],
+    ["label.length == 10", (n: number) => n === 10],
+    ["label.length >= 3 && label.length < 6", (n: number) => n >= 3 && n < 6],
+  ])("is created, and its tenant probed: %s", async (rule, kept) => {
+    const set = probesOf(await loadSource(withRule(rule)));
+    for (const entry of noteEntries) expect(has(set, TENANT_NOTE, entry), entry).toBeDefined();
+    const labels = (role: string) =>
+      set.probes
+        .filter((p) => p.rule.kind === "invariant" && p.rule.statement.includes("label"))
+        .flatMap((p) => p.steps.filter((s) => s.role === role))
+        .flatMap((s) => {
+          const label = (s.body as { label?: string } | undefined)?.label;
+          return label === undefined ? [] : [[...fillRunText(label, "ab12cdp001")].length];
+        });
+    expect(labels("setup").length).toBeGreaterThan(0);
+    expect(labels("setup").every(kept)).toBe(true);
+    // The value that breaks the rule does break it.
+    expect(labels("attack").length).toBeGreaterThan(0);
+    expect(labels("attack").some(kept)).toBe(false);
+  });
+
+  it("sends a text of the run's own, one per row", () => {
+    const text = runText(12, "row-label");
+    expect(fillRunText(text, "ab12cdp001")).toMatch(/^[a-z0-9]{12}$/);
+    expect(fillRunText(text, "ab12cdp001")).toBe(fillRunText(text, "ab12cdp001"));
+    expect(fillRunText(text, "ab12cdp001")).not.toBe(fillRunText(text, "ab12cdp002"));
+    expect(fillRunText(text, "r")).not.toBe(fillRunText(runText(12, "mine-label"), "r"));
+    // Too short to tell a leak from chance.
+    expect([isMarker(text), isMarker(runText(3, "row-label"))]).toEqual([true, false]);
   });
 });

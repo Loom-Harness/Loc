@@ -11,7 +11,7 @@ d: leak-scan on GET /api/projections/my_org :: the model exposes no invite route
 d: mask on GET /api/members :: Member.name is not written by its create
 d: mask on GET /api/members/{id} :: Member.name is not written by its create
 d: merge-patch on POST /api/orgs/{id}/update :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
-d: reference on POST /api/doc_shares :: a gate is outside what the generator evaluates: currentUser.role == "admin" ; <exists> ; currentUser.role == "admin" ; <exists>
+d: reference on POST /api/doc_shares :: a gate is outside what the generator evaluates: currentUser.role == "admin" ; <exists>
 d: requires on DELETE /api/orgs/{id} :: no member of any role satisfies currentUser.tenantId == "root"
 d: requires on GET /api/audit/trail :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on GET /api/audit_entries :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
