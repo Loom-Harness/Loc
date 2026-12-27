@@ -263,9 +263,9 @@ typed surface over an *external* OpenAPI spec is still only proposed —
 
 `jobs.stats()` reads a queue's counters and touches no message. It answers the
 built-in record `QueueStats` — `depth` (messages ready for delivery) and
-`consumers` (consumers attached). The record is spliced into a context that
-calls the verb, so it is typed like any payload (`s.depth`) and a handler may
-return it; the name is reserved there (`loom.queue-stats-name-reserved`).
+`consumers` (consumers attached). A context that calls the verb sees the
+record, so it is typed like any payload (`s.depth`) and a handler may return
+it. The name is reserved, like every built-in's (`loom.parse-error`).
 `files.list(prefix)` answers the keys of an object store under a prefix.
 
 Both are reads, so `policy { read <resource> requires … }` gates them — the

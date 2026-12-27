@@ -1,9 +1,11 @@
 import {
   carriedInto,
+  FROZEN_SAVES,
   type ObservedOperation,
   observedOperation,
   parentFirstSaves,
   type SaveEntry,
+  type SaveRules,
   withParentFirstSaves,
 } from "../../ir/plan/index.js";
 import type { TenantLoop } from "../../ir/plan/tenant-loop.js";
@@ -179,7 +181,11 @@ export interface WorkflowStmtTarget extends LeafPerKind<string[]> {
   /** The saves the plan places before a statement (`parentFirstSaves`): a
    *  created aggregate a following loop or branch writes rows against.  Each
    *  entry is saved with the same statement the target uses for an end save. */
-  saveBefore(entries: readonly SaveEntry[], indent: string): string[];
+  saveBefore(entries: readonly SaveEntry[], indent: string, st: WorkflowStmtIR): string[];
+
+  /** Which rules place the target's early saves; absent on a frozen target
+   *  (`FROZEN_SAVES`). */
+  readonly saveRules?: SaveRules;
 
   /** `for-each`: `renderedBody` is the loop body already rendered at
    *  `indent + indentUnit` by the spine; the target wraps it in the backend's
@@ -336,11 +342,11 @@ export function renderWorkflowStmtChunks(
   indent: string,
   saves: readonly SaveEntry[] = [],
 ): string[][] {
-  const { before } = parentFirstSaves(stmts, saves);
+  const { before } = parentFirstSaves(stmts, saves, target.saveRules ?? FROZEN_SAVES);
   return stmts.map((st, i) => {
     const early = before.get(i);
     const own = renderWorkflowStmt(st, target, indent);
-    return early ? [...target.saveBefore(early, indent), ...own] : own;
+    return early ? [...target.saveBefore(early, indent, st), ...own] : own;
   });
 }
 
@@ -404,7 +410,7 @@ function renderWorkflowStmtOwn(
         indent + target.indentUnit,
         st.savesPerIteration,
       );
-      const loop = withParentFirstSaves(st) as typeof st;
+      const loop = withParentFirstSaves(st, target.saveRules ?? FROZEN_SAVES) as typeof st;
       if (loop.over === "rows") return target.forEach(loop, indent, body);
       return target.forEachTenant?.(loop, indent, body) ?? unrenderedTenantLoop(loop);
     }
@@ -412,13 +418,23 @@ function renderWorkflowStmtOwn(
       const inner = indent + target.indentUnit;
       const then = renderWorkflowStmts(st.thenBody, target, inner, st.savesInThen);
       const other = renderWorkflowStmts(st.elseBody ?? [], target, inner, st.savesInElse);
-      return target.ifLet(withParentFirstSaves(st) as typeof st, indent, then, other);
+      return target.ifLet(
+        withParentFirstSaves(st, target.saveRules ?? FROZEN_SAVES) as typeof st,
+        indent,
+        then,
+        other,
+      );
     }
     case "if": {
       const inner = indent + target.indentUnit;
       const then = renderWorkflowStmts(st.thenBody, target, inner, st.savesInThen);
       const other = renderWorkflowStmts(st.elseBody ?? [], target, inner, st.savesInElse);
-      return target.if(withParentFirstSaves(st) as typeof st, indent, then, other);
+      return target.if(
+        withParentFirstSaves(st, target.saveRules ?? FROZEN_SAVES) as typeof st,
+        indent,
+        then,
+        other,
+      );
     }
     case "variant-match": {
       const inner = indent + target.indentUnit;
@@ -426,7 +442,12 @@ function renderWorkflowStmtOwn(
         renderWorkflowStmts(arm.body, target, inner, arm.savesInArm),
       );
       const other = renderWorkflowStmts(st.elseBody ?? [], target, inner, st.savesInElse);
-      return target.variantMatch(withParentFirstSaves(st) as typeof st, indent, arms, other);
+      return target.variantMatch(
+        withParentFirstSaves(st, target.saveRules ?? FROZEN_SAVES) as typeof st,
+        indent,
+        arms,
+        other,
+      );
     }
     case "resource-call":
       return target.resourceCall(st, indent);
@@ -442,13 +463,21 @@ function renderWorkflowStmtOwn(
       const live = liveLeaf(target, "withTenant", st);
       const inner = indent + target.indentUnit;
       const body = renderWorkflowStmts(st.body, target, inner, st.savesInScope);
-      return live(withParentFirstSaves(st) as typeof st, indent, body);
+      return live(
+        withParentFirstSaves(st, target.saveRules ?? FROZEN_SAVES) as typeof st,
+        indent,
+        body,
+      );
     }
     case "with-user": {
       const live = liveLeaf(target, "withUser", st);
       const inner = indent + target.indentUnit;
       const body = renderWorkflowStmts(st.body, target, inner, st.savesInScope);
-      return live(withParentFirstSaves(st) as typeof st, indent, body);
+      return live(
+        withParentFirstSaves(st, target.saveRules ?? FROZEN_SAVES) as typeof st,
+        indent,
+        body,
+      );
     }
     case "event-stream-let":
       return pagedRouteOnly(st);
