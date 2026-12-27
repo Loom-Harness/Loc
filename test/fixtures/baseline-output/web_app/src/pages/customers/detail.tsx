@@ -1,6 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 import { useState } from "react";
 import { useParams, useNavigate, Link as RouterLink } from "react-router";
+import { ApiError } from "../../api/client";
 import { CustomerResponse, UpdateCustomerRequest, type UpdateCustomerFormState, useUpdateCustomer } from "../../api/customer";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
@@ -130,7 +131,7 @@ export default function CustomerDetail() {
   const deleteCustomer = useDeleteCustomer();
   const update = useUpdateCustomer(id ?? "");
   return (
-    <div className="flex flex-col gap-4" data-testid="customers-detail">
+    <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="customers-detail">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
         <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.Detail.anchor.n0mxf2", "Home")}</RouterLink>
     
@@ -147,16 +148,16 @@ export default function CustomerDetail() {
     )) }
     </div>
         ) }
-        { customer.isError && (
+        { customer.isError && !(customer.error instanceof ApiError && customer.error.status === 404) && (
           <Alert variant="destructive"><AlertDescription>{t("WebApp.page.Detail.alert.lz0k2j", "Couldn't load customer")}</AlertDescription></Alert>
         ) }
-        { !customer.isLoading && !customer.isError && !customer.data && (
+        { ((customer.error instanceof ApiError && customer.error.status === 404) || (!customer.isLoading && !customer.isError && !customer.data)) && (
           <Alert variant="default"><AlertDescription>{t("WebApp.page.Detail.alert.lf0b2h", "No customer matches that id.")}</AlertDescription></Alert>
         ) }
-        { customer.data && (
-          <div className="flex flex-col gap-4">
+        { customer.data && !(customer.error instanceof ApiError && customer.error.status === 404) && (
+          <div className="flex flex-col gap-4 [&>button]:self-start">
             <Card>
-              <CardContent><div className="flex flex-col gap-4">
+              <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><div className="flex flex-col gap-4 [&>button]:self-start">
                 <KeyValueRow label={t("Customers.Customer.field.username", "Username")} data-testid="customers-detail-username"><p className="text-sm leading-relaxed">{customer.data.username}</p></KeyValueRow>
                 <KeyValueRow label={t("Customers.Customer.field.email", "Email")} data-testid="customers-detail-email"><p className="text-sm leading-relaxed">{customer.data.email}</p></KeyValueRow>
                 <KeyValueRow label={t("Customers.Customer.field.age", "Age")} data-testid="customers-detail-age"><p className="text-sm leading-relaxed">{customer.data.age}</p></KeyValueRow>
@@ -167,7 +168,8 @@ export default function CustomerDetail() {
               <UpdateCustomerDialog mutation={ update } record={ customer.data! } />
     
             </div>
-            <Button onClick={() => { if (!window.confirm(t("chrome.deleteConfirm.Customer", "Delete this customer?"))) return; const visit = window.history.state?.key; void deleteCustomer.mutateAsync(id ?? "").then(() => { if (window.history.state?.key === visit) { navigate("/customers"); } }, showRefusalToast); }} disabled={deleteCustomer.isPending} data-testid="customers-destroy">{t("chrome.deleteEntity.Customer", "Delete Customer")}</Button>
+            <Button onClick={() => { if (!window.confirm(t("chrome.deleteConfirm.Customer", "Delete this customer?"))) return; const visit = window.history.state?.key; void deleteCustomer.mutateAsync(id ?? "").then(() => { if (window.history.state?.key === visit) { navigate("/customers"); } }, showRefusalToast); }} disabled={deleteCustomer.isPending} aria-busy={deleteCustomer.isPending} data-testid="customers-destroy">{t("chrome.deleteEntity.Customer", "Delete Customer")}</Button>
+    
           </div>
         ) }
       </>

@@ -30,6 +30,7 @@
 system PolicyRowRules {
   roles { manager agent clerk reviewer intern }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org

@@ -32,7 +32,6 @@ import { clientPrefilled, formFieldSpec, operationFormSpec } from "../../_fronte
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
 import { instancePageRoute } from "../../_frontend/workflow-landing.js";
-import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
 import {
@@ -40,6 +39,7 @@ import {
   operationToastName,
   opGateReasonName,
   sentenceChromeName,
+  workflowToastName,
 } from "../i18n-chrome.js";
 import {
   localizedNamedAttr,
@@ -51,13 +51,16 @@ import {
   localizedText,
   registerI18nImport,
 } from "../i18n-emit.js";
+import { stateSetter } from "../js-target-helpers.js";
 import {
   formFieldModelTextTokens,
   opModelText,
   paramLabelOwner,
+  workflowRunDefault,
   workflowRunModelText,
 } from "../model-text-sites.js";
 import { opGateFor, opRequiresClientGate } from "../op-gate.js";
+import { isReferencePair } from "../reference-pair.js";
 import { renderFormField } from "../render-form-field.js";
 import {
   addImport,
@@ -85,7 +88,7 @@ import {
 } from "../walker-core.js";
 import type { WalkerAggregate, WalkerHome } from "../walker-model.js";
 import { operationNameSuffix } from "../walker-model.js";
-import { emitActionThen } from "./controls.js";
+import { emitActionThen, pendingControl } from "./controls.js";
 import { selectPlaceholderAttr } from "./inputs.js";
 
 /** `CreateForm(of: <Agg>)` — the create-form primitive.  Delegates to
@@ -262,10 +265,7 @@ export function emitDestroyForm(
     label: localizedPageChromeText(ctx, sentenceChromeName("deleteEntity", agg.name)),
     onClick,
     hasOnClick: true,
-    disabled: undefined,
-    hasDisabled: false,
-    loading: `${localVar}.isPending`,
-    hasLoading: true,
+    ...pendingControl(`${localVar}.isPending`, undefined, ctx),
     testidAttr: ` data-testid="${testidNamespace}"`,
     styleAttr: "",
     // Delete button's visible text is its accessible name — no aria-label.
@@ -597,9 +597,11 @@ function blanksEnums(ctx: WalkContext): boolean {
   return isReferencePair(ctx);
 }
 
-/** Whether the walk renders React on a live pack. */
-function isReferencePair(ctx: WalkContext): boolean {
-  return ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
+const PICKER_FAILURE_TAG = "<ReadFailure ";
+
+/** A picker whose options did not load has nothing to pick, and says why. */
+function pickerFailure(read: string, testId: string): string {
+  return `{ ${read}.isError && (${PICKER_FAILURE_TAG}error={${read}.error} onRetry={() => { void ${read}.refetch(); }} className="text-sm text-destructive" testid="${testId}-failure" />) }`;
 }
 
 /** Whether the pack's datetime control takes an instant. */
@@ -732,11 +734,15 @@ function prepareFormFields(
     arrayInput: arrayInputRendererFor(ctx.target.framework, isReferencePair(ctx)),
     rowBinding: rowBinderFor(ctx.target.framework),
     formControl: ctx.pack.manifest.formControl,
+    ...(isReferencePair(ctx) ? { optionsFailure: pickerFailure } : {}),
   };
   const fieldHtmls = fieldVMs.map((vm) => renderFormField(vm, ctx.pack, fieldChrome));
   // The one part of a scalar list's field that a form does not import already.
   if (isReferencePair(ctx) && fieldVMs.some((vm) => vm.arrayInput?.kind === "scalar"))
     addImportsForPrimitive(ctx, "field-input-string");
+  if (fieldHtmls.some((h) => h.includes(PICKER_FAILURE_TAG))) {
+    addImport(ctx, "../lib/read-failure", "ReadFailure");
+  }
   if (fieldHtmls.some((h) => h.includes(`${FIELD_ERROR_TEXT}(`))) {
     addImport(ctx, "../lib/field-error", FIELD_ERROR_TEXT);
   }
@@ -1113,11 +1119,16 @@ function emitFormRuns(
       : "await run.mutateAsync(values);",
     successMessage:
       onSubmitJs === null
-        ? localizedPageChromeValue(ctx, sentenceChromeName("completed", workflow.name))
+        ? localizedPageChromeValue(
+            ctx,
+            workflowToastName(ctx.pack.manifest.sentenceChrome, workflow.name),
+          )
         : "",
     redirectStmt,
     submitPendingExpr: "run.isPending",
-    submitLabel: workflowRunModelText(ctx, home, workflow.name) ?? "Run",
+    submitLabel:
+      workflowRunModelText(ctx, home, workflow.name) ??
+      workflowRunDefault(workflow.name, isReferencePair(ctx)),
   });
 }
 
@@ -1371,7 +1382,7 @@ function emitControlledModal(
   if (!ctx.pack.templates.has("primitive-modal-controlled")) return undefined;
   ctx.usesState = true;
   const stateName = openArg.name;
-  const setter = `set${stateName[0]!.toUpperCase()}${stateName.slice(1)}`;
+  const setter = stateSetter(ctx.target, stateName);
   // `hasTitle` gates the title block exactly as before — true only for a literal
   // `title:` (a dynamic/absent title is byte-identical to the pre-i18n path).
   // Presence is the ARG, not a literal — a dynamic `title:` still has text.

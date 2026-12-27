@@ -300,7 +300,7 @@ describe(".NET generator", () => {
       // Trace correlation now rides the x-request-id response header (off
       // the RFC 7807 body); each arm returns a ProblemDetails via Problem(...).
       expect(filter).toMatch(/Response\.Headers\["x-request-id"\] = traceId;/);
-      // No dev-stub verifier here, so the 403 body is the constant `Forbidden`
+      // The 403 body is the constant `Forbidden`
       // (ruling D4, #20) — the gate text stays in the log line.
       expect(filter).toMatch(
         /Problem\(context, 403, "Forbidden", "Forbidden", traceId, "problem\.forbidden"\)/,
@@ -1106,6 +1106,7 @@ describe(".NET generator", () => {
           id: string
           role: string
         }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Sales {
           context Orders has handlers {
             aggregate Order is optimisticallyConcurrent {
@@ -1165,7 +1166,7 @@ describe(".NET generator", () => {
 
     // OIDC turnkey auth (D-AUTH-OIDC): an `auth { oidc }` block emits a
     // generated IUserVerifier that validates the IdP's tokens (JWKS) and
-    // maps claims onto User, registered last (wins over the dev stub), with
+    // maps claims onto User, with
     // the OIDC NuGet refs.  Verified to compile under `dotnet build
     // -warnaserror` (the AnalysisLevel CA gate) out-of-band.
     const SRC_OIDC = `
@@ -1193,19 +1194,12 @@ describe(".NET generator", () => {
     // The verifier's registration and its claim projection (`sub` → id, a
     // dotted claim path, a string-array claim, an absent non-string array
     // claim → empty list) are carried by `corpus/auth-oidc` on every booted
-    // leg.  The session-cookie read and the dev stub's empty-list default are
-    // not exercised there.  The stub exists only without an `auth { oidc }`
-    // block, so its half reads the same model with the block removed.
-    it("reads the session cookie and defaults the dev stub's non-string array claim to an empty list", async () => {
-      const src = SRC_OIDC.replace("permissions: string[]", "permissions: string[] levels: int[]");
-      const files = await emitForAuthSystem(src);
+    // leg.  The session-cookie read is not exercised there.
+    it("reads the session cookie", async () => {
+      const files = await emitForAuthSystem(SRC_OIDC);
       expect(dotnetFile(files, "Auth/OidcUserVerifier.cs")!).toContain(
         'request.Cookies["session"]',
       );
-      expect(dotnetHas(files, "Auth/DevStubUserVerifier.cs")).toBe(false);
-      const noOidc = src.replace(/auth \{[\s\S]*?claims: \{[^}]*\}\s*\}/, "");
-      const stub = dotnetFile(await emitForAuthSystem(noOidc), "Auth/DevStubUserVerifier.cs")!;
-      expect(stub).toContain("Levels: new System.Collections.Generic.List<int>()");
     });
 
     it("refreshes the cached OIDC configuration on a signing-key miss (IdP key rotation)", async () => {
@@ -1249,20 +1243,13 @@ describe(".NET generator", () => {
       expect(dotnetFile(files, "Auth/UserMiddleware.cs")!).toContain('"/api/auth/refresh"');
     });
 
-    it("does not emit the OIDC verifier or handshake without an `auth { oidc }` block", async () => {
-      const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
-      expect(dotnetHas(files, "Auth/OidcUserVerifier.cs")).toBe(false);
-      expect(dotnetHas(files, "Auth/AuthHandshake.cs")).toBe(false);
-      expect(dotnetFile(files, "Api.csproj")!).not.toContain("Microsoft.IdentityModel");
-      expect(dotnetFile(files, "Auth/UserMiddleware.cs")!).not.toContain("/api/auth/login");
-    });
-
     // A `requires`-guarded op / workflow denies with ForbiddenException →
     // 403 at runtime; the controller must DECLARE 403 in [ProducesResponseType].
     const SRC_GUARDED = `
       system Acme {
         roles { admin }
         user { id: string  role: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Sales {
           context Orders has handlers {
             aggregate Order is optimisticallyConcurrent {
@@ -1411,6 +1398,7 @@ describe(".NET generator", () => {
           id: string
           role: string
         }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Sales {
           context Orders has handlers {
             aggregate Order is optimisticallyConcurrent {

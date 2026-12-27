@@ -3,9 +3,9 @@
 //
 //   node scripts/codemod-auth-block.mjs [--check] [path…]
 //
-// Default paths: every tracked `.ddd`, and every tracked test file with a model
-// in it.  A model that has a block is left alone, so the script can run again
-// after a merge.  `--check` lists what it would change and exits 1 if anything.
+// Default paths: every tracked `.ddd`, the documents' examples, and every
+// tracked test file with a model in it.  A model that has a block is left alone,
+// so the script can run again after a merge.  `--check` lists what it would change and exits 1 if anything.
 //
 // It writes `enforcement: opt`: these models had no default-deny check, so the
 // plain block would refuse their ungated reads and writes.
@@ -17,8 +17,18 @@ import { fileURLToPath } from "node:url";
 
 export const AUTH_BLOCK = "auth { provider: keycloak  enforcement: opt }";
 
+/** Tests whose models lack the block on purpose: they prove its absence is
+ *  refused, or pin how a model without one parses. */
+const REFUSED = [
+  "system/diagnostic-firing-census",
+  "system/no-development-login",
+  "language/parsing/reserved-field-name-widening",
+].map((t) => `:!test/${t}.test.ts`);
+
 const SIGNS_IN = /\bauth\s*:\s*(?:required|ui)\b/;
-const HAS_BLOCK = /(?:^|[\s;{}`"'])auth\s*\{/;
+/** A block, or in a test's template a placeholder that stands for one. */
+const HAS_BLOCK = /(?:^|[\s;{}`"'])auth\s*\{|\$\{\w*(?:auth|oidc|keycloak)\w*(?:\(\w*\))?\}/i;
+const COMMENT = /(^|\s)\/\/.*$/gm;
 
 /** The offset after the `}` that closes the `{` at `open`, or -1. */
 function closing(text, open) {
@@ -45,9 +55,10 @@ export function withAuthBlock(text) {
   let out = "";
   let from = 0;
   for (const m of text.matchAll(/(^|\n)([ \t]*)user\s*\{/g)) {
-    const end = closing(text, m.index + m[0].length - 1);
+    let end = closing(text, m.index + m[0].length - 1);
     if (end < 0) continue;
-    const model = modelAround(text, m.index);
+    end += /^[ \t]*\/\/.*/.exec(text.slice(end))?.[0].length ?? 0;
+    const model = modelAround(text, m.index).replace(COMMENT, "$1");
     if (!SIGNS_IN.test(model) || HAS_BLOCK.test(model)) continue;
     out += `${text.slice(from, end)}\n${m[2]}${AUTH_BLOCK}`;
     from = end;
@@ -69,7 +80,16 @@ function main() {
       "--",
       ...(paths.length
         ? paths
-        : ["*.ddd", "test/*.ts", "test/*.mjs", "web/*.ts", ":!test/fixtures/frozen-output"]),
+        : [
+            "*.ddd",
+            "*.ddd.txt",
+            "docs/*.md",
+            "test/*.ts",
+            "test/*.mjs",
+            "web/*.ts",
+            ":!test/fixtures/frozen-output",
+            ...REFUSED,
+          ]),
     ],
     { cwd: root, encoding: "utf8" },
   );

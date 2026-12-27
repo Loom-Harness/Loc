@@ -58,6 +58,7 @@ const names = (tables: readonly { table: { name: string } }[]): string[] =>
 const model = (body: string, terms: string): string => `
 system S {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org
     context C has handlers {

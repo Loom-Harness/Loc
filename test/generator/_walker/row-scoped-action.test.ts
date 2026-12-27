@@ -52,14 +52,18 @@ const SYSTEM = withPlurals(
 describe("row-scoped Action — each row's button mutates its own row", () => {
   // [page file, what the row's button carries: the row's own id]
   it.each([
-    ["rows", "<ActivateCustomerRowAction id={row.id} />"],
-    // The `then:` effect is page code, so it rides in as a callback.
-    ["items", '<ActivateCustomerRowAction id={o.id} onDone={() => { toast("activated"); }} />'],
+    ["rows", /<ActivateCustomerRowAction id=\{row\.id\} \/>/],
+    // The `then:` effect is page code, so it rides in as a callback; its text is a
+    // catalog message.
+    [
+      "items",
+      /<ActivateCustomerRowAction id=\{o\.id\} onDone=\{\(\) => \{ toast\(t\("[\w.]+", "activated"\)\); \}\} \/>/,
+    ],
   ])("react/shadcn: %s", async (page, button) => {
     const src = (await generateSystemFiles(SYSTEM)).get(`web/src/pages/${page}.tsx`) ?? "";
     expect(src, "page emitted").not.toBe("");
     expect(src).not.toContain("codegen:unrendered");
-    expect(src).toContain(button);
+    expect(src).toMatch(button);
     // The one-time wiring the row buttons share.
     expect(src).toMatch(/function ActivateCustomerRowAction\(\{ id, testid, onDone \}/);
     expect(src).toContain("useActivateCustomer(id)");

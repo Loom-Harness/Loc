@@ -9,14 +9,19 @@
 // its own override (`heex-display.ts` `renderFileLink`).
 
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
+import { chromeKey } from "../i18n-chrome.js";
+import { localizedModelText, localizedNamedText } from "../i18n-emit.js";
+import { isReferencePair } from "../reference-pair.js";
 import { namedArgValue, positionalArgs } from "../shared/args.js";
 import type { WalkContext } from "../walker-core.js";
 import { emitExpr, testidAttr } from "../walker-core.js";
 
 /** `FileLink(<file-ref>)` — render a download anchor from a `File`-typed
  *  expression (`data.blob`).  The value is the `FileRef` wire object
- *  `{ url, key, contentType, size }`; the anchor hrefs `.url` and labels with
- *  `.key`.  Null-guarded: an optional `File?` that is null renders an em-dash
+ *  `{ url, key, contentType, size, name? }`; the anchor hrefs `.url`.  On the
+ *  reference pair it reads `label:`, else the file's own name, else "Download",
+ *  and saves under that name; a frozen target labels it with `.key`.
+ *  Null-guarded: an optional `File?` that is null renders an em-dash
  *  instead of a broken anchor (a required `File` is always truthy, so the
  *  guard is a harmless always-true — one code path covers both). */
 export function emitFileLink(
@@ -47,8 +52,18 @@ export function emitFileLink(
       memberType: undefined,
     }) ?? `${recv}.${member}`;
   const href = ctx.target.renderAttrBinding("href", read("url"));
-  const label = ctx.target.renderInterpolation(read("key"));
-  const anchor = `<a${href} download${testidAttr(call, ctx)}>${label}</a>`;
+  const live = isReferencePair(ctx);
+  const label = !live
+    ? ctx.target.renderInterpolation(read("key"))
+    : namedArgValue(call, "label")
+      ? localizedNamedText(call, ctx, "fileLinkLabel", "label", '""')
+      : ctx.target.renderInterpolation(
+          `${read("name")} ?? ${localizedModelText(ctx, chromeKey("download"), "Download")}`,
+        );
+  const download = live
+    ? ctx.target.renderAttrBinding("download", `${read("name")} ?? true`)
+    : " download";
+  const anchor = `<a${href}${download}${testidAttr(call, ctx)}>${label}</a>`;
   // The null placeholder rides a bare `<span>` — plain markup that is valid in
   // every target's conditional-child arm (a JS expression on React, a template
   // fragment on Vue/Svelte/Angular).  `escapeText` leaves the em-dash intact.

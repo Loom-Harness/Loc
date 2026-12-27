@@ -21,7 +21,7 @@ export default function ProductNew() {
     defaultValues: { sku: "", price: { amount: "0", currency: undefined! } },
   });
   return (
-    <div className="flex flex-col gap-4" data-testid="products-new-page">
+    <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="products-new-page">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
         <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.New.anchor.n0mxf2", "Home")}</RouterLink>
     
@@ -31,7 +31,7 @@ export default function ProductNew() {
       </nav>
       <h2 className="text-2xl font-semibold tracking-tight">{t("WebApp.page.New.heading.lcl3va", "Create product")}</h2>
       <Card>
-        <CardContent><Form {...form}>
+        <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><Form {...form}>
           <form onSubmit={form.handleSubmit(async (values) => {
                   // The router names every visit of a page: a slow save does not pull
                   // the user off the one they have moved on to.

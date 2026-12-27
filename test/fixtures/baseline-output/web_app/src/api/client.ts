@@ -207,12 +207,7 @@ export const pathSegment = (value: string | number | undefined): string =>
 
 // The wire shape a `File` field / FileUpload primitive round-trips (the
 // object-store reference the upload endpoint returns).
-export type FileRef = {
-  url: string;
-  key: string;
-  contentType: string;
-  size: number;
-};
+export type FileRef = { url: string; key: string; contentType: string; size: number; name?: string | undefined };
 
 /**
  * The `If-Match` optimistic-concurrency precondition for a record the client

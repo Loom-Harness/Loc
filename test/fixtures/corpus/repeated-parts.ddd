@@ -9,6 +9,7 @@
 system RepeatedParts {
   roles { agent staff }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context C has handlers {
       aggregate Job is optimisticallyConcurrent, has crud {

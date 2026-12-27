@@ -39,6 +39,11 @@ export async function uploadTimeProbe(browser, origin) {
   await page.reload();
   const shown = await page.getByTestId("shows-detail-startsAt").innerText();
   if (!shown.includes("07:30 PM")) why.push(`detail shows ${JSON.stringify(shown)}, not 07:30 PM`);
+  const link = page.getByTestId("shows-detail-poster").locator("a");
+  const text = await link.innerText();
+  if (text !== file.name) why.push(`the link reads ${JSON.stringify(text)}, not ${file.name}`);
+  const [saved] = await Promise.all([page.waitForEvent("download", { timeout: 10_000 }), link.click()]);
+  if (saved.suggestedFilename() !== file.name) why.push(`it saves as ${saved.suggestedFilename()}`);
   const href = await page.getByTestId("shows-detail-poster").locator("a").getAttribute("href");
   const got = await page.request.get(new URL(href ?? "/", origin).href);
   if (got.status() !== 200 || (await got.text()) !== BYTES) {
@@ -71,6 +76,20 @@ export async function uploadTimeProbe(browser, origin) {
       why.push(`editing the title changed ${at} from ${stamped} to ${edited[at]}`);
     }
   }
+  // `label:` replaces the name; a file stored without a name reads "Download".
+  const reads = async (testid) => page.getByTestId(testid).innerText({ timeout: 10_000 }).catch((e) => String(e));
+  await page.goto(`${origin}/programme/${id}`);
+  const labelled = [await reads("labelled"), await reads("named")];
+  if (labelled.join("|") !== `Get the poster|${file.name}`) why.push(`the links read ${labelled.join(" and ")}`);
+  await page.route(`**/api/shows/${id}`, async (route) => {
+    const answer = await route.fetch();
+    const { poster, ...show } = await answer.json();
+    const { name: _name, ...nameless } = poster;
+    await route.fulfill({ response: answer, json: { ...show, poster: nameless } });
+  });
+  await page.goto(`${origin}/programme/${id}`);
+  const unnamed = await reads("named");
+  if (unnamed !== "Download") why.push(`a file without a name reads ${unnamed}`);
 
   // A refused upload is said on the field.
   await page.goto(`${origin}/shows/new`);
