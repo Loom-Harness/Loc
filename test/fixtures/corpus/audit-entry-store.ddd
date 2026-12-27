@@ -1,12 +1,13 @@
 // The built-in `AuditEntry` aggregate — the single audit store, one
 // `audit_entries` table per context.  A context that names it (a `read
-// AuditEntry` policy, a handler over `AuditEntries`) sees it; it is read like
+// AuditEntry` policy, a handler that reads it) sees it; it is read like
 // any aggregate (the derived list and by-id routes, and a handler) and gated by
 // ordinary `policy`.  Nothing writes it yet, so a
 // permitted list is empty.
 system AuditEntryStore {
   roles { agent }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     context Vault has handlers {
       // An ungated aggregate beside the store: the authz ladder seeds a row
@@ -17,7 +18,7 @@ system AuditEntryStore {
       }
       query Trail { }
       queryHandler Trail(q: Trail): AuditEntryResponse paged {
-        let r = AuditEntries.all()
+        let r = AuditEntry.all()
         return r
       }
     }

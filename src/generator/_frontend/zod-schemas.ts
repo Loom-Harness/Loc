@@ -32,12 +32,14 @@ import {
   auditFieldChangeWireShape,
 } from "../../ir/util/audit-wire.js";
 import type { ClassifyContext, SingleFieldPattern } from "../../ir/util/invariant-classify.js";
+import { ruleMembers } from "../../ir/util/merge-patch.js";
 import {
   collectReachableTypes,
   enumPool,
   orderValueObjectsByDependency,
   valueObjectPool,
 } from "../../ir/util/reachable-types.js";
+import { FROZEN_FILE_REF_ZOD } from "../../util/file-ref.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../util/uuid-wire.js";
 import { ref } from "../_imports/symbol.js";
 import { tsLocal } from "../_imports/ts.js";
@@ -117,6 +119,9 @@ export function emitObjectWithRefines(
   fields: { name: string; base: string; optional?: boolean; trailing?: string }[],
   invariants: InvariantIR[],
   available: ReadonlySet<string>,
+  /** Keys the form leaves out of the body (a masked field of an update): a rule
+   *  that reads one is judged only when the body carries it, as the server does. */
+  leftOut: ReadonlySet<string> = new Set(),
 ): string[] {
   const ctx: ClassifyContext = { available };
   const chainByField = new Map<string, SingleFieldPattern[]>();
@@ -132,7 +137,9 @@ export function emitObjectWithRefines(
     }
   }
   const refines = remaining
-    .map((inv) => refineClauseFor(inv, ctx, undefined, undefined, undefined, "first-field"))
+    .map((inv) =>
+      refineClauseFor(inv, ctx, undefined, ruleMembers(inv, leftOut), undefined, "first-field"),
+    )
     .filter((s): s is string => s !== null);
 
   const out: string[] = [];
@@ -237,7 +244,7 @@ const REQUEST_PRIMITIVE: Record<WirePrimitive, string> = {
   // A `File` REQUEST field is `.nullable()` — a form starts with no file (a
   // null FileRef) and the user uploads to fill it (mirrors api-module.ts).
   // The RESPONSE File stays non-null: the server always returns a resolved ref.
-  File: "z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int() }).nullable()",
+  File: `${FROZEN_FILE_REF_ZOD}.nullable()`,
   // A request never carries the history entry record (`loom.audit-entry-position`).
   AuditEntry: "z.never()",
 };
@@ -253,7 +260,7 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   date: "z.string()",
   guid: "z.string()",
   json: "z.unknown()",
-  File: "z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int() })",
+  File: FROZEN_FILE_REF_ZOD,
   // The entry schema `emitAuditEntrySchemas` defines.
   AuditEntry: AUDIT_ENTRY_TYPE,
 };

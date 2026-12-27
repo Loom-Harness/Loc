@@ -44,9 +44,8 @@ export function bootPlan(
   /** The process env of a deployable's compose service. */
   envOf?: (slug: string) => Record<string, string>,
   restSpecs: { origin: string; spec: object }[] = [],
-  /** The fake identity provider's realms and personas: when set, every
-   *  deployable whose env names an `OIDC_ISSUER` boots its generated OIDC
-   *  verifier; otherwise every deployable boots the dev stub. */
+  /** The fake identity provider's realms and personas: null for a
+   *  system that signs nobody in. */
   oidc: OidcSetup | null = null,
 ): { plan: BootPlan; islands: string[] } {
   const groups: StoragePlan[] =
@@ -76,7 +75,6 @@ export function bootPlan(
         bundleCode: b.bundle.code,
         ...(b.database === false ? {} : { storage: storageOf(b.slug) }),
         ...(env ? { env } : {}),
-        ...(oidc && env?.OIDC_ISSUER ? { verifier: "configured" as const } : {}),
       };
     }),
   };

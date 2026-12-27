@@ -14,10 +14,10 @@
 // the REF spelling was gated nowhere.  This closes the last entry point of the
 // #2554/#2567/#2568 silent-drop class.
 //
-// The gate is deliberately scoped to the walker's own resolution: the direct
-// positional arguments of a RENDERED call, never a member/method-call RECEIVER
-// — `Status.Open` and `A.Thing.all` both root at an `unknown` ref BY DESIGN
-// (an enum name, an api handle), and the member walk resolves them.
+// The gate reads every expression a ui holds.  `Status.Open` and `A.Thing.all`
+// root at an `unknown` ref BY DESIGN (an enum name, an api handle), and a slot
+// like `of:` names a declaration, so those positions are left alone; a name
+// another check reports is reported once.
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
@@ -249,4 +249,108 @@ describe("loom.unresolved-page-ref — what it must NOT flag", () => {
   it("a page with no unresolved names raises nothing", async () => {
     expect(await codes(`page X { route: "/x"  body: Stack { Text { "a" } } }`)).not.toContain(CODE);
   });
+});
+
+const rows = (child: string) => `
+  page X { route: "/x"
+    body: QueryView { of: A.Customer.all, data: rows => ${child} } }`;
+const table = (args: string) => `
+  component List(xs: Customer[]) { body: Table { rows: xs, ${args} } }
+  page X { route: "/x"  body: Text { "a" } }`;
+const page = (body: string, members = "") => `
+  page X { route: "/x"
+    state { s: string = ""  b: bool = false }
+    ${members}
+    body: ${body} }`;
+
+/** One misspelled name (`zzz`) in each kind of place a ui reads a name. */
+const EVERYWHERE: Readonly<Record<string, string>> = {
+  "a Column's cell": table('Column { "N", o => zzz }'),
+  "an operand in a Column's cell": table('Column { "N", o => o.name == zzz ? "a" : "b" }'),
+  "a DataGrid's cell": rows('DataGrid { rows: rows, Column { "N", o => zzz } }'),
+  "a Table's rows": page('Table { rows: zzz, Column { "N", o => "a" } }'),
+  "a Table's key": table('key: r => zzz, Column { "N", o => o.name }'),
+  "a For's collection": page('For { each: zzz, r => Text { "a" } }'),
+  "a For's item": rows("For { each: rows, r => zzz }"),
+  "a match condition": page('match { zzz => Text { "a" } else => Text { "b" } }'),
+  "a match arm": page('Text { match { b => zzz else => "b" } }'),
+  "a method's argument": page('Text { s.replace("a", zzz) }'),
+  "a read's argument": page(
+    "QueryView { of: A.Customer.byId(zzz), single: true, data: c => Text { c.name } }",
+  ),
+  "a permission query": page('Text { can zzz.rename(to: "a") ? "a" : "b" }'),
+  "a list element": page("For { each: [zzz], r => Text { r } }"),
+  "a member's receiver": page("Text { zzz.name }"),
+  "a link's target": page('Anchor { "a", to: zzz }'),
+  "a button's disabled": page(
+    'Button { "a", onClick: go, disabled: zzz }',
+    'action go() { s := "" }',
+  ),
+  "a component's argument": `component Panel(t: string) { body: Text { t } } ${page("Panel { t: zzz }")}`,
+  "a derived": page("Text { d }", "derived d: string = zzz"),
+  "a page title": page('Text { "a" }', "title: zzz"),
+  "an action's assignment": page('Button { "a", onClick: go }', "action go() { s := zzz }"),
+  "an action's let": page('Button { "a", onClick: go }', "action go() { let k = zzz  s := k }"),
+  "a handler's argument": page(
+    'Button { "a", onClick: set(zzz) }',
+    "action set(v: string) { s := v }",
+  ),
+  "a frame": `frame: Frame { footer: Text { zzz } } ${page('Text { "a" }')}`,
+  "a store's action": `store St { state { k: string = "" } action set() { k := zzz } } ${page('Text { "a" }')}`,
+};
+
+describe("loom.unresolved-page-ref — wherever a ui reads a name", () => {
+  for (const [place, src] of Object.entries(EVERYWHERE)) {
+    it(`flags ${place}, once`, async () => {
+      const hits = (await diagnostics(src)).filter((d) => d.code === CODE);
+      expect(hits.map((d) => d.message.includes("`zzz`"))).toEqual([true]);
+    });
+  }
+
+  /** The same places with names that resolve. */
+  const FINE: Readonly<Record<string, string>> = {
+    "an enum value in a cell": table('Column { "N", o => o.status == Open ? "a" : "b" }'),
+    "a page in an action's navigate": page(
+      'Button { "a", onClick: go }',
+      "action go() { navigate(X) }",
+    ),
+    "a declaration read through its context's name": page(
+      "For { each: C.Customer.all, r => Text { r.name } }",
+    ),
+    "a let and an action parameter": `store St { state { k: string = "" } action set(v: string) { let w = v  k := w } } ${page("Text { St.k }")}`,
+    "a route parameter in a read": `
+      page X(id: Customer id) { route: "/x/:id"
+        body: QueryView { of: A.Customer.byId(id), single: true, data: c => Text { c.name } } }`,
+  };
+  for (const [place, src] of Object.entries(FINE)) {
+    it(`leaves ${place} alone`, async () => {
+      expect(await codes(src)).not.toContain(CODE);
+    });
+  }
+
+  /** A name another check reports: that one error, and not this one too. */
+  const OWNED: Readonly<Record<string, readonly [string, string]>> = {
+    "a handler slot": [page('Button { "a", onClick: zzz }'), "loom.unresolved-action-ref"],
+    "an api's missing probe": [
+      page('Text { can A.nope(id: "a") ? "a" : "b" }'),
+      "loom.api-call-unrouted-probe",
+    ],
+    "a bind": [page('Field { "a", bind: zzz }'), "loom.page-primitive-arg-form"],
+    "a closed vocabulary": [
+      page('Button { "a", onClick: go, variant: zzz }', 'action go() { s := "" }'),
+      "loom.page-primitive-unknown-arg-value",
+    ],
+    "a method's receiver": [page("Text { zzz.trim() }"), "loom.method-call-unresolved-receiver"],
+    "a read's handle": [
+      page('QueryView { of: zzz.Customer.all, data: c => Text { "a" } }'),
+      "loom.ui-read-unresolved",
+    ],
+  };
+  for (const [place, [src, owner]] of Object.entries(OWNED)) {
+    it(`leaves ${place} to ${owner}`, async () => {
+      const found = await codes(src);
+      expect(found).toContain(owner);
+      expect(found).not.toContain(CODE);
+    });
+  }
 });

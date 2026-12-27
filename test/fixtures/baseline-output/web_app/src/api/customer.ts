@@ -94,7 +94,7 @@ export function useCreateCustomer() {
       const response = await api.post(`/customers`, input);
       return z.object({ id: z.string() }).parse(response);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["customers"] }),
+    onSuccess: () => void queryClient.invalidateQueries(),
   });
 }
 
@@ -104,7 +104,7 @@ export function useDeleteCustomer() {
     mutationFn: async (id: string) => {
       await api.delete(`/customers/${pathSegment(id)}`);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["customers"] }),
+    onSuccess: () => void queryClient.invalidateQueries(),
   });
 }
 
@@ -115,9 +115,6 @@ export function useUpdateCustomer(id: string) {
       const loaded = queryClient.getQueryData<CustomerResponse>(["customers", id]);
       await api.post(`/customers/${pathSegment(id)}/update`, input, ifMatch(loaded?.rowVersion));
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["customers", id] });
-      queryClient.invalidateQueries({ queryKey: ["customers"] });
-    },
+    onSuccess: () => void queryClient.invalidateQueries(),
   });
 }

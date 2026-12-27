@@ -19,6 +19,7 @@ import {
   localizedModelText,
   localizedPositionalTranslation,
 } from "../i18n-emit.js";
+import { isReferencePair } from "../reference-pair.js";
 import { registerI18nImport, renderPrimitive } from "../render-primitive.js";
 import {
   actionRefArg,
@@ -235,11 +236,12 @@ export function emitTable(
       rowsExpr = paged.rowsExpr;
       totalPagesExpr = paged.totalPagesExpr;
     }
-    pagerMarkup = ctx.target.renderPager!({
-      page: pageRef,
-      totalPagesExpr,
-      chrome: pagerChrome(ctx),
-    });
+    const chrome = pagerChrome(ctx);
+    // A pack that draws a pager of its own renders it; the target's plain one
+    // stands in for the rest.
+    pagerMarkup = ctx.pack.templates.has("primitive-pager")
+      ? packPager(ctx, pageRef, totalPagesExpr, chrome, depth)
+      : ctx.target.renderPager!({ page: pageRef, totalPagesExpr, chrome });
   }
 
   // A named-action reference (`onRowClick: add`) binds the hoisted handler
@@ -394,6 +396,27 @@ export function emitTable(
   return result;
 }
 
+/** The pager a design pack draws (`primitive-pager`). */
+function packPager(
+  ctx: WalkContext,
+  page: StateRef,
+  pages: string,
+  chrome: PagerChrome,
+  depth: number,
+): string {
+  const read = ctx.target.renderStateRead(page, "template");
+  return renderPrimitive(ctx, "primitive-pager", {
+    page: read,
+    pages,
+    previousJs: `${ctx.target.renderStateWrite(page, `${read} - 1`)};`,
+    nextJs: `${ctx.target.renderStateWrite(page, `${read} + 1`)};`,
+    chrome,
+    countText: chrome.pageOfText(read, pages),
+    indent: "  ".repeat(depth + 1),
+    closeIndent: "  ".repeat(depth),
+  });
+}
+
 /** Emit one `Column("Header", <accessor>)` into a
  *  template-friendly shape: a header string + a per-cell TSX
  *  fragment.  Accessor lambda bodies that are primitive calls
@@ -407,7 +430,13 @@ function emitColumn(
   depth: number,
   rowAggregate: string | undefined,
   sortRefs?: { sortKeyRef: StateRef; sortDirRef: StateRef },
-): { header: string; headerMarkup: boolean; cellJsx: string; key: string } {
+): {
+  header: string;
+  headerMarkup: boolean;
+  cellJsx: string;
+  key: string;
+  ariaSortAttr?: string;
+} {
   const positionals = positionalArgs(call);
   const headerArg = positionals[0];
   const accessorArg = positionals[1];
@@ -471,6 +500,7 @@ function emitColumn(
       ? ctx.target.escapeText(headerStr)
       : ctx.target.renderInterpolation(headerTranslation, TRANSLATED);
   let headerMarkup = headerTranslation !== undefined;
+  let ariaSortAttr: string | undefined;
   if (boolNamed(call, "sortable") && sortRefs && ctx.target.renderSortableHeader) {
     const field = stringNamed(call, "field") ?? sortFieldFromAccessor(accessorArg);
     if (field) {
@@ -484,8 +514,15 @@ function emitColumn(
         field,
         sortKey: sortRefs.sortKeyRef,
         sortDir: sortRefs.sortDirRef,
+        ...(isReferencePair(ctx) ? { quietArrow: true } : {}),
       });
       headerMarkup = true;
+      // The header cell states the order; the arrow only draws it.
+      if (isReferencePair(ctx)) {
+        const key = ctx.target.renderStateRead(sortRefs.sortKeyRef, "template");
+        const dir = ctx.target.renderStateRead(sortRefs.sortDirRef, "template");
+        ariaSortAttr = ` aria-sort={ ${key} === ${JSON.stringify(field)} ? (${dir} === "asc" ? "ascending" : "descending") : "none" }`;
+      }
     }
   }
 
@@ -498,6 +535,7 @@ function emitColumn(
     headerMarkup,
     cellJsx,
     key,
+    ariaSortAttr,
   };
 }
 

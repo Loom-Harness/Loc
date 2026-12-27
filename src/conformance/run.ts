@@ -8,16 +8,17 @@
 // `docs/harness-contract.md`).
 
 import type { Caller, Check, Probe, ProbeSet, ProbeStep, ProbeTier } from "./probes.js";
+import { fillRunText } from "./run-text.js";
 
 /** Who mints the tokens the probes present: the gate's own issuer. */
 export interface TokenMinter {
   /** A valid access token carrying `claims` (by claim path). */
   mint(claims: Readonly<Record<string, unknown>>): Promise<string>;
   /** A token the server must refuse: signed by a key the issuer does not
-   *  publish, expired, or naming another issuer. */
+   *  publish, expired, naming another issuer, or minted for another audience. */
   bad(
     claims: Readonly<Record<string, unknown>>,
-    kind: "forged" | "expired" | "wrong-issuer",
+    kind: "forged" | "expired" | "wrong-issuer" | "wrong-audience",
   ): Promise<string>;
 }
 
@@ -82,6 +83,7 @@ export async function runProbe(set: ProbeSet, probe: Probe, env: RunEnv): Promis
   const claims = new Map<string, Record<string, unknown>>();
   for (const [name, spec] of Object.entries(probe.principals)) {
     const sub = env.uuid();
+    vars[`sub:${name}`] = sub;
     // Placeholders naming a saved variable (a registry row's id as the
     // tenant claim) stay until the token is minted.
     claims.set(name, fill(spec.claims, { ...vars, sub }, env) as Record<string, unknown>);
@@ -157,7 +159,7 @@ async function send(
   claims: Map<string, Record<string, unknown>>,
   env: RunEnv,
 ): Promise<Answer> {
-  const path = fillString(step.path, vars);
+  const path = fillString(step.path, vars, encodeURIComponent);
   const headers: Record<string, string> = {};
   for (const [k, v] of Object.entries(step.headers ?? {})) headers[k] = fillString(v, vars);
   const token = await tokenFor(step.as, claims, vars, set, env);
@@ -249,9 +251,18 @@ function checkOne(c: Check, a: Answer, vars: Record<string, string>): string | u
   }
 }
 
-/** Numbers saved as strings compare equal to the number. */
+/** Numbers saved as strings compare equal to the number.  An object is compared
+ *  by the members `want` names, each in this way: an answer may carry more of
+ *  them (an optional one the request left out). */
 function looseEqual(got: unknown, want: unknown): boolean {
   if (JSON.stringify(got) === JSON.stringify(want)) return true;
+  if (want !== null && typeof want === "object") {
+    if (got === null || typeof got !== "object") return false;
+    if (Array.isArray(want) !== Array.isArray(got)) return false;
+    if (Array.isArray(want) && want.length !== (got as unknown[]).length) return false;
+    const held = got as Record<string, unknown>;
+    return Object.entries(want).every(([k, v]) => looseEqual(held[k], v));
+  }
   if (typeof want === "string" && (typeof got === "number" || typeof got === "boolean")) {
     return String(got) === want;
   }
@@ -274,13 +285,25 @@ function pointerOf(json: unknown, ptr: string): unknown {
   return cur;
 }
 
-function fillString(s: string, vars: Record<string, string>): string {
-  return s.replace(/\{\{([^}]+)\}\}/g, (m, k: string) => vars[k] ?? m);
+function fillString(
+  s: string,
+  vars: Record<string, string>,
+  spell?: (own: string) => string,
+): string {
+  return fillRunText(s, vars.run ?? "", spell).replace(
+    /\{\{([^}]+)\}\}/g,
+    (m, k: string) => vars[k] ?? m,
+  );
 }
 
 /** A whole-string placeholder takes the variable's value (a number saved from
- *  an answer stays a number); a placeholder inside a string is spliced. */
+ *  an answer stays a number); a placeholder inside a string is spliced.  The
+ *  members of an object and the elements of a list are filled the same way. */
 function fillValue(v: unknown, vars: Record<string, string>): unknown {
+  if (Array.isArray(v)) return v.map((x) => fillValue(x, vars));
+  if (v !== null && typeof v === "object") {
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fillValue(x, vars)]));
+  }
   if (typeof v !== "string") return v;
   const whole = /^\{\{([^}]+)\}\}$/.exec(v);
   if (whole && vars[whole[1]!] !== undefined) {
@@ -304,7 +327,7 @@ function fill(v: unknown, vars: Record<string, string>, env: RunEnv): unknown {
 
 /** Claims by `user` field → claims by token claim path (dotted paths nest). */
 export function toClaimPaths(
-  set: ProbeSet,
+  set: Pick<ProbeSet, "claimPaths">,
   byField: Record<string, unknown>,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};

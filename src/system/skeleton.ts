@@ -208,7 +208,8 @@ export function renderSkeleton(input: SkeletonInput): Map<string, string> {
 }
 
 /** Form C's shell, from the bundle's contract, briefs and schema manifest.
- *  Throws a `SkeletonTargetError` when the deployable's platform builds none. */
+ *  Throws a `SkeletonTargetError` when the deployable's platform builds none, or
+ *  none for its contract. */
 function renderShell(input: SkeletonInput, bundle: ReadonlyMap<string, string>): SkeletonShell {
   const { sys, deployable } = input;
   const refusal = skeletonFormRefusal(sys, deployable);
@@ -229,6 +230,11 @@ function renderShell(input: SkeletonInput, bundle: ReadonlyMap<string, string>):
     briefs,
     ...(bundle.has(SKELETON_SCHEMA_MANIFEST) ? { schemaManifest: SKELETON_SCHEMA_MANIFEST } : {}),
   });
+  if ("refusal" in shell) {
+    throw new SkeletonTargetError(
+      `skeleton form C has no type for a part of deployable ${deployable}'s contract: ${shell.refusal}; form A (the default) carries the contract as it is`,
+    );
+  }
   for (const p of shell.files.keys()) {
     if (bundle.has(p)) throw new Error(`skeleton form C: the shell writes ${p}, a bundle file`);
   }
@@ -247,7 +253,7 @@ function shellReadme(entry: string): string[] {
     "| `src/routes.ts` | Yours: one body per operation. |",
     "| `src/contract.ts` | The contract's types, one zod schema per record, and each operation's inputs and answers. Regenerated. |",
     "| `src/http.ts` | Mounting: sign-in, request validation (422), the answer shaped by its type, and `problem(c, …)` for a refusal in the contract's shape. |",
-    "| `src/auth.ts` | Sign-in: the bearer token verified against `OIDC_ISSUER`, `currentUser` from its claims. |",
+    "| `src/auth.ts` | Sign-in: the bearer token verified against `OIDC_ISSUER` and `OIDC_AUDIENCE`, `currentUser` from its claims. |",
     "| `src/db.ts` | The `pg` pool for `DATABASE_URL`, and the start-up step that runs `schema/` in order. |",
     "| `src/server.ts`, `src/config.ts` | Start-up: `PORT`, `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_AUDIENCE`; `GET /ready`. |",
     "",
@@ -316,12 +322,18 @@ function renderHarnessExample(deployable: string, shell: boolean): string {
           DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:5432/postgres",
           OIDC_ISSUER: "{issuer}",
           OIDC_CLIENT_ID: "{clientId}",
+          OIDC_AUDIENCE: "{audience}",
         },
         readyPath: "/ready",
       }
     : {
         command: "./bin/server",
-        env: { PORT: "4000", OIDC_ISSUER: "{issuer}", OIDC_CLIENT_ID: "{clientId}" },
+        env: {
+          PORT: "4000",
+          OIDC_ISSUER: "{issuer}",
+          OIDC_CLIENT_ID: "{clientId}",
+          OIDC_AUDIENCE: "{audience}",
+        },
         readyPath: "/ready",
       };
   return `${JSON.stringify(

@@ -839,6 +839,43 @@ page OrderDetail(id: Order id) {
 }
 ```
 
+An element that uses an answer renders once the read has answered, and shows nothing before that. The call itself stands for its answer too, so `Text { SalesApi.orderCount() }` needs no
+handle:
+
+```tsx
+const order = useOrderById(id);
+// …
+<>{ order.data !== undefined && (
+  <p className="text-sm leading-relaxed">{order.data.status}</p>
+) }</>
+```
+
+When the read behind a handle fails and nothing on the page tests for it, the page shows the failure's
+message in its place. An `action` that uses a handle's answer needs it when it runs, so the whole page waits
+for that read:
+
+```ddd
+use task = SalesApi.getTaskById(id: id)
+action say() { toast("about " + task.data.title) }
+```
+
+```tsx
+const task = useTaskById(id);
+if (task.data === undefined) return task.error ? <p role="alert">{task.error.message}</p> : null;
+const say = () => { toast(("about " + task.data.title)); };
+```
+
+An element that tests the read itself (`order.isLoading`, `order.error`, `order.data == null`) decides on
+its own what to show meanwhile, and reads the rest null-safely:
+`Text { match { order.isLoading => "…", else => order.data.status } }`. `QueryView` has an arm for each case.
+
+A list read's `data` is the page of rows it answers, with `total`, `page`, `pageSize` and `totalPages`
+beside them (`orders.data.total`); a `DataGrid` over it reads every page.
+
+A `derived`, a page title and a `state` default are computed before the page has any read, and a bare call in
+an `action` (`count := SalesApi.orderCount()`) has not answered when the next statement runs. These are
+`loom.api-answer-out-of-place`.
+
 The call resolves against the operations the api routes, so it carries the operation's method, path,
 parameters and response type. A path or query parameter is an argument of its own name; a body
 parameter is its request record's fields, one argument each.
@@ -1005,7 +1042,7 @@ the table below is the map.
 | `Table`, `Column` | Tabular display (data lambda accessors). `Column` is the sub-element of `Table`/`DataGrid`. `filter: <state>` binds a client-side search box above the table; it renders on the six `walkBody` frontends and on a CLIENT-paged table only. On HEEx there is no filter seam (`loom.table-filter-unsupported`), and a server-paged table's rows are one server window, so a client filter there would narrow that page rather than the result set (`loom.table-filter-server-paged`) — and a `Table { rows: rows, filter: q }` over a paged `.all` has no pager, which is refused (`loom.table-paged-read`). |
 | `DataGrid` | **React, Vue, Svelte, Angular, Feliz.** Interactive grid over the same `Column` children — multi-column sort, per-column filters, column-visibility toggles, client pagination, optional row selection. Backed by [TanStack Table](https://tanstack.com/table); see §9.1 below. Sort, filter and pagination all run over the `rows:` it was handed — the grid issues no server read of its own; the `QueryView` around it reads the whole list (§9.1). Using it on HEEx or Flutter is a permanent compile error (`loom.target-unsupported#datagrid`) — use `Table`, which sorts and pages on every frontend (its client `filter:` is the six `walkBody` frontends, client-paged only — see the `Table` row). |
 | `For { each: T[], empty?: markup, item => markup }` | List comprehension — emits the item lambda's markup once per element. TSX lowers to a keyed `.map` + `<Fragment>`, Vue to `<template v-for :key>`, Svelte to a keyed `{#each}`, Angular to an `@for (… ; track …)` block, Phoenix LiveView to a `for … do … end` block. A child primitive (nest inside a layout container — it isn't a standalone page body); the list key is the loop index. The optional `empty:` arm is rendered when the collection is empty — Svelte's native `{:else}`, a TSX `length === 0 ? … : .map(…)` ternary, a Vue `v-if` sibling `<template>`, Angular's `@for`/`@empty` block, a HEEx `Enum.empty?/1` guard. |
-| `QueryView { of:, loading:, error:, forbidden?:, empty:, data:, single?:, paged?: }` | 4-arm query-state branching (collection or single-record), with an optional `forbidden:` arm that takes a 403 in place of `error:` (React with `shadcn` only). The `data:` binding also exposes the paged envelope's page metadata — see §9.2. |
+| `QueryView { of:, loading:, error:, forbidden?:, empty:, data:, single?:, paged?: }` | 4-arm query-state branching (collection or single-record), with an optional `forbidden:` arm that takes a 403 in place of `error:` (React with `shadcn` only). There a one-record read of a record that does not exist (404) shows `empty:`, and is not asked for again; a view with no `empty:` shows `error:`. The `data:` binding also exposes the paged envelope's page metadata — see §9.2. |
 
 **Removed from earlier drafts:** `Wizard`, `Stage`, `Switch`, `Case`, `When`,
 `Sequence` — all subsumed by `match` plus the state/transition primitives.  The
@@ -1047,10 +1084,12 @@ would announce as the meaningless default), and `loom.a11y-theme-contrast` (a
 `src/util/walker-primitive-args.ts` and is tabulated in
 [`language-reference/16`](language-reference/16-ui-walker-primitives.md).
 
-A bare name in a rendered slot must resolve to a route parameter, a `state`
-field, a `derived` binding, an enclosing lambda's parameter, or a store field.
-An unresolved one (`Text { nosuchthing }`) has nothing to read, so it is
-rejected as `loom.unresolved-page-ref`, the ref-spelling twin of
+A bare name anywhere in a page, component, frame or store must resolve to a
+route parameter, a `state` field, a `derived` binding, an enclosing lambda's
+parameter, a `let`, a store field or an enum value.  An unresolved one
+(`Text { nosuchthing }`, `Column { "Name", o => nosuchthing }`,
+`count := nosuchthing`) has nothing to read, so it is rejected as
+`loom.unresolved-page-ref`, the ref-spelling twin of
 `loom.unknown-page-element`.
 
 `List` / `Detail` / `MasterDetail` were also retired: they were legacy
@@ -1759,7 +1798,7 @@ SlotType:   name='slot';
 ActionType: name='action' ('(' arg=TypeRef ')')?;
 ```
 
-`navigate(<Page>, { params })` and `toast(<msg>)` are ordinary calls — resolved
+`navigate(<Page>, { params })` and `toast(<msg>)` (on React with `shadcn` shown by the pack's own toaster, like every other message) are ordinary calls — resolved
 in the page-language standard library at lowering time and lowered to typed
 router calls / notifications (the walker's `navigate` arm,
 `src/generator/_walker/walker-core.ts`).  A primitive is

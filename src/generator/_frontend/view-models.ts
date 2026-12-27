@@ -97,6 +97,8 @@ export type { NavEntryVM, NavSectionVM } from "./menu-emitter.js";
 
 /** Top-level view-model for the App.tsx shell. */
 export interface AppShellVM {
+  /** Where "/" leads in an app with no page there; read by the live pack. */
+  startPath?: string;
   /** Humanised system name for the header brand mark. */
   systemNameHuman: string;
   /** Eager imports the shell itself needs (the i18n runtime, named-layout
@@ -225,7 +227,7 @@ export interface FormFieldVM {
    *  template.  `enum` carries its values, `ref` its picker's option source. */
   arrayInput?:
     | { kind: "enum"; valuesJson: string }
-    | { kind: "ref"; optionsExpr: string; hasDisplay: boolean }
+    | { kind: "ref"; optionsExpr: string; hookVar: string; hasDisplay: boolean }
     | { kind: "scalar"; element: FormScalarKind };
   /** RHF dotted path (e.g. "customerId", "price.amount"). */
   path: string;

@@ -24,8 +24,8 @@ const MODELS = ["examples", "journey"].flatMap((dir) =>
  *  Ratchets both ways: an entry the model no longer raises fails the test. */
 const EXPECTED_WARNINGS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   "examples/showcase.ddd": {
-    "loom.auth-ui-missing":
-      "the showcase's web apps are built and smoke-run with no identity provider, so they carry no sign-in guard",
+    "loom.mask-exposed":
+      "a rule compares the masked email on purpose: `exposed(…)` is how an author accepts that its refusal depends on it",
     "loom.ui-event-single-replica":
       "the example deploys one replica of its backend, so a browser listener needs no broker; the warning is the scale-out reminder",
   },
@@ -36,10 +36,6 @@ const EXPECTED_WARNINGS: Readonly<Record<string, Readonly<Record<string, string>
   "examples/vue-showcase.ddd": {
     "loom.ui-event-single-replica":
       "the example deploys one replica of its backend, so a browser listener needs no broker; the warning is the scale-out reminder",
-  },
-  "journey/04-saas.ddd": {
-    "loom.auth-dev-login-only":
-      "the stage teaches `auth: required` on the local dev login; the warning is the deploy reminder the stage is meant to surface",
   },
 };
 

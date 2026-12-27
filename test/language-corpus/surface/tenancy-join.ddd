@@ -2,6 +2,7 @@
 // qualified by the registry's subdomain.
 system TenancyJoin {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Desk {
     tenancy using Org
     context Directory has handlers {

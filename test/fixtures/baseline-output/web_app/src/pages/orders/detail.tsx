@@ -1,12 +1,14 @@
 // Auto-generated.  Do not edit by hand.
 import { useState } from "react";
 import { useParams, useNavigate, Link as RouterLink } from "react-router";
+import { ApiError } from "../../api/client";
 import { AddLineRequest, ConfirmOrderRequest, OrderResponse, UpdateOrderRequest, type AddLineFormState, useAddLine, useConfirmOrder, useUpdateOrder } from "../../api/order";
 import { useProductOptions } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
 import { FormFailure } from "../../lib/form-failure";
 import { DateTimeValue, IdValue, KeyValueRow } from "../../lib/format";
+import { ReadFailure } from "../../lib/read-failure";
 import { RefLabel } from "../../lib/ref-label";
 import { showRefusalToast } from "../../lib/refusal-toast";
 import { zodResolver } from "../../lib/zod-resolver";
@@ -33,7 +35,15 @@ function AddLineDialog({ mutation }: { mutation: ReturnType<typeof useAddLine> }
     defaultValues: { productId: "", qty: 0 },
   });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(opening) => {
+        if (opening) {
+          form.reset({ productId: "", qty: 0 });
+        }
+        setOpen(opening);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="default" data-testid="orders-op-addLine">{t("Orders.Order.op.addLine", "Add Line")}</Button>
       </DialogTrigger>
@@ -75,6 +85,7 @@ function AddLineDialog({ mutation }: { mutation: ReturnType<typeof useAddLine> }
                 </SelectContent>
               </Select>
               <FormMessage />
+              { products.isError && (<ReadFailure error={products.error} onRetry={() => { void products.refetch(); }} className="text-sm text-destructive" testid="orders-op-addLine-input-productId-failure" />) }
             </FormItem>
           )}
         />
@@ -121,7 +132,15 @@ function ConfirmOrderDialog({ mutation }: { mutation: ReturnType<typeof useConfi
     defaultValues: {  },
   });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(opening) => {
+        if (opening) {
+          form.reset({  });
+        }
+        setOpen(opening);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="secondary" data-testid="orders-op-confirm">{t("Orders.Order.op.confirm", "Confirm")}</Button>
       </DialogTrigger>
@@ -157,12 +176,24 @@ function ConfirmOrderDialog({ mutation }: { mutation: ReturnType<typeof useConfi
 }
 function UpdateOrderDialog({ mutation, record }: { mutation: ReturnType<typeof useUpdateOrder>; record: OrderResponse }) {
   const [open, setOpen] = useState(false);
+  // The version the form was filled from.  The page may load a newer one while
+  // the dialog is open.
+  const [filledFrom, setFilledFrom] = useState(record.rowVersion);
   const form = useForm<UpdateOrderRequest>({
     resolver: zodResolver(UpdateOrderRequest),
-    defaultValues: { customerId: record.customerId, status: record.status, placedAt: record.placedAt.slice(0, 16) },
+    defaultValues: { customerId: record.customerId, status: record.status, placedAt: record.placedAt },
   });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(opening) => {
+        if (opening) {
+          form.reset({ customerId: record.customerId, status: record.status, placedAt: record.placedAt });
+          setFilledFrom(record.rowVersion);
+        }
+        setOpen(opening);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="secondary" data-testid="orders-op-update">{t("Orders.Order.op.update", "Update")}</Button>
       </DialogTrigger>
@@ -174,6 +205,7 @@ function UpdateOrderDialog({ mutation, record }: { mutation: ReturnType<typeof u
           <form
             onSubmit={form.handleSubmit(async (values) => {
               try {
+                if (record.rowVersion !== filledFrom) throw new ApiError(409, "Conflict");
                 await mutation.mutateAsync(values);
                 sonnerToast.success(t("chrome.operationDone", "Done"));
                 setOpen(false);
@@ -256,7 +288,7 @@ export default function OrderDetail() {
   const confirm = useConfirmOrder(id ?? "");
   const update = useUpdateOrder(id ?? "");
   return (
-    <div className="flex flex-col gap-4" data-testid="orders-detail">
+    <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="orders-detail">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
         <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.Detail.anchor.n0mxf2", "Home")}</RouterLink>
     
@@ -273,23 +305,23 @@ export default function OrderDetail() {
     )) }
     </div>
         ) }
-        { order.isError && (
+        { order.isError && !(order.error instanceof ApiError && order.error.status === 404) && (
           <Alert variant="destructive"><AlertDescription>{t("WebApp.page.Detail.alert.4exfgx", "Couldn't load order")}</AlertDescription></Alert>
         ) }
-        { !order.isLoading && !order.isError && !order.data && (
+        { ((order.error instanceof ApiError && order.error.status === 404) || (!order.isLoading && !order.isError && !order.data)) && (
           <Alert variant="default"><AlertDescription>{t("WebApp.page.Detail.alert.fobqop", "No order matches that id.")}</AlertDescription></Alert>
         ) }
-        { order.data && (
-          <div className="flex flex-col gap-4">
+        { order.data && !(order.error instanceof ApiError && order.error.status === 404) && (
+          <div className="flex flex-col gap-4 [&>button]:self-start">
             <Card>
-              <CardContent><div className="flex flex-col gap-4">
+              <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><div className="flex flex-col gap-4 [&>button]:self-start">
                 <KeyValueRow label={t("Orders.Order.field.customerId", "Customer Id")} data-testid="orders-detail-customerId"><p className="text-sm leading-relaxed">{order.data.customerId}</p></KeyValueRow>
                 <KeyValueRow label={t("Orders.Order.field.status", "Status")} data-testid="orders-detail-status"><Badge>{ ((v: string | null | undefined): string => v == null ? "" : ({ "Draft": t("Orders.OrderStatus.value.Draft", "Draft"), "Confirmed": t("Orders.OrderStatus.value.Confirmed", "Confirmed"), "Shipped": t("Orders.OrderStatus.value.Shipped", "Shipped"), "Cancelled": t("Orders.OrderStatus.value.Cancelled", "Cancelled") } as Record<string, string>)[v] ?? v)(order.data.status) }</Badge></KeyValueRow>
                 <KeyValueRow label={t("Orders.Order.field.placedAt", "Placed At")} data-testid="orders-detail-placedAt"><DateTimeValue iso={ order.data.placedAt } /></KeyValueRow>
               </div></CardContent>
             </Card>
             <Card data-testid="orders-detail-lines">
-              <CardContent><div className="flex flex-col gap-4">
+              <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><div className="flex flex-col gap-4 [&>button]:self-start">
                 <h4 className="text-lg font-medium">{t("Orders.Order.field.lines", "Lines")}</h4>
                 <Table>
                   <TableHeader>
@@ -317,7 +349,8 @@ export default function OrderDetail() {
               <UpdateOrderDialog mutation={ update } record={ order.data! } />
     
             </div>
-            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Order", "Delete this order?"))) void deleteOrder.mutateAsync(id ?? "").then(() => { navigate("/orders"); }, showRefusalToast); }} disabled={deleteOrder.isPending} data-testid="orders-destroy">{t("chrome.deleteEntity.Order", "Delete Order")}</Button>
+            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Order", "Delete this order?"))) void deleteOrder.mutateAsync(id ?? "").then(() => { navigate("/orders"); }, showRefusalToast); }} disabled={deleteOrder.isPending} aria-busy={deleteOrder.isPending} data-testid="orders-destroy">{t("chrome.deleteEntity.Order", "Delete Order")}</Button>
+    
           </div>
         ) }
       </>

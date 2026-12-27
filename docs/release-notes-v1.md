@@ -47,7 +47,7 @@ issues.
   pages (lists, detail pages, forms).
 - **No tenant switch without the registry.** A deployable that does not host the tenant registry
   cannot write `with currentTenant = x { … }`.
-- **Not in 1.0:** workflow steps (`step`, `undo`, `final`), crypto-shredding, `decimal(p, s)`, time
+- **Not in 1.0:** workflow steps (`step`, `undo`, `final`), crypto-shredding, time
   zones, self-service tenant sign-up, invitation links, user-defined generics.
 
 [`boundaries.md`](boundaries.md) lists what Loom leaves to other systems.

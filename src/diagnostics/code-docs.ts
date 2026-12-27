@@ -56,6 +56,7 @@ import { anchors as timer } from "./code-docs/timer.js";
 import { anchors as transaction } from "./code-docs/transaction.js";
 import { anchors as types } from "./code-docs/types.js";
 import { anchors as ui } from "./code-docs/ui.js";
+import { anchors as withBlock } from "./code-docs/with.js";
 import { anchors as workflow } from "./code-docs/workflow.js";
 
 /** GitHub's heading-anchor rule: lowercase, drop everything but letters,
@@ -90,6 +91,7 @@ export const CODE_DOCS_FAMILIES = {
   parts,
   names,
   workflow,
+  with: withBlock,
   transaction,
   "append-only": appendOnly,
   observe,
@@ -144,6 +146,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...parts,
   ...names,
   ...workflow,
+  ...withBlock,
   ...transaction,
   ...observe,
   ...appendOnly,

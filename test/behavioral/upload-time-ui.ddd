@@ -7,12 +7,26 @@ system UploadTime {
       aggregate Show has crud {
         title: string
         startsAt: datetime
+        listedAt: datetime = now()
         poster: File?
+        soldOut: bool?
       }
     }
   }
   api StageApi has routes(of: Core)
-  ui WebApp has pages(of: [StageApi]), home { }
+  ui WebApp has pages(of: [StageApi]), home {
+    page Programme(id: Show id) {
+      route: "/programme/:id"
+      body: QueryView {
+        of: StageApi.getShowById(id: id),
+        single: true,
+        data: s => Stack {
+          FileLink { s.poster, label: "Get the poster", testid: "labelled" },
+          FileLink { s.poster, testid: "named" }
+        }
+      }
+    }
+  }
 
   storage primary { type: postgres }
   storage disk { type: localDisk }

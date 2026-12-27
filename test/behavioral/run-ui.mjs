@@ -35,6 +35,7 @@
 // Exit code is non-zero if any case errors, any UI test fails, or any
 // requirement is FAILING in the Definition-of-Done rollup.
 
+import { actionProbe } from "./action-ui.mjs";
 import { applyFrontend } from "./frontend-fixture.mjs";
 import { build } from "esbuild";
 import { execFileSync, spawn } from "node:child_process";
@@ -45,6 +46,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromiumLaunchOptions, playwrightFallbackArgs } from "./browser-fallback.mjs";
 import { copyLocales, localesBeside } from "./case-source.mjs";
+import { reopenedDialogProbe } from "./reopened-dialog-ui.mjs";
 import { uploadTimeProbe } from "./upload-time-ui.mjs";
 import {
   driveAddRider,
@@ -83,7 +85,9 @@ import { reactCompileProbe } from "./react-compile-ui.mjs";
 import { stateTypesProbe } from "./state-types-ui.mjs";
 import { orgSwitchProbe } from "./org-switch-ui.mjs";
 import { scaffoldFrameProbe } from "./scaffold-frame-ui.mjs";
+import { plainPageProbe } from "./plain-page-ui.mjs";
 import { signOutProbe } from "./sign-out-ui.mjs";
+import { visitorProbe } from "./visitor-ui.mjs";
 import { judgeMoneyCompare, MONEY_COMPARE_ROUTE } from "./money-compare-ui.mjs";
 import { judgeSortOrder, SORT_ORDER_ROUTE } from "./sort-order-ui.mjs";
 import { judgeStringUnits, STRING_UNITS_ROUTE } from "./string-units-ui.mjs";
@@ -418,6 +422,42 @@ async function signOutUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "action"` — `match await` arms and a repeated click on the
+ *  built app (`action-ui.mjs`). */
+async function actionUiProbe(origin) {
+  const name = "action probe: an arm runs only for its failure, and an awaiting action starts once";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const page = await (await browser.newContext()).newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    why.push(...(await actionProbe(page, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "plain-page"` — how a page written without layout looks and
+ *  whether it can be operated (`plain-page-ui.mjs`). */
+async function plainPageUiProbe(origin) {
+  const name = "plain page probe: a page with no layout of its own looks finished and can be operated";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await plainPageProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 async function uploadTimeUiProbe(origin) {
   const name =
     "upload-time probe: a picked file is stored and downloaded, and a typed time keeps its zone";
@@ -427,6 +467,42 @@ async function uploadTimeUiProbe(origin) {
   let why;
   try {
     why = await uploadTimeProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "reopened-dialog"` — the operation dialogs of
+ *  `reopened-dialog-ui.ddd`, opened more than once on one page. */
+async function reopenedDialogUiProbe(origin) {
+  const name = "reopened-dialog probe: a dialog opens on the record as it is now";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], {
+    cwd: HERE,
+    stdio: "pipe",
+  });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await reopenedDialogProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "visitor"` — what a German visitor reads when a record is
+ *  missing, the server is down or a write is refused (`visitor-ui.mjs`). */
+async function visitorUiProbe(origin) {
+  const name =
+    "visitor probe: a missing record, a server that does not answer, one toaster, and every text translated";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await visitorProbe(browser, origin);
   } finally {
     await browser.close().catch(() => {});
   }
@@ -715,6 +791,16 @@ async function runCase(c) {
           })),
         );
       }
+      if (c.textProbe === "plain-page") {
+        results.push(
+          await plainPageUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "plain page probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
       if (c.textProbe === "upload-time") {
         results.push(
           await uploadTimeUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
@@ -725,11 +811,41 @@ async function runCase(c) {
           })),
         );
       }
+      if (c.textProbe === "reopened-dialog") {
+        results.push(
+          await reopenedDialogUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "reopened-dialog probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
       if (c.textProbe === "scaffold-frame") {
         results.push(
           await scaffoldFrameUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "scaffold-frame probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "action") {
+        results.push(
+          await actionUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "action probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "visitor") {
+        results.push(
+          await visitorUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "visitor probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),

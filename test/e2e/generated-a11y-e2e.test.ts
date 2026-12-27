@@ -14,6 +14,7 @@ import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 import { reactBuildPacks, reactPackId } from "./react-build-cases.js";
 import { installGeneratedProject } from "./support/npm-install.js";
+import { startSessionStandIn } from "./support/session-stand-in.js";
 
 // ---------------------------------------------------------------------------
 // accessibility.md Phase 4/5 — the axe-core tripwire, ACROSS every frontend.
@@ -407,12 +408,13 @@ async function startPreview(
   work: string,
   profile: FrameworkProfile,
   port: number,
+  env: Record<string, string>,
 ): Promise<ChildProcess> {
   if (profile.preview === "vite") {
     return spawn(
       "npx",
       ["vite", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
-      { cwd: project, stdio: "pipe", detached: true },
+      { cwd: project, stdio: "pipe", detached: true, env: { ...process.env, ...env } },
     );
   }
   const serverScript = path.join(work, "static-server.mjs");
@@ -454,8 +456,11 @@ describe.skipIf(!ENABLED)("generated frontend clears axe-core (preview + axe)", 
     const routes = routesFromSmoke(path.join(project, "e2e"));
     expect(routes.length, "at least one route to scan").toBeGreaterThan(0);
 
+    // Signed in, so the pages of an app with a sign-in are scanned, not its
+    // sign-in screen.
+    const session = startSessionStandIn(await freePort());
     const port = await freePort();
-    const preview = await startPreview(project, work, profile, port);
+    const preview = await startPreview(project, work, profile, port, session.env);
     const baseUrl = `http://127.0.0.1:${port}`;
     const browser = await chromium.launch();
     const offenders: string[] = [];
@@ -467,6 +472,8 @@ describe.skipIf(!ENABLED)("generated frontend clears axe-core (preview + axe)", 
       const prefix = mountPrefix(project);
       for (const route of routes) {
         await page.goto(`${baseUrl}${prefix}${route}`, { waitUntil: "networkidle" });
+        // The sign-in screen is not the page of the route.
+        expect(await page.getByRole("heading", { name: "Sign in" }).count(), route).toBe(0);
         const { violations } = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
           .analyze();
@@ -489,6 +496,7 @@ describe.skipIf(!ENABLED)("generated frontend clears axe-core (preview + axe)", 
       }
     } finally {
       await browser.close();
+      session.stop();
       if (preview.pid !== undefined) {
         try {
           process.kill(-preview.pid, "SIGTERM");

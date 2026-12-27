@@ -212,6 +212,9 @@ export interface SortableHeaderSpec {
   sortKey: StateRef;
   /** Page-state field holding the active direction (`"asc"` / `"desc"`). */
   sortDir: StateRef;
+  /** The header cell states the order itself (`aria-sort`), so the arrow is kept
+   *  out of the button's name. */
+  quietArrow?: boolean;
 }
 
 /** What a target needs to sort a `Table`'s rows client-side (the
@@ -407,6 +410,9 @@ export interface ChartDataSpec {
   rowsExpr: string;
   /** Row field the category axis keys on (`x: r => r.status` → `"status"`). */
   dataKey: string;
+  /** Wraps a row's category value in the text the axis shows for it (the live
+   *  frontend's enum labels); absent, the value stands as it is. */
+  labelOf?: (value: string) => string;
   /** Row field the series plots (`y: r => r.revenue` → `"revenue"`). */
   seriesField: string;
 }
@@ -663,6 +669,8 @@ export interface VariantMatchSpec {
   /** The operation answers nothing: the `Ok` arm's statements, run when the
    *  write succeeds, and `elseBody` when it is refused.  No result is read. */
   okBody?: readonly string[];
+  /** The ui takes new rendering: an arm runs only for the failure it names. */
+  live?: boolean;
 }
 
 /** The binding a target makes for one data access a body performs, produced by
@@ -689,6 +697,13 @@ export interface DataBinding {
    *  query live-refetches when a bound filter input changes; React
    *  ignores it (re-render passes fresh args every render). */
   reactiveQuery?: boolean;
+  /** What the page as a whole does about this read (`noteWait`).  `"answer"`: it
+   *  is shown once the read has answered, because an action uses the answer.
+   *  `"failure"`: it is shown at once, and a failed read shows its message in the
+   *  page's place, because no element tests for one. */
+  waits?: "answer" | "failure";
+  /** The page tests whether the read failed (`order.error != null`). */
+  testsFailure?: true;
 }
 
 /** One call into the generated translation runtime, handed to the
@@ -753,6 +768,10 @@ export interface WalkerTarget {
    *  option-match against the pascal-cased record field.  `memberType` is the
    *  claim's declared type (for the None-branch zero value). */
   renderCurrentUserAccess?(field: string, memberType: TypeIR): string;
+
+  /** The function that writes the state cell `name`, handed to a pack's inputs as `setter`.
+   *  `set<Name>` unless the target spells it otherwise. */
+  stateSetter?(name: string): string;
 
   /** Render a write to `state.<field>` from a `state.field := <expr>`
    *  statement encountered inside a block-body lambda.  TSX returns

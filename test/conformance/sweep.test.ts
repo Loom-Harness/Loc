@@ -29,6 +29,7 @@ const MODEL = `
 system Fake {
   roles { hr staff }
   user { id: guid  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Work has handlers {
@@ -576,6 +577,7 @@ describe("the attack sweep", () => {
     const model = (body: string) => `
       system S {
         user { id: string  permissions: string[] }
+        auth { provider: keycloak  enforcement: opt }
         subdomain D {
           permissions { manage }
           context C has handlers {
@@ -710,6 +712,7 @@ describe("the attack sweep", () => {
       wire: [],
       conventions: [],
       notProbed: [],
+      unprobed: [],
     } as GateReport;
     const known = { rule: "sweep: gate write Emp", issue: "#1" };
     const r = withSweep(passed, { skipped: "callers are members" }, [known]);

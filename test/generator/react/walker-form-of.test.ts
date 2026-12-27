@@ -212,10 +212,16 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
   });
 
   it("default submit handler emits the scaffold's create + notify + navigate flow", async () => {
-    const files = await buildAndGenerate(baseOrderSystem(`CreateForm { MApi.createOrder }`));
+    // The ui has a page for the record, so the form opens it.
+    const files = await buildAndGenerate(
+      baseOrderSystem(`CreateForm { MApi.createOrder }`).replace(
+        "page CreateOrder {",
+        'page OrderDetail(id: Order id) { route: "/orders/:id" body: Text { "Order" } } page CreateOrder {',
+      ),
+    );
     const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toMatch(/await create\.mutateAsync\(values\)/);
-    expect(tsx).toMatch(/sonnerToast\.success\("Order created"\)/);
+    expect(tsx).toMatch(/sonnerToast\.success\(.*"Order created"/);
     expect(tsx).toMatch(/navigate\(`\/orders\/\$\{created\.id\}`\)/);
     // Default flow needs the toast import too.
     expect(tsx).toMatch(/import \{ toast as sonnerToast \} from "sonner"/);
@@ -274,6 +280,7 @@ describe("CreateForm renders the create-input contract, not raw fields", () => {
       bindUiApis(`
       system S {
         user { id: guid  role: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain M {
           context C has handlers {
             aggregate Order is optimisticallyConcurrent, has crud {
@@ -362,10 +369,10 @@ language Domain { term Order { plural: Orders } }
 });
 
 describe("CreateForm { <Api>.create<Aggregate> } — scalar array", () => {
-  // String tier: the control an array input's <Controller> names has to be the
+  // String tier: the control an array input's field names has to be the
   // one shadcn's `form` object carries (the react build of
   // `subform-showcase.ddd` is the compile proof).
-  it("names `form.control` on an array input's <Controller>", async () => {
+  it("names `form.control` on an array input's field", async () => {
     const files = await buildAndGenerate(
       bindUiApis(`
       system S {
@@ -393,6 +400,6 @@ language Domain { term Order { plural: Orders } }
 `),
     );
     const tsx = files.get("web/src/pages/create-order.tsx")!;
-    expect(tsx).toMatch(/<Controller control=\{form\.control\} name="tags"/);
+    expect(tsx).toMatch(/<FormField control=\{form\.control\} name="tags"/);
   });
 });

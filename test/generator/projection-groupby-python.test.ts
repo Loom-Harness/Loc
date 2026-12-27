@@ -67,6 +67,7 @@ describe("python grouped aggregation (group by)", () => {
 const GATED = `system S {
   roles { admin }
   user { id: string role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D { context C has handlers {
     enum OrderStatus { Draft Confirmed }
     aggregate Order is optimisticallyConcurrent { status: OrderStatus  total: money }

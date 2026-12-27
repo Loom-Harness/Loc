@@ -9,6 +9,7 @@ import {
   HEEX_SENTENCES,
 } from "../generator/_walker/i18n-chrome.js";
 import { collectUiMessages } from "../generator/_walker/i18n-extract.js";
+import { type UntranslatedText, withScreenTexts } from "../generator/_walker/screen-texts.js";
 import { walkerModelOf } from "../generator/_walker/walker-model-enriched.js";
 import { replacesShell } from "../ir/plan/page-frame.js";
 import type { BoundedContextIR, EnrichedDeclaredSystemIR, UiIR } from "../ir/types/loom-ir.js";
@@ -206,11 +207,33 @@ function uiDrawsSessionView(sys: EnrichedDeclaredSystemIR, ui: UiIR): boolean {
   );
 }
 
+/** `ui` as its frontends read their texts from it: with every text that
+ *  reaches the screen keyed when a live React app renders it, as declared
+ *  otherwise. */
+function renderedUi(sys: EnrichedDeclaredSystemIR, ui: UiIR): UiIR {
+  return pickerLabelsFor(sys, ui) === undefined ? ui : withScreenTexts(ui).ui;
+}
+
+/** The literals a system's live React apps show without a catalog entry
+ *  (`screen-texts.ts`), for `ddd i18n check`. */
+export function untranslatedTexts(
+  sys: EnrichedDeclaredSystemIR,
+): (UntranslatedText & { readonly source?: SourceRef })[] {
+  return sys.uis
+    .filter((ui) => pickerLabelsFor(sys, ui) !== undefined)
+    .flatMap((ui) =>
+      withScreenTexts(ui).untranslated.map((text) => {
+        const source = sourceRefOf(text.origin);
+        return source ? { ...text, source } : text;
+      }),
+    );
+}
+
 /** Build the flat, key-sorted `{ key: message }` catalog for a system. */
 export function buildMessageCatalog(sys: EnrichedDeclaredSystemIR): Record<string, string> {
   const byKey = new Map<string, string>();
   for (const ui of sys.uis) {
-    for (const { key, message } of collectUiMessages(ui)) {
+    for (const { key, message } of collectUiMessages(renderedUi(sys, ui))) {
       // Same key ⇒ same content hash ⇒ same message; last-writer-wins is a
       // no-op that also collapses the same string used at many call sites.
       byKey.set(key, message);
@@ -240,6 +263,7 @@ export function buildMessageCatalog(sys: EnrichedDeclaredSystemIR): Record<strin
         sessionView: uiDrawsSessionView(sys, ui),
         signInNotice: authUiDeployables(sys, ui).some((d) => deployableUiFormat(d) === "tsx"),
         crashPanel: uiDrawsCrashPanel(sys, ui),
+        readFailures: pickerLabelsFor(sys, ui) !== undefined,
         liveProblems: formats.has("tsx"),
         fallbackLabels: formats.has("heex"),
         // Feliz's navbar and Flutter's app bar label an untitled page by name.
@@ -347,7 +371,7 @@ export function buildMessageSites(sys: EnrichedDeclaredSystemIR): Map<string, So
     sites.set(key, list);
   };
   for (const ui of sys.uis) {
-    for (const entry of collectUiMessages(ui)) {
+    for (const entry of collectUiMessages(renderedUi(sys, ui))) {
       if (isModelTextKey(entry.key)) {
         add(entry.key, sourceRefOf(modelTextDeclaration(contexts, entry.key)));
       }

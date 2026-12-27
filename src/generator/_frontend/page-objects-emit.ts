@@ -66,6 +66,8 @@ export interface PageObjectEmitOptions {
   spellPath?: (path: string) => string;
   /** See `buildPageObjectModule`. */
   rowLink?: "test-id" | "href";
+  /** See `buildPageObjectModule`. */
+  fillsOptional?: boolean;
 }
 
 export function emitPageObjectsForUi(
@@ -97,7 +99,13 @@ export function emitPageObjectsForUi(
         if (!model) break;
         out.set(
           `e2e/pages/${lowerFirst(model.name)}.ts`,
-          buildPageObjectModule(model, undefined, selectStyle, options.rowLink),
+          buildPageObjectModule(
+            model,
+            undefined,
+            selectStyle,
+            options.rowLink,
+            options.fillsOptional,
+          ),
         );
         break;
       }

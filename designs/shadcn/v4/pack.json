@@ -3,6 +3,7 @@
   "version": "v4",
   "stack": "v3",
   "formControl": "form.control",
+  "datetimeInput": "instant",
   "emits": {
     "theme": "theme.hbs",
     "main": "main.hbs",
@@ -75,6 +76,7 @@
     "primitive-tabs": "primitive-tabs.hbs",
     "components-ui-tabs": "components-ui-tabs.hbs",
     "primitive-table": "primitive-table.hbs",
+    "primitive-pager": "primitive-pager.hbs",
     "primitive-chart": "primitive-chart.hbs",
     "primitive-data-grid": "primitive-data-grid.hbs",
     "primitive-money": "primitive-money.hbs",
@@ -106,7 +108,7 @@
     "field-input-file": "field-input-file.hbs",
     "primitive-file-upload": "primitive-file-upload.hbs"
   },
-  "sentenceChrome": ["addItem", "operationDone", "created", "completed", "opUnavailable"],
+  "sentenceChrome": ["addItem", "operationDone", "created", "opUnavailable"],
   "crashPanel": true,
   "chrome": {
     "signOut": "Sign out",
@@ -119,7 +121,19 @@
     "removeItem": "Remove"
   },
   "imports": {
+    "form-op-module": [
+      {
+        "from": "../api/client",
+        "named": ["ApiError"]
+      }
+    ],
     "primitive-button": [
+      {
+        "from": "@/components/ui/button",
+        "named": ["Button"]
+      }
+    ],
+    "primitive-pager": [
       {
         "from": "@/components/ui/button",
         "named": ["Button"]

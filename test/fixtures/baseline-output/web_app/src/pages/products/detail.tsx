@@ -1,6 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 import { useState } from "react";
 import { useParams, useNavigate, Link as RouterLink } from "react-router";
+import { ApiError } from "../../api/client";
 import { ProductResponse, UpdateProductRequest, type UpdateProductFormState, useUpdateProduct } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
@@ -22,12 +23,24 @@ import { useProductById } from "../../api/product";
 import { useDeleteProduct } from "../../api/product";
 function UpdateProductDialog({ mutation, record }: { mutation: ReturnType<typeof useUpdateProduct>; record: ProductResponse }) {
   const [open, setOpen] = useState(false);
+  // The version the form was filled from.  The page may load a newer one while
+  // the dialog is open.
+  const [filledFrom, setFilledFrom] = useState(record.rowVersion);
   const form = useForm<UpdateProductFormState, unknown, UpdateProductRequest>({
     resolver: zodResolver(UpdateProductRequest),
     defaultValues: { sku: record.sku, price: { ...record.price } },
   });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(opening) => {
+        if (opening) {
+          form.reset({ sku: record.sku, price: { ...record.price } });
+          setFilledFrom(record.rowVersion);
+        }
+        setOpen(opening);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="default" data-testid="products-op-update">{t("Products.Product.op.update", "Update")}</Button>
       </DialogTrigger>
@@ -39,6 +52,7 @@ function UpdateProductDialog({ mutation, record }: { mutation: ReturnType<typeof
           <form
             onSubmit={form.handleSubmit(async (values) => {
               try {
+                if (record.rowVersion !== filledFrom) throw new ApiError(409, "Conflict");
                 await mutation.mutateAsync(values);
                 sonnerToast.success(t("chrome.operationDone", "Done"));
                 setOpen(false);
@@ -134,7 +148,7 @@ export default function ProductDetail() {
   const deleteProduct = useDeleteProduct();
   const update = useUpdateProduct(id ?? "");
   return (
-    <div className="flex flex-col gap-4" data-testid="products-detail">
+    <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="products-detail">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
         <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.Detail.anchor.n0mxf2", "Home")}</RouterLink>
     
@@ -151,16 +165,16 @@ export default function ProductDetail() {
     )) }
     </div>
         ) }
-        { product.isError && (
+        { product.isError && !(product.error instanceof ApiError && product.error.status === 404) && (
           <Alert variant="destructive"><AlertDescription>{t("WebApp.page.Detail.alert.5gt0mm", "Couldn't load product")}</AlertDescription></Alert>
         ) }
-        { !product.isLoading && !product.isError && !product.data && (
+        { ((product.error instanceof ApiError && product.error.status === 404) || (!product.isLoading && !product.isError && !product.data)) && (
           <Alert variant="default"><AlertDescription>{t("WebApp.page.Detail.alert.1s47jw", "No product matches that id.")}</AlertDescription></Alert>
         ) }
-        { product.data && (
-          <div className="flex flex-col gap-4">
+        { product.data && !(product.error instanceof ApiError && product.error.status === 404) && (
+          <div className="flex flex-col gap-4 [&>button]:self-start">
             <Card>
-              <CardContent><div className="flex flex-col gap-4">
+              <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><div className="flex flex-col gap-4 [&>button]:self-start">
                 <KeyValueRow label={t("Products.Product.field.sku", "Sku")} data-testid="products-detail-sku"><p className="text-sm leading-relaxed">{product.data.sku}</p></KeyValueRow>
                 <KeyValueRow label={t("Products.Product.field.price", "Price")} data-testid="products-detail-price"><MoneyValue value={ product.data.price.amount } currency={ product.data.price.currency } /></KeyValueRow>
                 <KeyValueRow label={t("Products.Product.field.display", "Display")} data-testid="products-detail-display"><p className="text-sm leading-relaxed">{product.data.display}</p></KeyValueRow>
@@ -170,7 +184,8 @@ export default function ProductDetail() {
               <UpdateProductDialog mutation={ update } record={ product.data! } />
     
             </div>
-            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Product", "Delete this product?"))) void deleteProduct.mutateAsync(id ?? "").then(() => { navigate("/products"); }, showRefusalToast); }} disabled={deleteProduct.isPending} data-testid="products-destroy">{t("chrome.deleteEntity.Product", "Delete Product")}</Button>
+            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Product", "Delete this product?"))) void deleteProduct.mutateAsync(id ?? "").then(() => { navigate("/products"); }, showRefusalToast); }} disabled={deleteProduct.isPending} aria-busy={deleteProduct.isPending} data-testid="products-destroy">{t("chrome.deleteEntity.Product", "Delete Product")}</Button>
+    
           </div>
         ) }
       </>

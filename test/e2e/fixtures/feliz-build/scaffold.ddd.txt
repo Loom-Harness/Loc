@@ -3,6 +3,7 @@
 // no api call.  The app sits behind `auth: ui`.
 system Storefront {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { buyer }
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {

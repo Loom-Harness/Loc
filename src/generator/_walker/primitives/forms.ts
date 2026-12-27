@@ -31,8 +31,7 @@ import { rowBinderFor } from "../../_frontend/form-row-binding.js";
 import { clientPrefilled, formFieldSpec, operationFormSpec } from "../../_frontend/form-spec.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
-import { instancePageRoute } from "../../_frontend/workflow-landing.js";
-import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
+import { hasRecordPage, workflowLanding } from "../../_frontend/workflow-landing.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
 import {
@@ -40,6 +39,7 @@ import {
   operationToastName,
   opGateReasonName,
   sentenceChromeName,
+  workflowToastName,
 } from "../i18n-chrome.js";
 import {
   localizedNamedAttr,
@@ -51,13 +51,16 @@ import {
   localizedText,
   registerI18nImport,
 } from "../i18n-emit.js";
+import { stateSetter } from "../js-target-helpers.js";
 import {
   formFieldModelTextTokens,
   opModelText,
   paramLabelOwner,
+  workflowRunDefault,
   workflowRunModelText,
 } from "../model-text-sites.js";
 import { opGateFor, opRequiresClientGate } from "../op-gate.js";
+import { isReferencePair } from "../reference-pair.js";
 import { renderFormField } from "../render-form-field.js";
 import {
   addImport,
@@ -85,7 +88,7 @@ import {
 } from "../walker-core.js";
 import type { WalkerAggregate, WalkerHome } from "../walker-model.js";
 import { operationNameSuffix } from "../walker-model.js";
-import { emitActionThen } from "./controls.js";
+import { emitActionThen, pendingControl } from "./controls.js";
 import { selectPlaceholderAttr } from "./inputs.js";
 
 /** `CreateForm(of: <Agg>)` — the create-form primitive.  Delegates to
@@ -237,7 +240,8 @@ export function emitDestroyForm(
     thenJs = emitActionThen(thenArg, ctx);
   } else {
     ctx.usesNavigate = true;
-    thenJs = `navigate(${JSON.stringify(`/${routeSegmentFor(agg.name)}`)})`;
+    const list = `/${routeSegmentFor(agg.name)}`;
+    thenJs = `navigate(${JSON.stringify(hasRoute(ctx, list) ? list : "/")})`;
   }
   // Both the prompt and the button label are user-visible English the EMITTER
   // builds from the aggregate name, so neither the content-hash extraction pass
@@ -257,10 +261,7 @@ export function emitDestroyForm(
     label: localizedPageChromeText(ctx, sentenceChromeName("deleteEntity", agg.name)),
     onClick,
     hasOnClick: true,
-    disabled: undefined,
-    hasDisabled: false,
-    loading: `${localVar}.isPending`,
-    hasLoading: true,
+    ...pendingControl(`${localVar}.isPending`, undefined, ctx),
     testidAttr: ` data-testid="${testidNamespace}"`,
     styleAttr: "",
     // Delete button's visible text is its accessible name — no aria-label.
@@ -592,9 +593,33 @@ function blanksEnums(ctx: WalkContext): boolean {
   return isReferencePair(ctx);
 }
 
-/** Whether the walk renders React on a live pack. */
-function isReferencePair(ctx: WalkContext): boolean {
-  return ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
+const PICKER_FAILURE_TAG = "<ReadFailure ";
+
+/** A picker whose options did not load has nothing to pick, and says why. */
+function pickerFailure(read: string, testId: string): string {
+  return `{ ${read}.isError && (${PICKER_FAILURE_TAG}error={${read}.error} onRetry={() => { void ${read}.refetch(); }} className="text-sm text-destructive" testid="${testId}-failure" />) }`;
+}
+
+/** Whether the pack's datetime control takes an instant. */
+const takesInstants = (ctx: WalkContext): boolean => ctx.pack.manifest.datetimeInput === "instant";
+
+/** Whether the ui has a page at the fixed `route`.  A frozen target goes there
+ *  without asking. */
+const hasRoute = (ctx: WalkContext, route: string): boolean =>
+  !isReferencePair(ctx) ||
+  ctx.pageRoutes === undefined ||
+  [...ctx.pageRoutes.values()].includes(route);
+
+const isNavigation = (then: ExprIR): boolean => then.kind === "call" && then.name === "navigate";
+
+/** Where a form goes once a record of the aggregate routed under `segment` is
+ *  created: its page, else its list, else nowhere, with the form emptied for the
+ *  next one.  Asked where the ui's routes decide it; a frozen target opens the
+ *  record's page whether the ui has one or not. */
+function landingOf(ctx: WalkContext, segment: string): "record" | "list" | "stay" {
+  if (!isReferencePair(ctx) || ctx.pageRoutes === undefined) return "record";
+  if (hasRecordPage(ctx.pageRoutes, segment)) return "record";
+  return hasRoute(ctx, `/${segment}`) ? "list" : "stay";
 }
 
 function prepareFormFields(
@@ -636,7 +661,7 @@ function prepareFormFields(
     initialValuesTs(
       fieldsForHelpers,
       home,
-      { recordVar: seedRecordVar },
+      { recordVar: seedRecordVar, instants: takesInstants(ctx) },
       createInput ? clientSeedsJs(ctx, home, fieldsForHelpers) : undefined,
       payloadFields,
       blanksEnums(ctx),
@@ -701,11 +726,18 @@ function prepareFormFields(
     // Each field's identity-keyed label / enum option labels.
     fieldTokens: (vm: FormFieldVM) => formFieldModelTextTokens(ctx, vm),
     optionalGroup: optionalGroupRendererFor(ctx.target.framework),
-    arrayInput: arrayInputRendererFor(ctx.target.framework),
+    arrayInput: arrayInputRendererFor(ctx.target.framework, isReferencePair(ctx)),
     rowBinding: rowBinderFor(ctx.target.framework),
     formControl: ctx.pack.manifest.formControl,
+    ...(isReferencePair(ctx) ? { optionsFailure: pickerFailure } : {}),
   };
   const fieldHtmls = fieldVMs.map((vm) => renderFormField(vm, ctx.pack, fieldChrome));
+  // The one part of a scalar list's field that a form does not import already.
+  if (isReferencePair(ctx) && fieldVMs.some((vm) => vm.arrayInput?.kind === "scalar"))
+    addImportsForPrimitive(ctx, "field-input-string");
+  if (fieldHtmls.some((h) => h.includes(PICKER_FAILURE_TAG))) {
+    addImport(ctx, "../lib/read-failure", "ReadFailure");
+  }
   if (fieldHtmls.some((h) => h.includes(`${FIELD_ERROR_TEXT}(`))) {
     addImport(ctx, "../lib/field-error", FIELD_ERROR_TEXT);
   }
@@ -745,7 +777,7 @@ function clientSeedsJs(
     if (!clientPrefilled(spec)) continue;
     const expr = spec.prefill.expr;
     if (clientPrefillSource(expr) === "clock") {
-      seeds.set(f.name, () => clockInputJs(spec.kind));
+      seeds.set(f.name, () => clockInputJs(spec.kind, takesInstants(ctx)));
       continue;
     }
     if (!ctx.authUi) continue;
@@ -956,14 +988,21 @@ function emitFormOfAggregate(
   const slug = routeSegmentFor(agg.name);
   // `then:` replaces the default of opening the new record.
   const thenArg = namedArgValue(call, "then");
+  const landing = thenArg ? undefined : landingOf(ctx, slug);
   const redirectStmt =
     thenArg && onSubmitJs === null
-      ? emitActionThen(thenArg, ctx)
-      : `navigate(\`/${slug}/\${created.id}\`)`;
+      ? // The form that stays on the page is emptied for the next record.
+        `${isNavigation(thenArg) ? "" : "form.reset(); "}${emitActionThen(thenArg, ctx)}`
+      : landing === "list"
+        ? `navigate("/${slug}")`
+        : landing === "stay"
+          ? "form.reset()"
+          : `navigate(\`/${slug}/\${created.id}\`)`;
   return renderFormOfPrimitive(ctx, call, depth, testidNamespace, prepared.fieldHtmls, onSubmitJs, {
-    mutationCall: thenArg
-      ? "await create.mutateAsync(values);"
-      : "const created = await create.mutateAsync(values);",
+    mutationCall:
+      thenArg || landing === "list" || landing === "stay"
+        ? "await create.mutateAsync(values);"
+        : "const created = await create.mutateAsync(values);",
     successMessage:
       onSubmitJs === null
         ? localizedPageChromeValue(ctx, sentenceChromeName("created", agg.name))
@@ -1039,15 +1078,16 @@ function emitFormRuns(
   const onSubmitJs = emitFormOnSubmit(ctx, call, prepared.idTargets, "run");
   // A started instance has a page of its own; otherwise a run that answers the
   // created record's id opens that record.
-  const instanceRoute = isReferencePair(ctx)
-    ? instancePageRoute(workflow, ctx.pageRoutes)
-    : undefined;
-  const resultSegment = instanceRoute ? undefined : workflow.resultSegment;
-  const redirectStmt = instanceRoute
-    ? `navigate(\`${instanceRoute.replace("/:id", `/\${encodeURIComponent(String(values.${workflow.instanceKey}))}`)}\`)`
-    : resultSegment
-      ? `navigate(\`/${resultSegment}/\${result}\`)`
-      : `navigate("/workflows")`;
+  const landing = workflowLanding(workflow, isReferencePair(ctx) ? ctx.pageRoutes : undefined);
+  const resultSegment = landing.kind === "record" ? landing.segment : undefined;
+  const redirectStmt =
+    landing.kind === "instance"
+      ? `navigate(\`${landing.route.replace("/:id", `/\${encodeURIComponent(String(values.${workflow.instanceKey}))}`)}\`)`
+      : resultSegment
+        ? `navigate(\`/${resultSegment}/\${result}\`)`
+        : landing.kind === "index"
+          ? `navigate("/workflows")`
+          : "form.reset()";
   const wfFormStateType = formStateTypeFor(wfPascalForImport, fields, home);
   if (wfFormStateType) addTypeImport(ctx, "../api/workflows", wfFormStateType);
   ctx.formOfs.push({
@@ -1071,11 +1111,16 @@ function emitFormRuns(
       : "await run.mutateAsync(values);",
     successMessage:
       onSubmitJs === null
-        ? localizedPageChromeValue(ctx, sentenceChromeName("completed", workflow.name))
+        ? localizedPageChromeValue(
+            ctx,
+            workflowToastName(ctx.pack.manifest.sentenceChrome, workflow.name),
+          )
         : "",
     redirectStmt,
     submitPendingExpr: "run.isPending",
-    submitLabel: workflowRunModelText(ctx, home, workflow.name) ?? "Run",
+    submitLabel:
+      workflowRunModelText(ctx, home, workflow.name) ??
+      workflowRunDefault(workflow.name, isReferencePair(ctx)),
   });
 }
 
@@ -1181,7 +1226,7 @@ function emitFormOfOperation(
     formSeedTs(
       spec,
       home,
-      { recordVar: seedRecordVar },
+      { recordVar: seedRecordVar, instants: takesInstants(ctx) },
       ctx.model.formSpecEnv(home).payloadFields,
       blanksEnums(ctx),
     ),
@@ -1198,6 +1243,8 @@ function emitFormOfOperation(
   if (wantsRecord && !ctx.paramNames.has(instanceName)) {
     addImport(ctx, `../api/${lowerFirst(agg.name)}`, `${agg.name}Response`);
   }
+  // The dialog refuses a save of values an older version filled in.
+  if (wantsRecord && op.ifMatch) addImportsForPrimitive(ctx, "form-op-module");
   ctx.collectedTestids.add(testidNamespace);
   ctx.collectedTestids.add(`${testidNamespace}-form`);
   ctx.collectedTestids.add(`${testidNamespace}-submit`);
@@ -1329,7 +1376,7 @@ function emitControlledModal(
   if (!ctx.pack.templates.has("primitive-modal-controlled")) return undefined;
   ctx.usesState = true;
   const stateName = openArg.name;
-  const setter = `set${stateName[0]!.toUpperCase()}${stateName.slice(1)}`;
+  const setter = stateSetter(ctx.target, stateName);
   // `hasTitle` gates the title block exactly as before — true only for a literal
   // `title:` (a dynamic/absent title is byte-identical to the pre-i18n path).
   // Presence is the ARG, not a literal — a dynamic `title:` still has text.
