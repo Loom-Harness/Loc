@@ -22,7 +22,7 @@ const git = (args, cwd = ROOT) =>
 
 /** Tracked files that are rewritten by hand or by a re-record, never by a step. */
 const NEVER =
-  /frozen-output|typing-differential|wire-golden|^src\/|^web\/src\/(?!examples)|^scripts\/(codemod-|rewrite)|^experience_gathered/;
+  /frozen-output|baseline-output|typing-differential|wire-golden|^src\/|^web\/src\/(?!examples)|^scripts\/(codemod-|rewrite)|^experience_gathered/;
 const tracked = (re) =>
   git(["ls-files"])
     .split("\n")

@@ -13,8 +13,9 @@ import ts from "typescript";
 
 const CLAUSE = /\bdataSources(?=\s*:)/g;
 const rename = (s) => s.replace(CLAUSE, "resources");
-/** A literal is model source when it names a deployable, or is one clause of it. */
-const MODEL = /\bdeployable\s+[\w$]|\bplatform:\s|^\s*dataSources\s*:\s*\[?\s*\w+State\b/m;
+/** A literal is model source when it names a deployable, or writes the clause
+ *  with its list: a fragment, or the needle a test replaces in a model. */
+const MODEL = /\bdeployable\s+[\w$]|\bplatform:\s|\bdataSources\s*:\s*\[/;
 
 function rewriteScript(file, text) {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
