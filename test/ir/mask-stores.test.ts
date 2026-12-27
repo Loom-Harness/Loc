@@ -411,4 +411,25 @@ describe("masked state from event fields", () => {
     expect(await idle("other := exposed(e.pay)  pay := other")).toBe(0);
     expect(await idle("other := exposed(e.pay)")).toBe(1);
   });
+
+  // The stream applies the event field's own mask, so that mask must hide at
+  // least what the state field's does.
+  const BOSS = `${HR} && currentUser.id == currentUser.id`;
+  it.each([
+    ["a stricter state field", HR, BOSS, ["pay <- Moved.pay"]],
+    ["the same mask", HR, HR, []],
+    ["a stricter event field", BOSS, BOSS, []],
+  ])("%s", async (_, onEvent, onState, expected) => {
+    const context = `event Moved { who: Acct id, pay: int mask unless ${onEvent} }
+      aggregate Acct persistedAs: eventLog {
+        pay: int mask unless ${onState}
+        create open() { emit Moved { who: id, pay: 1 } }
+        apply(e: Moved) { pay := e.pay }
+      }`;
+    const found = (await diagnostics(context)).flatMap((d) => {
+      const m = d.message.match(/^'Acct\.(\S+)' is .*?filled from '(\S+)',/);
+      return m ? [`${m[1]} <- ${m[2]}`] : [];
+    });
+    expect(found).toEqual(expected);
+  });
 });

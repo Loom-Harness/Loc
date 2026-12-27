@@ -384,12 +384,11 @@ export interface LoggedInClear {
   secret: boolean;
 }
 
-/** The label of an event field the stream answers to somebody: to every reader
- *  (`CLEAR`), or to those its mask admits (`MASKED`).  A `secret` one has none. */
-const CLEAR = "stream:";
-const MASKED = "stream-masked:";
+/** The label of an event field the stream answers to somebody.  A `secret` one
+ *  has none. */
+const STREAM = "stream:";
 
-const isStreamKey = (key: string): boolean => key.startsWith(CLEAR) || key.startsWith(MASKED);
+const isStreamKey = (key: string): boolean => key.startsWith(STREAM);
 
 /** What the folds of `agg` write into hidden fields from what the stream
  *  answers, and each `exposed(…)` that drops such a value.  A state field holds
@@ -418,9 +417,15 @@ function foldsInto(ctx: BoundedContextIR, agg: AggregateIR, unwaived?: true) {
       const target = scope.fieldOf(owner, field);
       const secret = target?.access === "secret";
       if (!target || !(secret || fieldMask(target))) return;
+      const hides = fieldMask(target);
       for (const [key] of from) {
-        if (!secret && key.startsWith(MASKED)) continue;
-        const [event = "", eventField = ""] = key.slice(key.indexOf(":") + 1).split(".");
+        const [event = "", eventField = ""] = key.slice(STREAM.length).split(".");
+        const source = ctx.events
+          .find((e) => e.name === event)
+          ?.fields.find((f) => f.name === eventField);
+        // The stream answers whoever the event field's mask admits, so it must
+        // carry every mask of the field it fills.  Nobody may read a `secret`.
+        if (!secret && hides && carries(source, hides)) continue;
         const name = owner === agg.name ? field : at;
         const leak = { aggregate: agg.name, field: name, event, eventField, secret };
         leaks.set(JSON.stringify(leak), leak);
@@ -430,7 +435,7 @@ function foldsInto(ctx: BoundedContextIR, agg: AggregateIR, unwaived?: true) {
       const event = ctx.events.find((e) => e.name === fold.event);
       const arrives = new Map<string, Label>(
         (event?.fields ?? []).map((f) => {
-          const key = `${fieldMask(f) ? MASKED : CLEAR}${fold.event}.${f.name}`;
+          const key = `${STREAM}${fold.event}.${f.name}`;
           return [f.name, new Map(f.access === "secret" ? [] : [[key, NOBODY]])] as const;
         }),
       );
@@ -446,7 +451,7 @@ function foldsInto(ctx: BoundedContextIR, agg: AggregateIR, unwaived?: true) {
 }
 
 /** The folds of `ctx` that fill a masked or `secret` field from an event field
- *  without the mask, however the value gets there.  An event-sourced row is
+ *  that does not carry its masks, however the value gets there.  An event-sourced row is
  *  stored as its events, and the event stream answers each field as declared,
  *  so the value is readable there whatever the field says.  The `exposed(…)`s
  *  that accept one are returned beside them. */
@@ -462,11 +467,11 @@ export function maskedStateLoggedInClear(ctx: BoundedContextIR): {
     leaks.push(...found.leaks);
     if (found.dropped.size === 0) continue;
     const through = new Set(
-      foldsInto(ctx, agg, true).leaks.map((l) => `${l.event}.${l.eventField}`),
+      foldsInto(ctx, agg, true).leaks.map((l) => `${STREAM}${l.event}.${l.eventField}`),
     );
     for (const [e, waived] of found.dropped) {
       const keys = [...waived.keys()].filter(isStreamKey);
-      if (keys.some((k) => through.has(k.slice(k.indexOf(":") + 1)))) accepted.add(e);
+      if (keys.some((k) => through.has(k))) accepted.add(e);
     }
   }
   return { leaks, accepted };

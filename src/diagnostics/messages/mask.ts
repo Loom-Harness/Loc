@@ -54,8 +54,8 @@ export const messages = {
     eventField: unknown;
   }) =>
     `'${p.aggregate}.${p.field}' is \`mask unless\`, but it is filled from '${p.event}.${p.eventField}', ` +
-    `which carries no mask: the event stream of '${p.aggregate}' answers the value in clear. Put the ` +
-    `same \`mask unless\` on the event field, or accept it with ` +
+    `which does not carry that mask: the event stream of '${p.aggregate}' answers the value to readers ` +
+    `the field hides it from. Put the same \`mask unless\` on the event field, or accept it with ` +
     `\`${p.field} := exposed(…)\` in the applier.`,
   "loom.mask-flow#secret-result": (p: { unit: unknown; via: unknown }) =>
     `'${p.unit}' answers a value computed from the \`secret\` field '${p.via}', which is never ` +
