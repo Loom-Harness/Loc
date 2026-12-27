@@ -421,7 +421,7 @@ export const messages = {
   "loom.nullable-receiver": (p: { member: unknown; recv: unknown }) =>
     `'${p.member}' can't be read on '${p.recv}' — the receiver may be null and every backend emits a bare dereference. ` +
     `Guard it with a null test the read depends on: '<expr> != null ? <expr>${p.member} : …', ` +
-    `'<expr> != null && <expr>${p.member} …' or '<expr> == null || <expr>${p.member} …'.`,
+    `'<expr> != null and <expr>${p.member} …' or '<expr> == null or <expr>${p.member} …'.`,
   "loom.nullable-receiver#with": (p: { value: unknown; recv: unknown }) =>
     `'${p.value} with { … }' needs a value to start from, and '${p.value}' is '${p.recv}', which may be null. ` +
     `Guard it with a null test first, or build the value from its type.`,

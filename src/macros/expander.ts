@@ -699,7 +699,7 @@ function writeFounding(agg: Aggregate): void {
   const check = preconditionStmt(
     binaryExpr(
       binaryExpr(nameRef(FOUNDING_OWNER), "==", nullLit()),
-      "||",
+      "or",
       memberAccess(nameRef(FOUNDING_OWNER), "matches", {
         call: true,
         args: [stringLit(FOUNDER_MUST_BE_ADDRESS ? INVITE_EMAIL_SHAPE : NOT_BLANK_SHAPE)],

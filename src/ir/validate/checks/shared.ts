@@ -508,7 +508,7 @@ function notAPredicate(inner: ExprIR): string {
   return (
     `${describePredicateLeaf(inner)} is not a predicate — a query filter must TEST a column ` +
     `(a comparison, a boolean column, a '.contains(...)' membership, or a combination of them ` +
-    `with '&&' / '||' / '!'), not evaluate to a value the database never sees`
+    `with 'and' / 'or' / 'not'), not evaluate to a value the database never sees`
   );
 }
 
@@ -834,7 +834,7 @@ export function firstNonQueryableNode(e: ExprIR): string | null {
         return (
           `collection op '.${e.member}' over the '${part}' part rows — a query reads the row's ` +
           `own columns, never its parts; model '${part}' as an aggregate that holds the owner's ` +
-          `id and test it with 'exists ${part} as x where x.<ownerId> == this.id && …'`
+          `id and test it with 'exists ${part} as x where x.<ownerId> == this.id and …'`
         );
       }
       return `collection op '.${e.member}'`;

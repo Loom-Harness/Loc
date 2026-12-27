@@ -19,6 +19,7 @@ import type {
   TypeIR,
 } from "../../types/loom-ir.js";
 import { loweredAggregate } from "../../types/lowered.js";
+import { sourceOperator } from "../../util/source-operator.js";
 import { TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -301,7 +302,7 @@ function describeSeedValue(e: ExprIR): string {
     case "call":
       return `call to '${e.name}'`;
     case "binary":
-      return `'${e.op}' expression`;
+      return `'${sourceOperator(e.op)}' expression`;
     case "new":
       return `'new ${e.partName}'`;
     case "object":

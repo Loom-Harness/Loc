@@ -69,8 +69,8 @@ export default defineMacro({
     const match = (name: string, value: Expression) =>
       binaryExpr(nameRef(name), "==", value) as Expression;
     const body = binaryExpr(
-      binaryExpr(match("targetType", stringLit(agg.name)), "&&", match("targetId", nameRef(row))),
-      "&&",
+      binaryExpr(match("targetType", stringLit(agg.name)), "and", match("targetId", nameRef(row))),
+      "and",
       binaryExpr(nameRef("kind"), "!=", nameRef("change")),
     );
     return [

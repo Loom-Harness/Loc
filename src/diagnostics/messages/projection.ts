@@ -262,7 +262,7 @@ export const messages = {
     `not a parameter${p.hint}. It would be emitted as an undeclared identifier.`,
   "loom.projection-where-not-queryable": (p: { name: unknown; offending: unknown }) =>
     `projection '${p.name}': where-clause is not queryable (${p.offending}). ` +
-    `Allowed: comparisons, &&/||/!, parens, '<alias>.<column>' / '<alias>.<vo>.<sub>' refs, ` +
+    `Allowed: comparisons, and/or/not, parens, '<alias>.<column>' / '<alias>.<vo>.<sub>' refs, ` +
     `parameter refs, literals — the 'where' is pushed down to SQL, so it carries the same ` +
     `subset a repository 'find … where' does.`,
   "loom.projection-groupby-source-invalid": (p: { name: unknown; why: unknown }) =>

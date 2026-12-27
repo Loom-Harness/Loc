@@ -1810,7 +1810,7 @@ export function workflowsIn(
  * the grammar's `(op='!' | op='-') operand=Expression` shape. */
 export function not(operand: Expression): UnaryExpr {
   const origin = currentOrigin();
-  const u: UnaryExpr = tag(mkUnaryExpr({ $type: "UnaryExpr", op: "!", operand }), origin);
+  const u: UnaryExpr = tag(mkUnaryExpr({ $type: "UnaryExpr", op: "not", operand }), origin);
   setContainer(operand, u, "operand");
   return u;
 }

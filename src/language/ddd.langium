@@ -2440,7 +2440,7 @@ SoftKeywordsExceptSort returns string:
       | 'keyPrefix' | 'kind' | 'label' | 'language' | 'literal' | 'loads' | 'local' 
  | 'managed' | 'mask' | 'migration' | 'mock'
  | 'money' | 'node' | 'none'  | 'observe' | 'of' | 'ogImage' | 'oidc'
-      | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'or' | 'origins' | 'own'  | 'paged' | 'parent'
+      | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'origins' | 'own'  | 'paged' | 'parent'
       | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence'  | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
       | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw'  
@@ -2830,7 +2830,7 @@ LValueTail returns string:
 // membership in this rule, so a word moving between the two lists is
 // invisible to it.
 PluralSlugKeyword returns string:
-    'as' | 'requires' | 'this';
+    'as' | 'requires' | 'this' | 'and' | 'or' | 'not';
 
 LValueIdent returns string:
     NameCore | 'sort' | 'id';
@@ -2948,10 +2948,14 @@ CoalesceExpr infers Expression:
     OrExpr ({infer BinaryChain.head=current} (ops+='??' rest+=OrExpr)+)?;
 
 OrExpr infers Expression:
-    AndExpr ({infer BinaryChain.head=current} (ops+='||' rest+=AndExpr)+)?;
+    AndExpr ({infer BinaryChain.head=current} (ops+='or' rest+=AndExpr)+)?;
 
 AndExpr infers Expression:
-    EqualityExpr ({infer BinaryChain.head=current} (ops+='&&' rest+=EqualityExpr)+)?;
+    NotExpr ({infer BinaryChain.head=current} (ops+='and' rest+=NotExpr)+)?;
+
+NotExpr infers Expression:
+    {infer UnaryExpr} op='not' operand=NotExpr
+  | EqualityExpr;
 
 EqualityExpr infers Expression:
     ComparisonExpr ({infer BinaryChain.head=current} (ops+=('=='|'!=') rest+=ComparisonExpr)+)?;
@@ -2966,7 +2970,7 @@ MultiplicativeExpr infers Expression:
     UnaryExpr ({infer BinaryChain.head=current} (ops+=('*'|'/'|'%') rest+=UnaryExpr)+)?;
 
 UnaryExpr infers Expression:
-    {infer UnaryExpr} op=('!'|'-') operand=PostfixExpr
+    {infer UnaryExpr} op='-' operand=PostfixExpr
   | PostfixExpr;
 
 PostfixExpr infers Expression:
@@ -3015,10 +3019,14 @@ CondExpr infers Expression:
     CondOrExpr ({infer BinaryChain.head=current} (ops+='??' rest+=CondOrExpr)+)?;
 
 CondOrExpr infers Expression:
-    CondAndExpr ({infer BinaryChain.head=current} (ops+='||' rest+=CondAndExpr)+)?;
+    CondAndExpr ({infer BinaryChain.head=current} (ops+='or' rest+=CondAndExpr)+)?;
 
 CondAndExpr infers Expression:
-    CondEqualityExpr ({infer BinaryChain.head=current} (ops+='&&' rest+=CondEqualityExpr)+)?;
+    CondNotExpr ({infer BinaryChain.head=current} (ops+='and' rest+=CondNotExpr)+)?;
+
+CondNotExpr infers Expression:
+    {infer UnaryExpr} op='not' operand=CondNotExpr
+  | CondEqualityExpr;
 
 CondEqualityExpr infers Expression:
     CondComparisonExpr ({infer BinaryChain.head=current} (ops+=('=='|'!=') rest+=CondComparisonExpr)+)?;
@@ -3033,7 +3041,7 @@ CondMultiplicativeExpr infers Expression:
     CondUnaryExpr ({infer BinaryChain.head=current} (ops+=('*'|'/'|'%') rest+=CondUnaryExpr)+)?;
 
 CondUnaryExpr infers Expression:
-    {infer UnaryExpr} op=('!'|'-') operand=CondPostfixExpr
+    {infer UnaryExpr} op='-' operand=CondPostfixExpr
   | CondPostfixExpr;
 
 CondPostfixExpr infers Expression:

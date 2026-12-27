@@ -966,7 +966,7 @@ export class Elaborator {
     if (isAwaitExpr(e)) return this.synth(e.inner, scope);
     if (isUnaryExpr(e)) {
       const t = this.synth(e.operand, scope);
-      return e.op === "!" ? Ty.prim("bool") : t;
+      return e.op === "not" ? Ty.prim("bool") : t;
     }
     if (isBinaryChain(e)) return this.synthBinary(e, scope);
     if (isTernaryExpr(e)) {
@@ -2813,7 +2813,7 @@ export interface Fold {
 }
 
 const COMPARISON_OPS: ReadonlySet<string> = new Set(["==", "!=", "<", "<=", ">", ">="]);
-const BOOL_OPS: ReadonlySet<string> = new Set(["&&", "||", ...COMPARISON_OPS]);
+const BOOL_OPS: ReadonlySet<string> = new Set(["and", "or", ...COMPARISON_OPS]);
 
 /** The type a bare numeric literal on the OTHER side of `op` promotes to. */
 function promotionAnchor(t: Ty, op: string): "long" | "decimal" | "money" | undefined {
@@ -3090,24 +3090,24 @@ function condTestsNull(cond: AstNode | undefined, key: string, op: "==" | "!="):
 }
 
 /** Does `cond` being TRUE (`want` "!=") or FALSE (`want` "==") prove `key`
- *  non-null?  The test itself, or one operand of the `&&` (resp. `||`) chain
+ *  non-null?  The test itself, or one operand of the `and` (resp. `or`) chain
  *  `cond` is — the chain is true only when every conjunct is. */
 function decidesNonNull(cond: AstNode | undefined, key: string, want: "==" | "!="): boolean {
   if (condTestsNull(cond, key, want)) return true;
   const c = unparen(cond);
-  const join = want === "!=" ? "&&" : "||";
+  const join = want === "!=" ? "and" : "or";
   if (!c || !isBinaryChain(c) || !c.ops.every((o) => o === join)) return false;
   return [c.head, ...c.rest].some((o) => decidesNonNull(o, key, want));
 }
 
-/** In the `&&` / `||` chain `chain`, is operand `child` reached only when an
+/** In the `and` / `or` chain `chain`, is operand `child` reached only when an
  *  earlier operand proved `key` non-null, with no impure call in between? */
 function narrowedInChain(chain: BinaryChain, child: AstNode, key: string): boolean {
   const join = chain.ops[0];
-  if (join !== "&&" && join !== "||") return false;
+  if (join !== "and" && join !== "or") return false;
   const operands: AstNode[] = [chain.head, ...chain.rest];
   const k = operands.indexOf(child);
-  const want = join === "&&" ? "!=" : "==";
+  const want = join === "and" ? "!=" : "==";
   for (let j = 0; j < k; j++) {
     if (!decidesNonNull(operands[j], key, want)) continue;
     if (operands.slice(j + 1, k + 1).every((o) => !branchBlocksNarrowing(o))) return true;

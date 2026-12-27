@@ -53,7 +53,7 @@ export interface HoistableRead {
 }
 
 /** Operators whose right-hand operands are evaluated only on some inputs. */
-const SHORT_CIRCUIT = new Set(["&&", "||", "??"]);
+const SHORT_CIRCUIT = new Set(["and", "or", "??"]);
 
 /** The repository reads `stmt` evaluates unconditionally in its OWN
  *  expressions (nested statement blocks are lowered — and hoisted — on their
