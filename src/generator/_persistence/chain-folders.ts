@@ -8,7 +8,9 @@ import type { ChainHistory } from "../../ir/plan/migration-chains.js";
 
 /** The manifest listing the chain folders in apply order, each with the schema
  *  its history table lives in and, on a deployable with several databases, the
- *  databases it is applied in (`ChainHistory.databases`). */
+ *  databases it is applied in (`ChainHistory.databases`).  A chain applied in
+ *  several passes is listed once per pass, every one but its last with the
+ *  migration it stops after (`through`). */
 export const CHAIN_MANIFEST = "chains.json";
 
 /** A chain's folder under a backend's migrations root:
@@ -19,11 +21,14 @@ export function chainFolder(h: Pick<ChainHistory, "kind" | "name">): string {
 
 /** The manifest's text for `chains`, in apply order. */
 export function renderChainManifest(
-  chains: readonly Pick<ChainHistory, "kind" | "name" | "schema" | "databases">[],
+  chains: readonly (Pick<ChainHistory, "kind" | "name" | "schema" | "databases"> & {
+    through?: string;
+  })[],
 ): string {
   const rows = chains.map((h) => ({
     folder: chainFolder(h),
     schema: h.schema,
+    ...(h.through === undefined ? {} : { through: h.through }),
     ...(h.databases ? { databases: h.databases } : {}),
   }));
   return `${JSON.stringify({ chains: rows }, null, 2)}\n`;
