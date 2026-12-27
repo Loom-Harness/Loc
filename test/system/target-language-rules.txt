@@ -31,6 +31,7 @@ nothing to write @ 04-type-system.md#x-id--cross-aggregate-references <= Parts a
 run time @ 07-invariants-derived-functions.md#invariant--a-checked-predicate <= On a value object it is input validation (422); on an aggregate a create or an update that breaks it is refused as input (422), and an operation body that breaks it is a bug (500).
 nothing to write @ 06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422 <= `requires` 403, then `when` 409, then `precondition` 422.
 loom.route-send-record loom.api-call-unknown-operation loom.e2e-unknown-operation @ 06-behavior-and-statements.md#operation--a-mutating-method <= No api serves an `internal` operation: a route, a page call or an api test that names it is an error.
+loom.operation-internal-comma @ 06-behavior-and-statements.md#operation--a-mutating-method <= Right after a field a comma is required (`note: string, internal operation …`), because `internal` is a field's modifier too; without it the error shows both readings.
 loom.save-precondition-error-has-fields @ 11-capabilities-filters-stamps.md#precondition-onupdateondelete--a-save-time-guard <= The `else` names a field-less error.
 loom.save-precondition-event-sourced @ 11-capabilities-filters-stamps.md#precondition-onupdateondelete--a-save-time-guard <= On a `persistedAs: eventLog` aggregate it is an error.
 nothing to write @ 03-domain-modeling.md#unique---the-set-level-invariant <= A database unique index; 409 on conflict.
