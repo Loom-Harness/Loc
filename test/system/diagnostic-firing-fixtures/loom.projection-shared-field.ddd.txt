@@ -1,5 +1,6 @@
 system S {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D { tenancy using Org context C has handlers {
     event Paid is tenantOwned { ref: string, amount: int }
     event Booked { ref: string, amount: int }

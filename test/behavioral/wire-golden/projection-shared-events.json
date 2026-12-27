@@ -420,16 +420,32 @@
       "seq": 34,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "permissions": [],
-        "role": "admin",
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 35,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "permissions": [
+          "ops.manage"
+        ],
+        "role": "agent",
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 36,
       "method": "POST",
       "path": "/api/shelves/{id}/stock",
       "status": 422,
@@ -450,7 +466,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 37,
       "method": "POST",
       "path": "/api/shelves",
       "status": 201,
@@ -459,42 +475,28 @@
       }
     },
     {
-      "seq": 37,
-      "method": "POST",
-      "path": "/api/products",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/products",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 38,
       "method": "POST",
       "path": "/api/products",
-      "status": 403,
+      "status": 401,
       "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/products",
         "instance": "/api/products",
-        "status": 403,
-        "title": "Forbidden",
+        "status": 401,
+        "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
       "seq": 39,
       "method": "POST",
-      "path": "/api/products/{id}/update",
+      "path": "/api/products",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/products/{id}/update",
+        "instance": "/api/products",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -503,6 +505,34 @@
     {
       "seq": 40,
       "method": "POST",
+      "path": "/api/products",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/products",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/products/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/products/{id}/update",
+        "instance": "/api/products/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
       "path": "/api/products/{id}/update",
       "status": 403,
       "body": {
@@ -515,35 +545,77 @@
       }
     },
     {
-      "seq": 41,
-      "method": "POST",
-      "path": "/api/products/{id}/reprice",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/products/{id}/reprice",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 42,
-      "method": "POST",
-      "path": "/api/products/{id}/reprice",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/products/{id}/reprice",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 43,
+      "method": "POST",
+      "path": "/api/products/{id}/update",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/products/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "POST",
+      "path": "/api/products/{id}/reprice",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/products/{id}/reprice",
+        "instance": "/api/products/{id}/reprice",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/api/products/{id}/reprice",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/products/{id}/reprice",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/products/{id}/reprice",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/products/{id}/reprice",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "DELETE",
+      "path": "/api/products/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/products/{id}",
+        "instance": "/api/products/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
       "method": "DELETE",
       "path": "/api/products/{id}",
       "status": 403,
@@ -557,7 +629,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 49,
       "method": "DELETE",
       "path": "/api/products/{id}",
       "status": 403,
