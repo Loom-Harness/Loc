@@ -80,7 +80,7 @@ function isTenantOwned(ctx: CrossTenantCtx, aggName: string): boolean {
 
 /** Does this read answer rows of other tenants?  The stance sits on the read
  *  itself, on the declared find it names, or on the retrieval it runs. */
-function readsAcrossTenants(
+export function readsAcrossTenants(
   ctx: CrossTenantCtx,
   aggName: string,
   read: {

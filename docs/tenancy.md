@@ -362,6 +362,42 @@ properties of that gate are deliberate:
   read to rows the caller's own tenant already owns and stays silent, as does
   `ignoring *` on an aggregate with no tenancy filter in scope.
 
+**Read first, then write.** Such a read sees committed rows only, so in a command
+handler or a workflow it comes before the body's first write: a create, an operation
+call, a `remove`, or a `send` whose handler does one of these. After a write it is
+refused, through the services and handlers the body calls and in the second round of a
+loop too:
+
+```ddd
+commandHandler AddCounted(cmd: AddCounted): int {
+  let j = Job.create(code: cmd.c)
+  let js = Job.all(ByCode(cmd.c), page: { offset: 0, limit: 100 }) ignoring tenantOwned
+  return js.count                                  // loom.ignoring-read-after-write
+}
+```
+
+Read first, and it passes:
+
+```ddd
+commandHandler AddCounted(cmd: AddCounted): int {
+  let js = Job.all(ByCode(cmd.c), page: { offset: 0, limit: 100 }) ignoring tenantOwned
+  let j = Job.create(code: cmd.c)
+  return js.count                                        // without the row just created
+}
+```
+
+```ts
+const js = await jobs.findByCodeIgnoringTenantOwned(cmd.c, { offset: 0, limit: 100 });
+const j = await newJob(work, { code: cmd.c });
+await jobs.insert(j);
+return js.length;
+```
+
+An `emit` is no write. Whatever reacts to an event (a workflow, a timer's listener, a
+projection) runs in a transaction of its own, after the one that raised it has
+committed, so its reads see committed rows. The rule reads the model: in a
+[hand-written handler](extern.md) nothing checks the order, so keep it there yourself.
+
 If the cross-tenant read is deliberate, gate it behind an explicit
 platform-admin `requires` and keep it off tenant-facing APIs; the warning
 stays, as the standing record that this read crosses the boundary.
@@ -423,6 +459,7 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.tenancy-claim-type-mismatch` | the claim's type can't bind against the registry's `ids` type (see the id-vs-claim rule above) | error |
 | `loom.tenant-owned-claim-type` | a `tenantOwned` aggregate exists but the claim isn't `string` (the capability's field is `tenantId: string`; a `guid` claim mis-compiles typed backends — declare the claim `string`, guid values round-trip as text) | error |
 | `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `<Agg>.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
+| `loom.ignoring-read-after-write` | a read with `ignoring tenantOwned` / `*` after the body's transaction has written — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter) | error |
 | `loom.tenancy-folded-projection-mixed` | a folded projection over a shared (tenant-less) event AND a tenant event — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
 | `loom.tenancy-tenantless-gate` | a gate on tenant-less rows (a shared aggregate's policy gates, row rules and `requires`; a tenant-less workflow's instance read gate; the dead letters once some can have no tenant; the registry's create) reading `currentUser.role` or `currentTenant` — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
 | `loom.tenancy-tenantless-ref` | a shared aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
