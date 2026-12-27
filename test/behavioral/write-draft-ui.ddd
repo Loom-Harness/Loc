@@ -19,9 +19,11 @@ system WriteDraft {
   ui WebApp has pages(of: [BillingApi]), home {
     page Quick(inv: Invoice id) {
       route: "/quick/:inv"
-      state { due: int = 10 }
-      action pay() { match await BillingApi.payInvoice(id: inv, amount: due) { Ok => { navigate(Paid()) } else => { toast("refused") } } }
+      state { due: int = 10  refused: int = 0  ran: int = 0 }
+      action pay() { match await BillingApi.payInvoice(id: inv, amount: due) { Ok => { navigate(Paid()) } else => { toast("refused") refused += 1 } } ran += 1 }
       body: Stack {
+        Text { ran, testid: "quick-ran" },
+        Text { refused, testid: "quick-refused" },
         QueryView { of: BillingApi.getInvoiceById(id: inv), single: true, data: a => Stack {
           Text { a.paid, testid: "quick-paid" },
           Action { a.bump, testid: "quick-bump" },

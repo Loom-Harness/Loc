@@ -315,24 +315,29 @@ export function renderJsVariantMatch(spec: VariantMatchSpec, mutate: string): st
 export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): string {
   const errs = spec.errorVariants ?? [];
   const unnamed = spec.elseBody ? [] : ["    showRefusalToast(e);"];
-  // An earlier press was saved, or may have been: that is no refusal of this one.
-  const unlessEarlier = [
-    "    if (e instanceof EarlierSave) return showRefusalToast(e);",
-    "    // `else` below answers every failure.",
+  // An earlier press was saved, or may have been: that is no refusal of this one,
+  // so no arm runs.  What follows the match runs, as after any unnamed failure.
+  const noteEarlier = [
+    "    earlier = e instanceof EarlierSave;",
+    "    if (earlier) showRefusalToast(e);",
   ];
+  const earlierFlag = spec.elseBody ? ["  let earlier = false;"] : [];
   if (spec.okBody) {
     return [
       "{",
       "  let done = false;",
+      ...earlierFlag,
       "  try {",
       `    await ${mutate};`,
       "    done = true;",
       "  } catch (e) {",
-      ...(spec.elseBody ? unlessEarlier : unnamed),
+      ...(spec.elseBody ? noteEarlier : unnamed),
       "  }",
       "  if (done) {",
       ...spec.okBody.map((s) => `    ${s}`),
-      ...(spec.elseBody ? ["  } else {", ...spec.elseBody.map((s) => `    ${s}`)] : []),
+      ...(spec.elseBody
+        ? ["  } else if (!earlier) {", ...spec.elseBody.map((s) => `    ${s}`)]
+        : []),
       "  }",
       "}",
     ].join("\n");
@@ -344,18 +349,20 @@ export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): 
       spec.answer,
       resultType,
       mutate,
-      spec.elseBody ? unlessEarlier : unnamed,
+      spec.elseBody ? noteEarlier : unnamed,
+      earlierFlag,
     );
   const lines = [
     "{",
     `  let result: ${resultType} | undefined;`,
+    ...earlierFlag,
     "  try {",
     `    result = await ${mutate};`,
   ];
   if (errs.length > 0) {
     lines.push(
       "  } catch (e) {",
-      ...(spec.elseBody ? unlessEarlier.slice(0, 1) : []),
+      ...(spec.elseBody ? noteEarlier : []),
       "    const problem = (e instanceof ApiError ? e.body : undefined) as Record<string, unknown> | undefined;",
     );
     errs.forEach((v, i) => {
@@ -367,7 +374,7 @@ export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): 
     if (!spec.elseBody) lines.push("    } else {", "      showRefusalToast(e);");
     lines.push("    }");
   } else if (spec.elseBody) {
-    lines.push("  } catch (e) {", ...unlessEarlier);
+    lines.push("  } catch (e) {", ...noteEarlier);
   } else {
     lines.push("  } catch (e) {", ...unnamed);
   }
@@ -379,7 +386,13 @@ export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): 
     lines.push(...arm.body.map((s) => `      ${s}`), "      break;", "    }");
   }
   if (spec.elseBody) {
-    lines.push("    default: {", ...spec.elseBody.map((s) => `      ${s}`), "    }");
+    lines.push(
+      "    default: {",
+      "      if (!earlier) {",
+      ...spec.elseBody.map((s) => `        ${s}`),
+      "      }",
+      "    }",
+    );
   }
   lines.push("  }", "}");
   return lines.join("\n");
@@ -393,6 +406,7 @@ function renderPlainAnswer(
   resultType: string,
   mutate: string,
   unnamed: readonly string[],
+  earlierFlag: readonly string[],
 ): string {
   const indent = (body: readonly string[], by: string): string[] => body.map((s) => `${by}${s}`);
   const value = spec.arms[0];
@@ -403,6 +417,7 @@ function renderPlainAnswer(
   return [
     "{",
     `  let answer: { value: ${resultType} } | undefined;`,
+    ...earlierFlag,
     "  try {",
     `    answer = { value: await ${mutate} };`,
     "  } catch (e) {",
@@ -418,7 +433,7 @@ function renderPlainAnswer(
           "    }",
         ]
       : run("    ")),
-    ...(spec.elseBody ? ["  } else {", ...indent(spec.elseBody, "    ")] : []),
+    ...(spec.elseBody ? ["  } else if (!earlier) {", ...indent(spec.elseBody, "    ")] : []),
     "  }",
     "}",
   ].join("\n");

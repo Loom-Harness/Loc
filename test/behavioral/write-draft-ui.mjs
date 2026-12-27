@@ -275,6 +275,9 @@ export async function writeDraftProbe(browser, origin) {
     await t.at("quick-due").fill("20");
     await t.at("quick-pay").click();
     await t.says("refusal-toast", SAVED);
+    // `else` ran for the first press only, what follows the match for both.
+    await t.at("quick-ran").getByText("2", { exact: true }).waitFor();
+    t.expect("refusals", await t.at("quick-refused").innerText(), "1");
     t.expect("paid", await t.paid(id), 10);
     t.expect("the page", new URL(t.page.url()).pathname, `/quick/${id}`);
   });

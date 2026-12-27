@@ -18,7 +18,8 @@ them until the write has its answer.
 - After a lost answer the same values repeat the request under its key. Other
   values repeat the OLD request first, and are sent only if the server refuses it.
 - After an earlier save went through, the new values are not sent: the user is told,
-  and sends them on purpose. The draft's version moves on by the one save it made,
+  and sends them on purpose. In a `match await` no arm runs for that, `else` neither;
+  the statements after it do. The draft's version moves on by the one save it made,
   so somebody else's change in between is still refused.
 - A refusal of a repeat counts as one only when it names its reason. The key
   store's two are told apart by their code, and a bare 403 or 409 leaves the first
