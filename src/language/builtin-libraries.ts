@@ -197,21 +197,23 @@ function library(spec: LibrarySpec, registry: string): Library {
   return built;
 }
 
-const usedLibraries = new WeakMap<BoundedContext, readonly Library[]>();
+const usedLibraries = new WeakMap<BoundedContext, readonly LibrarySpec[]>();
 
-/** The libraries `ctx` sees: the one it is, or the ones it uses. */
+/** The libraries `ctx` sees: the one it is, or the ones it uses.  Its registry may be
+ *  declared in another document, which can change under an unchanged `ctx`, so it is
+ *  asked each time. */
 function librariesSeenFrom(ctx: BoundedContext | undefined): readonly Library[] {
   if (!ctx) return [];
   const self = libraryOf.get(ctx);
   if (self) return [self];
   let used = usedLibraries.get(ctx);
   if (!used) {
-    used = SPECS.filter((s) => s.usedBy(ctx)).map((s) =>
-      library(s, s.tenantOwned ? (tenantRegistryAt(ctx) ?? "") : ""),
-    );
+    used = SPECS.filter((s) => s.usedBy(ctx));
     usedLibraries.set(ctx, used);
   }
-  return used;
+  if (used.length === 0) return [];
+  const registry = used.some((s) => s.tenantOwned) ? (tenantRegistryAt(ctx) ?? "") : "";
+  return used.map((s) => library(s, registry));
 }
 
 /** Decide again which libraries `ctx` uses: a macro may have written the first

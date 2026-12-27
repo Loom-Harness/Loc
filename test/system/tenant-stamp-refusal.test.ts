@@ -70,9 +70,7 @@ async function file(suffix: string): Promise<string> {
 describe("a missing tenancy claim refuses the write (F-018)", () => {
   it("node — the shared stamp helper throws ForbiddenError before building the row", async () => {
     const src = await file("api_node/platform/audit-stamp.ts");
-    expect(src).toContain(
-      'if (currentUser.operatingTenant == null) {',
-    );
+    expect(src).toContain("if (currentUser.operatingTenant == null) {");
     expect(src).toContain("throw new ForbiddenError(");
     expect(src).toContain('import { ForbiddenError } from "../kernel/errors";');
     // The refusal must come BEFORE the row is assembled, or the null is already

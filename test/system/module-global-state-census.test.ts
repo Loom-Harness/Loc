@@ -253,13 +253,22 @@ const PINNED: Record<string, Pin> = {
     discipline: "monotonic-counter",
     reason: "Gives every call a fresh document URI; only ever incremented.",
   },
-  "src/language/builtin-libraries.ts:libraries": {
+  "src/language/builtin-libraries.ts:builtLibraries": {
     discipline: "build-once-cache",
-    reason: "The built-in library declarations, built once from constants; consumers only read.",
+    reason:
+      "The built-in library declarations, built once per registry name from constants; consumers only read.",
+  },
+  "src/language/builtin-libraries.ts:libraryOf": {
+    discipline: "keyed-cache",
+    reason: "WeakMap keyed by a built library's own context node, set once when it is built.",
   },
   "src/language/builtin-libraries.ts:usedLibraries": {
     discipline: "keyed-cache",
     reason: "WeakMap keyed by the BoundedContext node; a re-parse produces a fresh node.",
+  },
+  "src/language/tenant-type.ts:libraryRegistry": {
+    discipline: "keyed-cache",
+    reason: "WeakMap keyed by a built library's own context node, set once when it is built.",
   },
   "src/language/stdlib.ts:cached": {
     discipline: "build-once-cache",
@@ -309,6 +318,11 @@ const PINNED: Record<string, Pin> = {
       "Injectable backend-discovery source (the playground injects a VFS-backed one). " +
       "`resetBackendSource` also restores the metadata version source it sets.",
     hook: { file: "src/platform/registry.ts", name: "resetBackendSource" },
+  },
+  "src/system/frozen-tenant-view.ts:rewritten": {
+    discipline: "keyed-cache",
+    reason:
+      "WeakMap keyed by the enriched system or context, which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
   },
   "src/system/traceability.ts:nodeSeq": {
     discipline: "per-run-reset",
