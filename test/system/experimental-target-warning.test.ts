@@ -5,7 +5,6 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { backendPlatformNames, factsFor } from "../../src/platform/metadata.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseValid } from "../_helpers/index.js";
-import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // Each deployable that generates for a frozen target gets one warning, whatever
@@ -25,10 +24,11 @@ system W {
   ${web ? `ui WebApp { framework: ${web.framework}  page X { route: "/x"  title: "X"  body: Text { "x" } } }` : ""}
   deployable api { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
   ${web ? `deployable web { platform: web, targets: api, port: 3001, design: ${web.design}, ui: WebApp { SalesApi: api } }` : ""}
-}`);
+}
+language Domain { term Customer { plural: Customers } }`);
 
 async function warnings(src: string): Promise<{ severity: string; message: string }[]> {
-  const loom = enrichLoomModel(lowerModel(await parseValid(withPlurals(src))));
+  const loom = enrichLoomModel(lowerModel(await parseValid(src)));
   return validateLoomModel(loom).filter((d) => d.code === "loom.target-experimental");
 }
 
