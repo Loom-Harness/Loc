@@ -26,7 +26,7 @@ generator never reads them back.
 │   │   └── traceability.mmd
 │   ├── architecture.c4
 │   ├── briefs/<deployable>/     # one page per unit of work, plus README.md
-│   ├── datasources.md
+│   ├── resources.md
 │   ├── traceability.md
 │   ├── traceability-matrix.md
 │   ├── traceability.json
@@ -71,7 +71,7 @@ visibility on wire contracts or traceability coverage.
 
 | File | Producer | What it is |
 |---|---|---|
-| `datasources.md` | `src/system/datasources.ts` → `renderDataSourcesMd` | Per-system Markdown view of how `resource` declarations route domain contexts to physical storage.  Two sections: per-deployable routing (context → kind → storage with effective schema / table-prefix), and per-storage usage roll-up.  Catches accidental "primary" sharing and unused bindings at PR-review time. |
+| `resources.md` | `src/system/resources.ts` → `renderDataSourcesMd` | Per-system Markdown view of how `resource` declarations route domain contexts to physical storage.  Two sections: per-deployable routing (context → kind → storage with effective schema / table-prefix), and per-storage usage roll-up.  Catches accidental "primary" sharing and unused bindings at PR-review time. |
 
 ## Eventing
 

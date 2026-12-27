@@ -208,7 +208,7 @@ ${members}
 }`;
 
 /** One context plus a relational AND a key-value storage, so the
- *  `datasource.ts` drain (M-T9.56) can state a `resource` whose kind, knob or
+ *  `resource.ts` drain (M-T9.56) can state a `resource` whose kind, knob or
  *  storage is the mismatch under test. */
 const resourced = (resources: string): string => `
 system S {

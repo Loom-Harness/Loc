@@ -840,7 +840,7 @@ export class DddValidator {
     //     Level) match the declared kind.
     //   - storage-shaped knobs (schema, tablePrefix, keyPrefix)
     //     match the resolved storage's type.
-    // See `src/language/validators/datasource.ts`.
+    // See `src/language/validators/resource.ts`.
     const dataSources = composed.filter((sm) => sm.$type === "Resource") as Resource[];
     const dataSourceNamesSeen = new Map<string, Resource>();
     for (const ds of dataSources) {

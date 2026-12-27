@@ -13,7 +13,7 @@
 // Layering: a foundational vocabulary module (`util/` altitude) — it
 // type-imports only the IR vocabulary (`DataSourceKind`/`StorageKind`/
 // `LoomInterface`) and is read across the pipeline: the language
-// validators (`datasource.ts`), IR enrichment + validation, system
+// validators (`resource.ts`), IR enrichment + validation, system
 // composition, and the platform/generator resource-client adapters.
 // Because `language/` consumes it, it cannot live under `ir/` without a
 // backward `language → ir` value edge — hence its home here.  It must
@@ -100,7 +100,7 @@ const set = <T>(...xs: T[]): ReadonlySet<T> => new Set(xs);
 
 // ── Built-in registry ────────────────────────────────────────────────
 //
-// Seeded to reproduce the prior `validators/datasource.ts` matrix:
+// Seeded to reproduce the prior `validators/resource.ts` matrix:
 //   state    → postgres, mysql, sqlite, inMemory
 //   cache    → redis, inMemory
 //   eventLog → postgres, mysql, sqlite, inMemory, kafka

@@ -10,11 +10,11 @@ import { snake } from "../util/naming.js";
 import { isRelational } from "../util/source-types.js";
 
 // ---------------------------------------------------------------------------
-// `docs/datasources.md` — a derived markdown view of how `dataSource`
+// `docs/resources.md` — a derived markdown view of how `resource`
 // declarations route domain contexts to physical storage.
 //
 // The resource validators (`src/ir/validate/validate.ts` +
-// `src/language/validators/datasource.ts`) catch errors against this
+// `src/language/validators/resource.ts`) catch errors against this
 // graph; this artifact catches *intent drift* — a reviewer skimming
 // a PR diff can see "before" vs. "after" of the resolved routing
 // without crawling individual deployable / resource declarations.
@@ -49,7 +49,7 @@ export function renderDataSourcesMd(sys: DeclaredSystemIR): string {
     "Authoritative source is the `.ddd` model; the validators (`src/ir/validate/validate.ts` +",
   );
   out.push(
-    "`src/language/validators/datasource.ts`) enforce the rules — this is the at-a-glance picture.",
+    "`src/language/validators/resource.ts`) enforce the rules — this is the at-a-glance picture.",
   );
   out.push("");
 

@@ -111,7 +111,7 @@ per-runtime key (`SENDGRID_API_KEY`; SES uses the AWS credential chain +
 secret in your deployment to send through a real relay.
 
 The validator rejects a `kind` on an incompatible sourceType
-(`loom.resource-kind-storage-mismatch`, raised in `src/language/validators/datasource.ts`).
+(`loom.resource-kind-storage-mismatch`, raised in `src/language/validators/resource.ts`).
 The resource knobs are validated the same way: `ttl` / `isolationLevel` on a kind that has no use for them is `loom.resource-knob-kind-mismatch`; `schema` / `tablePrefix` / `keyPrefix` / `isolationLevel` on a storage type that cannot honour them is `loom.resource-knob-storage-mismatch`. The persistence kind (`state`)
 is modelled internally as a capability under a `database` infra-kind; that
 reframe stays inside the registry.

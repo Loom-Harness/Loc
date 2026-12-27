@@ -47,7 +47,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.platform-unknown": "02-systems-and-topology.md#deployable",
   "loom.platform-version-unknown": "02-systems-and-topology.md#backend-platforms",
 
-  // --- src/language/validators/datasource.ts (M-T9.56 drain) --------------
+  // --- src/language/validators/resource.ts (M-T9.56 drain) --------------
   "loom.storage-type-unknown": "14-apis-storage-resources-channels.md#storage",
   "loom.resource-layout-on-event-sourced":
     "14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing",

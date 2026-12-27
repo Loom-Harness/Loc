@@ -767,7 +767,7 @@ export const TRACEABILITY_VIEW = {
     "coverage.md": "Coverage",
     "gaps.md": "Gaps",
     "traceability-matrix.md": "Matrix",
-    "datasources.md": "Data sources",
+    "resources.md": "Resources",
   } as Record<string, string>,
 } as const;
 

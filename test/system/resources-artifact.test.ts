@@ -1,11 +1,11 @@
-// `docs/datasources.md` artifact — derived view of how dataSource
+// `docs/resources.md` artifact — derived view of how resource
 // decls route domain contexts to physical storage.  Tests assert the
 // shape of the rendered markdown for representative inputs.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
-import { renderDataSourcesMd } from "../../src/system/datasources.js";
+import { renderDataSourcesMd } from "../../src/system/resources.js";
 import { parseString } from "../_helpers/index.js";
 
 async function buildSys(src: string) {
@@ -14,7 +14,7 @@ async function buildSys(src: string) {
   return loom.systems[0];
 }
 
-describe("docs/datasources.md", () => {
+describe("docs/resources.md", () => {
   it("emits the system name as the H1", async () => {
     const sys = await buildSys(`
       system Acme {
@@ -137,7 +137,7 @@ describe("docs/datasources.md", () => {
     expect(md).toMatch(/\| unused \| redis \| _unused_ \|/);
   });
 
-  it("calls out dataSources declared but not listed on any deployable", async () => {
+  it("calls out resources declared but not listed on any deployable", async () => {
     const sys = await buildSys(`
       system S {
         subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
@@ -150,11 +150,11 @@ describe("docs/datasources.md", () => {
       }
     `);
     const md = renderDataSourcesMd(sys);
-    expect(md).toContain("## Unused dataSources");
+    expect(md).toContain("## Unused resources");
     expect(md).toContain("`extra` (for: C, kind: cache, use: pg)");
   });
 
-  it("skips frontend-only deployables (no backend, no dataSources)", async () => {
+  it("skips frontend-only deployables (no backend, no resources)", async () => {
     const sys = await buildSys(`
       system S {
         subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }

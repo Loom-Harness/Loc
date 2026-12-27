@@ -85,14 +85,14 @@ test("the derived docs render as Diagrams, API and Traceability views", async ({
 
   // --- Traceability: the rendered reports ---------------------------------
   // Acme declares no requirements, so the generator emits no traceability
-  // reports for it — only `datasources.md`.  That the view lists exactly what
+  // reports for it — only `resources.md`.  That the view lists exactly what
   // this generate produced (and not a row that opens an empty viewer) is the
   // assertion here; the RENDERING is proven on sales-system below, which does
   // declare requirements.
   await page.getByTestId("explorer-mode-traceability").click();
   await expect(page.getByTestId("traceability-view")).toBeVisible();
   await expect(
-    page.locator('[data-testid="traceability-view-row"][data-path="docs/datasources.md"]'),
+    page.locator('[data-testid="traceability-view-row"][data-path="docs/resources.md"]'),
   ).toBeVisible();
   await expect(
     page.locator('[data-testid="traceability-view-row"][data-path="docs/coverage.md"]'),

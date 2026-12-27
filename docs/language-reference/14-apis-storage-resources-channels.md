@@ -526,7 +526,7 @@ resource ordersState {
 
 ### The kind ↔ storage matrix
 
-`checkDataSource` rejects a `kind` on a storage whose `type` can't serve it (`loom.resource-kind-storage-mismatch`, raised in `src/language/validators/datasource.ts`; the text is in the `loom.*` catalog). The matrix (from the sourceType registry):
+`checkDataSource` rejects a `kind` on a storage whose `type` can't serve it (`loom.resource-kind-storage-mismatch`, raised in `src/language/validators/resource.ts`; the text is in the `loom.*` catalog). The matrix (from the sourceType registry):
 
 | kind | role | compatible storage types |
 |---|---|---|
@@ -676,7 +676,7 @@ export const ordersFilesDir = process.env.ORDERS_FILES_URL_DIR ?? path.join(proc
 
 The `state` resource above drives the schema-migration owner and the connection wiring for its backend; the `objectStore` / `queue` / `api` / `mailer` kinds are *consumed* from workflow bodies via an ambient handle and a closed per-kind verb vocabulary (`files.put(…)`, `jobs.enqueue(…)`, `api.get(…)`, `mail.send(to, subject, body)`) — that surface is documented in [`../resources.md`](../resources.md) ("Consuming a resource from a workflow"); see also [Workflows](13-workflows.md).
 
-### The `docs/datasources.md` artefact
+### The `docs/resources.md` artefact
 
 `generate system` emits a derived routing table — every resource's context → storage mapping, plus an unused-storage audit:
 

@@ -1260,7 +1260,7 @@ language Domain { term Order { plural: Orders } }
   // -------------------------------------------------------------------
   // DataSource declaration checks — kind ↔ storage.type compatibility
   // and per-knob compatibility.  See
-  // src/language/validators/datasource.ts.
+  // src/language/validators/resource.ts.
   // -------------------------------------------------------------------
   describe("resource configuration", () => {
     it("rejects kind: cache backed by a relational storage", async () => {
