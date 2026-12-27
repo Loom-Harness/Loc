@@ -305,6 +305,11 @@ the missing stubs and never touches an existing file.  Nothing inside the file
 and nothing in the output records it — the file's existence is the whole state
 ([`tools.md`](tools.md#regeneration-what-generate-reads-writes-and-leaves)).
 
+On React with the `shadcn` pack the frontend modules are hatch files too: the
+`component … extern from` and `frame: extern from` modules, and the
+`function … extern from` modules (one export per declaration of a path, each
+typed by its generated signature and throwing until it is written).
+
 ## Java (Spring Boot / JPA)
 
 Java uses the same **co-located domain extension point** as Elixir — the extern

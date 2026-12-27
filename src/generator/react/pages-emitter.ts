@@ -30,7 +30,7 @@ import {
   subframeKey,
   subframesOfPage,
 } from "../../ir/plan/page-frame.js";
-import type { ComponentIR, ParamIR, UiIR } from "../../ir/types/loom-ir.js";
+import type { ComponentIR, ParamIR, UiFunctionIR, UiIR } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import {
   classifyPage,
@@ -62,6 +62,7 @@ import {
   buildExternFunctionShim,
   buildExternFunctionSignature,
 } from "./extern-function-builder.js";
+import { externFunctionUserFile, renderExternFunctionStub } from "./function-stub.js";
 import {
   renderCustomLayoutPage,
   renderExternComponentProps,
@@ -369,6 +370,20 @@ export function emitPagesForUi(ui: UiIR, ctx: PageEmitContext): Map<string, stri
       originOf(ctx, componentConstruct, c.origin),
       componentConstruct,
     );
+  }
+
+  // The hand-written modules of the extern functions, on a live pack: written
+  // by `ddd scaffold`, and a missing one refuses generation.  Functions that
+  // share a `from` path share its module.
+  if (!isBuiltinFrozenPack(ctx.pack.manifest.name)) {
+    const byModule = new Map<string, UiFunctionIR[]>();
+    for (const fn of ui.functions ?? []) {
+      const file = externFunctionUserFile(fn.externPath);
+      byModule.set(file, [...(byModule.get(file) ?? []), fn]);
+    }
+    for (const [file, fns] of byModule) {
+      out.set(file, hatchStub(renderExternFunctionStub(fns), `${ui.name}.${fns[0]!.name}`));
+    }
   }
 
   for (const page of ui.pages) {
