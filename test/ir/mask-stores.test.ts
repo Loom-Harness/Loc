@@ -450,8 +450,29 @@ describe("masked projection columns from event fields", () => {
       apply(e: Moved) { n := 1 }
     }`;
   const PLAIN = `aggregate Acct { n: int  operation go() { emit Moved { who: id, pay: 1 } } }`;
+  const OPENED = "policy { read DeadLetter requires currentUser.role == staff }";
   const channel = (delivery: string, retention: string) =>
     `${PLAIN}\n    channel Moves { carries: Moved  delivery: ${delivery}  retention: ${retention} }`;
+
+  it("is admitted for dead letters nothing opens", async () => {
+    expect(await filled(channel("queue", "work"), "pay := e.pay")).toEqual([]);
+  });
+
+  // The browser stream leaves a masked event field out; a dead letter answers
+  // it to whom the event's mask admits.
+  it("counts a masked event field where the route answers it", async () => {
+    const stricter = (source: string) =>
+      view(source, "pay := e.pay")
+        .replace("pay: int }", `pay: int ${MASK} }`)
+        .replace(
+          `pay: int ${MASK}\n      code`,
+          `pay: int ${MASK} && currentUser.id == currentUser.id\n      code`,
+        );
+    const refused = async (source: string) =>
+      (await diagnostics(stricter(source))).filter((d) => d.message.includes("filled from")).length;
+    expect(await refused(channel("broadcast", "ephemeral"))).toBe(0);
+    expect(await refused(`${channel("queue", "work")}\n    ${OPENED}`)).toBe(1);
+  });
 
   const filled = async (source: string, body: string) =>
     (await diagnostics(view(source, body)))
@@ -464,7 +485,7 @@ describe("masked projection columns from event fields", () => {
   it.each([
     ["an event log", LOG],
     ["the browser stream", channel("broadcast", "ephemeral")],
-    ["the dead letters", channel("queue", "work")],
+    ["the dead letters", `${channel("queue", "work")}\n    ${OPENED}`],
   ])("is refused where %s answers the event", async (_, source) => {
     expect(await filled(source, "pay := e.pay")).toEqual(["pay <- Moved.pay"]);
   });
@@ -475,6 +496,41 @@ describe("masked projection columns from event fields", () => {
     ["into a secret column", "code := e.pay", "code <- Moved.pay"],
   ])("is refused %s", async (_, body, expected) => {
     expect(await filled(LOG, body)).toEqual([expected]);
+  });
+
+  it("is refused where the event is declared in another context", async () => {
+    const source = `subdomain Core { context Src has handlers {
+        published event Moved { who: Acct id, pay: int }
+        aggregate Acct persistedAs: eventLog {
+          n: int
+          create open() { emit Moved { who: id, pay: 1 } }
+          apply(e: Moved) { n := 1 }
+        }
+      } context Views has handlers {
+        projection View keyed by who {
+          who: Src.Acct id
+          pay: int mask unless currentUser.role == hr
+          on(e: Src.Moved) by e.who { pay := e.pay }
+        }
+      } }`;
+    const { model: ast, errors } = await parseString(`system S {
+      roles { hr }
+      user { id: guid  role: string }
+      ${source}
+    }`);
+    expect(errors).toEqual([]);
+    const refused = validateLoomModel(toLoomModel(ast)).filter((d) => d.code === "loom.mask-flow");
+    expect(refused.map((d) => d.source)).toEqual(["Views/View"]);
+  });
+
+  it("reading a field nobody is answered does not take the event's other labels", async () => {
+    const found = await diagnostics(
+      view(LOG, "pay := e.pay")
+        .replace("pay: int }", "pay: int  code: int secret }")
+        .replace("pay: 1 }", "pay: 1, code: 2 }")
+        .replace("{ pay := e.pay }", "{ code := e.code }"),
+    );
+    expect(found).toEqual([]);
   });
 
   it("is admitted where no route answers the event, or with `exposed(…)`", async () => {

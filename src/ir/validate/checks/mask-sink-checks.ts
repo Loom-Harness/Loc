@@ -88,7 +88,11 @@ export function validateMigrationMasks(loom: LoomModel, diags: LoomDiagnostic[])
   reportExposures(copies.exposures, diags);
 }
 
-export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+export function validateMaskSinks(
+  ctx: BoundedContextIR,
+  sys: SystemIR | undefined,
+  diags: LoomDiagnostic[],
+): void {
   for (const { unit, via, target, hidden } of unservedLineageInputs(ctx)) {
     diags.push({
       severity: "error",
@@ -142,7 +146,7 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
     });
   }
   for (const leak of maskedStores(ctx)) diags.push(storeRefused(leak, `${ctx.name}/${leak.unit}`));
-  for (const leak of maskedStateLoggedInClear(ctx).leaks) {
+  for (const leak of maskedStateLoggedInClear(ctx, contextsOf(sys, ctx)).leaks) {
     const { owner, field, event, eventField } = leak;
     const at = { field, event, eventField };
     const source = `${ctx.name}/${owner}`;
