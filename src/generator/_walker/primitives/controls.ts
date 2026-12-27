@@ -24,6 +24,7 @@ import {
   positionalArgs,
   stringNamed,
 } from "../shared/args.js";
+import { bindWholeList } from "../shared/whole-list.js";
 import type { EventHandlerSource } from "../target.js";
 import type { WalkContext } from "../walker-core.js";
 import {
@@ -619,6 +620,18 @@ export function emitQueryView(
   ctx: WalkContext,
   depth: number,
 ): string {
+  return renderQueryView(call, ctx, depth);
+}
+
+export function renderQueryView(
+  call: ExprIR & { kind: "call" },
+  ctx: WalkContext,
+  depth: number,
+  /** The view an element over an api's answer renders in (`shared/api-answer.ts`):
+   *  only its `data:` arm, once there is an answer.  `deferred`: the arm reads
+   *  the answer in a callback, where TypeScript forgets that it is there. */
+  answer?: { readonly deferred: boolean },
+): string {
   const ofArg = namedArgValue(call, "of");
   if (!ofArg) {
     return giveUp(
@@ -646,7 +659,12 @@ export function emitQueryView(
   // so the page-shell registers the matching `use<X>List()` (or
   // similar) hook decl + import, and we get the local var name
   // back via emitExpr's hook-detection path.
-  const queryExpr = emitExpr(ofArg, ctx);
+  // A `DataGrid` over the view's rows reads the whole list, not its first page.
+  const wholeList =
+    !boolNamed(call, "paged") && !boolNamed(call, "single") && queryShape(ofArg, ctx).paged
+      ? bindWholeList(ofArg, namedArgValue(call, "data"), ctx)
+      : undefined;
+  const queryExpr = wholeList ?? emitExpr(ofArg, ctx);
 
   const indent = "  ".repeat(depth + 1);
   const branchIndent = "  ".repeat(depth + 2);
@@ -694,7 +712,7 @@ export function emitQueryView(
   // finds returning `T[]` are false, and keep bare-array semantics.
   const shape = queryShape(ofArg, ctx);
   const single = explicitSingle || shape.single;
-  const autoPaged = !explicitPaged && !single && shape.paged;
+  const autoPaged = !explicitPaged && !single && shape.paged && !wholeList;
   const paged = explicitPaged || autoPaged;
 
   // An ABSENT optional slot renders nothing — but "nothing" is not the same
@@ -736,9 +754,10 @@ export function emitQueryView(
     // `rows.items` and the pager reads `rows.totalPages` off it.  The unwrap is
     // the target's call (the JSX fallback appends `.items`; Feliz already
     // decodes `all` to a `'T list`, so it ignores `autoPaged`).
+    const handle = answer?.deferred ? `${queryExpr}.data!` : `${queryExpr}.data`;
     const dataAccess =
       ctx.target.renderQueryDataAccess?.(queryExpr, single, paged, autoPaged) ??
-      (autoPaged ? `${queryExpr}.data.items` : `${queryExpr}.data`);
+      (autoPaged ? `${handle}.items` : handle);
     // Both paged-binding maps below are keyed by the lambda's param NAME, so a
     // nested QueryView that reuses the name (`rows`) must SHADOW the outer
     // entry, not inherit it — otherwise an inner binding resolves its members
@@ -784,6 +803,10 @@ export function emitQueryView(
             `${queryExpr}.data`)
         : undefined,
     );
+    const childWholeListBindings = rebind(
+      ctx.wholeListBindings,
+      wholeList ? dataAccess : undefined,
+    );
     // A LIST query records its row aggregate on a separate channel — see
     // `WalkContext.listRowAggregates`.  `DataGrid` reads it to type its columns,
     // which is the only way to know a `money` column from a text one (page
@@ -809,6 +832,7 @@ export function emitQueryView(
           ? new Map([...(ctx.listRowAggregates ?? []), [data.param, listAgg]])
           : ctx.listRowAggregates,
         pagedEnvelopeBindings: childPagedEnvelopeBindings,
+        wholeListBindings: childWholeListBindings,
         projectionRows: readsProjectionRows(ofArg, listDetected, ctx)
           ? new Set([...(ctx.projectionRows ?? []), data.param])
           : shadow(ctx.projectionRows, data.param),
@@ -840,6 +864,12 @@ export function emitQueryView(
   // The `data:` branch is the one that most often renders a brace block — a
   // `data: rows => For { … }` lambda is the canonical list body.
   dataJsx = asBranchExpr(dataJsx, ctx);
+  if (answer) {
+    return asBranchExpr(
+      `{ ${queryExpr}.data !== undefined && (\n${branchIndent}${dataJsx}\n${indent}) }`,
+      ctx,
+    );
+  }
 
   // `paged` drives the pack template's empty / non-empty length checks to read
   // the envelope's `.items` (`<query>.data.items.length`, or the framework's

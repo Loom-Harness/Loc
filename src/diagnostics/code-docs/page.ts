@@ -5,9 +5,9 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.page-navigate-unknown": "15-ui-pages-structure.md#state--derived--action",
+  "loom.page-gate-unenforced": "17-auth.md#auth-required--per-deployable-middleware--verifier-seam",
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
-  "loom.store-init-not-constant":
-    "15-ui-pages-structure.md#store--shared-client-state-with-a-lifetime",
   "loom.action-sign-out": "../actions.md#signout",
   "loom.action-out-of-position": "15-ui-pages-structure.md#state--derived--action",
 
@@ -20,6 +20,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.theme-token-unsupported": "02-systems-and-topology.md#theme",
   "loom.theme-font-unbundleable": "02-systems-and-topology.md#theme",
   "loom.page-property-duplicate": "15-ui-pages-structure.md#page--route-title-body",
+  "loom.table-key-invalid": "16-ui-walker-primitives.md#table-column-and-datagrid",
+  "loom.datagrid-paged-read": "../page-metamodel.md#91-datagrid--the-interactive-grid",
   "loom.table-paged-read": "../page-metamodel.md#a-table-over-a-paged-read-declares-its-pager",
   "loom.page-unlinked": "15-ui-pages-structure.md#frames",
 

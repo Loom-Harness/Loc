@@ -23,7 +23,10 @@
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type { ExprIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
+import { upperFirst } from "../../util/naming.js";
+import { routeRowsHookName } from "../_frontend/routes-module.js";
 import { type DetectedApiCall, tryDetectApiHook } from "./api-hook-detector.js";
+import { wholeListLocal } from "./js-target-helpers.js";
 import type { DataBinding } from "./target.js";
 import type { WalkContext } from "./walker-core.js";
 
@@ -48,10 +51,25 @@ export function detectDataAccess(expr: ExprIR, ctx: WalkContext): DataAccess | n
   return tryDetectApiHook(expr, ctx);
 }
 
-/** Record `binding` on the walk.  De-dupes by local name: the same read named
- *  twice in one body is bound once. */
-function recordBinding(binding: DataBinding, ctx: WalkContext): void {
-  if (!ctx.dataBindings.has(binding.varName)) ctx.dataBindings.set(binding.varName, binding);
+/** Record `binding` on the walk and answer it under the name it is bound to.
+ *  The same read named twice in one body is bound once.  Another read of the
+ *  same operation (`Api.byKey(k: "x")` beside `Api.byKey(k: "y")`) has the same
+ *  name and other arguments, so it takes the next one, `byKey2`.
+ *
+ *  React only: on the other frameworks the second read still shows the first
+ *  one's answer, and their output is locked. */
+function recordBinding(binding: DataBinding, ctx: WalkContext): DataBinding {
+  const word = binding.varName.replace(/^__(.*)__0$/, "$1");
+  for (let n = 1; ; n++) {
+    const varName = n === 1 ? binding.varName : `__${word}${n}__0`;
+    const taken = ctx.dataBindings.get(varName);
+    if (!taken) {
+      const named = { ...binding, varName };
+      ctx.dataBindings.set(varName, named);
+      return named;
+    }
+    if (ctx.target.framework !== "react" || sameCall(taken, binding)) return taken;
+  }
 }
 
 /** Whether this body has already bound the hook of `access` with other
@@ -66,6 +84,9 @@ export function boundToOther(
   return bound !== undefined && bound.argsRendered.join() !== args.join();
 }
 
+const sameCall = (a: DataBinding, b: DataBinding): boolean =>
+  a.hookName === b.hookName && a.argsRendered.join(", ") === b.argsRendered.join(", ");
+
 /** How `bindAccess` shapes the binding's arguments. */
 export interface BindOptions {
   /** Collapse a user find's positional args into its query bag (the default).
@@ -78,6 +99,9 @@ export interface BindOptions {
   /** Bind the operation's per-call hook (`use<Op><Agg>At()`): it takes no id at the hoist, and the
    *  invocation names the record (`mutateAsync({ id, input })`). */
   perCall?: boolean;
+  /** Bind the read of every page (`use<Agg>Options()`, or a paged handler's
+   *  `use<OperationId>Rows(…)`), whose `data` is the bare array of all rows. */
+  everyRow?: boolean;
 }
 
 /** Bind `access` for this body through the target and record the binding.
@@ -90,20 +114,33 @@ export function bindAccess(
   opts: BindOptions = {},
 ): DataBinding {
   const bound = ctx.target.bindDataAccess(moneyTypedArgs(access, ctx), renderArg, ctx);
-  const binding = opts.perCall
+  const binding = opts.everyRow
     ? {
         ...bound,
-        varName: `${bound.varName}At`,
-        hookName: `${bound.hookName}At`,
-        argsRendered: [] as string[],
+        ...(access.kind === "route"
+          ? {
+              varName: `${bound.varName}Rows`,
+              hookName: routeRowsHookName(access.aggregateName),
+            }
+          : {
+              varName: wholeListLocal(access.aggregateName),
+              hookName: `use${upperFirst(access.aggregateName)}Options`,
+              argsRendered: [] as string[],
+            }),
       }
-    : opts.bindingArgs !== undefined
-      ? { ...bound, argsRendered: opts.bindingArgs }
-      : opts.shapeFindArgs === false
-        ? bound
-        : shapeFindArgs(access, bound, ctx);
-  recordBinding(binding, ctx);
-  return binding;
+    : opts.perCall
+      ? {
+          ...bound,
+          varName: `${bound.varName}At`,
+          hookName: `${bound.hookName}At`,
+          argsRendered: [] as string[],
+        }
+      : opts.bindingArgs !== undefined
+        ? { ...bound, argsRendered: opts.bindingArgs }
+        : opts.shapeFindArgs === false
+          ? bound
+          : shapeFindArgs(access, bound, ctx);
+  return recordBinding(binding, ctx);
 }
 
 /** A bare numeric literal passed for a `money` find parameter is a money

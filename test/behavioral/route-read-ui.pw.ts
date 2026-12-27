@@ -123,3 +123,114 @@ test("an unwritten hand-written component renders a placeholder listing its prop
   await expect(stub).toContainText("PriorityBadge is not written yet.");
   await expect(stub.locator("li")).toHaveText(["score: int", "label: string?"]);
 });
+
+/** Create a seat through the api and answer its id. */
+async function seat(page: import("@playwright/test").Page, name: string, row: number) {
+  const created = await page.request.post("/api/seats", { data: { name, row } });
+  expect(created.ok()).toBe(true);
+  return (await created.json()).id as string;
+}
+
+test("a create form posts to a hand-written route", async ({ page }) => {
+  await page.goto("/seat-new");
+  await page.getByTestId("seat-new-input-name").fill("Balcony");
+  await page.getByTestId("seat-new-input-row").fill("7");
+  const answered = page.waitForResponse(
+    (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/seats",
+  );
+  await page.getByTestId("seat-new-submit").click();
+  expect((await answered).ok()).toBe(true);
+  const stored = await (await page.request.get("/api/seats")).json();
+  expect(stored.items).toContainEqual(expect.objectContaining({ name: "Balcony", row: 7 }));
+});
+
+test("a match over a hand-written route tells its answer from the context's error", async ({
+  page,
+}) => {
+  const back = await seat(page, "Back", 3);
+  await page.goto(`/seat/${back}`);
+  await page.getByTestId("seat-claim").click();
+  await expect(page.getByTestId("seat-outcome")).toHaveText("claimed");
+
+  const front = await seat(page, "Front", 0);
+  await page.goto(`/seat/${front}`);
+  await page.getByTestId("seat-claim").click();
+  await expect(page.getByTestId("seat-outcome")).toHaveText("front row is kept");
+});
+
+test("an action navigates to an address built at run time", async ({ page }) => {
+  const id = await seat(page, "Aisle", 1);
+  await page.goto("/seat-board");
+  await page.getByTestId("seat-chosen").fill(id);
+  await page.getByTestId("seat-by-text").click();
+  await expect(page).toHaveURL(new RegExp(`/seat/${id}$`));
+
+  await page.goto("/seat-board");
+  await page.getByTestId("seat-by-state").click();
+  await expect(page).toHaveURL(/\/priority$/);
+});
+
+test("a read written straight into rows shows its rows, a match in a cell its elements", async ({
+  page,
+}) => {
+  await seat(page, "Loge-front", 0);
+  await seat(page, "Loge-far", 5);
+  await page.goto("/seat-board");
+  const cells = (testid: string, name: string) =>
+    page.getByTestId(testid).locator("tbody tr").filter({ hasText: name }).locator("td");
+  await expect(cells("seat-table", "Loge-front")).toHaveText(["Loge-front", "front", "near"]);
+  await expect(cells("seat-table", "Loge-far")).toHaveText(["Loge-far", "back", "far"]);
+  await expect(cells("seat-grid", "Loge-front")).toHaveText(["Loge-front", "front", "1"]);
+  await expect(cells("seat-grid", "Loge-far")).toHaveText(["Loge-far", "back", "6"]);
+  await expect(page.getByTestId("seat-list")).toContainText("Loge-far");
+});
+
+test("a page shows what an api read answers, through a handle or straight from the call", async ({
+  page,
+}) => {
+  const id = await seat(page, "Stalls-one", 41);
+  await seat(page, "Stalls-two", 41);
+  await seat(page, "Circle", 42);
+  // The server's answer is held back, so the page is first drawn without it.
+  let release = () => {};
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route(`**/api/seats/${id}`, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`/seat-facts/${id}`);
+  await expect(page.getByTestId("facts-waited")).toHaveText("loading");
+  await expect(page.getByTestId("facts-count")).toHaveText("2");
+  // The same read with another argument shows its own answer.
+  await expect(page.getByTestId("facts-other-count")).toHaveText("1");
+  await expect(page.getByTestId("facts-both")).toHaveText("1 of 2");
+  await expect(page.getByTestId("facts-name")).toHaveCount(0);
+  release();
+  await expect(page.getByTestId("facts-name")).toHaveText("Stalls-one");
+  await expect(page.getByTestId("facts-waited")).toHaveText("Stalls-one");
+  await expect(page.getByTestId("facts-place")).toHaveText("back");
+  await page.getByTestId("facts-pick").click();
+  await expect(page.getByTestId("facts-picked")).toHaveText("Stalls-one");
+});
+
+test("a list read through a handle shows its rows, its total and its empty text", async ({
+  page,
+}) => {
+  await seat(page, "Gallery", 9);
+  const total = (await (await page.request.get("/api/seats")).json()).total as number;
+  await page.goto("/seat-handle");
+  await expect(page.getByTestId("handle-list")).toContainText("Gallery");
+  await expect(page.getByTestId("handle-total")).toHaveText(`${total} seats`);
+  await expect(
+    page.getByTestId("handle-table").locator("tbody tr").filter({ hasText: "Gallery" }),
+  ).toHaveCount(1);
+
+  await page.route("**/api/seats?*", (route) =>
+    route.fulfill({ json: { items: [], page: 1, pageSize: 50, total: 0, totalPages: 0 } }),
+  );
+  await page.goto("/seat-handle");
+  await expect(page.getByTestId("handle-list")).toHaveText("no seats");
+  await expect(page.getByTestId("handle-table").locator("th").first()).toHaveText("Name");
+});

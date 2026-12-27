@@ -49,6 +49,11 @@ import type { LoomDiagnostic } from "./diagnostic.js";
  *  the AST validator checks (`loom.unknown-user-claim`) and phase ⑥ rebinds. */
 const USER_SHAPE_NAME = "__User__";
 
+/** The backstop's code.  A host that holds the AST errors too drops it when it
+ *  has some (`withoutUnresolvedBackstop`, `src/api/index.ts`), as the CLI does by
+ *  stopping at them. */
+export const MEMBER_UNRESOLVED_CODE = "loom.member-unresolved";
+
 type ShapeIndex = Map<string, Set<string>>;
 
 function add(index: ShapeIndex, name: string, members: Iterable<string>): void {
@@ -234,7 +239,7 @@ export function validateMemberResolution(loom: EnrichedLoomModel, diags: LoomDia
     seen.add(key);
     diags.push({
       severity: "error",
-      code: "loom.member-unresolved",
+      code: MEMBER_UNRESOLVED_CODE,
       message: diagMessage("loom.member-unresolved", {
         member: e.member,
         shape,

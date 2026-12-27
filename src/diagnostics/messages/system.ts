@@ -35,6 +35,14 @@ export const messages = {
     `deployable '${p.deployable}' has \`port: ${p.port}\`, which is no port number.  Write one from 1 to 65535.`,
   "loom.api-call-unmatched": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} calls the write \`${p.api}.${p.operation}(…)\` outside a \`match await\`, so nothing is sent and no outcome is handled.  A write is matched, so the page says what happens on each outcome: \`match await ${p.api}.${p.operation}(…) { … }\` for an operation, with \`Ok => …\` for one that returns nothing; a create or a delete goes through \`CreateForm\` / \`DestroyForm\`.`,
+  // src/ir/validate/checks/ui-api-answer-checks.ts
+  "loom.api-answer-out-of-place": (p: { place: unknown; read: unknown }) =>
+    `${p.place} uses what \`${p.read}(…)\` answers, and has no answer yet when it runs: the server ` +
+    `replies later. Use the answer in the page's body, where an element waits for it ` +
+    `(\`Text { order.data.status }\`), or hand it to the action from there (\`onClick: ship(order.data.id)\`).`,
+  "loom.api-answer-out-of-place#no-text": (p: { read: unknown }) =>
+    `\`${p.read}(…)\` answers a record or a list, which is no text to show. Name a field of it, or list ` +
+    `its rows with \`For\` or \`Table\`.`,
   "loom.api-use-not-a-call": (p: { name: unknown }) =>
     `\`use ${p.name} = …\` names a call on an api operation, \`<Api>.<operation>(args)\`, ` +
     `as in \`use order = SalesApi.getOrderById(id: id)\`; its parts read as ` +
@@ -77,8 +85,9 @@ export const messages = {
     operation: unknown;
     arg: unknown;
     params: unknown;
+    suggestion?: unknown;
   }) =>
-    `${p.site} calls \`${p.api}.${p.operation}(…)\` with '${p.arg}', which is no parameter of that operation.  Its parameters: ${p.params}.`,
+    `${p.site} calls \`${p.api}.${p.operation}(…)\` with '${p.arg}', which is no parameter of that operation.${didYouMean(p.suggestion)}  Its parameters: ${p.params}.`,
   "loom.api-call-argument#wrong-id": (p: {
     site: unknown;
     api: unknown;

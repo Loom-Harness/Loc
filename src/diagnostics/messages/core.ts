@@ -240,6 +240,9 @@ export const messages = {
     `'${p.record}' as its wire record, which carries fields only — no frontend can call ` +
     `'${p.member}()' on it.  Expose the value as a \`derived\` field (derived fields ship on ` +
     `the wire), or compute it in the ui from the record's fields.`,
+  "loom.unknown-member#not-answered": (p: { member: unknown; response: unknown }) =>
+    `'${p.member}' is not in '${p.response}', so the api never sends it and a ui cannot read it.  ` +
+    `Read a field the response carries, or answer the value from a query handler.`,
   "loom.unknown-method": (p: {
     member: unknown;
     shape: unknown;
@@ -323,13 +326,10 @@ export const messages = {
   "loom.unknown-page-element#page-body": (p: { page: unknown }) =>
     `the body of page \`${p.page}\` is not a page element, so the page is not generated.  ` +
     `Put the value in one, \`Text { … }\`.`,
-  "loom.unresolved-page-ref": (p: { where: unknown; name: unknown }) =>
-    `\`${p.name}\` in a rendered slot names no route parameter, \`state\` field, ` +
-    `\`derived\` binding, enclosing lambda parameter, or store field, so the frontend has ` +
-    `nothing to read — the walker emits a COMMENT in its place and the content is silently ` +
-    `DROPPED on every frontend (\`{/* ref: ${p.name} */}\` on React/Vue/Svelte/Angular, ` +
-    `\`Html.none\` on Feliz, \`SizedBox.shrink()\` on Flutter).  Check the spelling, or declare ` +
-    `\`${p.name}\` as page state / a route parameter.`,
+  "loom.unresolved-page-ref": (p: { name: unknown }) =>
+    `\`${p.name}\` names nothing that can be read here: no route parameter, \`state\` field, ` +
+    `\`derived\` binding, enclosing lambda parameter, \`let\`, store field or enum value. ` +
+    `Check the spelling, or declare \`${p.name}\`.`,
   "loom.unresolved-action-ref#call-references-no-sibling": (p: { where: unknown; name: unknown }) =>
     `call \`${p.name}(…)\` references no sibling action and resolves to no ` +
     `function — declare an \`action ${p.name}(…)\` on this page/component, or fix the name.`,
@@ -542,6 +542,9 @@ export const messages = {
   // below.  Say the order (`src/language/parse-errors.ts`).
   "loom.parse-error#bare-condition": (p: { keyword: unknown }) =>
     `The condition of '${p.keyword}' ends at the first \`{\`, which opens the body, so it cannot hold a bare \`a ? b : c\`, \`match { … }\`, lambda or \`Name { … }\`. Put that part in parentheses, as in \`${p.keyword} (a ? b : c) { … }\`.`,
+  "loom.parse-error#sort-text":
+    `'sort:' takes the fields of a repository read ('Order.all(Open, sort: [code desc])'), not a text. ` +
+    `A call on an api sorts its page with 'sortKey:' (the field's name) and 'sortDir:' ("asc" or "desc").`,
   "loom.parse-error#declared-find":
     "There is no `find` declaration. Name the condition with `criterion <Name>(…) of <Aggregate> = …` " +
     "and read through the aggregate in a body: `<Aggregate>.find(<Name>(…))` for one row, " +

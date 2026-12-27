@@ -839,6 +839,29 @@ page OrderDetail(id: Order id) {
 }
 ```
 
+An element that uses an answer renders once the read has answered, and shows nothing before that or when
+the read failed. The call itself stands for its answer too, so `Text { SalesApi.orderCount() }` needs no
+handle:
+
+```tsx
+const order = useOrderById(id);
+// …
+<>{ order.data !== undefined && (
+  <p className="text-sm leading-relaxed">{order.data.status}</p>
+) }</>
+```
+
+An element that tests the read itself (`order.isLoading`, `order.error`, `order.data == null`) decides on
+its own what to show meanwhile, and reads the rest null-safely:
+`Text { match { order.isLoading => "…", else => order.data.status } }`. `QueryView` has an arm for each case.
+
+A list read's `data` is the page of rows it answers, with `total`, `page`, `pageSize` and `totalPages`
+beside them (`orders.data.total`); a `DataGrid` over it reads every page.
+
+Nothing waits for an answer outside a body: a `derived`, a page title, a `state` default and a statement of
+an `action` may not use one (`loom.api-answer-out-of-place`). Hand it to the action from the element that
+has it, `onClick: ship(order.data.id)`.
+
 The call resolves against the operations the api routes, so it carries the operation's method, path,
 parameters and response type. A path or query parameter is an argument of its own name; a body
 parameter is its request record's fields, one argument each.
@@ -1003,7 +1026,7 @@ the table below is the map.
 | `ProvenanceInfo { of:, field: }` | A "?" disclosure over a `provenanced` field's lineage (a native `<details>`/`<summary>`; [provenance.md](provenance.md)). Reads the co-located `<field>_provenance` lineage; scaffolded onto a provenanced field's detail row. Renders on **five of the six frontends** (all but Flutter) plus the Phoenix/HEEx server render — React/Vue/Svelte/Angular/Feliz off the JSON wire sibling; HEEx reads the string-keyed jsonb struct field server-side (`<%= if … %>`/`<%= for … %>`). |
 | `CodeBlock` | Syntax-highlighted code block. The highlighter is **vendored, not CDN-loaded**: a deployable with at least one `CodeBlock` gains a `highlight.js` dependency plus an emitted `src/lib/highlight.ts` (the 36-language `lib/common` bundle), so the app builds and runs air-gapped. It is loaded **lazily**: the module dynamic-imports the highlighter the first time an unhighlighted `pre code` appears, so it ships as its own chunk and a page with no code block never fetches it. An app without a `CodeBlock` gains neither, and a `language:` outside the bundled set degrades to plain text. `title:` is a user-visible slot — a caption above the sample, translated through the message catalog. The code SOURCE deliberately is not: translating code breaks it, so an untitled block leaves a page string-less. |
 | `Table`, `Column` | Tabular display (data lambda accessors). `Column` is the sub-element of `Table`/`DataGrid`. `filter: <state>` binds a client-side search box above the table; it renders on the six `walkBody` frontends and on a CLIENT-paged table only. On HEEx there is no filter seam (`loom.table-filter-unsupported`), and a server-paged table's rows are one server window, so a client filter there would narrow that page rather than the result set (`loom.table-filter-server-paged`) — and a `Table { rows: rows, filter: q }` over a paged `.all` has no pager, which is refused (`loom.table-paged-read`). |
-| `DataGrid` | **React, Vue, Svelte, Angular, Feliz.** Interactive grid over the same `Column` children — multi-column sort, per-column filters, column-visibility toggles, client pagination, optional row selection. Backed by [TanStack Table](https://tanstack.com/table); see §9.1 below. Sort, filter and pagination all run over the `rows:` it was handed — the grid issues no server read of its own. Using it on HEEx or Flutter is a permanent compile error (`loom.target-unsupported#datagrid`) — use `Table`, which sorts and pages on every frontend (its client `filter:` is the six `walkBody` frontends, client-paged only — see the `Table` row). |
+| `DataGrid` | **React, Vue, Svelte, Angular, Feliz.** Interactive grid over the same `Column` children — multi-column sort, per-column filters, column-visibility toggles, client pagination, optional row selection. Backed by [TanStack Table](https://tanstack.com/table); see §9.1 below. Sort, filter and pagination all run over the `rows:` it was handed — the grid issues no server read of its own; the `QueryView` around it reads the whole list (§9.1). Using it on HEEx or Flutter is a permanent compile error (`loom.target-unsupported#datagrid`) — use `Table`, which sorts and pages on every frontend (its client `filter:` is the six `walkBody` frontends, client-paged only — see the `Table` row). |
 | `For { each: T[], empty?: markup, item => markup }` | List comprehension — emits the item lambda's markup once per element. TSX lowers to a keyed `.map` + `<Fragment>`, Vue to `<template v-for :key>`, Svelte to a keyed `{#each}`, Angular to an `@for (… ; track …)` block, Phoenix LiveView to a `for … do … end` block. A child primitive (nest inside a layout container — it isn't a standalone page body); the list key is the loop index. The optional `empty:` arm is rendered when the collection is empty — Svelte's native `{:else}`, a TSX `length === 0 ? … : .map(…)` ternary, a Vue `v-if` sibling `<template>`, Angular's `@for`/`@empty` block, a HEEx `Enum.empty?/1` guard. |
 | `QueryView { of:, loading:, error:, forbidden?:, empty:, data:, single?:, paged?: }` | 4-arm query-state branching (collection or single-record), with an optional `forbidden:` arm that takes a 403 in place of `error:` (React with `shadcn` only). The `data:` binding also exposes the paged envelope's page metadata — see §9.2. |
 
@@ -1047,10 +1070,12 @@ would announce as the meaningless default), and `loom.a11y-theme-contrast` (a
 `src/util/walker-primitive-args.ts` and is tabulated in
 [`language-reference/16`](language-reference/16-ui-walker-primitives.md).
 
-A bare name in a rendered slot must resolve to a route parameter, a `state`
-field, a `derived` binding, an enclosing lambda's parameter, or a store field.
-An unresolved one (`Text { nosuchthing }`) has nothing to read, so it is
-rejected as `loom.unresolved-page-ref`, the ref-spelling twin of
+A bare name anywhere in a page, component, frame or store must resolve to a
+route parameter, a `state` field, a `derived` binding, an enclosing lambda's
+parameter, a `let`, a store field or an enum value.  An unresolved one
+(`Text { nosuchthing }`, `Column { "Name", o => nosuchthing }`,
+`count := nosuchthing`) has nothing to read, so it is rejected as
+`loom.unresolved-page-ref`, the ref-spelling twin of
 `loom.unknown-page-element`.
 
 `List` / `Detail` / `MasterDetail` were also retired: they were legacy
@@ -1179,13 +1204,17 @@ contract*.
   primitive is built on. `Table` is server-driven on HEEx and carries real sort
   + pagination, so Phoenix is not left degraded.
 
-> **Note — a `DataGrid` sorts, filters and pages the rows it was handed, on
-> every target.** It issues no server read of its own: `pageSize:` is a client
-> page size, and the sort/filter/pagination row models run over `rows:`. Over a
-> paged `.all` (the default shape), `rows` is one server window, so the grid's
-> interactions apply *within that window*. This is the same wrinkle
-> `loom.table-filter-server-paged` gates for `Table { filter: … }`; there is no
-> equivalent gate on `DataGrid` today.
+> **Note — a grid loads every row the caller may read, so a large list belongs
+> in a paged `Table`.** The grid sorts, filters and pages in the browser, over
+> the `rows:` it was handed. On React, a `QueryView` over an api's list read
+> (`SalesApi.listOrders()`) whose rows go to a `DataGrid` therefore reads every
+> page of the list, 500 rows a request, and shows the grid when the last page
+> has answered; a page that fails is the view's `error:`. A paged handler's read
+> is walked the same way; one whose route takes no `page` and `pageSize` query
+> parameter is refused (`loom.datagrid-paged-read`). A read that passes a
+> page (`listOrders(page: p, pageSize: 50)`) or a `paged: true` view asks for
+> that page, and the grid works within it. The frozen frontends hand the grid the
+> first page of the list.
 
 **Svelte and Feliz drive `@tanstack/table-core` directly rather than an adapter.**
 The official `@tanstack/svelte-table` peers on Svelte 3/4 — it predates runes —
@@ -1289,6 +1318,11 @@ const tasks = useTaskList({ page: pageNum, pageSize: 20, sort: sortKey, dir: sor
 …
 <button type="button" disabled={pageNum >= Math.max(1, tasks.data.totalPages)} onClick={() => setPageNum(pageNum + 1)}>Next</button>
 ```
+
+A paged handler's read (`pagedHandler`, or a `queryHandler … paged`) pages the
+same way, its page passed beside its own parameters:
+`TasksApi.listTaskByAbove(least: 3, page: pageNum, pageSize: 20)`. The quick fix
+leaves sorting out there, since a handler may keep the order of its read.
 
 The editor's quick fix (the diagnostic's `fixHint`) writes this form over the
 bare table, and `node scripts/codemod-paged-table.mjs <files…>` applies it to
