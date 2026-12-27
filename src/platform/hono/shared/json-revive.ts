@@ -13,7 +13,7 @@ import type { BoundedContextIR, TypeIR, ValueObjectIR } from "../../../ir/types/
 
 /** True when a value of type `t` is not its own JSON: it holds an instant, a
  *  money amount or a value object. */
-export function needsRevival(t: TypeIR, contexts: readonly BoundedContextIR[]): boolean {
+function needsRevival(t: TypeIR, contexts: readonly BoundedContextIR[]): boolean {
   switch (t.kind) {
     case "primitive":
       return t.name === "datetime" || t.name === "money";
@@ -107,8 +107,16 @@ export function answeredValue(t: TypeIR, at: string, shapes: AnswerShapes): stri
         const arm = isScalarVariant(v) ? `{ type: ${type} as const, value: ${value} }` : value;
         return `${at}.type === ${type} ? ${arm} : ${rest}`;
       }, at);
-    default:
+    case "enum":
+    case "genericInstance":
+    case "none":
+    case "slot":
+    case "action":
       return at;
+    default: {
+      const unreachable: never = t;
+      return unreachable;
+    }
   }
 }
 
