@@ -23,14 +23,18 @@ function fnv1a(input: string): string {
 }
 
 /** Content-addressed id for one write-site rule snapshot: a hash of the
- *  target field + the RHS expression structure.  A rule that changes gets
- *  a new id; an unchanged rule keeps its id across builds and captures, so
- *  different code versions reference different snapshots only where the
- *  rule actually changed.  (Easiest scheme; can later be swapped for a
- *  capture-versioned or AST-canonical id without touching call sites.) */
-export function snapshotIdFor(args: { type: string; field: string; exprText: string }): string {
-  const key = `${args.type}.${args.field}::${args.exprText}`;
-  return fnv1a(key);
+ *  target field, the operator and the canonical form of the rule: the assigned
+ *  expression and every formula it reaches by name (`ruleClosure`,
+ *  `src/language/rule-closure.ts`).  A rule that changes gets a new id; one that
+ *  is only written differently keeps it, across builds and captures.  Rows store
+ *  the id, so how it is computed may not change. */
+export function snapshotIdFor(args: {
+  type: string;
+  field: string;
+  op: ProvSite["op"];
+  canonical: string;
+}): string {
+  return fnv1a(`${args.type}.${args.field} ${args.op} ${args.canonical}`);
 }
 
 /** An instrumented write-site: an assign/add/remove statement carrying a

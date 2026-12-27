@@ -69,14 +69,52 @@ field is a **rule snapshot**.  Snapshots carry:
 
 | Field | Meaning |
 |---|---|
-| `snapshotId` | Content-addressed hash of the RHS — identical expressions at different sites collapse to one snapshot. |
-| `source` | Source text of the RHS as written. |
-| `ir` | The lowered IR fragment for the RHS — the resolved form (names already bound, member types annotated). |
-| `aggregate`, `field`, `operation` | Where the assignment is. |
+| `snapshotId` | Hash of the target field, the operator and the whole rule: the RHS and every formula it reaches by name ([what moves it](#rule-snapshots)). |
+| `op` | `:=`, or `+=` / `-=` on a collection. |
+| `expression.text` | Source text of the RHS as written. |
+| `expression.ast` | The lowered IR of the RHS — the resolved form (names already bound, member types annotated). |
+| `uses` | The formulas the RHS reaches by name, each with its kind, name and source text. Absent when it reaches none. |
+| `target`, `source` | The aggregate and field that are written, and where the assignment stands. |
 
-Two writes with the same RHS in different operations share a
-`snapshotId`.  This is the canonical example of why snapshots are
-content-addressed: identical formulas need one entry, not N.
+Two writes with the same operator, the same RHS and the same formulas behind it share a
+`snapshotId`, whatever operation they stand in: identical rules need one
+entry, not N.
+
+**What a rule covers.** The assigned expression and every formula it reaches by
+name, followed to the end: a `let` before it (and what a `match` binding stands for), a `function` of the aggregate, of a value
+object or of the project, a `derived` field, a `criterion`, a named `policy`, an
+operation whose result it uses, an operation of a `domainService`. Changing any of
+them gives the rule a new id. Each formula is listed once, so two functions that
+call each other end the walk.
+
+```ddd
+operation order(qty: int) { let net = lineTotal(qty)  total := net }
+function lineTotal(qty: int): int = qty * price
+```
+```jsonc
+"expression": { "text": "net", "ast": { … } },
+"uses": [
+  { "kind": "let", "name": "net", "text": "lineTotal(qty)" },
+  { "kind": "function", "name": "Order.lineTotal", "text": "function lineTotal(qty: int): int = qty * price" }
+]
+```
+
+**What moves an id.** The id is a hash of the target field, the operator and a
+canonical form of the rule, read off its syntax tree with every name resolved, so it
+is stable across formatting and across two ways of writing the same thing.
+
+| Moves the id | Does not |
+|---|---|
+| another operand, or the operands in another order | spacing, line breaks, comments |
+| another operator, `:=` / `+=` / `-=` included | parentheses that group what is grouped anyway, `exposed(…)` |
+| another literal, `1.0` for `1.00` included | how the language spells an operator |
+| another name: of a field, a parameter (a lambda's too), a `let`, a function | `price` or `this.price`, `open` or `Status.open`, `Big` or `Big()` |
+| any change of a formula the rule reaches | an argument given by place or by name, the order of a value object's fields |
+| | `= e` or a block that returns `e` |
+| | a formula the rule does not reach, the condition of an `if` around the write |
+
+What stands behind a `port` is not part of a rule. An operation calls no port: what
+the outside answered arrives as a parameter, which is an input.
 
 ## The capture step
 
@@ -138,9 +176,13 @@ be `internal` or `secret` itself when an input is. `exposed(…)` does not chang
 this: it accepts that the computed value is seen, not the inputs.
 
 The inputs are the fields, parameters, `let`s and member reads the assigned
-expression names. A list stands there with every field of its parts, so a sum
+expression names. What a called `function` reads by itself is not among them:
+`total := lineTotal(qty)` lists `qty`, not `price`. The formula in `uses` shows
+that `price` was read. A list stands there with every field of its parts, so a sum
 over parts that hold a hidden field is refused too. Compute the value into a
-`let` first and assign that: the lineage then lists the `let`.
+`let` first and assign that: the lineage then lists the `let`. The capture
+holds the `let`'s formula and never a value, so a masked input appears in it as a
+name only.
 
 ```ddd
 pay: int mask unless currentUser.role == hr
@@ -275,7 +317,7 @@ canonical reprice/applyDiscount shape is a named operation).
 # lib/<app>/<ctx>.ex — total := qty * price - discount, captured:
 rule_inputs = [%{path: "qty", value: qty}, %{path: "price", value: price}, %{path: "discount", value: order.discount}]
 order = %{order | total: qty * price - order.discount}
-lineage = %{snapshot_id: "13d60464", target: %{type: "Order", field: "total"}, inputs: rule_inputs, computed_value: order.total}
+lineage = %{snapshot_id: "b6e6e6ff", target: %{type: "Order", field: "total"}, inputs: rule_inputs, computed_value: order.total}
 order = %{order | total_provenance: lineage}
 _ = MyApp.Provenance.record(lineage)
 # …then save + MyApp.Provenance.flush(MyApp.Repo) inside Repo.transaction.
@@ -296,7 +338,7 @@ object, on all five backends and all six frontends:
   "total": {                     // ← the carrier, not a bare 120
     "value": 120,
     "lineage": {                 // null until the field is first written
-      "snapshotId": "13d60464",
+      "snapshotId": "b6e6e6ff",
       "target": { "type": "Order", "field": "total" },
       "inputs": [ { "path": "qty", "value": 3 }, { "path": "price", "value": 40 } ],
       "computedValue": 120

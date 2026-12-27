@@ -577,7 +577,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       };
     }
     const path: PathIR = { segments: [lv.head, ...lv.tail] };
-    const prov = provSiteFor(path, stmt.value, stmt, env);
+    const prov = provSiteFor(path, stmt.value, stmt, env, stmt.op);
     if (stmt.op === ":=") {
       // Contextual lowering: a numeric literal flowing into a
       // money-typed target lowers as money — `subtotal := 0.50`

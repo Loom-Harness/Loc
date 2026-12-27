@@ -88,6 +88,7 @@ import {
 } from "../../language/page-link.js";
 import { isPatchOperation } from "../../language/patch-stmt.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
+import { ruleClosure } from "../../language/rule-closure.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";
 import { changeableDecl } from "../../language/typing/ty.js";
@@ -4224,6 +4225,7 @@ export function provSiteFor(
   valueNode: Expression | undefined,
   stmt: AstNode,
   env: Env,
+  op: ProvSite["op"] = ":=",
 ): ProvSite | undefined {
   const hit = resolveProvenancedProperty(path, env);
   if (!hit) return undefined;
@@ -4232,10 +4234,13 @@ export function provSiteFor(
   const span = { start, end: start + (cst?.length ?? 0) };
   const docPath = AstUtils.getDocument(stmt).uri.path;
   const exprText = cstText(valueNode);
+  const { uses, canonical } = valueNode ? ruleClosure(valueNode) : { uses: [], canonical: "" };
   return {
-    snapshotId: snapshotIdFor({ type: hit.type, field: hit.prop.name, exprText }),
+    snapshotId: snapshotIdFor({ type: hit.type, field: hit.prop.name, op, canonical }),
     target: { type: hit.type, field: hit.prop.name },
+    op,
     exprText,
+    uses,
     source: { path: docPath, span },
   };
 }
