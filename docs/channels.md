@@ -354,8 +354,8 @@ delivery row at a time, above):
   node` a failure that may pass (a mail server that restarts, a full disk) gets
   12 attempts; the waits double from 1 second up to 15 minutes, about half an
   hour in all. `OUTBOX_MAX_ATTEMPTS` sets another number for one deployment. A
-  delivery that is refused gets 5 attempts, about 15 seconds, because it holds
-  back the later ones of its key: a failed precondition, invariant, `when` or
+  delivery that is refused gets 5 attempts, about 15 seconds, whatever that
+  variable says, because it holds back the later ones of its key: a failed precondition, invariant, `when` or
   `requires`, a row that is not there, a broken constraint, or a 4xx of a
   called deployable. The other backends give every failure 5. On the last
   failure the relay sets `dead_at = now()`. The row then leaves the poll and is
