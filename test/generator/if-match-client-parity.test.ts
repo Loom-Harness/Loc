@@ -51,8 +51,9 @@ ${backend}
 const SENDS: Record<string, { file: RegExp; call: RegExp }> = {
   react: {
     file: /src\/api\/doc\.ts$/,
-    // The version the form was filled from, else the one the page has loaded.
-    call: /api\.post\(`\/docs\/\$\{pathSegment\(id\)\}\/update`, input, ifMatch\(filledFrom \?\? loaded\?\.rowVersion\)\)/,
+    // The draft builds the header (`kit/react/src/platform/draft.ts`) from the
+    // version of the read this hook names; `test/kit/react-draft.test.ts` runs it.
+    call: /api\.post\(`\/docs\/\$\{pathSegment\(to\.id\)\}\/update`, input, headers\);\s*\}, \(to\) => \["docs", to\.id\]\)/,
   },
   vue: {
     file: /src\/api\/doc\.ts$/,
@@ -97,12 +98,13 @@ describe("If-Match: the generated client sends the precondition it promises", ()
       ),
     );
     const mod = [...files].find(([p]) => /src\/api\/doc\.ts$/.test(p))![1];
-    expect(mod).toMatch(/\/touch`, input\);/);
-    expect(mod).toMatch(/\/update`, input, ifMatch\(/);
+    expect(mod).toMatch(/\/touch`, input, headers\);\s*\}\);/);
+    expect(mod).toMatch(SENDS.react!.call);
   }, 90_000);
 
+  // React's draft builds the header itself, so its modules import no helper.
   it.each(
-    Object.keys(SENDS),
+    Object.keys(SENDS).filter((f) => f !== "react"),
   )("%s: the emitted client EXPORTS the helper its api modules import", async (framework) => {
     // SvelteKit renders its OWN copy of the shared client
     // (`sveltekit/api-client.hbs`), so a helper added to `api/api-client.hbs`

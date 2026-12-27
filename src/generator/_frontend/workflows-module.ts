@@ -218,7 +218,7 @@ export function buildWorkflowsApiModule(
     for (const p of wf.params) {
       // The reference frontend parses a start form as it does an aggregate's: a
       // blank optional field is no value.
-      const zod = options.refreshesAll ? zodForFormRequest : zodForRequest;
+      const zod = options.drafts ? zodForFormRequest : zodForRequest;
       lines.push(`  ${p.name}: ${zod(p.type, isRecord)},`);
     }
     lines.push(`});`);
