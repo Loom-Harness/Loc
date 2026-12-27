@@ -88,7 +88,11 @@ export function validateMigrationMasks(loom: LoomModel, diags: LoomDiagnostic[])
   reportExposures(copies.exposures, diags);
 }
 
-export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+export function validateMaskSinks(
+  ctx: BoundedContextIR,
+  sys: SystemIR | undefined,
+  diags: LoomDiagnostic[],
+): void {
   for (const { unit, via, target, hidden } of unservedLineageInputs(ctx)) {
     diags.push({
       severity: "error",
@@ -142,24 +146,31 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
     });
   }
   for (const leak of maskedStores(ctx)) diags.push(storeRefused(leak, `${ctx.name}/${leak.unit}`));
-  for (const leak of maskedStateLoggedInClear(ctx).leaks) {
+  for (const leak of maskedStateLoggedInClear(ctx, contextsOf(sys, ctx)).leaks) {
+    const { owner, field, event, eventField } = leak;
+    const at = { field, event, eventField };
+    const source = `${ctx.name}/${owner}`;
+    if (leak.projection) {
+      const hidden = leak.secret ? "secret" : "mask unless";
+      diags.push({
+        severity: "error",
+        code: "loom.mask-flow",
+        message: diagMessage("loom.mask-flow#logged-projection", {
+          ...at,
+          projection: owner,
+          hidden,
+        }),
+        source,
+      });
+      continue;
+    }
     diags.push({
       severity: "error",
       code: "loom.mask-flow",
       message: leak.secret
-        ? diagMessage("loom.mask-flow#secret-logged", {
-            aggregate: leak.aggregate,
-            field: leak.field,
-            event: leak.event,
-            eventField: leak.eventField,
-          })
-        : diagMessage("loom.mask-flow#logged", {
-            aggregate: leak.aggregate,
-            field: leak.field,
-            event: leak.event,
-            eventField: leak.eventField,
-          }),
-      source: `${ctx.name}/${leak.aggregate}`,
+        ? diagMessage("loom.mask-flow#secret-logged", { ...at, aggregate: owner })
+        : diagMessage("loom.mask-flow#logged", { ...at, aggregate: owner }),
+      source,
     });
   }
   for (const agg of ctx.aggregates) {

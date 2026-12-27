@@ -1152,7 +1152,7 @@ export function followStores(
 /** `followStores` for the fold of one event, each of whose fields arrives with
  *  the label `arrives` gives it. */
 export function followFold(
-  fold: ApplyIR,
+  fold: Pick<ApplyIR, "param" | "statements">,
   owner: string,
   arrives: ReadonlyMap<string, Label>,
   scope: BodyScope,

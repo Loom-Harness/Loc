@@ -57,6 +57,17 @@ export const messages = {
     `which does not carry that mask: the event stream of '${p.aggregate}' answers the value to readers ` +
     `the field hides it from. Put the same \`mask unless\` on the event field, or accept it with ` +
     `\`${p.field} := exposed(…)\` in the applier.`,
+  "loom.mask-flow#logged-projection": (p: {
+    projection: unknown;
+    field: unknown;
+    event: unknown;
+    eventField: unknown;
+    hidden: unknown;
+  }) =>
+    `'${p.projection}.${p.field}' is \`${p.hidden}\`, but it is filled from '${p.event}.${p.eventField}', ` +
+    `and a route answers the fields of '${p.event}' (an event stream, the browser stream or the dead ` +
+    `letters) to readers the column hides the value from. Put the same mask on the event field, or ` +
+    `accept it with \`${p.field} := exposed(…)\` in the fold.`,
   "loom.mask-flow#secret-result": (p: { unit: unknown; via: unknown }) =>
     `'${p.unit}' answers a value computed from the \`secret\` field '${p.via}', which is never ` +
     `disclosed; no \`requires\` changes that. A comparison counts: it tells a caller whether a guess ` +

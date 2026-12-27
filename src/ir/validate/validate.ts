@@ -646,7 +646,7 @@ function validateLoomModelIn(
     validateEventSourcedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateProvenancedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateFieldMask(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
-    validateMaskSinks(c, diags);
+    validateMaskSinks(c, systemOfContext.get(c), diags);
     validateSecretFilters(c, systemOfContext.get(c), diags);
     validateProjectionMaskReads(c, systemOfContext.get(c), diags);
     validateMaskedRowReads(c, diags);
