@@ -1252,7 +1252,7 @@ describeNode("mutation proofs — a leak in the reads of an event stream (node)"
       {
         file: repository,
         after: "async findById(",
-        from: ", orderStreamScope({ by: this.work.caller })",
+        from: ", orderStreamScope({ by: this.#work.caller })",
         to: "",
       },
       "node missing:principal Order@findById (orders/order.repository.ts)",

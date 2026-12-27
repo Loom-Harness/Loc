@@ -462,7 +462,8 @@ const TS_REGISTER = /^[ \t]*(register\w+)\(/m;
  *  document read's predicate (`… && (false)`). */
 const INAPP_FALSE = /(?:&&|\band\b)\s*\(\s*false\s*\)|\(\s*false\s*\)\s*(?:&&|\band\b)/i;
 /** The same carve-out as a folded stream's whole predicate. */
-const FOLDED_FALSE = /\.filter\(\(x\) => \(false\)\)|\breturn \(false\) \? \(?inst\b[^:\n]*: null/;
+const FOLDED_FALSE =
+  /\.filter\(\(x\) => \(false\)\)|\breturn \(false\) \? \(?(?:inst|asLoaded)\b[^:\n]*: null/;
 
 const TS_FILES = (p: string): boolean =>
   p.endsWith(".ts") &&
