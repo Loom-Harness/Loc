@@ -1,3 +1,0 @@
-{
-  "test/generator/react/sent-decimal.test.ts#8d28584eb9 :: ir-differs": {"n": 3, "why": "an awaited api operation that answers nothing, its call, and a call of a page action: each lowers to p:string where the pass types never"}
-}
