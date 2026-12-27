@@ -151,14 +151,16 @@ export function namesPrincipal(s: WorkflowStmtIR): boolean {
 
 /** May nobody be signed in when this handler body runs?  True for a body that
  *  tests `currentUser` before every read of it: such a body is written for both,
- *  and its `currentUser` is bound as the caller or null.  A body that reads it
+ *  and its `currentUser` is bound as the caller or null.  The key its calls are
+ *  counted by is read ahead of the body, so no test in the body stands before it.  A body that reads it
  *  untested runs signed in only (`loom.currentuser-not-in-request-scope`). */
 export function handlesVisitors(h: {
   readonly statements: readonly WorkflowStmtIR[];
   readonly returnValue?: ExprIR;
+  readonly rateLimit?: { readonly key: ExprIR };
 }): boolean {
-  let names = exprNames(h.returnValue);
-  let untested = false;
+  let names = exprNames(h.returnValue) || exprNames(h.rateLimit?.key);
+  let untested = untestedPrincipalReads(h.rateLimit?.key).length > 0;
   const visit = (s: WorkflowStmtIR, present: boolean): void => {
     if (s.kind === "with-user") return;
     names ||= namesPrincipal(s);

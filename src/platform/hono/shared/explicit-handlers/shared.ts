@@ -9,6 +9,7 @@ import {
   contextFiles,
   handlerImplModule,
 } from "../../../../generator/typescript/layout.js";
+import { admitsAnonymous } from "../../../../ir/plan/anonymous-gates.js";
 import type { CachedHandlerRead } from "../../../../ir/plan/cache.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
 import type { EntryKind } from "../../../../ir/plan/entry-surface.js";
@@ -30,14 +31,17 @@ export const CURRENT_USER_BIND = `    const currentUser = (__c as unknown as { g
 
 export type Handler = CommandHandlerIR | QueryHandlerIR;
 
-/** The type a body's `currentUser` is bound as.  A body that tests it
- *  (`handlesVisitors`) reads null for nobody; where the body hands it on as the
- *  writer of a row it keeps the caller's type, and the model's own check stands
- *  behind the test. */
+/** The type a body's `currentUser` is bound as.  Wherever nobody may be signed in,
+ *  behind `requires true` or in a body that tests it (`handlesVisitors`), nobody
+ *  reads as null: `undefined` would pass the test `currentUser != null`.  A body
+ *  that hands it on as the writer of a row, or has no test, keeps the caller's
+ *  type. */
 export function boundUser(h: Handler, passesOn: boolean): { type: string; orNull: string } {
   const user = `import("${authModule("user-types")}").User`;
-  if (h.extern || !handlesVisitors(h)) return { type: user, orNull: "" };
-  return { type: passesOn ? user : `${user} | null`, orNull: " ?? null" };
+  const tests = handlesVisitors(h);
+  const open = h.statements.some((s) => s.kind === "requires" && admitsAnonymous([s.expr]));
+  if (!tests && !open) return { type: user, orNull: "" };
+  return { type: tests && !passesOn ? `${user} | null` : user, orNull: " ?? null" };
 }
 
 /** The `currentUser` binding of `h`'s route body. */

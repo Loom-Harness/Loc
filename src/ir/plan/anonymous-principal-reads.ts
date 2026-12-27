@@ -109,7 +109,7 @@ class RouteReads {
   operation(agg: AggregateIR, op: OperationIR): void {
     if (!this.once(op)) return;
     const site = `operation '${agg.name}.${op.name}'`;
-    if (readsUser(op.when)) this.note(site);
+    if (readsUser(op.when) || readsUser(op.rateLimit?.key)) this.note(site);
     for (const s of op.statements) this.statement(site, s, agg);
     this.observers(agg, "update");
   }
@@ -176,8 +176,13 @@ class RouteReads {
     returnValue?: ExprIR,
     /** The body may test `currentUser` and read it behind the test. */
     mayTest = false,
+    /** What its calls are counted by, ahead of the body. */
+    countedBy?: ExprIR,
   ): void {
     const tests = mayTest && this.knowsCallers;
+    if (tests ? untestedPrincipalReads(countedBy).length > 0 : readsUser(countedBy)) {
+      this.note(site);
+    }
     for (const read of workflowBodyReads(statements, this.ctx, [returnValue])) {
       this.rowFilters(read.aggName, read.ignoring);
     }
@@ -232,7 +237,7 @@ class RouteReads {
         else if (target) {
           const h = this.handlerNamed(target.name);
           if (h && this.once(h)) {
-            this.body(`handler '${h.name}'`, h.statements, h.returnValue, true);
+            this.body(`handler '${h.name}'`, h.statements, h.returnValue, true, h.rateLimit?.key);
           }
         }
         break;
@@ -273,7 +278,7 @@ class RouteReads {
     const wf = this.ctx.workflows.find((w) => w.name === workflow);
     for (const c of wf?.creates ?? []) {
       if (c.triggerKind === "command" && this.once(c)) {
-        this.body(`workflow '${workflow}'`, c.statements);
+        this.body(`workflow '${workflow}'`, c.statements, undefined, false, c.rateLimit?.key);
       }
     }
   }
@@ -286,7 +291,13 @@ class RouteReads {
     // operation rather than off a handler that restates it.
     const routed = handler && e.kind !== "gateProbe" ? this.handlerNamed(handler) : undefined;
     if (routed) {
-      this.body(`handler '${routed.name}'`, routed.statements, routed.returnValue, true);
+      this.body(
+        `handler '${routed.name}'`,
+        routed.statements,
+        routed.returnValue,
+        true,
+        routed.rateLimit?.key,
+      );
       // The door fills the record's omitted server defaults before dispatch.
       for (const p of routed.params) {
         const type = p.type;

@@ -8,6 +8,7 @@
 //   - `flag` raises a tenant event, whose listener writes a tenant's row: the event
 //     goes into the caller's own tenant, and into none for nobody.
 //   - `Hello` tests `currentUser` before it reads it.
+//   - `Limited` counts its calls by the caller, or by a name for nobody.
 //   - `Hook` binds the raw body, whose signature its handler would judge.
 //   - `GetPrivate` has no gate, so it needs sign-in and nothing more, and its path
 //     fits the public by-id read's pattern too.
@@ -56,6 +57,10 @@ system PublicRoutes {
       queryHandler TakeTraced(q: Traced): HelloAnswer requires true {
         return HelloAnswer { text: currentUser != null ? currentUser.id : q.trace }
       }
+      query Limited { name: string }
+      queryHandler TakeLimited(q: Limited): HelloAnswer requires true rateLimited(1, per: days(1), by: currentUser != null ? currentUser.id : q.name) {
+        return HelloAnswer { text: q.name }
+      }
       query Private { }
       queryHandler GetPrivate(q: Private): HelloAnswer { return HelloAnswer { text: "inside" } }
       query Part { part: string }
@@ -81,6 +86,7 @@ system PublicRoutes {
     route GET "/hello" -> Town.SayHello
     route POST "/hook" send Town.Hook { payload: raw body, source: header "X-Source" }
     route GET "/traced" send Town.Traced { trace: header "X-Trace" }
+    route GET "/limited" -> Town.TakeLimited
     route GET "/notices/private" -> Town.GetPrivate
     route GET "/me/{part}" -> Town.GetPart
   }

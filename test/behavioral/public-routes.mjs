@@ -136,6 +136,15 @@ export async function run() {
     const traced = await get("/api/traced", { ...ann, "x-trace": "t-1" });
     check("a route that binds another header still knows its caller", traced.body?.text === "ann", traced);
 
+    // ---- a counted route -------------------------------------------------------------
+    const limited = async (name, headers) => (await get("/api/limited?name=" + name, headers)).status;
+    const counted = [
+      await limited("x", {}), await limited("x", {}), await limited("y", {}), await limited("z", eve),
+      await limited("a", ann), await limited("b", ann),
+    ];
+    check("rate limit: nobody and a non-member are counted by the name they send, a member by their id",
+      counted.join() === "200,429,200,200,200,429", counted);
+
     // ---- caches -------------------------------------------------------------------
     const forNobody = await get(HELLO);
     const forAnn = await get(HELLO, ann);

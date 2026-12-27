@@ -1129,7 +1129,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "a handler that tests whether anybody is signed in (`currentUser != null`)",
     backend: (ctx) =>
       [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
-        .filter((h) => !h.extern && handlesVisitors(h))
+        .filter(handlesVisitors)
         .map((h) => ({
           what: `handler '${ctx.name}.${h.name}'`,
           source: `${ctx.name}/handler/${h.name}`,
