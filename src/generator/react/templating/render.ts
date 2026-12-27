@@ -20,6 +20,7 @@
 
 import type { BoundedContextIR, PageIR, ThemeIR } from "../../../ir/types/loom-ir.js";
 import type { LoadedPack } from "../../_packs/loader.js";
+import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
 import { unshadowPages } from "../walker/shadowing.js";
 import { prepareAppShellVM } from "./preparers/app-shell.js";
@@ -148,6 +149,7 @@ export function renderAppShell(
     uiPages,
     localeSwitchable,
     subframes?.routes ?? [],
+    !isBuiltinFrozenPack(pack.manifest?.name),
   );
   const app = pack.render("app-shell", {
     hasRealtimeHandlers,

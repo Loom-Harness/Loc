@@ -108,6 +108,7 @@ import {
   renderTenantModule,
   withTenantHeaders,
 } from "./org-switch.js";
+import { PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX } from "./page-per-path.js";
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
 import { REACT_REF_LABEL, REACT_REF_LABEL_PATH, REF_LABEL_MARKER } from "./ref-label-runtime.js";
@@ -728,6 +729,9 @@ export function generateReactFromContract(
       orgSwitch !== undefined,
     ),
   );
+  if (out.get("src/App.tsx")?.includes("pagePerPath(")) {
+    out.set(PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX);
+  }
   if (orgSwitch) {
     out.set(REACT_TENANT_LIB_PATH, renderTenantModule(orgSwitch));
     out.set(REACT_ORG_SWITCH_PATH, renderOrgSwitchModule(orgSwitch, i18nEnabled));

@@ -158,6 +158,14 @@
       "textProbe": "upload-time"
     },
     {
+      "name": "page-per-path-ui",
+      "ddd": "test/behavioral/page-per-path-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "page-per-path"
+    },
+    {
       "name": "frame-ui",
       "ddd": "test/behavioral/frame-ui.ddd",
       "api": false,

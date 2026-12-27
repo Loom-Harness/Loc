@@ -102,7 +102,7 @@ describe("route-level code splitting — React", () => {
     );
     for (const c of routed) {
       expect(app).toMatch(
-        new RegExp(`^const ${c} = React\\.lazy\\(\\(\\) => import\\("\\./pages/`, "m"),
+        new RegExp(`^const ${c} = (?:pagePerPath\\()?React\\.lazy\\(\\(\\) => import\\("\\./pages/`, "m"),
       );
     }
 
