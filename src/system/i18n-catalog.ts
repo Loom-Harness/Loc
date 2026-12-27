@@ -265,6 +265,7 @@ export function buildMessageCatalog(sys: EnrichedDeclaredSystemIR): Record<strin
         crashPanel: uiDrawsCrashPanel(sys, ui),
         readFailures: pickerLabelsFor(sys, ui) !== undefined,
         liveProblems: formats.has("tsx"),
+        errorTexts: pickerLabelsFor(sys, ui) !== undefined,
         fallbackLabels: formats.has("heex"),
         // Feliz's navbar and Flutter's app bar label an untitled page by name.
         pageNames: formats.has("flutter")

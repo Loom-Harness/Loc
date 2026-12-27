@@ -111,6 +111,9 @@ export interface FrontendContract {
     /** Declared `command` / `query` / `error` / `payload` records, plus any
      *  `response` record no aggregate claims, and the paged / union carriers. */
     records: ContractRecord[];
+    /** Every declared `error`, under each context that can answer it: a
+     *  root-level one is carried once in `records`, and answered by several. */
+    errors: { context: string; name: string }[];
     /** Every event an exposed context declares, and every event a UI
      *  notification subscribes to, each with the context that declares it. */
     events: ContractRecord[];
@@ -673,6 +676,12 @@ function buildFrontendContractIn(
     }
   }
 
+  const errors = contexts.flatMap((ctx) =>
+    ctx.payloads
+      .filter((p) => p.kind === "error" && !p.builtin && !p.synthesized)
+      .map((p) => ({ context: ctx.name, name: p.name })),
+  );
+
   const workflows: ContractWorkflow[] = [];
   const projections: ContractProjection[] = [];
   const foldedProjections: ContractProjection[] = [];
@@ -810,6 +819,7 @@ function buildFrontendContractIn(
       finds,
       responses,
       records,
+      errors,
       events,
       workflows,
       projections,

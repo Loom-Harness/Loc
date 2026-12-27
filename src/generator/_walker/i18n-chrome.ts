@@ -40,6 +40,8 @@ import type { PageNameCtx } from "../../ir/util/page-kind.js";
 import { menuMetaString } from "../../ir/util/page-menu.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import { walkExprDeep, walkExprStmtsDeep, walkStmtsDeep } from "../../ir/util/walk.js";
+import { errorVariantCode } from "../../ir/util/wire-policy.js";
+import { modelTextDefaultOfKey } from "../../util/model-text-key.js";
 import { humanize } from "../../util/naming.js";
 import { isDefaultNavPage } from "../_frontend/menu-emitter.js";
 import { sourceText } from "../_i18n/source-text.js";
@@ -139,6 +141,10 @@ export const CHROME_MESSAGES: Record<string, string> = {
   [chromeKey("emptyPage")]: "Empty page",
   // What an `InstanceView` shows when its read fails or answers nothing.
   [chromeKey("instanceLoadFailed")]: "Couldn't load this record.",
+  // What a screen reader says for a `Chart` without a `label:`; the holes are
+  // the labels of the two fields it plots.
+  [chromeKey("barChart")]: "Bar chart: {y} by {x}",
+  [chromeKey("lineChart")]: "Line chart: {y} by {x}",
   [chromeKey("instanceMissing")]: "No record matches that id.",
 };
 
@@ -451,6 +457,9 @@ export interface FormSentenceScope {
   /** The rendering frontend words the codes only live targets know, so
    *  {@link LIVE_WIRE_ERROR_MESSAGES} belongs in the catalog. */
   readonly liveProblems?: boolean;
+  /** The rendering frontend words a declared `error` by its own key, so the
+   *  text of every one the ui's contexts can answer belongs in the catalog. */
+  readonly errorTexts?: boolean;
   /** The rendering target emits {@link FALLBACK_LABEL_CHROME} placeholders. */
   readonly fallbackLabels?: boolean;
   /** The rendering frontend labels an untitled page by its name, so that page's
@@ -767,12 +776,14 @@ export const APP_SHELL_CHROME: Record<string, string> = {
   [chromeKey("routeLoading")]: "Loading",
 };
 
-/** The crash panel's chrome: the page that crashed shows the correlation id of
- *  this page load and a reload action.  Drawn by the reference shell only, so
+/** What the reference shell alone draws.  The crash panel shows the correlation
+ *  id of this page load and a reload action, and the notification area has a
+ *  name for screen readers.  Drawn by the reference shell only, so
  *  merged only for a ui that frontend renders (`FormSentenceScope.crashPanel`). */
 export const CRASH_PANEL_CHROME: Record<string, string> = {
   [chromeKey("reload")]: "Reload",
   [chromeKey("crashReference")]: "Reference",
+  [chromeKey("notifications")]: "Notifications",
 };
 
 /** What a failed read adds to the `unreachable` sentence: the button that asks
@@ -969,6 +980,11 @@ export function chromeMergedWhenEnabled(
   if (scope?.crashPanel) Object.assign(out, CRASH_PANEL_CHROME);
   if (scope?.readFailures) Object.assign(out, READ_FAILURE_CHROME);
   if (scope?.liveProblems) Object.assign(out, LIVE_WIRE_ERROR_MESSAGES);
+  if (scope?.errorTexts)
+    for (const e of scope.model.errors) {
+      const key = errorVariantCode(e.context, e.name);
+      out[key] = modelTextDefaultOfKey(key);
+    }
   if (ui && uiCalls(ui, (c) => c.name === "ProvenanceInfo")) Object.assign(out, PROVENANCE_CHROME);
   const namesFiles = (c: ExprIR & { kind: "call" }): boolean =>
     c.name === "InstanceView" || (c.name === "FileLink" && !c.argNames?.includes("label"));

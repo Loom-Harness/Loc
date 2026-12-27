@@ -9,6 +9,9 @@ const SORTED = [
    *  named anywhere in a context or a page: its reader and its operations'
    *  runtime effects render on the live targets only. */
   "aggregate:builtin@context",
+  /** `Chart { …, label: … }`: the chart's name for screen readers, in place of
+   *  the one made of its fields' labels. */
+  "arg:chartLabel@ui",
   /** `CreateForm { of: …, then: … }`: what the page does after a create,
    *  in place of opening the new record. */
   "arg:createFormThen@ui",

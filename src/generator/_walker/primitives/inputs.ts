@@ -12,6 +12,7 @@ import {
   registerI18nImport,
 } from "../i18n-emit.js";
 import { stateSetter } from "../js-target-helpers.js";
+import { selectOptionLabelExpr } from "../model-text-sites.js";
 import { isReferencePair } from "../reference-pair.js";
 import { renderPrimitive } from "../render-primitive.js";
 import { namedArgValue, positionalArgs } from "../shared/args.js";
@@ -276,6 +277,7 @@ export function emitSelectField(
     hasError: error !== undefined,
     ...inputErrorId(bind, error, ctx),
     optionsExpr,
+    ...(isReferencePair(ctx) ? { optionLabel: selectOptionLabelExpr(ctx, call, "__v") } : {}),
     // The picker's empty-state text (M-T1.11).  Renders into the PAGE, so the
     // `t` it resolves against goes on the page's import map — unlike the
     // DataGrid chrome, whose markup lands in a hoisted child file.

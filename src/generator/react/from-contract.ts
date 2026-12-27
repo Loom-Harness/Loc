@@ -319,6 +319,7 @@ export function generateReactFromContract(
     crashPanel: pack.manifest.crashPanel === true,
     readFailures: livePack,
     liveProblems: true,
+    errorTexts: livePack,
     menuPageNames: navPageNameFallbacks(ui, pageCtx),
   };
   const emitCtx = {
@@ -603,7 +604,10 @@ export function generateReactFromContract(
   const themeFonts = prepareThemeFonts(host.theme, pack.manifest.name);
   out.set(
     "src/main.tsx",
-    withFontImports(renderMain(pack, routerBasename, authUi, routeReads.length > 0), themeFonts),
+    withFontImports(
+      renderMain(pack, routerBasename, authUi, routeReads.length > 0, i18nEnabled),
+      themeFonts,
+    ),
   );
   // Explicit pages with non-conventional names need
   // to register their import + route in App.tsx so React Router
