@@ -198,7 +198,7 @@ describe("runtime kit census", () => {
     const model = (access: string) =>
       generateSystemFiles(`system S {
   subdomain M { context C has handlers {
-    valueObject Contact { city: string  phone: string ${access} }
+    valueObject Contact { city: string  ${access} phone: string }
     aggregate A has crud { contact: Contact }
   } }
   api A has routes(of: M)

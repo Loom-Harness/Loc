@@ -395,7 +395,7 @@ export function retypeField(
 interface PropSpans {
   prop: Property;
   cst: CstNode;
-  /** After the type + every flag modifier — where a flag or `= default` goes. */
+  /** After the type and its flags — where a flag or `= default` goes. */
   flags: number;
   /** After the default when present, else `flags` — where `check` goes. */
   afterDefault: number;
@@ -411,7 +411,6 @@ function propSpans(node: AstNode | null, index: number): PropSpans | null {
   if (!prop || !cst || !typeCst) return null;
   let flags = typeCst.end;
   const candidates = [
-    GrammarUtils.findNodeForProperty(cst, "access"),
     GrammarUtils.findNodeForProperty(cst, "provenanced"),
     prop.sensitivity?.$cstNode,
   ];
@@ -427,6 +426,14 @@ function eatLeadingSpace(source: string, offset: number): number {
   let start = offset;
   while (start > 0 && (source[start - 1] === " " || source[start - 1] === "\t")) start--;
   return start > 0 && source[start - 1] === "\n" ? offset : start;
+}
+
+/** The end of the space/tab run after `offset`: what goes with a word removed
+ *  from in front of the field's name. */
+function eatTrailingSpace(source: string, offset: number): number {
+  let end = offset;
+  while (source[end] === " " || source[end] === "\t") end++;
+  return end;
 }
 
 /** Normalise a caller's clause text: trimmed, or null when it means "remove".
@@ -550,7 +557,7 @@ export function setFieldAccess(
     if (access === null) {
       return ifParses(
         applyEdits(source, [
-          { offset: eatLeadingSpace(source, existing.offset), end: existing.end, newText: "" },
+          { offset: existing.offset, end: eatTrailingSpace(source, existing.end), newText: "" },
         ]),
       );
     }
@@ -560,7 +567,7 @@ export function setFieldAccess(
   }
   if (access === null) return source;
   return ifParses(
-    applyEdits(source, [{ offset: spans.flags, end: spans.flags, newText: ` ${access}` }]),
+    applyEdits(source, [{ offset: spans.cst.offset, end: spans.cst.offset, newText: `${access} ` }]),
   );
 }
 

@@ -1,10 +1,9 @@
 // Property-modifier editing for the visual builder's field inspector.
 //
 // The `Property` rule fixes ONE order for the clauses that carry expression
-// content — `TypeRef (flags)* ('=' default)? ('check' (name ':')? …)?
-// ('mask' 'unless' …)?` — and the flag group MUST precede the default (an
-// access keyword doubles as an identifier, so `x: int = 1 secret` is a parse
-// error).  Each mutator therefore splices at the anchor its own clause must
+// content — `access? name ':' TypeRef (flags)* ('=' default)?
+// ('check' (name ':')? …)? ('mask' 'unless' …)?` — and the flag group MUST
+// precede the default.  Each mutator therefore splices at the anchor its own clause must
 // follow, falling back to the previous anchor when that clause is absent; these
 // suites pin that the anchors compose in any application order and that nothing
 // outside the spliced span moves.
@@ -139,7 +138,7 @@ describe("field modifiers — default", () => {
     expect(modsOf(out as string, "total").default).toBeNull();
   });
 
-  it("lands after the flag group, never after it (the `x: int = 1 secret` parse error)", () => {
+  it("lands after the flag group, never after it", () => {
     const out = setFieldDefault(SRC, "aggregate", "Order", fieldIndex("ssn"), '"redacted"');
     expectHunk(
       SRC,
@@ -305,13 +304,13 @@ describe("field modifiers — mask unless", () => {
 });
 
 describe("field modifiers — access", () => {
-  it("adds an access keyword after the type", () => {
+  it("adds an access keyword in front of the name", () => {
     const out = setFieldAccess(SRC, "aggregate", "Order", fieldIndex("note"), "internal");
     expectHunk(SRC, out, ["      note: string"], ["      note: string internal"]);
     expectCommentsIntact(out);
   });
 
-  it("adds the keyword BEFORE an existing default", () => {
+  it("leaves an existing default where it is", () => {
     const out = setFieldAccess(SRC, "aggregate", "Order", fieldIndex("total"), "managed");
     expectHunk(SRC, out, ["      total: decimal = 0"], ["      total: decimal managed = 0"]);
     expect(modsOf(out as string, "total")).toMatchObject({ access: "managed", default: "0" });
@@ -450,7 +449,7 @@ describe("field modifiers — composition", () => {
     });
   });
 
-  it("the flag modifiers slot in ahead of an already-written default", () => {
+  it("the word goes in front and the tag ahead of an already-written default", () => {
     let src: string | null = SRC;
     src = setFieldDefault(src as string, "aggregate", "Order", fieldIndex("note"), '"n/a"');
     src = setFieldAccess(src as string, "aggregate", "Order", fieldIndex("note"), "immutable");
