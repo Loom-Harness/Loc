@@ -1,6 +1,6 @@
 {
   "kind": "byte-identical",
-  "why": "The shared schema names carry their own imports and the finalizer writes them (#8689); output unchanged (frozen-output lock).",
+  "why": "The workflow schemas import by use through the shared collector (#8689); output unchanged (frozen-output lock).",
   "reviewUntil": "2027-01-26",
-  "hash": "cb01ee3acde8f31d18b432561a511454acd3dd4daa56a99588bdcb4c1ea1fd85"
+  "hash": "6c8f8334dde658c23915192ca27d8b6d09926a47ff432685131e7de24edd6f79"
 }

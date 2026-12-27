@@ -12,6 +12,7 @@ import {
   workflowFormStateAliases,
 } from "../_frontend/workflows-module.js";
 import { zodForRequest, zodForResponse } from "../_frontend/zod-schemas.js";
+import { tsDeclSlot } from "../_imports/ts.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
 
 // ---------------------------------------------------------------------------
@@ -64,13 +65,8 @@ export function buildWorkflowsApiModule(
   lines.push(`import { ${factories.join(", ")} } from "@tanstack/svelte-query";`);
   lines.push(`import { api, pathSegment } from "./client";`);
   lines.push(schemaSlot("moneySchema"));
-  const { imports: schemaImports, locals: schemaLocals } = collectSchemaDeps(workflows, scope);
-  lines.push(...schemaImports);
-  lines.push("");
-  if (schemaLocals.length > 0) {
-    lines.push(...schemaLocals);
-    lines.push("");
-  }
+  const deps = collectSchemaDeps(workflows, scope);
+  lines.push(...deps.slots, "", tsDeclSlot(deps.decls, [""]));
 
   for (const wf of workflows) {
     if (!wf.params) {
@@ -104,7 +100,10 @@ export function buildWorkflowsApiModule(
     }
   }
 
-  return finalizeFrontendModule(narrowSegImport(lines.join("\n")), "src/lib/api/workflows.ts");
+  return finalizeFrontendModule(
+    narrowSegImport(deps.importing(lines.join("\n"))),
+    "src/lib/api/workflows.ts",
+  );
 }
 
 /** Read-only instance query hooks for an observable workflow
