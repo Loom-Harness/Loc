@@ -17,6 +17,7 @@
 
 import { claimShapes, UUID_PATTERN } from "../../../../generator/_auth/claim-decode.js";
 import { kitFile } from "../../../../generator/_kit/kit.js";
+import { NODE_FILES } from "../../../../generator/typescript/layout.js";
 import { referencedDeleteAnswer } from "../../../../ir/plan/referenced-delete.js";
 import type { TypeIR } from "../../../../ir/types/loom-ir.js";
 import {
@@ -73,7 +74,7 @@ export function renderNodeShell(input: SkeletonShellInput, pins: BackendPins): S
   out.set(SHELL_FILES.auth, authTs(input));
   out.set(SHELL_FILES.db, dbTs(input.schemaManifest));
   out.set(SHELL_FILES.http, httpTs());
-  out.set(SHELL_FILES.knownInput, kitFile("node", "platform/known-input.ts"));
+  out.set(SHELL_FILES.knownInput, kitFile("node", NODE_FILES.knownInput));
   out.set(SHELL_FILES.contract, contractTs(doc, ops));
   out.set(SHELL_FILES.routes, routesTs(input, ops));
   return { files: out, agentFiles: [SHELL_FILES.routes] };

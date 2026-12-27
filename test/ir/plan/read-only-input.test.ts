@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import { entrySurface } from "../../../src/ir/plan/entry-surface.js";
 import { readOnlyInputFields } from "../../../src/ir/plan/read-only-input.js";
 import { buildLoomModel } from "../../_helpers/index.js";
-import { withPlurals } from "../../_helpers/plurals.js";
 import { theSystem } from "../../_helpers/system-view.js";
 
 const MODEL = (policy: string, routes = "has routes(of: Sales)") => `
@@ -38,6 +37,7 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable d { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 auth: required }
 }
+language Domain { term Order { plural: Orders } term Signup { plural: Signups } }
 `;
 
 async function named(
@@ -46,7 +46,7 @@ async function named(
   taken: readonly string[],
   routes?: string,
 ): Promise<string[]> {
-  const loom = await buildLoomModel(withPlurals(MODEL(policy, routes)));
+  const loom = await buildLoomModel(MODEL(policy, routes));
   const sys = theSystem(loom);
   const contexts = sys.subdomains.flatMap((d) => d.contexts);
   const ctx = contexts.find((c) => c.name === "Orders")!;

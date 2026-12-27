@@ -9,7 +9,10 @@ import {
   type RouteConfig,
   type RouteHandler,
 } from "@hono/zod-openapi";
-import { type KnownBeside, refuseUnknown } from "./known-input";
+import {
+  type KnownBeside,
+  refuseUnknown,
+} from "./known-input";
 
 /** The methods of hono's context that write a response. */
 type Writes = "json" | "body" | "text" | "html" | "newResponse" | "redirect" | "render" | "notFound" | "res";

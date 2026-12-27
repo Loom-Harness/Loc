@@ -22,6 +22,8 @@ const DIR = "src/platform/hono/shared/skeleton-shell";
 const ALLOWED = new Set([
   "src/generator/_auth/claim-decode.ts",
   "src/generator/_kit/kit.ts",
+  // The table of project file names, for the kit file the shell copies.
+  "src/generator/typescript/layout.ts",
   "src/ir/plan/referenced-delete.ts",
   "src/ir/types/loom-ir.ts",
   "src/ir/util/wire-policy.ts",

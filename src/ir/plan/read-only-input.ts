@@ -3,7 +3,7 @@
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import type { BoundedContextIR, CommandHandlerIR, QueryHandlerIR } from "../types/loom-ir.js";
 import { handlerAction } from "../util/handler-action.js";
-import { wireMask } from "../util/mask-of.js";
+import { wireMaskable } from "../util/mask-of.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { admitsAnonymous } from "./anonymous-gates.js";
 import type { EntrySurface } from "./entry-surface.js";
@@ -43,7 +43,7 @@ export function readOnlyInputFields(
       (signedIn || e.principal === "anonymous"),
   );
   return responseWireFor(ctx.payloads, aggregate)
-    .filter((f) => !wireMask(f) && (read || f.name === "id" || f.name === ROW_VERSION_FIELD))
+    .filter((f) => !wireMaskable(f) && (read || f.name === "id" || f.name === ROW_VERSION_FIELD))
     .map((f) => f.name)
     .filter((name) => !taken.includes(name));
 }
