@@ -2252,8 +2252,6 @@ Unique:
 // place at every callable, as it sits before `from` on a ui `function` /
 // `component`.
 
-// Behind a field `internal` is that field's modifier, so an operation takes the
-// word only after a comma there (`internal-comma.ts`).
 fragment CallableLeadModifiers:
     (private?='private' | internal?='internal')?;
 

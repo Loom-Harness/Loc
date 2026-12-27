@@ -11,8 +11,8 @@ system InternalOperation {
 
       aggregate Order is optimisticallyConcurrent {
         code: string
-        status: Status immutable = Open
-        paidAt: string immutable = ""
+        immutable status: Status = Open
+        immutable paidAt: string = ""
         create(code: string)
         internal operation markPaid(at: string) requires currentUser.isSystem when status == Open {
           status := Paid

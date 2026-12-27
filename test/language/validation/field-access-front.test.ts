@@ -35,7 +35,7 @@ managed secret: int
 token: string
 immutable slug: string sensitive(pii) of this = "" check slug != ""`),
     );
-    expect(r.messages).not.toMatch(/Expecting/);
+    expect(r.messages).not.toMatch(/Expecting|Unexpected/);
     expect(r.fields).toEqual([
       "note",
       "internal internal",
@@ -66,13 +66,13 @@ immutable slug: string sensitive(pii) of this = "" check slug != ""`),
     twice: "internal secret note: string",
   }))
     it(`does not parse ${what}`, async () => {
-      expect((await read(model(member))).messages).toMatch(/Expecting/);
+      expect((await read(model(member))).messages).toMatch(/Expecting|Unexpected/);
     });
 
   it("on the line above its field is an error, not that field's word in silence", async () => {
     const r = await read(model(`note: string ${BEHIND}\ntotal: int = 0`));
     expect(r.codes).toEqual(["loom.field-access-line"]);
-    expect(r.messages).toContain("Write it in front of its field: 'internal total: …'");
+    expect(r.messages).toContain("Write 'internal total: …'");
   });
 
   it("prints first, with a long rule on a line of its own", async () => {

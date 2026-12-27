@@ -32,7 +32,7 @@ const shop = ({
   subdomain Sales { context Orders has handlers {
     aggregate Order is optimisticallyConcurrent has crud {
       code: string
-      paidAt: string immutable = ""
+      immutable paidAt: string = ""
       operation close() { }
       ${operation ?? 'internal operation markPaid(at: string) when paidAt == "" { paidAt := at }'}
     }
@@ -104,72 +104,34 @@ describe("an internal operation", () => {
     expect(limited[0]!.message).toContain("an internal operation");
   });
 
-  // `note: string` + `internal operation …`: line breaks carry no meaning, and
-  // the word is a field's modifier too.
-  describe("right after a field", () => {
-    const parsed = async (members: string) => {
-      const src = `system S { subdomain D { context C { aggregate A is optimisticallyConcurrent { ${members} } } } }`;
-      const { model, diagnostics } = await parseString(src);
-      const ops = [...AstUtils.streamAllContents(model)].filter(isOperation);
-      const fields = [...AstUtils.streamAllContents(model)].filter(isProperty);
+  it("needs no comma after a field, and stands on the operation's own line", async () => {
+    const found = async (members: string) => {
+      const { model, diagnostics } = await parseString(
+        `system S { subdomain D { context C { aggregate A is optimisticallyConcurrent { ${members} } } } }`,
+      );
       return {
-        model,
-        found: diagnostics.map((d) => String(d.code)).filter((c) => /comma/.test(c)),
-        messages: diagnostics.map((d) => String(d.message)).join("\n"),
-        internal: ops.map((o) => o.internal),
-        access: fields.filter((f) => f.name === "note").map((f) => f.access),
+        codes: diagnostics.filter((d) => d.severity === 1).map((d) => String(d.code)),
+        internal: [...AstUtils.streamAllContents(model)].filter(isOperation).map((o) => o.internal),
+        access: [...AstUtils.streamAllContents(model)]
+          .filter(isProperty)
+          .filter((p) => p.name === "note")
+          .map((p) => p.access),
       };
     };
-
-    for (const members of [
-      "note: string\n internal operation go() { }",
-      "note: string internal\n operation go() { }",
-      "note: string sensitive(pii)\n // why\n internal operation go() { }",
-      "note: string internal internal operation go() { }",
-    ]) {
-      it(`is an error without the comma: ${JSON.stringify(members)}`, async () => {
-        const r = await parsed(members);
-        expect(r.found).toEqual(["loom.operation-internal-comma"]);
-        expect(r.messages).toContain("internal operation go(…)' makes the operation internal");
-        expect(r.messages).toContain("internal, operation go(…)' hides the field");
-      });
-    }
-
-    it("belongs to the operation or to the field, as the comma says", async () => {
-      expect(await parsed("note: string, internal operation go() { }")).toMatchObject({
-        found: [],
-        internal: [true],
-        access: [undefined],
-      });
-      expect(await parsed("note: string internal, operation go() { }")).toMatchObject({
-        found: [],
-        internal: [false],
-        access: ["internal"],
-      });
+    expect(await found("note: string\n internal operation go() { }")).toEqual({
+      codes: [],
+      internal: [true],
+      access: [undefined],
     });
-
-    it("needs none after a default, a private operation or another member", async () => {
-      for (const members of [
-        'note: string = ""\n internal operation go() { }',
-        "note: string internal\n private operation go() { }",
-        "note: string\n derived n: string = note\n internal operation go() { }",
-        "note: string\n operation a() { }\n internal operation go() { }",
-      ])
-        expect((await parsed(members)).found, members).toEqual([]);
+    expect(await found("internal note: string\n operation go() { }")).toEqual({
+      codes: [],
+      internal: [false],
+      access: ["internal"],
     });
-
-    it("is no mixed-comma warning, and prints back with its comma", async () => {
-      for (const members of [
-        "a: string\n b: string,\n internal operation go() { }",
-        "a: string\n b: string internal,\n operation go() { }",
-      ]) {
-        const r = await parsed(members);
-        expect(r.found, members).toEqual([]);
-        const printed = printStructural(r.model.members[0]!);
-        expect(printed).toMatch(/b: string( internal)?,\n/);
-        expect(printStructural((await parseString(printed)).model.members[0]!)).toBe(printed);
-      }
-    });
+    const behind = "internal";
+    expect((await found(`note: string ${behind}\n operation go() { }`)).codes).toEqual([
+      "loom.field-access-line",
+    ]);
   });
 
   it("is refused on a `create`", async () => {

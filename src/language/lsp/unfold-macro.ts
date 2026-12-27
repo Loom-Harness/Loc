@@ -28,7 +28,6 @@
 // structural printer roundtrip guarantees from the print-roundtrip
 // test, the unfolded output re-parses to a working program.
 
-import type { AstNode } from "langium";
 import { AstUtils, type LangiumDocument } from "langium";
 import type { TextEdit } from "vscode-languageserver";
 import type { MacroDefinition, OriginToken } from "../../macros/api/define.js";
@@ -56,9 +55,8 @@ import {
   type Page,
   type Ui,
 } from "../generated/ast.js";
-import { commaDecides } from "../internal-comma.js";
 import { projectLanguage } from "../language-terms.js";
-import { atColumn, joinDecls, printMembers, printStructural } from "../print/index.js";
+import { atColumn, joinDecls, printStructural } from "../print/index.js";
 
 const DEST_PROP = "$destination" as const;
 /** The transient key the expander's `ExpandContext.sibling` sets; the unfold's
@@ -392,27 +390,6 @@ function buildInsertEdit(
   target: object,
   nodes: unknown[],
 ): TextEdit | undefined {
-  const edit = insertBeforeBrace(document, target, nodes);
-  // A hidden field right before an inserted operation needs the comma that ends
-  // it (`internal-comma.ts`).
-  const members = ("members" in target ? target.members : []) as readonly AstNode[];
-  const last = members.filter((m) => m.$cstNode).at(-1);
-  if (!edit || !last?.$cstNode || !commaDecides(last, nodes[0] as AstNode)) return edit;
-  const end = last.$cstNode.end;
-  const from = document.textDocument.offsetAt(edit.range.start);
-  const between = document.textDocument.getText().slice(end, from);
-  if (from < end || last.$cstNode.text.endsWith(",") || between.includes(",")) return edit;
-  return {
-    range: { start: document.textDocument.positionAt(end), end: edit.range.end },
-    newText: `,${between}${edit.newText}`,
-  };
-}
-
-function insertBeforeBrace(
-  document: LangiumDocument,
-  target: object,
-  nodes: unknown[],
-): TextEdit | undefined {
   const cst = (
     target as { $cstNode?: { range: { start: unknown; end: { line: number; character: number } } } }
   ).$cstNode;
@@ -462,7 +439,7 @@ function insertBeforeBrace(
   // `atColumn(memberIndent.length, …)` tells the printers where this text will
   // actually land, so the shared line-width budget accounts for the indent the
   // splice adds.  Without it a widget call measured at 95 columns lands at 105.
-  const parts = atColumn(memberIndent.length, () => printMembers(nodes as AstNode[]));
+  const parts = atColumn(memberIndent.length, () => nodes.map((n) => printStructural(n as never)));
   const printed = indent(joinDecls(parts), memberIndent);
   const firstIsMultiline = (parts[0] ?? "").includes("\n");
   if (!preBraceContent) {

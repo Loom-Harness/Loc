@@ -3,4 +3,4 @@
 export { addressOf, buildOutline, isAddressable } from "./outline.js";
 export { atColumn, printExpr, withColumn, withIndent } from "./print-expr.js";
 export { printStmt } from "./print-stmt.js";
-export { joinDecls, printMembers, printStructural } from "./print-structural.js";
+export { joinDecls, printStructural } from "./print-structural.js";

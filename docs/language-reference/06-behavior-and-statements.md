@@ -45,7 +45,6 @@ workflow settling {
 
 `has handlers` writes its command and handler like any other's, so it can be sent, and its gates are judged for whoever runs it. `has routes` writes no route and no permission query for it, and it is in neither the OpenAPI document nor the frontend contract. A hand-written route (`loom.route-send-record`), a page call (`loom.api-call-unknown-operation`) and an api test (`loom.e2e-unknown-operation`) that name it are errors. To expose one on purpose, write a `commandHandler` of your own that calls it, with its own `requires`, and route that. `internal` takes no `rateLimited`, since that counts requests. The frozen targets refuse it (`loom.target-frozen-unsupported`).
 
-Right after a field, `internal operation` needs a comma, because `internal` is a field's modifier too and line breaks carry no meaning. `note: string, internal operation markPaid()` makes the operation internal; `note: string internal, operation markPaid()` hides the field. Without the comma it is an error that shows both (`loom.operation-internal-comma`).
 
 ```ddd
 context Orders has handlers {

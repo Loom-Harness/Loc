@@ -54,7 +54,6 @@ import type {
   ValueObject,
   Workflow,
 } from "../generated/ast.js";
-import { commaDecides } from "../internal-comma.js";
 import { printExpr, withIndent } from "./print-expr.js";
 import { printStmt } from "./print-stmt.js";
 import { printTypeAtom, printTypeRef } from "./print-type.js";
@@ -127,14 +126,6 @@ function declBlock(header: string, items: Items): string {
   const printed = withIndent(items);
   if (printed.length === 0) return `${header} {}`;
   return `${header} {\n${indent(joinDecls(printed))}\n}`;
-}
-
-/** The members of a declaration, printed.  A comma follows a field where the
- *  word `internal` next to it would otherwise read two ways. */
-export function printMembers(members: readonly AstNode[]): string[] {
-  return members.map(
-    (m, i) => `${printStructural(m as never)}${commaDecides(m, members[i + 1]) ? "," : ""}`,
-  );
 }
 
 /** Like `block`, but the body items are comma-separated (enum values, event
@@ -850,7 +841,7 @@ function printAggregate(node: Aggregate): string {
   const persistedAs = node.persistedAs ? ` persistedAs: ${node.persistedAs}` : "";
   return declBlock(
     `${abstract}aggregate ${node.name}${ext}${persistedAs}${printLimits(node.limits)}${printHeader(node.header, appliedCapabilities(node))}`,
-    () => printMembers(node.members.filter((m) => !isAppliedCapability(m))),
+    () => node.members.filter((m) => !isAppliedCapability(m)).map(printStructural),
   );
 }
 
@@ -921,7 +912,7 @@ function printMacroArgValue(v: import("../generated/ast.js").MacroArgValue): str
 }
 
 function printEntityPart(node: EntityPart): string {
-  return declBlock(`entity ${node.name}`, () => printMembers(node.members));
+  return declBlock(`entity ${node.name}`, () => node.members.map(printStructural));
 }
 
 function printEventDecl(node: EventDecl): string {

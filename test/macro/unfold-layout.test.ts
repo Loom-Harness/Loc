@@ -89,29 +89,6 @@ async function allUnfolds(source: string, marker: string): Promise<Map<string, s
 }
 
 describe("unfold output layout", () => {
-  // The field's own `internal` would read as the inserted operation's.
-  it("ends a hidden last field with a comma before an inserted operation", async () => {
-    for (const close of ["\n    }", " }"]) {
-      const source = `system Demo {
-  subdomain Selling { context Sales {
-    aggregate Order is optimisticallyConcurrent has softDelete {
-      subject: string
-      cost: money internal${close}
-  } }
-}
-`;
-      const unfolded = [...(await allUnfolds(source, "softDelete"))].filter(([, t]) =>
-        /operation softDelete/.test(t),
-      );
-      expect(unfolded.length).toBeGreaterThan(0);
-      for (const [title, text] of unfolded) {
-        const codes = (await validate(text)).diagnostics.map((d) => String(d.code));
-        expect(codes, `${title}\n${text}`).not.toContain("loom.operation-internal-comma");
-        expect(codes, `${title}\n${text}`).not.toContain("loom.parse-error");
-      }
-    }
-  });
-
   it("leaves no trailing whitespace on any line", async () => {
     for (const [title, text] of await allUnfolds(SOURCE, "pages(")) {
       const offenders = text
@@ -162,7 +139,7 @@ describe("unfold output layout", () => {
 // the header line while every inserted member landed indented below it:
 //
 //     aggregate Order { subject: string
-//       createdAt: datetime managed
+//       managed createdAt: datetime
 //     }
 //
 // The insert now reflows a same-line block — existing content moves down to
