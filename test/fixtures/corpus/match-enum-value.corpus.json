@@ -1,9 +1,8 @@
 {
   "title": "`match` over an enum value — derived, function, operation, handler",
   "doc": "language",
-  "backends": [
-    "node"
-  ],
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
   "note": "The construct is newer than the freeze, so only node renders it. One handler's arms change the value the match looks at: the answer has to be that of the arm that ran.",
   "typing": {
     "ir-differs": {
