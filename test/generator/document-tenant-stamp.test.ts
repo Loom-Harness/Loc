@@ -45,7 +45,7 @@ describe("document onCreate stamps — node", () => {
     const repo = fileEndingWith(files, "/thing.repository.ts");
     expect(repo).toContain('import { stampInsertThing } from "../platform/audit-stamp";');
     expect(repo).toMatch(
-      /\.insert\(schema\.things\)\.values\(\{[^}]*data: thing\._applyInsertStamps\(stampInsertThing\(data, stampedBy\(this\.work\.caller\)\)\)/,
+      /\.insert\(schema\.things\)\.values\(\{[^}]*data: thing\._applyInsertStamps\(stampInsertThing\(data, stampedBy\(this\.#work\.caller\)\)\)/,
     );
     // `stampUpdate` STRIPS the create-only fields — right for a relational
     // partial `set`, catastrophic here where the whole blob is rewritten.

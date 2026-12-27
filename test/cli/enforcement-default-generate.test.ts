@@ -15,6 +15,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cli = path.resolve(here, "..", "..", "bin", "cli.js");
@@ -52,7 +53,7 @@ language Domain { term Ticket { plural: Tickets } }
 function generate(name: string, source: string): { status: number; out: string; dir: string } {
   const file = path.join(tmp, `${name}.ddd`);
   const dir = path.join(tmp, `${name}-out`);
-  fs.writeFileSync(file, source);
+  fs.writeFileSync(file, asRoot(source));
   try {
     const out = execFileSync("node", [cli, "generate", "system", file, "-o", dir], {
       encoding: "utf8",

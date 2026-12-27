@@ -51,6 +51,7 @@ const FEATURE_DOCS: readonly string[] = [
   "inheritance",
   "language",
   // The repository verbs' chapter: the event-stream read (`event-stream.ddd`).
+  "language-reference/03-domain-modeling",
   "language-reference/10-repositories-and-queries",
   // Table naming (`acronym-names.ddd`): one table name per declaration.
   "migrations",

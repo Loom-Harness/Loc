@@ -126,6 +126,7 @@ import {
   irNameOf,
   lowerAtom,
   lowerType,
+  matchedType,
   withLocal,
   writtenOf,
 } from "./lower-types.js";
@@ -682,7 +683,10 @@ function lowerArmResults(
   variants: readonly TypeIR[],
 ): { match: ExprIR; tags: ReturnTag[] } {
   const subject = lowerExpr(stmt.subject, env);
-  const subjectType = subject.kind === "ref" ? subject.type : passType(stmt.subject, env);
+  const subjectType = matchedType(
+    subject.kind === "ref" ? subject.type : passType(stmt.subject, env),
+    env,
+  );
   const absence =
     subjectType?.kind === "optional" ||
     (subject.kind === "ref" && env.locals.get(subject.name)?.absenceUnion === true);
@@ -1282,7 +1286,10 @@ function lowerWorkflowStatementInner(
     // `op-call` on that name — and the arm saves it at its own end, the
     // dirtiness rule `if-let`'s then-branch applies to its binder.
     const subject = lowerExpr(stmt.subject, env);
-    const subjectType = subject.kind === "ref" ? subject.type : passType(stmt.subject, env);
+    const subjectType = matchedType(
+      subject.kind === "ref" ? subject.type : passType(stmt.subject, env),
+      env,
+    );
     const absenceSubject =
       subjectType?.kind === "optional" ||
       (subject.kind === "ref" && env.locals.get(subject.name)?.absenceUnion === true);

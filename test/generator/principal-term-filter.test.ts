@@ -57,18 +57,18 @@ async function emitted(platform: string, pathRe: RegExp): Promise<string> {
 describe("capability filter principal terms render on every backend", () => {
   it("node / drizzle: a JS-decided constant sql`true` / sql`false`, by-id read included", async () => {
     const repo = await emitted("node", /\/ticket\.repository\.ts$/);
-    expect(repo).toContain('(userOf(this.work.caller).role === "agent" ? sql`true` : sql`false`)');
-    expect(repo).toContain('(userOf(this.work.caller).tier === "Gold" ? sql`true` : sql`false`)');
+    expect(repo).toContain('(userOf(this.#work.caller).role === "agent" ? sql`true` : sql`false`)');
+    expect(repo).toContain('(userOf(this.#work.caller).tier === "Gold" ? sql`true` : sql`false`)');
     expect(repo).toContain(
-      "(userOf(this.work.caller).customerId != null ? sql`true` : sql`false`)",
+      "(userOf(this.#work.caller).customerId != null ? sql`true` : sql`false`)",
     );
     // The by-id read carries the whole filter.
     expect(repo).toMatch(
-      /where\(and\(eq\(schema\.tickets\.id, id\), or\(or\(\(userOf\(this\.work\.caller\)\.role === "agent"/,
+      /where\(and\(eq\(schema\.tickets\.id, id\), or\(or\(\(userOf\(this\.#work\.caller\)\.role === "agent"/,
     );
     // A nullable claim behind the CALL-rooted accessor is narrowed explicitly
-    // (TS does not narrow `userOf(this.work.caller).x` across the ternary).
-    expect(repo).toContain("eq(schema.tickets.customer, userOf(this.work.caller).customerId!)");
+    // (TS does not narrow `userOf(this.#work.caller).x` across the ternary).
+    expect(repo).toContain("eq(schema.tickets.customer, userOf(this.#work.caller).customerId!)");
     // The terms live in the scope helper module, which imports what they render with.
     const scopes = await emitted("node", /\/read-scopes\.ts$/);
     expect(scopes).toMatch(/import \{[^}]*\bsql\b[^}]*\} from "drizzle-orm"/);

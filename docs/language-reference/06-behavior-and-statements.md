@@ -234,7 +234,7 @@ aggregate Order is optimisticallyConcurrent {
 }
 ```
 
-`requires` is written in the header of an `operation`, `create` or `destroy` (`operation addLine(...) requires isStaff { … }`), one clause per gate (`requires a requires b`), before `when`. A `requires` statement in an operation, `create` or `destroy` body is an error (`loom.requires-in-body`, with a quick fix that moves it into the header); in a handler or workflow body it is legal after a binding, where it gates on what the body loaded. A `precondition` may be named (`precondition inStock: …`), which keys its user-facing text (`<Ctx>.<Owner>.rule.<name>`); an unnamed one answers the generic message, never its source. A refused `when` names its predicate the same way — `operation 'confirm' is not allowed in the current state of Order (when status == Status.Draft).` — identically on all five backends. Evaluation order at the call site is **requires → when → body**, so a 403 wins over a 409 wins over a 422.
+`requires` is written in the header of an `operation`, `create` or `destroy` (`operation addLine(...) requires isStaff { … }`), one clause per gate (`requires a requires b`), before `when`. A `requires` statement in an operation, `create` or `destroy` body is an error (`loom.requires-in-body`, with a quick fix that moves it into the header); in a handler or workflow body it is legal after a binding, where it gates on what the body loaded. A `precondition` may be named (`precondition inStock: …`), which keys its user-facing text (`<Ctx>.<Agg>.<action>.rule.<name>` in an aggregate action or a workflow's named `create`, `<Ctx>.<Owner>.rule.<name>` elsewhere); an unnamed one answers the generic message, never its source. A refused `when` names its predicate the same way — `operation 'confirm' is not allowed in the current state of Order (when status == Status.Draft).` — identically on all five backends. Evaluation order at the call site is **requires → when → body**, so a 403 wins over a 409 wins over a 422.
 
 **Where each gate runs.** `when` is a property of the **domain method**: every backend emits the predicate as the first line of the generated operation, so every caller evaluates it (the route, a workflow step, a handler). The **leading run of `requires`** is deliberately *hoisted* out of the entity to the calling handler (`src/ir/util/op-gates.ts`), because authorization needs a principal the domain layer does not carry. The hoisted gate, one level up on each backend:
 
@@ -332,7 +332,7 @@ public stampOrg(): void {
 }
 ```
 
-The region must not change the path. A write to it, or to a prefix of it (`addr := …` changes `addr.city`), blocks narrowing. So does an operation call when the path is aggregate state, because the operation can assign the field; a param, a `let` and a `currentUser` claim cannot change under a call. A `requires` does not narrow: it is checked at the route, before the aggregate method runs.
+The region must not change the path before the use. A write to it, or to a prefix of it (`addr := …` changes `addr.city`), blocks narrowing after it; the value it assigns is read first, so `if addr != null { addr := addr with { city: c } }` is fine. In a loop, a write anywhere in the loop blocks. So does an operation call when the path is aggregate state, because the operation can assign the field; a param, a `let` and a `currentUser` claim cannot change under a call. A `requires` does not narrow: it is checked at the route, before the aggregate method runs.
 
 ### A parameterless operation needs no request body
 
@@ -359,7 +359,7 @@ async def confirm_appointment(id: …, body: Annotated[ConfirmAppointmentRequest
 
 ### `when` also auto-exposes `GET /{id}/can_<op>`
 
-A `when`-gated operation gets a free, side-effect-free companion route returning `{ allowed }` so a UI can enable/disable the action without invoking it (the canCommand pattern), on all five backends (`can_confirmOrder` / `CanConfirmQuery` / `canConfirm` / `can_confirm_order` / `can_confirm_order/1`). This permission query exists only when none of the operation's gates reads a parameter: a `requires` over a parameter has no answer before the arguments exist, so such an operation has no companion, its button stays enabled, and its submit answers 403 or 409 itself. Under `has handlers` the companion is the scaffolded `can<Op><Agg>` handler, which `routes` routes at the same path ([Macros](22-macros.md#scaffold-family--application--transport)). That companion route takes **no arguments**, so a `when` predicate may only read the aggregate's own state — referencing an operation parameter is `loom.when-references-op-param`. Move an argument-aware check into a `precondition` in the body, or express it as `from <Criterion>(args)`.
+A `when`-gated operation gets a free, side-effect-free companion route returning `{ allowed }` so a UI can enable/disable the action without invoking it (the canCommand pattern), on all five backends (`can_confirmOrder` / `CanConfirmQuery` / `canConfirm` / `can_confirm_order` / `can_confirm_order/1`). This permission query exists only when none of the operation's gates reads a parameter: a `requires` over a parameter has no answer before the arguments exist, so such an operation has no companion, its button stays enabled, and its submit answers 403 or 409 itself. On `node` the same holds for a gate that looks up other rows (`when exists Badge as b where …`): the query answers from the row alone. Under `has handlers` the companion is the scaffolded `can<Op><Agg>` handler, which `routes` routes at the same path ([Macros](22-macros.md#scaffold-family--application--transport)). That companion route takes **no arguments**, so a `when` predicate may only read the aggregate's own state — referencing an operation parameter is `loom.when-references-op-param`. Move an argument-aware check into a `precondition` in the body, or express it as `from <Criterion>(args)`.
 
 For `operation confirm() when status == Status.Draft`:
 
@@ -506,7 +506,20 @@ loom.unused-let: 'let maybe' in commandHandler Touch is never read.  Read it, or
 
 ## Assignment — `:=`, `+=`, `-=`
 
-`target := Expr` is scalar assignment; `target += Expr` / `target -= Expr` are collection append / remove (`add` / `remove` in the IR). The target is an `LValue` — a bare field name or a dotted path (`draft.zip`), optionally rooted with an explicit `this.` (`this.name`, `this.draft.zip`). Assigning to a `derived` member is an error (`Cannot assign to derived property …`). A numeric/decimal literal flowing into a `money` target is elaborated to the precise money constructor at lowering (`subtotal := 0.50` → `money("0.50")`).
+`target := Expr` is scalar assignment; `target += Expr` / `target -= Expr` are collection append / remove (`add` / `remove` in the IR). The target is an `LValue` — a field name, optionally rooted with an explicit `this.` (`this.name`). Assigning to a `derived` member is an error (`Cannot assign to derived property …`). A numeric/decimal literal flowing into a `money` target is elaborated to the precise money constructor at lowering (`subtotal := 0.50` → `money("0.50")`).
+
+**A path does not go into a value object or a part.** A value object is immutable, so writing one of its fields or lists is refused (`loom.assign-into-value-object`). Replace the value, and its invariants run:
+
+```ddd
+operation move(street: string, t: string) {
+  addr.street := street                                          // error: loom.assign-into-value-object
+  addr := addr with { street: street, tags: addr.tags + t }      // the new value
+}
+```
+
+[`with { … }`](05-expressions.md#copy-with-changes--x-with---) keeps every field it does not name.
+
+Writing a field of a contained part is refused too (`loom.assign-into-part-unsupported`), in an operation and in an `apply`. `bill := Bill { … }` replaces the part, and the new part has a new id. In a ui, `addr.zip := v` on a page's `state` stays legal: it renders as a replacement.
 
 **An assignment always writes the member.** Every backend emits `name := …` as a write to the aggregate's own field (`this._name = …`), so a bare head that names a member is type-checked against that member — even when a parameter or `let` of the same name shadows it on the right-hand side:
 
@@ -640,7 +653,7 @@ static create(input: { patient: string }): Appointment {
 }
 
 private _createBody(patient: string): void {
-  if (!([...patient].length >= 2)) throw new DomainError("Patient name length", "Scheduling.Appointment.rule.patientNameLength", "/patient");
+  if (!([...patient].length >= 2)) throw new DomainError("Patient name length", "Scheduling.Appointment.create.rule.patientNameLength", "/patient");
   this._events.push({ type: "AppointmentRequested", appointment: this._id, patient: patient });
 }
 ```
@@ -650,7 +663,7 @@ private _createBody(patient: string): void {
 def create_appointment(attrs) do
   with {:ok, appointment} <- Ecto.Changeset.apply_action(AppointmentChangeset.base_changeset(AppointmentChangeset.take_create_attrs(attrs)), :insert),
        patient = appointment.patient,
-       :ok <- ensure(length(String.to_charlist(patient)) >= 2, {:precondition_failed, %{detail: "Patient name length", code: "Scheduling.Appointment.rule.patientNameLength", pointer: "/patient"}}) do
+       :ok <- ensure(length(String.to_charlist(patient)) >= 2, {:precondition_failed, %{detail: "Patient name length", code: "Scheduling.Appointment.create.rule.patientNameLength", pointer: "/patient"}}) do
     case AppointmentRepository.insert(attrs) do
       {:ok, appointment} ->
         event = %Scheduling.Events.AppointmentRequested{appointment: appointment.id, patient: patient}
@@ -1007,7 +1020,7 @@ commandHandler DrainAll(cmd: DrainAll): bool or Refused {
 ```ts
 // node — ledger/dispatch.ts
 await db.transaction(async (tx) => {
-  const accounts = new AccountRepository(tx, deferredEvents);
+  const accounts = new AccountRepository(work);
   const rows = await accounts.findNamed(cmd.prefix, { offset: 0, limit: 10 });
   for (const a of rows) {
     if (a.bal < 5) {

@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { asRoot, asRoots } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // `ddd diff` — one test per classification rule, run through the real CLI:
@@ -45,7 +46,7 @@ afterEach(() => {
 function project(files: Record<string, string>): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-diff-"));
   tmpDirs.push(dir);
-  for (const [rel, content] of Object.entries(files)) {
+  for (const [rel, content] of Object.entries(asRoots(files))) {
     fs.writeFileSync(path.join(dir, rel), content);
   }
   return dir;
@@ -315,7 +316,10 @@ describe("ddd diff — baselines", SPAWNING, () => {
     expect(run(["migrate", "add", "initial", "app.ddd"], dir).status).toBe(0);
     expect(run(["diff", "app.ddd"], dir).status).toBe(0);
 
-    fs.writeFileSync(path.join(dir, "app.ddd"), model(BASE_FIELDS.replace("  note: string?", "")));
+    fs.writeFileSync(
+      path.join(dir, "app.ddd"),
+      asRoot(model(BASE_FIELDS.replace("  note: string?", ""))),
+    );
     const r = run(["diff", "app.ddd", "--json"], dir);
     const report = JSON.parse(r.stdout) as Report;
     expect(report.baseline.kind).toBe("chain");
