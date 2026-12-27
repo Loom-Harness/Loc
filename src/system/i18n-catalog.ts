@@ -1,5 +1,11 @@
 import { navPageNameFallbacksFor } from "../generator/_frontend/menu-emitter.js";
-import { sourceText } from "../generator/_i18n/source-text.js";
+import {
+  RULE_NOT_MET,
+  RULE_NOT_MET_KEY,
+  ruleNotMet,
+  withLiveRuleTexts,
+} from "../generator/_i18n/rule-text.js";
+import { sourceOverrideKeys, sourceText } from "../generator/_i18n/source-text.js";
 import { collectWireValidationMessages } from "../generator/_i18n/validation-catalog.js";
 import { loadPack, resolvePackDir } from "../generator/_packs/loader-fs.js";
 import { packChromeCatalog } from "../generator/_packs/pack-chrome.js";
@@ -22,7 +28,7 @@ import {
   packFormatForBuiltin,
   parseBuiltinDesignRef,
 } from "../util/builtin-formats.js";
-import { isModelTextKey, SYSTEM_TEXT_NS } from "../util/model-text-key.js";
+import { isModelTextKey, modelTextDefaultOfKey, SYSTEM_TEXT_NS } from "../util/model-text-key.js";
 
 // ---------------------------------------------------------------------------
 // `<system>/contracts/messages.<source>.json` artifact (M-T1.11, i18n.md).
@@ -229,8 +235,52 @@ export function untranslatedTexts(
     );
 }
 
+/** Whether a live target serves or shows the system's rule texts. */
+function hasLiveRuleTexts(sys: EnrichedDeclaredSystemIR): boolean {
+  return (
+    sys.deployables.some((d) => {
+      const facts = factsFor(d.platform);
+      return !!facts && !facts.frozen && facts.defaultUiFramework === undefined;
+    }) || sys.uis.some((ui) => pickerLabelsFor(sys, ui) !== undefined)
+  );
+}
+
+/** The rules without a message of their own: key → the rule's name. */
+function rulesByName(sys: EnrichedDeclaredSystemIR): Map<string, string> {
+  const reworded = new Set(sourceOverrideKeys());
+  return new Map(
+    sys.subdomains
+      .flatMap((sub) => collectWireValidationMessages(sub.contexts))
+      .filter(({ code }) => !reworded.has(code))
+      .map(({ code }) => [code, modelTextDefaultOfKey(code)]),
+  );
+}
+
+/** `translations`, with the text of every rule that has no message of its own and
+ *  no translation: the locale's `chrome.ruleNotMet` over the rule's name. */
+export function withRuleTranslations(
+  sys: EnrichedDeclaredSystemIR,
+  translations: ReadonlyMap<string, Record<string, string>> | undefined,
+): ReadonlyMap<string, Record<string, string>> | undefined {
+  if (!translations || !hasLiveRuleTexts(sys)) return translations;
+  const rules = rulesByName(sys);
+  return new Map(
+    [...translations].map(([locale, texts]) => {
+      const sentence = texts[RULE_NOT_MET_KEY];
+      if (sentence === undefined) return [locale, texts];
+      const out = { ...texts };
+      for (const [key, name] of rules) out[key] ??= ruleNotMet(sentence, name);
+      return [locale, out];
+    }),
+  );
+}
+
 /** Build the flat, key-sorted `{ key: message }` catalog for a system. */
 export function buildMessageCatalog(sys: EnrichedDeclaredSystemIR): Record<string, string> {
+  return withLiveRuleTexts(hasLiveRuleTexts(sys), () => messageCatalog(sys));
+}
+
+function messageCatalog(sys: EnrichedDeclaredSystemIR): Record<string, string> {
   const byKey = new Map<string, string>();
   for (const ui of sys.uis) {
     for (const { key, message } of collectUiMessages(renderedUi(sys, ui))) {
@@ -294,6 +344,7 @@ export function buildMessageCatalog(sys: EnrichedDeclaredSystemIR): Record<strin
   for (const sub of sys.subdomains) {
     for (const { code, text } of collectWireValidationMessages(sub.contexts)) byKey.set(code, text);
   }
+  if (hasLiveRuleTexts(sys) && rulesByName(sys).size > 0) byKey.set(RULE_NOT_MET_KEY, RULE_NOT_MET);
   // A gateway's app labels: authored text the gateway serves, translated like
   // the validation messages whether or not any ui carries a string.
   for (const { key, message } of gatewayAppMessages(sys)) byKey.set(key, message);
