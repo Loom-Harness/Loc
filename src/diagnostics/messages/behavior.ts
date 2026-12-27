@@ -25,7 +25,6 @@ export const segments = [
   "loop",
   "if",
   "iflet",
-  "for",
   "bare",
   "unhandled",
   "method",
@@ -200,13 +199,6 @@ export const messages = {
     `The condition of 'if' must be 'bool', got '${p.actual}'.${misfitBranch(p.branch)} Compare the value: 'count > 0', 'name != ""'.`,
   "loom.if-let-placement": (p: { owner: unknown }) =>
     `'if let' binds the optional result of a repository read and branches on its presence; only a workflow body ('create' / 'on') or a top-level 'commandHandler' / 'queryHandler' lowers it. This one is in ${p.owner}, which has no such lowering — do the optional read in a workflow or handler and pass the resolved value in. This is a permanent placement rule, not a missing feature.`,
-  "loom.for-placement": (p: { owner: unknown }) =>
-    `A 'for' stands in an aggregate's operation or 'apply', where it walks a list the body holds ('for l in lines { … }'), and in a workflow ('create' / 'on') or a top-level 'commandHandler' / 'queryHandler', where it walks the rows of a read ('for o in <Aggregate>.all(<Criterion>(…))'). This one is in ${p.owner}. Move the loop to one of those; a check over a list is one expression ('lines.all(l => l.qty > 0)').`,
-  "loom.for-not-list": (p: { list: unknown; type: unknown }) =>
-    `A 'for' walks a list, and '${p.list}' is '${p.type}'.`,
-  "loom.for-changes-list": (p: { loop: unknown; list: unknown; how: unknown }) =>
-    `The loop over '${p.loop}' walks '${p.list}' and changes it on the way: its body ${p.how}. ` +
-    `Change the list after the loop ('${p.list} := ${p.list}.where(x => …)'), or walk a list made from it ('for ${p.loop} in ${p.list}.where(x => …)').`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts

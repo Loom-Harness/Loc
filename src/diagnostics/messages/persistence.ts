@@ -514,6 +514,9 @@ export const messages = {
     `at \`GET /${p.segment}\`, or \`let r = ${p.base}.get(<id>)  return r\`, routed, if at all, ` +
     `at \`GET /${p.segment}/{id}\`.  Filters, further statements, other routes and other bodies ` +
     `are not served: read a subtype there.`,
+  "loom.repository-unknown#builtin": (p: { receiver: unknown; member: unknown; agg: unknown }) =>
+    `'${p.receiver}.${p.member}(…)': the built-in '${p.agg}' is read by its own name.  Write ` +
+    `\`${p.agg}.${p.member}(…)\`.`,
   "loom.repository-unknown#aggregate": (p: { receiver: unknown; verb: unknown }) =>
     `'${p.receiver}.${p.verb}(…)' cannot read '${p.receiver}': it has no rows of its own to ` +
     `read (an abstract aggregate is read through its subtypes).`,

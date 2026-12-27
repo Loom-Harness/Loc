@@ -42,6 +42,11 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Logger",
     "ProblemParams",
     "RequestContext",
+    // Skeleton form C's shell (`src/http.ts`): it declares no domain type, only
+    // the contract's records.
+    "Refused",
+    // The partner rows (`platform/auth/middleware.ts`): the module binds no model name.
+    "PartnerRows",
     // Where a `work` sends its events (`platform/delivery.ts`): binds no model name.
     "Dispatcher",
     // The kit's refusal of a late store call (`platform/work.ts`) binds none either.

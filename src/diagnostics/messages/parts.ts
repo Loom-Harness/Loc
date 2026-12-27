@@ -1,4 +1,5 @@
-// The `parts` family of the diagnostic-message catalog: entity parts and containment.
+// The `parts` family of the diagnostic-message catalog: entity parts, containment, and writes
+// to and loops over what an aggregate holds.
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -10,7 +11,7 @@ import { type Branched, type MessageEntry, misfitBranch } from "./_shared.js";
 type Unset = { owner: unknown; name: unknown; part: unknown };
 
 /** The code first-segments this family owns. */
-export const segments = ["entity", "containment", "part", "assign"] as const;
+export const segments = ["entity", "containment", "part", "assign", "for"] as const;
 
 /** A write into the value object or part `holder`; `whole` is the assignment that replaces it. */
 export interface Into {
@@ -117,4 +118,11 @@ export const messages = {
     `Replace it, and its invariants run on the new value: \`${p.whole}\`.`,
   "loom.assign-type-mismatch": (p: Record<"actual" | "expected", unknown> & Branched) =>
     `Cannot assign '${p.actual}' to '${p.expected}'.${misfitBranch(p.branch)}`,
+  "loom.for-placement": (p: { owner: unknown }) =>
+    `A 'for' stands in an aggregate's operation or 'apply', where it walks a list the body holds ('for l in lines { … }'), and in a workflow ('create' / 'on') or a top-level 'commandHandler' / 'queryHandler', where it walks the rows of a read ('for o in <Aggregate>.all(<Criterion>(…))'). This one is in ${p.owner}. Move the loop to one of those; a check over a list is one expression ('lines.all(l => l.qty > 0)').`,
+  "loom.for-not-list": (p: { list: unknown; type: unknown }) =>
+    `A 'for' walks a list, and '${p.list}' is '${p.type}'.`,
+  "loom.for-changes-list": (p: { loop: unknown; list: unknown; how: unknown }) =>
+    `The loop over '${p.loop}' walks '${p.list}' and changes it on the way: its body ${p.how}. ` +
+    `Change the list after the loop ('${p.list} := ${p.list}.where(x => …)'), or walk a list made from it ('for ${p.loop} in ${p.list}.where(x => …)').`,
 } satisfies Record<string, MessageEntry>;

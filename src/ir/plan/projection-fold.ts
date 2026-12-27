@@ -27,6 +27,7 @@ import type {
 } from "../types/loom-ir.js";
 import { isMaterializedProjection } from "../types/loom-ir.js";
 import { loweredProjectionOn } from "../types/lowered.js";
+import { sumOperand } from "../util/sum-operand.js";
 import { isServerSourcedDefault } from "./server-default.js";
 
 /** One step of a fold, against the row (`this`). */
@@ -78,13 +79,25 @@ function foldStep(st: StmtIR, p: ProjectionIR, h: ProjectionOnIR): FoldStep {
       const field = lastSegment(st.target.segments);
       return st.collection
         ? { kind: "append", field, value: st.value, elementType: st.elementType }
-        : { kind: "accumulate", field, op: "+", value: st.value, type: st.elementType };
+        : {
+            kind: "accumulate",
+            field,
+            op: "+",
+            value: sumOperand(st.value, "+"),
+            type: st.elementType,
+          };
     }
     case "remove": {
       const field = lastSegment(st.target.segments);
       return st.collection
         ? { kind: "remove-all", field, value: st.value, elementType: st.elementType }
-        : { kind: "accumulate", field, op: "-", value: st.value, type: st.elementType };
+        : {
+            kind: "accumulate",
+            field,
+            op: "-",
+            value: sumOperand(st.value, "-"),
+            type: st.elementType,
+          };
     }
     case "expression":
     case "return":

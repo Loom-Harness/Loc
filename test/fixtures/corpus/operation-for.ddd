@@ -42,11 +42,11 @@ system OperationFor {
               if p.label == "a" { p.hot := true }
             }
           }
-          for c in this.courses { c.servings := c.servings + n }
+          for c in this.courses { c.servings += n }
         }
         operation count() {
           seats := 0
-          for c in courses.where(x => x.servings > 1) { seats := seats + c.servings }
+          for c in courses.where(x => x.servings > 1) { seats += c.servings }
         }
         operation tagAll(more: string[]) {
           for t in more {
@@ -80,7 +80,7 @@ system OperationFor {
         }
         operation top(color: string) {
           for c in cups {
-            c.ml := c.ml + 1
+            c.ml += 1
             for l in c.lids { l.color := color }
           }
         }
@@ -114,7 +114,7 @@ system OperationFor {
         }
         apply(e: Topped) {
           for r in rows {
-            if r.qty > 1 { r.qty := r.qty + e.by }
+            if r.qty > 1 { r.qty += e.by }
           }
         }
       }

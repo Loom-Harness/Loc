@@ -17,4 +17,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.assign-to-id": "06-behavior-and-statements.md#assignment-----",
   "loom.assign-through-local": "06-behavior-and-statements.md#assignment-----",
   "loom.assign-type-mismatch": "06-behavior-and-statements.md#assignment-----",
+  "loom.for-placement": "06-behavior-and-statements.md#for--a-loop-over-a-list",
+  "loom.for-not-list": "06-behavior-and-statements.md#for--a-loop-over-a-list",
+  "loom.for-changes-list": "06-behavior-and-statements.md#for--a-loop-over-a-list",
 };

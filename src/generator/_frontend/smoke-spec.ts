@@ -5,6 +5,40 @@
 import type { UiIR } from "../../ir/types/loom-ir.js";
 import { type PageNameCtx, pageEmitName } from "../../ir/util/page-kind.js";
 
+/** The spec's own helper of a suite that watches the calls of a page.  Only an
+ *  answer of the backend itself counts (its errors are JSON): a preview server
+ *  with no backend behind it answers a page of its own.  A 403 may be right for
+ *  the user of the suite, and an open event stream never ends. */
+const FAILED_CALLS = `
+/** Reads the api calls of the page that were refused as signed out or failed,
+ *  once none is under way. */
+function failedCalls(page: Page): () => Promise<string[]> {
+  const failed: string[] = [];
+  let open = 0;
+  const counts = (r: Request) =>
+    r.resourceType() !== "eventsource" && /\\/api\\/(?!auth\\/)/.test(new URL(r.url()).pathname);
+  page.on("request", (r) => {
+    if (counts(r)) open += 1;
+  });
+  page.on("requestfailed", (r) => {
+    if (counts(r)) open -= 1;
+  });
+  page.on("requestfinished", (r) => {
+    if (counts(r)) open -= 1;
+  });
+  page.on("response", (r) => {
+    const refused = r.status() === 401 || r.status() >= 500;
+    const own = (r.headers()["content-type"] ?? "").includes("json");
+    if (refused && own && counts(r.request()))
+      failed.push(\`\${r.status()} \${r.request().method()} \${new URL(r.url()).pathname}\`);
+  });
+  return async () => {
+    await expect.poll(() => open).toBe(0);
+    return failed;
+  };
+}
+`;
+
 /** Auto-generated minimal Playwright smoke: every param-less page this
  *  ui declares navigates and loads.  Driven by route (not by importing
  *  the page objects) so it stays correct regardless of how the ui's
@@ -38,7 +72,14 @@ import { type PageNameCtx, pageEmitName } from "../../ir/util/page-kind.js";
  *  loader — so without more, each case would pass on the Sign in screen.  Each
  *  case then also asserts the app's own session probe (`…/auth/me`) answered a
  *  principal, which holds only when the saved session reached the backend. */
-export function smokeSpec(ui: UiIR, nameCtx: PageNameCtx, signIn = false): string {
+export function smokeSpec(
+  ui: UiIR,
+  nameCtx: PageNameCtx,
+  signIn = false,
+  /** Each case also fails on an api call of its page that the backend refused as
+   *  signed out or failed on: the error is on the page, not in the boundary. */
+  watchesCalls = false,
+): string {
   const session = signIn
     ? {
         before:
@@ -49,6 +90,15 @@ export function smokeSpec(ui: UiIR, nameCtx: PageNameCtx, signIn = false): strin
           "  expect(await (await me).json()).not.toBeNull();\n",
       }
     : { before: "", after: "" };
+  const calls = watchesCalls
+    ? {
+        helper: FAILED_CALLS,
+        before: "  const failed = failedCalls(page);\n",
+        after:
+          "  // The backend answered every call of the page.\n" +
+          "  expect(await failed()).toEqual([]);\n",
+      }
+    : { helper: "", before: "", after: "" };
   // Auto-generated minimal Playwright smoke: every param-less page this
   // ui declares navigates and loads.  Driven by route (not by importing
   // the page objects) so it stays correct regardless of how the ui's
@@ -74,6 +124,7 @@ export function smokeSpec(ui: UiIR, nameCtx: PageNameCtx, signIn = false): strin
       // scaffold's role-scoped page name (`List`) — stable + unique.
       `test(${JSON.stringify(`${pageEmitName(page, nameCtx)} loads`)}, async ({ page }) => {\n` +
         session.before +
+        calls.before +
         `  await page.goto(${JSON.stringify(route)});\n` +
         session.after +
         `  await expect(page).toHaveURL(new RegExp(${JSON.stringify(routeRe)}));\n` +
@@ -81,6 +132,7 @@ export function smokeSpec(ui: UiIR, nameCtx: PageNameCtx, signIn = false): strin
         `  await expect(page.getByTestId("route-loading")).toHaveCount(0);\n` +
         `  // The app mounted rather than crashing into its root error boundary.\n` +
         `  await expect(page.getByTestId("app-error")).toHaveCount(0);\n` +
+        calls.after +
         `});`,
     );
   }
@@ -91,17 +143,19 @@ export function smokeSpec(ui: UiIR, nameCtx: PageNameCtx, signIn = false): strin
     cases.push(
       `test("app root loads", async ({ page }) => {\n` +
         session.before +
+        calls.before +
         `  await page.goto("/");\n` +
         session.after +
         `  await expect(page.locator("body")).toBeVisible();\n` +
         `  await expect(page.getByTestId("route-loading")).toHaveCount(0);\n` +
         `  await expect(page.getByTestId("app-error")).toHaveCount(0);\n` +
+        calls.after +
         `});`,
     );
   }
   return `// Auto-generated smoke spec.
-import { test, expect } from "./fixtures";
-
+${watchesCalls ? 'import type { Page, Request } from "@playwright/test";\n' : ""}import { test, expect } from "./fixtures";
+${calls.helper}
 ${cases.join("\n\n")}
 `;
 }

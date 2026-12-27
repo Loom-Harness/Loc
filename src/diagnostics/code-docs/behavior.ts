@@ -47,9 +47,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.function-block-impure": "07-invariants-derived-functions.md#function--a-pure-helper",
   "loom.when-references-op-param":
     "06-behavior-and-statements.md#when-also-auto-exposes-get-idcan_op",
-  "loom.for-placement": "06-behavior-and-statements.md#for--a-loop-over-a-list",
-  "loom.for-not-list": "06-behavior-and-statements.md#for--a-loop-over-a-list",
-  "loom.for-changes-list": "06-behavior-and-statements.md#for--a-loop-over-a-list",
   "loom.if-not-bool": "06-behavior-and-statements.md#if--the-boolean-branch",
   "loom.if-let-placement": "06-behavior-and-statements.md#if-let--workflow-bodies-only",
   "loom.unmapped-error-status":

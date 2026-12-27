@@ -407,13 +407,7 @@ export function saveMethod(
   // is loaded first (null for a new row), the observers run after the write
   // and before the outbox record, and what they emit joins the pending events.
   const observe = saveObserveLines(agg, ctx);
-  const then = [
-    ...observe.inTx,
-    ...(crossOrg
-      ? [`      await work.run(async (tx) => {`, crossOrgSaveCheck("        ", "tx"), `      });`]
-      : []),
-    raise,
-  ];
+  const then = [...observe.inTx, ...(crossOrg ? [crossOrgSaveCheck("      ")] : []), raise];
   return lines(
     saveSig,
     ...attach,
