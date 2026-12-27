@@ -1,4 +1,4 @@
-import { unionMembers } from "../../../generator/_payload/union-wire.js";
+import { type UnionMemberField, unionMembers } from "../../../generator/_payload/union-wire.js";
 import type { SourceMapSubRegion } from "../../../generator/_trace/sourcemap.js";
 import {
   isTenantScopedStream,
@@ -391,11 +391,21 @@ export function renderOperationReturnType(
     if (m.shape === "none") return `{ type: "none" }`;
     if (m.shape === "scalar") return `{ type: "${m.tag}"; value: ${typeText(m.type)} }`;
     const body = m.fields
-      .map((f) => `${f.name}: ${f.isId ? "string" : typeText(f.type)}`)
+      .map((f) => `${f.name}: ${f.isId ? "string" : unionFieldType(f, typeText)}`)
       .join("; ");
     return `{ type: "${m.tag}"${body ? `; ${body}` : ""} }`;
   });
   return `(${members.join(" | ")})`;
+}
+
+/** The type of one field of a union arm.  A contained part is typed as the
+ *  aggregate's getter answers it: a list is read-only, a single part that may be
+ *  absent is null. */
+function unionFieldType(f: UnionMemberField, typeText: (t: TypeIR) => string): string {
+  const part = (t: TypeIR): boolean => t.kind === "entity" && t.declKind === "part";
+  const text = typeText(f.type);
+  if (f.type.kind === "array" && part(f.type.element)) return `readonly ${text}`;
+  return part(f.type) && f.optional ? `${text} | null` : text;
 }
 
 function renderEntity(
