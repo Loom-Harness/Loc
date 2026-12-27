@@ -1,0 +1,7 @@
+apiName
+inheritanceLayouts
+isolationLevel
+readonly
+schema
+shapes
+tablePrefix

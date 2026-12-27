@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { announcementPlan } from "../../../src/ir/plan/after-save.js";
 import { outsideEffects } from "../../../src/ir/plan/outside-effects.js";
 import { type SaveStep, saveSteps, writesTogether } from "../../../src/ir/plan/save-order.js";
+import { LIVE_SAVES } from "../../../src/ir/plan/workflow-parent-saves.js";
 import type { EnrichedBoundedContextIR } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 
@@ -89,7 +90,7 @@ const spelled = (s: SaveStep) =>
 /** The steps of the saves at the end of the handler `name`. */
 const endSteps = (name: string) => {
   const { statements, savesAtExit } = handler(name);
-  const plan = announcementPlan(statements, savesAtExit);
+  const plan = announcementPlan(statements, savesAtExit, LIVE_SAVES);
   const placed = savesAtExit.map((save) => ({ save, at: plan.atEnd(statements, save.name)! }));
   return saveSteps(placed, ctx.aggregates).map(spelled);
 };

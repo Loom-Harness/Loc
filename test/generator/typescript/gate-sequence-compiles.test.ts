@@ -48,7 +48,7 @@ function typeErrors(lines: string[]): string[] {
 class ForbiddenError extends Error {}
 type Role = "agent" | "manager";
 declare function given(): { role: Role; team: string | null; isSystem?: boolean };
-export function handler(secret: string | null, patch: { secret?: string | null }): void {
+export function handler(secret: string | null, patch: { secret?: string | null }, sentSecret?: boolean): void {
   const currentUser = given();
   const work = { caller: { user: currentUser } };
 ${lines.join("\n")}

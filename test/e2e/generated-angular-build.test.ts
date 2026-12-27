@@ -136,7 +136,7 @@ const SCAFFOLD: Case = {
                 Table {
                   Column { "Code", c => c },
                   Column { "Lower", c => c.toLower() },
-                  rows: codes, keyExpr: "idx",
+                  rows: codes, key: c => c,
                   page: codesPage, pageSize: 2, testid: "orders-codes"
                 }
               },
@@ -144,7 +144,7 @@ const SCAFFOLD: Case = {
               Table {
                 Column { "Code", o => o.code, sortable: true },
                 Column { "Total", o => o.total, sortable: true },
-                rows: [OrderRow(first, 30), OrderRow(second, 10), OrderRow(third, 20)], keyExpr: "idx",
+                rows: [OrderRow(first, 30), OrderRow(second, 10), OrderRow(third, 20)], key: o => o.code,
                 sortKey: sortKey, sortDir: sortDir, filter: q,
                 page: pageNum, pageSize: 2, testid: "orders-list"
               },

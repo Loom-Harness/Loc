@@ -101,6 +101,8 @@ loom.operator-operand-mismatch @ 05-expressions.md#temporal-arithmetic--duration
 nothing to write @ 05-expressions.md#parsing-text <= Parsing is strict:
 loom.match-no-else @ 05-expressions.md#ternary--match <= A `match { cond => value }` without `else` is an error, also when the result may be absent (write `else => null`) and also when the conditions happen to cover every case (write the last one as `else`).
 loom.match-non-exhaustive @ 05-expressions.md#ternary--match <= A `match` on a union that misses a variant and has no `else` is an error; one that covers every variant needs no `else`.
+nothing to write @ 16-ui-walker-primitives.md#match-in-markup--the-ternaryblock-split <= Around page elements a `match { cond => … }` without `else` is legal and shows nothing: its conditions are no closed list, so there is no missing case to name, and showing nothing is a page's usual answer.
+loom.match-non-exhaustive @ 05-expressions.md#ternary--match <= A `match` on a union has that list, so there a missing variant is an error in page markup too.
 loom.match-non-exhaustive @ 05-expressions.md#ternary--match <= A value that no arm names is an error in all three, unless there is an `else`: the values are a closed list, so the compiler can name the one that is missing.
 loom.match-unknown-variant loom.match-duplicate-variant @ 05-expressions.md#ternary--match <= A second arm for a value, a name the enum does not have and a `null` arm on a value that is never absent are errors.
 nothing to write @ 05-expressions.md#parsing-text <= `ParseError` is a built-in record with `input`, `expected` and `reason`;
