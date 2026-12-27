@@ -65,6 +65,8 @@ export const anchors: Readonly<Record<string, string>> = {
     "16-ui-walker-primitives.md#a-text-slot-renders-a-scalar-not-a-value-object",
   "loom.create-param-not-a-field":
     "06-behavior-and-statements.md#create--destroy--lifecycle-actions",
+  "loom.create-param-overwritten":
+    "06-behavior-and-statements.md#create--destroy--lifecycle-actions",
   "loom.create-param-required-omitted":
     "06-behavior-and-statements.md#create--destroy--lifecycle-actions",
   "loom.aggregate-test-context": "18-testing.md#test---an-in-process-unit-test",

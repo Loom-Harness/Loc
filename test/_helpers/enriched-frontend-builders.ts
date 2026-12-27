@@ -130,9 +130,12 @@ export function frontendAggregateOf(
   finds: readonly ClientFind[] = [],
 ): FrontendAggregate {
   const union = unionSurface(agg, ctx);
+  const createFields = createRequestFields(ctx.payloads, agg).map(field);
+  // A create parameter that sets no field is on the request too.
+  const named = [...union.types, ...createFields.map((f) => f.type)];
   const used = collectUsedTypes(
     agg,
-    { finds: [...finds, { params: union.types.map((type) => ({ type })) }] },
+    { finds: [...finds, { params: named.map((type) => ({ type })) }] },
     ctx,
   );
   const pool = valueObjectPool(ctx);
@@ -149,7 +152,7 @@ export function frontendAggregateOf(
     name: agg.name,
     scope: ctx,
     restCreate: emitsRestCreate(agg),
-    createFields: createRequestFields(ctx.payloads, agg).map(field),
+    createFields,
     createChoices: wordChoices(createWireInvariants(ctx.payloads, agg)),
     operations: agg.operations
       .filter((o) => o.visibility === "public")

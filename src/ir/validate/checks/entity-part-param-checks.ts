@@ -25,11 +25,10 @@
 //   * PUBLIC actions only.  A `private` operation is never routed — it emits
 //     the domain method and no request record at all — so it has no wire
 //     boundary to break.
-//   * `operations` and `destroys`, NOT `creates`.  A declared create's
-//     parameter list is not the request contract: the create input is derived
-//     from the aggregate's FIELDS, and a containment field there already emits
-//     `<Part>Response` correctly.  (That create/parameter-list divergence is
-//     its own finding, owned by #2861.)
+//   * A `create`'s input-only parameters too: its body reads them, and builds
+//     the parts from a value object the same way an operation does.  A
+//     parameter that sets a field follows the field, whose `<Part>Response`
+//     the create input emits correctly.
 //   * Entity PARTS only, matched by name against the aggregate's own parts.  A
 //     `payload` / `command` / `query` also lowers to an `entity` TypeIR, and
 //     #2886 emits wire types for those — they need no ruling and must not be
@@ -39,6 +38,7 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import type { BoundedContextIR, OperationIR, TypeIR } from "../../types/loom-ir.js";
 import { macroNameOf } from "../../types/origin.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -63,7 +63,11 @@ export function validateEntityPartParams(ctx: BoundedContextIR, diags: LoomDiagn
   for (const agg of ctx.aggregates) {
     const partNames = new Set(agg.parts.map((p) => p.name));
     if (partNames.size === 0) continue;
-    const actions: OperationIR[] = [...(agg.operations ?? []), ...(agg.destroys ?? [])];
+    const actions: OperationIR[] = [
+      ...(agg.creates ?? []).map((c) => ({ ...c, params: inputOnlyCreateParams(agg) })),
+      ...(agg.operations ?? []),
+      ...(agg.destroys ?? []),
+    ];
     for (const op of actions) {
       if (op.visibility !== "public") continue;
       for (const param of op.params) {

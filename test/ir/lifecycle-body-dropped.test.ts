@@ -1,26 +1,20 @@
-// What a state-based canonical `create` / `destroy` body renders, and the
-// named error for everything it does not.
+// Which statements of a canonical `create` / `destroy` body run.
 //
-// Rendered: a `requires` (every backend evaluates a lifecycle gate at its own
-// chokepoint and denies with 403), and in a CREATE also its `precondition`s,
-// `emit`s and `let`s (`createBodyStatements`, src/ir/util/op-gates.ts), run
-// against the constructed instance.  None of those may be reported as dropped
-// — the emitted code would be unreachable from any valid source.  Everything
-// else (a destroy's `precondition` / `emit`, a create's computed `assign`, a
-// `+=`, a call) still never reaches an emitter, and a named error beats a
-// silent drop.  What a gate may READ is enforced separately
-// (`loom.lifecycle-guard-unreadable`), and an EVENT-SOURCED lifecycle guard is
-// refused outright (`loom.target-unsupported#lifecycle-guard-event-sourced`) because it would
-// render into a domain `_init` with no principal in scope.
-//
-// The negative cases matter as much as the positive ones.  A diagnostic that
-// fires where nothing is lost trains readers to ignore it — which is how the
-// original silence got established — so the two idioms whose effect the emitted
-// create ALREADY reproduces are pinned as explicitly allowed.
+// A `create` body runs whole on the new row (`createBodyStatements`,
+// src/ir/util/op-gates.ts).  An assignment that restates what the factory has
+// stored is left out, and `createBodyWrites` tells a body that changes the row
+// from one that only checks and announces.  A `destroy` body renders its
+// `requires` gate and nothing else, and the rest is a named error rather than
+// a statement that silently does not run.  What a gate may READ is enforced
+// separately (`loom.lifecycle-guard-unreadable`), and an EVENT-SOURCED
+// lifecycle guard is refused outright
+// (`loom.target-unsupported#lifecycle-guard-event-sourced`).
 
 import { describe, expect, it } from "vitest";
+import { createBodyStatements, createBodyWrites } from "../../src/ir/util/op-gates.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { enrichedAggregates } from "../_helpers/ir.js";
 
 const CODE = "loom.lifecycle-body-dropped";
 
@@ -77,6 +71,19 @@ async function codesForWithAuth(agg: string): Promise<string[]> {
   const diags = validateLoomModel(await buildLoomModel(wrapWithAuth(agg)));
   return diags.filter((d) => d.severity === "error").map((d) => d.code ?? "");
 }
+
+/** The kinds of the create body's statements that run, and of those that write. */
+async function createBody(agg: string): Promise<{ runs: string[]; writes: string[] }> {
+  const loom = await buildLoomModel(wrap(agg));
+  expect(validateLoomModel(loom).map((d) => d.code)).not.toContain(CODE);
+  const order = enrichedAggregates(loom).find((a) => a.name === "Order")!;
+  return {
+    runs: createBodyStatements(order).map((s) => s.kind),
+    writes: createBodyWrites(order).map((s) => s.kind),
+  };
+}
+
+const NOTHING = { runs: [], writes: [] };
 
 describe("validator — the lifecycle body no backend renders", () => {
   it("ACCEPTS a `requires` in a state-based create — the gate is emitted now", async () => {
@@ -153,8 +160,8 @@ describe("validator — the lifecycle body no backend renders", () => {
     expect(codes.filter((c) => c === CODE).length).toBe(2);
   });
 
-  it("still rejects a computed assignment in a create", async () => {
-    const codes = await codesFor(`
+  it("runs a computed assignment in a create", async () => {
+    const body = await createBody(`
       aggregate Order {
         code: string
         note: string = "none"
@@ -162,7 +169,7 @@ describe("validator — the lifecycle body no backend renders", () => {
           note := code
         }
       }`);
-    expect(codes.filter((c) => c === CODE).length).toBe(1);
+    expect(body).toEqual({ runs: ["assign"], writes: ["assign"] });
   });
 
   it("refuses an EVENT-SOURCED lifecycle guard by its own name", async () => {
@@ -182,12 +189,8 @@ describe("validator — the lifecycle body no backend renders", () => {
     expect(codes).toContain("loom.target-unsupported");
   });
 
-  it("rejects a literal default written in the body with no matching field default", async () => {
-    // The live case: `status := "New"` reads like a server-set default and is
-    // silently promoted to a REQUIRED client field.  `test/fixtures/corpus/
-    // audit-history.ddd` shipped this way, and its own e2e had to send
-    // `status: 0` to compensate.
-    const codes = await codesFor(`
+  it("runs an assignment to a required field the parameters leave out", async () => {
+    const body = await createBody(`
       aggregate Order {
         code: string
         status: string
@@ -196,11 +199,11 @@ describe("validator — the lifecycle body no backend renders", () => {
           status := "New"
         }
       }`);
-    expect(codes).toContain(CODE);
+    expect(body.runs).toEqual(["assign"]);
   });
 
-  it("allows `field := <same-named param>` — the input already supplies it", async () => {
-    const codes = await codesFor(`
+  it("leaves out `field := <same-named param>` — the input already supplies it", async () => {
+    const body = await createBody(`
       aggregate Order {
         code: string
         status: string
@@ -209,13 +212,23 @@ describe("validator — the lifecycle body no backend renders", () => {
           status := status
         }
       }`);
-    expect(codes).not.toContain(CODE);
+    expect(body).toEqual(NOTHING);
   });
 
-  it("allows a literal that matches the FIELD's declared default", async () => {
-    // `status: string = "New"` reaches the wire schema as
-    // `z.string().default("New")`, so restating it in the body changes nothing.
-    const codes = await codesFor(`
+  it("runs it after a statement that changed the row", async () => {
+    const body = await createBody(`
+      aggregate Order {
+        code: string
+        create(code: string) {
+          if code == "a" { code := "x" }
+          code := code
+        }
+      }`);
+    expect(body.runs).toEqual(["if", "assign"]);
+  });
+
+  it("leaves out a literal that matches the FIELD's declared default", async () => {
+    const body = await createBody(`
       aggregate Order {
         code: string
         status: string = "New"
@@ -224,7 +237,7 @@ describe("validator — the lifecycle body no backend renders", () => {
           status := "New"
         }
       }`);
-    expect(codes).not.toContain(CODE);
+    expect(body).toEqual(NOTHING);
   });
 
   it("exempts an event-sourced create — that path IS rendered", async () => {
@@ -242,13 +255,9 @@ describe("validator — the lifecycle body no backend renders", () => {
     expect(codes).not.toContain(CODE);
   });
 
-  // ── cases an adversarial review of this check surfaced ───────────────────
-  // Each of these SILENTLY PASSED (or falsely fired) in the first version.
-
-  it("does not exempt a `let` that merely SHADOWS the field name", async () => {
-    // The exemption is `field := <same-named PARAM>`.  Matching on the name
-    // alone let a computed local through — the exact drop the check exists for.
-    const codes = await codesFor(`
+  it("runs an assignment from a `let` that merely SHADOWS the field name", async () => {
+    // Only a PARAM of the field's name restates the input.
+    const body = await createBody(`
       aggregate Order {
         code: string
         total: int
@@ -258,26 +267,35 @@ describe("validator — the lifecycle body no backend renders", () => {
           total := total
         }
       }`);
-    expect(codes).toContain(CODE);
+    expect(body).toEqual({ runs: ["let", "assign"], writes: ["assign"] });
   });
 
-  it("reports a collection mutation, which fell through the reason table", async () => {
-    // `add`/`remove`/`call`/`expression`/`variant-match` all reported NOTHING
-    // while being just as dropped as an `emit`.  The table is an exhaustive
-    // switch now, so a new StmtIR kind is a compile error instead.
+  it("runs a collection mutation in a create, and a call in a branch", async () => {
+    const body = await createBody(`
+      aggregate Order {
+        code: string
+        tags: string[]
+        create(code: string, tag: string) {
+          code := code
+          tags += tag
+          if tag == "x" { note(tag) }
+        }
+        private operation note(t: string) { tags += t }
+      }`);
+    expect(body.writes).toEqual(["add", "if"]);
+  });
+
+  it("reports every statement of a destroy body but its gate", async () => {
     const codes = await codesFor(`
       aggregate Order {
         code: string
         tags: string[]
-        create(code: string, tag: string) { code := code  tags += tag }
+        destroy() { code := "x"  tags += "y"  if code == "x" { code := "z" } }
       }`);
-    expect(codes.filter((c) => c === CODE).length).toBe(1);
+    expect(codes.filter((c) => c === CODE).length).toBe(3);
   });
 
-  it("exempts an ENUM / VO / differently-spelled numeric default restated in the body", async () => {
-    // The first version compared literal `value` strings, so it FALSELY FIRED
-    // on every default that isn't a bare int/string literal — including the
-    // enum spelling this check's own fixtures were rewritten into.
+  it("leaves out an ENUM / VO / differently-spelled numeric default restated in the body", async () => {
     for (const agg of [
       `aggregate Order {
         code: string
@@ -295,18 +313,17 @@ describe("validator — the lifecycle body no backend renders", () => {
         create(code: string) { code := code  total := Cost { amount: 0, currency: "USD" } }
       }`,
     ]) {
-      expect(await codesFor(agg), agg).not.toContain(CODE);
+      expect(await createBody(agg), agg).toEqual(NOTHING);
     }
   });
 
-  it("still fires when the body value DIFFERS from the field default", async () => {
-    // The guard against the exemption above swallowing real drops.
-    const codes = await codesFor(`
+  it("runs an assignment whose value DIFFERS from the field default", async () => {
+    const body = await createBody(`
       aggregate Order {
         code: string
         total: int = 0
         create(code: string) { code := code  total := 7 }
       }`);
-    expect(codes).toContain(CODE);
+    expect(body.runs).toEqual(["assign"]);
   });
 });

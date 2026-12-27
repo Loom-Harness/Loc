@@ -12,6 +12,7 @@ import {
   hasCreate,
   isRequiredCreateInput,
 } from "../../../ir/enrich/wire-projection.js";
+import { createBodyCallsOperation } from "../../../ir/plan/create-body.js";
 import { aggregateImportedFields } from "../../../ir/plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
 import { invariantBreakIsDefect } from "../../../ir/plan/invariant-answer.js";
@@ -43,6 +44,7 @@ import {
   createBodyParams,
   createBodyStatements,
   createBodyUsesCurrentUser,
+  createBodyWrites,
   operationBody,
   operationBodyUsesCurrentUser,
 } from "../../../ir/util/op-gates.js";
@@ -143,6 +145,10 @@ interface EntityShape {
    *  input beside `createInputs`, never stored. */
   inputOnlyParams: ParamIR[];
   createBody: StmtIR[];
+  /** True when the create body changes the row (`createBodyWrites`). */
+  createBodyWrites: boolean;
+  /** True when the create body calls an operation of the aggregate. */
+  createBodyCalls: boolean;
   /** True when the create body reads `currentUser`: the factory and the
    *  private body method then take a trailing `currentUser` argument, as an
    *  operation method does. */
@@ -256,6 +262,8 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
     createParams: createBodyParams(a),
     inputOnlyParams: inputOnlyCreateParams(a),
     createBody: createBodyStatements(a),
+    createBodyWrites: createBodyWrites(a).length > 0,
+    createBodyCalls: createBodyCallsOperation(a),
     createUsesUser: createBodyUsesCurrentUser(a),
     contains: a.contains,
     // A field, containment or callable called `inspect` takes the name: the synthesized
@@ -297,6 +305,8 @@ function partShape(p: EntityPartIR, root: AggregateIR): EntityShape {
     createParams: [],
     inputOnlyParams: [],
     createBody: [],
+    createBodyWrites: false,
+    createBodyCalls: false,
     createUsesUser: false,
     contains: p.contains,
     derived: p.derived,
@@ -456,7 +466,8 @@ function renderEntity(
   // (the append-only history buffer drained by the route handler) is
   // emitted only where domain logic actually writes a provenanced field.
   const provFields = emitProvenance ? e.fields.filter((f) => f.provenanced) : [];
-  const hasOwnProvWrite = emitProvenance && e.operations.some(opHasProvSite);
+  const hasOwnProvWrite =
+    emitProvenance && [...e.operations, { statements: e.createBody }].some(opHasProvSite);
 
   // A NESTED part (contained by a sibling, not the root) has no parent id at
   // construction — its FK is stamped from tree position on save — so `parentId`
@@ -1027,8 +1038,7 @@ function renderEntity(
     // `null` against a non-nullable `Date`/`number` is the bug.  The .NET
     // backend sidesteps this by leaving such fields at their property
     // default; Hono's state object has to name every field, so it seeds one.
-    if (f.optional) return "null";
-    return serverInitSeedExpr(f.type);
+    return placeholderInit(f);
   };
   // The create body sees each param as the value its field was seeded with,
   // so an omitted optional input is `null` (or its default) there too, never
@@ -1134,15 +1144,24 @@ function renderEntity(
   // non-constructible aggregate exposes no factory; it is reconstructed
   // only via `_create` (repository hydration).  Suppressed for event-sourced
   // aggregates, which use the event-sourced factory above.
-  // The private method the factory runs the create body through — named clear
-  // of every `_<field>` backing slot, like the invariant helper.
-  const createBodyName = (() => {
-    if (e.createBody.length === 0) return undefined;
+  /** `base`, clear of every `_<field>` backing slot, like the invariant helper. */
+  const clearOfFields = (base: string): string => {
     const taken = new Set(e.fields.map((f) => tsBackingSlot(f.name)));
-    let name = "_createBody";
+    let name = base;
     while (taken.has(name)) name += "_";
     return name;
+  };
+  // The private method the factory runs the create body through.
+  const createBodyName = (() => {
+    if (e.createBody.length === 0) return undefined;
+    return clearOfFields("_createBody");
   })();
+  // An operation the create body calls judges the invariants at its own end,
+  // before the row is whole; this slot holds that check back until the body is
+  // done.  Only a body that calls one needs it.
+  const buildingSlot =
+    e.invariants.length > 0 && e.createBodyCalls ? clearOfFields("_building") : undefined;
+  if (buildingSlot) fieldDecls.push(`  private ${buildingSlot} = false;`);
   const importedInputType =
     importable.size === 0
       ? []
@@ -1198,11 +1217,14 @@ function renderEntity(
           ...initLines,
           ...provFields.map((f) => `      ${tsProvSibling(f.name)}: null,`),
           ...e.contains.map((c) => `      ${c.name}: ${c.collection ? "[]" : "null"},`),
-          "    });",
+          // A body that changes the row makes it whole: its invariants are
+          // judged once, after the body.
+          e.createBodyWrites ? "    }, true);" : "    });",
           ...keepImported,
           // The create body (`createBodyStatements`) runs against the
           // constructed instance, exactly like an operation body: params as
           // locals, unlisted fields already at their declared defaults.
+          ...(buildingSlot ? [`    inst.${buildingSlot} = true;`] : []),
           ...(createBodyName
             ? [
                 `    inst.${createBodyName}(${[
@@ -1210,6 +1232,10 @@ function renderEntity(
                   ...(e.createUsesUser ? ["currentUser"] : []),
                 ].join(", ")});`,
               ]
+            : []),
+          ...(buildingSlot ? [`    inst.${buildingSlot} = false;`] : []),
+          ...(e.createBodyWrites
+            ? [`    inst.${assertName}(${emitTrace ? '"create"' : ""});`]
             : []),
           ...(bindInstance ? ["    return inst;"] : []),
           "  }",
@@ -1448,6 +1474,7 @@ function renderEntity(
     emitTrace
       ? `  private ${assertName}(__op: string): void {`
       : `  private ${assertName}(): void {`,
+    ...(buildingSlot ? [`    if (this.${buildingSlot}) return;`] : []),
     ...invariants,
     "  }",
     "",

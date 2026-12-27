@@ -1,0 +1,110 @@
+// A `create` body runs on the new row like an operation body: it assigns fields
+// the parameters do not name, adds parts, and may take a parameter that is no
+// field.  The invariants are judged once, when the body is done.
+system CreateBodyBuilds {
+  subdomain Sales {
+    context Ordering has handlers {
+      enum Speed { Standard, Express }
+
+      valueObject LineInput {
+        product: string
+        units: int
+      }
+
+      aggregate Order {
+        buyer: string
+        reference: string immutable
+        speed: Speed
+        total: money
+        contains lines: Line[]
+
+        entity Line {
+          product: string
+          units: int
+        }
+
+        derived lineCount: int = lines.count
+        invariant hasLines: lines.count > 0
+
+        // Called by the create while the order has no line yet: only the end of the
+        // create judges `hasLines`.
+        private operation surcharge(by: money) { total := total + by }
+        operation expedite() { speed := Express }
+
+        // `buyer` sets its field; `first`, `gift` and `rush` are read by the body.
+        // `reference`, `speed` and `total` are required and set here.
+        create(buyer: string, first: LineInput?, gift: string?, rush: bool) {
+          precondition buyerNeedsTwo: buyer.length >= 2
+          reference := "R-" + buyer
+          total := money("2.50")
+          if rush {
+            expedite()
+            surcharge(money("5.00"))
+          } else {
+            speed := Standard
+          }
+          match first {
+            LineInput l => { lines += Line { product: l.product, units: l.units } }
+            else => { }
+          }
+          match gift {
+            string g => { lines += Line { product: g, units: 1 } }
+            else => { }
+          }
+        }
+
+        test "the body sets what the parameters leave out" {
+          let o = Order.create(buyer: "ann", first: LineInput { product: "tea", units: 2 }, gift: null, rush: true)
+          expect(o.reference).toBe("R-ann")
+          expect(o.speed).toBe(Express)
+          expect(o.total).toBe(money("7.50"))
+          expect(o.lineCount).toBe(1)
+        }
+
+        test "an order without lines is refused when the body is done" {
+          expect(Order.create(buyer: "ann", first: null, gift: null, rush: false)).toThrow()
+        }
+      }
+    }
+  }
+
+  api SalesApi has routes(of: Sales)
+  storage primary { type: postgres }
+  resource orderingState { for: Ordering, kind: state, use: primary }
+
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Ordering]
+    dataSources: [orderingState]
+    serves: SalesApi
+    port: 4000
+  }
+
+  test e2e "an order is created with its lines" against d {
+    let o = SalesApi.createOrder(buyer: "ann", first: { product: "tea", units: 2 }, gift: "card", rush: true)
+    let read = SalesApi.getOrderById(id: o.id)
+    expect(read.buyer).toBe("ann")
+    expect(read.reference).toBe("R-ann")
+    expect(read.speed).toBe(Express)
+    expect(read.total).toBe("7.5000")
+    expect(read.lineCount).toBe(2)
+    expect(read.lines.any(l => l.product == "tea" && l.units == 2)).toBe(true)
+    expect(read.lines.any(l => l.product == "card" && l.units == 1)).toBe(true)
+
+    // The operation the create used, on its own route.
+    let plain = SalesApi.createOrder(buyer: "cid", gift: "card", rush: false)
+    SalesApi.expediteOrder(id: plain.id)
+    expect(SalesApi.getOrderById(id: plain.id).speed).toBe(Express)
+
+    // A body that leaves an invariant broken is refused, and stores nothing.
+    expect(SalesApi.createOrder(buyer: "bob", rush: false)).toThrow(422)
+    // A failing precondition answers before the body goes on.
+    expect(SalesApi.createOrder(buyer: "b", gift: "card", rush: false)).toThrow(422)
+    let listed = SalesApi.listOrders(sortKey: "buyer", sortDir: "asc")
+    expect(listed.total).toBe(2)
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+}

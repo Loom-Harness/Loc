@@ -118,10 +118,6 @@ const DEAD_PARAM_DEBT: { why: string; params: string[] }[] = [
     ],
   },
   {
-    why: "the plural suffix folded into `reason` when the sentence was reworded; `plural` is now inert",
-    params: ["loom.lifecycle-body-dropped :: plural"],
-  },
-  {
     why: "the page name is already carried by the diagnostic's `source`; the wording names the FORM (`of:`/`op:`) instead",
     params: ["loom.op-form-needs-route-id :: name"],
   },
