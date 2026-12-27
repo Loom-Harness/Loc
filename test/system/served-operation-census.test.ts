@@ -17,6 +17,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   "language/lsp/ddd-hover.ts": "prints the word",
   "language/print/print-structural.ts": "prints the word",
   "language/served-operation.ts": "the decision",
+  "language/validators/field-access-line.ts": "the rule on the line the word stands in",
   "language/validators/rate-limit.ts": "names the word in the message",
   "language/validators/statements.ts": "the rules on the word itself",
   "macros/api/factories.ts": "builds the node",
