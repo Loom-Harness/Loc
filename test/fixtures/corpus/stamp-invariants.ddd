@@ -10,6 +10,7 @@
 // Node only: the frozen backends check the invariants before the stamp runs.
 system StampInvariants {
   user { id: string  desk: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Support {
     context Desk has handlers {
       aggregate Ticket is optimisticallyConcurrent, has crud {

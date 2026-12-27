@@ -11,6 +11,7 @@
 //   * an extern function whose module `ddd scaffold` writes.
 system PageAndStoreNames {
   user { id: string  email: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain M {
     context C has handlers {
