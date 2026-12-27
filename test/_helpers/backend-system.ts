@@ -187,7 +187,7 @@ export function renameDeployable(source: string, from: string, to: string): stri
       (_m, head: string, body: string) => `${head}${body.replace(word, to)}}`,
     )
     .replace(
-      /(\bentitles\s*\[)([^\]]*)\]/g,
+      /(\bentitles:\s*\[)([^\]]*)\]/g,
       (_m, head: string, body: string) => `${head}${body.replace(word, to)}]`,
     );
 }
