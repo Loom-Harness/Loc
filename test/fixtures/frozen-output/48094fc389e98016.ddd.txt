@@ -79,16 +79,18 @@ system FindBypass {
       criterion Scoped(c: string) of Order = this.code == c
       criterion ByCode(c: string) of Order = this.code == c
       // Named bypass: the tenant conjunct goes, not-deleted stays.
-      queryHandler GetOrderByAnyTenant(c: string): Order {
-        if let x = Order.find(ByCode(c)) ignoring tenantOwned {
+      query GetOrderByAnyTenant { c: string }
+      queryHandler GetOrderByAnyTenant(q: GetOrderByAnyTenant): Order {
+        if let x = Order.find(ByCode(q.c)) ignoring tenantOwned {
           return x
         } else {
           notFound "not_found"
         }
       }
       // `ignoring *`: both conjuncts go.
-      queryHandler GetOrderByUnfiltered(c: string): Order {
-        if let x = Order.find(ByCode(c)) ignoring * {
+      query GetOrderByUnfiltered { c: string }
+      queryHandler GetOrderByUnfiltered(q: GetOrderByUnfiltered): Order {
+        if let x = Order.find(ByCode(q.c)) ignoring * {
           return x
         } else {
           notFound "not_found"
@@ -98,8 +100,9 @@ system FindBypass {
       // A bypass that names ONE of two capabilities: `softDeletable` goes,
       // `tenantOwned` stays.  Unlike `ignoring tenantOwned` above (invisible in
       // a one-tenant run), this one is observable: a soft-deleted row comes back.
-      queryHandler GetOrderIncludingDeleted(c: string): Order {
-        if let x = Order.find(ByCode(c)) ignoring softDeletable {
+      query GetOrderIncludingDeleted { c: string }
+      queryHandler GetOrderIncludingDeleted(q: GetOrderIncludingDeleted): Order {
+        if let x = Order.find(ByCode(q.c)) ignoring softDeletable {
           return x
         } else {
           notFound "not_found"
@@ -107,8 +110,9 @@ system FindBypass {
       }
       // The LIST read's bypass runs its own retrieval, so it is a separate
       // emission site from the single-row `find` above.
-      queryHandler ListOrdersIncludingDeleted(c: string): Order[] {
-        let xs = Order.all(ByCode(c)) ignoring softDeletable
+      query ListOrdersIncludingDeleted { c: string }
+      queryHandler ListOrdersIncludingDeleted(q: ListOrdersIncludingDeleted): Order[] {
+        let xs = Order.all(ByCode(q.c)) ignoring softDeletable
         return xs
       }
       // A query-time projection's `ignoring` rides its synthesised source read;
@@ -125,25 +129,30 @@ system FindBypass {
       }
 
       criterion NoteBody(b: string) of Note = this.body == b
-      queryHandler GetScopedNote(b: string): Note {
-        if let x = Note.find(NoteBody(b)) { return x } else { notFound "not_found" }
+      query GetScopedNote { b: string }
+      queryHandler GetScopedNote(q: GetScopedNote): Note {
+        if let x = Note.find(NoteBody(q.b)) { return x } else { notFound "not_found" }
       }
-      queryHandler GetAnyTenantNote(b: string): Note {
-        if let x = Note.find(NoteBody(b)) ignoring tenantOwned { return x } else { notFound "not_found" }
+      query GetAnyTenantNote { b: string }
+      queryHandler GetAnyTenantNote(q: GetAnyTenantNote): Note {
+        if let x = Note.find(NoteBody(q.b)) ignoring tenantOwned { return x } else { notFound "not_found" }
       }
-      queryHandler GetUnfilteredNote(b: string): Note {
-        if let x = Note.find(NoteBody(b)) ignoring * { return x } else { notFound "not_found" }
+      query GetUnfilteredNote { b: string }
+      queryHandler GetUnfilteredNote(q: GetUnfilteredNote): Note {
+        if let x = Note.find(NoteBody(q.b)) ignoring * { return x } else { notFound "not_found" }
       }
       // The same two bypasses over the document shape.
-      queryHandler GetNoteByAnyTenant(b: string): Note {
-        if let x = Note.find(NoteBody(b)) ignoring tenantOwned {
+      query GetNoteByAnyTenant { b: string }
+      queryHandler GetNoteByAnyTenant(q: GetNoteByAnyTenant): Note {
+        if let x = Note.find(NoteBody(q.b)) ignoring tenantOwned {
           return x
         } else {
           notFound "not_found"
         }
       }
-      queryHandler GetNoteByUnfiltered(b: string): Note {
-        if let x = Note.find(NoteBody(b)) ignoring * {
+      query GetNoteByUnfiltered { b: string }
+      queryHandler GetNoteByUnfiltered(q: GetNoteByUnfiltered): Note {
+        if let x = Note.find(NoteBody(q.b)) ignoring * {
           return x
         } else {
           notFound "not_found"
@@ -160,12 +169,12 @@ system FindBypass {
   }
 
   api OrdersApi has routes(of: Sales), getRoute(of: Scoped) {
-    route GET "/orders/any_tenant" -> Orders.GetOrderByAnyTenant
-    route GET "/orders/unfiltered" -> Orders.GetOrderByUnfiltered
-    route GET "/orders/including_deleted" -> Orders.GetOrderIncludingDeleted
-    route GET "/orders/list_including_deleted" -> Orders.ListOrdersIncludingDeleted
-    route GET "/notes/any_tenant" -> Orders.GetNoteByAnyTenant
-    route GET "/notes/unfiltered" -> Orders.GetNoteByUnfiltered
+    route GET "/orders/any_tenant" send Orders.GetOrderByAnyTenant
+    route GET "/orders/unfiltered" send Orders.GetOrderByUnfiltered
+    route GET "/orders/including_deleted" send Orders.GetOrderIncludingDeleted
+    route GET "/orders/list_including_deleted" send Orders.ListOrdersIncludingDeleted
+    route GET "/notes/any_tenant" send Orders.GetNoteByAnyTenant
+    route GET "/notes/unfiltered" send Orders.GetNoteByUnfiltered
   }
 
   storage pg { type: postgres }

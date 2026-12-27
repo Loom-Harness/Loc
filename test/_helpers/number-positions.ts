@@ -26,8 +26,8 @@ export interface NumberPosition {
 
 const FN = "function own(m: T): T = m";
 const handler = (body: string): Pick<NumberPosition, "ctx" | "routes"> => ({
-  ctx: `commandHandler Run(h: H id): int { let r = H.get(h) ${body} return 1 }`,
-  routes: 'route POST "/run/{h}" -> C.Run',
+  ctx: `command Run { h: H id }  commandHandler Run(cmd: Run): int { let r = H.get(cmd.h) ${body} return 1 }`,
+  routes: 'route POST "/run/{h}" send C.Run',
 });
 
 export const NUMBER_POSITIONS: readonly NumberPosition[] = [
@@ -75,8 +75,8 @@ export const NUMBER_POSITIONS: readonly NumberPosition[] = [
   {
     what: "a query handler's `return`",
     admittedBy: "checkReturns",
-    ctx: "queryHandler Q(h: H id): T { return N }",
-    routes: 'route GET "/q/{h}" -> C.Q',
+    ctx: "query Q { h: H id }  queryHandler Q(q: Q): T { return N }",
+    routes: 'route GET "/q/{h}" send C.Q',
   },
   {
     what: "a workflow starter's `return`",
@@ -137,8 +137,8 @@ export const NUMBER_POSITIONS: readonly NumberPosition[] = [
   {
     what: "a criterion's argument",
     admittedBy: "checkCallChain",
-    ctx: "criterion Over(m: T) of H = this.amt > m queryHandler Q(h: H id): int { return H.all(Over(N)).count }",
-    routes: 'route GET "/q/{h}" -> C.Q',
+    ctx: "criterion Over(m: T) of H = this.amt > m query Q { h: H id }  queryHandler Q(q: Q): int { return H.all(Over(N)).count }",
+    routes: 'route GET "/q/{h}" send C.Q',
   },
   {
     what: "a policy's argument",
@@ -195,8 +195,8 @@ export const NUMBER_POSITIONS: readonly NumberPosition[] = [
     what: "a key's value",
     admittedBy: "checkRepositoryRead",
     agg: "code: T unique (code)",
-    ctx: "queryHandler Q(h: H id): int { let r = H.getBy(code: N) return 1 }",
-    routes: 'route GET "/q/{h}" -> C.Q',
+    ctx: "query Q { h: H id }  queryHandler Q(q: Q): int { let r = H.getBy(code: N) return 1 }",
+    routes: 'route GET "/q/{h}" send C.Q',
   },
   // Fields of a record built or changed.
   {
@@ -265,7 +265,7 @@ system S {
     aggregate H has crud { amt: ${type}  operation set(to: ${type}) { amt := to } ${put(p.agg)} }
     ${put(p.ctx)}
   } }
-  api A has routes(of: D) { route POST "/do" -> C.DoH ${put(p.routes)} }
+  api A has routes(of: D) { route POST "/do" send C.Do ${put(p.routes)} }
   ${p.deployable ? "adapter Desk for C.Bank" : ""}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

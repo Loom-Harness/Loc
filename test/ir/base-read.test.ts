@@ -25,7 +25,8 @@ system S {
 }
 `);
 
-const EVERYONE = "queryHandler Everyone(): Party paged { let r = Party.all()  return r }";
+const EVERYONE =
+  "query Everyone { }  queryHandler Everyone(q: Everyone): Party paged { let r = Party.all()  return r }";
 
 describe("a handler reading an abstract base", () => {
   it("is served by the base reader: the written routes emit no route or handler of their own", async () => {
@@ -42,17 +43,18 @@ describe("a handler reading an abstract base", () => {
 
   it("accepts the two reads the refusal names, at the base's slots", async () => {
     const body = `${EVERYONE}
-      queryHandler One(id: Party id): PartyResponse { let r = Party.get(id)  return r }`;
-    const route = `route GET "/parties" -> C.Everyone  route GET "/parties/{id}" -> C.One`;
+      query One { id: Party id }
+      queryHandler One(q: One): PartyResponse { let r = Party.get(q.id)  return r }`;
+    const route = `route GET "/parties" send C.Everyone  route GET "/parties/{id}" send C.One`;
     const found = validateLoomModel(await buildLoomModel(model(body, route)));
     expect(found.filter((d) => d.severity === "error")).toEqual([]);
   });
 
   it.each([
-    ["a route off the base's slot", EVERYONE, 'route GET "/everyone" -> C.Everyone'],
+    ["a route off the base's slot", EVERYONE, 'route GET "/everyone" send C.Everyone'],
     [
       "a second step",
-      "queryHandler Both(): Party paged { let a = Customer.all()  let r = Party.all()  return r }",
+      "query Both { }  queryHandler Both(q: Both): Party paged { let a = Customer.all()  let r = Party.all()  return r }",
       "",
     ],
   ])("refuses %s", async (_name, body, route) => {

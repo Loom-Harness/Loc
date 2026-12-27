@@ -85,7 +85,7 @@ aggregate Order {
   operation confirm(): Order or Rejected { … }
 }
 
-page OrderDetail {
+page OrderDetail(id: Order id) {
   route: "/orders/:id"
   state { message: string = "" }
   action confirm() {

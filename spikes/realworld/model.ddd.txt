@@ -413,7 +413,8 @@ system Conduit {
       // GET /tags: distinct values over every article's `tagList`. A grouped
       // projection cannot aggregate a collection field
       // (loom.projection-columnless-source), so it is hand-written.
-      queryHandler GetTags(): TagList extern requires true;
+      query GetTags { }
+      queryHandler GetTags(q: GetTags): TagList extern requires true;
 
       policy {
         read Profile requires true
@@ -452,7 +453,7 @@ system Conduit {
     route DELETE "/articles/{slug}/comments/{id}"  send Blog.DeleteComment
     route POST   "/articles/{slug}/favorite"       send Blog.FavoriteArticle
     route DELETE "/articles/{slug}/favorite"       send Blog.UnfavoriteArticle
-    route GET    "/tags"                           -> Blog.GetTags
+    route GET    "/tags"                           send Blog.GetTags
   }
 
   deployable api {

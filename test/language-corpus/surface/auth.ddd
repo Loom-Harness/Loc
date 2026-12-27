@@ -71,8 +71,9 @@ system Desk {
         }
         return 1
       }
-      queryHandler MayArchive(order: Order id): bool requires currentUser.role == manager {
-        let o = Order.get(order)
+      query MayArchive { order: Order id }
+      queryHandler MayArchive(q: MayArchive): bool requires currentUser.role == manager {
+        let o = Order.get(q.order)
         return can o.archive()
       }
 

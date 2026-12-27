@@ -57,7 +57,7 @@ system CreateBodyStamps {
   }
 
   api ClubApi has routes(of: Club) {
-    route POST "/propose" -> Meetings.ProposeHandler
+    route POST "/propose" send Meetings.Propose
   }
   storage primary { type: postgres }
   resource clubState { for: Meetings, kind: state, use: primary }

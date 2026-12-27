@@ -23,7 +23,7 @@ system S {
       commandHandler Free(c: Run) { }
     }
   }
-  api A { route POST "/go" -> C.GoH  route POST "/free" -> C.Free }
+  api A { route POST "/go" send C.Go  route POST "/free" send C.Run }
   storage pg { type: postgres }
   resource s { for: C, kind: state, use: pg }
   ${o.two ? "storage first { type: postgres }  resource o { for: Other, kind: state, use: first }" : ""}

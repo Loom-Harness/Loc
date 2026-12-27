@@ -23,14 +23,17 @@ system FieldOps {
         unique (region, reference)
         unique (site)
       }
-      queryHandler ByRef(reference: string): WorkOrder {
-        if let w = WorkOrder.findBy(reference: reference) { return w } else { notFound }
+      query ByRef { reference: string }
+      queryHandler ByRef(q: ByRef): WorkOrder {
+        if let w = WorkOrder.findBy(reference: q.reference) { return w } else { notFound }
       }
-      queryHandler ByRegionAndRef(region: string, reference: string): WorkOrder {
-        if let w = WorkOrder.findBy(region: region, reference: reference) { return w } else { notFound }
+      query ByRegionAndRef { region: string  reference: string }
+      queryHandler ByRegionAndRef(q: ByRegionAndRef): WorkOrder {
+        if let w = WorkOrder.findBy(region: q.region, reference: q.reference) { return w } else { notFound }
       }
-      queryHandler BySite(site: Site id): WorkOrder {
-        if let w = WorkOrder.findBy(site: site) { return w } else { notFound }
+      query BySite { site: Site id }
+      queryHandler BySite(q: BySite): WorkOrder {
+        if let w = WorkOrder.findBy(site: q.site) { return w } else { notFound }
       }
     }
   }

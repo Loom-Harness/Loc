@@ -24,7 +24,8 @@ context C {
       return match { n > 9 => Big { n: n, extra: "x" }, else => Small { n: n } }
     }
   }
-  commandHandler H(id: T id, n: int): ${result} { ${body} }
+  command H { id: T id  n: int }
+  commandHandler H(cmd: H): ${result} { ${body} }
 }
 language Domain { term T { plural: Ts } }`);
   return validateLoomModel(model)
@@ -32,25 +33,28 @@ language Domain { term T { plural: Ts } }`);
     .map((d) => d.message);
 }
 
-const GET = "let t = T.get(id)  let r = t.size(n)";
+const GET = "let t = T.get(cmd.id)  let r = t.size(cmd.n)";
 
 describe("a handler answering a union of success variants", () => {
   it.each([
     ["a bound operation result", `${GET}  return r`],
-    ["an operation call", "let t = T.get(id)  return t.size(n)"],
-    ["a domain service call", "return Calc.pick(n)"],
-    ["one of two results", `${GET}  let q = t.size(1)  return n > 3 ? r : q`],
+    ["an operation call", "let t = T.get(cmd.id)  return t.size(cmd.n)"],
+    ["a domain service call", "return Calc.pick(cmd.n)"],
+    ["one of two results", `${GET}  let q = t.size(1)  return cmd.n > 3 ? r : q`],
   ])("may pass on %s", async (_, body) => {
     expect(await refused(body)).toEqual([]);
   });
 
   it.each([
-    ["one record", "return Small { n: n }"],
+    ["one record", "return Small { n: cmd.n }"],
     [
       "a record per arm",
-      'return match { n > 9 => Big { n: n, extra: "x" }, else => Small { n: n } }',
+      'return match { cmd.n > 9 => Big { n: cmd.n, extra: "x" }, else => Small { n: cmd.n } }',
     ],
-    ["a result in one arm only", `${GET}  return match { n > 9 => r, else => Small { n: n } }`],
+    [
+      "a result in one arm only",
+      `${GET}  return match { cmd.n > 9 => r, else => Small { n: cmd.n } }`,
+    ],
     ["the arms of a matched result", `${GET}  return match r { Big b => b, Small s => s }`],
   ])("may not build %s", async (_, body) => {
     const [message, ...more] = await refused(body);
@@ -59,6 +63,6 @@ describe("a handler answering a union of success variants", () => {
   });
 
   it("may build a variant beside an `error` one", async () => {
-    expect(await refused("return Small { n: n }", "Small or Gone")).toEqual([]);
+    expect(await refused("return Small { n: cmd.n }", "Small or Gone")).toEqual([]);
   });
 });

@@ -2,7 +2,11 @@
 import { useState } from "react";
 import { useNavigate, Link as RouterLink } from "react-router";
 import { t } from "../../i18n";
-import { Alert, Anchor, Breadcrumbs, Button, Center, Group, Paper, Skeleton, Stack, Table, Text, Title } from "@mantine/core";
+import { MoneyValue } from "../../lib/format";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useProductList } from "../../api/product";
 
 export default function ProductList() {
@@ -12,49 +16,53 @@ export default function ProductList() {
   const [pageNum, setPageNum] = useState<number>(1);
   const products = useProductList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
   return (
-    <Stack gap="md" data-testid="products-list">
-      <Breadcrumbs>
-        <Anchor component={RouterLink} to="/">{t("WebApp.page.List.anchor.n0mxf2", "Home")}</Anchor>
-        <Text>{t("Products.Product.name.other", "Products")}</Text>
-      </Breadcrumbs>
-      <Group justify="space-between" align="center" gap="md" role="toolbar" aria-label={t("chrome.toolbarActions", "Actions")}>
-        <Title order={2}>{t("Products.Product.name.other", "Products")}</Title>
+    <div className="flex flex-col gap-4" data-testid="products-list">
+      <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
+        <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.List.anchor.n0mxf2", "Home")}</RouterLink>
+    
+        <p className="text-sm leading-relaxed">{t("Products.Product.name.other", "Products")}</p>
+      </nav>
+      <div className="flex flex-row items-center justify-between gap-4" role="toolbar" aria-label={t("chrome.toolbarActions", "Actions")}>
+        <h2 className="text-2xl font-semibold tracking-tight">{t("Products.Product.name.other", "Products")}</h2>
         <Button onClick={() => navigate("/products/new")} data-testid="products-list-create">{t("WebApp.page.List.button.j7i5mi", "New product")}</Button>
-      </Group>
+      </div>
       <>
         { products.isLoading && (
-          <Stack gap="xs" aria-hidden="true">
+          <div className="flex flex-col gap-2" aria-hidden="true">
     { Array.from({ length: 5 }).map((_, i) => (
-    <Skeleton key={i} height={ 28 } radius="sm" />
+    <Skeleton key={i} className="h-7 rounded-sm" />
     )) }
-    </Stack>
+    </div>
         ) }
         { products.isError && (
-          <Alert color="red" variant="light">{t("WebApp.page.List.alert.qx0ntz", "Couldn't load products")}</Alert>
+          <Alert variant="destructive"><AlertDescription>{t("WebApp.page.List.alert.qx0ntz", "Couldn't load products")}</AlertDescription></Alert>
         ) }
         { products.data && products.data.items.length === 0 && (
-          <Center mih={200}><Text c="dimmed">{t("WebApp.page.List.empty.nnvlb2", "No products yet.")}</Text></Center>
+          <div className="flex min-h-[200px] items-center justify-center"><p className="text-sm text-muted-foreground">{t("WebApp.page.List.empty.nnvlb2", "No products yet.")}</p></div>
         ) }
         { products.data && products.data.items.length > 0 && (
-          <Paper p="md">
-            <><div className="app-table-scroll" style={{ width: "100%", overflowX: "auto" }}><Table striped highlightOnHover stickyHeader>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "sku") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("sku"); setSortDir("asc"); } }}>{t("Products.Product.field.sku", "Sku")}{sortKey === "sku" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</button></Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
+          <div className="rounded-lg border bg-card p-4 shadow-sm">
+            <><Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "sku") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("sku"); setSortDir("asc"); } }}>{t("Products.Product.field.sku", "Sku")}{sortKey === "sku" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</button></TableHead>
+                  <TableHead>{t("Products.Product.field.price", "Price")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 { products.data.items.map((row) => (
-                  <Table.Tr key={ row.id } data-testid={ ("products-row-" + row.id) }>
-                    <Table.Td><Anchor component={RouterLink} to={("/products/" + row.id)}>{row.display}</Anchor></Table.Td>
-                  </Table.Tr>
+                  <TableRow key={ row.id } data-testid={ ("products-row-" + row.id) }>
+                    <TableCell><RouterLink to={("/products/" + String(row.id))} className="text-primary hover:underline">{row.display}</RouterLink>
+    </TableCell>
+                    <TableCell><MoneyValue value={ row.price.amount } currency={ row.price.currency } /></TableCell>
+                  </TableRow>
                 )) }
-              </Table.Tbody>
-            </Table></div>
+              </TableBody>
+            </Table>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "0.5rem", marginTop: "0.75rem" }} data-testid="pager"><button type="button" disabled={pageNum <= 1} onClick={() => setPageNum(pageNum - 1)}>{t("chrome.prev", "Prev")}</button><span>{t("chrome.pageOf", "Page {page} of {pages}", { page: pageNum, pages: Math.max(1, products.data.totalPages) })}</span><button type="button" disabled={pageNum >= Math.max(1, products.data.totalPages)} onClick={() => setPageNum(pageNum + 1)}>{t("chrome.next", "Next")}</button></div></>
-          </Paper>
+          </div>
         ) }
       </>
-    </Stack>
+    </div>
   );
 }

@@ -21,8 +21,9 @@ system NodeFieldDefaults {
 
         derived week: bool = dueOn > now() + days(6)
       }
-      commandHandler Quick(title: string): Ticket id {
-        let t = Ticket.create(title: title)
+      command Quick { title: string }
+      commandHandler Quick(cmd: Quick): Ticket id {
+        let t = Ticket.create(title: cmd.title)
         return t.id
       }
     }
@@ -49,7 +50,7 @@ system NodeFieldDefaults {
     expect(made.desk).toBe("agent")
   }
 
-  api DeskApi has routes(of: Desk) { route POST "/quick" -> Support.Quick }
+  api DeskApi has routes(of: Desk) { route POST "/quick" send Support.Quick }
   storage primary { type: postgres }
   resource supportState { for: Support, kind: state, use: primary }
 

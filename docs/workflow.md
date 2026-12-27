@@ -251,8 +251,9 @@ bare `notFound` in an `if let` else names the lookup's aggregate
 (`Ticket not found`).
 
 ```ddd
-commandHandler EscalateOpen(customer: string) {
-  if let t = Ticket.find(OpenFor(customer)) { t.escalate() } else { notFound "no open ticket" }
+command EscalateOpen { customer: string }
+commandHandler EscalateOpen(cmd: EscalateOpen) {
+  if let t = Ticket.find(OpenFor(cmd.customer)) { t.escalate() } else { notFound "no open ticket" }
 }
 ```
 
@@ -288,8 +289,9 @@ outside a workflow / handler body: an operation is called *by* a handler, and
 refuses with `precondition` / `requires` or a declared `error` variant.
 
 ```ddd
-commandHandler BumpByCode(code: string, n: int) {
-  if let hit = Order.findBy(code: code) { hit.bump(n) }
+command BumpByCode { code: string  n: int }
+commandHandler BumpByCode(cmd: BumpByCode) {
+  if let hit = Order.findBy(code: cmd.code) { hit.bump(cmd.n) }
 }
 ```
 
@@ -1110,8 +1112,9 @@ is a context-level `commandHandler`, which every backend routes:
 workflow Settle {
   create(orderId: Order id) { … }
 }
-commandHandler close(orderId: Order id) {
-  let o = Order.get(orderId)
+command Close { orderId: Order id }
+commandHandler close(cmd: Close) {
+  let o = Order.get(cmd.orderId)
   o.close()
 }
 ```

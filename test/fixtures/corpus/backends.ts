@@ -40,8 +40,8 @@ export function platformSource(platform: string): string {
  *  Flutter, which renders no pack). */
 export function designClauseFor(framework: string): string {
   const design: Record<string, string> = {
-    web: "mantine",
-    react: "mantine",
+    web: "shadcn",
+    react: "shadcn",
     vue: "vuetify",
     svelte: "shadcnSvelte",
     angular: "angularMaterial",

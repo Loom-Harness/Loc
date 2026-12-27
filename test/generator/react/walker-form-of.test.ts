@@ -1,11 +1,10 @@
-// `CreateForm { of: <Aggregate> }` walker-side auto-dispatch.
+// `CreateForm { <Api>.create<Aggregate> }` walker-side auto-dispatch.
 //
 // Walker introspects an aggregate's IR field list and emits one
 // RHF-bound input per non-optional field, dispatching by type
-// (string→TextInput, int/decimal→NumberInput, bool→Switch via
-// Controller, datetime→TextInput[type=datetime-local], enum→Select,
-// `X id`→Select with auto-injected `useXOptions()` picker, value-
-// object→nested Fieldset).  Required-field metadata becomes RHF
+// (string→Input, int/decimal→a numeric-keyboard Input, bool→Switch,
+// datetime→DateTimeInput, enum→Select, `X id`→Select with auto-injected
+// `useXOptions()` picker, value object→nested group).  Required-field metadata becomes RHF
 // rules through Zod (zodResolver(Create<Agg>Request)).
 //
 // What this test pins:
@@ -26,7 +25,6 @@
 //      tweak in the scaffold path automatically applies here.
 
 import { describe, expect, it } from "vitest";
-import { forReferencePair } from "../../_helpers/api-reads.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
 
@@ -55,17 +53,15 @@ const baseOrderSystem = (body: string) =>
     api MApi has routes(of: M)
     deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+    deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
   }
 
 language Domain { term Order { plural: Orders } }
 `);
 
-describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
+describe("CreateForm { <Api>.create<Aggregate> } auto-dispatch", () => {
   it("emits useForm + zodResolver + useCreate<Agg> mutation hook", async () => {
-    const files = await buildAndGenerate(
-      forReferencePair(baseOrderSystem(`CreateForm { of: Order }`)),
-    );
+    const files = await buildAndGenerate(baseOrderSystem(`CreateForm { MApi.createOrder }`));
     const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/import \{[^}]*useForm[^}]*\} from "react-hook-form"/);
@@ -80,20 +76,22 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
   });
 
   it("emits one input per non-optional aggregate field", async () => {
-    const files = await buildAndGenerate(
-      forReferencePair(baseOrderSystem(`CreateForm { of: Order }`)),
-    );
+    const files = await buildAndGenerate(baseOrderSystem(`CreateForm { MApi.createOrder }`));
     const tsx = files.get("web/src/pages/create-order.tsx")!;
-    // string → TextInput with register("customerId")
-    expect(tsx).toMatch(/<TextInput[^>]*\{\.\.\.register\("customerId"\)\}/);
-    // int → a numeric-keyboard text input inside a Controller, holding the
-    // typed text the request schema parses
-    expect(tsx).toMatch(/<Controller[\s\S]*name="quantity"[\s\S]*inputMode="numeric"/);
+    // string → an Input bound to the field
+    expect(tsx).toMatch(
+      /<FormField\s+control=\{form\.control\}\s+name="customerId"[\s\S]*?<Input data-testid="orders-new-input-customerId" \{\.\.\.field\}/,
+    );
+    // int → a numeric-keyboard text input, holding the typed text the request
+    // schema parses
+    expect(tsx).toMatch(
+      /<FormField\s+control=\{form\.control\}\s+name="quantity"[\s\S]*?<Input\s+type="text"\s+inputMode="numeric"/,
+    );
   });
 
   it("renders optional fields in the create form (no edit page could set them later)", async () => {
     const files = await buildAndGenerate(
-      forReferencePair(`
+      bindUiApis(`
       system S {
         subdomain M {
           context C has handlers {
@@ -105,14 +103,14 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
           }
         }
         ui WebApp {
-          page CreateOrder { route: "/orders/new"  body: CreateForm { of: Order } }
+          page CreateOrder { route: "/orders/new"  body: CreateForm { MApi.createOrder } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         api MApi has routes(of: M)
         deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
     
 language Domain { term Order { plural: Orders } }
@@ -120,15 +118,15 @@ language Domain { term Order { plural: Orders } }
     );
     const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
-    expect(tsx).toMatch(/register\("customerId"\)/);
-    expect(tsx).toMatch(/register\("note"\)/);
+    expect(tsx).toMatch(/<FormField\s+control=\{form\.control\}\s+name="customerId"/);
+    expect(tsx).toMatch(/<FormField\s+control=\{form\.control\}\s+name="note"/);
     // An untouched optional input submits null, not "".
     expect(tsx).toMatch(/note: null/);
   });
 
   it("X id targets auto-inject use<TargetPlural>Options() at page-top", async () => {
     const files = await buildAndGenerate(
-      forReferencePair(`
+      bindUiApis(`
       system S {
         subdomain M {
           context C has handlers {
@@ -143,14 +141,14 @@ language Domain { term Order { plural: Orders } }
           }
         }
         ui WebApp {
-          page CreateOrder { route: "/orders/new"  body: CreateForm { of: Order } }
+          page CreateOrder { route: "/orders/new"  body: CreateForm { MApi.createOrder } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         api MApi has routes(of: M)
         deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
@@ -161,19 +159,16 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     expect(tsx).toMatch(/import \{ useCustomerOptions \} from "\.\.\/api\/customer"/);
     expect(tsx).toMatch(/const customers = useCustomerOptions\(\)/);
     // Field is a Select with options from the hook.
-    expect(tsx).toMatch(/<Select[\s\S]*data=\{\(customers\.data/);
+    expect(tsx).toMatch(
+      /<Select [\s\S]*\{\(customers\.data \?\? \[\]\)\.map\(\(option\) => \(\s*<SelectItem /,
+    );
   });
 
   it("X id target with COMPOUND display still emits a Select (reads wire `display` field)", async () => {
-    // Before PR B: `derived display: string = firstName + " " + lastName`
-    // (anything other than a single bare property reference) routed
-    // the id field to the text-input fallback — Select picker
-    // disabled, label rendered as raw uuid.  The wire response from
-    // every backend already carries the computed `display` derived as
-    // a JSON field, so the picker can always read `__o.display`
-    // regardless of the source-expression shape.
+    // The wire response carries the computed `display` derived as a JSON field,
+    // so the picker reads `option.display` whatever the source expression is.
     const files = await buildAndGenerate(
-      forReferencePair(`
+      bindUiApis(`
       system S {
         subdomain M {
           context C has handlers {
@@ -189,14 +184,14 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
           }
         }
         ui WebApp {
-          page CreateOrder { route: "/orders/new"  body: CreateForm { of: Order } }
+          page CreateOrder { route: "/orders/new"  body: CreateForm { MApi.createOrder } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         api MApi has routes(of: M)
         deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
@@ -206,42 +201,41 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     expect(tsx).toBeDefined();
     // Hook is still imported and the Select is rendered.
     expect(tsx).toMatch(/import \{ useCustomerOptions \} from "\.\.\/api\/customer"/);
-    expect(tsx).toMatch(/<Select[\s\S]*data=\{\(customers\.data/);
+    expect(tsx).toMatch(
+      /<Select [\s\S]*\{\(customers\.data \?\? \[\]\)\.map\(\(option\) => \(\s*<SelectItem /,
+    );
     // Label binding reads the canonical wire `display` field — the
     // expression shape is opaque to the client.
-    expect(tsx).toMatch(/label:\s*option\.display\b/);
+    expect(tsx).toMatch(/<SelectItem [^>]*value=\{option\.id\}[^>]*>\s*\{\s*option\.display\s*\}/);
     // No text-input fallback was emitted for the customerId field.
-    expect(tsx).not.toMatch(/<TextInput[^>]*customerId/);
+    expect(tsx).not.toMatch(/<Input[^>]*customerId/);
   });
 
   it("default submit handler emits the scaffold's create + notify + navigate flow", async () => {
-    const files = await buildAndGenerate(
-      forReferencePair(baseOrderSystem(`CreateForm { of: Order }`)),
-    );
+    const files = await buildAndGenerate(baseOrderSystem(`CreateForm { MApi.createOrder }`));
     const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toMatch(/await create\.mutateAsync\(values\)/);
-    expect(tsx).toMatch(/notifications\.show\(\{ color: "green", message: "Order created" \}\)/);
+    expect(tsx).toMatch(/sonnerToast\.success\("Order created"\)/);
     expect(tsx).toMatch(/navigate\(`\/orders\/\$\{created\.id\}`\)/);
-    // Default flow needs the notifications import too.
-    expect(tsx).toMatch(/import \{ notifications \} from "@mantine\/notifications"/);
+    // Default flow needs the toast import too.
+    expect(tsx).toMatch(/import \{ toast as sonnerToast \} from "sonner"/);
   });
 
   it("explicit onSubmit: lambda overrides the default flow and skips the notify import", async () => {
     const files = await generateSystemFilesUnchecked(
-      baseOrderSystem(`CreateForm { of: Order, onSubmit: v => create.mutateAsync(v) }`),
+      baseOrderSystem(`CreateForm { MApi.createOrder, onSubmit: v => create.mutateAsync(v) }`),
       "`create` is the emitted form hook's name, not a name the model declares, so the " +
         "model is refused (`loom.unresolved-type`); the subject is the override's emission",
     );
     const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/handleSubmit\(async \(values\) => create\.mutateAsync\(values\)\)/);
-    expect(tsx).not.toMatch(/notifications\.show/);
-    expect(tsx).not.toMatch(/import \{ notifications \}/);
+    expect(tsx).not.toMatch(/sonnerToast/);
   });
 
   it("testid: on the Form replaces the auto-derived per-field testid namespace", async () => {
     const files = await buildAndGenerate(
-      forReferencePair(baseOrderSystem(`CreateForm { of: Order, testid: "place-order" }`)),
+      baseOrderSystem(`CreateForm { MApi.createOrder, testid: "place-order" }`),
     );
     const tsx = files.get("web/src/pages/create-order.tsx")!;
     expect(tsx).toBeDefined();
@@ -251,8 +245,8 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
   });
 
   it("missing 'of:' or unknown aggregate emits a visible TSX comment placeholder", async () => {
-    const files = await buildAndGenerate(
-      forReferencePair(`
+    const files = await generateSystemFilesUnchecked(
+      bindUiApis(`
       system S {
         subdomain M { context C has handlers { } }
         ui WebApp {
@@ -261,9 +255,10 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
         api MApi has routes(of: M)
         deployable api { platform: node, contexts: [C], port: 3000, serves: MApi
 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
     `),
+      "a live ui with an incomplete page is refused; what the walker writes in its place is the subject",
     );
     const tsx = files.get("web/src/pages/broken.tsx")!;
     expect(tsx).toBeDefined();
@@ -273,10 +268,10 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
   });
 });
 
-describe("CreateForm renders the create-input contract, not raw fields (S1b)", () => {
+describe("CreateForm renders the create-input contract, not raw fields", () => {
   it("a stamp-target field never surfaces as a client input (form, defaults, page object)", async () => {
     const files = await buildAndGenerate(
-      forReferencePair(`
+      bindUiApis(`
       system S {
         user { id: guid  role: string }
         auth { provider: keycloak  enforcement: opt }
@@ -292,7 +287,7 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
         ui WebApp {
           page CreateOrder {
             route: "/orders/new"
-            body:  CreateForm { of: Order }
+            body:  CreateForm { MApi.createOrder }
           }
         }
         storage loomDb { type: postgres }
@@ -300,7 +295,7 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
         api MApi has routes(of: M)
         deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, auth: required, serves: MApi
 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
     
 language Domain { term Order { plural: Orders } }
@@ -324,7 +319,7 @@ language Domain { term Order { plural: Orders } }
 
   it("seeds defaultValues from declared field defaults (client-evaluable subset)", async () => {
     const files = await buildAndGenerate(
-      forReferencePair(`
+      bindUiApis(`
       system S {
         subdomain M {
           context C has handlers {
@@ -340,14 +335,14 @@ language Domain { term Order { plural: Orders } }
           }
         }
         ui WebApp {
-          page CreateOrder { route: "/orders/new" body: CreateForm { of: Order } }
+          page CreateOrder { route: "/orders/new" body: CreateForm { MApi.createOrder } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         api MApi has routes(of: M)
         deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
     
 language Domain { term Order { plural: Orders } }
@@ -367,13 +362,13 @@ language Domain { term Order { plural: Orders } }
   });
 });
 
-describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
+describe("CreateForm { <Api>.create<Aggregate> } — scalar array", () => {
   // String tier: the control an array input's <Controller> names has to be the
   // one shadcn's `form` object carries (the react build of
   // `subform-showcase.ddd` is the compile proof).
   it("names `form.control` on an array input's <Controller>", async () => {
     const files = await buildAndGenerate(
-      forReferencePair(`
+      bindUiApis(`
       system S {
         subdomain M {
           context C has handlers {
@@ -385,7 +380,7 @@ describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
           }
         }
         ui WebApp {
-          page CreateOrder { route: "/orders/new"  body: CreateForm { of: Order } }
+          page CreateOrder { route: "/orders/new"  body: CreateForm { MApi.createOrder } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }

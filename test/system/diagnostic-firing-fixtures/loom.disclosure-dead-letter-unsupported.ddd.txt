@@ -11,7 +11,8 @@ system S {
     event Rung { note: Note id, text: string sensitive(phi) of this mask unless currentUser.role == medic }
     channel Bells { carries: Rung  delivery: queue  retention: work }
     workflow Bell { noteId: Note id  create(e: Rung) by e.note { } }
-    queryHandler Stuck(): DeadLetter paged { let r = DeadLetter.all()  return r }
+    query Stuck { }
+    queryHandler Stuck(q: Stuck): DeadLetter paged { let r = DeadLetter.all()  return r }
   } }
   api A has routes(of: Sub)
   storage pg { type: postgres }

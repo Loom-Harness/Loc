@@ -31,20 +31,23 @@ describe(CODE, () => {
   it.each([
     [
       "a `&&` right operand",
-      "queryHandler Q(n: int): bool { return n > 0 && Item.all(Big(n)).count > 0 }",
+      "query Q { n: int }  queryHandler Q(q: Q): bool { return q.n > 0 && Item.all(Big(q.n)).count > 0 }",
     ],
     [
       "a `||` right operand",
-      "queryHandler Q(n: int): bool { return n > 0 || Item.all(Big(n)).count > 0 }",
+      "query Q { n: int }  queryHandler Q(q: Q): bool { return q.n > 0 || Item.all(Big(q.n)).count > 0 }",
     ],
-    ["a `?:` branch", "queryHandler Q(n: int): int { return n > 0 ? Item.all(Big(n)).count : 0 }"],
+    [
+      "a `?:` branch",
+      "query Q { n: int }  queryHandler Q(q: Q): int { return q.n > 0 ? Item.all(Big(q.n)).count : 0 }",
+    ],
     [
       "a lambda body",
-      "queryHandler Q(skus: string[]): bool { return skus.any(s => Item.getBy(sku: s).qty > 0) }",
+      "query Q { skus: string[] }  queryHandler Q(q: Q): bool { return q.skus.any(s => Item.getBy(sku: s).qty > 0) }",
     ],
     [
       "a `let` value's `?:` branch",
-      "queryHandler Q(n: int): int { let c = n > 0 ? Item.all(Big(n)).count : 0  return c }",
+      "query Q { n: int }  queryHandler Q(q: Q): int { let c = q.n > 0 ? Item.all(Big(q.n)).count : 0  return c }",
     ],
   ])("fires on a read in %s", async (_label, handler) => {
     const found = await hits(handler);
@@ -53,20 +56,26 @@ describe(CODE, () => {
   });
 
   it.each([
-    ["a `return`", "queryHandler Q(n: int): int { return Item.all(Big(n)).count }"],
+    [
+      "a `return`",
+      "query Q { n: int }  queryHandler Q(q: Q): int { return Item.all(Big(q.n)).count }",
+    ],
     [
       "a `?:` condition",
-      "queryHandler Q(n: int): int { return Item.all(Big(n)).count > 0 ? 1 : 0 }",
+      "query Q { n: int }  queryHandler Q(q: Q): int { return Item.all(Big(q.n)).count > 0 ? 1 : 0 }",
     ],
     [
       "a `&&` left operand",
-      "queryHandler Q(n: int): bool { return Item.all(Big(n)).count > 0 && n > 0 }",
+      "query Q { n: int }  queryHandler Q(q: Q): bool { return Item.all(Big(q.n)).count > 0 && q.n > 0 }",
     ],
     [
       "a nested read argument",
-      "queryHandler Q(s: string): string { return Item.get(Item.getBy(sku: s).id).sku }",
+      "query Q { s: string }  queryHandler Q(q: Q): string { return Item.get(Item.getBy(sku: q.s).id).sku }",
     ],
-    ["a `let` source", "queryHandler Q(s: string): Item { let i = Item.getBy(sku: s)  return i }"],
+    [
+      "a `let` source",
+      "query Q { s: string }  queryHandler Q(q: Q): Item { let i = Item.getBy(sku: q.s)  return i }",
+    ],
   ])("stays silent on a read in %s (hoisted)", async (_label, handler) => {
     expect(await hits(handler)).toEqual([]);
   });

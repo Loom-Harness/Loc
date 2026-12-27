@@ -76,7 +76,7 @@ describe("deployable field order-independence", () => {
           aggregate Thing is optimisticallyConcurrent, has crud { title: string }
         } }
         api CoreApi has routes(of: Core)
-        ui WebApp has scaffold(subdomains: [Core], api: [CoreApi]) { }
+        ui WebApp has pages(of: [CoreApi]), home { }
         storage primary { type: postgres }
         resource cState { for: C, kind: state, use: primary }
 
@@ -92,7 +92,7 @@ describe("deployable field order-independence", () => {
           targets: api,
           ui: WebApp { CoreApi: api },
           port: 3001,
-          design: mantine
+          design: shadcn
         }
       }
     `);

@@ -421,13 +421,13 @@ describe("(e) audit-names — AUDIT_HISTORY_FIND has exactly one spelling", () =
   });
 
   it("every consumer imports the constant instead of spelling the name", () => {
-    // Five layers name this read: the scaffold macro (phase ②), the walker's
+    // Five layers name this read: the page-read classifier, the walker's
     // history-read detector, the frontend api-module hook name, the Feliz
     // wire/target pair, enrichment's synthesised find, and the AST validator's
     // reserved-op set.  A rename that missed ANY of them silently produces a
     // page calling an endpoint that is not emitted.
     const consumers = [
-      "src/macros/stdlib/scaffold/_body-builders.ts",
+      "src/ir/util/page-read.ts",
       "src/ir/util/entity-history-read.ts",
       "src/generator/_frontend/api-module.ts",
       "src/generator/feliz/wire.ts",

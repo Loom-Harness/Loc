@@ -25,7 +25,8 @@ system RegistryRung {
       }
 
       // The built-in access record, read through the ordinary repository.
-      queryHandler Accesses(): AccessRecordResponse paged {
+      query Accesses { }
+      queryHandler Accesses(q: Accesses): AccessRecordResponse paged {
         let r = AccessRecord.all()
         return r
       }
@@ -46,15 +47,16 @@ system RegistryRung {
 
       // Cross-tenant reach is code: the permission gate, then the bypass.
       criterion Any of Customer = this.name != ""
-      queryHandler EveryOrgCustomers(): Customer[] requires currentUser.permissions.contains(manage) {
+      query EveryOrgCustomers { }
+      queryHandler EveryOrgCustomers(q: EveryOrgCustomers): Customer[] requires currentUser.permissions.contains(manage) {
         let xs = Customer.all(Any()) ignoring tenantOwned
         return xs
       }
     }
   }
   api SalesApi has routes(of: Ops) {
-    route GET "/customers/every_org" -> Sales.EveryOrgCustomers
-    route GET "/access" -> Directory.Accesses
+    route GET "/customers/every_org" send Sales.EveryOrgCustomers
+    route GET "/access" send Directory.Accesses
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }

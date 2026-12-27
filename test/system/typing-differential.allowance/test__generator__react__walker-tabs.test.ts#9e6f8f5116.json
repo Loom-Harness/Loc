@@ -1,3 +1,0 @@
-{
-  "test/generator/react/walker-tabs.test.ts#9e6f8f5116 :: ir-differs": {"n": 5, "why": "re-keyed after the window-1A merge"}
-}

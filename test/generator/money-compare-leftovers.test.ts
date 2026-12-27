@@ -52,8 +52,9 @@ system R {
       }
     }
     criterion Over(min: money) of Ledger = this.balance > min
-    queryHandler ListOver(min: money): Ledger[] {
-      let r = Ledger.all(Over(min))
+    query ListOver { min: money }
+    queryHandler ListOver(q: ListOver): Ledger[] {
+      let r = Ledger.all(Over(q.min))
       return r
     }
   } }

@@ -135,11 +135,11 @@ describe("_resetRegistryForTests", () => {
   });
 
   it("empties the registry — and the stdlib does NOT come back by itself", () => {
-    expect(lookupMacro("scaffold")).toBeDefined();
+    expect(lookupMacro("pages")).toBeDefined();
 
     _resetRegistryForTests();
     expect(allMacros()).toEqual([]);
-    expect(lookupMacro("scaffold")).toBeUndefined();
+    expect(lookupMacro("pages")).toBeUndefined();
     expect(lookupMacro("__unitTest_identity")).toBeUndefined();
 
     // Its doc-comment claims "Stdlib re-registers itself on next import".  It
@@ -163,7 +163,7 @@ describe("registry after the reset round-trip", () => {
     // Proves the `afterAll` restore above actually ran: the wipe is contained
     // to that one test, and `test/macro`'s other suites still see the stdlib.
     expect(names()).toEqual(saved.map((m) => m.name));
-    expect(lookupMacro("scaffold")).toBeDefined();
+    expect(lookupMacro("pages")).toBeDefined();
     expect(lookupMacro("__unitTest_identity")).toBeDefined();
   });
 });
