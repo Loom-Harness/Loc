@@ -1,5 +1,6 @@
 // The node kit's database watch (`kit/node/platform/obs/database`): which
 // request a lost connection answers 503, and which stays a 500.
+import { EventEmitter } from "node:events";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { databaseUnavailable, watchDatabase } from "~/platform/obs/database";
@@ -19,7 +20,7 @@ class FakePool {
     this.listeners.push(listener);
   }
   connect(taken?: Taken): Promise<{ query(text: unknown): Promise<string> }> | undefined {
-    const client = { query: async () => "ok" };
+    const client = Object.assign(new EventEmitter(), { query: async () => "ok" });
     const failure = Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
     if (this.up) for (const listen of this.listeners) listen(client);
     if (!taken) return this.up ? Promise.resolve(client) : Promise.reject(failure);
@@ -116,5 +117,15 @@ describe("node kit: a request that gets no database connection", () => {
     // Called from here, outside the request.
     a.pool.parked[0]!();
     expect((await answer).status).toBe(500);
+  });
+});
+
+describe("node kit: a database connection that is lost", () => {
+  it("does not end the process when it drops between two statements of a transaction", async () => {
+    const client = (await watchDatabase(new FakePool()).connect()) as unknown as EventEmitter;
+    // An `error` event nobody listens for is thrown.
+    expect(() =>
+      client.emit("error", new Error("Connection terminated unexpectedly")),
+    ).not.toThrow();
   });
 });

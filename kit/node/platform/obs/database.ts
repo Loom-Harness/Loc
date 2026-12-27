@@ -45,6 +45,7 @@ function changes(query: unknown): boolean {
 type Taken = (err: unknown, client: unknown, release: unknown) => void;
 interface Client {
   query(...args: unknown[]): unknown;
+  on(event: "error", listener: () => void): unknown;
 }
 interface Pool {
   on(event: "connect", listener: (client: Client) => void): unknown;
@@ -56,6 +57,10 @@ interface Pool {
 export function watchDatabase<P extends object>(watched: P): P {
   const pool = watched as unknown as Pool;
   pool.on("connect", (client) => {
+    // `pg-pool` listens on idle connections only.  One that drops while its
+    // transaction waits for something else would end the process; the
+    // transaction's next statement fails instead.
+    client.on("error", () => undefined);
     const query = client.query.bind(client);
     client.query = (...args) => {
       const request = sent.getStore();
