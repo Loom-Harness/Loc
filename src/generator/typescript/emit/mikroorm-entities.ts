@@ -15,6 +15,7 @@ import {
   partTableName,
   projectionTableName,
 } from "../../../ir/enrich/storage-names.js";
+import { eventLogTenantMetadata } from "../../../ir/enrich/stream-tenancy.js";
 import { DELIVERY_COLUMNS } from "../../../ir/plan/delivery.js";
 import { eventLogTable, eventSourcedWorkflows, hasStateRow } from "../../../ir/plan/index.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
@@ -43,6 +44,7 @@ import {
 } from "../../../ir/util/inheritance.js";
 import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
+import { tenantField, tenantFieldName } from "../../../ir/util/tenant-field.js";
 import { isValueCollectionType, valueCollectionsFor } from "../../../ir/util/value-collections.js";
 import {
   type BuiltinField,
@@ -53,6 +55,7 @@ import {
 import { lines } from "../../../util/code-builder.js";
 import { nestedKey, snake, upperFirst, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
+import { RUNTIME_ROW_TENANT } from "../../../util/tenant-names.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { type MikroScalar, mikroScalar } from "../codec-spelling.js";
 import { joinColumnName, joinTableConstName } from "../emit.js";
@@ -933,8 +936,8 @@ function builtinRowEntity(
     tables.name[store.table],
     [
       TEXT("id", { primary: true }),
-      ...(agg.fields.some((f) => f.name === "tenantId")
-        ? [{ ...TEXT("tenantId"), fieldName: store.tenantColumn }]
+      ...(tenantField(agg)
+        ? [{ ...TEXT(tenantFieldName(agg)), fieldName: store.tenantColumn }]
         : []),
       ...fields,
       ...effectColumns,
@@ -996,7 +999,7 @@ function provenanceRecordEntity(pgSchema: string | undefined): {
       TEXT("scopeId", { nullable: true }),
       TEXT("actorId", { nullable: true }),
       TEXT("parentId", { nullable: true }),
-      TEXT("tenantId", { nullable: true }),
+      TEXT(RUNTIME_ROW_TENANT, { nullable: true }),
     ],
     pgSchema,
   );
@@ -1038,7 +1041,7 @@ function workflowStateColumns(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): Mi
       : stateFieldColumns(f, ctx),
   );
   // The instance's tenant, which leads its key (`workflowInstanceRowScope`).
-  if (wf.instanceTenancy) cols.unshift({ ...TEXT("tenantId"), primary: true });
+  if (wf.instanceTenancy) cols.unshift({ ...TEXT(RUNTIME_ROW_TENANT), primary: true });
   return cols;
 }
 
@@ -1362,7 +1365,7 @@ export function renderMikroEntities(
         "  type!: string;",
         "  data!: unknown;",
         "  occurredAt!: Date;",
-        ...(tenant ? ["  tenantId?: string | null;"] : []),
+        ...(tenant ? eventLogTenantMetadata(ctx).map((m) => `  ${m.field}?: string | null;`) : []),
         "}",
         "",
         `export const ${schemaName} = new EntitySchema<${cls}>({`,
@@ -1382,7 +1385,11 @@ export function renderMikroEntities(
         '    type: { type: "string" },',
         '    data: { type: "json", columnType: "jsonb" },',
         '    occurredAt: { type: "Date", columnType: "timestamptz" },',
-        ...(tenant ? ['    tenantId: { type: "string", nullable: true },'] : []),
+        ...(tenant
+          ? eventLogTenantMetadata(ctx).map(
+              (m) => `    ${m.field}: { type: "string", nullable: true },`,
+            )
+          : []),
         "  },",
         "});",
         "",

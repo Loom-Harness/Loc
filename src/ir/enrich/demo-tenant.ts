@@ -35,6 +35,7 @@ import {
 } from "../util/demo-tenant.js";
 import { membershipAggregateOf } from "../util/membership-aggregate.js";
 import { catalogueRoleNames } from "../util/role-names.js";
+import { tenantFieldName } from "../util/tenant-field.js";
 
 export function applyDemoTenantSeed(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   if (!demoTenantClaim(sys) || !sys.tenancy) return m;
@@ -70,7 +71,7 @@ function withDemoInvites(
     "email",
     "invitedAt",
     "status",
-    "tenantId",
+    ...(agg ? [tenantFieldName(agg)] : []),
     "rowVersion",
   ]);
   if (
@@ -95,7 +96,7 @@ function withDemoInvites(
     aggregate: agg.name,
     fields: [
       { name: "id", value: lit("string", demoInviteId(i)) },
-      { name: "tenantId", value: lit("string", tenant) },
+      { name: tenantFieldName(agg), value: lit("string", tenant) },
       { name: "role", value: lit("string", role) },
       { name: "name", value: lit("string", role) },
       { name: "email", value: lit("string", email) },

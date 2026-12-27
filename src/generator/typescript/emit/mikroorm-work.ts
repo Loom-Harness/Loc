@@ -10,11 +10,11 @@
 //   });
 
 import type { AggregateIR } from "../../../ir/types/loom-ir.js";
-import { eventsCarryRowTenant } from "../../../ir/util/tenant-stance.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";
 import { authModule, NODE_MODULES } from "../layout.js";
 import { workMember } from "../open-repository.js";
+import { rowTenantOf } from "../row-tenant.js";
 
 export { WORK_USER } from "../open-repository.js";
 
@@ -70,10 +70,10 @@ export function deleteLines(root: readonly string[], children: readonly string[]
  *  method body, and `pendingEvents` what the row raised.  The events commit with the
  *  row and go out after it. */
 export function saveTransactionLines(
-  agg: Pick<AggregateIR, "name" | "capabilities" | "persistedAs">,
+  agg: Pick<AggregateIR, "name" | "fields" | "capabilities" | "persistedAs">,
   write: readonly (string | null | false)[],
 ): string[] {
-  const tenant = eventsCarryRowTenant(agg) ? "aggregate.tenantId" : "undefined";
+  const tenant = rowTenantOf(agg) ?? "undefined";
   return [
     "    await this.#work.transaction(async (work) => {",
     "      await this.#query(async (em) => {",

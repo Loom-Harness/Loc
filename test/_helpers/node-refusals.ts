@@ -26,7 +26,6 @@ import type {
 } from "../../src/ir/types/loom-ir.js";
 import { requestRecordFor } from "../../src/ir/util/handler-contracts.js";
 import { tenancyViews } from "../../src/ir/util/tenancy-view.js";
-import { TENANT_OWNED_TENANT_ID_FIELD } from "../../src/ir/util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../../src/ir/util/walk.js";
 import { lowerFirst } from "../../src/util/naming.js";
 import type { Body, NodeCalls } from "./node-calls.js";
@@ -114,9 +113,9 @@ const count = (emitted: readonly Guard[][], is: (g: Guard) => boolean): number =
   Math.max(0, ...emitted.map((guards) => guards.filter((g) => !g.vacuous && is(g)).length));
 
 /** Whether `row` is a member of `org`'s expression that names its own tenant. */
-const namesOwnTenant = (org: ExprIR, row: string): boolean =>
+const namesOwnTenant = (org: ExprIR, row: string, tenantField: string): boolean =>
   org.kind === "member" &&
-  org.member === TENANT_OWNED_TENANT_ID_FIELD &&
+  org.member === tenantField &&
   org.receiver.kind === "ref" &&
   org.receiver.name === row;
 
@@ -235,11 +234,17 @@ function owesOf(sys: SystemIR, ctx: BoundedContextIR, body: Stated): Owed[] {
       });
   }
   const rows = new Map<string, number>();
-  for (const { org, rows: written } of crossTenantWrites(body.statements, ctx).guarded.values())
-    for (const { name: row } of written)
-      if (!namesOwnTenant(org, row)) rows.set(row, (rows.get(row) ?? 0) + 1);
+  const tenantFields = new Map<string, string>();
+  for (const { org, rows: written, tenantField } of crossTenantWrites(
+    body.statements,
+    ctx,
+  ).guarded.values())
+    for (const { name: row } of written) {
+      tenantFields.set(row, tenantField);
+      if (!namesOwnTenant(org, row, tenantField)) rows.set(row, (rows.get(row) ?? 0) + 1);
+    }
   for (const [row, times] of rows) {
-    const tenant = `${DOMAIN_NAMES.ts.binding(row)}.${TENANT_OWNED_TENANT_ID_FIELD}`;
+    const tenant = `${DOMAIN_NAMES.ts.binding(row)}.${tenantFields.get(row)}`;
     out.push({
       what: `writes '${row}' without asking whose it is`,
       times,

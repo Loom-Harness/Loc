@@ -37,6 +37,7 @@ import {
   SHAREABLE_CAPABILITY,
   shareAggregateName,
 } from "../../../util/builtin-type-names.js";
+import { TENANT_FIELD } from "../../../util/tenant-names.js";
 import type { AggregateMember, ContextMember, Expression, TypeRef } from "../../api/index.js";
 import {
   aggregate,
@@ -145,7 +146,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
         binaryExpr(
           binaryExpr(memberAccess(nameRef("x"), "id"), "==", nameRef(n.field)),
           "&&",
-          binaryExpr(memberAccess(nameRef("x"), "tenantId"), "==", nameRef("currentTenant")),
+          binaryExpr(memberAccess(nameRef("x"), TENANT_FIELD), "==", nameRef("currentTenant")),
         ),
         { forWrite: true },
       ),
@@ -242,7 +243,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
       memberAccess(nameRef("currentUser"), "id"),
     );
     const inSharersOrg = binaryExpr(
-      memberAccess(nameRef("s"), "tenantId"),
+      memberAccess(nameRef("s"), TENANT_FIELD),
       "==",
       nameRef("currentTenant"),
     );
@@ -260,7 +261,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
         binaryExpr(memberAccess(nameRef("s"), "tenant"), "==", nameRef("currentTenant")),
       ),
       "&&",
-      partnerOf(partners as string, memberAccess(nameRef("s"), "tenantId")),
+      partnerOf(partners as string, memberAccess(nameRef("s"), TENANT_FIELD)),
     );
 
   // GranteeIsMe(s): the share is live and addressed to the caller.
@@ -280,9 +281,9 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
       binaryExpr(memberAccess(nameRef("s"), n.field), "==", memberAccess(nameRef(x), "id")),
       "&&",
       binaryExpr(
-        memberAccess(nameRef("s"), "tenantId"),
+        memberAccess(nameRef("s"), TENANT_FIELD),
         "==",
-        memberAccess(nameRef(x), "tenantId"),
+        memberAccess(nameRef(x), TENANT_FIELD),
       ),
     );
     for (const e of [...extra, callExpr(n.granteeIsMe, [{ value: nameRef("s") }])]) {
