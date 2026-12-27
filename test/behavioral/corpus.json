@@ -166,6 +166,13 @@
       "textProbe": "reopened-dialog"
     },
     {
+      "name": "optional-create-ui",
+      "ddd": "test/behavioral/optional-create-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true
+    },
+    {
       "name": "frame-ui",
       "ddd": "test/behavioral/frame-ui.ddd",
       "api": false,

@@ -367,6 +367,7 @@ export function generateReactFromContract(
     walkerTarget: tsxTarget,
     spellPath: kebabFile,
     rowLink: "href",
+    fillsOptional: livePack,
   });
   for (const [path, content] of pageObjects) out.set(path, content);
 
