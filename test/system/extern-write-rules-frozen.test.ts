@@ -9,7 +9,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 import { systemsOf } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
-// A hand-written handler in a context with write row rules is supported on the
+// A hand-written handler in a context with write rules is supported on the
 // live backend only: every frozen one refuses it.
 
 const RULE = "allow write own on Crate";
@@ -63,7 +63,7 @@ const backends = backendPlatformNames();
 const frozen = backends.filter((p) => factsFor(p)!.frozen);
 const live = backends.filter((p) => !factsFor(p)!.frozen);
 
-describe("a hand-written handler beside write row rules", () => {
+describe("a hand-written handler beside write rules", () => {
   it.each(frozen)("is refused on %s, naming the handler and the rule", async (platform) => {
     const diags = await refused(system(platform));
     expect(diags.map((d) => d.code)).toEqual(["loom.target-frozen-unsupported"]);
@@ -79,6 +79,7 @@ describe("a hand-written handler beside write row rules", () => {
       "a rule for some callers",
       { rule: "allow write local on Crate when currentUser.role == admin" },
     ],
+    ["a gate on every write", { rule: "write Crate requires currentUser.role == admin" }],
     ["a denied write", { rule: "deny write on Crate" }],
     ["a share", { rule: "allow share on Crate when currentUser.role == admin", is: "has sharing" }],
     ["a query handler", { handler: "queryHandler Touch(id: Crate id): int extern;" }],

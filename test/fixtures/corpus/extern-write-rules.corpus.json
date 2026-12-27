@@ -4,7 +4,7 @@
   "backends": [
     "node"
   ],
-  "note": "Node only: the hand-written body is under hatches/extern-write-rules/node/, and hand-written handlers with write row rules are not supported on the frozen backends (`loom.target-frozen-unsupported`, `policy:writeRule@externHandler`).",
+  "note": "Node only: the hand-written body is under hatches/extern-write-rules/node/, and hand-written handlers with write rules are not supported on the frozen backends (`loom.target-frozen-unsupported`, `policy:writeRule@externHandler`).",
   "apiCaller": {
     "//": "The registry serves no rows here; the subject is the rows a body writes.",
     "uncalled": {
@@ -58,39 +58,39 @@
   "behavioural": {
     "xfail": {
       "dotnet": {
-        "//": "A hand-written handler beside write row rules is supported on node only; a frozen backend refuses it at generation (policy:writeRule@externHandler).",
+        "//": "A hand-written handler beside write rules is supported on node only; a frozen backend refuses it at generation (policy:writeRule@externHandler).",
         "issue": "#6842",
         "expect": "error",
         "match": "loom.target-frozen-unsupported",
-        "reason": "frozen target: a hand-written handler beside write row rules is supported on node only"
+        "reason": "frozen target: a hand-written handler beside write rules is supported on node only"
       },
       "dapper": {
-        "//": "A hand-written handler beside write row rules is supported on node only; a frozen backend refuses it at generation (policy:writeRule@externHandler).",
+        "//": "A hand-written handler beside write rules is supported on node only; a frozen backend refuses it at generation (policy:writeRule@externHandler).",
         "issue": "#6842",
         "expect": "error",
         "match": "loom.target-frozen-unsupported",
-        "reason": "frozen target: a hand-written handler beside write row rules is supported on node only"
+        "reason": "frozen target: a hand-written handler beside write rules is supported on node only"
       },
       "java": {
-        "//": "A hand-written handler beside write row rules is supported on node only; a frozen backend refuses it at generation (policy:writeRule@externHandler).",
+        "//": "A hand-written handler beside write rules is supported on node only; a frozen backend refuses it at generation (policy:writeRule@externHandler).",
         "issue": "#6842",
         "expect": "error",
         "match": "loom.target-frozen-unsupported",
-        "reason": "frozen target: a hand-written handler beside write row rules is supported on node only"
+        "reason": "frozen target: a hand-written handler beside write rules is supported on node only"
       },
       "python": {
-        "//": "A hand-written handler beside write row rules is supported on node only; a frozen backend refuses it at generation (policy:writeRule@externHandler).",
+        "//": "A hand-written handler beside write rules is supported on node only; a frozen backend refuses it at generation (policy:writeRule@externHandler).",
         "issue": "#6842",
         "expect": "error",
         "match": "loom.target-frozen-unsupported",
-        "reason": "frozen target: a hand-written handler beside write row rules is supported on node only"
+        "reason": "frozen target: a hand-written handler beside write rules is supported on node only"
       },
       "elixir": {
-        "//": "A hand-written handler beside write row rules is supported on node only; a frozen backend refuses it at generation (policy:writeRule@externHandler).",
+        "//": "A hand-written handler beside write rules is supported on node only; a frozen backend refuses it at generation (policy:writeRule@externHandler).",
         "issue": "#6842",
         "expect": "error",
         "match": "loom.target-frozen-unsupported",
-        "reason": "frozen target: a hand-written handler beside write row rules is supported on node only"
+        "reason": "frozen target: a hand-written handler beside write rules is supported on node only"
       }
     }
   }

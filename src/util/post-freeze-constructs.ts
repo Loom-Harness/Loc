@@ -172,9 +172,9 @@ const SORTED = [
    *  its `when` admits reach every tenant's registry row, an arm of the row scope
    *  that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
   "policy:registryRung@context",
-  /** A hand-written (`extern`) handler in a context where a rule decides which
-   *  rows a caller may write (`allow write …`, `deny write …`, a share): its
-   *  body changes a row through the repositories it is handed
+  /** A hand-written (`extern`) handler in a context where a rule decides who
+   *  may write a row (`write X requires …`, `allow write …`, `deny write …`, a
+   *  share): its body changes a row through the repositories it is handed
    *  (`handlerHatch(…).ctx`, `src/ir/plan/handler-hatch.ts`). */
   "policy:writeRule@externHandler",
   /** `InstanceView { of: … }`: the state fields of the workflow instance a

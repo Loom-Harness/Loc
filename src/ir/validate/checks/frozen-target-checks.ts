@@ -118,10 +118,11 @@ import { foreignExists, guardedOpCalls } from "./exists-checks.js";
 import type { ConstructUse } from "./target-capability-checks.js";
 import { mountedUis } from "./ui-framework-checks.js";
 
-/** The rules that decide which rows of an aggregate a caller may write.  A share
+/** The rules that decide who may write an aggregate, and which of its rows.  A share
  *  counts whichever access it opens: a row it opens to be read is one a write
  *  has to be asked about. */
-const writeRowRules = (ctx: BoundedContextIR): { aggregate: string; source: string }[] => [
+const writeRules = (ctx: BoundedContextIR): { aggregate: string; source: string }[] => [
+  ...(ctx.policyWriteGates ?? []),
   ...(ctx.policyWriteLevels ?? []),
   ...(ctx.policyDenies ?? []).filter((d) => d.access === "write"),
   ...(ctx.policyRowRules ?? []),
@@ -949,12 +950,12 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         .map((l) => ({ what: `\`${l.source}\``, source: `${ctx.name}/policy` })),
   },
   "policy:writeRule@externHandler": {
-    label: "a hand-written (`extern`) handler beside write row rules",
+    label: "a hand-written (`extern`) handler beside write rules",
     backend: (ctx) => {
       const byName = new Map(ctx.aggregates.map((a) => [a.name, a]));
       const ruleOf = (name: string): string | undefined => {
         for (let a = byName.get(name); a; a = byName.get(a.extendsAggregate ?? "")) {
-          const rule = writeRowRules(ctx).find((r) => r.aggregate === a!.name);
+          const rule = writeRules(ctx).find((r) => r.aggregate === a!.name);
           if (rule) return rule.source;
         }
         return undefined;
