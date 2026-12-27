@@ -20,6 +20,7 @@ import type {
 } from "../types/loom-ir.js";
 import { isMaterializedProjection } from "../types/loom-ir.js";
 import { sqlRenderableExpr } from "../util/sql-renderable-expr.js";
+import { tenantField } from "../util/tenant-field.js";
 import { mapExprChildren, walkExprDeep } from "../util/walk.js";
 import { foldParts } from "./fold-parts.js";
 
@@ -171,7 +172,7 @@ export function resolveProjectionFill<C extends BoundedContextIR>(
     if (!filter) return no({ slug: "expression", field: "where" });
   }
   const tenancy = foldTenancyFor(projection);
-  if (tenancy && !tenancy.metadata.every((m) => source.fields.some((f) => f.name === m.field))) {
+  if (tenancy && !tenantField(source)) {
     return no({ slug: "tenant", source: source.name });
   }
   return {

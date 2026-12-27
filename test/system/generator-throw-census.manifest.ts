@@ -131,11 +131,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "Chrome names are hard-coded string literals at every call site, all present in APP_SHELL_CHROME. (src/generator/svelte/index.ts:436-454; src/generator/elixir/vanilla/shell-emit.ts:233)",
   },
-  "src/generator/_frontend/workflows-module.ts#contextOf": {
-    invariant:
-      "A workflows module is handed only `clientWorkflows(contract, contexts)` — the contract's workflows whose owning context is one of the served `contexts` the scope was built from — so every name it resolves is in the scope.",
-  },
-
   "src/generator/_frontend/workflows-module.ts#typeScope": {
     invariant:
       "A workflows module is handed only `clientWorkflows(contract, contexts)` — the contract's workflows whose owning context is one of the served `contexts` the scope's homes were built from — so every context it resolves has a home.",
@@ -633,7 +628,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
   "src/generator/dotnet/emit/dapper.ts#renderDapperRepository": {
     invariant:
-      "writeScopeFilter is only synthesized by enrichment as a scope/deny authz-filter sentinel or `this.tenantId == currentUser.<claim>`, all of which whereToSql renders. (src/ir/enrich/enrichments.ts:680-684,759 + src/ir/util/tenant-stance.ts:369-455 (writeScopeFilter is only ever buildDeepScopeFilter / buildTenantFloorFilter / buildDenyFilter))",
+      "writeScopeFilter is only synthesized by enrichment as a scope/deny authz-filter sentinel or `this.tenantId == currentUser.<claim>`, all of which whereToSql renders. (src/ir/enrich/enrichments.ts:680-684,759 + src/ir/util/tenant-stance.ts:369-455 (writeScopeFilter is only ever buildDeepScopeFilter / buildDenyFilter))",
   },
   "src/generator/dotnet/emit/dapper.ts#scalarColumn": {
     invariant:
@@ -1693,6 +1688,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "A unit-test statement outside let/expression/call/expect/expect-throws — refused since #3133 (the test-tier statement vocabulary).",
   },
 
+  "src/generator/typescript/layout.ts#entityModule": {
+    invariant:
+      "The name comes from a type lowering resolved in this context, and an entity-shaped type is an aggregate, a part, an event, a record or a projection of its own context; a reference across contexts is an id or a declared value object, which the caller names from another module.",
+  },
   "src/generator/typescript/layout.ts#held": {
     invariant:
       "Emitters name `~@aggregate/<Name>` / `~@repository/<Name>` / `~@routes/<Name>` only for aggregates and parts of the contexts the deployable hosts, which the resolver is built from. (src/platform/hono/shared/emit.ts TsOutputMap)",

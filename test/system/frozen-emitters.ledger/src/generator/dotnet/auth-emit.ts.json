@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Every model names an audience, so the arm that skipped the aud check is gone; the output of a declared audience is unchanged",
-  "reviewUntil": "2027-01-25",
-  "hash": "705029d8ef324c7d39a42764b2c9a200bbdeaef8a760146e5bd33ffcc5fa025f"
+  "why": "Every model names an audience, so the arm that skipped the aud check is gone; the sign-in-free list is read from src/util/platform-paths.ts, same paths in the same order; the output of a declared audience is unchanged",
+  "reviewUntil": "2027-01-26",
+  "hash": "9a3eb3f0549bdb0f1a5da1b99b97456baa04ca2af31a109f4440e08b192eea95"
 }

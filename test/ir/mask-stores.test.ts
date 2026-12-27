@@ -339,3 +339,335 @@ describe("a migration that copies a masked value", () => {
     ]);
   });
 });
+
+describe("masked state from event fields", () => {
+  const fold = (body: string, apply = "") => `event Moved { who: Acct id, pay: int, title: string }
+    event Noted { who: Acct id }
+    valueObject Tally { amount: int  plain: int }
+    aggregate Acct persistedAs: eventLog {
+      contains main: Part?
+      entity Part { cost: int ${MASK}  free: int }
+      entity Draft { n: int }
+      pay: int ${MASK}
+      code: int secret
+      money: Tally
+      other: int
+      note: string
+      function twice(v: int): int = v * 2
+      function part(v: int): Part = Part { cost: v, free: 0 }
+      create open() { emit Noted { who: id } }
+      apply(e: Noted) { ${apply} }
+      apply(e: Moved) { ${body} }
+    }`;
+
+  /** `<field> <- <event field>` for each fold the validator refuses. */
+  const filled = async (body: string, apply?: string) =>
+    (await diagnostics(fold(body, apply)))
+      .flatMap((d) => {
+        const m = d.message.match(/^'Acct\.(\S+)' is .*?filled from '(\S+)',/);
+        return m ? [`${m[1]} <- ${m[2]}`] : [];
+      })
+      .sort();
+
+  const PAY = ["pay <- Moved.pay"];
+  const COST = ["Part.cost <- Moved.pay"];
+  it.each([
+    ["directly", "pay := e.pay", PAY],
+    ["through a let", "let v = e.pay  pay := v", PAY],
+    ["through another field", "other := e.pay  pay := other", PAY],
+    ["through another field written after", "pay := other  other := e.pay", PAY],
+    ["through arithmetic and a function", "pay := twice(e.pay + 1)", PAY],
+    ["by a branch on it", "if e.pay > 3 { pay := 1 }", PAY],
+    ["by a choice on it", "pay := e.pay > 3 ? 1 : 0", PAY],
+    ["into a part built here", "main := Part { cost: e.pay, free: 0 }", COST],
+    ["into a part a function builds", "main := part(e.pay)", COST],
+    ["into a part through a let", "let v = e.pay  main := Part { cost: v, free: 0 }", COST],
+    [
+      "through a value object",
+      "money := Tally { amount: e.pay, plain: 0 }  pay := money.amount",
+      PAY,
+    ],
+
+    ["into a secret field", "code := e.pay", ["code <- Moved.pay"]],
+  ])("is refused: %s", async (_, body, expected) => {
+    expect(await filled(body)).toEqual(expected);
+  });
+
+  it("is followed from one fold to another", async () => {
+    expect(await filled("other := e.pay", "pay := other")).toEqual(PAY);
+  });
+
+  it.each([
+    ["a field the rule does not hide", "other := e.pay"],
+    ["a part's clear field", "main := Part { cost: 1, free: e.pay }"],
+    ["a constant", "pay := 1"],
+    ["a value of the row", "pay := other"],
+    ["accepted", "pay := exposed(e.pay)"],
+    ["accepted on the way", "other := exposed(e.pay)  pay := other"],
+  ])("is admitted: %s", async (_, body) => {
+    expect(await filled(body)).toEqual([]);
+  });
+
+  it("`exposed(…)` counts only where a hidden field takes the value", async () => {
+    const idle = async (body: string) =>
+      (await diagnostics(fold(body))).filter((d) => d.code === "loom.mask-exposed-nothing").length;
+    expect(await idle("other := exposed(e.pay)  pay := other")).toBe(0);
+    expect(await idle("other := exposed(e.pay)")).toBe(1);
+  });
+
+  // The stream applies the event field's own mask, so that mask must hide at
+  // least what the state field's does.
+  const BOSS = `${HR} && currentUser.id == currentUser.id`;
+  it.each([
+    ["a stricter state field", HR, BOSS, ["pay <- Moved.pay"]],
+    ["the same mask", HR, HR, []],
+    ["a stricter event field", BOSS, BOSS, []],
+  ])("%s", async (_, onEvent, onState, expected) => {
+    const context = `event Moved { who: Acct id, pay: int mask unless ${onEvent} }
+      aggregate Acct persistedAs: eventLog {
+        pay: int mask unless ${onState}
+        create open() { emit Moved { who: id, pay: 1 } }
+        apply(e: Moved) { pay := e.pay }
+      }`;
+    const found = (await diagnostics(context)).flatMap((d) => {
+      const m = d.message.match(/^'Acct\.(\S+)' is .*?filled from '(\S+)',/);
+      return m ? [`${m[1]} <- ${m[2]}`] : [];
+    });
+    expect(found).toEqual(expected);
+  });
+});
+
+describe("masked projection columns from event fields", () => {
+  const view = (source: string, body: string) => `event Moved { who: Acct id, pay: int }
+    ${source}
+    projection View keyed by who {
+      who: Acct id
+      pay: int ${MASK}
+      code: int secret
+      other: int
+      on(e: Moved) by e.who { ${body} }
+    }`;
+  const LOG = `aggregate Acct persistedAs: eventLog {
+      n: int
+      create open() { emit Moved { who: id, pay: 1 } }
+      apply(e: Moved) { n := 1 }
+    }`;
+  const PLAIN = `aggregate Acct { n: int  operation go() { emit Moved { who: id, pay: 1 } } }`;
+  const OPENED = "policy { read DeadLetter requires currentUser.role == staff }";
+  const channel = (delivery: string, retention: string) =>
+    `${PLAIN}\n    channel Moves { carries: Moved  delivery: ${delivery}  retention: ${retention} }`;
+
+  it("is admitted for dead letters nothing opens", async () => {
+    expect(await filled(channel("queue", "work"), "pay := e.pay")).toEqual([]);
+  });
+
+  // The browser stream leaves a masked event field out; a dead letter answers
+  // it to whom the event's mask admits.
+  it("counts a masked event field where the route answers it", async () => {
+    const stricter = (source: string) =>
+      view(source, "pay := e.pay")
+        .replace("pay: int }", `pay: int ${MASK} }`)
+        .replace(
+          `pay: int ${MASK}\n      code`,
+          `pay: int ${MASK} && currentUser.id == currentUser.id\n      code`,
+        );
+    const refused = async (source: string) =>
+      (await diagnostics(stricter(source))).filter((d) => d.message.includes("filled from")).length;
+    expect(await refused(channel("broadcast", "ephemeral"))).toBe(0);
+    expect(await refused(`${channel("queue", "work")}\n    ${OPENED}`)).toBe(1);
+  });
+
+  const filled = async (source: string, body: string) =>
+    (await diagnostics(view(source, body)))
+      .flatMap((d) => {
+        const m = d.message.match(/^'View\.(\S+)' is .*?filled from '(\S+)',/);
+        return m ? [`${m[1]} <- ${m[2]}`] : [];
+      })
+      .sort();
+
+  it.each([
+    ["an event log", LOG],
+    ["the browser stream", channel("broadcast", "ephemeral")],
+    ["the dead letters", `${channel("queue", "work")}\n    ${OPENED}`],
+  ])("is refused where %s answers the event", async (_, source) => {
+    expect(await filled(source, "pay := e.pay")).toEqual(["pay <- Moved.pay"]);
+  });
+
+  it.each([
+    ["through another column", "other := e.pay  pay := other", "pay <- Moved.pay"],
+    ["by a branch", "if e.pay > 3 { pay := 1 }", "pay <- Moved.pay"],
+    ["into a secret column", "code := e.pay", "code <- Moved.pay"],
+  ])("is refused %s", async (_, body, expected) => {
+    expect(await filled(LOG, body)).toEqual([expected]);
+  });
+
+  const CHANNEL = "channel Moves { carries: Moved  delivery: broadcast  retention: ephemeral }";
+  const LOGGED = `aggregate Acct persistedAs: eventLog {
+          n: int
+          create open() { emit Moved { who: id, pay: 1 } }
+          apply(e: Moved) { n := 1 }
+        }`;
+  const STORED = `aggregate Acct { n: int  operation go() { emit Moved { who: id, pay: 1 } } }`;
+  it.each([
+    ["an event log folds it", LOGGED, ""],
+    ["an event log folds it and the browser stream carries it", LOGGED, CHANNEL],
+    ["the browser stream carries it", STORED, CHANNEL],
+  ])("is refused for another context's event where %s", async (_, aggregate, channel) => {
+    const { model: ast, errors } = await parseString(`system S {
+      roles { hr }
+      user { id: guid  role: string }
+      auth { provider: keycloak  enforcement: opt }
+      subdomain Core { context Src has handlers {
+        published event Moved { who: Acct id, pay: int }
+        ${aggregate}
+        ${channel}
+      } context Views has handlers {
+        projection View keyed by who {
+          who: Src.Acct id
+          pay: int mask unless currentUser.role == hr
+          on(e: Src.Moved) by e.who { pay := e.pay }
+        }
+      } }
+    }`);
+    expect(errors).toEqual([]);
+    const refused = validateLoomModel(toLoomModel(ast)).filter((d) => d.code === "loom.mask-flow");
+    expect(refused.map((d) => d.source)).toEqual(["Views/View"]);
+  });
+
+  it("reading a field nobody is answered does not take the event's other labels", async () => {
+    const found = await diagnostics(
+      view(LOG, "pay := e.pay")
+        .replace("pay: int }", "pay: int  code: int secret }")
+        .replace("pay: 1 }", "pay: 1, code: 2 }")
+        .replace("{ pay := e.pay }", "{ code := e.code }"),
+    );
+    expect(found).toEqual([]);
+  });
+
+  it("is admitted where no route answers the event, or with `exposed(…)`", async () => {
+    expect(await filled(PLAIN, "pay := e.pay")).toEqual([]);
+    expect(await filled(LOG, "pay := exposed(e.pay)")).toEqual([]);
+  });
+});
+
+describe("a masked event field of another context", () => {
+  const model = (reader: string) => `system S {
+    roles { hr }
+    user { id: guid  role: string }
+    auth { provider: keycloak }
+    subdomain Core { context Src has handlers {
+      published event Moved { who: Acct id, pay: int ${MASK} }
+      aggregate Acct { n: int  operation go() { emit Moved { who: id, pay: 1 } } }
+      channel Moves { carries: Moved  delivery: broadcast  retention: ephemeral }
+    } context Views has handlers {
+      aggregate Log { n: int  operation note(x: int) { n := x } }
+      ${reader}
+    } }
+    storage pg { type: postgres }
+    storage smtp { type: smtp, config: { from: "a@b.test" } }
+    resource mail { for: Views, kind: mailer, use: smtp }
+    deployable d { platform: node contexts: [Src, Views] dataSources: [mail] serves: none port: 4000 auth: required }
+  }`;
+
+  const refused = async (reader: string) => {
+    const { model: ast, errors } = await parseString(model(reader));
+    expect(errors).toEqual([]);
+    return validateLoomModel(toLoomModel(ast))
+      .filter((d) => d.code === "loom.mask-flow")
+      .map((d) => d.source);
+  };
+
+  it.each([
+    [
+      "a projection column",
+      `projection View keyed by who { who: Src.Acct id  pay: int  on(e: Src.Moved) by e.who { pay := e.pay } }`,
+    ],
+    [
+      "workflow state",
+      `workflow Sink { who: Src.Acct id  kept: int
+        create(e: Src.Moved) by e.who { kept := e.pay } }`,
+    ],
+    [
+      "a mail",
+      `workflow Sink { who: Src.Acct id
+        create(e: Src.Moved) by e.who { mail.send("a@b.test", "s", "" + e.pay) } }`,
+    ],
+  ])("is refused into %s", async (_, reader) => {
+    expect(await refused(reader)).toHaveLength(1);
+  });
+});
+
+describe("two contexts declaring one event name", () => {
+  // A fold carries its event's bare name, so the declarations are joined.  No
+  // deployable listens to one and handles the other, so the join refuses a
+  // model that would be sound under its qualified name and never admits one
+  // that is not.  Resolving by name alone to either declaration would.
+  it("is refused on the other declaration's answer, across deployables", async () => {
+    const { model: ast, errors } = await parseString(`system S {
+      roles { hr }
+      user { id: guid  role: string }
+      auth { provider: keycloak }
+      subdomain Core {
+        context Src has handlers {
+          published event Moved { who: Acct id, pay: int ${MASK} }
+          aggregate Acct { n: int  operation go() { emit Moved { who: id, pay: 1 } } }
+          channel Moves { carries: Moved  delivery: broadcast  retention: ephemeral }
+        }
+        context Other has handlers {
+          published event Moved { pay: int }
+          channel Others { carries: Moved  delivery: broadcast  retention: ephemeral }
+        }
+        context Views has handlers {
+          projection View keyed by who {
+            who: Src.Acct id
+            pay: int ${MASK}
+            on(e: Src.Moved) by e.who { pay := e.pay }
+          }
+        }
+      }
+      deployable d { platform: node contexts: [Src, Views] serves: none port: 4000 auth: required }
+      deployable o { platform: node contexts: [Other] serves: none port: 4001 auth: required }
+    }`);
+    expect(errors).toEqual([]);
+    const refused = validateLoomModel(toLoomModel(ast)).filter((d) => d.code === "loom.mask-flow");
+    expect(refused.map((d) => d.source)).toEqual(["Views/View"]);
+  });
+});
+
+describe("one event name declared twice with different masks", () => {
+  // The join keeps every mask, whichever declaration comes first: the column
+  // must carry all of them, since the name alone does not say which is meant.
+  const STAFF = "mask unless currentUser.role == staff";
+  it.each([
+    ["the other declaration first", true],
+    ["the named declaration first", false],
+  ])("is refused into a column carrying only the other's: %s", async (_, otherFirst) => {
+    const src = `context Src has handlers {
+        published event Moved { who: Acct id, pay: int ${MASK} }
+        aggregate Acct { n: int  operation go() { emit Moved { who: id, pay: 1 } } }
+      }`;
+    const other = `context Other has handlers {
+        published event Moved { pay: int ${STAFF} }
+      }`;
+    const { model: ast, errors } = await parseString(`system S {
+      roles { hr staff }
+      user { id: guid  role: string }
+      auth { provider: keycloak }
+      subdomain Core {
+        ${otherFirst ? `${other}\n${src}` : `${src}\n${other}`}
+        context Views has handlers {
+          projection View keyed by who {
+            who: Src.Acct id
+            pay: int ${STAFF}
+            on(e: Src.Moved) by e.who { pay := e.pay }
+          }
+        }
+      }
+      deployable d { platform: node contexts: [Src, Views] serves: none port: 4000 auth: required }
+      deployable o { platform: node contexts: [Other] serves: none port: 4001 auth: required }
+    }`);
+    expect(errors).toEqual([]);
+    const refused = validateLoomModel(toLoomModel(ast)).filter((d) => d.code === "loom.mask-flow");
+    expect(refused.map((d) => d.source)).toEqual(["Views/View.on(Moved)"]);
+  });
+});

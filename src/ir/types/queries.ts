@@ -18,7 +18,7 @@ import {
 import type { AggregateIR } from "./aggregate.js";
 import type { BoundedContextIR, FindIR, ValueObjectIR } from "./context.js";
 import type { ExprIR } from "./expr.js";
-import { loweredAggregate } from "./lowered.js";
+import { loweredAggregate, loweredFind } from "./lowered.js";
 import type { EntityPartIR, FunctionBodyIR, OperationIR, ParamIR } from "./members.js";
 import type {
   EnrichedAggregateIR,
@@ -296,7 +296,7 @@ export function findUsesCurrentUser(find: FindIR): boolean {
  *  `currentUser`.  The route handler must then read the request principal
  *  into scope before evaluating the gate. */
 export function findGateUsesCurrentUser(find: FindIR): boolean {
-  return exprUsesCurrentUser(find.requires);
+  return exprUsesCurrentUser(loweredFind(find).requires);
 }
 
 /** True when a query-time projection's `where` filter or `select` expressions
