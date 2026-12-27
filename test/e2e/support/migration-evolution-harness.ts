@@ -380,7 +380,7 @@ export function generate(
  *  folder per migration chain (`contexts/<Context>/`, `deployables/<name>/`),
  *  plus the chain manifest — in the order a runner applies them: the
  *  deployable's chain first, then the context chains, each in file order. */
-function migrationEntries(root: string): string[] {
+export function migrationEntries(root: string): string[] {
   const rank = (f: string) => (f.startsWith(`deployables${path.sep}`) ? 0 : 1);
   return (fs.readdirSync(root, { recursive: true, withFileTypes: true }) as fs.Dirent[])
     .filter((e) => e.isFile())

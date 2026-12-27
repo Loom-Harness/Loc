@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { describe, expect, it } from "vitest";
+import { runContainedRowsGate } from "./support/contained-rows-gate.js";
 import { runContextSplitGate } from "./support/context-split-gate.js";
 import { runMigrationChainGate } from "./support/migration-chain-gate.js";
 import {
@@ -141,6 +142,15 @@ describe.skipIf(!ENABLED)(
     it("applies to a populated db with no flag and fills the existing row with the UUID", async () => {
       await runGuidBackfillEvolutionGate();
     }, 240_000);
+  },
+);
+
+describe.skipIf(!ENABLED)(
+  "contained-rows gate — the stored parts follow a changed `contains` clause",
+  () => {
+    it("a second clause, a rename, a second owner and a removal keep the parts the model keeps", async () => {
+      await runContainedRowsGate();
+    }, 480_000);
   },
 );
 
