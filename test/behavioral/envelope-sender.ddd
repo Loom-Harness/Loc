@@ -1,0 +1,59 @@
+// Runtime fixture for envelope-sender.mjs: a reaction stamps who caused the
+// event onto the row it writes, so what a consumer takes from an envelope shows.
+system EnvelopeSender {
+  roles { admin }
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent has crud { name: string }
+      policy { write Org requires currentUser.role == admin }
+    }
+    context Sales has handlers, multitenancy {
+      aggregate Order is optimisticallyConcurrent has crud {
+        label: string
+        operation place() { emit Placed { order: id } }
+      }
+      aggregate Note is attributed, optimisticallyConcurrent has crud { text: string }
+      published event Placed { order: Order id }
+      published event Echoed { order: Order id }
+      channel Lifecycle { carries: [Placed, Echoed]  delivery: broadcast  retention: ephemeral }
+      command Jot { text: string }
+      commandHandler JotHandler(cmd: Jot): Note id {
+        let n = Note.create(text: cmd.text)
+        return n.id
+      }
+      workflow noted {
+        orderId: Order id
+        create(e: Placed) by e.order {
+          send Jot { text: "placed" }
+          emit Echoed { order: e.order }
+        }
+      }
+    }
+  }
+  api CoreApi has routes(of: Core)
+  storage primary { type: postgres }
+  storage bus { type: redis }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource salesState { for: Sales, kind: state, use: primary }
+  channelSource lifecycleBus { for: Lifecycle, use: bus }
+  deployable d {
+    platform: node
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, salesState]
+    channels: [lifecycleBus]
+    serves: CoreApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Order { plural: Orders }
+  term Note { plural: Notes }
+  term noted { plural: noteds }
+}

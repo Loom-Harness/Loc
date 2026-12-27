@@ -43,7 +43,7 @@ const RULES: Record<string, RegExp> = {
   pick: /skip[_ ]?locked|skipLocked/i,
   "consumer-key": /\$\{[^}]*\}\/(fold|create|on)\//,
   "envelope-attr":
-    /["'`](partitionkey|causedby|tenantid|correlationid|scopeid|specversion|datacontenttype)["'`]/,
+    /["'`](partitionkey|causedby|tenantid|sentfrom|correlationid|scopeid|specversion|datacontenttype)["'`]/,
   "start-position":
     /\bkafkaStartsAtEarliest\b|\.retention === "work" \|\| \w+\.delivery === "queue"/,
 };

@@ -338,6 +338,7 @@ export const DELIVERY_ENVELOPE = {
     "scopeid",
     "tenantid", // the event's tenant: the consumer runs as the system principal of it
     "causedby", // the originating user id — audit and logs only
+    "sentfrom", // the tenant the event was sent from; the tenant itself within one
   ],
   /** The extension attributes beyond the core set, by role. */
   attr: {
@@ -345,6 +346,7 @@ export const DELIVERY_ENVELOPE = {
     partitionKey: "partitionkey",
     causedBy: "causedby",
     tenant: "tenantid",
+    sentFrom: "sentfrom",
   },
   /** The key a delivered event carries its message id under on its way to a
    *  handler, so the inbox claim and the delivery row share one id. */
