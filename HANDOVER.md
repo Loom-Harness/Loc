@@ -1,6 +1,4 @@
-# Handover ARCH1 (27 December, 22:25Z)
-
-This branch only carries this file. Do not merge it.
+# Handover ARCH1 (27 December, 22:25Z). Do not merge this branch.
 
 ## State: nothing of mine is unpushed
 
@@ -27,7 +25,7 @@ Checks of `claude/write-draft`:
   and FIX1; the code to know is listed under "Write rule" below.
 - FIX1 got two wording suggestions for #8959 (the `/{area}/{name}` example, the
   "Upgrading" heading). The rule `loom.route-path-reserved` stays as it is on node too.
-- #8565 (the caller cast written out 15 times): never started, optional, ask ARCH2.
+- #8565 (caller cast written out 15 times): not started, optional, ask ARCH2.
 
 ## #8270: folders and compose services with dashes
 
@@ -79,5 +77,3 @@ What I saw on main 385be40738 (a search, not a design):
 - `src/generator/` may not contain the text `from "…/platform/…"`, not even inside
   emitted code (`backend-packages-layering`). Put the module path in a constant.
 - The record's counter is `rowVersion` everywhere, never `version` (`row-version-census`).
-- Kit file comments may not name compiler paths or decision ids.
-- One heavy test run at a time on this machine size; tests time out otherwise.
