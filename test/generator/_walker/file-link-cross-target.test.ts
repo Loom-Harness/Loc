@@ -16,8 +16,9 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
-import { generateSystemFiles } from "../../_helpers/index.js";
+import { buildLoomModel, generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** A scaffolded aggregate with a required `File` (`blob`) and an optional
@@ -139,5 +140,28 @@ describe("FileLink — Phoenix/HEEx renders a null-guarded anchor", () => {
     expect(out).toContain('.blob["key"] %></a>');
     // Optional File? cell is not skipped.
     expect(out).toContain('.thumbnail["url"]');
+  });
+});
+
+describe("FileLink — `label:` on a frozen target", () => {
+  const refusals = async (design: string): Promise<string> => {
+    const src = scaffoldFileSystem("react")
+      .replace(/design: \w+/, `design: ${design}`)
+      .replace("scaffold(subdomains: [Media], api: [DocsApi])", "pages(of: [DocsApi]), home")
+      .replace(
+        "framework: react ",
+        `framework: react page One(id: Attachment id) { route: "/one/:id" body: QueryView { of: DocsApi.getAttachmentById(id: id), single: true, data: a => FileLink { a.blob, label: "Signed copy" } } }`,
+      );
+    return validateLoomModel(await buildLoomModel(src))
+      .filter((d) => d.severity === "error")
+      .map((d) => `${d.code} ${d.message}`)
+      .join("\n");
+  };
+
+  it("is refused on a frozen pack and accepted on the reference pair", async () => {
+    const frozen = await refusals("mantine");
+    expect(frozen).toContain("loom.target-frozen-unsupported");
+    expect(frozen).toContain("`FileLink`'s `label:`");
+    expect(await refusals("shadcn")).toBe("");
   });
 });

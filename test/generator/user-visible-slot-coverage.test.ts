@@ -265,6 +265,13 @@ const PROBES: readonly Probe[] = [
     onlyTargets: ["shadcn"],
   },
   {
+    primitive: "FileLink",
+    body: `FileLink { doc, label: "SlotFileLinkLabel" }`,
+    state: `state { doc: File }`,
+    sentinels: { fileLinkLabel: "SlotFileLinkLabel" },
+    onlyTargets: ["shadcn"],
+  },
+  {
     primitive: "Divider",
     body: `Divider { label: "SlotDividerLabel" }`,
     sentinels: { dividerLabel: "SlotDividerLabel" },
