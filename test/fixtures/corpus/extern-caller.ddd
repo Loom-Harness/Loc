@@ -70,7 +70,7 @@ system ExternCaller {
   test e2e "a hand-written body ships a parcel in the parcel's own tenant" against d {
     as { id: "rob", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin", permissions: [] }
     let p = PostApi.createParcel(item: "crossing")
-    expect(PostApi.shipping(parcel: p.id, org: "00000000-0000-4000-8000-0000000000b2")).toThrow(500)
+    expect(PostApi.shipFrom(parcel: p.id, org: "00000000-0000-4000-8000-0000000000b2")).toThrow(500)
     expect(PostApi.getParcelById(id: p.id).shipped).toBe(false)
     PostApi.shipping(parcel: p.id, org: "00000000-0000-4000-8000-0000000000a1")
     expect(PostApi.getParcelById(id: p.id).shipped).toBe(true)

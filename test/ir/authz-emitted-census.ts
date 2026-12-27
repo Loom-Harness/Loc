@@ -43,6 +43,7 @@
 import { queryModuleName } from "../../src/generator/elixir/find-facade-name.js";
 import { maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
+import { workflowStartOperation } from "../../src/ir/plan/command-bus.js";
 import { routedGates } from "../../src/ir/plan/gate-ladder.js";
 import { pageMethodName, queryMethodName } from "../../src/ir/plan/query-method.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
@@ -82,6 +83,7 @@ import {
   queryProjectionReaderName,
 } from "../../src/platform/hono/shared/projection-query-routes-builder.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../src/util/naming.js";
+import { camelId } from "../../src/util/openapi-ids.js";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import {
@@ -1734,7 +1736,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
               out.push({
                 key: `workflow ${wf.name}.${e.name}`,
                 ...gateDetail(g),
-                anchors: [e.name, wf.name],
+                anchors: [e.name, wf.name, camelId(workflowStartOperation(wf))],
               });
             }
           }

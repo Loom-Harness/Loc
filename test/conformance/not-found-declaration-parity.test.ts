@@ -180,8 +180,8 @@ describe("F10 — a workflow that reads declares the 404 it answers", () => {
   });
 
   it("dotnet", async () => {
-    expect(await statuses.dotnet(/WorkflowsController\.cs$/, "SpendWorkflow(")).toContain(404);
-    expect(await statuses.dotnet(/WorkflowsController\.cs$/, "SpendByRefWorkflow(")).toContain(404);
+    expect(await statuses.dotnet(/WorkflowsController\.cs$/, "StartSpend(")).toContain(404);
+    expect(await statuses.dotnet(/WorkflowsController\.cs$/, "StartSpendByRef(")).toContain(404);
   });
 
   it("java", async () => {
@@ -200,7 +200,7 @@ describe("F10 — a workflow that reads declares the 404 it answers", () => {
     // declared unreachable one and the contract is no more honest than before.
     expect(await statuses.node(/host\/workflows\.ts$/, "/jot")).not.toContain(404);
     expect(await statuses.python(/workflow_routes\.py$/, "/jot")).not.toContain(404);
-    expect(await statuses.dotnet(/WorkflowsController\.cs$/, "JotWorkflow(")).not.toContain(404);
+    expect(await statuses.dotnet(/WorkflowsController\.cs$/, "StartJot(")).not.toContain(404);
     expect(await statuses.java("/api/workflows/jot")).not.toContain(404);
     expect(await statuses.elixir("/workflows/jot")).not.toContain(404);
   });
@@ -209,14 +209,14 @@ describe("F10 — a workflow that reads declares the 404 it answers", () => {
     // What `conformance-parity` diffs.  Pinned here so a backend that drifts
     // fails on a 4-second unit run instead of in a nightly compose boot.
     for (const [nodePath, javaPath, exPath, netAttr] of [
-      ["/spend", "/api/workflows/spend", "/workflows/spend", "SpendWorkflow("],
+      ["/spend", "/api/workflows/spend", "/workflows/spend", "StartSpend("],
       [
         "/spend_by_ref",
         "/api/workflows/spend_by_ref",
         "/workflows/spend_by_ref",
-        "SpendByRefWorkflow(",
+        "StartSpendByRef(",
       ],
-      ["/jot", "/api/workflows/jot", "/workflows/jot", "JotWorkflow("],
+      ["/jot", "/api/workflows/jot", "/workflows/jot", "StartJot("],
     ] as const) {
       const node = (await statuses.node(/host\/workflows\.ts$/, nodePath)).filter((s) => s >= 400);
       const py = await statuses.python(/workflow_routes\.py$/, nodePath);

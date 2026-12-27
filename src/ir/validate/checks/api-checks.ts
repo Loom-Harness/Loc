@@ -995,21 +995,24 @@ export function validateServedRouteDuplicates(
           if (first === undefined)
             operations.set(operation.id, { ...operation, mount: key, label });
           else if (first.mount !== key && !namesakeHandlers(first, operation)) {
-            const params = {
-              name: d.name,
-              first: first.label,
-              second: label,
-              handler: operation.reaches,
-              operationId: operation.id,
-            };
             diags.push({
               severity: "error",
               code: "loom.route-operation-duplicate",
               message:
                 first.reaches === operation.reaches
-                  ? diagMessage("loom.route-operation-duplicate", params)
+                  ? diagMessage("loom.route-operation-duplicate", {
+                      name: d.name,
+                      first: first.label,
+                      second: label,
+                      handler: operation.reaches,
+                      operationId: operation.id,
+                    })
                   : diagMessage("loom.route-operation-duplicate#start", {
-                      ...params,
+                      name: d.name,
+                      first: first.label,
+                      second: label,
+                      handler: operation.reaches,
+                      operationId: operation.id,
                       other: first.reaches,
                     }),
               source: `${sys.name}/${d.name}`,

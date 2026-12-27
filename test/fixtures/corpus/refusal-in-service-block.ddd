@@ -108,7 +108,7 @@ system RefusalInServiceBlock {
 
     as { id: "gus", role: "guest" }
     expect(ShopApi.getOrderById(id: order.id)).toThrow(403)
-    expect(ShopApi.relaying(id: order.id, limit: 5)).toThrow(422)
+    expect(ShopApi.relay(id: order.id, limit: 5)).toThrow(422)
     expect(ShopApi.relaying(id: order.id, limit: 902)).toBe(1)
   }
 
