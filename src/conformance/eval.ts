@@ -173,6 +173,16 @@ export function holds(e: ExprIR, env: EvalEnv): boolean | "undecidable" {
   }
 }
 
+/** What `e` comes out as in `env`; `undefined` outside the evaluator. */
+export function valueIn(e: ExprIR, env: EvalEnv): unknown {
+  try {
+    return evalExpr(e, env);
+  } catch (err) {
+    if (err instanceof Undecidable) return undefined;
+    throw err;
+  }
+}
+
 function truthy(v: unknown): boolean {
   if (typeof v !== "boolean") throw new Undecidable("a condition that is not a bool");
   return v;

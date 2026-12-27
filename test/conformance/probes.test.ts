@@ -847,3 +847,80 @@ it("leaves out a gate a request may pass by unasked", async () => {
   // `hidden` asks ahead of its loop too.
   expect(gated(set.probes)).toContain("POST /api/hidden");
 });
+
+describe("a row its creator's stamp shows only to his own kind", async () => {
+  const set = probesOf(
+    await loadSource(
+      withPlurals(`
+system Rota {
+  roles { admin crew }
+  user { id: string  role: string }
+  capability ownerStamped {
+    createdByRole: string
+    filter this.createdByRole == currentUser.role
+    stamp onCreate { createdByRole := currentUser.role }
+  }
+  subdomain Core {
+    context Staff has handlers {
+      aggregate Engineer has crud is ownerStamped, optimisticallyConcurrent {
+        handle: string
+        email: string mask unless currentUser.role == admin
+      }
+      aggregate Pay is optimisticallyConcurrent has crud {
+        salary: money mask unless currentUser.role == admin
+        bonus: money mask unless currentUser.role == admin
+        invariant bonusWithinSalary: bonus <= salary
+      }
+    }
+  }
+  api StaffApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource staffState { for: Staff, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Staff]
+    dataSources: [staffState]
+    serves: StaffApi
+    port: 4000
+    auth: required
+  }
+}`),
+    ),
+  );
+  const roleOf = (p: Probe, name: string) => p.principals[name]!.claims.role;
+
+  it("is read, and attacked, by a caller of the role that made it", () => {
+    const update = set.probes.find(
+      (p) => p.entry === "POST /api/engineers/{id}/update" && p.rule.kind === "requires",
+    )!;
+    const attack = update.steps.find((s) => s.role === "attack")!;
+    const maker = update.steps[0]!;
+    expect(maker.method).toBe("POST");
+    const as = (s: typeof attack) => ("principal" in s.as ? s.as.principal : "");
+    expect(roleOf(update, as(attack))).toBe(roleOf(update, as(maker)));
+    expect(roleOf(update, as(attack))).not.toBe("admin");
+    const etag = set.probes.find(
+      (p) => p.entry === "GET /api/engineers/{id}" && p.rule.kind === "concurrency",
+    )!;
+    for (const s of etag.steps) expect(roleOf(etag, as(s))).toBe(roleOf(etag, as(etag.steps[0]!)));
+  });
+
+  it("is not probed for a mask no other role can look behind", () => {
+    const why = set.notProbed.filter((n) => n.entry.startsWith("GET /api/engineers"));
+    expect(why.length).toBe(2);
+    for (const n of why) expect(n.reason).toMatch(/reaches the row/);
+  });
+
+  it("looks for a masked amount in the longest page, by a value that tells", () => {
+    for (const field of ["salary", "bonus"]) {
+      const p = set.probes.find(
+        (x) => x.entry === "GET /api/pays" && x.rule.statement.includes(`Pay.${field} mask`),
+      )!;
+      const body = p.steps[0]!.body as { salary: string; bonus: string };
+      expect(Number(body[field as "salary"])).toBe(918273645);
+      expect(Number(body.bonus)).toBeLessThanOrEqual(Number(body.salary));
+      const reads = p.steps.slice(1);
+      expect(reads.map((s) => s.path)).toEqual(reads.map(() => "/api/pays?pageSize=500"));
+    }
+  });
+});

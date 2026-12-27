@@ -27,7 +27,11 @@ import type { AggregateIR, BoundedContextIR, ExprIR } from "../types/loom-ir.js"
 import { loweredAggregate } from "../types/lowered.js";
 import { exprUsesCurrentUser } from "../types/queries.js";
 import type { AggPool } from "../util/inheritance.js";
-import { isDenyFilter } from "../util/tenant-stance.js";
+import {
+  isDenyFilter,
+  TENANCY_SELF_SCOPE_ORIGIN,
+  TENANT_OWNED_CAPABILITY,
+} from "../util/tenant-stance.js";
 
 export {
   type GuardedReadRestriction,
@@ -107,12 +111,21 @@ export function rowScopeWriteGuard(
   };
 }
 
-/** The `filter`s `agg` declares by hand, apart from the caller's reach: the
- *  ones a row a conformance probe seeds has to satisfy.  A part of the row
- *  scope, so no emitter renders it. */
+/** The filters no model writes: the tenant floor's, and the prelude's that a
+ *  fresh row passes. */
+const OWN_ORIGINS: ReadonlySet<string> = new Set([
+  TENANT_OWNED_CAPABILITY,
+  TENANCY_SELF_SCOPE_ORIGIN,
+  "softDeletable",
+]);
+
+/** The `filter`s the model declares on `agg`, itself or through a capability of
+ *  its own, apart from the caller's reach: the ones a row a conformance probe
+ *  seeds has to satisfy.  A part of the row scope, so no emitter renders it. */
 export function handWrittenRowFilters(agg: AggregateIR): ExprIR[] {
   const stored = loweredAggregate(agg);
-  return stored.contextFilters.filter(
-    (_, i) => stored.contextFilterOrigins[i] === undefined && i !== stored.reachSlot,
-  );
+  return stored.contextFilters.filter((_, i) => {
+    const origin = stored.contextFilterOrigins[i];
+    return (origin === undefined || !OWN_ORIGINS.has(origin)) && i !== stored.reachSlot;
+  });
 }

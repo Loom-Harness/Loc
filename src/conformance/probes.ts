@@ -74,6 +74,7 @@ import {
   rowFieldsRead,
   solve,
   userFieldsRead,
+  valueIn,
   type Want,
 } from "./eval.js";
 import { isMarker, resalted, runText, runTextLike } from "./run-text.js";
@@ -1926,10 +1927,11 @@ class Generator {
         // An answer that is searched for the value needs one that does not also
         // occur by chance: a row's version, a page number and a count are 1.
         const written = s.steps[s.steps.length - 1]!;
-        const telling = this.tellingNumber(create, s.body, field.name);
-        if (!single && telling !== undefined) {
-          const money = isMoney(this.fieldTypes(create).get(field.name));
-          s.body[field.name] = money ? String(telling) : telling;
+        const money = isMoney(this.fieldTypes(create).get(field.name));
+        const telling = single ? undefined : this.telling(create, s.body, field.name);
+        if (telling) {
+          Object.assign(s.body, telling.along);
+          s.body[field.name] = money ? String(telling.value) : telling.value;
           s.steps[s.steps.length - 1] = { ...written, body: s.body };
         }
         const secret = s.body[field.name];
@@ -1938,7 +1940,8 @@ class Generator {
         }
         const path = rowPath(entry).replace("{id}", `{{${s.idVar}}}`);
         const shownValue = this.answered(this.fieldTypes(create).get(field.name), secret);
-        if (!single && (typeof secret === "boolean" || (typeof secret === "number" && !telling))) {
+        const number = money || typeof secret === "number";
+        if (!single && (typeof secret === "boolean" || (number && !telling))) {
           throw new NotDerivable(
             `${point.aggregate}.${field.name} takes no value that would be told apart in the answer`,
           );
@@ -1972,8 +1975,13 @@ class Generator {
   }
 
   /** A nine-digit value for number field `field` of a row created with `body`;
-   *  `undefined` when its schema or an invariant refuses one. */
-  private tellingNumber(create: Entry | undefined, body: Json, field: string): number | undefined {
+   *  `undefined` when its schema or an invariant refuses one.  An invariant that
+   *  holds it against another field moves that one along. */
+  private telling(
+    create: Entry | undefined,
+    body: Json,
+    field: string,
+  ): { value: number; along: Json } | undefined {
     const types = this.fieldTypes(create);
     if (!create || typeof amounts(body, types)[field] !== "number") return undefined;
     const props = requestSchemaOf(this.a.openapi, this.op(create))?.properties as
@@ -1984,10 +1992,25 @@ class Generator {
     if (top <= TELLING) return undefined;
     const row = { ...amounts(body, types), [field]: TELLING };
     const save = this.rulesOf(create).saves.find((x) => x.aggregate === create.owner.aggregate);
-    const kept = (save?.invariants ?? []).every(
-      (i) => !rowFieldsRead(i.expr).has(field) || holds(i.expr, { row }) === true,
+    const about = (save?.invariants ?? [])
+      .map((i) => i.expr)
+      .filter((e) => rowFieldsRead(e).has(field));
+    if (about.every((e) => holds(e, { row }) === true)) return { value: TELLING, along: {} };
+    // Next to the value, never equal to it: that field may be shown.
+    const near = (f: string): unknown[] =>
+      props?.[f] && typeof row[f] === "number" ? [row[f], TELLING - 1, TELLING + 1] : [];
+    const vary = new Map(
+      about
+        .flatMap((e) => [...rowFieldsRead(e)])
+        .filter((f) => f !== field && near(f).length > 0)
+        .map((f) => [f, near(f)] as const),
     );
-    return kept ? TELLING : undefined;
+    const every = (save?.invariants ?? []).map((i) => ({ expr: i.expr, want: true }));
+    const found = solve(every, vary, row, "row");
+    if (!found || found === "undecidable") return undefined;
+    const along: Json = {};
+    for (const k of vary.keys()) along[k] = onWire(found[k], types.get(k));
+    return { value: TELLING, along };
   }
 
   private concurrency(entry: Entry): void {
@@ -2283,8 +2306,9 @@ class Generator {
     caller: PrincipalSpec,
     creator: boolean,
     body: Json,
+    seen: { user: Json; row: Json },
   ): Want[] | undefined {
-    const filters = this.filterWants(aggregate, caller, body);
+    const filters = this.filterWants(aggregate, seen);
     if (!filters) return undefined;
     const levels = this.levels(aggregate, access);
     if (!levels) return filters;
@@ -2300,11 +2324,25 @@ class Generator {
     return [...filters, { expr: orAll(whens as ExprIR[]), want: true }];
   }
 
-  /** What `caller` must pass for the aggregate's own filters to show him a row
-   *  holding `body`; `undefined` when one hides it, or asks for other rows. */
-  private filterWants(aggregate: string, caller: PrincipalSpec, body: Json): Want[] | undefined {
+  /** The fields a create stamps on a row of `aggregate` when `user` sends it. */
+  private stamped(aggregate: string, user: Json): Json {
+    const stamps = this.findAggregate(aggregate)?.agg.contextStamps ?? [];
+    const out: Json = {};
+    for (const s of stamps.filter((x) => x.event === "create")) {
+      for (const a of s.assignments) {
+        const value = valueIn(a.value, { user });
+        if (value !== undefined) out[a.field] = value;
+      }
+    }
+    return out;
+  }
+
+  /** What a caller with the claims `user` must pass for the aggregate's own
+   *  filters to show him `seen.row`; `undefined` when one hides it, or asks for
+   *  other rows. */
+  private filterWants(aggregate: string, seen: { user: Json; row: Json }): Want[] | undefined {
     const fields = this.findAggregate(aggregate)?.agg.fields ?? [];
-    const row: Json = { ...body };
+    const row: Json = { ...seen.row };
     for (const f of fields) {
       if (f.name in row || f.default !== undefined) continue;
       if (f.optional || f.type.kind === "optional") row[f.name] = null;
@@ -2320,7 +2358,7 @@ class Generator {
         if (n.kind === "exists") asksRows = true;
       });
       const shown = [...rowFieldsRead(f)].every((x) => x in row)
-        ? holds(f, { user: caller.claims, row })
+        ? holds(f, { user: seen.user, row })
         : "undecidable";
       if (asksRows || shown === false) return undefined;
     }
@@ -2448,11 +2486,24 @@ class Generator {
       if (!chosen) return false;
       const creator = as === row.creator;
       // A write loads the row through the read rules first.
-      const read = this.reachWants(row.aggregate, "read", spec, creator, row.body);
-      const written = write ? this.reachWants(row.aggregate, "write", spec, creator, row.body) : [];
+      const by = asSent(principals[row.creator]!.claims, row.creator);
+      const seen = {
+        user: asSent(spec.claims, as),
+        row: { ...row.body, ...this.stamped(row.aggregate, by) },
+      };
+      const reach = (access: "read" | "write") =>
+        this.reachWants(row.aggregate, access, spec, creator, row.body, seen);
+      const read = reach("read");
+      const written = write ? reach("write") : [];
       if (!read || !written) return false;
       const wants = [...also, ...read, ...written];
-      if (wants.every((w) => holds(w.expr, { user: spec.claims }) === w.want)) return true;
+      if (wants.every((w) => holds(w.expr, { user: spec.claims }) === w.want)) {
+        // What a step asked of the caller binds a later choice of its claims.
+        const kept = { ...spec };
+        this.chosenFor.set(kept, { ...chosen, wants: [...chosen.wants, ...wants] });
+        principals[as] = kept;
+        return true;
+      }
       try {
         principals[as] = this.principal([...chosen.wants, ...wants], chosen.tenant);
         return true;
@@ -2532,18 +2583,8 @@ class Generator {
   ): { sent: Json; claims: PrincipalSpec["claims"] } | "keeps" | undefined {
     const save = this.rulesOf(create).saves.find((s) => s.aggregate === create.owner.aggregate);
     const all = (save?.preconditions ?? []).map((p) => p.expr);
-    // A body may name the caller's id, which each principal gets of its own.
-    const asSent = (claims: Json): Json => ({
-      ...Object.fromEntries(
-        Object.entries(claims).map(([k, v]) => [
-          k,
-          typeof v === "string" ? v.replaceAll("{{sub}}", `{{sub:${name}}}`) : v,
-        ]),
-      ),
-      isSystem: false,
-    });
     const verdict = (e: ExprIR, params: Json, user: Json) => holds(e, { user, params });
-    const user = asSent(spec.claims);
+    const user = asSent(spec.claims, name);
     const exprs = all.filter((e) => verdict(e, body, user) !== "undecidable");
     if (exprs.every((e) => verdict(e, body, user) === true)) return "keeps";
     const types = this.fieldTypes(create);
@@ -2564,7 +2605,7 @@ class Generator {
     for (const claims of open.length > 0
       ? [spec.claims, { ...spec.claims, ...given }]
       : [spec.claims]) {
-      const sender = asSent(claims);
+      const sender = asSent(claims, name);
       const vary = new Map(
         params.map((f) => [
           f,
@@ -2753,11 +2794,26 @@ class Generator {
     ];
   }
 
+  /** A read of a paged list asks for the longest page the route serves: the row
+   *  a step looks for may stand behind the first one's. */
+  private wholeList(step: ProbeStep): ProbeStep {
+    if (step.method !== "GET" || step.path.includes("?")) return step;
+    const list = this.entries.find(
+      (e) =>
+        e.trigger.via === "http" && up(e.trigger.method) === "GET" && e.trigger.path === step.path,
+    );
+    const params = ((list && this.op(list)?.parameters) ?? []) as Json[];
+    const size = params.find((x) => x.in === "query" && x.name === "pageSize");
+    const top = (size?.schema as Json | undefined)?.maximum;
+    return typeof top === "number" ? { ...step, path: `${step.path}?pageSize=${top}` } : step;
+  }
+
   private push(p: Omit<Probe, "id" | "entry" | "promise" | "subject"> & { entry: Entry }): void {
     p = { ...p, ...this.withinPreconditions(p) };
     p = { ...p, ...this.withinReach(p) };
     const made = this.withMembers(p.principals, p.steps);
     p = { ...p, ...made };
+    p = { ...p, steps: p.steps.map((s) => this.wholeList(s)) };
     const n = this.probes.length + 1;
     const promise = p.rule.promise ?? PROMISE_OF_RULE_KIND[p.rule.kind] ?? undefined;
     const { context, aggregate, operation } = p.entry.owner;
@@ -2772,6 +2828,19 @@ class Generator {
 }
 
 // ── small helpers ───────────────────────────────────────────────────────────
+
+/** The claims principal `name` sends: each gets an id of its own. */
+function asSent(claims: Json, name: string): Json {
+  return {
+    ...Object.fromEntries(
+      Object.entries(claims).map(([k, v]) => [
+        k,
+        typeof v === "string" ? v.replaceAll("{{sub}}", `{{sub:${name}}}`) : v,
+      ]),
+    ),
+    isSystem: false,
+  };
+}
 
 /** The blocks whose gates a request may pass by unasked, or be refused at before
  *  they are asked, and what the probe would have to know. */
