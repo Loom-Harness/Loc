@@ -42,8 +42,8 @@ export default function CustomerList() {
         ) }
         { customers.data && customers.data.items.length > 0 && (
           <div className="rounded-lg border bg-card p-4 shadow-sm">
-            <><Table containerClassName="md:max-h-[80vh]">
-              <TableHeader className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-background">
+            <><Table sticky>
+              <TableHeader>
                 <TableRow>
                   <TableHead aria-sort={ sortKey === "username" ? (sortDir === "asc" ? "ascending" : "descending") : "none" }><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "username") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("username"); setSortDir("asc"); } }}>{t("Customers.Customer.field.username", "Username")}<span aria-hidden="true">{sortKey === "username" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</span></button></TableHead>
                   <TableHead aria-sort={ sortKey === "email" ? (sortDir === "asc" ? "ascending" : "descending") : "none" }><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "email") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("email"); setSortDir("asc"); } }}>{t("Customers.Customer.field.email", "Email")}<span aria-hidden="true">{sortKey === "email" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</span></button></TableHead>

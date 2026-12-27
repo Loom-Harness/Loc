@@ -1,5 +1,5 @@
 // `loom.containment-order-lost`: a part list reads in the order its parts were
-// added, so a body that writes a sorted one back is refused, on every shape.
+// added, so a body that writes one back in another order is refused, on every shape.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
@@ -44,7 +44,7 @@ describe("a part list set to a sorted one", () => {
   it.each(["", "embedded", "document"])("is refused, shape '%s'", async (shape) => {
     const [message, ...rest] = await refused("lines := lines.sortBy(l => l.sku)", shape);
     expect(rest).toEqual([]);
-    expect(message).toContain("`lines` is set to a sorted list");
+    expect(message).toContain("`lines` is set to its parts in another order");
   });
 
   it.each([
@@ -59,6 +59,11 @@ describe("a part list set to a sorted one", () => {
     ["named first", "let s = lines.sortBy(l => l.sku)  lines := s"],
     ["in one arm", 'lines := name == "a" ? lines : lines.sortBy(l => l.sku)'],
     ["in a match arm", 'lines := match { name == "a" => lines, else => lines.sortBy(l => l.sku) }'],
+    [
+      "written out",
+      "let a = lines.first()  let b = lines.where(l => l.rank > 1).first()  lines := [b, a]",
+    ],
+    ["behind a new part", 'lines := [Line { sku: "z", rank: 1, notes: [] }, lines.first()]'],
     ["in a branch", 'if name == "a" { lines := lines.sortBy(l => l.sku) }'],
   ])("is refused %s", async (_how, body) => {
     expect(await refused(body)).toHaveLength(1);
@@ -66,6 +71,12 @@ describe("a part list set to a sorted one", () => {
 
   it.each([
     ["a filter", "lines := lines.where(l => l.rank > 1)"],
+    ["one part kept", "lines := [lines.first()]"],
+    [
+      "one part kept, then new ones",
+      'let n = Line { sku: "n", rank: 1, notes: [] }  lines := [lines.first(), n, Line { sku: "a", rank: 2, notes: [] }]',
+    ],
+    ["values written out", 'tags := [tags.where(t => t != "x").first(), "x", tags.first()]'],
     ["a sort of plain values", "tags := tags.sortBy(t => t)"],
     ["a sorted list that is only read", "let s = lines.sortBy(l => l.sku)  name := s.first().sku"],
     [

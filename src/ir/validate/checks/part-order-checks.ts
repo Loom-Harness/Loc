@@ -10,6 +10,9 @@
 // What counts is a sort of parts that already exist.  Parts built from a sorted
 // source (`rows.sortBy(r => r.at).map(r => Line { … })`) are made in the sorted
 // order, and read back in it.
+//
+// A list written out (`lines := [b, a]`) is the same request when it names a part
+// that already exists behind another element: the part keeps its older place.
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
@@ -23,10 +26,17 @@ type Lets = ReadonlyMap<string, ExprIR>;
 const isPartList = (t: TypeIR | undefined): boolean =>
   t?.kind === "optional" ? isPartList(t.inner) : t?.kind === "array" && t.element.kind === "entity";
 
-/** True when `e` is a list of parts in the order of a sort. */
-function isSortedParts(e: ExprIR, lets: Lets, seen: ReadonlySet<string> = new Set()): boolean {
-  const sorted = (x: ExprIR | undefined): boolean =>
-    x !== undefined && isSortedParts(x, lets, seen);
+/** True when `e` makes a part, or names one a `let` of this body makes. */
+function makesPart(e: ExprIR, lets: Lets): boolean {
+  if (e.kind === "paren") return makesPart(e.inner, lets);
+  const bound = e.kind === "ref" ? lets.get(e.name) : undefined;
+  return e.kind === "new" || bound?.kind === "new";
+}
+
+/** True when `e` is a list of parts in an order that is not the one they were
+ *  added in: a sort's, or one written out. */
+function isReordered(e: ExprIR, lets: Lets, seen: ReadonlySet<string> = new Set()): boolean {
+  const sorted = (x: ExprIR | undefined): boolean => x !== undefined && isReordered(x, lets, seen);
   switch (e.kind) {
     case "paren":
       return sorted(e.inner);
@@ -38,7 +48,7 @@ function isSortedParts(e: ExprIR, lets: Lets, seen: ReadonlySet<string> = new Se
       return [...e.arms, ...e.variantArms].some((a) => sorted(a.value)) || sorted(e.otherwise);
     case "ref": {
       const bound = seen.has(e.name) ? undefined : lets.get(e.name);
-      return bound !== undefined && isSortedParts(bound, lets, new Set([...seen, e.name]));
+      return bound !== undefined && isReordered(bound, lets, new Set([...seen, e.name]));
     }
     case "member":
       return isPartList(e.receiverType) && sorted(e.receiver);
@@ -50,7 +60,9 @@ function isSortedParts(e: ExprIR, lets: Lets, seen: ReadonlySet<string> = new Se
       const builds = e.member === "map" && body?.kind === "lambda" && body.body?.kind === "new";
       return !builds && sorted(e.receiver);
     }
-    // No list, or one in the order it is written.
+    case "list":
+      return e.elements.some((x, i) => i > 0 && !makesPart(x, lets));
+    // No list of parts, or one in the order they are made.
     case "literal":
     case "this":
     case "id":
@@ -60,7 +72,6 @@ function isSortedParts(e: ExprIR, lets: Lets, seen: ReadonlySet<string> = new Se
     case "lambda":
     case "new":
     case "object":
-    case "list":
     case "authz-filter":
     case "exists":
     case "unary":
@@ -94,12 +105,12 @@ export function validatePartListOrder(ctx: BoundedContextIR, diags: LoomDiagnost
       };
       const visit = (s: StmtIR): void => {
         if (s.kind === "let") lets.set(s.name, s.expr);
-        if (s.kind === "assign" && isPartList(s.targetType) && isSortedParts(s.value, lets))
+        if (s.kind === "assign" && isPartList(s.targetType) && isReordered(s.value, lets))
           refuse(s.target.segments.join("."), s.origin);
         walkStmtExprsDeep(s, (x) =>
           walkExprDeep(x, (e) => {
             if (e.kind !== "new") return;
-            for (const f of e.fields) if (isSortedParts(f.value, lets)) refuse(f.name, s.origin);
+            for (const f of e.fields) if (isReordered(f.value, lets)) refuse(f.name, s.origin);
           }),
         );
       };

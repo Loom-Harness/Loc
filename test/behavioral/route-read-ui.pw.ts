@@ -237,28 +237,50 @@ test("a page reads a money answer by a number in the path, and a lambda calls it
 test("a striped table shades every other row, and a sticky one keeps its header in view", async ({
   page,
 }) => {
-  for (let i = 0; i < 25; i++) await seat(page, `Row ${i}`, 30 + i);
-  await page.goto("/seat-board");
   const table = page.getByTestId("seat-table");
   const rows = table.locator("tbody tr");
+  const box = () =>
+    table.evaluate((t) => {
+      const b = t.parentElement!;
+      const th = t.querySelector("th")!;
+      return {
+        tall: b.scrollHeight > b.clientHeight + 1,
+        at: b.scrollTop,
+        tab: b.tabIndex,
+        header: getComputedStyle(th).position,
+        // The header's distance from the top of the box, as shown.
+        gap: Math.round(th.getBoundingClientRect().top - b.getBoundingClientRect().top),
+      };
+    });
+
+  // A table no taller than the window has no box: Tab does not stop there.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await seat(page, "Row", 30);
+  await page.goto("/seat-board");
+  await expect(rows.first()).toBeVisible();
+  expect(await box()).toMatchObject({ tall: false, tab: -1, header: "static" });
+
+  for (let i = 0; i < 25; i++) await seat(page, `Row ${i}`, 30 + i);
+  await page.goto("/seat-board");
   await expect.poll(() => rows.count()).toBeGreaterThan(20);
   await page.mouse.move(0, 0);
   const shade = (i: number) => rows.nth(i).evaluate((r) => getComputedStyle(r).backgroundColor);
   await expect.poll(() => shade(1)).not.toBe(await shade(0));
   expect(await shade(3)).toBe(await shade(1));
 
-  // Scrolled to its last row, the table still shows its column names on top.
-  const header = table.locator("th").first();
-  const gap = () =>
-    header.evaluate((th) => {
-      const box = th.closest("table")!.parentElement!;
-      return Math.round(th.getBoundingClientRect().top - box.getBoundingClientRect().top);
-    });
-  const scrolled = await table.evaluate((t) => {
-    const box = t.parentElement!;
-    box.scrollTop = box.scrollHeight;
-    return box.scrollTop;
-  });
-  expect(scrolled).toBeGreaterThan(100);
-  expect(await gap()).toBe(0);
+  // The keyboard reaches the box and scrolls it to its last row, and the
+  // column names stay on top.
+  await expect.poll(async () => (await box()).tab).toBe(0);
+  await table.evaluate((t) => t.parentElement!.focus());
+  await page.keyboard.press("End");
+  await expect.poll(async () => (await box()).at).toBeGreaterThan(100);
+  await expect(rows.last()).toBeInViewport();
+  expect((await box()).gap).toBe(0);
+
+  // A printed page and a phone show the whole table.
+  await page.emulateMedia({ media: "print" });
+  await expect.poll(box).toMatchObject({ tall: false, header: "static" });
+  await page.emulateMedia({ media: "screen" });
+  await page.setViewportSize({ width: 390, height: 720 });
+  await expect.poll(box).toMatchObject({ tall: false, tab: -1, header: "static" });
 });

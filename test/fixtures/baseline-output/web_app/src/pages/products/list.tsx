@@ -43,8 +43,8 @@ export default function ProductList() {
         ) }
         { products.data && products.data.items.length > 0 && (
           <div className="rounded-lg border bg-card p-4 shadow-sm">
-            <><Table containerClassName="md:max-h-[80vh]">
-              <TableHeader className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-background">
+            <><Table sticky>
+              <TableHeader>
                 <TableRow>
                   <TableHead aria-sort={ sortKey === "sku" ? (sortDir === "asc" ? "ascending" : "descending") : "none" }><button type="button" style={{ background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", userSelect: "none" }} onClick={() => { if (sortKey === "sku") { setSortDir(sortDir === "asc" ? "desc" : "asc"); } else { setSortKey("sku"); setSortDir("asc"); } }}>{t("Products.Product.field.sku", "Sku")}<span aria-hidden="true">{sortKey === "sku" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</span></button></TableHead>
                   <TableHead>{t("Products.Product.field.price", "Price")}</TableHead>
