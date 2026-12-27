@@ -119,6 +119,14 @@ export const LogEvents = {
   // leave a misconfigured `aud` / issuer with no trace in the log at all —
   // `debug`, because an expired token is routine traffic, not an incident.
   authTokenRejected: { event: "auth_token_rejected", level: "debug", fields: ["reason"] },
+  // A token carries a claim in another type than the model declares, or lacks a
+  // required one: that provider's callers get 401 until the mapping is fixed.
+  // Logged once per claim and arrived type, and never with the value.
+  authClaimMismatch: {
+    event: "auth_claim_mismatch",
+    level: "warn",
+    fields: ["claim", "declared", "arrived"],
+  },
   // A sign-in came back from the IdP and could not be finished: an unknown
   // state, a refusal by the IdP, a failed exchange, or a token no cookie holds.
   authSignInFailed: { event: "auth_sign_in_failed", level: "warn", fields: ["reason"] },
