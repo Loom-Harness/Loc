@@ -1,8 +1,6 @@
 // Which parked deliveries a tenant is handed, on the generated code of
-// `park-stamp.ddd`.  A delivery with no tenant parks under the closed tenant
-// it was refused by only when its whole reaction works there.  The raiser
-// picks the tenant, so one with no registry row, the empty string, and a
-// reaction that also works elsewhere leave the letter without a tenant.
+// `park-stamp.ddd`: a delivery with no tenant parks under a closed tenant only
+// when its whole reaction works there, and otherwise keeps no tenant.
 //
 //   node park-stamp.mjs      (from test/behavioral, after `npm ci`)
 //
