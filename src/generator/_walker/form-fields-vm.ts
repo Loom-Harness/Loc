@@ -16,7 +16,6 @@ import { humanize } from "../../util/naming.js";
 import {
   idTargetHookVar,
   initialValueTs,
-  isJsonType,
   type PickerTarget,
   UNCHOSEN,
   unwrapOpt,
@@ -198,7 +197,7 @@ function arrayStubVM(_f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
  *  picks the pack's `field-input-*` template and assembles its view-model. */
 export const JSX_FORM_FIELD_ARMS: FormFieldArms<FormFieldVM, JsxArmCtx> = {
   string: (f, c) =>
-    c.live && isJsonType(f.type)
+    c.live && f.json
       ? { ...base(c), template: "field-input-json", ...clearableOf(f) }
       : { ...base(c), template: "field-input-string" },
   int: (_f, c) => ({ ...base(c), template: "field-input-int" }),

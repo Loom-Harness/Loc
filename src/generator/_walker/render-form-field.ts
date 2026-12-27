@@ -16,6 +16,14 @@ import { chromeMessage, sentenceChromeName } from "./i18n-chrome.js";
  *  `control` out of `useForm`. */
 const DEFAULT_FORM_CONTROL = "control";
 
+/** The template `vm` renders through: a pack without a json input shows the
+ *  field as plain text. */
+export function fieldTemplate(vm: FormFieldVM, pack: LoadedPack): string {
+  return vm.template === "field-input-json" && !pack.templates.has("field-input-json")
+    ? "field-input-string"
+    : vm.template;
+}
+
 /** Render one form-field input through its per-pack
  *  `field-input-*` template.  Used by the walker's `CreateForm(of:)` /
  *  `WorkflowForm(runs:)` emission to produce one markup block per field.
@@ -100,7 +108,7 @@ export function renderFormField(
       addItemLabel,
     });
   }
-  return pack.render(vm.template, { ...vm, ...chrome, ...tokens });
+  return pack.render(fieldTemplate(vm, pack), { ...vm, ...chrome, ...tokens });
 }
 
 /** Pack-chrome tokens the `field-input-*` templates share (M-T1.11).

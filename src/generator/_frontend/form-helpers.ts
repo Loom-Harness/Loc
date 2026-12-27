@@ -224,7 +224,7 @@ export function formSeedTs(
     const seed =
       fromRecord ??
       (f.default ? renderDefaultSeed(f.default, seedCtx) : null) ??
-      (blankFiles && f.optional && isJsonType(f.type) ? "null" : null);
+      (blankFiles && f.optional && f.json ? "null" : null);
     return `${f.name}: ${seed ?? zeroSeedTs(f) ?? (parsedTextBlank(f) ? '""' : initialValueTs(f.type, ctx, false, payloadFields, false, blankFiles))}`;
   });
   return `{ ${entries.join(", ")} }`;
@@ -291,7 +291,7 @@ function recordSeedTs(
   // which the form must neither mutate nor be refused by (a reactive form's
   // add-row pushes onto the array it was seeded with).
   if (keepsUnset && f.optional) {
-    if (isJsonType(f.type)) return `${read} ?? null`;
+    if (f.json) return `${read} ?? null`;
     if (f.kind === "objectArray") return `${read}?.map((__r) => ({ ...__r })) ?? null`;
     if (f.kind === "scalarArray" || f.kind === "enumArray" || f.kind === "refArray") {
       return `${read} ? [...${read}] : null`;
@@ -308,12 +308,6 @@ function recordSeedTs(
   if (textLike) return `${read} ?? ""`;
   if (keepsUnset && f.kind === "bool") return `${read} ?? null`;
   return `${read} ?? ${initialValueTs(f.type, ctx, false, payloadFields)}`;
-}
-
-/** Is the field a `json` or `json?` cell? */
-export function isJsonType(t: TypeIR): boolean {
-  const inner = unwrapOpt(t);
-  return inner.kind === "primitive" && inner.name === "json";
 }
 
 export function initialValueTs(
