@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -29,6 +29,10 @@ import { installGeneratedProject } from "./support/npm-install.js";
 // Control (the mutation): the same UPDATE succeeds once the runtime role owns
 // the table — an owner is not bound by a REVOKE it can undo — which proves the
 // refusal comes from the role split and not from the statement.
+//
+// A service that signs in as a role the REVOKE does not bind (a superuser, the
+// owner, a member of the owner) refuses to start.  The role DATABASE_URL names is
+// the one that gets the rights, and the timers' pg-boss runs as it too.
 //
 // Opt-in: LOOM_RUNTIME_ROLE_E2E=1.  Needs docker (postgres sidecar) or
 // LOOM_MIGRATION_PG_URL, plus host `psql`.
@@ -69,8 +73,13 @@ const corpus = (name: string): string => `../../../fixtures/corpus/${name}`;
 /** Generate `fixture` (a path relative to the migration-evolution fixtures,
  *  as `readFixtureFile` reads it) for node, boot it as the runtime role against
  *  a fresh database (the role is made the way the compose db-init makes it),
- *  and hand the booted server to `body`. */
-async function withRuntimeRole(fixture: string, body: (b: Booted) => Promise<void>): Promise<void> {
+ *  and hand the booted server to `body`.  `named` sets RUNTIME_DB_ROLE as compose
+ *  does; without it the app is told its two URLs only. */
+async function withRuntimeRole(
+  fixture: string,
+  body: (b: Booted) => Promise<void>,
+  named = true,
+): Promise<void> {
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-runtime-role-"));
   const appDir = path.join(tree, "d");
   const server = await startPgServer();
@@ -95,7 +104,7 @@ async function withRuntimeRole(fixture: string, body: (b: Booted) => Promise<voi
         ...process.env,
         DATABASE_URL: urlFor(server, ROLE, ROLE, "d"),
         MIGRATOR_DATABASE_URL: owner,
-        RUNTIME_DB_ROLE: ROLE,
+        ...(named ? { RUNTIME_DB_ROLE: ROLE } : {}),
         PORT: String(port),
       },
       stdio: ["ignore", "pipe", "pipe"],
@@ -114,6 +123,20 @@ async function withRuntimeRole(fixture: string, body: (b: Booted) => Promise<voi
     server.stop();
     fs.rmSync(tree, { recursive: true, force: true });
   }
+}
+
+/** Start the app in `appDir` with `env`, and answer what it wrote when it gave up. */
+function refusal(
+  appDir: string,
+  env: Record<string, string>,
+): { code: number | null; out: string } {
+  const started = spawnSync("npx", ["tsx", "host/index.ts"], {
+    cwd: appDir,
+    env: { ...process.env, ...env },
+    encoding: "utf8",
+    timeout: 60_000,
+  });
+  return { code: started.status, out: `${started.stdout}${started.stderr}` };
 }
 
 describe.skipIf(!ENABLED)(
@@ -194,6 +217,71 @@ describe.skipIf(!ENABLED)(
         const upd = run(asRuntime, `UPDATE d.__timer_runs SET last_fired_at = now()`);
         expect(upd.ok, upd.out).toBe(true);
       });
+    }, 480_000);
+
+    it("two URLs are enough: the app's own role gets the rights, and pg-boss runs as it", async () => {
+      await withRuntimeRole(
+        "../runtime-role/audited-timer.ddd",
+        async ({ owner, asRuntime }) => {
+          expect(run(asRuntime, `SELECT count(*) FROM c.audit_entries`).ok).toBe(true);
+          expect(run(asRuntime, `DELETE FROM c.audit_entries`).out).toMatch(/permission denied/);
+          expect(
+            run(
+              owner,
+              `SELECT string_agg(DISTINCT usename, ',') FROM pg_stat_activity WHERE datname = 'd' AND application_name LIKE 'pgboss%'`,
+            ).out,
+          ).toBe(ROLE);
+          expect(run(asRuntime, `SELECT name FROM pgboss.schedule`).out).toBe("timer_beat");
+          expect(
+            run(owner, `SELECT DISTINCT tableowner FROM pg_tables WHERE schemaname = 'pgboss'`).out,
+          ).not.toBe(ROLE);
+        },
+        false,
+      );
+    }, 480_000);
+
+    it("a role the REVOKE does not bind is refused at the start", async () => {
+      const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-runtime-role-"));
+      const appDir = path.join(tree, "d");
+      const server = await startPgServer();
+      const pg0 = urlFor(server, server.user, server.password, "postgres");
+      const [OWNER, MEMBER] = ["d_owner", "d_member"];
+      try {
+        generate(readFixtureFile("../runtime-role/audited-timer.ddd"), "node", tree);
+        installGeneratedProject(appDir, { timeout: 180_000 });
+        resetDatabase(server, "d");
+        run(pg0, `DROP ROLE IF EXISTS ${MEMBER}`);
+        run(pg0, `DROP ROLE IF EXISTS ${OWNER}`);
+        expect(run(pg0, `CREATE ROLE ${OWNER} LOGIN PASSWORD '${OWNER}'`).ok).toBe(true);
+        expect(
+          run(pg0, `CREATE ROLE ${MEMBER} LOGIN PASSWORD '${MEMBER}' IN ROLE ${OWNER}`).ok,
+        ).toBe(true);
+        expect(run(pg0, `ALTER DATABASE d OWNER TO ${OWNER}`).ok).toBe(true);
+
+        const owner = urlFor(server, OWNER, OWNER, "d");
+        const PORT = String(await freePort());
+        const cases = {
+          // The member can act as the owner, so it could undo the REVOKE.
+          [OWNER]: { DATABASE_URL: owner },
+          [MEMBER]: {
+            DATABASE_URL: urlFor(server, MEMBER, MEMBER, "d"),
+            MIGRATOR_DATABASE_URL: owner,
+          },
+          [server.user]: { DATABASE_URL: urlFor(server, server.user, server.password, "d") },
+        };
+        for (const [role, env] of Object.entries(cases)) {
+          const { code, out } = refusal(appDir, { ...env, PORT });
+          expect(code, `${role}: ${out}`).toBe(1);
+          expect(out).toContain(
+            `DATABASE_URL signs in as "${role}", which can change what this app never changes: c.audit_entries (UPDATE, DELETE)`,
+          );
+          expect(out).toContain("name the owner of the tables in MIGRATOR_DATABASE_URL");
+          expect(out).not.toContain("server_listening");
+        }
+      } finally {
+        server.stop();
+        fs.rmSync(tree, { recursive: true, force: true });
+      }
     }, 480_000);
   },
 );

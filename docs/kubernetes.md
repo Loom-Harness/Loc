@@ -213,7 +213,8 @@ your system; the install refuses while a required one is empty.
 
 - [ ] **Images** built and pushed: `global.image.registry`, `global.image.tag`.
 - [ ] **Database** created on your instance, with an owner role for the
-      migrations and a runtime role for the app.
+      migrations and a runtime role for the app
+      ([below](#the-two-database-roles)).
 - [ ] **Secrets** generated and set: connection strings, `secrets:`, broker
       passwords. The values file stays out of version control.
 - [ ] **Object store** credentials, if the model uses one: a cloud role on the
@@ -252,6 +253,32 @@ your system; the install refuses while a required one is empty.
 - **Hardened containers.** The `node` backend and the `web` frontend on the
   `shadcn` pack run as uid 1000 with a read-only root file system and no
   capabilities.
+
+### The two database roles
+
+A `node` backend (Drizzle) signs in to its database as two roles:
+
+| Setting | Names |
+|---|---|
+| `DATABASE_URL` | the app's own role. No superuser, and it owns no table. |
+| `MIGRATOR_DATABASE_URL` | the owner of the tables. It runs the migrations and seeds at the start and gives the app's role its rights. |
+| `RUNTIME_DB_ROLE` | the app's role by name. Unset, it is the one `DATABASE_URL` signs in as. |
+
+```sql
+CREATE ROLE shop_app LOGIN PASSWORD '…';
+GRANT CONNECT ON DATABASE shop TO shop_app;
+```
+
+The compose stack sets all three. They matter for the tables an app only ever adds
+to (`is changeAudited`, `is appendOnly`): the owner takes `UPDATE` and `DELETE` on
+them from the app's role, which binds neither a superuser nor the owner itself.
+So an app with such a table refuses to start when `DATABASE_URL` names a superuser,
+the owner, a member of the owner or a role that still holds the right. The error
+names the role and the tables. `cron:` timers keep their queue in the `pgboss`
+schema, which the owner creates and the app's role works in.
+
+On `persistence: mikroorm` there is one role, `DATABASE_URL`, and nothing is revoked:
+the app itself refuses to change such a row, the database does not.
 
 ### Backup and restore
 
