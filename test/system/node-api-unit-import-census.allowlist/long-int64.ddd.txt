@@ -1,5 +1,3 @@
-long-int64.ddd d/media-api/routes.ts host-repository-ports host/repository-ports
-long-int64.ddd d/media-api/routes.ts repository media/archive.repository
 long-int64.ddd d/media-api/routes.ts repository media/deadLetter.repository
 long-int64.ddd d/media-api/routes.ts repository media/video.repository
 long-int64.ddd d/media-api/routes.ts repository meters/meter.repository
