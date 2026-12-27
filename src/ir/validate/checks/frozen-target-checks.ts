@@ -951,6 +951,11 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "a member named by a keyword or contract verb (`operation find()`, `enum E { type }`)",
     backend: (ctx) => keywordNamedMembers(ctx),
   },
+  "op:exactProduct@body": {
+    label: "a product or quotient of two exact decimals (`money`, `decimal(p, s)`)",
+    backend: (ctx) => membersHolding(ctx, isExactProduct),
+    ui: (ui) => (holds(ui, isExactProduct) ? [{ what: `ui '${ui.name}'`, source: ui.name }] : []),
+  },
   "param:inputOnly@create": {
     label: "an input-only create param (named by no field, read by the create's body)",
     backend: (ctx) =>
@@ -1634,16 +1639,6 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           ]
         : [],
   },
-  "op:exactProduct@body": {
-    label: "a product or quotient of two exact decimals (`money`, `decimal(p, s)`)",
-    backend: (ctx) => membersHolding(ctx, isExactProduct),
-    ui: (ui) => (holds(ui, isExactProduct) ? [{ what: `ui '${ui.name}'`, source: ui.name }] : []),
-  },
-  "type:exactDecimal@model": {
-    label: "a `decimal(p, s)`",
-    backend: (ctx) => membersHolding(ctx, isSizedDecimal),
-    ui: (ui) => (holds(ui, isSizedDecimal) ? [{ what: `ui '${ui.name}'`, source: ui.name }] : []),
-  },
   "type:bytes@record": {
     label: "a `bytes(max: N)` field",
     backend: (ctx) =>
@@ -1653,6 +1648,11 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           what: `${p.kind} '${ctx.name}.${p.name}'`,
           source: `${ctx.name}/${p.kind}/${p.name}`,
         })),
+  },
+  "type:exactDecimal@model": {
+    label: "a `decimal(p, s)`",
+    backend: (ctx) => membersHolding(ctx, isSizedDecimal),
+    ui: (ui) => (holds(ui, isSizedDecimal) ? [{ what: `ui '${ui.name}'`, source: ui.name }] : []),
   },
   "type:structuralRecord@body": {
     label: "a record answered where another record with the same fields is named",

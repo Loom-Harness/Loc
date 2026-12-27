@@ -116,12 +116,26 @@ function misfit(text: string, precision: number, scale: number): string | undefi
   return undefined;
 }
 
-/** Pin a typed value to its text: it renders as typed, and is sent as that text, or as
- *  the number the text spells when \`precision\` fits a JSON number. */
-function asSized(text: string, precision: number): Decimal {
-  const d = asTyped(new Decimal(text), text);
-  if (precision <= ${MAX_NUMBER_DIGITS}) Object.defineProperty(d, "toJSON", { value: () => Number(text) });
+/** A value that renders as \`text\` and is sent as that text, or as the number the text
+ *  spells when \`precision\` fits a JSON number. */
+const asSized = (text: string, precision: number): Decimal =>
+  precision <= ${MAX_NUMBER_DIGITS} ? asNumber(text) : asTyped(new Decimal(text), text);
+
+function asNumber(text: string): Decimal {
+  const d = new Decimal(text);
+  Object.defineProperty(d, "toString", { value: () => text });
+  Object.defineProperty(d, "toJSON", { value: () => Number(text) });
   return d;
+}
+
+/** A value a page sends for a \`decimal(precision, scale)\`, \`money\` included: a computed
+ *  one is rounded half-even here, once, since the server refuses the digits the type
+ *  does not hold.  Every other value goes as it is. */
+export function sentDecimal<T>(v: T, precision: number, scale: number): T {
+  if (!(v instanceof Decimal)) return v;
+  const own = v.toString();
+  const fits = v.decimalPlaces() <= scale && !/e/i.test(own);
+  return asSized(fits ? own : v.toFixed(scale, Decimal.ROUND_HALF_EVEN), precision) as T;
 }
 
 function readSized(
@@ -130,8 +144,7 @@ function readSized(
   scale: number,
   ctx: z.RefinementCtx,
 ): Decimal {
-  if (v instanceof Decimal) return v;
-  if (typeof v === "number") return keepScale(new Decimal(v), new Decimal(v).toFixed(scale));
+  if (typeof v !== "string") return sentDecimal(new Decimal(v), precision, scale);
   const parsed = parseFormText("money", v, false);
   if (!parsed.ok) return refuseFormText(ctx, parsed.refusal);
   const text = parsed.value as string;
@@ -158,5 +171,5 @@ export const exactTextOpt = (precision: number, scale: number) =>
 
 /** A \`decimal(p, scale)\` the server answers as a number, shown with its own digits. */
 export const exactValue = (scale: number) =>
-  z.number().transform((n) => keepScale(new Decimal(n), new Decimal(n).toFixed(scale)));
+  z.number().transform((n) => asNumber(new Decimal(n).toFixed(scale)));
 `;

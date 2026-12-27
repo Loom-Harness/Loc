@@ -157,14 +157,14 @@ const SORTED = [
    *  body runs before an answer is sent (`readObserversAt`,
    *  `src/ir/plan/read-observers.ts`). */
   "member:observeRead@context",
-  /** `money * money`, `rate / money`: a product or quotient of two exact decimals,
-   *  whose digits outrun a frozen backend's working precision. */
-  "op:exactProduct@body",
   /** A member named by a word only the one name rule admits: an operation,
    *  function, `create` or enum value called by a grammar keyword or a
    *  contract verb (`operation find()`, `enum E { import }`).  Only the live
    *  targets are checked to spell them. */
   "name:keyword@member",
+  /** `money * money`, `rate / money`: a product or quotient of two exact decimals,
+   *  whose digits outrun a frozen backend's working precision. */
+  "op:exactProduct@body",
   /** A create param naming no field that the create's body reads: input only,
    *  carried on the request and never stored (`inputOnlyCreateParams`,
    *  `src/ir/plan/input-only-create.ts`). */

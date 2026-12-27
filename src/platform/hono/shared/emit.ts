@@ -90,9 +90,7 @@ import {
   buildMikroBaseReaderFile,
   buildTpcBaseReaderFile,
 } from "../../../generator/typescript/base-reader-builder.js";
-import {
-  TS_MONEY_GRAMMAR,
-} from "../../../generator/typescript/codec-spelling.js";
+import { TS_MONEY_GRAMMAR } from "../../../generator/typescript/codec-spelling.js";
 import { addTsExtensionsForNodeDebug } from "../../../generator/typescript/debug-imports.js";
 import {
   renderAuditHistoryModule,

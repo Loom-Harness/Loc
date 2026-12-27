@@ -562,7 +562,7 @@ export const messages = {
     `Two '${p.type}' values have no order, so '${p.op}' cannot compare them. Compare with '==' or '!=', or compare a field of theirs.`,
   "loom.compare-type-mismatch": (p: { op: unknown; lt: unknown; rt: unknown }) =>
     `Operator '${p.op}' cannot compare '${p.lt}' with '${p.rt}'. ` +
-    `Operands must be the same type, both numeric (int / long / decimal), both money, ` +
+    `Operands must be the same type, both numeric (int / long / decimal), both exact (money / decimal(p, s)), ` +
     `or one a null literal against an optional.`,
   // The same failure, when the reason is that a same-named declaration won a
   // bare enum case.  Without this the author reads "cannot compare 'Status'

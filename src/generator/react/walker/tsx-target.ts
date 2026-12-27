@@ -21,6 +21,7 @@
 //   defaultInitFor    — walker/page-shell.ts:705-725 (zeroValueForType)
 // ---------------------------------------------------------------------------
 
+import { sizeOf } from "../../../ir/enrich/codec.js";
 import { numericOpPlan } from "../../../ir/plan/numeric-op.js";
 import type { BinOp, ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { requireFrontendAxes } from "../../../util/frontend-axes.js";
@@ -49,6 +50,7 @@ import {
   storeHookName,
   upperFirstName,
 } from "../../_walker/js-target-helpers.js";
+import { isReferencePair } from "../../_walker/reference-pair.js";
 import { addImport } from "../../_walker/render-primitive.js";
 import type {
   ApiCallSite,
@@ -129,6 +131,14 @@ function renderTsxMoneyArithmetic(
  *  `{footer}` would read as an object literal: a fragment holds it. */
 function asExpression(rendered: string): string {
   return rendered.startsWith("{") && rendered.endsWith("}") ? `<>${rendered}</>` : rendered;
+}
+
+/** Whether `t` is an exact decimal of this size. */
+function isSize(t: TypeIR | undefined, precision: number, scale: number): boolean {
+  if (t?.kind === "optional") return isSize(t.inner, precision, scale);
+  if (t?.kind !== "primitive" || t.name !== "money") return false;
+  const own = sizeOf(t);
+  return own.precision === precision && own.scale === scale;
 }
 
 export const tsxTarget: LiveWalkerTarget = {
@@ -594,9 +604,20 @@ export const tsxTarget: LiveWalkerTarget = {
    *  yet is sent as the cell has it; the server refuses a missing one, and the
    *  refusal reaches the call's error arm. */
   renderRequestArgument(value, e, param, ctx) {
-    if (param.kind === "optional" || e.kind !== "ref" || !e.type || !readsCell(e, ctx))
-      return value;
-    return startsEmpty(e.type.kind === "optional" ? e.type.inner : e.type) ? `${value}!` : value;
+    const emptyCell =
+      param.kind !== "optional" &&
+      e.kind === "ref" &&
+      e.type !== undefined &&
+      readsCell(e, ctx) &&
+      startsEmpty(e.type.kind === "optional" ? e.type.inner : e.type);
+    const given = emptyCell ? `${value}!` : value;
+    const held = param.kind === "optional" ? param.inner : param;
+    if (!isReferencePair(ctx) || held.kind !== "primitive" || held.name !== "money") return given;
+    const { precision, scale } = sizeOf(held);
+    // A record's own value has the digits of its type; any other may have more.
+    if (e.kind === "member" && isSize(e.memberType, precision, scale)) return given;
+    addImport(ctx, "../lib/schemas", "sentDecimal");
+    return `sentDecimal(${given}, ${precision}, ${scale})`;
   },
 
   // --- Type-default seam --------------------------------------------------

@@ -63,7 +63,7 @@ system ExactDecimal {
         select code = r.code, fx = sum(r.fx), share = max(r.share)
       }
 
-      projection LastFx key: rate {
+      projection LastFx keyed by rate {
         rate: Rate id
         fx: decimal(28, 10)
         shares: decimal(9, 2)

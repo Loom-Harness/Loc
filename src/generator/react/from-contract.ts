@@ -783,7 +783,9 @@ export function generateReactFromContract(
   // The form text-parse rule every form's request schema parses through.
   out.set("src/lib/form-text.ts", formTextModuleTs("zod"));
   if (usesMoney || usesProvenance) {
-    const sized = [...out.values()].some((c) => /\bexact(Text|TextOpt|Value)\(/.test(c));
+    const sized = [...out.values()].some((c) =>
+      /\b(exact(Text|TextOpt|Value)|sentDecimal)\(/.test(c),
+    );
     let schemas = usesMoney
       ? `${REACT_LIB_SCHEMAS_MONEY_TS}${sized ? EXACT_DECIMAL_SCHEMAS_TS : ""}`
       : "";

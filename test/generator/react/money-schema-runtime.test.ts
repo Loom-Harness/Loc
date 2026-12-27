@@ -16,6 +16,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { formTextModuleTs } from "../../../src/generator/_frontend/form-text-runtime.js";
+import { EXACT_DECIMAL_SCHEMAS_TS } from "../../../src/generator/_frontend/money-schema.js";
 import { REACT_LIB_SCHEMAS_MONEY_TS } from "../../../src/generator/react/emit-templates.js";
 import { SVELTE_LIB_SCHEMAS_MONEY } from "../../../src/generator/svelte/emit-templates.js";
 import { FORM_TEXT_CASES, parseFormText } from "../../../src/ir/plan/form-text.js";
@@ -25,10 +26,16 @@ import { FORM_TEXT_CASES, parseFormText } from "../../../src/ir/plan/form-text.j
  *  trailing zeros away (decimal.js prints `new Decimal("98.7600")` as
  *  "98.76"), and `toFixed(n)` pads to exactly n fraction digits. */
 class FakeDecimal {
+  static readonly ROUND_HALF_EVEN = 6;
+  static set(): void {}
   readonly value: string;
-  constructor(s: string) {
+  constructor(from: string | number | FakeDecimal) {
+    const s = from instanceof FakeDecimal ? from.value : String(from);
     if (!/^-?\d+(\.\d+)?$/.test(s)) throw new Error(`bad decimal ${s}`);
     this.value = s;
+  }
+  decimalPlaces(): number {
+    return FakeDecimal.prototype.toString.call(this).split(".")[1]?.length ?? 0;
   }
   toString(): string {
     return this.value.includes(".") ? this.value.replace(/\.?0+$/, "") : this.value;
@@ -138,3 +145,53 @@ for (const [label, template] of [
     });
   });
 }
+
+// A `decimal(p, s)` form field and the value the server answers for one.
+describe("the schemas of a decimal(p, s)", () => {
+  type Sized = (precision: number, scale: number) => MoneySchema;
+  const mod = loadModule(REACT_LIB_SCHEMAS_MONEY_TS + EXACT_DECIMAL_SCHEMAS_TS);
+  const text = mod.exactText as Sized;
+  const optional = mod.exactTextOpt as Sized;
+  const value = mod.exactValue as (scale: number) => MoneySchema;
+  const sent = (v: unknown): unknown => JSON.parse(JSON.stringify({ v })).v;
+
+  it("sends a typed value as text, or as a number when the size fits one", () => {
+    expect(sent(text(28, 10).parse("1.0000000001"))).toBe("1.0000000001");
+    expect(sent(text(15, 2).parse("0.25"))).toBe(0.25);
+    expect(sent(text(16, 2).parse("0.25"))).toBe("0.25");
+  });
+
+  it("refuses the digits the server would refuse, and none that say nothing", () => {
+    const why = (r: { error?: { issues: { message: string }[] } }) => r.error?.issues[0]?.message;
+    expect(why(text(5, 2).safeParse("0.255"))).toBe("At most 2 digits after the point");
+    expect(why(text(5, 2).safeParse("1234"))).toBe("At most 3 digits before the point");
+    expect(sent(text(5, 2).parse("-0123.4500"))).toBe(-123.45);
+  });
+
+  it("shows an answered number with its own decimals and sends it back as a number", () => {
+    const answered = value(2).parse(0.5);
+    expect(String(answered)).toBe("0.50");
+    expect(sent(answered)).toBe(0.5);
+    expect(sent(text(5, 2).parse(answered))).toBe(0.5);
+    expect(sent(text(5, 2).parse(0.5))).toBe(0.5);
+  });
+
+  it("cuts a computed value to its type once, where the page sends it", () => {
+    const send = mod.sentDecimal as (v: unknown, precision: number, scale: number) => unknown;
+    expect(sent(send(new FakeDecimal("0.123456"), 19, 4))).toBe("0.1234");
+    expect(sent(send(new FakeDecimal("0.255"), 5, 2))).toBe(0.25);
+    // decimal.js spells a small value `1e-10`, which is no wire text.
+    const small = new FakeDecimal("0.0000000001");
+    small.toString = () => "1e-10";
+    expect(sent(send(small, 28, 10))).toBe("0.0000000001");
+    expect(send("1.23456", 19, 4)).toBe("1.23456");
+    expect(send(null, 19, 4)).toBeNull();
+  });
+
+  it("reads a blank optional field as none", () => {
+    expect(optional(5, 2).parse(" ")).toBeNull();
+    expect(optional(5, 2).parse(null)).toBeNull();
+    expect(optional(5, 2).parse(undefined)).toBeUndefined();
+    expect(sent(optional(5, 2).parse("1.5"))).toBe(1.5);
+  });
+});

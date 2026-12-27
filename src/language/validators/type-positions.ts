@@ -147,6 +147,8 @@ export function checkAuditEntryPositions(model: Model, accept: ValidationAccepto
 export function checkDecimalSizes(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (!isPrimitiveType(node) || node.name !== "decimal" || node.size.length === 0) continue;
+    // A macro copies a field's type into what it writes; the author wrote it once.
+    if (!node.$cstNode) continue;
     const size = readDecimalSize(node.size);
     if (typeof size !== "string") continue;
     accept(

@@ -24,7 +24,9 @@ const NAMES = ["precision", "scale"] as const;
 export function readDecimalSize(
   args: readonly { readonly name?: string; readonly value: number }[],
 ): DecimalSize | "arguments" | "bounds" {
-  if (args.length !== 2) return "arguments";
+  // Named or by position, not half of each, as in every call.
+  if (args.length !== 2 || (args[0]!.name === undefined) !== (args[1]!.name === undefined))
+    return "arguments";
   const read: Partial<Record<(typeof NAMES)[number], number>> = {};
   for (const [i, arg] of args.entries()) {
     const name = arg.name === undefined ? NAMES[i] : NAMES.find((n) => n === arg.name);

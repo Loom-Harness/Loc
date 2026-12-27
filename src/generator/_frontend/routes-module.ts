@@ -9,6 +9,7 @@
 // body and the aggregate hook's body cannot drift.
 // ---------------------------------------------------------------------------
 
+import { sizeOf } from "../../ir/enrich/codec.js";
 import { PAGE_WINDOW } from "../../ir/plan/grid-read.js";
 import { PAGED_MAX_PAGE_SIZE } from "../../ir/stdlib/generics.js";
 import type { TypeIR } from "../../ir/types/loom-ir.js";
@@ -66,6 +67,7 @@ export function buildRoutesApiModule(
   const needed = new Map<string, Set<string>>();
   let usesSeg = false;
   let usesDecimal = false;
+  let usesSent = false;
   for (const r of reads) {
     const paged =
       r.returnType.kind === "genericInstance" && r.returnType.ctor === "paged"
@@ -110,9 +112,17 @@ export function buildRoutesApiModule(
       return `\${pathSegment(${held && held !== "number" ? `String(${value})` : value})}`;
     });
     const enabled = pathParams.length > 0 ? pathParams.map(isGiven).join(" && ") : "true";
+    // A computed amount may have more digits than the parameter's type holds.
+    const sent = (p: RouteRead["params"][number], value: string): string => {
+      const t = p.type.kind === "optional" ? p.type.inner : p.type;
+      if (t.kind !== "primitive" || t.name !== "money") return value;
+      usesSent = true;
+      const { precision, scale } = sizeOf(t);
+      return `sentDecimal(${value}, ${precision}, ${scale})`;
+    };
     const searchOf = (value: (name: string) => string): string =>
       `new URLSearchParams([${queryParams
-        .map((p) => `[${JSON.stringify(p.wire)}, ${value(p.name)}] as const`)
+        .map((p) => `[${JSON.stringify(p.wire)}, ${sent(p, value(p.name))}] as const`)
         .join(
           ", ",
         )}].flatMap(([k, v]) => (v == null ? [] : [[k, String(v)] as [string, string]]))).toString()`;
@@ -172,6 +182,7 @@ export function buildRoutesApiModule(
   lines.push(
     usesSeg ? `import { api, pathSegment } from "./client";` : `import { api } from "./client";`,
   );
+  if (usesSent) lines.push(`import { sentDecimal } from "../lib/schemas";`);
   if (usesDecimal) lines.push(`import type Decimal from "decimal.js";`);
   for (const [from, names] of [...needed].sort(([a], [b]) => a.localeCompare(b))) {
     lines.push(`import { ${[...names].sort().join(", ")} } from "${from}";`);
