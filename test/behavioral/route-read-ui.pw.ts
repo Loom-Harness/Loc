@@ -147,6 +147,7 @@ test("a page shows what an api read answers, through a handle or straight from t
 }) => {
   const id = await seat(page, "Stalls-one", 41);
   await seat(page, "Stalls-two", 41);
+  await seat(page, "Circle", 42);
   // The server's answer is held back, so the page is first drawn without it.
   let release = () => {};
   const held = new Promise<void>((r) => {
@@ -159,6 +160,9 @@ test("a page shows what an api read answers, through a handle or straight from t
   await page.goto(`/seat-facts/${id}`);
   await expect(page.getByTestId("facts-waited")).toHaveText("loading");
   await expect(page.getByTestId("facts-count")).toHaveText("2");
+  // The same read with another argument shows its own answer.
+  await expect(page.getByTestId("facts-other-count")).toHaveText("1");
+  await expect(page.getByTestId("facts-both")).toHaveText("1 of 2");
   await expect(page.getByTestId("facts-name")).toHaveCount(0);
   release();
   await expect(page.getByTestId("facts-name")).toHaveText("Stalls-one");

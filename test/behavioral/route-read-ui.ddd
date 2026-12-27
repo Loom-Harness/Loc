@@ -17,7 +17,8 @@
 // elements, and its actions navigate to addresses built at run time.
 //
 // `SeatFacts` and `SeatHandle` read what the api answers as values: through a
-// `use` handle, and straight from the call.
+// `use` handle, and straight from the call; `SeatFacts` makes one call twice, with
+// different arguments.
 
 system RouteReadUiSystem {
   subdomain Desk {
@@ -125,6 +126,8 @@ system RouteReadUiSystem {
         Stack { testid: "facts-place", seat.data.row == 0 ? Badge { "front" } : Badge { "back" } },
         Text { match { seat.isLoading => "loading", else => seat.data.name }, testid: "facts-waited" },
         Text { SeatApi.seatsInRow(row: 41), testid: "facts-count" },
+        Text { SeatApi.seatsInRow(row: 42), testid: "facts-other-count" },
+        Text { `{SeatApi.seatsInRow(row: 42)} of {SeatApi.seatsInRow(row: 41)}`, testid: "facts-both" },
         Button { "Pick", onClick: pick(seat.data.name), testid: "facts-pick" },
         Text { picked, testid: "facts-picked" }
       }

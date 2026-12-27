@@ -51,11 +51,29 @@ export function detectDataAccess(expr: ExprIR, ctx: WalkContext): DataAccess | n
   return tryDetectApiHook(expr, ctx);
 }
 
-/** Record `binding` on the walk.  De-dupes by local name: the same read named
- *  twice in one body is bound once. */
-function recordBinding(binding: DataBinding, ctx: WalkContext): void {
-  if (!ctx.dataBindings.has(binding.varName)) ctx.dataBindings.set(binding.varName, binding);
+/** Record `binding` on the walk and answer it under the name it is bound to.
+ *  The same read named twice in one body is bound once.  Another read of the
+ *  same operation (`Api.byKey(k: "x")` beside `Api.byKey(k: "y")`) has the same
+ *  name and other arguments, so it takes the next one, `byKey2`.
+ *
+ *  React only: on the other frameworks the second read still shows the first
+ *  one's answer, and their output is locked. */
+function recordBinding(binding: DataBinding, ctx: WalkContext): DataBinding {
+  const word = binding.varName.replace(/^__(.*)__0$/, "$1");
+  for (let n = 1; ; n++) {
+    const varName = n === 1 ? binding.varName : `__${word}${n}__0`;
+    const taken = ctx.dataBindings.get(varName);
+    if (!taken) {
+      const named = { ...binding, varName };
+      ctx.dataBindings.set(varName, named);
+      return named;
+    }
+    if (ctx.target.framework !== "react" || sameCall(taken, binding)) return taken;
+  }
 }
+
+const sameCall = (a: DataBinding, b: DataBinding): boolean =>
+  a.hookName === b.hookName && a.argsRendered.join(", ") === b.argsRendered.join(", ");
 
 /** How `bindAccess` shapes the binding's arguments. */
 export interface BindOptions {
@@ -110,8 +128,7 @@ export function bindAccess(
         : opts.shapeFindArgs === false
           ? bound
           : shapeFindArgs(access, bound, ctx);
-  recordBinding(binding, ctx);
-  return binding;
+  return recordBinding(binding, ctx);
 }
 
 /** A bare numeric literal passed for a `money` find parameter is a money
