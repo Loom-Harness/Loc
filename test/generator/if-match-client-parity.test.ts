@@ -51,7 +51,8 @@ ${backend}
 const SENDS: Record<string, { file: RegExp; call: RegExp }> = {
   react: {
     file: /src\/api\/doc\.ts$/,
-    call: /api\.post\(`\/docs\/\$\{pathSegment\(id\)\}\/update`, input, ifMatch\(loaded\?\.rowVersion\)\)/,
+    // The version the form was filled from, else the one the page has loaded.
+    call: /api\.post\(`\/docs\/\$\{pathSegment\(id\)\}\/update`, input, ifMatch\(filledFrom \?\? loaded\?\.rowVersion\)\)/,
   },
   vue: {
     file: /src\/api\/doc\.ts$/,

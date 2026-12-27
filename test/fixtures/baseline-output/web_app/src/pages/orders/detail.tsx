@@ -2,12 +2,14 @@
 import { useState } from "react";
 import { useParams, Link as RouterLink } from "react-router";
 import { useNavigate } from "../../lib/page-per-path";
+import { ApiError } from "../../api/client";
 import { AddLineRequest, ConfirmOrderRequest, OrderResponse, UpdateOrderRequest, type AddLineFormState, useAddLine, useConfirmOrder, useUpdateOrder } from "../../api/order";
 import { useProductOptions } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
 import { FormFailure } from "../../lib/form-failure";
 import { DateTimeValue, IdValue, KeyValueRow } from "../../lib/format";
+import { ReadFailure } from "../../lib/read-failure";
 import { RefLabel } from "../../lib/ref-label";
 import { zodResolver } from "../../lib/zod-resolver";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -81,6 +83,7 @@ function AddLineDialog({ mutation, id }: { mutation: ReturnType<typeof useAddLin
                 </SelectContent>
               </Select>
               <FormMessage />
+              { products.isError && (<ReadFailure error={products.error} onRetry={() => { void products.refetch(); }} className="text-sm text-destructive" testid="orders-op-addLine-input-productId-failure" />) }
             </FormItem>
           )}
         />
@@ -274,7 +277,7 @@ export default function OrderDetail() {
   const confirm = useConfirmOrder();
   const update = useUpdateOrder();
   return (
-    <div className="flex flex-col gap-4" data-testid="orders-detail">
+    <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="orders-detail">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
         <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.Detail.anchor.n0mxf2", "Home")}</RouterLink>
     
@@ -291,23 +294,23 @@ export default function OrderDetail() {
     )) }
     </div>
         ) }
-        { order.isError && (
+        { order.isError && !(order.error instanceof ApiError && order.error.status === 404) && (
           <Alert variant="destructive"><AlertDescription>{t("WebApp.page.Detail.alert.4exfgx", "Couldn't load order")}</AlertDescription></Alert>
         ) }
-        { !order.isLoading && !order.isError && !order.data && (
+        { ((order.error instanceof ApiError && order.error.status === 404) || (!order.isLoading && !order.isError && !order.data)) && (
           <Alert variant="default"><AlertDescription>{t("WebApp.page.Detail.alert.fobqop", "No order matches that id.")}</AlertDescription></Alert>
         ) }
-        { order.data && (
-          <div className="flex flex-col gap-4">
+        { order.data && !(order.error instanceof ApiError && order.error.status === 404) && (
+          <div className="flex flex-col gap-4 [&>button]:self-start">
             <Card>
-              <CardContent><div className="flex flex-col gap-4">
+              <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><div className="flex flex-col gap-4 [&>button]:self-start">
                 <KeyValueRow label={t("Orders.Order.field.customerId", "Customer Id")} data-testid="orders-detail-customerId"><p className="text-sm leading-relaxed">{order.data.customerId}</p></KeyValueRow>
                 <KeyValueRow label={t("Orders.Order.field.status", "Status")} data-testid="orders-detail-status"><Badge>{ ((v: string | null | undefined): string => v == null ? "" : ({ "Draft": t("Orders.OrderStatus.value.Draft", "Draft"), "Confirmed": t("Orders.OrderStatus.value.Confirmed", "Confirmed"), "Shipped": t("Orders.OrderStatus.value.Shipped", "Shipped"), "Cancelled": t("Orders.OrderStatus.value.Cancelled", "Cancelled") } as Record<string, string>)[v] ?? v)(order.data.status) }</Badge></KeyValueRow>
                 <KeyValueRow label={t("Orders.Order.field.placedAt", "Placed At")} data-testid="orders-detail-placedAt"><DateTimeValue iso={ order.data.placedAt } /></KeyValueRow>
               </div></CardContent>
             </Card>
             <Card data-testid="orders-detail-lines">
-              <CardContent><div className="flex flex-col gap-4">
+              <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><div className="flex flex-col gap-4 [&>button]:self-start">
                 <h4 className="text-lg font-medium">{t("Orders.Order.field.lines", "Lines")}</h4>
                 <Table>
                   <TableHeader>

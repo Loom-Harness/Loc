@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useParams, Link as RouterLink } from "react-router";
 import { useNavigate } from "../../lib/page-per-path";
+import { ApiError } from "../../api/client";
 import { ProductResponse, UpdateProductRequest, type UpdateProductFormState, useUpdateProduct } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
@@ -140,7 +141,7 @@ export default function ProductDetail() {
   const deleteProduct = useDeleteProduct();
   const update = useUpdateProduct();
   return (
-    <div className="flex flex-col gap-4" data-testid="products-detail">
+    <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="products-detail">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
         <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.Detail.anchor.n0mxf2", "Home")}</RouterLink>
     
@@ -157,16 +158,16 @@ export default function ProductDetail() {
     )) }
     </div>
         ) }
-        { product.isError && (
+        { product.isError && !(product.error instanceof ApiError && product.error.status === 404) && (
           <Alert variant="destructive"><AlertDescription>{t("WebApp.page.Detail.alert.5gt0mm", "Couldn't load product")}</AlertDescription></Alert>
         ) }
-        { !product.isLoading && !product.isError && !product.data && (
+        { ((product.error instanceof ApiError && product.error.status === 404) || (!product.isLoading && !product.isError && !product.data)) && (
           <Alert variant="default"><AlertDescription>{t("WebApp.page.Detail.alert.1s47jw", "No product matches that id.")}</AlertDescription></Alert>
         ) }
-        { product.data && (
-          <div className="flex flex-col gap-4">
+        { product.data && !(product.error instanceof ApiError && product.error.status === 404) && (
+          <div className="flex flex-col gap-4 [&>button]:self-start">
             <Card>
-              <CardContent><div className="flex flex-col gap-4">
+              <CardContent className="flex flex-col gap-4 [&>button]:self-start pt-4"><div className="flex flex-col gap-4 [&>button]:self-start">
                 <KeyValueRow label={t("Products.Product.field.sku", "Sku")} data-testid="products-detail-sku"><p className="text-sm leading-relaxed">{product.data.sku}</p></KeyValueRow>
                 <KeyValueRow label={t("Products.Product.field.price", "Price")} data-testid="products-detail-price"><MoneyValue value={ product.data.price.amount } currency={ product.data.price.currency } /></KeyValueRow>
                 <KeyValueRow label={t("Products.Product.field.display", "Display")} data-testid="products-detail-display"><p className="text-sm leading-relaxed">{product.data.display}</p></KeyValueRow>

@@ -373,6 +373,7 @@ export function generateReactFromContract(
       packChrome,
       host.sourceLocale,
       formScope,
+      livePack ? contextNames : [],
     );
     for (const [locale, content] of translated) {
       out.set(`src/locales/${locale}.json`, content);

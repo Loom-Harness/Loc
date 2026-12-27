@@ -20,6 +20,7 @@
 [match].subject
 [method-call].isIntrinsicMatcher
 [method-call].throwKind
+[modelText].values
 [new].nested
 [object].absent
 [object].withCopy — only where the author wrote `x with { … }`, which a frozen target refuses
