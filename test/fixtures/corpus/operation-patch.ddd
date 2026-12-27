@@ -1,4 +1,4 @@
-// `patch(…)` in `operation update` (RS-47) on the two ways a route reaches it:
+// `patch(…)` in `operation update` (RS-47) on the ways a request or a `send` reaches it:
 // the scaffolded handler and a hand-written one that passes its command whole.
 // A `requires` on the update holds on both, an absent key keeps the stored
 // value, `null` clears — and an `update` that only assigns is a plain command.
@@ -26,6 +26,21 @@ system OperationPatch {
       commandHandler AmendCard(cmd: AmendCard) {
         let c = Card.get(cmd.card)
         c.patch(cmd)
+      }
+
+      // A `send` that leaves a field of the patch out keeps the stored value,
+      // as a request without the key does; `null` written in it clears.
+      workflow Retitle {
+        create(card: Card id, title: string) { send UpdateCard { id: card, title: title } }
+      }
+      workflow Annotate {
+        create(card: Card id, note: string) {
+          send ReviseCard { card: card, note: note }
+          send AmendCard { card: card, note: note + "!" }
+        }
+      }
+      workflow Unannotate {
+        create(card: Card id) { send UpdateCard { id: card, title: "bare", note: null } }
       }
 
       // An `update` that only assigns: every required parameter is required.
@@ -89,6 +104,19 @@ system OperationPatch {
     expect(TrackingApi.amendCard(card: c.id, title: null)).toThrow(422)
   }
 
+  test e2e "a send keeps the fields it leaves out" against d {
+    let c = TrackingApi.createCard(title: "four", note: "keep")
+    TrackingApi.startRetitle(card: c.id, title: "sent")
+    expect(TrackingApi.getCardById(id: c.id).title).toBe("sent")
+    expect(TrackingApi.getCardById(id: c.id).note).toBe("keep")
+    TrackingApi.startAnnotate(card: c.id, note: "noted")
+    expect(TrackingApi.getCardById(id: c.id).title).toBe("sent")
+    expect(TrackingApi.getCardById(id: c.id).note).toBe("noted!")
+    TrackingApi.startUnannotate(card: c.id)
+    expect(TrackingApi.getCardById(id: c.id).title).toBe("bare")
+    expect(TrackingApi.getCardById(id: c.id).note).toBeNull()
+  }
+
   test e2e "a plain assigning update clears no required field" against d {
     let p = TrackingApi.createPlain(a: "a", b: "b")
     expect(TrackingApi.updatePlain(id: p.id, a: "x", b: null)).toThrow(422)
@@ -100,4 +128,7 @@ system OperationPatch {
 language Domain {
   term Card { plural: Cards }
   term Plain { plural: Plains }
+  term Retitle { plural: Retitles }
+  term Annotate { plural: Annotates }
+  term Unannotate { plural: Unannotates }
 }

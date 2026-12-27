@@ -236,6 +236,7 @@ import {
   workflowNotices,
 } from "../../../ir/plan/read-model-notices.js";
 import { hasReadObservers } from "../../../ir/plan/read-observers.js";
+import { handlerPatchedFields } from "../../../ir/plan/request-slot.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { mountRounds } from "../../../ir/plan/route-order.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
@@ -1653,11 +1654,17 @@ export function generateTypeScriptForContexts(
   const answerContexts = contexts.map((c) => ({ ...c, payloads: answerRecords(c) }));
   const recordEntry = (ctx: EnrichedBoundedContextIR, record: string, fn: string): void => {
     const payload = ctx.payloads.find((p) => p.name === record);
-    const returnType = handlerFor(ctx, record)?.returnType;
+    const binding = handlerFor(ctx, record);
+    const returnType = binding?.returnType;
+    const handler = ctx.commandHandlers.find(
+      (h) => binding?.handler.form === "commandHandler" && h.name === binding.handler.name,
+    );
+    const patched = handler ? handlerPatchedFields(ctx, handler) : undefined;
     sentRecords.set(`${ctx.name}.${record}`, {
       module: dispatchModule(ctx.name),
       fn,
       fields: payload?.fields ?? [],
+      ...(patched?.size ? { patched } : {}),
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
       ...(returnType ? { resultTs: structuralResultTs(returnType, ctx, answerRecords(ctx)) } : {}),

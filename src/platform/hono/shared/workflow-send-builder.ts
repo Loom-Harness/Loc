@@ -37,6 +37,9 @@ export interface SentRecord {
   readonly module: string;
   readonly fn: string;
   readonly fields: readonly FieldIR[];
+  /** The fields the handler applies as a merge patch (RS-47): one the send
+   *  leaves out keeps the stored value, as over HTTP. */
+  readonly patched?: ReadonlySet<string>;
   /** The database the record's context keeps its state in, on a deployable
    *  with several; absent with one. */
   readonly database?: string;
@@ -221,13 +224,15 @@ export function honoSendLeaf(
   typeOf: (t: TypeIR) => string,
 ): Required<Pick<WorkflowStmtTarget, "send">> {
   /** The record literal a send builds: its given fields, the declared
-   *  default of an omitted one, `null` for an omitted optional one. */
+   *  default of an omitted one, `null` for an omitted optional one.  An
+   *  omitted field of a merge patch stays out: `null` would clear it. */
   const recordLiteral = (st: Extract<WorkflowStmtIR, { kind: "send" }>, sent: SentRecord) => {
     const given = new Map(st.fields.map((f) => [f.name, f.value]));
     const parts = sent.fields.flatMap((f) => {
       const v = given.get(f.name);
       if (v) return [`${f.name}: ${renderArg(v)}`];
       if (f.default) return [`${f.name}: ${renderArg(f.default)}`];
+      if (sent.patched?.has(f.name)) return [];
       return f.optional || f.type.kind === "optional" ? [`${f.name}: null`] : [];
     });
     return `{ ${parts.join(", ")} }`;
