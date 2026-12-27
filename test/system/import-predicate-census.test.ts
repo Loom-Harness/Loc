@@ -46,7 +46,7 @@ const SURFACES = {
   node: { roots: ["src/generator/typescript", "src/platform/hono"], ceiling: 55 },
   react: {
     roots: ["src/generator/react", "src/generator/_frontend", "src/generator/_walker"],
-    ceiling: 50,
+    ceiling: 48,
   },
 } as const;
 const ROOTS = Object.values(SURFACES).flatMap((s): readonly string[] => s.roots);

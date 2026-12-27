@@ -55,10 +55,16 @@
 import type { ContractProjection, FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { TypeIR } from "../../ir/types/loom-ir.js";
 import { snake, upperFirst } from "../../util/naming.js";
-import { hasMarkers } from "../_imports/symbol.js";
-import { type TsDeclaration, tsDeclSlot } from "../_imports/ts.js";
+import { hasMarkers, ref } from "../_imports/symbol.js";
+import { type TsDeclaration, tsDeclSlot, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { zodForResponse } from "./api-module.js";
-import { finalizeFrontendModule, formTextSlots, schemaSlot } from "./ts-frontend-symbols.js";
+import {
+  clientSlot,
+  finalizeFrontendModule,
+  formTextSlots,
+  S,
+  schemaSlot,
+} from "./ts-frontend-symbols.js";
 import { emitEnumSchema, emitValueObjectSchema } from "./zod-schemas.js";
 
 /** Per-framework emission leaves.
@@ -99,7 +105,7 @@ export function buildProjectionsApiModule(
   options: ProjectionsModuleOptions = {},
 ): string {
   const queryPackage = options.queryPackage ?? "@tanstack/react-query";
-  const queryFactory = options.queryFactory ?? "useQuery";
+  const queryFactory = ref(tsNamed(queryPackage, options.queryFactory ?? "useQuery"));
   // `createQuery(() => ({ … }))` vs `useQuery({ … })` — the only structural
   // divergence, and it is two fixed spellings rather than a shape the caller
   // supplies, so it stays a boolean instead of a renderer seam.
@@ -109,8 +115,7 @@ export function buildProjectionsApiModule(
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { z } from "zod";`, ...formTextSlots());
-  lines.push(`import { ${queryFactory} } from "${queryPackage}";`);
-  lines.push(`import { api } from "./client";`);
+  lines.push(tsImportSlot(queryPackage), clientSlot());
   const moneyImport = lines.push("") - 1;
   lines.push("");
 
@@ -122,7 +127,7 @@ export function buildProjectionsApiModule(
   // schema a row names (a value object's, an enum inside a list) is declared
   // here for the same reason.
   const enumValues = new Map(scope.enums.map((e) => [e.name, e.values]));
-  const zodForProjField = (t: TypeIR, optional: boolean): string => {
+  const rowZod = (t: TypeIR, optional: boolean): string => {
     const inner = t.kind === "optional" ? t.inner : t;
     if (inner.kind === "enum") {
       const values = enumValues.get(inner.name) ?? [];
@@ -131,9 +136,14 @@ export function buildProjectionsApiModule(
     }
     return zodForResponse(t, optional);
   };
+  let rowsName = false;
+  const zodForProjField = (t: TypeIR, optional: boolean): string => {
+    const zod = rowZod(t, optional);
+    rowsName ||= hasMarkers(zod);
+    return zod;
+  };
 
   lines.push(tsDeclSlot(schemaDecls(scope), [""]));
-  const headerLength = lines.length;
 
   for (const proj of projections) {
     const T = upperFirst(proj.name);
@@ -160,7 +170,7 @@ export function buildProjectionsApiModule(
     lines.push(`  return ${queryFactory}(${openOptions}`);
     lines.push(`    queryKey: ["projections", "${slug}"],`);
     lines.push(`    queryFn: async () => {`);
-    lines.push(`      const response = await api.get(\`/projections/${slug}\`);`);
+    lines.push(`      const response = await ${S.api}.get(\`/projections/${slug}\`);`);
     lines.push(`      return ${T}Response.parse(response);`);
     lines.push(`    },`);
     lines.push(`  ${closeOptions}`);
@@ -179,9 +189,9 @@ export function buildProjectionsApiModule(
     lines.push("");
   }
 
-  // Rows that name no schema leave a money model's import standing unused: the
+  // Rows that name no schema (`rowsName`) leave a money model's import standing unused: the
   // frozen frontends write it.
-  const unusedMoney = scope.usesMoney && !hasMarkers(lines.slice(headerLength).join("\n"));
+  const unusedMoney = scope.usesMoney && !rowsName;
   lines[moneyImport] = unusedMoney
     ? `import { moneySchema } from "~/src/lib/schemas";`
     : schemaSlot("moneySchema");
