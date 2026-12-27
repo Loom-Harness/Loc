@@ -38,7 +38,7 @@ describe("node OIDC handshake discovery", () => {
 
   it("retries after a failure and caches a success", async () => {
     const files = await generateSystemFiles(SRC);
-    // The sign-in modules as emitted; the log is the one thing beside them.
+    // The sign-in modules as emitted, beside the log and the caller that `/me` reads.
     const auth = join(dir, "auth");
     mkdirSync(auth);
     mkdirSync(join(dir, "obs"));
@@ -47,6 +47,7 @@ describe("node OIDC handshake discovery", () => {
       join(dir, "obs", "als.js"),
       "exports.requestLog = () => ({ warn() {}, error() {} });",
     );
+    writeFileSync(join(auth, "callers.js"), "exports.requestWork = () => ({});");
     for (const [path, source] of files) {
       // The answer door sits one folder up from the auth modules.
       const sibling =

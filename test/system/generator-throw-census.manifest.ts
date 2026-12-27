@@ -1761,15 +1761,23 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "Exhaustive `never` default over the authz-filter discriminated union; tsc guarantees every variant is handled. (src/generator/typescript/repository-find-predicate.ts:222-225)",
   },
 
+  "src/generator/typescript/request-caller.ts#assertCallerFromWork": {
+    invariant:
+      "Where a generated module takes the caller from is the emitter's choice, never the model's; every corpus project is written through the rule, and `request-caller-refusal.test.ts` fires it.",
+  },
   "src/generator/typescript/restricted-imports.ts#assertAllowedImports": {
     invariant:
       "The emitters write every import by a literal path; the migrator, which loads two packages by a computed one, is the named exception.  An operation a model calls `import` or `require` is a declaration, not a call (`restricted-imports.test.ts`).",
   },
   "src/generator/typescript/restricted-imports.ts#assertAllowedImports$2": {
     invariant:
-      "Which module an emitter writes an import into is the emitter's choice, never the model's: a restricted import outside its kinds of module is a generator bug.",
+      "What a repository, a route or the workflow routes may not import is the emitter's choice, never the model's; every corpus project is written through the rule, and `restricted-imports.test.ts` fires it.",
   },
   "src/generator/typescript/restricted-imports.ts#assertAllowedImports$3": {
+    invariant:
+      "Which module an emitter writes an import into is the emitter's choice, never the model's: a restricted import outside its kinds of module is a generator bug.",
+  },
+  "src/generator/typescript/restricted-imports.ts#assertAllowedImports$4": {
     invariant:
       "No emitter exports a restricted name but the barrels of the tables, which the rule admits; the model's own exports are declarations.",
   },

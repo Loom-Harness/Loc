@@ -76,8 +76,18 @@ export function answeredValue(t: TypeIR, at: string, ctx: BoundedContextIR): str
       );
       return `new ${domainTypeRef(t.name)}(${args.join(", ")})`;
     }
-    default:
+    case "enum":
+    case "entity":
+    case "genericInstance":
+    case "union":
+    case "none":
+    case "slot":
+    case "action":
       return at;
+    default: {
+      const unreachable: never = t;
+      return unreachable;
+    }
   }
 }
 
