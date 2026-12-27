@@ -1,0 +1,52 @@
+{
+  "title": "invariants that read `stamp onCreate` fields: a claim, the clock, and a value computed from the aggregate read through a `derived`; the create is judged by the stamped values",
+  "doc": "capabilities",
+  "backends": [
+    "node"
+  ],
+  "note": "The frozen backends generate the model and check the invariants before the stamp runs, so they refuse every create.",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8904",
+        "expect": "fail",
+        "tests": {
+          "a create is judged by the values its stamps write": "422 .*Desk is known"
+        },
+        "reason": "frozen backend: the invariants are checked before the `stamp onCreate` values are written, so every create is refused"
+      },
+      "dapper": {
+        "issue": "#8904",
+        "expect": "fail",
+        "tests": {
+          "a create is judged by the values its stamps write": "422 .*Desk is known"
+        },
+        "reason": "frozen backend: the invariants are checked before the `stamp onCreate` values are written, so every create is refused"
+      },
+      "java": {
+        "issue": "#8904",
+        "expect": "fail",
+        "tests": {
+          "a create is judged by the values its stamps write": "422 .*Desk is known"
+        },
+        "reason": "frozen backend: the invariants are checked before the `stamp onCreate` values are written, so every create is refused"
+      },
+      "python": {
+        "issue": "#8904",
+        "expect": "fail",
+        "tests": {
+          "a create is judged by the values its stamps write": "422 .*Desk is known"
+        },
+        "reason": "frozen backend: the invariants are checked before the `stamp onCreate` values are written, so every create is refused"
+      },
+      "elixir": {
+        "issue": "#8904",
+        "expect": "fail",
+        "tests": {
+          "a create is judged by the values its stamps write": "422 .*Desk is known"
+        },
+        "reason": "frozen backend: the invariants are checked before the `stamp onCreate` values are written, so every create is refused"
+      }
+    }
+  }
+}

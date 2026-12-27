@@ -39,8 +39,6 @@ const CORPUS = join(__dirname, "..", "fixtures", "corpus");
 const UNPROBED_ON_KIND: Record<string, string> = {
   "workflowStart/invariant":
     "a workflow body's `requires` (its own, a read gate, a `remove`'s destroy gate) is not probed by the gate; the fixture's `test e2e` and `authzLadder` drive it",
-  "gateProbe/requires":
-    "a `can_<op>` probe folds its gates into `{ allowed }`; covered by the operation's own probe",
   "projectionList/tenancy-floor":
     "a projection read loads its own rows; it is leak-scanned instead",
   "projectionGet/tenancy-floor": "a projection read loads its own rows; it is leak-scanned instead",

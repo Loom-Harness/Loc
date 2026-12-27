@@ -161,6 +161,14 @@ export function isLocalSchemaRef(text: string): boolean {
   return m !== null && m[1] === `${LOCAL_MODULE}/_${m[2]!.replace(/Schema$/, "")}_`;
 }
 
+/** The name `text` refers to when it is exactly one reference, whatever module
+ *  it comes from. */
+export function soleRefName(text: string): string | undefined {
+  if (!text.startsWith(OPEN) || text.indexOf(CLOSE) !== text.length - CLOSE.length)
+    return undefined;
+  return /^ts\|[^|]*\|([^|]*)\|/.exec(text.slice(OPEN.length, -CLOSE.length))?.[1];
+}
+
 /** The pseudo-module of a `tsPrivate`. */
 const PRIVATE_MODULE = "module-private";
 

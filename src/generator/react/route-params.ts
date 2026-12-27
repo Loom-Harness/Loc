@@ -82,9 +82,8 @@ export function routeParamPlan(
       decls.push(`  const ${read} = ${r.call};`, `  const ${p.name} = ${r.bind(read)};`);
       unread.push(`${read} === undefined`);
       imports.add(r.reader);
-    } else if (p.name !== "id") {
-      // Text is its own value; a matched route always carries it.  The `id`
-      // of a record page goes to the read hooks as it arrives.
+    } else {
+      // Text is its own value; a matched route always carries it.
       entries.set(p.name, `${p.name} = ""`);
     }
   }

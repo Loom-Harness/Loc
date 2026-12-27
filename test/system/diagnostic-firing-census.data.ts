@@ -269,6 +269,7 @@ export const COVERED_ELSEWHERE: readonly string[] = [
   "loom.store-action-cycle",
   "loom.store-action-view-effect",
   "loom.store-cross-store-on-liveview-invalid",
+  "loom.store-current-user-unbound",
   "loom.store-lifetime-invalid",
   "loom.store-lifetime-liveview-invalid",
   "loom.store-state-inline-write",

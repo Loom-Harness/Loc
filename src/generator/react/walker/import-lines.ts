@@ -100,3 +100,20 @@ export function renderApiHookImports(
   }
   return groupedImportLines(byPath, byCodeUnit, srcImportPrefix);
 }
+
+/** `blocks` of import lines with every name kept only where it is first
+ *  imported from its module.  Each block comes from a part of the page that
+ *  records its own hooks (the forms, the reads and actions, the `Action`
+ *  buttons), and two parts may call the same operation. */
+export function withoutRepeatedNames(...blocks: string[]): string {
+  const imported = new Set<string>();
+  return blocks
+    .join("")
+    .replace(/^import \{ (.+) \} from "(.+)";\n/gm, (line, names: string, from: string) => {
+      const all = names.split(", ");
+      const fresh = all.filter((n) => !imported.has(`${from} ${n}`));
+      for (const n of fresh) imported.add(`${from} ${n}`);
+      if (fresh.length === all.length) return line;
+      return fresh.length === 0 ? "" : `import { ${fresh.join(", ")} } from "${from}";\n`;
+    });
+}

@@ -25,6 +25,8 @@ const ALLOWED = new Set([
   // Orders the contract's own operations; it reads their method and path alone.
   "src/ir/plan/route-order.ts",
   "src/ir/types/loom-ir.ts",
+  // The status and code of a body over its maximum, nothing else of it.
+  "src/ir/util/routed-handler.ts",
   "src/ir/util/wire-policy.ts",
   "src/util/code-builder.ts",
   "src/util/emission-sink.ts",

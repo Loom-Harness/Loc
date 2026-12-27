@@ -19,7 +19,10 @@ system SignOutUi {
       aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
+        operation greet() { emit CustomerGreeted { customer: id } }
       }
+      event CustomerGreeted { customer: Customer id }
+      channel Live { carries: CustomerGreeted  delivery: broadcast  retention: ephemeral }
     }
   }
   api SalesApi has routes(of: Sales)
@@ -27,12 +30,23 @@ system SignOutUi {
   resource customerState { for: Customers, kind: state, use: primary }
   ui Shop {
     frame: Frame { banner: { start: Text { "Shop" }, end: Account {} } }
+    // Kept in the browser: the next user of it must not find this one's note.
+    store Draft persist: local {
+      state { note: string = "" }
+      action write(t: string) { note := t }
+    }
     component Account() {
       action leave() { signOut() }
       body: Button { "Sign out", onClick: leave }
     }
-    page Home { route: "/" title: "Home" body: Stack {
+    page Home { route: "/" title: "Home"
+      action keep() { Draft.write("note of " + currentUser.id) }
+      body: Stack {
+      Text { Draft.note, testid: "note" },
+      Button { "Keep a note", onClick: keep },
+      CreateForm { SalesApi.createCustomer },
       Text { "signed-in-home" },
+      Text { currentUser.id, testid: "who" },
       QueryView { of: SalesApi.listCustomers(), data: rows => For { rows, c => Text { c.name } } }
     } }
   }

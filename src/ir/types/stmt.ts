@@ -72,6 +72,9 @@ export type StmtIR = (
        *  store the `<Store>.<action>(…)` call dispatches to.  `name` is the
        *  action; backends bind the store action without re-resolving. */
       store?: string;
+      /** That store action awaits (`awaitingStoreActions`), so a client binds its
+       *  own hook.  Set in the frontend contract. */
+      awaits?: true;
       /** Populated when `target === "private-operation"` — the resolved privacy
        *  of the target sibling operation (see the ExprIR `call` node's
        *  `targetPrivate`).  Absent (⇒ public) for `function` and the rest. */

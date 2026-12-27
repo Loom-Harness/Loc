@@ -45,7 +45,10 @@ export class StateTypes {
   /** The type of a cell: a value, or nothing yet where the type has no value
    *  to start from. */
   cell(field: StateFieldIR): string {
-    return `${this.value(field.type)}${startsEmpty(field.type) ? ABSENT : ""}`;
+    // One that is given a value to start from holds one from then on; a file
+    // input can be cleared.
+    const filled = field.init !== undefined && field.type.kind !== "primitive";
+    return `${this.value(field.type)}${startsEmpty(field.type) && !filled ? ABSENT : ""}`;
   }
 
   get decimal(): boolean {

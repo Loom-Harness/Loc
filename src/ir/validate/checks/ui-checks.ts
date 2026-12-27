@@ -76,6 +76,7 @@ import { checkApiAnswers } from "./ui-api-answer-checks.js";
 import {
   type CallableNames,
   checkAsyncEffectArgs,
+  checkComponentRecordId,
   checkCreateFormOf,
   checkDestroyFormOf,
   checkInstanceEffectRouteId,
@@ -525,6 +526,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkPrimitiveNamedArgValues(comp, `component '${comp.name}'`, diags);
         checkPrimitiveArgForms(comp, `component '${comp.name}'`, diags);
         if (onReferencePair) checkPrimitiveNeeds(comp, `component '${comp.name}'`, diags);
+        if (onReferencePair) checkComponentRecordId(comp, diags);
         checkSubPrimitivePlacement(comp, `component '${comp.name}'`, diags);
         checkDataGrid(comp.body, comp.state, `component '${comp.name}'`, diags);
         checkChartArgs(
@@ -556,6 +558,21 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
       for (const store of ui.stores) {
         checkFrontendCollectionOps(store, `store '${store.name}'`, diags, recordProjections);
         checkMarkupInCollectionLambda(store, `store '${store.name}'`, diags);
+        checkPageApiShaped(
+          store,
+          `store '${store.name}'`,
+          {
+            apiParamNames,
+            aggNames,
+            workflowNames: instanceWorkflowNames,
+            projectionNames,
+            listProjections,
+            workflowStarts,
+            operationCalls,
+            allWorkflowNames: workflowNames,
+          },
+          diags,
+        );
         // A store action body is an action body like a page's: a bare call
         // that resolves to no sibling action, ui function or view effect is an
         // unresolved reference (`loom.unresolved-action-ref`), not a backend

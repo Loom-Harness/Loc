@@ -224,6 +224,33 @@ describe("store — validation negatives", () => {
     ).not.toContain("loom.store-action-view-effect");
   });
 
+  it("loom.store-current-user-unbound fires where a store module binds no session", async () => {
+    const ui = (action: string) => `
+      store Cart { state { who: string = "" } ${action} }
+      page P { route: "/p" body: Heading { Cart.who, level: 1 } }`;
+    const reads = ui("action grab() { who := currentUser.email }");
+    // As `codes`, over a system that declares the claim.
+    const withUser = async (body: string, frontend = "react"): Promise<string[]> => {
+      const source = wrap(body, frontend).replace(
+        "system Demo {",
+        "system Demo {\n  user { email: string }",
+      );
+      const { model } = await parseString(source);
+      return validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code ?? "");
+    };
+    for (const frontend of ["react", "vue", "svelte", "angular", "flutter"]) {
+      expect(await withUser(reads, frontend), frontend).toContain(
+        "loom.store-current-user-unbound",
+      );
+    }
+    // Feliz reads the session off the program's one model.
+    expect(await withUser(reads, "feliz")).not.toContain("loom.store-current-user-unbound");
+    // The value passed in from the page is the way to write it.
+    expect(await withUser(ui("action grab(value: string) { who := value }"))).not.toContain(
+      "loom.store-current-user-unbound",
+    );
+  });
+
   it("loom.store-state-inline-write fires for a page/component write; a store's own write + a read are legal", async () => {
     // Page action writing store state inline → fires.
     expect(

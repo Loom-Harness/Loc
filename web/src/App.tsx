@@ -2004,7 +2004,11 @@ export default function App(): JSX.Element {
     // `.ts` — `devtools-sourcemap.spec.ts`'s "-1".  Substituting a worse
     // input for a wait we have already done buys nothing.
     const inFlight = generateInFlightRef.current;
-    if (inFlight) await inFlight.catch(() => undefined);
+    if (inFlight) {
+      dispatch({ type: "BUNDLE_QUEUED" });
+      await inFlight.catch(() => undefined);
+      dispatch({ type: "BUNDLE_UNQUEUED" });
+    }
     const gen = lastBundleReadyRef.current;
     if (!gen?.ok || gen.files.length === 0) return;
     const result = await runBundleStep(gen);
