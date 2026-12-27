@@ -243,8 +243,7 @@ system Sys {
   });
 
   it("only consults the state-kind dataSource, not eventLog/cache/etc.", async () => {
-    // The state-kind resource has no isolationLevel; an eventLog
-    // resource for the same context does — and is correctly ignored.
+    // A source cannot say this: `isolationLevel:` on an event log is refused.
     const { sys, ctx } = await build(`
 system Sys {
   subdomain M { context C has handlers {
@@ -257,15 +256,18 @@ system Sys {
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
   resource cLog {
-    for: C, kind: eventLog, use: pg, isolationLevel: serializable
+    for: C, kind: eventLog, use: pg
   }
   deployable api {
     platform: dotnet, contexts: [C], dataSources: [cState, cLog], port: 5000, serves: none
 }
 }`);
     const wf = ctx.workflows[0]!;
-    // The state binding has no level; eventLog binding is ignored.
-    expect(resolveWorkflowIsolation(wf, ctx, sys)).toBeUndefined();
+    const dataSources = sys.dataSources.map((d) =>
+      d.kind === "eventLog" ? { ...d, isolationLevel: "serializable" as const } : d,
+    );
+    expect(dataSources.some((d) => d.isolationLevel)).toBe(true);
+    expect(resolveWorkflowIsolation(wf, ctx, { dataSources })).toBeUndefined();
   });
 });
 
