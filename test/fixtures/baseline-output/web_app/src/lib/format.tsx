@@ -1,15 +1,19 @@
 // Auto-generated.  Do not edit by hand.
 import { t } from "../i18n";
 import { getLocale } from "../i18n";
-import { Text, Tooltip, Code, Group, Menu, Stack, UnstyledButton } from "@mantine/core";
-import { useState } from "react";
+//
+// shadcn-flavoured runtime formatting helpers.  Same exported
+// surface as the Mantine variant (IdValue / DateTimeValue /
+// BoolValue / NumberValue / EmptyValue / PlainValue / KeyValueRow)
+// so generated pages can swap packs without changing import call
+// sites — only the rendered DOM differs.
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 
-/** Empty placeholder for null / undefined / "" values.  Rendered as
- *  a dimmed em-dash so empty cells read as "intentionally blank"
- *  rather than as a layout glitch. */
+/** Empty placeholder for null / undefined / "" values. */
 export function EmptyValue() {
-  return <Text component="span" c="dimmed">—</Text>;
+  return <span className="text-muted-foreground">—</span>;
 }
 
 /** True when the value should render as EmptyValue. */
@@ -17,30 +21,31 @@ export function isEmpty(v: unknown): boolean {
   return v === null || v === undefined || v === "";
 }
 
-/** Short id display: first 8 chars + ellipsis, with the full id
- *  surfaced in a tooltip.  Monospace so the prefix lines up across
- *  rows in tables. */
+/** Short id display: first 8 chars + ellipsis, full id in tooltip. */
 export function IdValue({ id }: { id: string | null | undefined }) {
   if (isEmpty(id)) return <EmptyValue />;
-  const s = String(id);
+  const text = String(id);
   return (
-    <Tooltip label={s} withArrow openDelay={200} position="top-start">
-      <Code>{s.slice(0, 8)}…</Code>
-    </Tooltip>
+    <TooltipProvider delayDuration={200}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">{text.slice(0, 8)}…</code>
+        </TooltipTrigger>
+        <TooltipContent>{text}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 
-/** Locale-formatted datetime.  Accepts an ISO string or null.  The
- *  raw ISO is preserved in the tooltip for operators who need the
- *  exact wire value. */
+/** Locale-formatted datetime; raw ISO surfaced in tooltip. */
 export function DateTimeValue({ iso }: { iso: string | null | undefined }) {
   if (isEmpty(iso)) return <EmptyValue />;
-  const s = String(iso);
-  let pretty = s;
+  const text = String(iso);
+  let pretty = text;
   try {
-    const d = new Date(s);
-    if (!Number.isNaN(d.getTime())) {
-      pretty = d.toLocaleString(getLocale(), {
+    const date = new Date(text);
+    if (!Number.isNaN(date.getTime())) {
+      pretty = date.toLocaleString(getLocale(), {
         year: "numeric",
         month: "short",
         day: "2-digit",
@@ -52,119 +57,71 @@ export function DateTimeValue({ iso }: { iso: string | null | undefined }) {
     // fall through with raw string
   }
   return (
-    <Tooltip label={s} withArrow openDelay={200} position="top-start">
-      <Text component="span">{pretty}</Text>
-    </Tooltip>
+    <TooltipProvider delayDuration={200}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span>{pretty}</span>
+        </TooltipTrigger>
+        <TooltipContent>{text}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 
-/** Boolean value as Yes / No, dimmed when false so true values are
- *  visually distinguishable at a glance. */
+/** Boolean value as Yes / No, dimmed when false. */
 export function BoolValue({ value }: { value: boolean | null | undefined }) {
   if (isEmpty(value)) return <EmptyValue />;
   return value
-    ? <Text component="span" fw={500}>{t("pack.mantine.boolTrue.dudzcg", "Yes")}</Text>
-    : <Text component="span" c="dimmed">{t("pack.mantine.boolFalse.r5wqai", "No")}</Text>;
+    ? <span className="font-medium">{t("pack.shadcn.boolTrue.dudzcg", "Yes")}</span>
+    : <span className="text-muted-foreground">{t("pack.shadcn.boolFalse.r5wqai", "No")}</span>;
 }
 
-/** Locale-aware numeric value.  Used for int / long / decimal cells
- *  so 1234567 renders as 1,234,567 (or 1 234 567 in fr-FR etc.).
- *  Decimals keep up to two fractional digits unless the schema's
- *  scale is greater. */
+/** Locale-aware numeric value. */
 export function NumberValue({ value, decimals = 0 }: { value: number | string | null | undefined; decimals?: number }) {
   if (isEmpty(value)) return <EmptyValue />;
-  const n = typeof value === "number" ? value : Number(value);
-  if (Number.isNaN(n)) return <Text component="span">{String(value)}</Text>;
-  const fmt = new Intl.NumberFormat(getLocale(), {
+  const number = typeof value === "number" ? value : Number(value);
+  if (Number.isNaN(number)) return <span>{String(value)}</span>;
+  const formatter = new Intl.NumberFormat(getLocale(), {
     minimumFractionDigits: decimals,
     maximumFractionDigits: Math.max(decimals, 2),
   });
-  return <Text component="span" style={{ fontVariantNumeric: "tabular-nums" }}>{fmt.format(n)}</Text>;
+  return <span className="tabular-nums">{formatter.format(number)}</span>;
 }
 
-/** Money value, rendered VERBATIM (M-T1.25): the wire's own digits,
+/** Money value, rendered VERBATIM: the wire's own digits,
  *  locale-neutral — no Number() coercion, no locale grouping, no
  *  currency symbol, no re-scaling.  `currency` prefixes the CODE the
  *  page source declared (`Money(x, currency: "EUR")`); `decimals`
- *  re-scales the digit string.  Neither is invented here — Loom money
+ *  re-scales the digit string.  Neither is invented here — money
  *  has no currency dimension.  Semantics live in `moneyText` below. */
 export function MoneyValue({ value, currency, decimals, localized }: { value: number | string | { toString(): string } | null | undefined; currency?: string; decimals?: number; localized?: boolean }) {
   if (isEmpty(value)) return <EmptyValue />;
-  return <Text component="span" style={{ fontVariantNumeric: "tabular-nums" }}>{moneyText(value as number | string | { toString(): string }, currency, decimals, localized, localized ? getLocale() : undefined)}</Text>;
+  return <span className="tabular-nums">{moneyText(value as number | string | { toString(): string }, currency, decimals, localized, localized ? getLocale() : undefined)}</span>;
 }
 
-/** Generic value display with empty-state handling.  Used by
- *  generators when a field doesn't fit a more specific helper. */
+/** Generic value display with empty-state handling. */
 export function PlainValue({ value }: { value: unknown }) {
-  if (isEmpty(value)) return <Text component="span" c="dimmed">—</Text>;
-  return <Text component="span">{String(value)}</Text>;
+  if (isEmpty(value)) return <EmptyValue />;
+  return <span>{String(value)}</span>;
 }
 
-/** Two-column key/value row for detail cards.  Label sits in a
- *  fixed-width left column, value flows to the right.  Rendered as
- *  a flex row so multi-line values wrap cleanly under the label. */
+/** Two-column key/value row for detail cards. */
 export function KeyValueRow({
   label,
   children,
+  className,
   "data-testid": testid,
 }: {
   label: string;
   children: ReactNode;
+  className?: string;
   "data-testid"?: string;
 }) {
   return (
-    <Group wrap="nowrap" align="flex-start" gap="xs">
-      <Text component="span" c="dimmed" fw={500} miw={140}>{label}</Text>
-      <Stack gap={2} data-testid={testid} style={{ flex: 1, minWidth: 0 }}>{children}</Stack>
-    </Group>
-  );
-}
-
-/** The `Dropdown` menu button: a real button (`aria-haspopup`/`aria-expanded`)
- *  that opens a `role="menu"` named by `label`.  Controlled so ArrowDown opens
- *  it as well as Enter/Space; Mantine's Menu moves focus into the dropdown,
- *  closes on Escape or an outside click, and `returnFocus` restores the trigger. */
-export function MenuButton({
-  trigger,
-  label,
-  children,
-  "data-testid": testid,
-}: {
-  trigger: ReactNode;
-  label: string;
-  children: ReactNode;
-  "data-testid"?: string;
-}) {
-  const [opened, setOpened] = useState(false);
-  return (
-    <Menu
-      opened={opened}
-      onChange={setOpened}
-      position="bottom-start"
-      returnFocus
-      trapFocus
-      closeOnEscape
-      closeOnClickOutside
-    >
-      <Menu.Target>
-        <UnstyledButton
-          type="button"
-          aria-label={label}
-          data-testid={testid}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setOpened(true);
-            }
-          }}
-        >
-          {trigger}
-        </UnstyledButton>
-      </Menu.Target>
-      <Menu.Dropdown role="menu" aria-label={label}>
-        {children}
-      </Menu.Dropdown>
-    </Menu>
+    <div className={cn("flex items-start gap-2", className)}>
+      <span className="min-w-[140px] font-medium text-muted-foreground">{label}</span>
+      <div className="flex flex-1 flex-col gap-0.5 min-w-0" data-testid={testid}>{children}</div>
+    </div>
   );
 }
 

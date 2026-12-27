@@ -196,7 +196,7 @@ const MATRIX: ReadonlyArray<{
     reason: /its body reads store 'cart'/,
     emitter: "feliz/component-emit.ts `renderOne` (`result.usedStores`)",
     ui: `${STORE}
-    component P() { body: Button(label: "+", onClick: cart.bump) }
+    component P() { body: Button { label: "+", onClick: cart.bump } }
     page Home { route: "/" body: Stack { P() } }`,
   },
   {
@@ -513,7 +513,9 @@ describe("loom.user-component-deferred-target", () => {
     }, 120_000);
 
     it(`${label} — a React host renders it, so the gate stays quiet there`, async () => {
-      const codes = await diagCodes(sys(row.ui, "react"));
+      const codes = await diagCodes(
+        sys(row.ui.replace("page Detail {", "page Detail(id: Order id) {"), "react"),
+      );
       expect(codes, `${label}: gated on react, which emits user components for real`).not.toContain(
         CODE,
       );
@@ -735,7 +737,7 @@ describe("loom.user-component-deferred-target", () => {
     page Home { route: "/" body: Stack { P(head: Text { "hi" }) } }`;
     const withFramework = sys(ui, "web")
       .replace("ui WebApp {", "ui WebApp {\n    framework: angular")
-      .replace(" design: mantine", " design: angularMaterial");
+      .replace(" design: shadcn", " design: angularMaterial");
     expect(await diagCodes(withFramework)).toContain(CODE);
     // …and the same ui on a react bundle is fine.
     const asReact = sys(ui, "web").replace("ui WebApp {", "ui WebApp {\n    framework: react");

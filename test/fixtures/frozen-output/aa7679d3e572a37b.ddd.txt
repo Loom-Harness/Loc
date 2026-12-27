@@ -9,7 +9,7 @@ system P {
       route: "/counter"
       state { impressions: long  hot: bool = false }
       action evaluate() { hot := impressions > 3 }
-      body: Button("go", onClick: evaluate)
+      body: Button { "go", onClick: evaluate }
     }
   }
   storage primary { type: postgres }

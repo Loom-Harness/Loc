@@ -20,6 +20,7 @@ import { loweredAggregate } from "../../types/lowered.js";
 import { projectionSourceContext } from "../../util/projection-source.js";
 import { TENANCY_SELF_SCOPE_ORIGIN, TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 // ---------------------------------------------------------------------------
@@ -165,7 +166,7 @@ function collectBypassRepoRuns(
           bypassAll: s.bypassAll,
           bypassCaps: s.bypassCaps,
           aggName: s.aggName,
-          site: `${owner} inline read '${s.name}'`,
+          site: `${owner} inline read '${writtenName(s)}'`,
         });
       }
     });

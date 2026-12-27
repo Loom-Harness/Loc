@@ -2,9 +2,9 @@
 // `ui` page expression compares by VALUE on every frontend.
 //
 // A page-side value object on the four JS frontends is the plain JSON object
-// the wire delivered, so the host `===` compared REFERENCES — two parcels
-// shipped to the same address rendered "split".  Flutter's wire models declare
-// no `operator ==`, so Dart's `==` was identity too.  Each now renders
+// the wire delivered, so the host `===` would compare REFERENCES — two parcels
+// shipped to the same address would render "split".  Flutter's wire models
+// declare no `operator ==`, so Dart's `==` is identity too.  Each renders
 // `loomValueEquals(a, b)` and the file (or Flutter's `lib/value_equals.dart`)
 // carries the helper.  F# records already compare structurally; Feliz only
 // lifts an optional/plain pair into one type.  HEEx's `==` on maps is
@@ -16,6 +16,7 @@ import { jsValueEqualsHelper } from "../../../src/generator/_frontend/value-equa
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
+import { recordMarkup } from "./record-markup.js";
 
 /** `target` is a web framework, `feliz`, `flutter`, or `elixir` (LiveView). */
 const source = (target: string, withVoCompare = true) => {
@@ -47,20 +48,11 @@ system VoEq {
   api OpsApi has routes(of: Ops)
   ui Web {
     ${web ? `framework: ${target}` : ""}
-    page Board {
-      route: "/board"
-      body: Stack {
-        QueryView {
-          of: OpsApi.Parcel.all,
-          paged: true,
-          data: rows => Table {${voColumns}
+    ${recordMarkup(target, "Parcel", {
+      columns: `${voColumns}
             Column { "E", o => Text { o.shipTo.zip == o.billTo.zip ? "zipsame" : "zipdiff" } },
-            Column { "F", o => Text { o.alt == null ? "noalt" : "hasalt" } },
-            rows: rows.items
-          }
-        }
-      }
-    }
+            Column { "F", o => Text { o.alt == null ? "noalt" : "hasalt" } }`,
+    })}
   }
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
@@ -77,9 +69,12 @@ system VoEq {
 `);
 };
 
+/** The file the compared rows are rendered in. */
 async function boardFile(target: string, withVoCompare = true): Promise<string> {
   const files = await generateSystemFiles(source(target, withVoCompare));
-  const hit = [...files].find(([p, c]) => /board|App\.fs$/i.test(p) && c.includes("zipsame"));
+  const hit = [...files].find(
+    ([p, c]) => /RecordRows|board|App\.fs$/i.test(p) && c.includes("zipsame"),
+  );
   expect(hit, `no emitted ${target} board page — the probe is stale`).toBeDefined();
   return hit![1];
 }
