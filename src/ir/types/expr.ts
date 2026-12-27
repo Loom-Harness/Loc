@@ -345,17 +345,14 @@ export type ExprIR =
       }
     | { kind: "ternary"; cond: ExprIR; then: ExprIR; otherwise: ExprIR }
     /**
-     * Explicit primitive conversion — `<target>(<value>)`.  Source-
-     * level form: `string(age)`, `money(decimalField)`,
-     * `decimal(moneyValue)`.  Distinct from the `money("…")` LITERAL
-     * form, which shares the `PrimitiveConversion` AST node but lowers
-     * to `lit("money", …)` (see `src/language/money-literal.ts`); this
-     * is for converting a TYPED VALUE between primitives.
+     * Explicit conversion of a TYPED VALUE between primitives: `string(age)`,
+     * `money(decimalField)`, `decimal(moneyValue)`.  The `money("…")` LITERAL
+     * shares the `PrimitiveConversion` AST node but lowers to
+     * `lit("money", …)` (see `src/language/money-literal.ts`).
      *
-     * `from` carries the source operand's inferred primitive type so
-     * backends can dispatch the right emit form per (from, target)
-     * pair (TS `String(x)` vs `x.toString()`, .NET `(decimal)x` vs
-     * `x` no-op, Phoenix `to_string(x)` vs `Decimal.to_string(x)`).
+     * `from` carries the source operand's inferred primitive type, so a backend
+     * picks its form per (from, target) pair (TS `String(x)` vs `x.toString()`,
+     * .NET `(decimal)x` vs `x`, Phoenix `to_string(x)` vs `Decimal.to_string(x)`).
      * Populated by lowering — `undefined` where it couldn't be inferred (the
      * validator reports it).  `optional`: an absent value stays absent (only
      * an implicit widening, `src/ir/plan/long-widening.ts`, carries it).
