@@ -18,7 +18,6 @@ import { liveSourceFiles } from "../_helpers/live-sources.js";
 const SPELLERS: Record<string, string> = {
   "src/util/tenant-names.ts": "the names themselves",
   "src/cli/new-templates.ts": "model source: the `user { }` claim of a starter project",
-  "src/system/e2e-render.ts": "a comment in the emitted harness showing a claim",
   "src/diagnostics/messages/auth.ts": "text that quotes the model an author writes",
   "src/diagnostics/messages/migration.ts": "text that quotes the model an author writes",
   "src/diagnostics/messages/removed.ts": "text that quotes the model an author writes",
