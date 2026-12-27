@@ -20,7 +20,30 @@ const MODELS = [
   "examples/acme.ddd",
 ];
 
+/** How each kind of caller reads in a generated page. */
+const CALLERS: Readonly<Record<string, RegExp>> = {
+  "a create form": /\bawait create\.send\(/,
+  "a workflow form": /\bawait run\.send\(/,
+  "an operation dialog": /\bawait draft\.send\(/,
+  "a delete button": /window\.confirm\(.*\bdelete\w+\.click\(/,
+  "an Action button": /onClick=\{\(\) => \w+\.click\(\{ id: \w+\.data/,
+  "an Action button of a row": /^function \w+RowAction\([\s\S]*?\.click\(\{ id \}/m,
+  "an awaited write": /\.press\(.*\)\.send\(/,
+};
+
 describe("a generated page's writes", () => {
+  it("reaches every kind of caller", async () => {
+    const pages: string[] = [];
+    for (const model of MODELS) {
+      const files = await generateSystemFiles(readFileSync(join(ROOT, model), "utf8"));
+      for (const [p, text] of files) if (/\/src\/(?:pages|components)\//.test(p)) pages.push(text);
+    }
+    const missing = Object.entries(CALLERS)
+      .filter(([, shape]) => !pages.some((text) => shape.test(text)))
+      .map(([caller]) => caller);
+    expect(missing, "no model of this census has one: add a model that does").toEqual([]);
+  });
+
   it.each(MODELS)("%s: only the write hook holds a mutation", async (model) => {
     const files = await generateSystemFiles(readFileSync(join(ROOT, model), "utf8"));
     const app = [...files].filter(([p]) => /\/src\/.*\.tsx?$/.test(p) && files.has(webOf(p)));

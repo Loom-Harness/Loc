@@ -61,15 +61,15 @@ async function detailPage(body: string): Promise<string> {
 
 /** The dialog AS RENDERED IN THE BODY — a call site, not the module-scope
  *  declaration the shell emits either way. */
-const DIALOG_CALL = /<ActivateItemDialog mutation=\{ activate \} \/>/g;
+const DIALOG_CALL = /<ActivateItemDialog mutation=\{ activate \} id=\{[^}]*\} \/>/g;
 
 describe("react — bare OperationForm", () => {
   it.each(Object.entries(SHAPES))("binds the route id (%s shape)", async (_shape, body) => {
     const src = await detailPage(body);
-    // The hook argument is the route id …
-    expect(src).toMatch(/useActivateItem\(id \?\? ""\)/);
+    // The dialog writes to the route's record …
+    expect(src).toMatch(/<ActivateItemDialog [^>]*id=\{ id \?\? "" \}/);
     // … and the shell actually binds `id`.  Without `usesRouteId` this is the
-    // TS2304: the hook reads a name nothing declares.
+    // TS2304: the page reads a name nothing declares.
     expect(src, "no route-id binding for the op form's id").toMatch(
       /const \{ id \} = useParams<\{[^}]*id: string[^}]*\}>\(\)/,
     );

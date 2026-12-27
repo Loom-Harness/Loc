@@ -9,6 +9,7 @@ system WriteDraft {
         derived display: string = number
         unique (number)
         operation pay(amount: int) { paid := paid + amount }
+        operation rename(to: string) { number := to }
         operation bump() { paid := paid + 1 }
         operation close() { paid := 0 }
       }
@@ -29,6 +30,22 @@ system WriteDraft {
         NumberField { "Due", bind: due, testid: "quick-due" },
         Button { "Pay", onClick: pay, testid: "quick-pay" },
         Anchor { "Elsewhere", to: Elsewhere(), testid: "quick-leave" }
+      }
+    }
+    // One component that is given one record after another on an unchanged path.
+    component Rename(inv: Invoice id?, label: string) {
+      state { txt: string = "" }
+      action save() { match await BillingApi.renameInvoice(id: inv, to: txt) { Ok => { toast("renamed") } else => { toast("refused") } } }
+      body: Stack { Text { label, testid: "desk-label" }, Field { "To", bind: txt, testid: "desk-to" }, Button { "Rename", onClick: save, testid: "desk-save" } }
+    }
+    page Desk {
+      route: "/desk"
+      state { chosen: Invoice id?  label: string = "" }
+      action pick(id: Invoice id) { chosen := id }
+      body: Stack {
+        QueryView { of: BillingApi.listInvoices(), data: rows => For { each: rows, r => Stack { testid: r.number, Button { r.number, onClick: pick(r.id) }, Action { r.bump } } } },
+        Field { "Label", bind: label, testid: "desk-typed" },
+        Rename { inv: chosen, label: label }
       }
     }
     page Paid { route: "/paid"  body: Text { "paid", testid: "paid" } }

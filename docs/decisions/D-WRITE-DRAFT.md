@@ -23,7 +23,11 @@ them until the write has its answer.
 - A refusal of a repeat counts as one only when it names its reason. The key
   store's two are told apart by their code, and a bare 403 or 409 leaves the first
   request open: the user is told that it may have been saved, and nothing is sent.
-- A page is mounted anew per path, and its `navigate` ends with it.
+- A page is mounted anew per path, and its `navigate` ends with it. A component is
+  mounted anew per record it is given.
+- Every loaded read is refreshed after a write, answered or not. A handler saves
+  other aggregates and projections fold its events, so the page cannot tell which
+  reads a write changed; and one without an answer may have changed as much.
 
 **Why.** Deciding any of them at press time reads it off whatever the page shows
 then: the first record it bound, the version a refetch just loaded, a fresh key,
@@ -39,7 +43,6 @@ repeat would run the write again. The generated app knows its server
 that the write may have been saved, and the one after it is a new write. What the
 draft promises there is the record, the version, one send at a time and the screen.
 
-**Not covered.** A component that is given another record on an unchanged path
-keeps its `state`. A call of the api client by hand is an attempt of its own.
+**Not covered.** A call of the api client by hand is an attempt of its own.
 
 **Enforced by:** `test/kit/react-draft.test.ts`, `test/generator/react/write-census.test.ts`

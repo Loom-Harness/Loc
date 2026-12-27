@@ -1005,13 +1005,19 @@ export function emitUserComponent(
   }
   const attrs: string[] = [];
   const childrenExprs: ExprIR[] = [];
+  const records: string[] = [];
+  const pass = (name: string, arg: ExprIR, type: TypeIR | undefined): void => {
+    attrs.push(componentAttr(name, arg, ctx, depth, type));
+    const record = recordOf(arg, type, ctx);
+    if (record) records.push(record);
+  };
   let nextParamCursor = 0;
   for (let i = 0; i < call.args.length; i++) {
     const arg = call.args[i]!;
     const namedTarget = argNames[i];
     if (namedTarget !== undefined) {
       const param = params.find((p) => p.name === namedTarget);
-      attrs.push(componentAttr(namedTarget, arg, ctx, depth, param?.type));
+      pass(namedTarget, arg, param?.type);
       continue;
     }
     // Advance the cursor past any params that were already filled
@@ -1022,13 +1028,20 @@ export function emitUserComponent(
     const param = params[nextParamCursor];
     if (param) {
       nextParamCursor += 1;
-      attrs.push(componentAttr(param.name, arg, ctx, depth, param.type));
+      pass(param.name, arg, param.type);
     } else {
       // No more declared params — extra positional arg becomes a
       // JSX child.
       childrenExprs.push(arg);
     }
   }
+  // Another record is another instance: what was typed for one is not carried to
+  // the next.  No other argument counts, or a text typed on the page would start
+  // the component anew on every keystroke.
+  if (records.length > 0 && isReferencePair(ctx))
+    attrs.unshift(
+      `key={${records.length === 1 ? records[0] : `[${records.join(", ")}].join("/")`}}`,
+    );
   const open = attrs.length > 0 ? `<${call.name} ${attrs.join(" ")}` : `<${call.name}`;
   if (childrenExprs.length === 0) {
     return `${open} />`;
@@ -1041,6 +1054,16 @@ export function emitUserComponent(
     .map((c) => walk(c, ctx, depth + 1, "children"))
     .join(`\n${indent}`);
   return `${open}>\n${indent}${childTsx}\n${closeIndent}</${call.name}>`;
+}
+
+/** The id of the record an argument hands to a component: an `X id`, or an
+ *  aggregate's own. */
+function recordOf(arg: ExprIR, type: TypeIR | undefined, ctx: WalkContext): string | undefined {
+  const t = type?.kind === "optional" ? type.inner : type;
+  if (t?.kind === "id") return emitArgument(asPropValue(arg, t), ctx);
+  if (t?.kind === "entity" && ctx.aggregatesByName.has(t.name))
+    return `${emitArgument(asPropValue(arg, t), ctx)}?.id`;
+  return undefined;
 }
 
 /** Render a single user-component attribute, name included

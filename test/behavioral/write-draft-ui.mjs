@@ -301,5 +301,37 @@ export async function writeDraftProbe(browser, origin) {
     t.expect("paid", await t.paid(id), 10);
   });
 
+  await it("a component that is given another record", async (t) => {
+    const a = await t.create({ number: `${t.number}-a` });
+    const b = await t.create({ number: `${t.number}-b` });
+    await t.page.goto(`${origin}/desk`);
+    await t.page.getByRole("button", { name: `${t.number}-b`, exact: true }).click();
+    await t.at("desk-to").fill("typed for b");
+    // An argument that names no record keeps what was typed.
+    await t.at("desk-typed").fill("label");
+    await t.at("desk-label").getByText("label", { exact: true }).waitFor();
+    t.expect("the field after another argument", await t.at("desk-to").inputValue(), "typed for b");
+    await t.page.getByRole("button", { name: `${t.number}-a`, exact: true }).click();
+    await t.page.waitForTimeout(200);
+    t.expect("the field on the other record", await t.at("desk-to").inputValue(), "");
+    await t.at("desk-to").fill(`${t.number}-c`);
+    await t.at("desk-save").click();
+    await t.page.getByText("renamed", { exact: true }).waitFor();
+    const number = async (id) =>
+      (await (await t.page.request.get(`${origin}/api/invoices/${id}`)).json()).number;
+    t.expect("the numbers", [await number(a), await number(b)], [`${t.number}-c`, `${t.number}-b`]);
+  });
+
+  await it("a double click on the Action button of a row", async (t) => {
+    const [a, b] = [
+      await t.create({ number: `${t.number}-a` }),
+      await t.create({ number: `${t.number}-b` }),
+    ];
+    await t.page.goto(`${origin}/desk`);
+    await t.at(`${t.number}-a`).getByRole("button", { name: "Bump" }).dblclick();
+    await t.page.waitForTimeout(500);
+    t.expect("paid", [await t.paid(a), await t.paid(b)], [1, 0]);
+  });
+
   return why;
 }

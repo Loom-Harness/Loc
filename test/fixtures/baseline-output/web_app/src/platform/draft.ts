@@ -1,9 +1,8 @@
 // Every write of the app goes out through a draft.
 //
 // A draft is opened once (`src/lib/write.ts`), when a form opens or a button is
-// pressed, and fixes
-// what the write is about: the record, the version it was filled from, and the
-// `Idempotency-Key` of the attempt.  The page may load a newer record, or show
+// pressed, and fixes what the write is about: the record, the version it was filled
+// from, and the `Idempotency-Key` of the attempt.  The page may load a newer record, or show
 // another one, before the draft is sent; none of the three follows it.
 //
 // A write whose answer was lost may have been done.  The server cannot be asked
