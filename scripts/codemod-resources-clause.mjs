@@ -23,19 +23,22 @@ function rewriteScript(file, text) {
   const notes = [];
   const visit = (n) => {
     const template = ts.isTemplateExpression(n);
-    if (template || ts.isStringLiteralLike(n)) {
-      const whole = text.slice(n.getStart(), n.end);
-      if (!whole.match(CLAUSE)) return;
-      if (!MODEL.test(whole.slice(1))) {
-        const line = source.getLineAndCharacterOfPosition(n.getStart()).line + 1;
-        notes.push(`${line}: hand literal that may or may not be a model`);
-        return;
-      }
-      // A template's `${…}` is code: rewrite only the text between.
-      parts.push(...(template ? [n.head, ...n.templateSpans.map((s) => s.literal)] : [n]));
+    if (!template && !ts.isStringLiteralLike(n)) {
+      ts.forEachChild(n, visit);
       return;
     }
-    ts.forEachChild(n, visit);
+    // A template's `${…}` is code, with literals of its own: read the text
+    // between for this one, and walk into each substitution.
+    const own = template ? [n.head, ...n.templateSpans.map((s) => s.literal)] : [n];
+    const written = own.map((p) => text.slice(p.getStart(), p.end)).join(" ");
+    if (written.match(CLAUSE)) {
+      if (MODEL.test(written.slice(1))) parts.push(...own);
+      else {
+        const line = source.getLineAndCharacterOfPosition(n.getStart()).line + 1;
+        notes.push(`${line}: hand literal that may or may not be a model`);
+      }
+    }
+    if (template) for (const s of n.templateSpans) visit(s.expression);
   };
   visit(source);
   const out = parts

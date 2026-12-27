@@ -555,10 +555,23 @@ async function rewriteInline(file, notes) {
   const text = fs.readFileSync(file, "utf8");
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const found = [];
+  const listNested = (n) => {
+    if (
+      (ts.isStringLiteralLike(n) || ts.isTemplateExpression(n)) &&
+      TENANT_MODEL.test(n.getText())
+    ) {
+      const line = source.getLineAndCharacterOfPosition(n.getStart()).line + 1;
+      notes.push(`${line}: hand model text inside \${…}`);
+      return;
+    }
+    ts.forEachChild(n, listNested);
+  };
   const visit = (n) => {
     if (ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateExpression(n)) {
       const body = text.slice(n.getStart() + 1, n.end - 1);
       if (/\b(system|context)\s+\w/.test(body) && TENANT_MODEL.test(body)) found.push({ n, body });
+      // A literal inside `${…}` overlaps the edit of the one around it.
+      for (const span of n.templateSpans ?? []) listNested(span.expression);
       return;
     }
     ts.forEachChild(n, visit);
