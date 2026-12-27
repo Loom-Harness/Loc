@@ -76,6 +76,7 @@ export function readFixture(
   return fs.readFileSync(path.join(fixtureDir, `${name}.ddd`), "utf8");
 }
 
+import { asRoot } from "../../_helpers/versioned.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 // Re-exported so the sibling suites importing it from this harness keep working.
 // See `docker-probe.ts` for why the old inline `docker info` probe reported a
@@ -345,7 +346,7 @@ export function generate(
   const dddPath = path.join(outDir, "app.ddd");
   fs.writeFileSync(
     dddPath,
-    source.replaceAll("__PLATFORM__", platformSource(platformClause(platform))),
+    asRoot(source.replaceAll("__PLATFORM__", platformSource(platformClause(platform)))),
   );
   // One recorded generation per call, named by its position in the chain (a
   // call that changes nothing records nothing and leaves the name free).
@@ -1248,7 +1249,7 @@ export async function runReshapeFkGate(): Promise<void> {
     const release = (model: string, name: string): void => {
       fs.writeFileSync(
         dddPath,
-        model.replaceAll("__PLATFORM__", platformSource(platformClause("node"))),
+        asRoot(model.replaceAll("__PLATFORM__", platformSource(platformClause("node")))),
       );
       execSync(
         `node ${cli} migrate add ${name} ${dddPath} --allow-destructive && ` +
@@ -1331,7 +1332,7 @@ export async function runFkToggleGate(): Promise<void> {
     const dddPath = path.join(tree, "app.ddd");
     fs.writeFileSync(
       dddPath,
-      src.replaceAll("__PLATFORM__", platformSource(platformClause("node"))),
+      asRoot(src.replaceAll("__PLATFORM__", platformSource(platformClause("node")))),
     );
     execSync(`node ${cli} migrate add ${name} ${dddPath} ${flags}`, {
       stdio: "pipe",

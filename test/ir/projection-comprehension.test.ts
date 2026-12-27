@@ -320,13 +320,14 @@ describe("projection comprehension — validation gates", () => {
 describe("projection comprehension — Hono emission", () => {
   it("emits a `/projections/<name>` route reading through the synthesised repo find + join map", async () => {
     const files = await generateSystemFiles(SYS("node"));
-    const qp = dotnetFile(files, "host/query-projections.ts");
+    const qp = dotnetFile(files, "host/query-projections.store.ts");
     expect(qp, "query-projections file emitted").toBeDefined();
     // The route is the written one, over the projection's paged reader.
     const http = dotnetFile(files, "/a/routes.ts");
     expect(http).toContain(`path: "/projections/orders_view"`);
     expect(http).toContain("await readQueryOrdersViewPage(");
-    expect(qp).toContain(`const OrdersViewResponse = z.array(OrdersViewRow)`);
+    const answer = dotnetFile(files, "host/query-projections.ts");
+    expect(answer).toContain(`const OrdersViewResponse = z.array(OrdersViewRow)`);
     // Sources rows via the synthesised repo find (repository-builder.ts).
     expect(qp).toContain("const rows = await repo.ordersView();");
     // `join Customer as c on o.customerId` → batched by-id load…

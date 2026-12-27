@@ -550,7 +550,11 @@ page PlaceOrderWizard {
 }
 ```
 
-An `action` body reuses the `Statement` rule (`let`, `:=`, calls, `emit`); the
+An `action` body reuses the `Statement` rule (`let`, `:=`, calls, `emit`). It has
+no `if` statement (`loom.if-stmt-page-body-unsupported`): write a condition as a
+value (`cond ? a : b`, `match { cond => …, else => … }`), and branch on a call's
+result with `match await`. An action creates nothing either; a create goes through
+a `CreateForm`. The
 block-body lambda still exists in the render tree, but only for **pure** value
 composition (§8.1). The split is **read vs write** — a render-tree lambda may
 read `state`/`store`/props and compute freely, but only an `action` may write —
@@ -758,38 +762,43 @@ Split the problem by where the rule lives:
   the inline message through each input's **`error:`** slot:
 
   ```ddd
-  page SignUp {
-    route: "/signup"
+  page SetHint(id: Account id) {
+    route: "/accounts/:id/hint"
     state {
-      email:           string = ""
-      password:        string = ""
-      confirmPassword: string = ""
+      hint:        string = ""
+      confirmHint: string = ""
     }
-    derived passwordsMatch: bool = confirmPassword == password
-    action signUp() { Accounts.Account.create({ email: email, password: password }) }
+    derived hintsMatch: bool = confirmHint == hint
+    action save() {
+      match await AccountsApi.setHint(id: id, hint: hint) {
+        Account a      => { toast("Saved") }
+        WeakPassword w => { toast(w.reason) }
+      }
+    }
 
-    body: Stack {[
-      Field         { "Email",    bind: email },
-      PasswordField { "Password", bind: password },
-      PasswordField { "Confirm",  bind: confirmPassword,
-                      error: passwordsMatch ? "" : "Passwords must match" },
-      Button { "Create account",
-               disabled: !passwordsMatch,
-               onClick: signUp }  // confirmPassword never sent
-    ]}
+    body: Stack {
+      PasswordField { "Hint",    bind: hint },
+      PasswordField { "Confirm", bind: confirmHint,
+                      error: hintsMatch ? "" : "The two must match" },
+      Button { "Save", disabled: !hintsMatch, onClick: save }  // confirmHint never sent
+    }
   }
   ```
 
+  Here `setHint(hint: string): Account or WeakPassword` is an operation the
+  `AccountsApi` api routes.
+
   ```tsx
-  const passwordsMatch = useMemo(() => confirmPassword === password, [confirmPassword, password]);
+  const hintsMatch = useMemo(() => (confirmHint === hint), [confirmHint, hint]);
   // …
-  <PasswordInput label="Confirm" value={confirmPassword}
-                 onChange={(e) => setConfirmPassword(e.currentTarget.value)}
-                 error={ passwordsMatch ? "" : "Passwords must match" } />
+  <Input type="password" value={confirmHint} onChange={(e) => setConfirmHint(e.currentTarget.value)} />
+  {(hintsMatch ? "" : "The two must match")
+    ? <p className="text-sm text-destructive">{hintsMatch ? "" : "The two must match"}</p>
+    : null}
   ```
 
-  `confirmPassword` is a `state` field, so it is in scope for `derived` /
-  `match` / `error:`, and the `signUp` action posts only the
+  `confirmHint` is a `state` field, so it is in scope for `derived` /
+  `match` / `error:`, and the `save` action posts only the
   wire fields — the confirmation never travels. `error:` takes any expression
   (empty string ⇒ no error); it renders in each pack's native error slot —
   Mantine's `error=` prop, MUI's `helperText`, Chakra's `ErrorText`, shadcn's

@@ -15,7 +15,7 @@
 // that records overrides runs its entries in one (`contextReadsCommand`).
 
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
-import type { BoundedContextIR } from "../types/loom-ir.js";
+import type { BoundedContextIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { eachContextBody } from "../util/bodies.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 
@@ -31,13 +31,26 @@ export function recordsOverrides(ctx: BoundedContextIR): boolean {
 }
 
 /** Whether a body of `ctx` holds a `with currentTenant` block. */
-export function entersTenant(ctx: BoundedContextIR): boolean {
+export const entersTenant = (ctx: BoundedContextIR): boolean =>
+  holdsBlock(ctx, (st) => st.kind === "with-tenant");
+
+/** Whether a body of `ctx` holds a block whose reads its caller may not make: one that
+ *  enters another tenant or runs as a service principal.  A refusal raised in it is
+ *  answered without the values its rule read. */
+export const readsForAnother = (ctx: BoundedContextIR): boolean =>
+  holdsBlock(
+    ctx,
+    (st) =>
+      st.kind === "with-tenant" || (st.kind === "with-user" && st.principal.kind === "service"),
+  );
+
+function holdsBlock(ctx: BoundedContextIR, is: (st: WorkflowStmtIR) => boolean): boolean {
   let found = false;
   eachContextBody(ctx, {}, (b) => {
     if (b.form !== "workflow") return;
     for (const root of b.stmts) {
       walkWorkflowStmtsDeep(root, (st) => {
-        if (st.kind === "with-tenant") found = true;
+        if (is(st)) found = true;
       });
     }
   });

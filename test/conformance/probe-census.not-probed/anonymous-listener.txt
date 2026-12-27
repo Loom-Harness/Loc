@@ -1,0 +1,2 @@
+d: concurrency on GET /api/entries/{id} :: no claim values satisfy currentUser.isSystem
+d: requires on POST /api/entries :: no claim values satisfy currentUser.isSystem

@@ -73,7 +73,9 @@ const SUPPRESSION_BASELINE: Record<string, number> = {
   // The one walk over values flowing into slots: a slot whose declared type, or
   // a call whose receiver, did not resolve is reported where it is written.
   // Also a sum (`n += x`) whose target or operand did not resolve, reported there.
-  "src/language/validators/value-sites.ts": 4,
+  // And a copy (`x with { … }`) of an `x` that did not resolve: its type says which
+  // fields there are, so none of them is judged.
+  "src/language/validators/value-sites.ts": 5,
   // Binary-operand folding, ternary branch agreement, and the `match`
   // subject/arm check, and a collection op: `zero:` stands down on a `sum`
   // whose own type did not resolve.
@@ -167,7 +169,10 @@ describe("unknown-cascade census (M-T5.16 (b))", () => {
     expect(stale, "A suppression was narrowed without lowering its baseline row:").toEqual([]);
   });
 
-  it("the corpus measurement: how much really stands behind the stop sign", async () => {
+  // 12 to 30 s on a runner, by what runs beside it.
+  it("the corpus measurement: how much really stands behind the stop sign", {
+    timeout: 120_000,
+  }, async () => {
     const { parseString } = await import("../_helpers/parse.js");
     const { AstUtils } = await import("langium");
     const { typeOf, envForNode } = await import("../../src/language/type-system.js");

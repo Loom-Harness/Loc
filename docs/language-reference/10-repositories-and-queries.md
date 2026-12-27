@@ -81,14 +81,14 @@ queryHandler OrderChangeCount(orderId: Order id): int {
 == node
 ```ts
 // <context>/order.history.query.ts — the reader the history route and the handler share
-export async function readOrderHistory(db: NodePgDatabase<typeof schema>, id: string) {
-  const row = await new OrderRepository(db, NoopDomainEventDispatcher).findById(Ids.OrderId(id));
+export async function readOrderHistory(work: Work<StoreCaller>, id: string) {
+  const row = await new OrderRepository(work).findById(Ids.OrderId(id));
   if (row === null) return null;
-  const entries = await openOrderHistory(db).trail(row);
+  const entries = await work.run((db) => openOrderHistory(db).trail(row));
   return wireList(entries.map((e) => orderHistoryWire(e)));
 }
 // the handler
-const h = await readOrderHistory(db, orderId);
+const h = await readOrderHistory(work, orderId);
 if (!h) throw new AggregateNotFoundError(`Order ${orderId} not found`);
 ```
 == dotnet
@@ -424,7 +424,7 @@ aggregate Rack is optimisticallyConcurrent {
 
 ```ts
 // generated (node): the create handler
-if (!(((await new CategoryShareRepository(db, events).findForRackCreate(Ids.CategoryId(body.category), currentUser.id)) !== null))) throw new ForbiddenError("Forbidden: …");
+if (!(((await new CategoryShareRepository(work).findForRackCreate(Ids.CategoryId(body.category), currentUser.id)) !== null))) throw new ForbiddenError("Forbidden: …");
 // …and the synthesized read on CategoryShare's repository
 async findForRackCreate(category: Ids.CategoryId, grantee: string): Promise<CategoryShare | null> {
   const categoryShareRows = await this.db.select().from(schema.categoryShares)
@@ -901,9 +901,9 @@ projection OrderWithCustomer {
 // http/query-projections.ts — GET /projections/order_with_customer
 const OrderWithCustomerRow = z.object({ orderId: z.string(), ref: z.string(), customerName: z.string() }).openapi("OrderWithCustomerRow");
 // …
-const repo = new OrderRepository(db, events);
+const repo = new OrderRepository(work);
 const rows = await repo.orderWithCustomer();                       // synthesised source find (+ capability filters)
-const customerRepo = new CustomerRepository(db, events);
+const customerRepo = new CustomerRepository(work);
 const customerById = new Map((await customerRepo.findManyByIds(rows.map((r) => r.customerId))).map((a) => [a.id as string, a]));
 const projected = rows.map((r) => {
   const customer = customerById.get(r.customerId as string);

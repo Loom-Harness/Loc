@@ -13,7 +13,7 @@
 // no-network lane.
 
 import { expect, test, type Page } from "./_test";
-import { readEditorSource, selectExample, waitForPlaygroundReady } from "./_helpers";
+import { asRoot, readEditorSource, selectExample, waitForPlaygroundReady } from "./_helpers";
 
 /** Every `<button>` under `root` that has no accessible name — by the
  *  `button-name` rule's sources: `aria-label`, `aria-labelledby`, text
@@ -104,7 +104,7 @@ test("Add a page: a system with no page at all gets one editable page from the e
   await page.waitForFunction(() => typeof (window as unknown as { __loomSetSource?: unknown }).__loomSetSource === "function");
   await page.evaluate(
     (t) => (window as unknown as { __loomSetSource: (s: string) => void }).__loomSetSource(t),
-    "system Bare {\n  subdomain Core {\n    context Things {\n      aggregate Thing {\n        name: string\n      }\n    }\n  }\n}\n",
+    asRoot("system Bare {\n  subdomain Core {\n    context Things {\n      aggregate Thing {\n        name: string\n      }\n    }\n  }\n}\n"),
   );
   await page.getByTestId("doc-tab-builder").click();
   const empty = page.getByTestId("c4builder-no-pages");

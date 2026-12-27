@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { COLLECTION_OP_SIGNATURES } from "../../src/util/collection-ops.js";
+import { validate } from "../_helpers/versioned.js";
 
 // Lowering and every renderer read only the arguments a collection op declares,
 // so an extra one validates and answers as if it were absent: `xs.first(pred)`

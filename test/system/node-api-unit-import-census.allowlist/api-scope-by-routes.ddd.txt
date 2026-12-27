@@ -1,3 +1,1 @@
-api-scope-by-routes.ddd d/shop-api/item.routes.ts repository sales/item.repository
-api-scope-by-routes.ddd d/shop-api/routes.ts host-schema host/schema
 api-scope-by-routes.ddd d/shop-api/routes.ts repository sales/item.repository

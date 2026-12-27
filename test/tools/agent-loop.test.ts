@@ -7,6 +7,7 @@ import {
   toolSpecs,
   withHostTools,
 } from "../../src/tools/index.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // The agent loop (agent-tools-and-mcp.md §5) — transport-neutral conversation
@@ -28,10 +29,10 @@ function scripted(turns: Completion[]): Complete & { seen: Message[][] } {
   return fn;
 }
 
-const CLEAN = `context Sales {
+const CLEAN = asRoot(`context Sales {
   aggregate Order { total: int }
 }
-`;
+`);
 
 describe("toolSpecs", () => {
   it("exposes every catalog tool as a provider-neutral spec", () => {
@@ -109,11 +110,11 @@ describe("runAgent", () => {
 
   it("composes the validate → apply_patch authoring loop through the catalog", async () => {
     // bare cross-aggregate ref — the fix is `Customer id`.
-    const BARE = `context Sales {
+    const BARE = asRoot(`context Sales {
   aggregate Order { customer: Customer }
   aggregate Customer { name: string }
 }
-`;
+`);
     const complete = scripted([
       {
         content: [

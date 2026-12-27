@@ -13,7 +13,7 @@
 // worker and the builders — nothing bundles or boots.
 
 import { expect, test, type Page } from "./_test";
-import { readEditorSource, waitForPlaygroundReady } from "./_helpers";
+import { asRoot, readEditorSource, waitForPlaygroundReady } from "./_helpers";
 
 /** Wipe the playground's IndexedDB so each test starts on a fresh default
  *  workspace (mirrors source-files.spec.ts). */
@@ -119,13 +119,13 @@ test("deleting an aggregate on the model canvas requires the confirm", async ({ 
   await expect.poll(() => readEditorSource(page)).not.toContain("aggregate Order");
 });
 
-const BUILDER_SOURCE = `system S {
+const BUILDER_SOURCE = asRoot(`system S {
   ui U {
     page Home {
       body: Heading("Original heading")
     }
   }
-}`;
+}`);
 
 test("Undo in the Builder reverts an Apply and the Source tab shows the reverted text", async ({
   page,
