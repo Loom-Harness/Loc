@@ -27,24 +27,14 @@
       "why": "the handler reads `ignoring tenantOwned`"
     },
     {
-      "app": "tenant-links/d",
-      "finding": "tenancy write Partner POST /api/partners/link",
-      "why": "a partnership is one row in each org, and either side's link or unlink writes both (docs/tenancy.md)"
+      "app": "refusal-in-service-block/d",
+      "finding": "gate write Order POST /api/orders/{id}/relay",
+      "why": "the model opens `relay` to everybody (`requires true`) and closes the order as the service principal `Booker`"
     },
     {
-      "app": "tenant-links/d",
-      "finding": "tenancy write Partner POST /api/partners/unlink",
-      "why": "a partnership is one row in each org, and either side's link or unlink writes both (docs/tenancy.md)"
-    },
-    {
-      "app": "tenant-links-sharing/d",
-      "finding": "tenancy write Partner POST /api/partners/link",
-      "why": "a partnership is one row in each org, and either side's link or unlink writes both (docs/tenancy.md)"
-    },
-    {
-      "app": "tenant-links-sharing/d",
-      "finding": "tenancy write Partner POST /api/partners/unlink",
-      "why": "a partnership is one row in each org, and either side's link or unlink writes both (docs/tenancy.md)"
+      "app": "refusal-in-service-block/d",
+      "finding": "gate write Order POST /api/workflows/relay",
+      "why": "the model opens `relay` to everybody (`requires true`) and closes the order as the service principal `Booker`"
     },
     {
       "app": "inheritance-read-restrictions/d",
