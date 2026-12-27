@@ -64,7 +64,9 @@ export interface PageObjectEmitOptions {
   /** How a module path is spelled; as it stands when left out.  A framework
    *  with the `dashedFiles` fact passes `kebabFile`. */
   spellPath?: (path: string) => string;
-  /** The host generates a page for every body, not only for a layout. */
+  /** The host generates a page for every body, not only for a layout.  React
+   *  passes it; the other hosts are frozen and keep dropping a page whose body
+   *  is a bare value or a `For`. */
   everyBody?: boolean;
   /** See `buildPageObjectModule`. */
   rowLink?: "test-id" | "href";
