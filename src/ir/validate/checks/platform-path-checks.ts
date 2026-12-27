@@ -8,45 +8,15 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
-import { builtinAggregate, servedPerContext } from "../../../util/builtin-aggregates.js";
-import { snake } from "../../../util/naming.js";
 import {
   isNamedBesideApi,
   RESERVED_API_SEGMENTS,
   reservedAddressOf,
 } from "../../../util/platform-paths.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { resolveRoute } from "../../plan/route-handler.js";
-import type { AggregateIR, BoundedContextIR, RouteIR, SystemIR } from "../../types/loom-ir.js";
-import { handlerAction } from "../../util/handler-action.js";
+import { isBuiltinsOwnRoute } from "../../plan/builtin-routes.js";
+import type { AggregateIR, SystemIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-
-/** Whether `route` is the one Loom writes for a built-in: the action its handler
- *  is, at the address the scaffold gives that action. */
-function isBuiltinsOwn(route: RouteIR, contexts: readonly BoundedContextIR[]): boolean {
-  const target = resolveRoute(route, contexts);
-  if (!target) return false;
-  const { context, routed } = target;
-  // A frozen target's model leaves the built-in out, and its routes with it.
-  if (
-    routed.handler.statements.some(
-      (s) =>
-        s.kind === "repo-let" &&
-        builtinAggregate(s.aggName) &&
-        !context.aggregates.some((a) => a.name === s.aggName),
-    )
-  )
-    return true;
-  const action = handlerAction(routed.handler, context);
-  if (!action?.aggregate.builtin) return false;
-  const base = `/${routeSegmentFor(action.aggregate.name)}${
-    servedPerContext(action.aggregate) ? `/${snake(context.name)}` : ""
-  }`;
-  const written = route.path.replace(/\{\w+\}/g, "{}");
-  if (action.kind === "find") return written === base;
-  if (action.kind === "operation") return written === `${base}/{}/${snake(action.operation.name)}`;
-  return action.kind === "getById" && written === `${base}/{}`;
-}
 
 /** An aggregate whose collection address is reserved, by its declared plural.
  *  Its routes are derived or scaffolded from it, so the plural is what to
@@ -87,7 +57,7 @@ export function validatePlatformPaths(
         continue;
       }
       const address = reservedAddressOf(route.path);
-      if (!address || taken.has(address) || isBuiltinsOwn(route, contexts)) continue;
+      if (!address || taken.has(address) || isBuiltinsOwnRoute(route, contexts)) continue;
       const label = `${route.method.toUpperCase()} ${route.path}`;
       diags.push({
         severity: "error",

@@ -30,7 +30,7 @@ export const isNamedBesideApi = (route: { readonly method: string; readonly path
   BESIDE_API.has(`${route.method.toUpperCase()} ${route.path.toLowerCase()}`);
 
 /** The live event stream. */
-export const REALTIME_BASE_PATH = `${API_BASE_PATH}/realtime`;
+const REALTIME_BASE_PATH = `${API_BASE_PATH}/realtime`;
 export const REALTIME_EVENTS_PATH = `${REALTIME_BASE_PATH}/events`;
 
 /** The session probe. */
