@@ -45,19 +45,21 @@ system EraseClosedTenant {
         write DeadLetter requires currentUser.permissions.contains(membersManage)
       }
       // A parked erasure is its own tenant's dead letter.
-      commandHandler Redrive(id: DeadLetter id) {
-        let r = DeadLetter.get(id)
+      command Redrive { id: DeadLetter id }
+      commandHandler Redrive(cmd: Redrive) {
+        let r = DeadLetter.get(cmd.id)
         r.retry()
       }
-      queryHandler Stuck(): DeadLetter paged {
+      query Stuck { }
+      queryHandler Stuck(q: Stuck): DeadLetter paged {
         let r = DeadLetter.all()
         return r
       }
     }
   }
   api CoreApi has routes(of: Core) {
-    route POST "/ops/redrive/{id}" -> People.Redrive
-    route GET "/ops/stuck" -> People.Stuck
+    route POST "/ops/redrive/{id}" send People.Redrive
+    route GET "/ops/stuck" send People.Stuck
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
