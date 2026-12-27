@@ -25,7 +25,7 @@ import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
 import { renderHonoBaseLogCall } from "../../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES, tsSignatureName } from "../../../../generator/_symbols/plan.js";
 import { renderOperationReturnType } from "../../../../generator/typescript/emit/aggregate.js";
-import { resourceFile } from "../../../../generator/typescript/layout.js";
+import { NODE_MODULES, resourceFile } from "../../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../../generator/typescript/render-expr.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { EFFECT_KEY_SEPARATOR } from "../../../../ir/plan/effect-key.js";
@@ -365,7 +365,7 @@ function renderAdapterStub(a: AdapterIR, context: string, port: PortIR): string 
 // its effect key as \`opts.idempotencyKey\`: send it with the request so a
 // retried call does not repeat the effect.  Return a declared error as a
 // value; anything you throw answers 502.  For an address a user typed in, call
-// \`fetchOutside\` (~/platform/fetch-outside), never \`fetch\`: it refuses the
+// \`fetchOutside\` (${NODE_MODULES.fetchOutside}), never \`fetch\`: it refuses the
 // addresses only this server can reach.
 import type { ${iface}, ${settingsTypeName(a)} } from "~/${resourceFile("ports").replace(/\.ts$/, "")}";
 

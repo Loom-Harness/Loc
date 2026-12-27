@@ -89,6 +89,11 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // beside a domain type of the same name.
     "UpstreamFailed",
     "PortCallsOf",
+    // The guarded fetch (`platform/fetch-outside.ts`) binds no model name.
+    "AsyncIterable",
+    "HeadersInit",
+    "IncomingMessage",
+    "TextDecoder",
     // The `rateLimited` counter's refusal (`platform/rate-limit.store.ts`) binds
     // no model name; the error ladder imports it under an alias beside a domain
     // type of the same name.
