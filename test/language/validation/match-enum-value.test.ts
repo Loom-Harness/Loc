@@ -18,11 +18,11 @@ async function errors(src: string): Promise<{ code: string; message: string }[]>
   const { model, diagnostics } = await parseString(src);
   const own = diagnostics
     .filter((d) => d.severity === 1)
-    .map((d) => ({ code: String(d.code), message: d.message }));
+    .map((d) => ({ code: String(d.code), message: String(d.message) }));
   if (own.length > 0) return own;
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
     .filter((d) => d.severity === "error")
-    .map((d) => ({ code: String(d.code), message: d.message }));
+    .map((d) => ({ code: String(d.code), message: String(d.message) }));
 }
 
 const ENUM = "enum Stage { New, user, Done }";
