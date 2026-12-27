@@ -67,8 +67,11 @@ describe("command-triggered create on a state-bearing workflow (F58)", () => {
     const wf = await fileEndingWith("platform: node", "host/workflows.ts");
     // The defect: `this` inside the route's arrow function.
     expect(wf).not.toContain("this.status");
-    // A fresh row keyed by the correlation param, then a write through it.
-    expect(wf).toContain('const state: FulfillmentState = { orderId: orderId, status: "" };');
+    // Loaded by the correlation param, allocated, then written through.
+    expect(wf).toContain(
+      "const started = (await openFulfillmentRun(work).load(orderId)) !== undefined;",
+    );
+    expect(wf).toContain("const state: FulfillmentState = {");
     expect(wf).toContain('state.status = "Pending";');
     // The row is persisted, so a later `on` reactor can route to it.
     expect(wf).toContain("await openFulfillmentRun(work).save(state);");
@@ -192,7 +195,10 @@ describe("a create that ASSIGNS the correlation field from a param (F58 residue)
   it("Hono keys the row off the assigned param, not `this`", async () => {
     const wf = await assignedFile("platform: node", "host/workflows.ts");
     expect(wf).not.toContain("this.orderId");
-    expect(wf).toContain('const state: FulfilmentState = { orderId: order, stage: "" };');
+    expect(wf).toContain(
+      "const started = (await openFulfilmentRun(work).load(order)) !== undefined;",
+    );
+    expect(wf).toContain("const state: FulfilmentState = {");
     expect(wf).toContain('state.stage = "started";');
     expect(wf).toContain("await openFulfilmentRun(work).save(state);");
   });
